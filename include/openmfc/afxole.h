@@ -294,6 +294,9 @@ public:
     SIZE    m_sizeImage;             // 356
     SIZE    m_sizeButton;            // 364
     void*   m_pStringMap;            // 376
+
+public:
+    HRESULT get_accName(VARIANT, BSTR*) override;
 };
 
 //=============================================================================
@@ -354,6 +357,10 @@ public:
     // ends @328). m_nCount/m_pData/m_cxLeftBorder/m_cxRightBorder are inherited
     // from CControlBar now.
     int m_nMinHeight;            // 328
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
 };
 
 //=============================================================================
@@ -614,6 +621,9 @@ public:
     virtual ~CDocItem();
     virtual BOOL IsBlank() const { return FALSE; }
     CDocument* m_pDocument;
+
+public:
+    void Serialize(CArchive&) override;
 };
 
 // COleDocument forward (needed by CDocItem subclasses)
@@ -950,15 +960,9 @@ public:
     void SetBusyReply(SERVERCALL nBusyReply);
     void SetRetryReply(DWORD nRetryReply);
     void SetMessagePendingDelay(DWORD nTimeout = 5000);
-    void BeginBusyState();
-    void EndBusyState();
     BOOL IsBusy() const;
 
     // Filter overrides
-    virtual BOOL OnMessagePending(const MSG* pMsg);
-    virtual BOOL IsSignificantMessage(MSG* pMsg);
-    virtual int OnBusyDialog(HTASK hTaskBusy);
-    virtual int OnNotRespondingDialog(HTASK hTaskBusy);
 
 public:
     int m_nBusyCount;
@@ -990,6 +994,16 @@ public:
     friend class XMessageFilter;
     XMessageFilter m_xMessageFilter;
     char _olemessagefilter_padding[32];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void BeginBusyState();
+    virtual void EndBusyState();
+    virtual BOOL OnMessagePending(const MSG* pMsg);
+    virtual BOOL IsSignificantMessage(MSG* pMsg);
+    virtual int OnBusyDialog(HTASK hTaskBusy);
+    virtual int OnNotRespondingDialog(HTASK hTaskBusy);
+    const AFX_INTERFACEMAP*GetInterfaceMap() const override;
 };
 
 //=============================================================================
@@ -1104,6 +1118,9 @@ public:
 
 protected:
     char _oleresizebar_padding[64];
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 //=============================================================================
@@ -1156,10 +1173,7 @@ public:
     void SetHelpInfo(const wchar_t* lpszDocString, const wchar_t* lpszHelpFile = nullptr, DWORD dwHelpContext = 0);
 
     // IPropertyPage helpers
-    virtual BOOL OnSetPageSite();
-    virtual void OnObjectsChanged();
-    virtual BOOL OnApply();
-    virtual BOOL OnEditProperty(DISPID dispid);
+    BOOL OnApply();
 
     BOOL IsModified() const { return m_bModified; }
     void SetModified(BOOL bModified = TRUE) { m_bModified = bModified; }
@@ -1177,6 +1191,20 @@ public:
 
 protected:
     char _olepropertypage_padding[160];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL OnSetPageSite();
+    virtual void OnObjectsChanged();
+    virtual BOOL OnHelp(LPCTSTR);
+    virtual BOOL OnEditProperty(DISPID dispid);
+    void OnFinalRelease() override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    const AFX_INTERFACEMAP*GetInterfaceMap() const override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    LRESULT WindowProc(UINT, WPARAM, LPARAM) override;
+    BOOL OnInitDialog() override;
 };
 
 //=============================================================================
@@ -1461,6 +1489,9 @@ public:
     };
 #pragma pack(pop)
     RetailTailStorage m_retailTail{};
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 class COleServerDocEx : public COleServerDoc {
@@ -1475,6 +1506,10 @@ public:
     void OnDocWindowActivate(BOOL active) override;
     void OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, BOOL main) override;
     void OnShowControlBars(CFrameWnd* frame, BOOL show) override;
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
+    COleServerItem*OnGetEmbeddedItem() override;
 };
 
 //=============================================================================
@@ -1706,6 +1741,21 @@ public:
 
     BOOL m_bRTF = TRUE;
     BOOL m_bUpdateObjectCache = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CRichEditCntrItem *CreateClientItem(REOBJECT *) const;
+    virtual CRichEditView *GetView() const;
+    void Serialize(CArchive&) override;
+    void SetTitle(const wchar_t*) override;
+    void SetPathName(const wchar_t*, BOOL) override;
+    BOOL IsModified() override;
+    void SetModifiedFlag(BOOL) override;
+    void DeleteContents() override;
+    void PreCloseFrame(CFrameWnd*) override;
+    POSITION GetStartPosition() const override;
+    void UpdateModifiedFlag() override;
+    COleServerItem*OnGetEmbeddedItem() override;
 };
 
 class CRichEditCntrItem : public COleClientItem {
@@ -1722,6 +1772,14 @@ public:
     IOleClientSite* m_lpClientSite = nullptr;
     BOOL m_bMark = FALSE;
     BOOL m_bLock = FALSE;
+
+public:
+    void SetDrawAspect(DVASPECT) override;
+    BOOL ConvertTo(REFCLSID) override;
+    BOOL ActivateAs(LPCWSTR, REFCLSID, REFCLSID) override;
+    void OnDeactivateUI(BOOL) override;
+    BOOL CanActivate() override;
+    BOOL OnChangeItemPosition(const CRect&) override;
 };
 
 //=============================================================================
@@ -1780,6 +1838,10 @@ public:
     };
 #pragma pack(pop)
     RetailTailStorage m_retailTail{};
+
+public:
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+    const AFX_OLECMDMAP*GetCommandMap() const override;
 };
 
 //=============================================================================
@@ -1809,30 +1871,8 @@ public:
     IOleObject* GetOleObject();
     IMoniker* GetMoniker(OLEGETMONIKER assign);
 
-    virtual BOOL OnDraw(CDC* dc, CSize& size) = 0;
-    virtual void OnUpdate(COleServerItem* sender, LPARAM hint, CObject* object, DVASPECT aspect);
-    virtual BOOL OnDrawEx(CDC* dc, DVASPECT aspect, CSize& size);
-    virtual BOOL OnSetExtent(DVASPECT aspect, const CSize& size);
-    virtual BOOL OnGetExtent(DVASPECT aspect, CSize& size);
-    virtual void OnDoVerb(LONG verb);
-    virtual BOOL OnSetColorScheme(const LOGPALETTE* palette);
-    virtual COleDataSource* OnGetClipboardData(BOOL includeLink, POINT* offset, SIZE* size);
-    virtual BOOL OnQueryUpdateItems();
-    virtual void OnUpdateItems();
-protected:
-    virtual void OnShow();
-    virtual void OnOpen();
-    virtual void OnHide();
-public:
-    virtual BOOL OnInitFromData(COleDataObject*, BOOL);
-    virtual BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*);
-    virtual BOOL OnRenderFileData(FORMATETC*, CFile*);
-    virtual BOOL OnRenderData(FORMATETC*, STGMEDIUM*);
-    virtual BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL);
 protected:
     BOOL IsBlank() const override;
-    virtual BOOL GetMetafileData(FORMATETC*, STGMEDIUM*);
-    virtual void OnSaveEmbedding(IStorage*);
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
 public:
     CSize m_sizeExtent{0, 0};
@@ -1890,6 +1930,33 @@ public:
         STDMETHOD(DUnadvise)(DWORD);
         STDMETHOD(EnumDAdvise)(IEnumSTATDATA**);
     } m_xDataObject;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL OnDraw(CDC* dc, CSize& size) = 0;
+    virtual void OnUpdate(COleServerItem* sender, LPARAM hint, CObject* object, DVASPECT aspect);
+    virtual BOOL OnDrawEx(CDC* dc, DVASPECT aspect, CSize& size);
+    virtual BOOL OnSetExtent(DVASPECT aspect, const CSize& size);
+    virtual BOOL OnGetExtent(DVASPECT aspect, CSize& size);
+    virtual void OnDoVerb(LONG verb);
+    virtual BOOL OnSetColorScheme(const LOGPALETTE* palette);
+    virtual COleDataSource* OnGetClipboardData(BOOL includeLink, POINT* offset, SIZE* size);
+    virtual BOOL OnQueryUpdateItems();
+    virtual void OnUpdateItems();
+protected:
+    virtual void OnShow();
+    virtual void OnOpen();
+    virtual void OnHide();
+public:
+    virtual BOOL OnInitFromData(COleDataObject*, BOOL);
+    virtual BOOL OnRenderGlobalData(FORMATETC*, HGLOBAL*);
+    virtual BOOL OnRenderFileData(FORMATETC*, CFile*);
+    virtual BOOL OnRenderData(FORMATETC*, STGMEDIUM*);
+    virtual BOOL OnSetData(FORMATETC*, STGMEDIUM*, BOOL);
+protected:
+    virtual BOOL GetMetafileData(FORMATETC*, STGMEDIUM*);
+    virtual void OnSaveEmbedding(IStorage*);
+public:
 };
 
 //=============================================================================
@@ -1920,9 +1987,7 @@ public:
                       BOOL bMultiInstance, BOOL bFreeOnRelease, const wchar_t* lpszProgID);
     virtual ~COleObjectFactory();
 
-    BOOL Register();
     void Revoke();
-    BOOL IsRegistered() const;
     BOOL IsLicenseValid();
     static int RegisterAll();
     static BOOL PASCAL UpdateRegistryAll(BOOL bRegister = TRUE);
@@ -1930,12 +1995,7 @@ public:
     BOOL Unregister();
     static BOOL PASCAL UnregisterAll();
 
-    virtual CCmdTarget* OnCreateObject();
-    virtual BOOL OnVerifyFile(LPCTSTR lpszFileName);
-    virtual BOOL UpdateRegistry(BOOL bRegister = TRUE);
-    virtual BOOL VerifyUserLicense();
-    virtual BOOL VerifyLicenseKey(BSTR bstrKey);
-    virtual BOOL GetLicenseKey(DWORD dwReserved, BSTR* pbstrKey);
+    BOOL OnVerifyFile(LPCTSTR lpszFileName);
 
     CLSID GetClassID() const { return m_clsid; }
     const wchar_t* GetProgID() const { return m_strProgID; }
@@ -1981,6 +2041,17 @@ public:
 
 protected:
     char _oleobjectfactory_padding[24];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsRegistered() const;
+    virtual BOOL Register();
+    virtual BOOL UpdateRegistry(BOOL bRegister = TRUE);
+    virtual CCmdTarget* OnCreateObject();
+    virtual BOOL VerifyUserLicense();
+    virtual BOOL GetLicenseKey(DWORD dwReserved, BSTR* pbstrKey);
+    virtual BOOL VerifyLicenseKey(BSTR bstrKey);
+    const AFX_INTERFACEMAP*GetInterfaceMap() const override;
 };
 
 //=============================================================================
@@ -2165,6 +2236,9 @@ public:
     int m_nWindowlessControls = 0;
     void* m_xOleIPFrame = nullptr;
     void* m_xOleContainer = nullptr;
+
+public:
+    const AFX_DISPMAP*GetDispatchMap() const override;
 };
 
 struct AFX_EVENT;
@@ -2195,10 +2269,8 @@ public:
     virtual ~COleIPFrameWnd();
     BOOL LoadFrame(UINT resourceId, DWORD style, CWnd* parent, CCreateContext* context) override;
     void RecalcLayout(BOOL notify = TRUE) override;
-    virtual void RepositionFrame(LPCRECT position, LPCRECT clip);
     RECT GetInPlacePosition() const;
     RECT GetInPlaceClipRect() const;
-    HRESULT BuildSharedMenu(BOOL docObject = FALSE);
     HRESULT InstallSharedMenu(IOleInPlaceFrame* container, BOOL docObject);
     HRESULT SetSharedMenuActive(BOOL active);
     void SetInPlaceControlBarFrames(COleCntrFrameWnd* main, COleCntrFrameWnd* document,
@@ -2208,10 +2280,6 @@ public:
     const AFX_MSGMAP* GetMessageMap() const override;
 
     virtual BOOL OnCreateAggregates();
-    virtual BOOL OnCreateControlBars(CFrameWnd* pWndFrame, CFrameWnd* pWndDoc);
-    virtual void OnRequestPositionChange(LPCRECT lpRect);
-    virtual HMENU GetInPlaceMenu();
-    void DestroySharedMenu();
 
     // Command UI update handlers
     void OnUpdateControlBarMenu(CCmdUI* pCmdUI);
@@ -2224,6 +2292,19 @@ protected:
     int OnCreate(CREATESTRUCTW* creation);
     LRESULT OnInPlaceIdleUpdate(WPARAM, LPARAM);
     char _oleipframewnd_padding[160];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL OnCreateControlBars(CWnd *, CWnd *);
+    virtual BOOL OnCreateControlBars(CFrameWnd* pWndFrame, CFrameWnd* pWndDoc);
+    virtual void RepositionFrame(LPCRECT position, LPCRECT clip);
+    virtual LRESULT OnSetMessageString(WPARAM, LPARAM);
+    virtual BOOL BuildSharedMenu();
+    virtual void DestroySharedMenu();
+    virtual HMENU GetInPlaceMenu();
+    virtual void OnRequestPositionChange(LPCRECT lpRect);
+    BOOL PreTranslateMessage(MSG*) override;
+    HRESULT BuildSharedMenu(BOOL docObject = FALSE);
 };
 
 //=============================================================================
@@ -2558,6 +2639,11 @@ public:
 
 protected:
     char _olepropertiesdialog_padding[328];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL OnApplyScale(COleClientItem *, int, BOOL);
+    BOOL OnInitDialog() override;
 };
 
 //=============================================================================
@@ -2631,19 +2717,14 @@ public:
     // Licensing
     BOOL GetLicenseKey(DWORD dwReserved, BSTR* pbstrKey);
     static BSTR PASCAL GetLicenseKey(REFCLSID clsid);
-    virtual BOOL VerifyUserLicense();
-    virtual BOOL VerifyLicenseKey(BSTR bstrKey);
+    BOOL VerifyUserLicense();
+    BOOL VerifyLicenseKey(BSTR bstrKey);
     BOOL SetLicenseKey(const wchar_t* lpszLicenseKey);
 
     // Persistence
     void Serialize(CArchive& ar) override;
-    BOOL DoPropExchange(CPropExchange* pPX);
-    virtual void DoDataExchange(void* pDX);
-    virtual void OnResetState();
-    virtual DWORD GetControlFlags();
-    virtual BOOL OnSetExtent(DVASPECT dwDrawAspect, const SIZE& size);
-    virtual BOOL OnGetExtent(DVASPECT dwDrawAspect, SIZE& size);
-    virtual BOOL OnMapPropertyToPage(DISPID dispid, CLSID* pclsid, BOOL* pbPageOptional);
+    void DoDataExchange(CDataExchange* pDX) override;
+    BOOL OnGetExtent(DVASPECT dwDrawAspect, SIZE& size);
 
     // Ambient properties
     BOOL GetAmbientProperty(DISPID dwDispid, VARTYPE vtProp, void* pvProp);
@@ -2708,7 +2789,6 @@ public:
     // Control state
     BOOL IsOptimizedDraw() const;
     void SetInitialSize(int cx, int cy);
-    BOOL IsSubclassedControl();
     void SetModifiedFlag(BOOL bModified = TRUE);
     BOOL GetModifiedFlag() const;
     ULONG InternalAddRef();
@@ -2716,16 +2796,11 @@ public:
     ULONG InternalQueryInterface(REFIID riid, void** ppv);
     void GetControlSize(int* pCX, int* pCY);
     BOOL SetControlSize(int cx, int cy);
-    virtual void OnSetClientSite();
-    virtual void OnGetControlInfo(LPCONTROLINFO pControlInfo);
-    virtual BOOL OnMnemonic(LPMSG pMsg);
-    virtual void OnAmbientPropertyChange(DISPID dispid);
     void BoundPropertyChanged(DISPID dispid);
     BOOL BoundPropertyRequestEdit(DISPID dispid);
     void InvalidateControl(LPCRECT lpRect = nullptr, BOOL bErase = TRUE);
 
     // Property pages
-    virtual int OnProperties(MSG* pMsg, HWND hWnd, const RECT* lpRect);
     void ShowPropertyPages();
     int GetPropertyPageCount() const;
     BOOL IsPropertyPage(LPUNKNOWN lpUnk);
@@ -2738,12 +2813,9 @@ public:
 
     // Message handling
     virtual BOOL PreTranslateMessage(MSG* pMsg);
-    virtual void OnDraw(CDC* pDC, const CRect& rcBounds, const CRect& rcInvalid);
 
     // Window
-    virtual LONG OnPosRectChange(LPCRECT lprcPosRect);
-    virtual BOOL OnSetObjectRects(LPCRECT lprcPosRect, LPCRECT lprcClipRect);
-    virtual void OnClose(DWORD dwSaveOption);
+    LONG OnPosRectChange(LPCRECT lprcPosRect);
     CWnd* SetCapture();
     BOOL ReleaseCapture();
     void BringWindowToTop();
@@ -2867,6 +2939,99 @@ public:
     };
     ConnectionPointStorage m_xEventConnPt; // +0x2d0; COleControl ctor RVA 0x1df5c0 (mfc140u)
     ConnectionPointStorage m_xPropConnPt;  // +0x330; COleControl ctor RVA 0x1df5c0 (mfc140u)
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void GetClientRect(LPRECT) const;
+    virtual BOOL DoPropExchange(CPropExchange* pPX);
+    virtual void OnResetState();
+    virtual void OnDraw(CDC* pDC, const CRect& rcBounds, const CRect& rcInvalid);
+    virtual void OnDrawMetafile(CDC *, const CRect &);
+    virtual HRESULT GetClassID(LPCLSID);
+    virtual void GetMessageString(UINT, CString &) const;
+    virtual void DisplayError(SCODE, LPCTSTR, LPCTSTR, LPCTSTR, UINT);
+    virtual void OnSetClientSite();
+    virtual BOOL OnSetExtent(LPSIZEL);
+    virtual void OnClose(DWORD dwSaveOption);
+    virtual BOOL OnSetObjectRects(LPCRECT lprcPosRect, LPCRECT lprcClipRect);
+    virtual void OnEventAdvise(BOOL);
+    virtual void OnClick(USHORT);
+    virtual void OnKeyDownEvent(USHORT, USHORT);
+    virtual void OnKeyUpEvent(USHORT, USHORT);
+    virtual void OnKeyPressEvent(USHORT);
+    virtual void OnAppearanceChanged();
+    virtual void OnBackColorChanged();
+    virtual void OnBorderStyleChanged();
+    virtual void OnEnabledChanged();
+    virtual void OnTextChanged();
+    virtual void OnFontChanged();
+    virtual void OnForeColorChanged();
+    virtual void OnGetControlInfo(LPCONTROLINFO pControlInfo);
+    virtual BOOL OnMnemonic(LPMSG pMsg);
+    virtual void OnAmbientPropertyChange(DISPID dispid);
+    virtual void OnFreezeEvents(BOOL);
+    virtual HMENU OnGetInPlaceMenu();
+    virtual void OnShowToolBars();
+    virtual void OnHideToolBars();
+    virtual BOOL OnGetColorSet(DVTARGETDEVICE *, HDC, LPLOGPALETTE *);
+    virtual BOOL OnGetViewExtent(DWORD, LONG, DVTARGETDEVICE *, LPSIZEL);
+    virtual BOOL OnGetViewRect(DWORD, LPRECTL);
+    virtual DWORD OnGetViewStatus();
+    virtual BOOL OnQueryHitPoint(DWORD, LPCRECT, POINT, LONG, DWORD *);
+    virtual BOOL OnQueryHitRect(DWORD, LPCRECT, LPCRECT, LONG, DWORD *);
+    virtual BOOL OnGetNaturalExtent(DWORD, LONG, DVTARGETDEVICE *, HDC, DVEXTENTINFO *, LPSIZEL);
+    virtual BOOL OnRenderGlobalData(LPFORMATETC, HGLOBAL *);
+    virtual BOOL OnRenderFileData(LPFORMATETC, CFile *);
+    virtual BOOL OnRenderData(LPFORMATETC, LPSTGMEDIUM);
+    virtual BOOL OnSetData(LPFORMATETC, LPSTGMEDIUM, BOOL);
+    virtual BOOL OnEnumVerbs(LPENUMOLEVERB *);
+    virtual BOOL OnDoVerb(LONG, LPMSG, HWND, LPCRECT);
+    virtual BOOL OnEdit(LPMSG, HWND, LPCRECT);
+    virtual int OnProperties(MSG* pMsg, HWND hWnd, const RECT* lpRect);
+    virtual BOOL OnGetDisplayString(DISPID, CString &);
+    virtual BOOL OnMapPropertyToPage(DISPID dispid, CLSID* pclsid, BOOL* pbPageOptional);
+    virtual BOOL OnGetPredefinedStrings(DISPID, CStringArray *, CDWordArray *);
+    virtual BOOL OnGetPredefinedValue(DISPID, DWORD, VARIANT *);
+    virtual BOOL IsSubclassedControl();
+    virtual void ReparentControlWindow(HWND, HWND);
+    virtual DWORD GetControlFlags();
+    virtual DWORD GetActivationPolicy();
+    virtual BOOL OnInactiveSetCursor(LPCRECT, long, long, DWORD, BOOL);
+    virtual void OnInactiveMouseMove(LPCRECT, long, long, DWORD);
+    virtual BOOL OnWindowlessMessage(UINT, WPARAM, LPARAM, LRESULT *);
+    virtual IDropTarget *GetWindowlessDropTarget();
+    virtual void GetClientOffset(long *, long *) const;
+    virtual UINT ParentToClient(LPCRECT, LPPOINT, BOOL) const;
+    virtual void ClientToParent(LPCRECT, LPPOINT) const;
+    virtual BOOL CreateControlWindow(HWND, const CRect &, LPCRECT);
+    virtual void SetInitialDataFormats();
+    virtual const AFX_EVENTMAP *GetEventMap() const;
+    virtual void OnReflectorDestroyed();
+    virtual HRESULT OnOpen(BOOL, LPMSG);
+    virtual CControlFrameWnd *CreateFrameWindow();
+    virtual void ResizeFrameWindow(int, int);
+    virtual void OnFrameClose();
+    virtual HRESULT OnHide();
+    virtual HRESULT OnActivateInPlace(BOOL, LPMSG);
+    virtual void AddFrameLevelUI();
+    virtual void RemoveFrameLevelUI();
+    virtual BOOL BuildSharedMenu();
+    virtual void DestroySharedMenu();
+    virtual LPCLSID GetPropPageIDs(ULONG &);
+    virtual UINT GetUserTypeNameID();
+    virtual DWORD GetMiscStatus();
+    void OnFinalRelease() override;
+    BOOL IsInvokeAllowed(DISPID) override;
+    BOOL GetDispatchIID(IID*) override;
+    const AFX_CONNECTIONMAP*GetConnectionMap() const override;
+    const AFX_INTERFACEMAP*GetInterfaceMap() const override;
+    BOOL OnCreateAggregates() override;
+    IUnknown*GetInterfaceHook(const void*) override;
+    BOOL GetExtraConnectionPoints(CPtrArray*) override;
+    IConnectionPoint*GetConnectionHook(const IID&) override;
+    LRESULT WindowProc(UINT, WPARAM, LPARAM) override;
+    LRESULT DefWindowProcW(UINT, WPARAM, LPARAM) override;
+    BOOL OnSetExtent(DVASPECT dwDrawAspect, const SIZE& size);
 };                                    // 0x390 912
 
 //=============================================================================

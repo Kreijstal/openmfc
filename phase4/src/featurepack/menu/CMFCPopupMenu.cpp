@@ -3213,7 +3213,7 @@ extern "C" int MS_ABI impl__RemoveItem_CMFCPopupMenu__QEAAHH_Z(void* pThis, int 
 // Symbol: ?SaveState@CMFCPopupMenu@@UEAAXXZ
 extern "C" void MS_ABI impl__SaveState_CMFCPopupMenu__UEAAXXZ(void* pThis)
 {
-    if (pThis) static_cast<CMFCPopupMenu*>(pThis)->SaveState();
+    if (pThis) static_cast<CMFCPopupMenu*>(pThis)->CMFCPopupMenu::SaveState();
 }
 
 // Retail (RVA 0xba7d0, mfc140u), fully transcribed:

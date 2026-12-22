@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdlib>
 #include "afx.h"
+#include "afxvirtualtypes.h"
 #include "afxstr.h"
 #include <cstring>
 #include <cstdint>
@@ -1278,6 +1279,22 @@ public:
     HWND m_hWndMDIClient; // Handle to MDI client window
     
 protected:
+
+public:
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    LRESULT DefWindowProcW(UINT, WPARAM, LPARAM) override;
+    BOOL LoadFrame(UINT, DWORD, CWnd*, CCreateContext*) override;
+    CFrameWnd*GetActiveFrame() override;
+    void SetMenuBarVisibility(DWORD) override;
+    BOOL SetMenuBarState(DWORD) override;
+    BOOL OnCreateClient(CREATESTRUCTW*, CCreateContext*) override;
+    void OnUpdateFrameTitle(BOOL) override;
+    void OnUpdateFrameMenu(HMENU) override;
+    void DelayUpdateFrameMenu(HMENU) override;
 };
 
 //=============================================================================
@@ -1290,9 +1307,6 @@ public:
     CMDIChildWnd();
     virtual ~CMDIChildWnd() = default;
 
-    virtual BOOL Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
-                       DWORD dwStyle = 0, const struct tagRECT& rect = {},
-                       CMDIFrameWnd* pParentWnd = nullptr, CCreateContext* pContext = nullptr);
                        
     virtual void ActivateFrame(int nCmdShow = -1);
     virtual int DestroyWindow();
@@ -1304,6 +1318,21 @@ protected:
     int OnCreate(CREATESTRUCTW* create);
     const AFX_MSGMAP* GetMessageMap() const override;
     char _mdichild_padding[16];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
+    DWORD dwStyle = 0, const struct tagRECT& rect = {},
+    CMDIFrameWnd* pParentWnd = nullptr, CCreateContext* pContext = nullptr);
+    virtual void OnUpdateFrameMenu(BOOL, CWnd *, HMENU);
+    virtual BOOL IsTabbedMDIChild() { return FALSE; }
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    LRESULT DefWindowProcW(UINT, WPARAM, LPARAM) override;
+    BOOL LoadFrame(UINT, DWORD, CWnd*, CCreateContext*) override;
+    UINT GetTrackingID() override;
+    CWnd*GetMessageBar() override;
+    void OnUpdateFrameTitle(BOOL) override;
 };
 
 //=============================================================================
@@ -1369,6 +1398,11 @@ protected:
     unsigned long m_clrBackground;
     void* m_hBackgroundImage;
     char _dialogex_padding[48];
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
 };
 
 //=============================================================================
@@ -1660,6 +1694,10 @@ protected:
     unsigned long m_dwFlags;
     
     char _colordialog_padding[64];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL OnColorOK();
 };
 
 // CFontDialog - Font selection dialog
@@ -1727,6 +1765,9 @@ protected:
     PRINTDLGW m_pdActual{};
     virtual CPrintDialog* AttachOnSetup();
     void OnPrintSetup();
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 static_assert(sizeof(CPrintDialog) == 432);
 
@@ -1803,6 +1844,11 @@ protected:
     SIZE m_sizePaper;
 
     char _pagesetupdialog_padding[88];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual UINT PreDrawPage(WORD, WORD, LPPAGESETUPDLG);
+    virtual UINT OnDrawPage(CDC *, UINT, LPRECT);
 };
 
 // CFindReplaceDialog - Find/Replace dialog (modeless)
@@ -1841,6 +1887,9 @@ protected:
     unsigned char m_fr[64];  // sizeof(FINDREPLACEW) = 56 on x64, plus padding
     wchar_t m_szFindWhat[256];
     wchar_t m_szReplaceWith[256];
+
+public:
+    void PostNcDestroy() override;
 };
 
 //=============================================================================
@@ -1856,7 +1905,6 @@ public:
     CWinApp(const wchar_t* lpszAppName = nullptr);
     virtual ~CWinApp();
     
-    virtual int InitApplication();
     virtual BOOL InitInstance() override;
     virtual int ExitInstance() override;
     virtual int Run() override;
@@ -1897,6 +1945,48 @@ public:
     BOOL m_bTaskBarInterfacesAvailable;
     IUnknown* m_pTaskbarList;              // +0x168
     IUnknown* m_pTaskbarList3;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual UINT GetProfileIntW(LPCTSTR, LPCTSTR, int);
+    virtual BOOL WriteProfileInt(LPCTSTR, LPCTSTR, int);
+    virtual CString GetProfileStringW(LPCTSTR, LPCTSTR, LPCTSTR);
+    virtual BOOL WriteProfileStringW(LPCTSTR, LPCTSTR, LPCTSTR);
+    virtual BOOL GetProfileBinary(LPCTSTR, LPCTSTR, LPBYTE *, UINT *);
+    virtual BOOL WriteProfileBinary(LPCTSTR, LPCTSTR, LPBYTE, UINT);
+    virtual void InitLibId();
+    virtual BOOL Register();
+    virtual BOOL Unregister();
+    virtual CDocument *OpenDocumentFile(LPCTSTR);
+    virtual CDocument *OpenDocumentFile(LPCTSTR, BOOL);
+    virtual void AddToRecentFileList(LPCTSTR);
+    virtual int InitApplication();
+    virtual BOOL SaveAllModified();
+    virtual int DoMessageBox(LPCTSTR, UINT, UINT);
+    virtual void DoWaitCursor(int);
+    virtual BOOL OnDDECommand(LPTSTR);
+    virtual void WinHelpW(DWORD_PTR, UINT);
+    virtual void HtmlHelpW(DWORD_PTR, UINT);
+    virtual void WinHelpInternal(DWORD_PTR, UINT);
+    virtual HRESULT RegisterWithRestartManager(BOOL, const CString &);
+    virtual HRESULT RegisterWithRestartManager(LPCWSTR, DWORD, APPLICATION_RECOVERY_CALLBACK, LPVOID, DWORD, DWORD);
+    virtual DWORD ApplicationRecoveryCallback(LPVOID);
+    virtual BOOL SupportsRestartManager() const;
+    virtual BOOL SupportsApplicationRecovery() const;
+    virtual BOOL SupportsAutosaveAtRestart() const;
+    virtual BOOL SupportsAutosaveAtInterval() const;
+    virtual BOOL ReopenPreviousFilesAtRestart() const;
+    virtual BOOL RestoreAutosavedFilesAtRestart() const;
+    virtual DWORD GetApplicationRestartFlags() { return 0; }
+    virtual LPVOID GetApplicationRecoveryParameter() { return nullptr; }
+    virtual DWORD GetApplicationRecoveryPingInterval();
+    virtual CDataRecoveryHandler *GetDataRecoveryHandler();
+    virtual BOOL IsTaskbarInteractionEnabled();
+    virtual BOOL RestartInstance();
+    virtual HINSTANCE LoadAppLangResourceDLL();
+    virtual BOOL LoadSysPolicies();
+    const AFX_MSGMAP *GetMessageMap() const override;
+    LRESULT ProcessWndProcException(CException*, const MSG*) override;
 };
 static_assert(sizeof(CWinApp) == 0x178 && offsetof(CWinApp, m_pRecentFileList) == 0x118);
 static_assert(offsetof(CWinApp, m_dwPolicies) == 0x148 && offsetof(CWinApp, m_pTaskbarList3) == 0x170);
@@ -2539,6 +2629,24 @@ public:
     void* CloseEnhanced();
     
 protected:
+
+public:
+    void SetAttribDC(HDC) override;
+    void SetOutputDC(HDC) override;
+    void ReleaseOutputDC() override;
+    CPoint SetViewportOrg(int, int) override;
+    CPoint OffsetViewportOrg(int, int) override;
+    CSize SetViewportExt(int, int) override;
+    CSize ScaleViewportExt(int, int, int, int) override;
+    int GetClipBox(LPRECT) const override;
+    BOOL PtVisible(int, int) const override;
+    BOOL RectVisible(LPCRECT) const override;
+    BOOL TextOutW(int, int, const wchar_t*, int) override;
+    BOOL ExtTextOutW(int, int, UINT, LPCRECT, const wchar_t*, UINT, const int*) override;
+    CSize TabbedTextOutW(int, int, const wchar_t*, int, int, int*, int) override;
+    int DrawTextW(const wchar_t*, int, LPRECT, UINT) override;
+    int DrawTextExW(wchar_t*, int, LPRECT, UINT, LPDRAWTEXTPARAMS) override;
+    int Escape(int, int, const char*, void*) override;
 };
 
 //=============================================================================
@@ -2871,9 +2979,6 @@ public:
     CButton() = default;
     virtual ~CButton() = default;
 
-    int Create(const wchar_t* lpszCaption, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
-        return CWnd::Create(L"BUTTON", lpszCaption, dwStyle, rect, pParentWnd, nID);
-    }
 
     unsigned int GetState() const {
         return m_hWnd ? (unsigned int)::SendMessageW(m_hWnd, BM_GETSTATE, 0, 0) : 0;
@@ -2905,6 +3010,14 @@ public:
     void* SetIcon(void* hIcon) {
         return m_hWnd ? (void*)::SendMessageW(m_hWnd, BM_SETIMAGE, IMAGE_ICON, (LPARAM)hIcon) : nullptr;
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(const wchar_t* lpszCaption, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    return CWnd::Create(L"BUTTON", lpszCaption, dwStyle, rect, pParentWnd, nID);
+    }
+    virtual void DrawItem(LPDRAWITEMSTRUCT);
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 };
 
 // CEdit - Edit control wrapper
@@ -2972,9 +3085,6 @@ public:
     CStatic() = default;
     virtual ~CStatic() = default;
 
-    int Create(const wchar_t* lpszText, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID = 0xFFFF) {
-        return CWnd::Create(L"STATIC", lpszText, dwStyle, rect, pParentWnd, nID);
-    }
 
     void* GetBitmap() const {
         return m_hWnd ? (void*)::SendMessageW(m_hWnd, STM_GETIMAGE, IMAGE_BITMAP, 0) : nullptr;
@@ -2994,6 +3104,14 @@ public:
     void* SetEnhMetaFile(void* hMetaFile) {
         return m_hWnd ? (void*)::SendMessageW(m_hWnd, STM_SETIMAGE, IMAGE_ENHMETAFILE, (LPARAM)hMetaFile) : nullptr;
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(const wchar_t* lpszText, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID = 0xFFFF) {
+    return CWnd::Create(L"STATIC", lpszText, dwStyle, rect, pParentWnd, nID);
+    }
+    virtual void DrawItem(LPDRAWITEMSTRUCT);
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 };
 
 // CListBox - List box control wrapper
@@ -3194,12 +3312,17 @@ public:
     CDragListBox() = default;
     virtual ~CDragListBox();
 
+    void DrawSingle(int nItem);
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void DrawInsert(int nItem);
     virtual int BeginDrag(CPoint pt);
     virtual void CancelDrag(CPoint pt);
     virtual unsigned int Dragging(CPoint pt);
     virtual void Dropped(int nSrcIndex, CPoint pt);
-    virtual void DrawInsert(int nItem);
-    void DrawSingle(int nItem);
+    void PreSubclassWindow() override;
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 };
 
 // CSplitButton - split drop-down button wrapper
@@ -3212,6 +3335,9 @@ public:
     int Create(const wchar_t* lpszCaption, DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID);
     void SetDropDownMenu(unsigned int nMenuId, unsigned int nSubMenu = 0);
     void SetDropDownMenu(CMenu* pMenu);
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 // CScrollBar - Scroll bar control wrapper
@@ -3221,9 +3347,6 @@ public:
     CScrollBar() = default;
     virtual ~CScrollBar() = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
-        return CWnd::Create(L"SCROLLBAR", L"", dwStyle, rect, pParentWnd, nID);
-    }
 
     int GetScrollPos() const {
         return m_hWnd ? ::GetScrollPos(m_hWnd, SB_CTL) : 0;
@@ -3245,6 +3368,12 @@ public:
     int EnableScrollBar(unsigned int nArrowFlags = ESB_ENABLE_BOTH) {
         return m_hWnd ? ::EnableScrollBar(m_hWnd, SB_CTL, nArrowFlags) : FALSE;
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    return CWnd::Create(L"SCROLLBAR", L"", dwStyle, rect, pParentWnd, nID);
+    }
 };
 
 // CSliderCtrl - Slider/Trackbar control wrapper
@@ -3254,11 +3383,6 @@ public:
     CSliderCtrl() = default;
     virtual ~CSliderCtrl() = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
-        return CWnd::CreateEx(0, L"msctls_trackbar32", L"", dwStyle, rect.left, rect.top,
-            rect.right - rect.left, rect.bottom - rect.top,
-            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
-    }
 
     int GetPos() const {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, TBM_GETPOS, 0, 0) : 0;
@@ -3296,6 +3420,15 @@ public:
     int GetLineSize() const {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, TBM_GETLINESIZE, 0, 0) : 1;
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    return CWnd::CreateEx(0, L"msctls_trackbar32", L"", dwStyle, rect.left, rect.top,
+    rect.right - rect.left, rect.bottom - rect.top,
+    pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
+    }
+    virtual BOOL CreateEx(DWORD, DWORD, const RECT &, CWnd *, UINT);
 };
 
 // CProgressCtrl - Progress bar control wrapper
@@ -3305,11 +3438,6 @@ public:
     CProgressCtrl() = default;
     virtual ~CProgressCtrl() = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
-        return CWnd::CreateEx(0, L"msctls_progress32", L"", dwStyle, rect.left, rect.top,
-            rect.right - rect.left, rect.bottom - rect.top,
-            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
-    }
 
     int GetPos() const {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, PBM_GETPOS, 0, 0) : 0;
@@ -3342,6 +3470,15 @@ public:
             lower = range.iLow; upper = range.iHigh;
         } else { lower = 0; upper = 0; }
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    return CWnd::CreateEx(0, L"msctls_progress32", L"", dwStyle, rect.left, rect.top,
+    rect.right - rect.left, rect.bottom - rect.top,
+    pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
+    }
+    virtual BOOL CreateEx(DWORD, DWORD, const RECT &, CWnd *, UINT);
 };
 
 // CSpinButtonCtrl - Spin button (up-down) control wrapper
@@ -3351,11 +3488,6 @@ public:
     CSpinButtonCtrl() = default;
     virtual ~CSpinButtonCtrl() = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
-        return CWnd::CreateEx(0, L"msctls_updown32", L"", dwStyle, rect.left, rect.top,
-            rect.right - rect.left, rect.bottom - rect.top,
-            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
-    }
 
     int GetPos() const {
         return m_hWnd ? (int)LOWORD(::SendMessageW(m_hWnd, UDM_GETPOS, 0, 0)) : 0;
@@ -3400,6 +3532,15 @@ public:
     unsigned int GetBase() const {
         return m_hWnd ? (unsigned int)::SendMessageW(m_hWnd, UDM_GETBASE, 0, 0) : 10;
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    return CWnd::CreateEx(0, L"msctls_updown32", L"", dwStyle, rect.left, rect.top,
+    rect.right - rect.left, rect.bottom - rect.top,
+    pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
+    }
+    virtual BOOL CreateEx(DWORD, DWORD, const RECT &, CWnd *, UINT);
 };
 
 // CStatusBarCtrl - Status bar common control wrapper
@@ -3417,8 +3558,11 @@ public:
     CString GetTipText(int nPane) const;
 
     // Overridables (declared public for thunk compatibility, matching CWnd::OnChildNotify)
-    virtual void DrawItem(void* lpDrawItemStruct);
     virtual BOOL OnChildNotify(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* pResult);
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void DrawItem(void* lpDrawItemStruct);
 };
 
 // CListCtrl - List view control wrapper
@@ -3507,6 +3651,12 @@ public:
     int DeleteColumn(int nCol) {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, LVM_DELETECOLUMN, nCol, 0) : 0;
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void DrawItem(LPDRAWITEMSTRUCT);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 };
 
 // CTreeCtrl - Tree view control wrapper
@@ -3591,6 +3741,9 @@ public:
         tvi.lParam = (LPARAM)dwData;
         return (int)::SendMessageW(m_hWnd, TVM_SETITEMW, 0, (LPARAM)&tvi);
     }
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 // CTabCtrl - Tab control wrapper
@@ -3600,11 +3753,6 @@ public:
     CTabCtrl() = default;
     virtual ~CTabCtrl() = default;
 
-    int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
-        return CWnd::CreateEx(0, L"SysTabControl32", L"", dwStyle, rect.left, rect.top,
-            rect.right - rect.left, rect.bottom - rect.top,
-            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
-    }
 
     int GetItemCount() const {
         return m_hWnd ? (int)::SendMessageW(m_hWnd, TCM_GETITEMCOUNT, 0, 0) : 0;
@@ -3631,6 +3779,18 @@ public:
     void AdjustRect(int bLarger, struct tagRECT* lpRect) {
         if (m_hWnd && lpRect) ::SendMessageW(m_hWnd, TCM_ADJUSTRECT, bLarger ? TRUE : FALSE, (LPARAM)lpRect);
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual int Create(DWORD dwStyle, const struct tagRECT& rect, CWnd* pParentWnd, unsigned int nID) {
+    return CWnd::CreateEx(0, L"SysTabControl32", L"", dwStyle, rect.left, rect.top,
+    rect.right - rect.left, rect.bottom - rect.top,
+    pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
+    }
+    virtual BOOL CreateEx(DWORD, DWORD, const RECT &, CWnd *, UINT);
+    virtual void DrawItem(LPDRAWITEMSTRUCT);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
 };
 
 struct CPrintInfo {
@@ -3766,6 +3926,11 @@ public:
     CFont m_lfRichPreviewFont;
     void* m_previewInterfaces[5]{};
     IUnknown* m_pPreviewHandlerSite = nullptr;
+
+public:
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+    void OnFinalRelease() override;
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 class CPreviewView;
@@ -3786,6 +3951,15 @@ public:
     CDocument* GetDocument() const;
     static CSplitterWnd* GetParentSplitter(const CWnd*,BOOL = FALSE);
     CScrollBar* GetScrollBarCtrl(int) const override;
+    CFrameWnd* GetParentFrame() const;
+    CDocument* m_pDocument;
+    BOOL m_bInitialRedraw;
+    BOOL m_bFrameOwnsView;
+protected:
+    void PostNcDestroy() override;
+
+public:
+    // Virtual functions in the order of the public headers.
     virtual BOOL IsSelected(const CObject*) const;
     virtual BOOL OnScroll(UINT,UINT,BOOL = TRUE);
     virtual BOOL OnScrollBy(CSize,BOOL = TRUE);
@@ -3806,12 +3980,6 @@ public:
     virtual void OnPrint(CDC*,void*);
     virtual void OnEndPrinting(void*,void*);
     virtual void OnEndPrintPreview(CDC*,void*,POINT,CPreviewView*);
-    CFrameWnd* GetParentFrame() const;
-    CDocument* m_pDocument;
-    BOOL m_bInitialRedraw;
-    BOOL m_bFrameOwnsView;
-protected:
-    void PostNcDestroy() override;
 };
 static_assert(sizeof(CView)==248,"native CView layout");
 
@@ -3892,6 +4060,13 @@ public:
     BOOL m_bInitDlgCompleted;
     _AFX_OCC_DIALOG_INFO* m_pOccDialogInfo;
     _AFX_OCC_DIALOG_INFO* m_pCreatedOccDialogInfo;
+
+public:
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT get_accName(VARIANT, BSTR*) override;
+    HRESULT accLocation(LONG*, LONG*, LONG*, LONG*, VARIANT) override;
+    HRESULT accHitTest(LONG, LONG, VARIANT*) override;
 };
 static_assert(sizeof(CFormView)==352,"native CFormView layout");
 
@@ -3953,6 +4128,9 @@ public:
     BOOL OnChildNotify(UINT, WPARAM, LPARAM, LRESULT*) override;
     virtual void DrawItem(DRAWITEMSTRUCT*);
     CListCtrl* GetListCtrl() const;
+
+public:
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
 };
 
 class CTreeView : public CCtrlView {
@@ -3962,6 +4140,9 @@ public:
     const AFX_MSGMAP* GetMessageMap() const override;
     static const AFX_MSGMAP* GetThisMessageMap();
     CTreeCtrl* GetTreeCtrl() const;
+
+public:
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
 };
 static_assert(sizeof(CListView) == 0x108 && sizeof(CTreeView) == 0x108);
 
@@ -4288,8 +4469,6 @@ public:
                 VARIANT* pvaIn = nullptr, VARIANT* pvaOut = nullptr);
     BOOL LoadFromResource(const wchar_t* lpszResource);
     BOOL LoadFromResource(UINT nRes);
-    virtual BOOL GetSource(CString& strRef);
-    virtual HRESULT OnGetOptionKeyPath(wchar_t** ppszKey, DWORD dwReserved);
 
     // Printing
     void Print();
@@ -4300,30 +4479,6 @@ public:
     CWnd* GetControlWindow() const { return const_cast<CWnd*>(&m_wndBrowser); }
 
     // Events (virtual overrides)
-    virtual void OnBeforeNavigate2(const wchar_t* lpszURL, DWORD nFlags,
-                                   const wchar_t* lpszTargetFrameName,
-                                   CByteArray& baPostData,
-                                   const wchar_t* lpszHeaders, BOOL* pbCancel);
-    virtual void OnNavigateComplete2(const wchar_t* lpszURL);
-    virtual void OnDocumentComplete(const wchar_t* lpszURL);
-    virtual void OnProgressChange(long Progress, long ProgressMax);
-    virtual void OnTitleChange(const wchar_t* lpszText);
-    virtual void OnStatusTextChange(const wchar_t* lpszText);
-    virtual void OnCommandStateChange(long lCommand, BOOL bEnable);
-    virtual void OnDownloadBegin();
-    virtual void OnDownloadComplete();
-    virtual void OnFullScreen(BOOL bFullScreen);
-    virtual void OnMenuBar(BOOL bMenuBar);
-    virtual void OnNavigateError(const wchar_t* lpszURL, const wchar_t* lpszFrame,
-                                 DWORD dwError, BOOL* pbCancel);
-    virtual void OnNewWindow2(LPDISPATCH* ppDisp, BOOL* bCancel);
-    virtual void OnPropertyChange(const wchar_t* lpszProperty);
-    virtual void OnQuit();
-    virtual void OnStatusBar(BOOL bStatusBar);
-    virtual void OnTheaterMode(BOOL bTheaterMode);
-    virtual void OnToolBar(BOOL bToolBar);
-    virtual void OnVisible(BOOL bVisible);
-    virtual HRESULT OnTranslateUrl(DWORD dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut);
 
     // Command UI update handlers
     void OnUpdateEditCopy(CCmdUI* pCmdUI);
@@ -4333,6 +4488,55 @@ public:
 public:
     CWnd m_wndBrowser;
     IWebBrowser2* m_pBrowser = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL GetSource(CString& strRef);
+    virtual HRESULT OnShowContextMenu(DWORD, LPPOINT, LPUNKNOWN, LPDISPATCH);
+    virtual HRESULT OnGetExternal(LPDISPATCH *);
+    virtual HRESULT OnGetHostInfo(DOCHOSTUIINFO *);
+    virtual HRESULT OnShowUI(DWORD, LPOLEINPLACEACTIVEOBJECT, LPOLECOMMANDTARGET, LPOLEINPLACEFRAME, LPOLEINPLACEUIWINDOW);
+    virtual HRESULT OnHideUI();
+    virtual HRESULT OnUpdateUI();
+    virtual HRESULT OnEnableModeless(BOOL);
+    virtual HRESULT OnDocWindowActivate(BOOL);
+    virtual HRESULT OnFrameWindowActivate(BOOL);
+    virtual HRESULT OnResizeBorder(LPCRECT, LPOLEINPLACEUIWINDOW, BOOL);
+    virtual HRESULT OnTranslateAccelerator(LPMSG, const GUID *, DWORD);
+    virtual HRESULT OnGetOptionKeyPath(wchar_t** ppszKey, DWORD dwReserved);
+    virtual HRESULT OnFilterDataObject(LPDATAOBJECT, LPDATAOBJECT *);
+    virtual HRESULT OnTranslateUrl(DWORD dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut);
+    virtual HRESULT OnGetDropTarget(LPDROPTARGET, LPDROPTARGET *);
+    virtual void OnNavigateComplete2(const wchar_t* lpszURL);
+    virtual void OnBeforeNavigate2(const wchar_t* lpszURL, DWORD nFlags,
+    const wchar_t* lpszTargetFrameName,
+    CByteArray& baPostData,
+    const wchar_t* lpszHeaders, BOOL* pbCancel);
+    virtual void OnStatusTextChange(const wchar_t* lpszText);
+    virtual void OnProgressChange(long Progress, long ProgressMax);
+    virtual void OnCommandStateChange(long lCommand, BOOL bEnable);
+    virtual void OnDownloadBegin();
+    virtual void OnDownloadComplete();
+    virtual void OnTitleChange(const wchar_t* lpszText);
+    virtual void OnPropertyChange(const wchar_t* lpszProperty);
+    virtual void OnNewWindow2(LPDISPATCH* ppDisp, BOOL* bCancel);
+    virtual void OnDocumentComplete(const wchar_t* lpszURL);
+    virtual void OnQuit();
+    virtual void OnVisible(BOOL bVisible);
+    virtual void OnToolBar(BOOL bToolBar);
+    virtual void OnMenuBar(BOOL bMenuBar);
+    virtual void OnStatusBar(BOOL bStatusBar);
+    virtual void OnFullScreen(BOOL bFullScreen);
+    virtual void OnTheaterMode(BOOL bTheaterMode);
+    virtual void OnNavigateError(const wchar_t* lpszURL, const wchar_t* lpszFrame,
+    DWORD dwError, BOOL* pbCancel);
+    virtual void NavigateComplete2(LPDISPATCH, VARIANT *);
+    virtual void BeforeNavigate2(LPDISPATCH, VARIANT *, VARIANT *, VARIANT *, VARIANT *, VARIANT *, VARIANT_BOOL *);
+    virtual void DocumentComplete(LPDISPATCH, VARIANT *);
+    virtual void NavigateError(LPDISPATCH, VARIANT *, VARIANT *, VARIANT *, VARIANT_BOOL *);
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void OnDrawIconicThumbnailOrLivePreview(CDC&, CRect, CSize, BOOL, BOOL&) override;
+    BOOL PreTranslateMessage(MSG*) override;
 };
 static_assert(sizeof(CHtmlView) == 0x250);
 static_assert(offsetof(CHtmlView, m_wndBrowser) == 0x160);
@@ -4566,6 +4770,9 @@ public:
     CRuntimeClass* m_pPreviewFrameClass = nullptr;
     CRuntimeClass* m_pPreviewViewClass = nullptr;
     CString m_strDocStrings;
+
+public:
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
 };
 
 // CSingleDocTemplate - Single document interface template
@@ -4667,12 +4874,14 @@ public:
     virtual ~CCriticalSection();
 
     // Operations
-    virtual BOOL Lock();
+    BOOL Lock();
     virtual BOOL Lock(DWORD dwTimeout);
     virtual BOOL Unlock();
 
     // Data
     CRITICAL_SECTION m_sect;
+
+public:
 };
 
 // CMutex - inter-process mutex

@@ -101,8 +101,15 @@ public:
 
 protected:
     friend long __cdecl impl__OnActivateView_CDocObjectServer__MEAAJXZ(void*);
-    virtual HRESULT OnActivateView();
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnApplyViewState(CArchive &);
+    virtual void OnSaveViewState(CArchive &);
+    virtual HRESULT OnActivateView();
+    virtual void OnCloseDocument();
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 static_assert(sizeof(CDocObjectServer) == 0x90);

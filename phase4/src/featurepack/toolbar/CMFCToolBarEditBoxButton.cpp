@@ -1254,3 +1254,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCToolBarEditBoxButton__UEAAHPEAVCWnd__
     pData->m_strAccValue = pThis->m_strText;
     return 1;
 }
+
+BOOL CMFCToolBarEditBoxButton::HaveHotBorder() const {
+    const auto* edit = WndEdit(this);
+    return !edit || !edit->m_hWnd || !(::GetWindowLongW(edit->m_hWnd, GWL_STYLE) & WS_VISIBLE);
+}

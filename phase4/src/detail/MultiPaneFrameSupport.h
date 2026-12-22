@@ -11,7 +11,7 @@ public:
     static CRuntimeClass* AFXAPI GetThisClass();
     CRuntimeClass* GetRuntimeClass() const override;
     void AddPane(CBasePane* pane) override;
-    void RemovePane(CBasePane* pane, BOOL destroy = FALSE) override;
+    void RemovePane(CBasePane* pane, BOOL destroy = FALSE);
     void AdjustLayout() override;
     CWnd* GetPane() const override;
     CWnd* GetFirstVisiblePane() const override;
@@ -33,6 +33,41 @@ private:
 
 public:
     HWND m_hWndLastFocused = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL DockFrame(CPaneFrameWnd *, AFX_DOCK_METHOD);
+    virtual BOOL DockPane(CDockablePane *);
+    virtual BOOL AddRecentPane(CDockablePane *);
+    virtual void DockRecentPaneToMainFrame(CDockablePane *);
+    virtual BOOL InsertPane(CBasePane *, CBasePane *, BOOL);
+    BOOL CanBeDockedToPane(const CDockablePane *) const override;
+    BOOL CanBeAttached() const override;
+    void RemovePane(CBasePane *, BOOL, BOOL) override;
+    void ReplacePane(CBasePane *, CBasePane *) override;
+    void CheckGripperVisibility() override;
+    BOOL SetPreDockState(AFX_PREDOCK_STATE, CBasePane *, AFX_DOCK_METHOD) override;
+    void OnDockToRecentPos() override;
+    int GetPaneCount() const override;
+    int GetVisiblePaneCount() const override;
+    CString GetCaptionText() override;
+    void CalcExpectedDockedRect(CWnd *, CPoint, CRect &, BOOL &, CDockablePane **) override;
+    CBasePane *PaneFromPoint(CPoint, int, BOOL) override;
+    void OnPaneRecalcLayout() override;
+    BOOL SaveState(LPCTSTR, UINT) override;
+    BOOL LoadState(LPCTSTR, UINT) override;
+    void SetDockState(CDockingManager *) override;
+    void StoreRecentDockSiteInfo(CPane *) override;
+    void StoreRecentTabRelatedInfo(CDockablePane *, CDockablePane *) override;
+    void OnShowPane(CDockablePane *, BOOL) override;
+    void RemoveNonValidPanes() override;
+    void OnSetRollUpTimer() override;
+    void OnKillRollUpTimer() override;
+    void AdjustPaneFrames() override;
+    void ConvertToTabbedDocument() override;
+    void SaveRecentFloatingState() override;
+    void CloseMiniFrame() override;
+    CDockablePane *DockPaneStandard(BOOL &) override;
 };
 
 namespace openmfc::detail {

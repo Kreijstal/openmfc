@@ -36,7 +36,7 @@ extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCVisualManagerWindows7__UEAAXPE
 extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCMFCRibbonProgressBar__VCRect__2H_Z(
     CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCRibbonProgressBar* pProgress,
     CRect rectProgress, CRect rectChunk, int bInfiniteMode) {
-    pThis->CMFCVisualManagerWindows7::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
+    pThis->CMFCVisualManagerWindows::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
 }
 CMFCVisualManagerWindows7::CMFCVisualManagerWindows7() {
     new (_styleData) openmfc::detail::visual::WindowsResources;
@@ -258,7 +258,7 @@ extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerWindows7__SAXXZ()
 
 // Symbol: ?CleanUp@CMFCVisualManagerWindows7@@UEAAXXZ
 extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(CMFCVisualManagerWindows7* pThis) {
-    if (pThis) static_cast<CMFCVisualManagerWindows7*>(pThis)->CleanUp();
+    if (pThis) static_cast<CMFCVisualManagerWindows7*>(pThis)->CMFCVisualManagerWindows7::CleanUp();
 }
 
 // Symbol: ?DrawNcBtn@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@AEBVCRect@@IW4AFX_BUTTON_STATE@CMFCVisualManager@@HHH@Z

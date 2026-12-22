@@ -51,6 +51,10 @@ class CMFCImageEditorPaletteBar : public CMFCToolBar {
 public:
     BOOL CreatePalette(CWnd* parent, const CRect& bounds);
     void UpdateTools(CMFCImagePaintArea::IMAGE_EDIT_MODE mode);
+
+public:
+    int GetRowHeight() const override;
+    BOOL IsButtonExtraSizeAvailable() const override { return FALSE; }
 };
 
 class CMFCImageEditorDialog : public CDialogEx {

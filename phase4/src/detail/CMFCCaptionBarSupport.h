@@ -70,12 +70,6 @@ public:
     CSize CalcFixedLayout(BOOL stretch, BOOL horizontal) override;
     void RecalcLayout() override;
     virtual void AdjustLayout();
-    virtual void OnDrawBackground(CDC* dc, CRect rect);
-    virtual void OnDrawBorder(CDC* dc, CRect rect);
-    virtual void OnDrawText(CDC* dc, CRect rect, const CString& text);
-    virtual void OnDrawImage(CDC* dc, CRect rect);
-    virtual void OnDrawButton(CDC* dc, CRect rect, const CString& label, BOOL enabled);
-    virtual CSize GetTextSize(CDC* dc, const CString& text);
 
     CSize GetImageSize() const;
     BOOL CheckRectangle(CRect& source, const CRect& other, BOOL leftOf);
@@ -150,6 +144,18 @@ public:
     BOOL m_bIsCloseBtnHighlighted;
     BOOL m_bCloseTracked;
     CRect m_rectClose;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnDrawBackground(CDC* dc, CRect rect);
+    virtual void OnDrawBorder(CDC* dc, CRect rect);
+    virtual void OnDrawText(CDC* dc, CRect rect, const CString& text);
+    virtual void OnDrawImage(CDC* dc, CRect rect);
+    virtual void OnDrawButton(CDC* dc, CRect rect, const CString& label, BOOL enabled);
+    virtual CSize GetTextSize(CDC* dc, const CString& text);
+    BOOL DoesAllowDynInsertBefore() const override { return FALSE; }
+    void OnUpdateCmdUI(CFrameWnd *, BOOL) override;
+    BOOL OnShowControlBarMenu(CPoint) override { return FALSE; }
 };
 
 namespace openmfc { namespace detail { namespace cmfccaptionbar {

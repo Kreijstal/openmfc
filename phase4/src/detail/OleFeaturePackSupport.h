@@ -13,6 +13,14 @@ public:
 
     CDockingManager m_dockManager;
     BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL OnShowPanes(BOOL);
+    virtual void AdjustDockingLayout(HDWP);
+    virtual BOOL OnMoveMiniFrame(CWnd *);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
 };
 static_assert(sizeof(COleCntrFrameWndEx) == 0x548);
 static_assert(offsetof(COleCntrFrameWndEx, m_dockManager) == 0x1e0);

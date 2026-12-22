@@ -26,6 +26,9 @@ static_assert(offsetof(CTypeLibCache,m_ptinfo)==0x28,"native cached type informa
 static_assert(offsetof(CTypeLibCache,m_cRef)==0x30,"native cache lock count");
 class CTypeLibCacheMap : public CMapPtrToPtr {
 public:
+
+public:
+    // Virtual functions in the order of the public headers.
     virtual void RemoveAll(void* except);
 };
 extern "C" void MS_ABI impl__Cache_CTypeLibCache__QEAAXKPEAUITypeLib___Z(void*,unsigned long,ITypeLib*);

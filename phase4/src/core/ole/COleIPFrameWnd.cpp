@@ -377,7 +377,7 @@ extern "C" int MS_ABI impl__OnCreateControlBars_COleIPFrameWnd__UEAAHPEAVCWnd__0
 
 // Symbol: ?BuildSharedMenu@COleIPFrameWnd@@MEAAHXZ
 extern "C" int MS_ABI impl__BuildSharedMenu_COleIPFrameWnd__MEAAHXZ(COleIPFrameWnd* frame) {
-    return frame && frame->COleIPFrameWnd::BuildSharedMenu() == S_OK;
+    return frame && frame->COleIPFrameWnd::BuildSharedMenu(FALSE) == S_OK;
 }
 
 // The public headers place this virtual at another position than OpenMFC does.

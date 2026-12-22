@@ -333,10 +333,10 @@ public:
     CRecordView(UINT);
     CRecordView(const wchar_t*);
     virtual ~CRecordView();
-    virtual CRecordset* OnGetRecordset() = 0; // SDK slot 112
+ // SDK slot 112
     BOOL IsOnFirstRecord();
     BOOL IsOnLastRecord();
-    virtual BOOL OnMove(UINT);              // SDK slot 113
+              // SDK slot 113
     void OnInitialUpdate() override;
     CRecordset* GetRecordset() { return OnGetRecordset(); }
     const AFX_MSGMAP* GetMessageMap() const override;
@@ -346,6 +346,11 @@ public:
     void OnUpdateRecordNext(CCmdUI*);
     void OnUpdateRecordLast(CCmdUI*);
     BOOL m_bOnFirstRecord,m_bOnLastRecord;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CRecordset* OnGetRecordset() = 0;
+    virtual BOOL OnMove(UINT);
 };
 static_assert(sizeof(CRecordView)==360,"native CRecordView layout");
 

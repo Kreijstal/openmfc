@@ -16,6 +16,11 @@ public:
     void OnLButtonUp(UINT flags, CPoint point);
     BOOL OnSendCommand(const CMFCToolBarButton* button);
     void OnUpdateCmdUI(CFrameWnd* frame, BOOL disable);
+
+public:
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    BOOL LoadBitmapW(UINT, UINT, UINT, BOOL, UINT, UINT) override;
+    BOOL LoadToolBar(UINT, UINT, UINT, BOOL, UINT, UINT, UINT) override;
 };
 
 class CMFCDropDownFrame : public CMiniFrameWnd {
@@ -78,6 +83,9 @@ public:
 private:
     void StopTimer();
     void ClosePopup();
+
+public:
+    BOOL IsExtraSize() const override;
 };
 
 static_assert(sizeof(CMFCDropDownToolBar) == 0x1350);

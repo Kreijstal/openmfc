@@ -55,7 +55,6 @@ class CBaseTransition : public CObject {
 public:
     ANIMATION_CLASS(CBaseTransition)
     ~CBaseTransition() override { if (transition) transition->Release(); }
-    virtual BOOL Create(IUIAnimationTransitionLibrary*, IUIAnimationTransitionFactory*) = 0;
     IUIAnimationTransition* GetTransition(IUIAnimationTransitionLibrary*, IUIAnimationTransitionFactory*);
     BOOL AddToStoryboard(IUIAnimationStoryboard*);
     BOOL AddToStoryboardAtKeyframes(IUIAnimationStoryboard*);
@@ -66,6 +65,10 @@ public:
     CBaseKeyFrame* end = nullptr;
     CAnimationVariable* variable = nullptr;
     BOOL added = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL Create(IUIAnimationTransitionLibrary*, IUIAnimationTransitionFactory*) = 0;
 };
 static_assert(sizeof(CBaseTransition) == 56 && offsetof(CBaseTransition, variable) == 0x28);
 
@@ -81,19 +84,24 @@ public:
     ~CAnimationBaseObject() override;
     BOOL CreateTransitions();
     void SetID(UINT object, UINT group);
-    virtual BOOL ApplyTransitions(IUIAnimationStoryboard*, BOOL keyed);
-    virtual void ClearTransitions(BOOL destroy);
-    virtual void EnableValueChangedEvent(CAnimationController*, BOOL);
-    virtual void EnableIntegerValueChangedEvent(CAnimationController*, BOOL);
-    virtual BOOL ContainsVariable(IUIAnimationVariable*);
 protected:
-    virtual void GetAnimationVariableList(AnimationVariables& list) = 0;
-    virtual void SetParentAnimationObjects();
     UINT group = 0;
     UINT object = 0;
     DWORD_PTR data = 0;
     BOOL destroyTransitions = TRUE;
     CAnimationController* controller = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL ApplyTransitions(IUIAnimationStoryboard*, BOOL keyed);
+    virtual void ClearTransitions(BOOL destroy);
+    virtual void EnableValueChangedEvent(CAnimationController*, BOOL);
+    virtual void EnableIntegerValueChangedEvent(CAnimationController*, BOOL);
+    virtual BOOL ContainsVariable(IUIAnimationVariable*);
+    virtual void GetAnimationVariableList(AnimationVariables& list) = 0;
+protected:
+    virtual void SetParentAnimationObjects();
+public:
 };
 static_assert(sizeof(CAnimationBaseObject) == 40);
 

@@ -8,10 +8,6 @@ public:
     CDockSite() = default;
     ~CDockSite() override;
 
-    virtual BOOL Create(DWORD style, const RECT& rect, CWnd* parent, DWORD controlBarStyle,
-                        CCreateContext* context);
-    virtual BOOL CreateEx(DWORD extended, DWORD style, const RECT& rect, CWnd* parent,
-                          DWORD controlBarStyle, CCreateContext* context);
     void SetDockingManager(CDockingManager* manager);
 
     CObList m_lstControlBars;
@@ -20,6 +16,39 @@ public:
 
 protected:
     void PostNcDestroy() override;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsDragMode() const;
+    virtual CDockingPanesRow *CreateRow(CDockSite *, int, int);
+    virtual void DockPane(CPane *, AFX_DOCK_METHOD, LPCRECT);
+    virtual BOOL DockPaneLeftOf(CPane *, CPane *);
+    virtual void RemovePane(CPane *, AFX_DOCK_METHOD);
+    virtual BOOL MovePane(CPane *, UINT, CPoint);
+    virtual void OnInsertRow(POSITION);
+    virtual void OnRemoveRow(POSITION, BOOL);
+    virtual int OnResizeRow(CDockingPanesRow *, int);
+    virtual void OnShowRow(POSITION, BOOL);
+    virtual void OnSizeParent(CRect &, UINT, BOOL, int) { }
+    virtual void RepositionPanes(CRect &);
+    virtual void FixupVirtualRects();
+    virtual BOOL ShowPane(CBasePane *, BOOL, BOOL, BOOL);
+    virtual CPane *PaneFromPoint(CPoint);
+    virtual void AdjustDockingLayout();
+    virtual UINT GetDockSiteID() const;
+    virtual BOOL OnSetWindowPos(const CWnd *, const CRect &, UINT);
+    virtual BOOL Create(DWORD style, const RECT& rect, CWnd* parent, DWORD controlBarStyle,
+    CCreateContext* context);
+    virtual BOOL CreateEx(DWORD extended, DWORD style, const RECT& rect, CWnd* parent,
+    DWORD controlBarStyle, CCreateContext* context);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    void CalcWindowRect(RECT*, UINT) override;
+    BOOL IsResizable() const override { return FALSE; }
+    BOOL DoesAllowDynInsertBefore() const override { return FALSE; }
+    BOOL CanAcceptPane(const CBasePane*) const override;
+    void AdjustLayout() override;
+    BOOL IsAccessibilityCompatible() override { return FALSE; }
+    CSize CalcFixedLayout(BOOL, BOOL) override;
 };
 static_assert(sizeof(CDockSite) == 0x220);
 static_assert(offsetof(CDockSite, m_lstControlBars) == 0x1a8);
@@ -33,6 +62,13 @@ public:
 
     int m_nOffsetLeft = 0;
     int m_nOffsetRight = 0;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL AllowShowOnPaneMenu() const { return FALSE; }
+    const AFX_MSGMAP *GetMessageMap() const override;
+    void DockPane(CPane *, AFX_DOCK_METHOD, LPCRECT) override;
+    void RepositionPanes(CRect &) override;
 };
 static_assert(sizeof(CAutoHideDockSite) == 0x228);
 static_assert(offsetof(CAutoHideDockSite, m_nOffsetLeft) == 0x220);

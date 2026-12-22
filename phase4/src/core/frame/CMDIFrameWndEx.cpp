@@ -2633,3 +2633,10 @@ void* openmfc::detail::mdi::ExistingClientArea(const CMDIFrameWndEx* frame) {
     auto* extra = FindExtra(frame);
     return extra ? extra->clientArea : nullptr;
 }
+
+extern "C" void MS_ABI impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z(void*, void*, unsigned int);
+BOOL CMDIFrameWndEx::OnShowCustomizePane(CMFCPopupMenu* menu, UINT toolbar) {
+    impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z(FrameImplOf(this), menu, toolbar);
+    return TRUE;
+}
+BOOL CMDIFrameWndEx::CanConvertControlBarToMDIChild() { return FALSE; }

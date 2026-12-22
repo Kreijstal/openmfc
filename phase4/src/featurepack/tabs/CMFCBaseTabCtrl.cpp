@@ -212,13 +212,13 @@ extern "C" CWnd* MS_ABI impl__CreateWrapper_CMFCBaseTabCtrl__MEAAPEAVCWnd__PEAV2
     CMFCBaseTabCtrl* pThis, CWnd* window, const wchar_t* text,
     int detachable)
 {
-    return pThis ? pThis->CreateWrapper(window, text, detachable) : nullptr;
+    return pThis ? pThis->CMFCBaseTabCtrl::CreateWrapper(window, text, detachable) : nullptr;
 }
 // Symbol: ?DetachTab@CMFCBaseTabCtrl@@UEAAHW4AFX_DOCK_METHOD@@HH@Z
 extern "C" int MS_ABI impl__DetachTab_CMFCBaseTabCtrl__UEAAHW4AFX_DOCK_METHOD__HH_Z(
     CMFCBaseTabCtrl* pThis, int method, int index, int hide)
 {
-    return pThis && pThis->DetachTab(method, index, hide);
+    return pThis && pThis->CMFCBaseTabCtrl::DetachTab(method, index, hide);
 }
 // Symbol: ?EnableAutoColor@CMFCBaseTabCtrl@@QEAAXH@Z
 extern "C" void MS_ABI impl__InitAutoColors_CMFCBaseTabCtrl__MEAAXXZ(CMFCBaseTabCtrl*);
@@ -276,13 +276,13 @@ extern "C" int MS_ABI impl__FindTabInfo_CMFCBaseTabCtrl__IEAAHHPEAPEAVCMFCTabInf
 extern "C" void MS_ABI impl__FireChangeActiveTab_CMFCBaseTabCtrl__UEAAXH_Z(
     CMFCBaseTabCtrl* pThis, int index)
 {
-    if (pThis) pThis->FireChangeActiveTab(index);
+    if (pThis) pThis->CMFCBaseTabCtrl::FireChangeActiveTab(index);
 }
 // Symbol: ?FireChangingActiveTab@CMFCBaseTabCtrl@@UEAAHH@Z
 extern "C" int MS_ABI impl__FireChangingActiveTab_CMFCBaseTabCtrl__UEAAHH_Z(
     CMFCBaseTabCtrl* pThis, int index)
 {
-    return pThis && pThis->FireChangingActiveTab(index);
+    return pThis && pThis->CMFCBaseTabCtrl::FireChangingActiveTab(index);
 }
 // Symbol: ?GetActiveWnd@CMFCBaseTabCtrl@@UEBAPEAVCWnd@@XZ
 extern "C" CWnd* MS_ABI impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ(
@@ -652,7 +652,7 @@ extern "C" long MS_ABI impl__accDoDefaultAction_CMFCBaseTabCtrl__MEAAJUtagVARIAN
             static_cast<CMFCTabCtrl*>(pThis)->ActivateTab(i);
         } else {
             pThis->SetActiveTab(i);
-            pThis->FireChangeActiveTab(i);
+            pThis->CMFCBaseTabCtrl::FireChangeActiveTab(i);
         }
         break;
     }
@@ -683,7 +683,7 @@ extern "C" long MS_ABI impl__accLocation_CMFCBaseTabCtrl__MEAAJPEAJ000UtagVARIAN
     if (varID.lVal == CHILDID_SELF) {
         if (pThis->GetSafeHwnd()) pThis->GetWindowRect(rect);
     } else {
-        pThis->OnSetAccData(varID.lVal);
+        pThis->CMFCBaseTabCtrl::OnSetAccData(varID.lVal);
         rect = pThis->GetTabAccData().m_rectAccLocation;
     }
     *pxLeft = rect.left;
@@ -770,7 +770,7 @@ extern "C" long MS_ABI impl__get_accDefaultAction_CMFCBaseTabCtrl__MEAAJUtagVARI
 {
     if (!pThis || !pszDefaultAction) return E_INVALIDARG;
     if (varChildID.vt != VT_I4 && varChildID.lVal != 0) return E_INVALIDARG;
-    if (!pThis->OnSetAccData(varChildID.lVal)) return S_FALSE;
+    if (!pThis->CMFCBaseTabCtrl::OnSetAccData(varChildID.lVal)) return S_FALSE;
     return TabString(pszDefaultAction, pThis->GetTabAccData().m_strAccDefAction.GetString());
 }
 // Symbol: ?get_accName@CMFCBaseTabCtrl@@MEAAJUtagVARIANT@@PEAPEA_W@Z
@@ -787,7 +787,7 @@ extern "C" long MS_ABI impl__get_accName_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEAP
         }
         return TabString(pszName, caption.c_str());
     }
-    if (!pThis->OnSetAccData(varChildID.lVal)) return S_FALSE;
+    if (!pThis->CMFCBaseTabCtrl::OnSetAccData(varChildID.lVal)) return S_FALSE;
     return TabString(pszName, pThis->GetTabAccData().m_strAccName.GetString());
 }
 // Symbol: ?get_accRole@CMFCBaseTabCtrl@@MEAAJUtagVARIANT@@PEAU2@@Z
@@ -798,7 +798,7 @@ extern "C" long MS_ABI impl__get_accRole_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEAU
     pvarRole->vt = VT_I4;
     pvarRole->lVal = ROLE_SYSTEM_PAGETABLIST;
     if (varChildID.lVal > 0) {
-        pThis->OnSetAccData(varChildID.lVal);
+        pThis->CMFCBaseTabCtrl::OnSetAccData(varChildID.lVal);
         pvarRole->lVal = pThis->GetTabAccData().m_nAccRole;
     }
     return S_OK;
@@ -811,7 +811,7 @@ extern "C" long MS_ABI impl__get_accState_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEA
     pvarState->vt = VT_I4;
     pvarState->lVal = 0;
     if (varChildID.lVal > 0) {
-        pThis->OnSetAccData(varChildID.lVal);
+        pThis->CMFCBaseTabCtrl::OnSetAccData(varChildID.lVal);
         pvarState->lVal = pThis->GetTabAccData().m_bAccState;
     }
     return S_OK;
@@ -826,7 +826,7 @@ extern "C" long MS_ABI impl__get_accValue_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEA
         const auto* tab = TabAt(pThis, pThis->GetActiveTab());
         return tab ? TabString(pszValue, tab->label.c_str()) : S_FALSE;
     }
-    if (!pThis->OnSetAccData(varChildID.lVal)) return S_FALSE;
+    if (!pThis->CMFCBaseTabCtrl::OnSetAccData(varChildID.lVal)) return S_FALSE;
     const auto& text = pThis->GetTabAccData().m_strAccValue;
     return text.IsEmpty() ? S_FALSE : TabString(pszValue, text.GetString());
 }
@@ -911,7 +911,7 @@ extern "C" void MS_ABI impl__OnRButtonDown_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(
 extern "C" int MS_ABI impl__OnSetAccData_CMFCBaseTabCtrl__MEAAHJ_Z(
     CMFCBaseTabCtrl* pThis, long lVal)
 {
-    return pThis && pThis->OnSetAccData(lVal);
+    return pThis && pThis->CMFCBaseTabCtrl::OnSetAccData(lVal);
 }
 // Symbol: ?OnSysColorChange@CMFCBaseTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSysColorChange_CMFCBaseTabCtrl__IEAAXXZ(

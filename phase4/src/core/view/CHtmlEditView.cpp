@@ -56,6 +56,12 @@ public:
         impl__OnNavigateComplete2_CHtmlEditView__UEAAXPEB_W_Z(this, url);
     }
     BOOL OnPreparePrinting(void*) override { return TRUE; }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual LPCTSTR GetStartDocument();
+    virtual UINT GetDHtmlCommandMapping(UINT, BOOL &, UINT &);
+    virtual BOOL ExecHandler(UINT);
 };
 static_assert(sizeof(CHtmlEditView) == 0x250);
 

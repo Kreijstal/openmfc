@@ -514,7 +514,7 @@ extern "C" int MS_ABI impl__GetCategoryCount_CMFCRibbonBar__QEBAHXZ(const CMFCRi
 extern "C" int MS_ABI impl__SetActiveCategory_CMFCRibbonBar__UEAAHPEAVCMFCRibbonCategory__H_Z(
     CMFCRibbonBar* pThis, CMFCRibbonCategory* pCategory, int bForceRestore)
 {
-    return pThis && pThis->SetActiveCategory(pCategory, bForceRestore);
+    return pThis && pThis->CMFCRibbonBar::SetActiveCategory(pCategory, bForceRestore);
 }
 // Symbol: ?AddToTabs@CMFCRibbonBar@@QEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__AddToTabs_CMFCRibbonBar__QEAAXPEAVCMFCRibbonBaseElement___Z(

@@ -34,7 +34,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerWindows__U
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCStatusBar* pBar,
     CRect rectProgress, int nProgressTotal, int nProgressCurr,
     unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText, int bProgressText) {
-    pThis->CMFCVisualManagerWindows::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
+    pThis->CMFCVisualManagerOfficeXP::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
 CMFCVisualManagerWindows::CMFCVisualManagerWindows(int temporary) : CMFCVisualManagerOfficeXP(temporary) {
@@ -1247,4 +1247,14 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAA
 extern "C" void MS_ABI impl__SetOfficeStyleMenus_CMFCVisualManagerWindows__QEAAXH_Z(
     CMFCVisualManagerWindows* pThis, int bOn) {
     if (pThis) pThis->SetOfficeStyleMenus(bOn);
+}
+
+BOOL CMFCVisualManagerWindows::IsWindowsThemingSupported() const { return VMW_ThemeHandle(this, kVMW_hThemeWindow) != nullptr; }
+BOOL CMFCVisualManagerWindows::IsHighlightWholeMenuItem() {
+    constexpr std::ptrdiff_t menuTheme = 0x98;
+    return m_bOfficeStyleMenus || VMW_ThemeHandle(this, menuTheme);
+}
+BOOL CMFCVisualManagerWindows::AlwaysHighlight3DTabs() const {
+    constexpr std::ptrdiff_t tabTheme = 0x80;
+    return VMW_ThemeHandle(this, tabTheme) != nullptr;
 }

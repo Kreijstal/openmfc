@@ -1146,7 +1146,7 @@ extern "C" void MS_ABI impl__RemoveView_CDocument__QEAAXPEAVCView___Z(CDocument*
 // Symbol: ?Serialize@CDocItem@@UEAAXAEAVCArchive@@@Z
 // CDocItem::Serialize
 extern "C" void MS_ABI impl__Serialize_CDocItem__UEAAXAEAVCArchive___Z(CDocItem* pThis, CArchive* p0) {
-    pThis->CDocItem::Serialize((*p0));
+    pThis->CCmdTarget::Serialize((*p0));
 }
 // Symbol: ?UpdateAllViews@CDocument@@QEAAXPEAVCView@@_JPEAVCObject@@@Z
 // CDocument::UpdateAllViews

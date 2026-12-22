@@ -53,7 +53,6 @@ public:
     CMFCColorMenuButton(UINT id, const wchar_t* text, CPalette* palette);
     CRuntimeClass* GetRuntimeClass() const override { return &classCMFCColorMenuButton; }
     void Initialize();
-    void SetColor(COLORREF color, BOOL notify);
     void EnableAutomaticButton(const wchar_t* label, COLORREF color, BOOL enable);
     void EnableOtherButton(const wchar_t* label, BOOL alternate, BOOL enable);
     void EnableDocumentColors(const wchar_t* label, BOOL enable);
@@ -65,7 +64,6 @@ public:
     int OnDrawOnCustomizeList(CDC* dc, const CRect& bounds, BOOL selected) override;
     void Serialize(CArchive& archive) override;
     void CopyFrom(const CMFCToolBarButton& source) override;
-    BOOL OpenColorDialog(COLORREF initial, COLORREF& result);
 
     COLORREF m_Color = CLR_INVALID;
     COLORREF m_colorAutomatic = 0;
@@ -81,6 +79,12 @@ public:
     CString m_strOtherButtonLabel;
     CString m_strDocumentColorsLabel;
     BOOL m_bStdColorDlg = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void SetColor(COLORREF color, BOOL notify);
+    virtual BOOL OpenColorDialog(COLORREF initial, COLORREF& result);
+    BOOL IsEmptyMenuAllowed() const override { return TRUE; }
 };
 static_assert(sizeof(CMFCColorMenuButton) == 0x1a0);
 
@@ -99,6 +103,10 @@ public:
 
     CMFCColorBar m_wndColorBar;
     BOOL m_bEnabledInCustomizeMode = FALSE;
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
+    CMFCPopupMenuBar *GetMenuBar() override;
 };
 static_assert(offsetof(CMFCColorPopupMenu, m_wndColorBar) == 0x19c8);
 static_assert(sizeof(CMFCColorPopupMenu) == 0x2ed8);

@@ -82,6 +82,9 @@ protected:
     LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
     friend LRESULT MS_ABI impl__WindowProc_CReBar__MEAA_JI_K_J_Z(
         CReBar*, UINT, WPARAM, LPARAM);
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 namespace {

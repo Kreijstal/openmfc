@@ -225,7 +225,7 @@ extern "C" int MS_ABI impl__OnApplyScale_COlePropertiesDialog__UEAAHPEAVCOleClie
 // COlePropertiesDialog::OnInitDialog
 extern "C" int MS_ABI impl__OnInitDialog_COlePropertiesDialog__UEAAHXZ(
     COlePropertiesDialog* pThis) {
-    return pThis ? static_cast<CDialog*>(static_cast<COleDialog*>(pThis))->OnInitDialog() : FALSE;
+    return pThis ? pThis->COleDialog::OnInitDialog() : FALSE;
 }
 COlePropertiesDialog::COlePropertiesDialog(COleClientItem* pItem, UINT nScaleMin, UINT nScaleMax, CWnd* pParentWnd)
     : COleDialog(0, pParentWnd), m_pItem(pItem) {

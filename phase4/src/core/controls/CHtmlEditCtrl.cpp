@@ -107,6 +107,10 @@ public:
     const AFX_EVENTSINKMAP* GetEventSinkMap() const override {
         return reinterpret_cast<const AFX_EVENTSINKMAP*>(&g_eventSinkMap_CHtmlEditCtrl);
     }
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL Create(LPCTSTR, DWORD, const RECT &, CWnd *, int, CCreateContext *);
     virtual LPCWSTR GetStartDocument() { return L"about:blank"; }
 };
 static_assert(sizeof(CHtmlEditCtrl) == sizeof(CWnd));

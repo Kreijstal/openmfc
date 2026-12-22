@@ -592,9 +592,10 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
     if (pThis->m_hWnd) return TRUE;
     DockablePaneField<BOOL>(pThis, kOffHasGripper) = bHasGripper;
     pThis->m_dwControlBarStyle = dwControlBarStyle;
+    pThis->m_dwStyle = dwStyle;
     const auto* cls = impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
         CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), ::GetSysColorBrush(COLOR_BTNFACE), nullptr);
-    if (!cls || !pThis->Create(cls, lpszCaption, dwStyle ? dwStyle : WS_CHILD | WS_VISIBLE,
+    if (!cls || !pThis->CWnd::Create(cls, lpszCaption, dwStyle ? dwStyle : WS_CHILD | WS_VISIBLE,
                                 *static_cast<const RECT*>(useRect), pParentWnd, nID, pContext)) return FALSE;
     impl__EnableGripper_CDockablePane__UEAAXH_Z(pThis, bHasGripper);
     return TRUE;
@@ -1833,7 +1834,7 @@ extern "C" void* MS_ABI impl__CreateTabbedPane_CDockablePane__UEAAPEAVCTabbedPan
     }
     group->m_dwStyle = alignment | CBRS_FLOAT_MULTI;
     group->SetPaneAlignment(alignment);
-    if (!group->Create(L"STATIC", caption.c_str(), WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
+    if (!group->CWnd::Create(L"STATIC", caption.c_str(), WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS,
             bounds, parent, static_cast<UINT>(-1))) return nullptr;
     group->AutoDestroyWithWindow();
     return group.release();

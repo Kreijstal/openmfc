@@ -63,15 +63,11 @@ public:
     static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
     const AFX_MSGMAP* GetMessageMap() const override;
     void Serialize(CArchive& archive) override;
-    BOOL Create(CWnd* parent, DWORD style, UINT id, CPalette* palette = nullptr,
-                int columns = 0, int rows = 0, int vertical = 0);
-    BOOL CreateControl(CWnd* parent, const CRect& rect, UINT id, int columns, CPalette* palette);
     CSize GetColorGridSize(BOOL vertical) const;
     int GetExtraHeight(int columns) const;
     CSize CalcSize(BOOL vertical) override;
     void ContextToSize(BOOL square, BOOL center);
     void AdjustLocations() override;
-    void Rebuild();
     void SetColor(COLORREF color);
     void SetDocumentColors(const wchar_t* label, const List& colors, BOOL show);
     void EnableAutomaticButton(const wchar_t* label, COLORREF color, BOOL enable);
@@ -99,7 +95,6 @@ public:
     void OnPaletteChanged(CWnd* changed);
     void OnUpdateCmdUI(CFrameWnd* frame, BOOL disable);
     void ShowCommandMessageString(UINT id);
-    BOOL OpenColorDialog(COLORREF initial, COLORREF& selected);
 
     int m_nNumColumns = 0;
     int m_nNumRowsHorz = 0;
@@ -127,6 +122,16 @@ public:
     CMFCColorButton* m_pParentBtn = nullptr;
     CMFCPropertyGridCtrl* m_pWndPropList = nullptr;
     CMFCRibbonColorButton* m_pParentRibbonBtn = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL Create(CWnd* parent, DWORD style, UINT id, CPalette* palette = nullptr,
+    int columns = 0, int rows = 0, int vertical = 0);
+    virtual BOOL CreateControl(CWnd* parent, const CRect& rect, UINT id, int columns, CPalette* palette);
+    virtual BOOL OpenColorDialog(COLORREF initial, COLORREF& selected);
+    virtual void Rebuild();
+    BOOL AllowChangeTextLabels() const override { return FALSE; }
+    BOOL AllowShowOnList() const override { return TRUE; }
 };
 static_assert(sizeof(CMFCColorBar) == 0x1508);
 static_assert(offsetof(CMFCColorBar, m_colors) == 0x1458);

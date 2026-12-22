@@ -1642,14 +1642,14 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerOffice20
 extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonProgressBar__VCRect__2H_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonProgressBar* pProgress,
     CRect rectProgress, CRect rectChunk, int bInfiniteMode) {
-    pThis->CMFCVisualManagerOffice2003::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
+    pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
 }
 // Symbol: ?OnDrawStatusBarProgress@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@HHKKKH@Z
 extern "C" void MS_ABI impl__OnDrawStatusBarProgress_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect__HHKKKH_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCStatusBar* pBar,
     CRect rectProgress, int nProgressTotal, int nProgressCurr,
     unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText, int bProgressText) {
-    pThis->CMFCVisualManagerOffice2003::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
+    pThis->CMFCVisualManagerOfficeXP::OnDrawStatusBarProgress(pDC, pBar, rectProgress, nProgressTotal, nProgressCurr,
                                    clrBar, clrProgressBarDest, clrProgressText, bProgressText);
 }
 CMFCVisualManagerOffice2003::CMFCVisualManagerOffice2003() {
@@ -2920,4 +2920,12 @@ extern "C" void MS_ABI impl__SetUseGlobalTheme_CMFCVisualManagerOffice2003__SAXH
     impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA = bUseGlobalTheme;
     O2003_RefreshManager();
     impl__RedrawAll_CMFCVisualManager__SAXXZ();
+}
+
+BOOL CMFCVisualManagerOffice2003::IsWindowsThemingSupported() const { return CMFCVisualManagerOfficeXP::IsWindowsThemingSupported(); }
+COLORREF CMFCVisualManagerOffice2003::GetHighlightMenuItemColor() const {
+    return O2003Members::Of(const_cast<CMFCVisualManagerOffice2003*>(this)).Color(O2003Members::HighlightMenuItem);
+}
+COLORREF CMFCVisualManagerOffice2003::GetToolbarDisabledColor() const {
+    return O2003Members::Of(const_cast<CMFCVisualManagerOffice2003*>(this)).Color(O2003Members::ToolbarDisabled);
 }

@@ -874,7 +874,7 @@ extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualMana
 extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonProgressBar__VCRect__2H_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonProgressBar* pProgress,
     CRect rectProgress, CRect rectChunk, int bInfiniteMode) {
-    pThis->CMFCVisualManagerOffice2007::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
+    pThis->CMFCVisualManagerOffice2003::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
 }
 static CMFCVisualManagerOffice2007::Style g_office2007Style = CMFCVisualManagerOffice2007::Office2007_LunaBlue;
 CMFCVisualManagerOffice2007::CMFCVisualManagerOffice2007() {
@@ -1053,7 +1053,7 @@ extern "C" void MS_ABI impl__CleanStyle_CMFCVisualManagerOffice2007__SAXXZ()
 
 // Symbol: ?CleanUp@CMFCVisualManagerOffice2007@@MEAAXXZ
 extern "C" void MS_ABI impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(void* pThis) {
-    if (pThis) static_cast<CMFCVisualManagerOffice2007*>(pThis)->CleanUp();
+    if (pThis) static_cast<CMFCVisualManagerOffice2007*>(pThis)->CMFCVisualManagerOffice2007::CleanUp();
 }
 
 // Symbol: ?DrawNcBtn@CMFCVisualManagerOffice2007@@IEAAXPEAVCDC@@AEBVCRect@@IW4AFX_BUTTON_STATE@CMFCVisualManager@@HHH@Z
@@ -2710,3 +2710,23 @@ CSize CMFCVisualManagerOffice2007::CaptionButtonSize(BOOL useSmall) const {
     const auto* data = reinterpret_cast<const openmfc::detail::visual::OfficeResources*>(_styleData);
     return data->captionButtonSize[useSmall ? 1 : 0];
 }
+
+extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
+COLORREF CMFCVisualManagerOffice2007::GetToolbarDisabledTextColor() {
+    constexpr int toolBarTextDisabled = ColorToolBarTextHot + 1;
+    return CanDrawImage(this) ? StyleMembers::Of(this).colors[toolBarTextDisabled]
+                              : CMFCVisualManagerOffice2003::GetToolbarDisabledTextColor();
+}
+BOOL CMFCVisualManagerOffice2007::AlwaysHighlight3DTabs() const {
+    return CanDrawImage(this) || CMFCVisualManagerOffice2003::AlwaysHighlight3DTabs();
+}
+void CMFCVisualManagerOffice2007::AdjustTabTextRect(CRect& rect) { rect.OffsetRect(-3, 0); }
+BOOL CMFCVisualManagerOffice2007::IsOwnerDrawCaption() {
+    return CanDrawImage(this) && !impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+}
+int CMFCVisualManagerOffice2007::GetRibbonQuickAccessToolBarChevronOffset() { return 13; }
+COLORREF CMFCVisualManagerOffice2007::GetRibbonQuickAccessToolBarTextColor(BOOL disabled) {
+    constexpr int categoryTextDisabled = ColorCategoryTextHot + 1;
+    return StyleMembers::Of(this).colors[disabled ? categoryTextDisabled : ColorCategoryText];
+}
+BOOL CMFCVisualManagerOffice2007::IsLayeredRibbonKeyTip() const { return CanDrawImage(this); }

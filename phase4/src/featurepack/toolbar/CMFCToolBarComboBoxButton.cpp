@@ -2076,3 +2076,17 @@ extern "C" void* MS_ABI impl___0CMFCToolBarComboBoxButton__QEAA_XZ(void* pThis) 
 extern "C" void MS_ABI impl___1CMFCToolBarComboBoxButton__UEAA_XZ(void* pThis) {
     ((CMFCToolBarComboBoxButton*)pThis)->CMFCToolBarComboBoxButton::~CMFCToolBarComboBoxButton();
 }
+
+// ---- functions that the public header defines inline ---------------------------
+namespace {
+bool IsShown(const CWnd* window) { return window && window->m_hWnd && (::GetWindowLongW(window->m_hWnd, GWL_STYLE) & WS_VISIBLE); }
+bool IsPartOf(const CWnd* window, HWND target) { return window && window->m_hWnd && (window->m_hWnd == target || ::IsChild(window->m_hWnd, target)); }
+}
+CEdit* CMFCToolBarComboBoxButton::GetEditCtrl() { return WndEdit(this); }
+CString CMFCToolBarComboBoxButton::GetPrompt() const { return CString(); }
+void CMFCToolBarComboBoxButton::EnableWindow(BOOL enable) {
+    if (auto* combo = WndCombo(this); combo && combo->m_hWnd) ::EnableWindow(combo->m_hWnd, enable);
+    if (auto* edit = WndEdit(this); edit && edit->m_hWnd) ::EnableWindow(edit->m_hWnd, enable);
+}
+BOOL CMFCToolBarComboBoxButton::IsWindowVisible() { return IsShown(WndCombo(this)) || IsShown(WndEdit(this)); }
+BOOL CMFCToolBarComboBoxButton::IsOwnerOf(HWND window) { return IsPartOf(WndCombo(this), window) || IsPartOf(WndEdit(this), window); }

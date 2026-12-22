@@ -338,7 +338,7 @@ extern "C" BOOL AFXAPI impl__Create_CMFCAutoHideBar__UEAAHPEB_WKAEBUtagRECT__PEA
 }
 // Symbol: ?DoPaint@CMFCAutoHideBar@@MEAAXPEAVCDC@@@Z
 extern "C" void AFXAPI impl__DoPaint_CMFCAutoHideBar__MEAAXPEAVCDC___Z(CMFCAutoHideBar* bar, CDC* dc) {
-    if (bar) bar->DoPaint(dc);
+    if (bar) bar->CMFCAutoHideBar::DoPaint(dc);
 }
 // Symbol: ?OnCreate@CMFCAutoHideBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int AFXAPI impl__OnCreate_CMFCAutoHideBar__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCAutoHideBar* bar, CREATESTRUCTW* create) {
@@ -373,7 +373,7 @@ extern "C" BOOL AFXAPI impl__RemoveAutoHideWindow_CMFCAutoHideBar__QEAAHPEAVCDoc
 }
 // Symbol: ?SetActiveInGroup@CMFCAutoHideBar@@UEAAXH@Z
 extern "C" void AFXAPI impl__SetActiveInGroup_CMFCAutoHideBar__UEAAXH_Z(CMFCAutoHideBar* bar, BOOL active) {
-    if (bar) bar->SetActiveInGroup(active);
+    if (bar) bar->CMFCAutoHideBar::SetActiveInGroup(active);
 }
 // Symbol: ?ShowAutoHideWindow@CMFCAutoHideBar@@QEAAHPEAVCDockablePane@@HH@Z
 extern "C" BOOL AFXAPI impl__ShowAutoHideWindow_CMFCAutoHideBar__QEAAHPEAVCDockablePane__HH_Z(

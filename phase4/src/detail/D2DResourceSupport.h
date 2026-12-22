@@ -38,16 +38,19 @@ class CD2DResource : public CObject {
     friend long MS_ABI impl__ReCreate_CD2DResource__MEAAJPEAVCRenderTarget___Z(void*, void*);
 protected:
     CD2DResource(CRenderTarget*, BOOL);
-    virtual HRESULT ReCreate(CRenderTarget*);
 public:
     ~CD2DResource() override;
     CRuntimeClass* GetRuntimeClass() const override { return impl__GetThisClass_CD2DResource__SAPEAUCRuntimeClass__XZ(); }
-    virtual HRESULT Create(CRenderTarget*) = 0;
-    virtual void Destroy() = 0;
-    virtual BOOL IsValid() const = 0;
     static void* ConstructorVtable();
     BOOL m_bIsAutoDestroy;
     CRenderTarget* m_pParentTarget;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual HRESULT ReCreate(CRenderTarget*);
+    virtual HRESULT Create(CRenderTarget*) = 0;
+    virtual void Destroy() = 0;
+    virtual BOOL IsValid() const = 0;
 };
 static_assert(sizeof(CD2DResource) == 24, "retail resource layout");
 static_assert(offsetof(CD2DResource, m_bIsAutoDestroy) == 8, "auto-destroy offset");

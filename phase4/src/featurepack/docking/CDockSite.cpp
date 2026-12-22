@@ -1571,3 +1571,5 @@ extern "C" void MS_ABI impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(
     impl__Move_CDockingPanesRow__UEAAXH_Z(pFirstRow, bFirstBeforeSecond ? nSecondHeight : -nSecondHeight);
     impl__FixupVirtualRects_CDockSite__UEAAXXZ(pThis);
 }
+
+UINT CDockSite::GetDockSiteID() const { return m_nDockBarID; }

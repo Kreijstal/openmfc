@@ -1196,3 +1196,9 @@ extern "C" void MS_ABI impl__WinHelpW_CFrameWndEx__UEAAX_KI_Z(
     if (!dwData && pThis->m_bContextHelp) impl__OnContextHelp_CFrameWndEx__QEAAXXZ(pThis);
     else impl__WinHelpW_CWnd__UEAAX_KI_Z(pThis, dwData, nCmd);
 }
+
+extern "C" void MS_ABI impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z(void*, void*, unsigned int);
+BOOL CFrameWndEx::OnShowCustomizePane(CMFCPopupMenu* menu, UINT toolbar) {
+    impl__AddDefaultButtonsToCustomizePane_CFrameImpl__IEAAXPEAVCMFCPopupMenu__I_Z(CFrameWndExImplToken(this), menu, toolbar);
+    return TRUE;
+}

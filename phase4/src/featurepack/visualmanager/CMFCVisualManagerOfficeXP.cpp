@@ -1088,7 +1088,7 @@ void CMFCVisualManagerOfficeXP::CreateGripperBrush() {
 }
 // Symbol: ?CreateGripperBrush@CMFCVisualManagerOfficeXP@@MEAAXXZ
 extern "C" void MS_ABI impl__CreateGripperBrush_CMFCVisualManagerOfficeXP__MEAAXXZ(CMFCVisualManagerOfficeXP* pThis) {
-    if (pThis) pThis->CreateGripperBrush();
+    if (pThis) pThis->CMFCVisualManagerOfficeXP::CreateGripperBrush();
 }
 
 // Symbol: ?ExtendMenuButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCMFCToolBarMenuButton@@AEAVCRect@@@Z

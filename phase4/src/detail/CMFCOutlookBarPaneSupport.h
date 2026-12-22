@@ -65,6 +65,28 @@ public:
     BOOL m_bDrawShadedHighlight = FALSE;                  // 0x2b5c
     BOOL m_bDontAdjustLayout = FALSE;                     // 0x2b60
     BOOL m_bPageScrollMode = FALSE;                       // 0x2b64
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnEraseWorkArea(CDC *, CRect);
+    virtual BOOL Create(CWnd *, DWORD, UINT, DWORD);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    DWORD GetCurrentAlignment() const override;
+    void DoPaint(CDC *) override;
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    AFX_CS_STATUS IsChangeState(int, CBasePane **) const override;
+    BOOL OnBeforeFloat(CRect &, AFX_DOCK_METHOD) override;
+    BOOL Dock(CBasePane *, LPCRECT, AFX_DOCK_METHOD) override;
+    void RemoveAllButtons() override;
+    BOOL CanBeRestored() const override;
+    BOOL RestoreOriginalState() override;
+    DROPEFFECT OnDragOver(COleDataObject *, DWORD, CPoint) override;
+    void AdjustLocations() override;
+    BOOL AllowShowOnList() const override { return FALSE; }
+    CMFCToolBarButton *CreateDroppedButton(COleDataObject *) override;
+    BOOL EnableContextMenuItems(CMFCToolBarButton *, CMenu *) override;
+    void AddRemoveSeparator(const CMFCToolBarButton *, const CPoint &, const CPoint &) override { }
+    BOOL SmartUpdate(const CObList &) override;
 };
 static_assert(offsetof(CMFCOutlookBarPane, m_clrRegText) == 0x1350);
 static_assert(offsetof(CMFCOutlookBarPane, m_btnUp) == 0x14f8);

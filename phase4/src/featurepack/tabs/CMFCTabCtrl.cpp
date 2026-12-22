@@ -221,7 +221,7 @@ extern "C" void MS_ABI impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(
 extern "C" void MS_ABI impl__HideSingleTab_CMFCTabCtrl__UEAAXH_Z(
     CMFCTabCtrl* pThis, int bHide)
 {
-    if (pThis) pThis->CMFCTabCtrl::HideSingleTab(bHide);
+    if (pThis) pThis->CMFCBaseTabCtrl::HideSingleTab(bHide);
 }
 extern "C" CRuntimeClass* impl__GetThisClass_CMDIClientAreaWnd__SAPEAUCRuntimeClass__XZ();
 extern "C" int impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCBaseTabCtrl*, CREATESTRUCTW*);
@@ -1232,7 +1232,7 @@ BOOL CMFCTabCtrl::ActivateTab(int index) {
     state = FindTabCtrlState(this);
     if (!state || index >= static_cast<int>(state->tabs.size()) || state->tabs[index].id != id ||
         !state->tabs[index].visible) return FALSE;
-    SetActiveTab(index);
+    CMFCBaseTabCtrl::SetActiveTab(index);
     if (!control || CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(index);
     return TRUE;
 }
@@ -2184,4 +2184,26 @@ BOOL CMFCTabCtrl::PreTranslateMessage(MSG* message) {
         }
     }
     return CMFCBaseTabCtrl::PreTranslateMessage(message);
+}
+
+// ---- functions that the public header defines inline ---------------------------
+int CMFCTabCtrl::GetTabsHeight() const {
+    return !m_bSharedScroll && m_bHideSingleTab && GetVisibleTabsNum() <= 1 ? 0 : m_nTabsHeight;
+}
+// The tabs occupy a strip along the edge that the location names.
+void CMFCTabCtrl::GetTabsRect(CRect& rect) const {
+    rect.SetRectEmpty();
+    if (!m_hWnd) return;
+    ::GetClientRect(m_hWnd, rect);
+    const int height = GetTabsHeight();
+    if (GetLocation() == 1) rect.bottom = rect.top + height;   // LOCATION_TOP
+    else rect.top = rect.bottom - height;
+}
+void CMFCTabCtrl::GetTabArea(CRect& top, CRect& bottom) const {
+    top.SetRectEmpty();
+    bottom.SetRectEmpty();
+    GetTabsRect(GetLocation() == 1 ? top : bottom);
+}
+int CMFCTabCtrl::GetFirstVisibleTabNum() const {
+    return m_arTabIndices.GetSize() == m_arTabs.GetSize() && m_arTabIndices.GetSize() > 0 ? m_arTabIndices[0] : 0;
 }

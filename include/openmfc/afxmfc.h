@@ -202,89 +202,13 @@ public:
     static CMFCVisualManager* CreateVisualManager(CRuntimeClass* pRTI);
     static void DestroyInstance(int bAutoDestroy = TRUE);
 
-    virtual void OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu* pMenu, CRect rect);
-    virtual void OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect& rectImage);
-    virtual void OnFillBarBackground(CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, BOOL bNCArea = FALSE);
-    virtual void OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz, CBasePane* pBar);
-    virtual void OnDrawButtonBorder(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
-    virtual void OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, BOOL bHorz);
-    virtual void OnDrawCaptionButton(CDC* pDC, CMFCCaptionButton* pButton, BOOL bHorz, BOOL bMaximized, BOOL bDisabled);
-    virtual void OnDrawCaptionButtonIcon(CDC* pDC, CMFCCaptionButton* pButton, CMenuImages::IMAGES_IDS id, BOOL bHorz, BOOL bMaximized);
-    virtual void OnDrawCheckBoxEx(CDC* pDC, CRect rect, int nState, BOOL bHighlighted, BOOL bPressed, BOOL bEnabled);
-    virtual void OnDrawComboBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton* pButton);
-    virtual void OnDrawComboDropButton(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton* pButton);
-    virtual void OnDrawControlBorder(CWnd* pWndCtrl);
-    virtual void OnDrawDockingBarScrollButton(CDC* pDC, CMFCToolBarButton* pButton, BOOL bUp, BOOL bHorz);
-    virtual void OnDrawEditBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsHighlighted, CMFCToolBarEditBoxButton* pButton);
-    virtual void OnDrawExpandingBox(CDC* pDC, CRect rect, BOOL bIsOpened, COLORREF colorBox);
-    virtual void OnDrawFloatingToolbarBorder(CDC* pDC, CMFCToolBar* pToolBar, CRect rectBorder, CRect rectBorderSize);
-    virtual void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsPressed, BOOL bIsHighlighted);
-    virtual void OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsAscending);
-    virtual void OnDrawMenuArrowOnCustomizeList(CDC* pDC, CRect rect, BOOL bSelected);
-    virtual void OnDrawMenuCheck(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rect, BOOL bHighlight, BOOL bIsRadio);
-    virtual void OnDrawMenuItemButton(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rectButton, BOOL bHighlight, BOOL bDisabled);
-    virtual void OnDrawMenuResizeBar(CDC* pDC, CRect rect, int nResizeFlags);
-    virtual void OnDrawMenuScrollButton(CDC* pDC, CRect rect, BOOL bIsScrollDown, BOOL bIsHighlited, BOOL bIsPressed, BOOL bIsDisabled);
-    virtual void OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int iMinBrightness, int iMaxBrightness, CBitmap* pBmpSaveBottom, CBitmap* pBmpSaveRight, COLORREF color = RGB(0,0,0));
-    virtual void OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT uiSystemCommand, UINT nStyle, BOOL bHighlight);
-    virtual void OnDrawMiniFrameBorder(CDC* pDC, CPaneFrameWnd* pFrameWnd, CRect rectBorder, CRect rectBorderSize);
-    virtual void OnDrawOutlookBarSplitter(CDC* pDC, CRect rectSplitter);
-    virtual void OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOOL bIsHighlighted, BOOL bIsPressed);
-    virtual void OnDrawPaneBorder(CDC* pDC, CBasePane* pBar, CRect& rect);
-    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, int n1, CRect rectCaption, int n2);
-    virtual void OnDrawPaneDivider(CDC* pDC, CPaneDivider* pSlider, CRect rect, BOOL bAutoHideMode);
-    virtual void OnDrawPopupWindowBorder(CDC* pDC, CRect rect);
-    virtual void OnDrawPopupWindowButtonBorder(CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton);
-    virtual COLORREF OnDrawPopupWindowCaption(CDC* pDC, CRect rectCaption, CMFCDesktopAlertWnd* pPopupWnd);
-    virtual void OnDrawRibbonApplicationButton(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonButtonBorder(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual unsigned long OnDrawRibbonButtonsGroup(CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rectGroup);
-    virtual void OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* pBar, CRect rectCaption, CRect rectText);
-    virtual void OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton* pButton);
-    virtual void OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCategory, CRect rectCategory);
-    virtual unsigned long OnDrawRibbonCategoryCaption(CDC* pDC, CMFCRibbonContextCaption* pCaption);
-    virtual void OnDrawRibbonCategoryScroll(CDC* pDC, CMFCRibbonCategoryScroll* pScroll);
-    virtual COLORREF OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* pTab, BOOL bIsActive);
-    virtual void OnDrawRibbonCheckBoxOnList(CDC* pDC, CMFCRibbonCheckBox* pCheckBox, CRect rect, BOOL bIsSelected, BOOL bHighlighted);
-    virtual void OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonDesign(CDC* pDC, CMFCRibbonBar* pBar, CRect rect);
-    virtual void OnDrawRibbonEdit(CDC* pDC, CMFCRibbonEdit* pEdit, CRect rect, BOOL bIsHighlighted, BOOL bIsPaneHighlighted, BOOL bIsDisabled);
-    virtual void OnDrawRibbonGalleryBorder(CDC* pDC, CMFCRibbonGallery* pGallery, CRect rect);
-    virtual void OnDrawRibbonLabel(CDC* pDC, CMFCRibbonLabel* pLabel, CRect rect);
-    virtual void OnDrawRibbonMainPanelButtonBorder(CDC* pDC, CMFCRibbonButton* pButton);
-    virtual void OnDrawRibbonMainPanelFrame(CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect);
-    virtual COLORREF OnDrawRibbonPanel(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectPanel, CRect rectCaption);
-    virtual void OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectCaption);
-    virtual void OnDrawRibbonProgressBar(CDC* pDC, CMFCRibbonProgressBar* pProgress, CRect rectProgress, CRect rectChunk, BOOL bInfiniteMode);
-    virtual void OnDrawRibbonQATSeparator(CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect);
-    virtual void OnDrawRibbonQuickAccessToolBarSeparator(CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect);
-    virtual void OnDrawRibbonSliderChannel(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect);
-    virtual void OnDrawRibbonSliderThumb(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled);
-    virtual void OnDrawRibbonSliderZoomButton(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsZoomOut, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled);
-    virtual COLORREF OnDrawRibbonStatusBarPane(CDC* pDC, CMFCRibbonStatusBar* pBar, CMFCRibbonStatusBarPane* pPane);
-    virtual COLORREF OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar* pBar, CRect rectTab);
-    virtual void OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int nBorderSize, int iImage, BOOL bHilited);
-    virtual void OnDrawSeparator(CDC* pDC, CBasePane* pBar, CRect rect, BOOL bHorz);
-    virtual void OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
-    virtual void OnDrawSpinButtons(CDC* pDC, CRect rectSpin, int nState, BOOL bOrientation, BOOL bIsHovered);
-    virtual void OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar* pBar, CRect rectPane, UINT uiID, UINT nStyle);
-    virtual void OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar* pBar, CRect rectProgress, int nProgressTotal, int nProgressCurr, COLORREF clrBar, COLORREF clrProgressBarDest, COLORREF clrProgressText, BOOL bProgressText);
-    virtual void OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar* pBar, CRect rectSizeBox);
-    virtual void OnDrawTab(CDC* pDC, CRect rectTab, int iTab, BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd);
-    virtual void OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd, int nID, BOOL bIsHilited, BOOL bIsPressed);
-    virtual void OnDrawTabCloseButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd, BOOL bIsHilited, BOOL bIsPressed, BOOL bIsDisabled);
-    virtual void OnDrawTabContent(CDC* pDC, CRect rectTab, int iTab, BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd, COLORREF clrText);
-    virtual void OnDrawTabsButtonBorder(CDC* pDC, CRect& rect, CMFCButton* pButton, UINT uiState, CMFCBaseTabCtrl* pWndTab);
-    virtual void OnDrawTask(CDC* pDC, CMFCTasksPaneTask* pTask, CImageList* pIcons, BOOL bIsHighlighted, BOOL bIsSelected);
-    virtual void OnDrawTasksGroupCaption(CDC* pDC, CMFCTasksPaneTaskGroup* pGroup, BOOL bIsHighlighted, BOOL bIsSelected, BOOL bCanCollapse);
-    virtual void OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL bSpecial, BOOL bNoTitle);
-    virtual void OnDrawTearOffCaption(CDC* pDC, CRect rectCaption, BOOL bIsActive);
-    virtual void OnDrawToolBoxFrame(CDC* pDC, const CRect& rect);
-    virtual COLORREF GetToolbarDisabledTextColor();
-    virtual COLORREF GetToolbarHighlightColor();
-    virtual int GetShowAllMenuItemsHeight(CDC* pDC, const CSize& sizeDefault);
-    virtual CSize GetCaptionButtonExtraBorder() const { return CSize(0, 0); }
+    void OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect& rectImage);
+    void OnDrawCaptionButtonIcon(CDC* pDC, CMFCCaptionButton* pButton, CMenuImages::IMAGES_IDS id, BOOL bHorz, BOOL bMaximized);
+    void OnDrawDockingBarScrollButton(CDC* pDC, CMFCToolBarButton* pButton, BOOL bUp, BOOL bHorz);
+    void OnDrawRibbonDesign(CDC* pDC, CMFCRibbonBar* pBar, CRect rect);
+    void OnDrawRibbonEdit(CDC* pDC, CMFCRibbonEdit* pEdit, CRect rect, BOOL bIsHighlighted, BOOL bIsPaneHighlighted, BOOL bIsDisabled);
+    void OnDrawRibbonQATSeparator(CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect);
+    void OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd, int nID, BOOL bIsHilited, BOOL bIsPressed);
 
     COLORREF GetHighlightedColor(UINT nColorIndex) const;
     static COLORREF GetThemeColor(COLORREF clrBase, int nIntensity);
@@ -315,6 +239,192 @@ protected:
     COLORREF m_clrMenuShadowBase = COLORREF(-1);
     CPoint m_ptRibbonMainImageOffset{};
     BOOL m_bAutoDestroy = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsWindowsThemingSupported() const { return FALSE; }
+    virtual void OnUpdateSystemColors();
+    virtual void OnFillBarBackground(CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, BOOL bNCArea = FALSE);
+    virtual void OnDrawPaneBorder(CDC* pDC, CBasePane* pBar, CRect& rect);
+    virtual void OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu* pMenu, CRect rect);
+    virtual void OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int iMinBrightness, int iMaxBrightness, CBitmap* pBmpSaveBottom, CBitmap* pBmpSaveRight, COLORREF color = RGB(0,0,0));
+    virtual void OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz, CBasePane* pBar);
+    virtual void OnDrawSeparator(CDC* pDC, CBasePane* pBar, CRect rect, BOOL bHorz);
+    virtual COLORREF OnDrawMenuLabel(CDC *, CRect);
+    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, int n1, CRect rectCaption, int n2);
+    virtual void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int);
+    virtual void OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT uiSystemCommand, UINT nStyle, BOOL bHighlight);
+    virtual void OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar* pBar, CRect rectPane, UINT uiID, UINT nStyle);
+    virtual COLORREF GetStatusBarPaneTextColor(CMFCStatusBar *, CMFCStatusBarPaneInfo *);
+    virtual void OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar* pBar, CRect rectProgress, int nProgressTotal, int nProgressCurr, COLORREF clrBar, COLORREF clrProgressBarDest, COLORREF clrProgressText, BOOL bProgressText);
+    virtual void OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar* pBar, CRect rectSizeBox);
+    virtual void OnDrawComboDropButton(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton* pButton);
+    virtual void OnDrawComboBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton* pButton);
+    virtual void OnDrawEditBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsHighlighted, CMFCToolBarEditBoxButton* pButton);
+    virtual void OnDrawTearOffCaption(CDC* pDC, CRect rectCaption, BOOL bIsActive);
+    virtual void OnDrawMenuResizeBar(CDC* pDC, CRect rect, int nResizeFlags);
+    virtual void OnDrawMenuScrollButton(CDC* pDC, CRect rect, BOOL bIsScrollDown, BOOL bIsHighlited, BOOL bIsPressed, BOOL bIsDisabled);
+    virtual void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE);
+    virtual void OnDrawButtonBorder(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
+    virtual void OnDrawButtonSeparator(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE, BOOL);
+    virtual void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &);
+    virtual COLORREF GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton *);
+    virtual BOOL IsHighlightWholeMenuItem() { return FALSE; }
+    virtual COLORREF GetMenuItemTextColor(CMFCToolBarMenuButton *, BOOL, BOOL);
+    virtual void OnHighlightRarelyUsedMenuItems(CDC *, CRect);
+    virtual void OnDrawMenuCheck(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rect, BOOL bHighlight, BOOL bIsRadio);
+    virtual void OnDrawMenuItemButton(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rectButton, BOOL bHighlight, BOOL bDisabled);
+    virtual void OnFillMenuImageRect(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE);
+    virtual BOOL IsOwnerDrawMenuCheck() { return FALSE; }
+    virtual COLORREF GetToolbarButtonTextColor(CMFCToolBarButton *, CMFCVisualManager::AFX_BUTTON_STATE);
+    virtual COLORREF GetToolbarDisabledColor() const { return (COLORREF)-1; }
+    virtual BOOL IsToolbarRoundShape(CMFCToolBar *) { return FALSE; }
+    virtual COLORREF GetToolbarHighlightColor();
+    virtual COLORREF GetToolbarDisabledTextColor();
+    virtual int GetDockingPaneCaptionExtraHeight() const { return 0; }
+    virtual COLORREF GetCaptionBarTextColor(CMFCCaptionBar *);
+    virtual void OnDrawCaptionBarInfoArea(CDC *, CMFCCaptionBar *, CRect);
+    virtual void OnDrawCaptionBarBorder(CDC *, CMFCCaptionBar *, CRect, COLORREF, BOOL);
+    virtual COLORREF OnFillCaptionBarButton(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL);
+    virtual void OnDrawCaptionBarButtonBorder(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL);
+    virtual void OnFillOutlookPageButton(CDC *, const CRect &, BOOL, BOOL, COLORREF &);
+    virtual void OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOOL bIsHighlighted, BOOL bIsPressed);
+    virtual void OnDrawOutlookBarSplitter(CDC* pDC, CRect rectSplitter);
+    virtual void OnFillOutlookBarCaption(CDC *, CRect, COLORREF &);
+    virtual void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *);
+    virtual void OnDrawTab(CDC* pDC, CRect rectTab, int iTab, BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd);
+    virtual void OnFillTab(CDC *, CRect, CBrush *, int, BOOL, const CMFCBaseTabCtrl *);
+    virtual void OnDrawTabContent(CDC* pDC, CRect rectTab, int iTab, BOOL bIsActive, const CMFCBaseTabCtrl* pTabWnd, COLORREF clrText);
+    virtual void OnDrawTabCloseButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd, BOOL bIsHilited, BOOL bIsPressed, BOOL bIsDisabled);
+    virtual void OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *);
+    virtual void OnDrawTabsButtonBorder(CDC* pDC, CRect& rect, CMFCButton* pButton, UINT uiState, CMFCBaseTabCtrl* pWndTab);
+    virtual void GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&);
+    virtual BOOL OnEraseTabsFrame(CDC *, CRect, const CMFCBaseTabCtrl *);
+    virtual BOOL IsHighlightOneNoteTabs() const { return FALSE; }
+    virtual BOOL AlwaysHighlight3DTabs() const { return FALSE; }
+    virtual COLORREF GetTabTextColor(const CMFCBaseTabCtrl *, int, BOOL) { return (COLORREF)-1; }
+    virtual int GetTabHorzMargin(const CMFCBaseTabCtrl *) { return 0; }
+    virtual void OnDrawTabResizeBar(CDC *, CMFCBaseTabCtrl *, BOOL, CRect, CBrush *, CPen *);
+    virtual void AdjustTabTextRect(CRect &) { }
+    virtual int GetMDITabsBordersSize() { return -1; }
+    virtual int GetDockingTabsBordersSize() { return -1; }
+    virtual BOOL IsDockingTabHasBorder() { return TRUE; }
+    virtual COLORREF OnFillCommandsListBackground(CDC *, CRect, BOOL);
+    virtual void OnDrawMenuArrowOnCustomizeList(CDC* pDC, CRect rect, BOOL bSelected);
+    virtual CSize GetButtonExtraBorder() const { return CSize(0, 0); }
+    virtual CSize GetCaptionButtonExtraBorder() const { return CSize(0, 0); }
+    virtual COLORREF OnFillMiniFrameCaption(CDC *, CRect, CPaneFrameWnd *, BOOL);
+    virtual void OnDrawMiniFrameBorder(CDC* pDC, CPaneFrameWnd* pFrameWnd, CRect rectBorder, CRect rectBorderSize);
+    virtual void OnDrawFloatingToolbarBorder(CDC* pDC, CMFCToolBar* pToolBar, CRect rectBorder, CRect rectBorderSize);
+    virtual void OnFillHeaderCtrlBackground(CMFCHeaderCtrl *, CDC *, CRect);
+    virtual void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsPressed, BOOL bIsHighlighted);
+    virtual void OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsAscending);
+    virtual COLORREF OnDrawPropertySheetListItem(CDC *, CMFCPropertySheet *, CRect, BOOL, BOOL);
+    virtual void OnFillTasksPaneBackground(CDC *, CRect);
+    virtual void OnDrawTasksGroupCaption(CDC* pDC, CMFCTasksPaneTaskGroup* pGroup, BOOL bIsHighlighted, BOOL bIsSelected, BOOL bCanCollapse);
+    virtual void OnDrawTasksGroupIcon(CDC *, CMFCTasksPaneTaskGroup *, int, BOOL, BOOL, BOOL);
+    virtual void OnFillTasksGroupInterior(CDC *, CRect, BOOL);
+    virtual void OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL bSpecial, BOOL bNoTitle);
+    virtual void OnDrawTask(CDC* pDC, CMFCTasksPaneTask* pTask, CImageList* pIcons, BOOL bIsHighlighted, BOOL bIsSelected);
+    virtual void OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int nBorderSize, int iImage, BOOL bHilited);
+    virtual void OnDrawToolBoxFrame(CDC* pDC, const CRect& rect);
+    virtual void OnDrawPaneDivider(CDC* pDC, CPaneDivider* pSlider, CRect rect, BOOL bAutoHideMode);
+    virtual void OnDrawExpandingBox(CDC* pDC, CRect rect, BOOL bIsOpened, COLORREF colorBox);
+    virtual COLORREF GetPropertyGridGroupColor(CMFCPropertyGridCtrl *);
+    virtual COLORREF GetPropertyGridGroupTextColor(CMFCPropertyGridCtrl *);
+    virtual void OnDrawSplitterBorder(CDC *, CSplitterWndEx *, CRect);
+    virtual void OnDrawSplitterBox(CDC *, CSplitterWndEx *, CRect &);
+    virtual void OnFillSplitterBackground(CDC *, CSplitterWndEx *, CRect);
+    virtual void OnDrawCheckBox(CDC *, CRect, BOOL, BOOL, BOOL);
+    virtual void OnDrawCheckBoxEx(CDC* pDC, CRect rect, int nState, BOOL bHighlighted, BOOL bPressed, BOOL bEnabled);
+    virtual void OnDrawControlBorder(CWnd* pWndCtrl);
+    virtual BOOL HasOverlappedAutoHideButtons() const { return FALSE; }
+    virtual void OnFillAutoHideButtonBackground(CDC *, CRect, CMFCAutoHideButton *);
+    virtual void OnDrawAutoHideButtonBorder(CDC *, CRect, CRect, CMFCAutoHideButton *);
+    virtual COLORREF GetAutoHideButtonTextColor(CMFCAutoHideButton *);
+    virtual BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &);
+    virtual void OnDrawSpinButtons(CDC* pDC, CRect rectSpin, int nState, BOOL bOrientation, BOOL bIsHovered);
+    virtual BOOL DrawPushButtonWinXP(CDC *, CRect, CMFCButton *, UINT) { return FALSE; }
+    virtual BOOL DrawComboDropButtonWinXP(CDC *, CRect, BOOL, BOOL, BOOL) { return FALSE; }
+    virtual BOOL DrawComboBorderWinXP(CDC *, CRect, BOOL, BOOL, BOOL) { return FALSE; }
+    virtual void GetSmartDockingBaseGuideColors(COLORREF &, COLORREF &);
+    virtual COLORREF GetSmartDockingHighlightToneColor();
+    virtual AFX_SMARTDOCK_THEME GetSmartDockingTheme();
+    virtual void OnFillPopupWindowBackground(CDC *, CRect);
+    virtual void OnDrawPopupWindowBorder(CDC* pDC, CRect rect);
+    virtual COLORREF OnDrawPopupWindowCaption(CDC* pDC, CRect rectCaption, CMFCDesktopAlertWnd* pPopupWnd);
+    virtual void OnErasePopupWindowButton(CDC *, CRect, CMFCDesktopAlertWndButton *);
+    virtual void OnDrawPopupWindowButtonBorder(CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton);
+    virtual BOOL IsDefaultWinXPPopupButton(CMFCDesktopAlertWndButton *) const { return FALSE; }
+    virtual BOOL IsOwnerDrawCaption() { return FALSE; }
+    virtual BOOL OnSetWindowRegion(CWnd *, CSize);
+    virtual void OnActivateApp(CWnd *, BOOL);
+    virtual BOOL OnNcPaint(CWnd *, const CObList &, CRect);
+    virtual BOOL OnNcActivate(CWnd *, BOOL);
+    virtual CSize GetNcBtnSize(BOOL) const;
+    virtual COLORREF OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar* pBar, CRect rectTab);
+    virtual void OnDrawRibbonApplicationButton(CDC* pDC, CMFCRibbonButton* pButton);
+    virtual void OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCategory, CRect rectCategory);
+    virtual COLORREF OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* pTab, BOOL bIsActive);
+    virtual void OnDrawRibbonCategoryScroll(CDC* pDC, CMFCRibbonCategoryScroll* pScroll);
+    virtual COLORREF OnDrawRibbonPanel(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectPanel, CRect rectCaption);
+    virtual void OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectCaption);
+    virtual void OnDrawRibbonLaunchButton(CDC *, CMFCRibbonLaunchButton *, CMFCRibbonPanel *);
+    virtual void OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton* pButton);
+    virtual void OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbonButton* pButton);
+    virtual void OnDrawRibbonDefaultPaneButtonIndicator(CDC *, CMFCRibbonButton *, CRect, BOOL, BOOL);
+    virtual COLORREF OnFillRibbonButton(CDC *, CMFCRibbonButton *);
+    virtual void OnFillRibbonEdit(CDC *, CMFCRibbonRichEditCtrl *, CRect, BOOL, BOOL, BOOL, COLORREF &, COLORREF &, COLORREF &);
+    virtual void OnDrawRibbonButtonBorder(CDC* pDC, CMFCRibbonButton* pButton);
+    virtual void OnDrawRibbonMenuCheckFrame(CDC *, CMFCRibbonButton *, CRect);
+    virtual COLORREF OnFillRibbonMainPanelButton(CDC *, CMFCRibbonButton *);
+    virtual void OnDrawRibbonMainPanelButtonBorder(CDC* pDC, CMFCRibbonButton* pButton);
+    virtual void OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* pBar, CRect rectCaption, CRect rectText);
+    virtual int GetRibbonQuickAccessToolBarChevronOffset() { return 0; }
+    virtual int GetRibbonQuickAccessToolBarRightMargin() { return 0; }
+    virtual COLORREF GetRibbonQuickAccessToolBarTextColor(BOOL);
+    virtual void OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton* pButton);
+    virtual unsigned long OnDrawRibbonButtonsGroup(CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rectGroup);
+    virtual void OnDrawDefaultRibbonImage(CDC *, CRect, BOOL, BOOL, BOOL);
+    virtual void OnDrawRibbonMainPanelFrame(CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect);
+    virtual void OnFillRibbonMenuFrame(CDC *, CMFCRibbonMainPanel *, CRect);
+    virtual void OnDrawRibbonRecentFilesFrame(CDC *, CMFCRibbonMainPanel *, CRect);
+    virtual void OnDrawRibbonLabel(CDC* pDC, CMFCRibbonLabel* pLabel, CRect rect);
+    virtual void OnDrawRibbonGalleryButton(CDC *, CMFCRibbonGalleryIcon *);
+    virtual void OnDrawRibbonGalleryBorder(CDC* pDC, CMFCRibbonGallery* pGallery, CRect rect);
+    virtual COLORREF RibbonCategoryColorToRGB(AFX_RibbonCategoryColor);
+    virtual unsigned long OnDrawRibbonCategoryCaption(CDC* pDC, CMFCRibbonContextCaption* pCaption);
+    virtual COLORREF OnDrawRibbonStatusBarPane(CDC* pDC, CMFCRibbonStatusBar* pBar, CMFCRibbonStatusBarPane* pPane);
+    virtual void GetRibbonSliderColors(CMFCRibbonSlider *, BOOL, BOOL, BOOL, COLORREF &, COLORREF &);
+    virtual void OnDrawRibbonSliderZoomButton(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsZoomOut, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled);
+    virtual void OnDrawRibbonSliderChannel(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect);
+    virtual void OnDrawRibbonSliderThumb(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled);
+    virtual void OnDrawRibbonProgressBar(CDC* pDC, CMFCRibbonProgressBar* pProgress, CRect rectProgress, CRect rectChunk, BOOL bInfiniteMode);
+    virtual void OnFillRibbonQuickAccessToolBarPopup(CDC *, CMFCRibbonPanelMenuBar *, CRect);
+    virtual int GetRibbonPopupBorderSize(const CMFCRibbonPanelMenu *) const;
+    virtual void OnDrawRibbonQuickAccessToolBarSeparator(CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect);
+    virtual BOOL IsLayeredRibbonKeyTip() const { return FALSE; }
+    virtual void OnDrawRibbonKeyTip(CDC *, CMFCRibbonBaseElement *, CRect, CString);
+    virtual void OnDrawRibbonCheckBoxOnList(CDC* pDC, CMFCRibbonCheckBox* pCheckBox, CRect rect, BOOL bIsSelected, BOOL bHighlighted);
+    virtual COLORREF GetRibbonHyperlinkTextColor(CMFCRibbonLinkCtrl *);
+    virtual COLORREF GetRibbonStatusBarTextColor(CMFCRibbonStatusBar *);
+    virtual COLORREF GetRibbonEditBackgroundColor(CMFCRibbonRichEditCtrl *, BOOL, BOOL, BOOL);
+    virtual void OnDrawRibbonColorPaletteBox(CDC *, CMFCRibbonColorButton *, CMFCRibbonGalleryIcon *, COLORREF, CRect, BOOL, BOOL, BOOL, BOOL, BOOL);
+    virtual BOOL DrawTextOnGlass(CDC *, CString, CRect, DWORD, int, COLORREF);
+    virtual BOOL OnEraseMDIClientArea(CDC *, CRect);
+    virtual BOOL GetToolTipInfo(CMFCToolTipInfo &, UINT);
+    virtual void OnFillToolTip(CDC *, CMFCToolTipCtrl *, CRect, COLORREF &, COLORREF &);
+    virtual int GetMenuImageMargin() const { return 2; }
+    virtual int GetPopupMenuGap() const { return 1; }
+    virtual CRect GetMenuImageFrameOffset() const;
+    virtual int GetToolBarCustomizeButtonMargin() const { return 2; }
+    virtual BOOL IsOffsetPressedButton() const { return TRUE; }
+    virtual BOOL IsOfficeXPStyleMenus() const;
+    virtual int GetPopupMenuBorderSize() const;
+    virtual int GetShowAllMenuItemsHeight(CDC* pDC, const CSize& sizeDefault);
+    virtual void OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state);
+    void OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, BOOL bHorz);
+    void OnDrawCaptionButton(CDC* pDC, CMFCCaptionButton* pButton, BOOL bHorz, BOOL bMaximized, BOOL bDisabled);
 };
 
 class CMFCVisualManagerOfficeXP : public CMFCVisualManager {
@@ -323,7 +433,6 @@ public:
     explicit CMFCVisualManagerOfficeXP(int temporary = FALSE);
     ~CMFCVisualManagerOfficeXP() override;
     static CObject* AFXAPI CreateObject();
-    void CreateGripperBrush();
     void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
 protected:
     COLORREF m_clrBarBkgnd{}, m_clrMenuRarelyUsed{}, m_clrMenuLight{}, m_clrInactiveTabText{};
@@ -335,6 +444,86 @@ protected:
     BOOL m_bConnectMenuToParent = TRUE;
     BOOL m_bShadowDroppedDownMenuButton = TRUE;
     BOOL m_bDrawLastTabLine = TRUE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnHighlightQuickCustomizeMenuButton(CDC *, CMFCToolBarMenuButton *, CRect);
+    virtual void OnDrawCaptionButtonIcon(CDC *, CMFCCaptionButton *, CMenuImages::IMAGES_IDS, BOOL, BOOL, CPoint);
+    virtual void CreateGripperBrush();
+    virtual void ExtendMenuButton(CMFCToolBarMenuButton *, CRect &);
+    virtual COLORREF GetWindowColor() const;
+    virtual void OnFillHighlightedArea(CDC *, CRect, CBrush *, CMFCToolBarButton *);
+    void OnUpdateSystemColors() override;
+    void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
+    void OnDrawPaneBorder(CDC*, CBasePane*, CRect&) override;
+    void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
+    void OnDrawMenuShadow(CDC*, const CRect&, const CRect&, int, int, int, CBitmap*, CBitmap*, COLORREF) override;
+    void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
+    void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
+    COLORREF OnDrawMenuLabel(CDC *, CRect) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int) override;
+    void OnDrawMenuSystemButton(CDC*, CRect, UINT, UINT, BOOL) override;
+    void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
+    void OnDrawComboDropButton(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawComboBorder(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawEditBorder(CDC*, CRect, BOOL, BOOL, CMFCToolBarEditBoxButton*) override;
+    void OnDrawTearOffCaption(CDC*, CRect, BOOL) override;
+    void OnDrawMenuResizeBar(CDC*, CRect, int) override;
+    void OnDrawMenuScrollButton(CDC*, CRect, BOOL, BOOL, BOOL, BOOL) override;
+    void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonSeparator(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE, BOOL) override;
+    void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &) override;
+    COLORREF GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton *) override;
+    BOOL IsHighlightWholeMenuItem() override { return TRUE; }
+    void OnHighlightRarelyUsedMenuItems(CDC *, CRect) override;
+    COLORREF GetToolbarButtonTextColor(CMFCToolBarButton *, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    COLORREF GetToolbarHighlightColor() override;
+    void OnDrawCaptionBarInfoArea(CDC *, CMFCCaptionBar *, CRect) override;
+    COLORREF OnFillCaptionBarButton(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    void OnDrawCaptionBarButtonBorder(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    void OnFillTab(CDC *, CRect, CBrush *, int, BOOL, const CMFCBaseTabCtrl *) override;
+    void OnDrawTabCloseButton(CDC*, CRect, const CMFCBaseTabCtrl*, BOOL, BOOL, BOOL) override;
+    void OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *) override;
+    void OnDrawTabsButtonBorder(CDC*, CRect&, CMFCButton*, UINT, CMFCBaseTabCtrl*) override;
+    COLORREF OnFillCommandsListBackground(CDC *, CRect, BOOL) override;
+    void OnDrawMenuArrowOnCustomizeList(CDC*, CRect, BOOL) override;
+    COLORREF OnFillMiniFrameCaption(CDC *, CRect, CPaneFrameWnd *, BOOL) override;
+    void OnDrawMiniFrameBorder(CDC*, CPaneFrameWnd*, CRect, CRect) override;
+    void OnDrawFloatingToolbarBorder(CDC*, CMFCToolBar*, CRect, CRect) override;
+    COLORREF OnDrawPropertySheetListItem(CDC *, CMFCPropertySheet *, CRect, BOOL, BOOL) override;
+    void OnDrawTasksGroupCaption(CDC*, CMFCTasksPaneTaskGroup*, BOOL, BOOL, BOOL) override;
+    void OnFillTasksGroupInterior(CDC *, CRect, BOOL) override;
+    void OnDrawTasksGroupAreaBorder(CDC*, CRect, BOOL, BOOL) override;
+    void OnDrawTask(CDC*, CMFCTasksPaneTask*, CImageList*, BOOL, BOOL) override;
+    void OnDrawScrollButtons(CDC*, const CRect&, const int, int, BOOL) override;
+    COLORREF GetPropertyGridGroupColor(CMFCPropertyGridCtrl *) override;
+    COLORREF GetPropertyGridGroupTextColor(CMFCPropertyGridCtrl *) override;
+    void OnDrawSplitterBorder(CDC *, CSplitterWndEx *, CRect) override;
+    void OnDrawSplitterBox(CDC *, CSplitterWndEx *, CRect &) override;
+    COLORREF GetAutoHideButtonTextColor(CMFCAutoHideButton *) override;
+    BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &) override;
+    void OnDrawSpinButtons(CDC*, CRect, int, BOOL, BOOL) override;
+    void GetSmartDockingBaseGuideColors(COLORREF &, COLORREF &) override;
+    void OnFillPopupWindowBackground(CDC *, CRect) override;
+    void OnDrawPopupWindowBorder(CDC*, CRect) override;
+    COLORREF OnDrawPopupWindowCaption(CDC*, CRect, CMFCDesktopAlertWnd*) override;
+    void OnErasePopupWindowButton(CDC *, CRect, CMFCDesktopAlertWndButton *) override;
+    void OnDrawPopupWindowButtonBorder(CDC*, CRect, CMFCDesktopAlertWndButton*) override;
+    void OnDrawRibbonCategoryScroll(CDC*, CMFCRibbonCategoryScroll*) override;
+    COLORREF OnFillRibbonButton(CDC *, CMFCRibbonButton *) override;
+    void OnDrawRibbonButtonBorder(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonMenuCheckFrame(CDC *, CMFCRibbonButton *, CRect) override;
+    void OnFillRibbonMenuFrame(CDC *, CMFCRibbonMainPanel *, CRect) override;
+    void OnDrawRibbonRecentFilesFrame(CDC *, CMFCRibbonMainPanel *, CRect) override;
+    COLORREF OnDrawRibbonStatusBarPane(CDC*, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane*) override;
+    void GetRibbonSliderColors(CMFCRibbonSlider *, BOOL, BOOL, BOOL, COLORREF &, COLORREF &) override;
+    void OnDrawRibbonQuickAccessToolBarSeparator(CDC*, CMFCRibbonSeparator*, CRect) override;
+    void OnDrawRibbonColorPaletteBox(CDC *, CMFCRibbonColorButton *, CMFCRibbonGalleryIcon *, COLORREF, CRect, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    int GetMenuImageMargin() const override { return 3; }
+    int GetPopupMenuGap() const override { return 0; }
 };
 
 class CMFCVisualManagerOffice2003 : public CMFCVisualManagerOfficeXP {
@@ -352,6 +541,90 @@ protected:
     CPen m_penBottomLine, m_penSeparatorLight, m_penTaskPaneGroupBorder;
     CBrush m_brTearOffCaption, m_brFace;
     BOOL m_bIsStandardWinXPTheme = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual COLORREF GetBaseThemeColor();
+    virtual void DrawCustomizeButton(CDC *, CRect, BOOL, CMFCVisualManager::AFX_BUTTON_STATE, BOOL, BOOL);
+    virtual COLORREF GetHighlightMenuItemColor() const;
+    virtual void ModifyGlobalColors();
+    BOOL IsWindowsThemingSupported() const override;
+    void OnUpdateSystemColors() override;
+    void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
+    void OnDrawPaneBorder(CDC*, CBasePane*, CRect&) override;
+    void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
+    void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
+    void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
+    void OnDrawStatusBarProgress(CDC*, CMFCStatusBar*, CRect, int, int, COLORREF, COLORREF, COLORREF, BOOL) override;
+    void OnDrawStatusBarSizeBox(CDC*, CMFCStatusBar*, CRect) override;
+    void OnDrawComboDropButton(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawComboBorder(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawTearOffCaption(CDC*, CRect, BOOL) override;
+    void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnHighlightRarelyUsedMenuItems(CDC *, CRect) override;
+    COLORREF GetToolbarDisabledColor() const override;
+    BOOL IsToolbarRoundShape(CMFCToolBar *) override;
+    void OnDrawCaptionBarBorder(CDC *, CMFCCaptionBar *, CRect, COLORREF, BOOL) override;
+    void OnFillOutlookPageButton(CDC *, const CRect &, BOOL, BOOL, COLORREF &) override;
+    void OnDrawOutlookPageButtonBorder(CDC*, CRect&, BOOL, BOOL) override;
+    void OnDrawOutlookBarSplitter(CDC*, CRect) override;
+    void OnFillOutlookBarCaption(CDC *, CRect, COLORREF &) override;
+    void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
+    void OnFillTab(CDC *, CRect, CBrush *, int, BOOL, const CMFCBaseTabCtrl *) override;
+    void OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *) override;
+    void OnDrawTabsButtonBorder(CDC*, CRect&, CMFCButton*, UINT, CMFCBaseTabCtrl*) override;
+    void GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&) override;
+    BOOL OnEraseTabsFrame(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    BOOL IsHighlightOneNoteTabs() const override { return TRUE; }
+    BOOL IsDockingTabHasBorder() override { return FALSE; }
+    COLORREF OnFillCommandsListBackground(CDC *, CRect, BOOL) override;
+    void OnFillHeaderCtrlBackground(CMFCHeaderCtrl *, CDC *, CRect) override;
+    void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl*, CDC*, CRect&, BOOL, BOOL) override;
+    void OnFillTasksPaneBackground(CDC *, CRect) override;
+    void OnDrawTasksGroupCaption(CDC*, CMFCTasksPaneTaskGroup*, BOOL, BOOL, BOOL) override;
+    void OnFillTasksGroupInterior(CDC *, CRect, BOOL) override;
+    void OnDrawTasksGroupAreaBorder(CDC*, CRect, BOOL, BOOL) override;
+    void OnDrawTask(CDC*, CMFCTasksPaneTask*, CImageList*, BOOL, BOOL) override;
+    void OnDrawScrollButtons(CDC*, const CRect&, const int, int, BOOL) override;
+    void OnDrawExpandingBox(CDC*, CRect, BOOL, COLORREF) override;
+    COLORREF GetPropertyGridGroupColor(CMFCPropertyGridCtrl *) override;
+    COLORREF GetPropertyGridGroupTextColor(CMFCPropertyGridCtrl *) override;
+    void OnDrawCheckBoxEx(CDC*, CRect, int, BOOL, BOOL, BOOL) override;
+    void OnDrawControlBorder(CWnd*) override;
+    void OnFillAutoHideButtonBackground(CDC *, CRect, CMFCAutoHideButton *) override;
+    void OnDrawAutoHideButtonBorder(CDC *, CRect, CRect, CMFCAutoHideButton *) override;
+    BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &) override;
+    BOOL DrawPushButtonWinXP(CDC *, CRect, CMFCButton *, UINT) override;
+    BOOL DrawComboDropButtonWinXP(CDC *, CRect, BOOL, BOOL, BOOL) override;
+    BOOL DrawComboBorderWinXP(CDC *, CRect, BOOL, BOOL, BOOL) override;
+    void GetSmartDockingBaseGuideColors(COLORREF &, COLORREF &) override;
+    COLORREF GetSmartDockingHighlightToneColor() override;
+    void OnFillPopupWindowBackground(CDC *, CRect) override;
+    void OnDrawPopupWindowBorder(CDC*, CRect) override;
+    COLORREF OnDrawPopupWindowCaption(CDC*, CRect, CMFCDesktopAlertWnd*) override;
+    void OnErasePopupWindowButton(CDC *, CRect, CMFCDesktopAlertWndButton *) override;
+    void OnDrawPopupWindowButtonBorder(CDC*, CRect, CMFCDesktopAlertWndButton*) override;
+    COLORREF OnDrawRibbonCategoryTab(CDC*, CMFCRibbonTab*, BOOL) override;
+    unsigned long OnDrawRibbonButtonsGroup(CDC*, CMFCRibbonButtonsGroup*, CRect) override;
+    unsigned long OnDrawRibbonCategoryCaption(CDC*, CMFCRibbonContextCaption*) override;
+    COLORREF OnDrawRibbonStatusBarPane(CDC*, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane*) override;
+    void OnDrawRibbonSliderZoomButton(CDC*, CMFCRibbonSlider*, CRect, BOOL, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonSliderChannel(CDC*, CMFCRibbonSlider*, CRect) override;
+    void OnDrawRibbonSliderThumb(CDC*, CMFCRibbonSlider*, CRect, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonProgressBar(CDC*, CMFCRibbonProgressBar*, CRect, CRect, BOOL) override;
+    void OnDrawRibbonQuickAccessToolBarSeparator(CDC*, CMFCRibbonSeparator*, CRect) override;
+    BOOL GetToolTipInfo(CMFCToolTipInfo &, UINT) override;
+    int GetToolBarCustomizeButtonMargin() const override { return 1; }
+    BOOL IsOffsetPressedButton() const override { return FALSE; }
+    int GetShowAllMenuItemsHeight(CDC*, const CSize&) override;
+    void OnDrawShowAllMenuItems(CDC*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnHighlightQuickCustomizeMenuButton(CDC *, CMFCToolBarMenuButton *, CRect) override;
+    COLORREF GetWindowColor() const override;
+    void OnFillHighlightedArea(CDC *, CRect, CBrush *, CMFCToolBarButton *) override;
 };
 
 class CMFCVisualManagerOffice2007 : public CMFCVisualManagerOffice2003 {
@@ -367,7 +640,6 @@ public:
     static int SetStyle(Style style, const wchar_t* lpszPath = nullptr);
     static Style GetStyle();
     CSize CaptionButtonSize(BOOL useSmall) const;
-    void CleanUp();
     BOOL IsLoaded() const { return m_bLoaded; }
     CMapPtrToPtr& ActivationFlags() const;
 protected:
@@ -376,6 +648,122 @@ protected:
     BOOL m_bPlannerBlack = FALSE;
     BOOL m_bToolTipParams = FALSE;
     alignas(8) unsigned char _styleData[68264 - 768]{};
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void CleanUp();
+    void OnUpdateSystemColors() override;
+    void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
+    void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
+    void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
+    void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
+    COLORREF OnDrawMenuLabel(CDC *, CRect) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    void OnDrawMenuSystemButton(CDC*, CRect, UINT, UINT, BOOL) override;
+    void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
+    COLORREF GetStatusBarPaneTextColor(CMFCStatusBar *, CMFCStatusBarPaneInfo *) override;
+    void OnDrawStatusBarSizeBox(CDC*, CMFCStatusBar*, CRect) override;
+    void OnDrawComboDropButton(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawComboBorder(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawEditBorder(CDC*, CRect, BOOL, BOOL, CMFCToolBarEditBoxButton*) override;
+    void OnDrawTearOffCaption(CDC*, CRect, BOOL) override;
+    void OnDrawMenuResizeBar(CDC*, CRect, int) override;
+    void OnDrawMenuScrollButton(CDC*, CRect, BOOL, BOOL, BOOL, BOOL) override;
+    void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonSeparator(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE, BOOL) override;
+    void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &) override;
+    COLORREF GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton *) override;
+    BOOL IsHighlightWholeMenuItem() override;
+    COLORREF GetMenuItemTextColor(CMFCToolBarMenuButton *, BOOL, BOOL) override;
+    void OnHighlightRarelyUsedMenuItems(CDC *, CRect) override;
+    void OnDrawMenuCheck(CDC*, CMFCToolBarMenuButton*, CRect, BOOL, BOOL) override;
+    void OnDrawMenuItemButton(CDC*, CMFCToolBarMenuButton*, CRect, BOOL, BOOL) override;
+    BOOL IsOwnerDrawMenuCheck() override;
+    COLORREF GetToolbarButtonTextColor(CMFCToolBarButton *, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    COLORREF GetToolbarDisabledTextColor() override;
+    COLORREF GetCaptionBarTextColor(CMFCCaptionBar *) override;
+    void OnDrawCaptionBarInfoArea(CDC *, CMFCCaptionBar *, CRect) override;
+    COLORREF OnFillCaptionBarButton(CDC *, CMFCCaptionBar *, CRect, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    void OnFillOutlookPageButton(CDC *, const CRect &, BOOL, BOOL, COLORREF &) override;
+    void OnDrawOutlookPageButtonBorder(CDC*, CRect&, BOOL, BOOL) override;
+    void OnDrawOutlookBarSplitter(CDC*, CRect) override;
+    void OnFillOutlookBarCaption(CDC *, CRect, COLORREF &) override;
+    void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
+    void OnFillTab(CDC *, CRect, CBrush *, int, BOOL, const CMFCBaseTabCtrl *) override;
+    void OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *) override;
+    void OnDrawTabsButtonBorder(CDC*, CRect&, CMFCButton*, UINT, CMFCBaseTabCtrl*) override;
+    void GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&) override;
+    BOOL OnEraseTabsFrame(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    BOOL AlwaysHighlight3DTabs() const override;
+    COLORREF GetTabTextColor(const CMFCBaseTabCtrl *, int, BOOL) override;
+    int GetTabHorzMargin(const CMFCBaseTabCtrl *) override;
+    void AdjustTabTextRect(CRect &) override;
+    COLORREF OnFillMiniFrameCaption(CDC *, CRect, CPaneFrameWnd *, BOOL) override;
+    void OnDrawMiniFrameBorder(CDC*, CPaneFrameWnd*, CRect, CRect) override;
+    void OnDrawFloatingToolbarBorder(CDC*, CMFCToolBar*, CRect, CRect) override;
+    void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl*, CDC*, CRect&, BOOL, BOOL) override;
+    COLORREF OnDrawPropertySheetListItem(CDC *, CMFCPropertySheet *, CRect, BOOL, BOOL) override;
+    void OnDrawTasksGroupCaption(CDC*, CMFCTasksPaneTaskGroup*, BOOL, BOOL, BOOL) override;
+    void OnDrawTask(CDC*, CMFCTasksPaneTask*, CImageList*, BOOL, BOOL) override;
+    void OnDrawScrollButtons(CDC*, const CRect&, const int, int, BOOL) override;
+    void OnDrawCheckBoxEx(CDC*, CRect, int, BOOL, BOOL, BOOL) override;
+    AFX_SMARTDOCK_THEME GetSmartDockingTheme() override;
+    void OnFillPopupWindowBackground(CDC *, CRect) override;
+    COLORREF OnDrawPopupWindowCaption(CDC*, CRect, CMFCDesktopAlertWnd*) override;
+    BOOL IsOwnerDrawCaption() override;
+    BOOL OnSetWindowRegion(CWnd *, CSize) override;
+    BOOL OnNcPaint(CWnd *, const CObList &, CRect) override;
+    BOOL OnNcActivate(CWnd *, BOOL) override;
+    CSize GetNcBtnSize(BOOL) const override;
+    COLORREF OnDrawRibbonTabsFrame(CDC*, CMFCRibbonBar*, CRect) override;
+    void OnDrawRibbonApplicationButton(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonCategory(CDC*, CMFCRibbonCategory*, CRect) override;
+    COLORREF OnDrawRibbonCategoryTab(CDC*, CMFCRibbonTab*, BOOL) override;
+    void OnDrawRibbonCategoryScroll(CDC*, CMFCRibbonCategoryScroll*) override;
+    COLORREF OnDrawRibbonPanel(CDC*, CMFCRibbonPanel*, CRect, CRect) override;
+    void OnDrawRibbonPanelCaption(CDC*, CMFCRibbonPanel*, CRect) override;
+    void OnDrawRibbonLaunchButton(CDC *, CMFCRibbonLaunchButton *, CMFCRibbonPanel *) override;
+    void OnDrawRibbonDefaultPaneButton(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonDefaultPaneButtonIndicator(CDC *, CMFCRibbonButton *, CRect, BOOL, BOOL) override;
+    COLORREF OnFillRibbonButton(CDC *, CMFCRibbonButton *) override;
+    void OnFillRibbonEdit(CDC *, CMFCRibbonRichEditCtrl *, CRect, BOOL, BOOL, BOOL, COLORREF &, COLORREF &, COLORREF &) override;
+    void OnDrawRibbonButtonBorder(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonMenuCheckFrame(CDC *, CMFCRibbonButton *, CRect) override;
+    COLORREF OnFillRibbonMainPanelButton(CDC *, CMFCRibbonButton *) override;
+    void OnDrawRibbonMainPanelButtonBorder(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonCaption(CDC*, CMFCRibbonBar*, CRect, CRect) override;
+    int GetRibbonQuickAccessToolBarChevronOffset() override;
+    int GetRibbonQuickAccessToolBarRightMargin() override;
+    COLORREF GetRibbonQuickAccessToolBarTextColor(BOOL) override;
+    void OnDrawRibbonCaptionButton(CDC*, CMFCRibbonCaptionButton*) override;
+    unsigned long OnDrawRibbonButtonsGroup(CDC*, CMFCRibbonButtonsGroup*, CRect) override;
+    void OnDrawDefaultRibbonImage(CDC *, CRect, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonMainPanelFrame(CDC*, CMFCRibbonMainPanel*, CRect) override;
+    void OnFillRibbonMenuFrame(CDC *, CMFCRibbonMainPanel *, CRect) override;
+    void OnDrawRibbonRecentFilesFrame(CDC *, CMFCRibbonMainPanel *, CRect) override;
+    void OnDrawRibbonGalleryButton(CDC *, CMFCRibbonGalleryIcon *) override;
+    void OnDrawRibbonGalleryBorder(CDC*, CMFCRibbonGallery*, CRect) override;
+    unsigned long OnDrawRibbonCategoryCaption(CDC*, CMFCRibbonContextCaption*) override;
+    COLORREF OnDrawRibbonStatusBarPane(CDC*, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane*) override;
+    void OnDrawRibbonSliderZoomButton(CDC*, CMFCRibbonSlider*, CRect, BOOL, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonSliderChannel(CDC*, CMFCRibbonSlider*, CRect) override;
+    void OnDrawRibbonSliderThumb(CDC*, CMFCRibbonSlider*, CRect, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonProgressBar(CDC*, CMFCRibbonProgressBar*, CRect, CRect, BOOL) override;
+    void OnFillRibbonQuickAccessToolBarPopup(CDC *, CMFCRibbonPanelMenuBar *, CRect) override;
+    int GetRibbonPopupBorderSize(const CMFCRibbonPanelMenu *) const override;
+    BOOL IsLayeredRibbonKeyTip() const override;
+    void OnDrawRibbonKeyTip(CDC *, CMFCRibbonBaseElement *, CRect, CString) override;
+    void OnDrawRibbonCheckBoxOnList(CDC*, CMFCRibbonCheckBox*, CRect, BOOL, BOOL) override;
+    COLORREF GetRibbonHyperlinkTextColor(CMFCRibbonLinkCtrl *) override;
+    COLORREF GetRibbonStatusBarTextColor(CMFCRibbonStatusBar *) override;
+    COLORREF GetRibbonEditBackgroundColor(CMFCRibbonRichEditCtrl *, BOOL, BOOL, BOOL) override;
+    BOOL OnEraseMDIClientArea(CDC *, CRect) override;
+    BOOL GetToolTipInfo(CMFCToolTipInfo &, UINT) override;
+    int GetShowAllMenuItemsHeight(CDC*, const CSize&) override;
+    void OnDrawShowAllMenuItems(CDC*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnFillHighlightedArea(CDC *, CRect, CBrush *, CMFCToolBarButton *) override;
 };
 
 class CMFCVisualManagerVS2005 : public CMFCVisualManagerOffice2003 {
@@ -390,6 +778,23 @@ protected:
     CPen m_penActiveTabBorder;
     CBrush m_brMenuButtonDroppedDown, m_brMenuItemCheckedHighlight;
     WinXpTheme m_CurrAppTheme = WinXpTheme_None;
+
+public:
+    void OnUpdateSystemColors() override;
+    void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int) override;
+    void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    void GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&) override;
+    int GetMDITabsBordersSize() override { return 1; }
+    int GetDockingTabsBordersSize() override;
+    COLORREF OnFillMiniFrameCaption(CDC *, CRect, CPaneFrameWnd *, BOOL) override;
+    void OnDrawToolBoxFrame(CDC*, const CRect&) override;
+    COLORREF GetPropertyGridGroupColor(CMFCPropertyGridCtrl *) override;
+    BOOL HasOverlappedAutoHideButtons() const override;
+    void OnFillAutoHideButtonBackground(CDC *, CRect, CMFCAutoHideButton *) override;
+    void OnDrawAutoHideButtonBorder(CDC *, CRect, CRect, CMFCAutoHideButton *) override;
+    void OnFillHighlightedArea(CDC *, CRect, CBrush *, CMFCToolBarButton *) override;
 };
 
 class CMFCVisualManagerVS2008 : public CMFCVisualManagerVS2005 {
@@ -400,6 +805,28 @@ public:
     void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
 protected:
     BOOL m_bOSColors = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsMDITabsTopEdge() { return FALSE; }
+    void OnUpdateSystemColors() override;
+    void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &) override;
+    void OnHighlightRarelyUsedMenuItems(CDC *, CRect) override;
+    void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    void OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *) override;
+    void GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&) override;
+    BOOL OnEraseTabsFrame(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    BOOL AlwaysHighlight3DTabs() const override { return TRUE; }
+    void OnDrawTabResizeBar(CDC *, CMFCBaseTabCtrl *, BOOL, CRect, CBrush *, CPen *) override;
+    int GetMDITabsBordersSize() override { return 4; }
+    COLORREF OnFillCommandsListBackground(CDC *, CRect, BOOL) override;
+    void OnDrawAutoHideButtonBorder(CDC *, CRect, CRect, CMFCAutoHideButton *) override;
+    AFX_SMARTDOCK_THEME GetSmartDockingTheme() override;
+    CRect GetMenuImageFrameOffset() const override;
 };
 
 class CMFCVisualManagerWindows : public CMFCVisualManagerOfficeXP {
@@ -413,6 +840,71 @@ public:
     BOOL IsOfficeStyleMenus() const { return m_bOfficeStyleMenus; }
 protected:
     BOOL m_bOfficeStyleMenus = FALSE;
+
+public:
+    BOOL IsWindowsThemingSupported() const override;
+    void OnUpdateSystemColors() override;
+    void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
+    void OnDrawPaneBorder(CDC*, CBasePane*, CRect&) override;
+    void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
+    void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
+    void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int) override;
+    void OnDrawMenuSystemButton(CDC*, CRect, UINT, UINT, BOOL) override;
+    void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
+    void OnDrawStatusBarProgress(CDC*, CMFCStatusBar*, CRect, int, int, COLORREF, COLORREF, COLORREF, BOOL) override;
+    void OnDrawStatusBarSizeBox(CDC*, CMFCStatusBar*, CRect) override;
+    void OnDrawComboDropButton(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawComboBorder(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnDrawEditBorder(CDC*, CRect, BOOL, BOOL, CMFCToolBarEditBoxButton*) override;
+    void OnDrawTearOffCaption(CDC*, CRect, BOOL) override;
+    void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonSeparator(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE, BOOL) override;
+    void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &) override;
+    COLORREF GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton *) override;
+    BOOL IsHighlightWholeMenuItem() override;
+    void OnHighlightRarelyUsedMenuItems(CDC *, CRect) override;
+    void OnFillMenuImageRect(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    COLORREF GetToolbarButtonTextColor(CMFCToolBarButton *, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    int GetDockingPaneCaptionExtraHeight() const override { return 0; }
+    void OnFillOutlookPageButton(CDC *, const CRect &, BOOL, BOOL, COLORREF &) override;
+    void OnDrawOutlookPageButtonBorder(CDC*, CRect&, BOOL, BOOL) override;
+    void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    void OnDrawTab(CDC*, CRect, int, BOOL, const CMFCBaseTabCtrl*) override;
+    void OnDrawTabCloseButton(CDC*, CRect, const CMFCBaseTabCtrl*, BOOL, BOOL, BOOL) override;
+    void OnEraseTabsButton(CDC *, CRect, CMFCButton *, CMFCBaseTabCtrl *) override;
+    void OnDrawTabsButtonBorder(CDC*, CRect&, CMFCButton*, UINT, CMFCBaseTabCtrl*) override;
+    BOOL OnEraseTabsFrame(CDC *, CRect, const CMFCBaseTabCtrl *) override;
+    BOOL AlwaysHighlight3DTabs() const override;
+    COLORREF OnFillCommandsListBackground(CDC *, CRect, BOOL) override;
+    CSize GetButtonExtraBorder() const override;
+    COLORREF OnFillMiniFrameCaption(CDC *, CRect, CPaneFrameWnd *, BOOL) override;
+    void OnDrawMiniFrameBorder(CDC*, CPaneFrameWnd*, CRect, CRect) override;
+    void OnDrawFloatingToolbarBorder(CDC*, CMFCToolBar*, CRect, CRect) override;
+    void OnDrawHeaderCtrlBorder(CMFCHeaderCtrl*, CDC*, CRect&, BOOL, BOOL) override;
+    void OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl*, CDC*, CRect&, BOOL) override;
+    void OnFillTasksPaneBackground(CDC *, CRect) override;
+    void OnDrawTasksGroupCaption(CDC*, CMFCTasksPaneTaskGroup*, BOOL, BOOL, BOOL) override;
+    void OnFillTasksGroupInterior(CDC *, CRect, BOOL) override;
+    void OnDrawTasksGroupAreaBorder(CDC*, CRect, BOOL, BOOL) override;
+    void OnDrawTask(CDC*, CMFCTasksPaneTask*, CImageList*, BOOL, BOOL) override;
+    void OnDrawScrollButtons(CDC*, const CRect&, const int, int, BOOL) override;
+    void OnDrawExpandingBox(CDC*, CRect, BOOL, COLORREF) override;
+    void OnDrawCheckBoxEx(CDC*, CRect, int, BOOL, BOOL, BOOL) override;
+    void OnDrawControlBorder(CWnd*) override;
+    BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &) override;
+    void OnDrawSpinButtons(CDC*, CRect, int, BOOL, BOOL) override;
+    BOOL DrawPushButtonWinXP(CDC *, CRect, CMFCButton *, UINT) override;
+    BOOL DrawComboDropButtonWinXP(CDC *, CRect, BOOL, BOOL, BOOL) override;
+    BOOL DrawComboBorderWinXP(CDC *, CRect, BOOL, BOOL, BOOL) override;
+    void OnErasePopupWindowButton(CDC *, CRect, CMFCDesktopAlertWndButton *) override;
+    void OnDrawPopupWindowButtonBorder(CDC*, CRect, CMFCDesktopAlertWndButton*) override;
+    BOOL IsDefaultWinXPPopupButton(CMFCDesktopAlertWndButton *) const override;
+    int GetPopupMenuGap() const override;
+    BOOL IsOfficeXPStyleMenus() const override;
+    void OnDrawCaptionButtonIcon(CDC *, CMFCCaptionButton *, CMenuImages::IMAGES_IDS, BOOL, BOOL, CPoint) override;
 };
 
 class CMFCVisualManagerWindows7 : public CMFCVisualManagerWindows {
@@ -422,7 +914,6 @@ public:
     ~CMFCVisualManagerWindows7() override;
     static CObject* AFXAPI CreateObject();
     static int SetStyle(const wchar_t* lpszPath);
-    void CleanUp();
     BOOL IsLoaded() const { return m_bLoaded; }
     CMapPtrToPtr& ActivationFlags() const;
 protected:
@@ -431,6 +922,58 @@ protected:
     BOOL m_bLoaded = FALSE;
     COLORREF m_clrRibbonBarBkgnd = CLR_INVALID;
     alignas(8) unsigned char _styleData[37520 - 592]{};
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void DrawSeparator(CDC *, const CRect &, CPen &, CPen &, BOOL);
+    virtual void DrawNcBtn(CDC *, const CRect &, UINT, AFX_BUTTON_STATE, BOOL, BOOL, BOOL);
+    virtual void DrawNcText(CDC *, CRect &, const CString &, BOOL, BOOL, BOOL, BOOL, int, COLORREF);
+    virtual void CleanUp();
+    virtual void OnDrawRadioButton(CDC *, CRect, BOOL, BOOL, BOOL, BOOL);
+    void OnUpdateSystemColors() override;
+    void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
+    void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
+    COLORREF OnDrawMenuLabel(CDC *, CRect) override;
+    void OnDrawStatusBarSizeBox(CDC*, CMFCStatusBar*, CRect) override;
+    void OnDrawComboDropButton(CDC*, CRect, BOOL, BOOL, BOOL, CMFCToolBarComboBoxButton*) override;
+    void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &) override;
+    BOOL IsHighlightWholeMenuItem() override;
+    void OnDrawMenuCheck(CDC*, CMFCToolBarMenuButton*, CRect, BOOL, BOOL) override;
+    void OnFillMenuImageRect(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
+    BOOL IsOwnerDrawMenuCheck() override;
+    void OnDrawCheckBoxEx(CDC*, CRect, int, BOOL, BOOL, BOOL) override;
+    BOOL OnNcPaint(CWnd *, const CObList &, CRect) override;
+    BOOL OnNcActivate(CWnd *, BOOL) override;
+    COLORREF OnDrawRibbonTabsFrame(CDC*, CMFCRibbonBar*, CRect) override;
+    void OnDrawRibbonApplicationButton(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonCategory(CDC*, CMFCRibbonCategory*, CRect) override;
+    COLORREF OnDrawRibbonCategoryTab(CDC*, CMFCRibbonTab*, BOOL) override;
+    void OnDrawRibbonCategoryScroll(CDC*, CMFCRibbonCategoryScroll*) override;
+    COLORREF OnDrawRibbonPanel(CDC*, CMFCRibbonPanel*, CRect, CRect) override;
+    void OnDrawRibbonPanelCaption(CDC*, CMFCRibbonPanel*, CRect) override;
+    void OnDrawRibbonLaunchButton(CDC *, CMFCRibbonLaunchButton *, CMFCRibbonPanel *) override;
+    void OnDrawRibbonDefaultPaneButton(CDC*, CMFCRibbonButton*) override;
+    COLORREF OnFillRibbonButton(CDC *, CMFCRibbonButton *) override;
+    void OnDrawRibbonButtonBorder(CDC*, CMFCRibbonButton*) override;
+    void OnDrawRibbonMenuCheckFrame(CDC *, CMFCRibbonButton *, CRect) override;
+    void OnDrawRibbonCaption(CDC*, CMFCRibbonBar*, CRect, CRect) override;
+    int GetRibbonQuickAccessToolBarChevronOffset() override { return 13; }
+    int GetRibbonQuickAccessToolBarRightMargin() override { return 0; }
+    void OnDrawRibbonCaptionButton(CDC*, CMFCRibbonCaptionButton*) override;
+    void OnDrawDefaultRibbonImage(CDC *, CRect, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonRecentFilesFrame(CDC *, CMFCRibbonMainPanel *, CRect) override;
+    void OnDrawRibbonGalleryButton(CDC *, CMFCRibbonGalleryIcon *) override;
+    unsigned long OnDrawRibbonCategoryCaption(CDC*, CMFCRibbonContextCaption*) override;
+    COLORREF OnDrawRibbonStatusBarPane(CDC*, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane*) override;
+    void OnDrawRibbonSliderZoomButton(CDC*, CMFCRibbonSlider*, CRect, BOOL, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonSliderChannel(CDC*, CMFCRibbonSlider*, CRect) override;
+    void OnDrawRibbonSliderThumb(CDC*, CMFCRibbonSlider*, CRect, BOOL, BOOL, BOOL) override;
+    void OnDrawRibbonProgressBar(CDC*, CMFCRibbonProgressBar*, CRect, CRect, BOOL) override;
+    void OnFillRibbonQuickAccessToolBarPopup(CDC *, CMFCRibbonPanelMenuBar *, CRect) override;
+    int GetRibbonPopupBorderSize(const CMFCRibbonPanelMenu *) const override;
+    COLORREF GetRibbonEditBackgroundColor(CMFCRibbonRichEditCtrl *, BOOL, BOOL, BOOL) override;
 };
 
 static_assert(sizeof(CMFCBaseVisualManager) == 160 && sizeof(CMFCVisualManager) == 264);
@@ -583,6 +1126,9 @@ public:
     HCURSOR m_hcurDelete;
     HCURSOR m_hcurMove;
     HCURSOR m_hcurCopy;
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 static_assert(sizeof(CMFCToolBarDropSource) == 0x90 &&
               offsetof(CMFCToolBarDropSource, m_bDeleteOnDrop) == 0x68 &&
@@ -603,6 +1149,9 @@ public:
 
 private:
     bool Accepts(COleDataObject* data) const;
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 static_assert(sizeof(CMFCToolBarDropTarget) == 0x70 &&
               offsetof(CMFCToolBarDropTarget, m_pOwner) == 0x68, "native toolbar drop target");
@@ -642,22 +1191,10 @@ public:
     CBasePane();
     virtual ~CBasePane();
 
-    virtual BOOL CanAcceptPane(const CBasePane* pBar) const;
-    virtual BOOL CanAutoHide() const;
-    virtual BOOL CanBeAttached() const;
-    virtual BOOL CanBeClosed() const;
-    virtual BOOL CanBeDocked() const;
-    virtual BOOL CanBeFloating() const;
-    virtual BOOL CanBeResized() const;
-    virtual BOOL CanFloat() const;
-    virtual BOOL DoesAllowSiblingBars() const;
-    virtual BOOL HasGripper() const;
-    virtual BOOL IsAccessibilityCompatible();
-    void SetPaneAlignment(DWORD dwAlignment);
+    BOOL CanBeFloating() const;
+    BOOL DoesAllowSiblingBars() const;
+    BOOL HasGripper() const;
     DWORD GetPaneAlignment() const;
-    virtual void* SetWindowPos(const CWnd* pWndInsertAfter, int x, int y, int cx, int cy, unsigned int nFlags, void* pExtra);
-    virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz);
-    virtual void RecalcLayout();
 
 public:
     // Retail member layout, harvested with
@@ -683,6 +1220,97 @@ public:
     const wchar_t* m_lpszBarTemplateName;     // 0x140 320
     CSize          m_sizeDialog;              // 0x148 328
     CAccessibilityData m_AccData;             // 0x150 336 (88 bytes)
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsHorizontal() const;
+    virtual BOOL IsDocked() const;
+    virtual BOOL IsTabbed() const;
+    virtual BOOL IsFloating() const;
+    virtual BOOL IsMDITabbed() const;
+    virtual BOOL IsResizable() const { return TRUE; }
+    virtual BOOL IsVisible() const;
+    virtual BOOL DoesAllowDynInsertBefore() const;
+    virtual BOOL CanAcceptPane(const CBasePane* pBar) const;
+    virtual BOOL CanBeDocked(CBasePane *) const { return FALSE; }
+    virtual BOOL CanBeAttached() const;
+    virtual BOOL CanBeTabbedDocument() const { return FALSE; }
+    virtual DWORD GetCurrentAlignment() const;
+    virtual DWORD GetEnabledAlignment() const;
+    virtual CWnd *GetDockSiteFrameWnd() const;
+    virtual CDockSite *GetParentDockSite() const;
+    virtual int GetCaptionHeight() const { return 0; }
+    virtual BOOL IsInFloatingMultiPaneFrameWnd() const { return FALSE; }
+    virtual BOOL GetRecentVisibleState() const;
+    virtual BOOL IsRestoredFromRegistry() const;
+    virtual void SetRestoredFromRegistry(BOOL);
+    virtual AFX_DOCK_TYPE GetDockingMode() const;
+    virtual HICON GetPaneIcon(BOOL);
+    virtual DWORD GetPaneStyle() const;
+    virtual DWORD GetControlBarStyle() const;
+    virtual BOOL CanBeClosed() const;
+    virtual BOOL CanFloat() const;
+    virtual BOOL CanBeResized() const;
+    virtual BOOL CanAutoHide() const;
+    virtual BOOL CanFocus() const { return TRUE; }
+    virtual BOOL IsAutoHideMode() const { return FALSE; }
+    virtual void SetPaneAlignment(DWORD dwAlignment);
+    virtual void SetPaneStyle(DWORD);
+    virtual void SetControlBarStyle(DWORD);
+    virtual void EnableDocking(DWORD);
+    virtual void EnableGripper(BOOL) { }
+    virtual void OnDrawCaption() { }
+    virtual BOOL DockPane(CBasePane *, LPCRECT, AFX_DOCK_METHOD) { return FALSE; }
+    virtual BOOL FloatPane(CRect, AFX_DOCK_METHOD, bool) { return FALSE; }
+    virtual BOOL DockToFrameWindow(DWORD, LPCRECT, DWORD, CBasePane *, int, BOOL) { return FALSE; }
+    virtual void OnMovePaneDivider(CPaneDivider *) { }
+    virtual CSize StretchPane(int, BOOL) { return CSize(0, 0); }
+    virtual void AdjustLayout() { }
+    virtual void RecalcLayout();
+    virtual CPaneFrameWnd *CreateDefaultMiniframe(CRect) { return nullptr; }
+    virtual void OnRemoveFromMiniFrame(CPaneFrameWnd *) { }
+    virtual void OnBeforeChangeParent(CWnd *, BOOL) { }
+    virtual void OnAfterChangeParent(CWnd *) { }
+    virtual void ShowPane(BOOL, BOOL, BOOL);
+    virtual CPaneFrameWnd *GetParentMiniFrame(BOOL) const;
+    virtual BOOL LoadState(LPCTSTR, int, UINT);
+    virtual BOOL SaveState(LPCTSTR, int, UINT);
+    virtual HDWP MoveWindow(const CRect &, BOOL, HDWP);
+    virtual void* SetWindowPos(const CWnd* pWndInsertAfter, int x, int y, int cx, int cy, unsigned int nFlags, void* pExtra);
+    virtual void CopyState(CBasePane *);
+    virtual void UndockPane(BOOL) { }
+    virtual void OnUpdateCmdUI(CFrameWnd *, BOOL) { }
+    virtual void OnPaneContextMenu(CWnd *, CPoint);
+    virtual BOOL HideInPrintPreviewMode() const { return TRUE; }
+    virtual BOOL CreateEx(DWORD, LPCTSTR, LPCTSTR, DWORD, const RECT &, CWnd *, UINT, DWORD, CCreateContext *);
+    virtual BOOL OnSetAccData(long);
+    virtual BOOL IsAccessibilityCompatible();
+    virtual void AccNotifyObjectFocusEvent(int) { }
+    virtual CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz);
+    virtual void DoPaint(CDC *);
+    virtual void AdjustDockingLayout(HDWP);
+    void Serialize(CArchive&) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    HRESULT get_accParent(IDispatch**) override;
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT get_accName(VARIANT, BSTR*) override;
+    HRESULT get_accValue(VARIANT, BSTR*) override;
+    HRESULT get_accDescription(VARIANT, BSTR*) override;
+    HRESULT get_accRole(VARIANT, VARIANT*) override;
+    HRESULT get_accState(VARIANT, VARIANT*) override;
+    HRESULT get_accHelp(VARIANT, BSTR*) override;
+    HRESULT get_accHelpTopic(BSTR*, VARIANT, LONG*) override;
+    HRESULT get_accKeyboardShortcut(VARIANT, BSTR*) override;
+    HRESULT get_accFocus(VARIANT*) override;
+    HRESULT get_accSelection(VARIANT*) override;
+    HRESULT get_accDefaultAction(VARIANT, BSTR*) override;
+    HRESULT accSelect(LONG, VARIANT) override;
+    HRESULT accLocation(LONG*, LONG*, LONG*, LONG*, VARIANT) override;
+    HRESULT accHitTest(LONG, LONG, VARIANT*) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    LRESULT WindowProc(UINT, WPARAM, LPARAM) override;
+    BOOL CanBeDocked() const;
 };                                            // 0x1A8 424
 
 //=============================================================================
@@ -694,10 +1322,9 @@ public:
     CPane();
     virtual ~CPane();
 
-    virtual BOOL CanBeDocked() const override;
+    BOOL CanBeDocked() const;
     virtual BOOL CanFloat() const override;
     virtual void RecalcLayout() override;
-    virtual void GetMinSize(CSize& size) const { size = m_sizeMin; }
 
     BOOL FloatPaneWindow(const RECT& bounds, int dockMethod, bool show, CDockingManager* manager = nullptr);
     BOOL DockToRecentPosition();
@@ -747,6 +1374,69 @@ public:
     BOOL    m_bRecentFloatingState;      // 0x3E8 1000
     BOOL    m_bWasFloatingBeforeMove;    // 0x3EC 1004
     BOOL    m_bWasFloatingBeforeTabbed;  // 0x3F0 1008 (+4 tail pad)
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsDragMode() const;
+    virtual void GetMinSize(CSize& size) const { size = m_sizeMin; }
+    virtual int GetResizeStep() const { return -1; }
+    virtual int GetAvailableExpandSize() const;
+    virtual int GetAvailableStretchSize() const;
+    virtual BOOL DoesAllowSiblingBars() const;
+    virtual void CopyState(CPane *);
+    virtual BOOL AllowShowOnPaneMenu() const { return TRUE; }
+    virtual void GetPaneName(CString &) const;
+    virtual void SetActiveInGroup(BOOL);
+    virtual void SetExclusiveRowMode(BOOL);
+    virtual BOOL GetExclusiveRowMode() const;
+    virtual void PrepareToDock(CDockSite *, AFX_DOCK_METHOD);
+    virtual BOOL DockByMouse(CBasePane *);
+    virtual CSize CalcSize(BOOL) { return CSize(0, 0); }
+    virtual CSize MovePane(CRect, BOOL, HDWP &);
+    virtual int StretchPaneDeferWndPos(int, HDWP &);
+    virtual CPane *DockPaneStandard(BOOL &);
+    virtual AFX_CS_STATUS IsChangeState(int, CBasePane **) const;
+    virtual void SetDockState(CDockingManager *);
+    virtual void OnProcessDblClk();
+    virtual BOOL OnBeforeFloat(CRect &, AFX_DOCK_METHOD);
+    virtual void OnAfterFloat();
+    virtual BOOL Create(LPCTSTR, DWORD, const RECT &, CWnd *, UINT, DWORD, CCreateContext *);
+    virtual BOOL CreateEx(DWORD, LPCTSTR, DWORD, const RECT &, CWnd *, UINT, DWORD, CCreateContext *);
+    virtual CSize CalcAvailableSize(CRect);
+    virtual void AdjustSizeImmediate(BOOL);
+    virtual void ToggleAutoHide() { }
+    virtual void OnPressCloseButton();
+    virtual void ConvertToTabbedDocument(BOOL);
+    virtual BOOL OnShowControlBarMenu(CPoint);
+    virtual BOOL OnBeforeShowPaneMenu(CMenu &) { return TRUE; }
+    virtual BOOL OnAfterShowPaneMenu(int) { return TRUE; }
+    virtual void OnContinueMoving();
+    virtual void OnDrawDragRect(LPCRECT, LPCRECT) { }
+    virtual BOOL OnBeforeDock(CBasePane **, LPCRECT, AFX_DOCK_METHOD);
+    virtual void OnAfterDock(CBasePane *, LPCRECT, AFX_DOCK_METHOD) { }
+    virtual void OnBeforeStretch(int &) { }
+    virtual void OnAfterStretch(int) { }
+    virtual void RemoveFromMiniframe(CWnd *, AFX_DOCK_METHOD);
+    virtual void SetDragMode(BOOL);
+    virtual BOOL Dock(CBasePane *, LPCRECT, AFX_DOCK_METHOD);
+    virtual void EnterDragMode(BOOL);
+    virtual void OnRTLChanged(BOOL);
+    virtual void StoreRecentDockSiteInfo();
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL IsTabbed() const override;
+    BOOL IsResizable() const override { return FALSE; }
+    BOOL CanBeDocked(CBasePane *) const override;
+    BOOL CanBeTabbedDocument() const override;
+    BOOL IsInFloatingMultiPaneFrameWnd() const override { return FALSE; }
+    BOOL DockPane(CBasePane *, LPCRECT, AFX_DOCK_METHOD) override;
+    BOOL FloatPane(CRect, AFX_DOCK_METHOD, bool) override;
+    BOOL DockToFrameWindow(DWORD, LPCRECT, DWORD, CBasePane *, int, BOOL) override { return FALSE; }
+    CPaneFrameWnd *CreateDefaultMiniframe(CRect) override;
+    void OnBeforeChangeParent(CWnd *, BOOL) override;
+    void OnAfterChangeParent(CWnd *) override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void UndockPane(BOOL) override;
 };                                       // 0x3F8 1016
 
 //=============================================================================
@@ -763,8 +1453,6 @@ public:
     virtual BOOL CanAutoHide() const override;
     CSize CalcFixedLayout(BOOL bStretch, BOOL bHorz) override;
     void EnableAutohideAll();
-    virtual CMFCAutoHideBar* SetAutoHideMode(BOOL mode, DWORD alignment, CMFCAutoHideBar* bar = nullptr,
-                                            BOOL useTimer = TRUE);
     BOOL IsAutoHideMode() const;
     BOOL IsTabbed() const;
     CMFCAutoHideBar* BeginAutoHide(CDockingManager& manager, DWORD alignment, CMFCAutoHideBar* bar, BOOL useTimer);
@@ -822,6 +1510,71 @@ protected:
         };
         char _dockablepane_padding[0x80];
     };
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL Create(LPCTSTR, CWnd *, const RECT &, BOOL, UINT, DWORD, DWORD, DWORD, CCreateContext *);
+    virtual BOOL Create(LPCTSTR, CWnd *, CSize, BOOL, UINT, DWORD, DWORD, DWORD);
+    virtual BOOL CreateEx(DWORD, LPCTSTR, CWnd *, const RECT &, BOOL, UINT, DWORD, DWORD, DWORD, CCreateContext *);
+    virtual void GetTabArea(CRect &, CRect &) const;
+    virtual BOOL IsTabLocationBottom() const { return TRUE; }
+    virtual int HitTest(CPoint, BOOL);
+    virtual BOOL CanAcceptMiniFrame(CPaneFrameWnd *) const;
+    virtual BOOL HasAutoHideMode() const { return TRUE; }
+    virtual BOOL IsAutohideAllEnabled() const;
+    virtual void Slide(BOOL, BOOL);
+    virtual AFX_CS_STATUS GetDockingStatus(CPoint, int);
+    virtual CDockablePane *AttachToTabWnd(CDockablePane *, AFX_DOCK_METHOD, BOOL, CDockablePane **);
+    virtual CTabbedPane *CreateTabbedPane();
+    virtual BOOL DockToWindow(CDockablePane *, DWORD, LPCRECT);
+    virtual BOOL DockPaneContainer(CPaneContainerManager &, DWORD, AFX_DOCK_METHOD);
+    virtual void OnAfterDockFromMiniFrame();
+    virtual void UnSetAutoHideMode(CDockablePane *);
+    virtual BOOL DockToRecentPos();
+    virtual CMFCAutoHideBar* SetAutoHideMode(BOOL mode, DWORD alignment, CMFCAutoHideBar* bar = nullptr,
+    BOOL useTimer = TRUE);
+    virtual BOOL IsHideInAutoHideMode() const;
+    virtual UINT GetAHSlideMode() const;
+    virtual void CopyState(CDockablePane *);
+    virtual void StoreRecentTabRelatedInfo();
+    virtual void OnPressButtons(UINT) { }
+    virtual void DrawCaption(CDC *, CRect);
+    virtual void AdjustPaneToPaneContainer(CPaneDivider *);
+    virtual void OnTrackCaptionButtons(CPoint);
+    virtual void StopCaptionButtonsTracking();
+    virtual void SetCaptionButtons();
+    virtual BOOL CheckAutoHideCondition();
+    virtual BOOL CheckStopSlideCondition(BOOL);
+    virtual void OnSlide(BOOL);
+    BOOL PreTranslateMessage(MSG*) override;
+    BOOL IsDocked() const override;
+    BOOL IsResizable() const override { return TRUE; }
+    BOOL IsVisible() const override;
+    BOOL CanAcceptPane(const CBasePane*) const override;
+    int GetCaptionHeight() const override;
+    BOOL IsInFloatingMultiPaneFrameWnd() const override;
+    void EnableGripper(BOOL) override;
+    BOOL DockToFrameWindow(DWORD, LPCRECT, DWORD, CBasePane *, int, BOOL) override;
+    void OnBeforeChangeParent(CWnd *, BOOL) override;
+    void OnAfterChangeParent(CWnd *) override;
+    void ShowPane(BOOL, BOOL, BOOL) override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void UndockPane(BOOL) override;
+    void OnUpdateCmdUI(CFrameWnd *, BOOL) override;
+    BOOL IsAccessibilityCompatible() override { return FALSE; }
+    CPane *DockPaneStandard(BOOL &) override;
+    AFX_CS_STATUS IsChangeState(int, CBasePane **) const override;
+    BOOL OnBeforeFloat(CRect &, AFX_DOCK_METHOD) override;
+    void ToggleAutoHide() override;
+    void OnPressCloseButton() override;
+    void ConvertToTabbedDocument(BOOL) override;
+    void OnContinueMoving() override { }
+    void OnDrawDragRect(LPCRECT, LPCRECT) override;
+    void OnAfterDock(CBasePane *, LPCRECT, AFX_DOCK_METHOD) override;
+    BOOL Dock(CBasePane *, LPCRECT, AFX_DOCK_METHOD) override;
+    void EnterDragMode(BOOL) override;
+    void StoreRecentDockSiteInfo() override;
 };
 
 //=============================================================================
@@ -1115,6 +1868,14 @@ class CMFCBaseToolBar : public CPane {
 public:
     CMFCBaseToolBar();
     virtual ~CMFCBaseToolBar();
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
+    AFX_DOCK_TYPE GetDockingMode() const override;
+    void OnAfterChangeParent(CWnd *) override;
+    void GetMinSize(CSize&) const override;
+    BOOL OnShowControlBarMenu(CPoint) override { return FALSE; }
+    void OnAfterStretch(int) override;
 };  // sizeof 1016, same as CPane
 
 class CMFCToolBar : public CMFCBaseToolBar {
@@ -1124,13 +1885,8 @@ public:
     virtual ~CMFCToolBar();
     void Serialize(CArchive& archive) override;
 
-    virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, UINT nID = AFX_IDW_TOOLBAR);
-    virtual BOOL CreateEx(CWnd* pParentWnd, DWORD dwCtrlStyle, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, CRect rcBorders = CRect(0,0,0,0), UINT nID = AFX_IDW_TOOLBAR);
 
-    virtual BOOL LoadToolBar(UINT uiResID, UINT uiColdResID = 0, UINT uiMenuResID = 0, BOOL bLocked = FALSE, UINT uiDisabledResID = 0, UINT uiMenuDisabledResID = 0, UINT uiHotResID = 0);
-    BOOL LoadBitmap(UINT nIDResource);
     void DoPaint(CDC* dc);
-    virtual BOOL SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages = TRUE);
     int ReplaceButton(UINT nID, const CMFCToolBarButton& button, BOOL replaceAll = FALSE);
     int GetCount() const;
     CMFCToolBarButton* GetButton(int nIndex) const;
@@ -1241,6 +1997,98 @@ public:
     // CMap<UINT, UINT&, CMFCToolBarButton*, CMFCToolBarButton*&>; internals not
     // modelled, harvested size 56 pins the end of the object at 4944.
     char m_AccelKeys[56];                  // 0x1318 4888
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, UINT nID = AFX_IDW_TOOLBAR);
+    virtual BOOL CreateEx(CWnd* pParentWnd, DWORD dwCtrlStyle, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, CRect rcBorders = CRect(0,0,0,0), UINT nID = AFX_IDW_TOOLBAR);
+    virtual void ResetImages();
+    virtual BOOL LoadBitmapW(UINT, UINT, UINT, BOOL, UINT, UINT);
+    virtual BOOL LoadToolBar(UINT uiResID, UINT uiColdResID = 0, UINT uiMenuResID = 0, BOOL bLocked = FALSE, UINT uiDisabledResID = 0, UINT uiMenuDisabledResID = 0, UINT uiHotResID = 0);
+    virtual BOOL LoadBitmapEx(CMFCToolBarInfo &, BOOL);
+    virtual BOOL LoadToolBarEx(UINT, CMFCToolBarInfo &, BOOL);
+    virtual BOOL SetButtons(const UINT* lpIDArray, int nIDCount, BOOL bImages = TRUE);
+    virtual int InsertButton(const CMFCToolBarButton &, INT_PTR);
+    virtual int InsertButton(CMFCToolBarButton *, int);
+    virtual int InsertSeparator(INT_PTR);
+    virtual BOOL RemoveButton(int);
+    virtual void RemoveAllButtons();
+    virtual int GetRowHeight() const;
+    virtual int GetColumnWidth() const;
+    virtual BOOL IsButtonExtraSizeAvailable() const { return TRUE; }
+    virtual void Deactivate();
+    virtual void RestoreFocus();
+    virtual BOOL IsResourceChanged() const;
+    virtual void GetItemRect(int, LPRECT) const;
+    virtual void GetInvalidateItemRect(int, LPRECT) const;
+    virtual void SetButtonStyle(int, UINT);
+    virtual BOOL AllowChangeTextLabels() const { return TRUE; }
+    virtual BOOL OnBeforeRemoveButton(CMFCToolBarButton *, DROPEFFECT) { return TRUE; }
+    virtual BOOL RemoveStateFromRegistry(LPCTSTR, int, UINT);
+    virtual BOOL CanBeRestored() const;
+    virtual BOOL RestoreOriginalState();
+    virtual void OnReset() { }
+    virtual int HitTest(CPoint);
+    virtual BOOL TranslateChar(UINT);
+    virtual BOOL PrevMenu();
+    virtual BOOL NextMenu();
+    virtual BOOL OnSetDefaultButtonText(CMFCToolBarButton *);
+    virtual void OnFillBackground(CDC *) { }
+    virtual void OnGlobalFontsChanged();
+    virtual BOOL OnUserToolTip(CMFCToolBarButton *, CString &) const;
+    virtual void OnChangeHot(int);
+    virtual void OnChangeVisualManager();
+    virtual CSize CalcLayout(DWORD, int);
+    virtual BOOL DrawButton(CDC *, CMFCToolBarButton *, CMFCToolBarImages *, BOOL, BOOL);
+    virtual void DrawDragCursor(CDC *);
+    virtual CWnd *GetCommandTarget() const;
+    virtual int AccGetButtonsCount();
+    virtual BOOL OnDrop(COleDataObject *, DROPEFFECT, CPoint);
+    virtual DROPEFFECT OnDragEnter(COleDataObject *, DWORD, CPoint);
+    virtual void OnDragLeave();
+    virtual DROPEFFECT OnDragOver(COleDataObject *, DWORD, CPoint);
+    virtual BOOL NotifyControlCommand(CMFCToolBarButton *, BOOL, int, WPARAM, LPARAM);
+    virtual int FindDropIndex(const CPoint, CRect &) const;
+    virtual void AdjustLocations();
+    virtual BOOL OnSendCommand(const CMFCToolBarButton *) { return FALSE; }
+    virtual BOOL AllowSelectDisabled() const { return FALSE; }
+    virtual BOOL AllowShowOnList() const { return TRUE; }
+    virtual BOOL AlwaysSaveSelection() const { return FALSE; }
+    virtual void DrawSeparator(CDC *, const CRect &, BOOL);
+    virtual CMFCToolBarButton *CreateDroppedButton(COleDataObject *);
+    virtual BOOL OnKey(UINT) { return FALSE; }
+    virtual void OnCustomizeMode(BOOL);
+    virtual BOOL EnableContextMenuItems(CMFCToolBarButton *, CMenu *);
+    virtual BOOL IsPureMenuButton(CMFCToolBarButton *) const;
+    virtual void OnCalcSeparatorRect(CMFCToolBarButton *, CRect &, BOOL);
+    virtual void AddRemoveSeparator(const CMFCToolBarButton *, const CPoint &, const CPoint &);
+    virtual void ShowCommandMessageString(UINT);
+    virtual int CalcMaxButtonHeight();
+    virtual BOOL AllowAltCustomization() const { return TRUE; }
+    virtual void OnAfterButtonDelete();
+    virtual void SaveOriginalState(CSettingsStore &);
+    virtual BOOL LoadLastOriginalState(CSettingsStore &);
+    virtual BOOL SmartUpdate(const CObList &);
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT accNavigate(LONG, VARIANT, VARIANT*) override;
+    HRESULT accHitTest(LONG, LONG, VARIANT*) override;
+    HRESULT accDoDefaultAction(VARIANT) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    BOOL IsFloating() const override;
+    BOOL CanBeClosed() const override;
+    BOOL CanFocus() const override { return FALSE; }
+    CSize StretchPane(int, BOOL) override;
+    void OnBeforeChangeParent(CWnd *, BOOL) override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void OnUpdateCmdUI(CFrameWnd *, BOOL) override;
+    BOOL OnSetAccData(long) override;
+    void AccNotifyObjectFocusEvent(int) override;
+    CSize CalcSize(BOOL) override;
+    void OnAfterFloat() override;
+    void OnAfterDock(CBasePane *, LPCRECT, AFX_DOCK_METHOD) override;
+    BOOL LoadBitmap(UINT nIDResource);
 };                                         // 0x1350 4944
 
 //=============================================================================
@@ -1254,7 +2102,6 @@ public:
 
     virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, UINT nID = AFX_IDW_TOOLBAR) override;
     virtual BOOL CreateEx(CWnd* pParentWnd, DWORD dwCtrlStyle, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, CRect rcBorders = CRect(0,0,0,0), UINT nID = AFX_IDW_TOOLBAR) override;
-    virtual void CreateFromMenu(HMENU hMenu, BOOL bDefaultMenu = FALSE, BOOL bForceUpdate = FALSE);
     CMFCToolBarButton* GetMenuItem(int nIndex) const;
     virtual CSize CalcLayout(DWORD dwMode, int nLength = -1);
     virtual void AdjustLocations();
@@ -1279,6 +2126,34 @@ public:
     CString m_strHelpComboPrompt;
     CMFCToolBarsMenuPropertyPage* m_pMenuPage = nullptr;
     CRuntimeClass* m_pMenuButtonRTC = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void CreateFromMenu(HMENU hMenu, BOOL bDefaultMenu = FALSE, BOOL bForceUpdate = FALSE);
+    virtual BOOL BuildOrigItems(UINT);
+    virtual void OnDefaultMenuLoaded(HMENU) { }
+    const AFX_MSGMAP *GetMessageMap() const override;
+    INT_PTR OnToolHitTest(CPoint, TOOLINFOW*) const override;
+    BOOL PreTranslateMessage(MSG*) override;
+    BOOL CanBeClosed() const override { return FALSE; }
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    CSize CalcFixedLayout(BOOL, BOOL) override;
+    int GetAvailableExpandSize() const override;
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    void ResetImages() override;
+    int GetRowHeight() const override;
+    int GetColumnWidth() const override;
+    BOOL IsButtonExtraSizeAvailable() const override { return FALSE; }
+    BOOL AllowChangeTextLabels() const override { return FALSE; }
+    BOOL CanBeRestored() const override { return TRUE; }
+    BOOL RestoreOriginalState() override;
+    BOOL OnSetDefaultButtonText(CMFCToolBarButton *) override;
+    void OnChangeHot(int) override;
+    int FindDropIndex(const CPoint, CRect &) const override;
+    BOOL OnSendCommand(const CMFCToolBarButton *) override;
+    BOOL IsPureMenuButton(CMFCToolBarButton *) const override;
+    int CalcMaxButtonHeight() override;
 };
 static_assert(offsetof(CMFCMenuBar, m_hMenu) == 0x1360);
 static_assert(offsetof(CMFCMenuBar, m_uiDefMenuResId) == 0x1380);
@@ -1507,12 +2382,11 @@ public:
     CMFCRibbonBar(BOOL bReplaceFrameCaption = TRUE);
     virtual ~CMFCRibbonBar();
 
-    virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, UINT nID = AFX_IDW_RIBBON_BAR);
+    BOOL Create(CWnd* pParentWnd, DWORD dwStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP, UINT nID = AFX_IDW_RIBBON_BAR);
     CMFCRibbonCategory* AddCategory(const wchar_t* lpszName, unsigned int uiSmallImage, unsigned int uiLargeImage, CSize sizeSmall, CSize sizeLarge, int nInsertAt = -1, CRuntimeClass* pRTI = nullptr);
     BOOL AddCategory(CMFCRibbonCategory* pCategory);
     int GetCategoryCount() const;
     CMFCRibbonCategory* GetCategory(int nIndex) const;
-    BOOL SetActiveCategory(CMFCRibbonCategory* pCategory, BOOL bForceRestore = FALSE);
     void AddToTabs(CMFCRibbonBaseElement* pElement);
     void SetQuickAccessToolbar(CMFCRibbonButtonsGroup* pQAT);
     void SetQuickAccessToolbarOnTop(BOOL bOnTop = TRUE);
@@ -1609,6 +2483,49 @@ public:
     alignas(8) char m_Tabs[1648];           // 6744  CMFCRibbonTabsGroup
 
     BOOL   m_bWindows7Look;                 // 8392 (+4 tail pad)
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL LoadFromResource(UINT, LPCTSTR, HINSTANCE);
+    virtual BOOL LoadFromResource(LPCTSTR, LPCTSTR, HINSTANCE);
+    virtual BOOL LoadFromBuffer(LPCTSTR);
+    virtual BOOL SetActiveCategory(CMFCRibbonCategory* pCategory, BOOL bForceRestore = FALSE);
+    virtual CMFCRibbonBaseElement *HitTest(CPoint, BOOL, BOOL);
+    virtual CMFCRibbonBaseElement *GetDroppedDown();
+    virtual CMFCRibbonBaseElement *GetFocused();
+    virtual void OnClickButton(CMFCRibbonButton *, CPoint);
+    virtual BOOL IsMainRibbonBar() const { return TRUE; }
+    virtual BOOL IsShowGroupBorder(CMFCRibbonButtonsGroup *) const { return FALSE; }
+    virtual void OnEditContextMenu(CMFCRibbonRichEditCtrl *, CPoint);
+    virtual void DWMCompositionChanged();
+    virtual BOOL OnShowRibbonQATMenu(CWnd *, int, int, CMFCRibbonBaseElement *);
+    virtual BOOL TranslateChar(UINT);
+    virtual void OnFillBackground(CDC *, CRect);
+    virtual void OnSetPrintPreviewKeys(CMFCRibbonPanel *, CMFCRibbonPanel *, CMFCRibbonPanel *);
+    virtual void OnBeforeProcessKey(int &);
+    virtual BOOL OnShowRibbonContextMenu(CWnd *, int, int, CMFCRibbonBaseElement *);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT accLocation(LONG*, LONG*, LONG*, LONG*, VARIANT) override;
+    HRESULT accNavigate(LONG, VARIANT, VARIANT*) override;
+    HRESULT accHitTest(LONG, LONG, VARIANT*) override;
+    HRESULT accDoDefaultAction(VARIANT) override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    LRESULT WindowProc(UINT, WPARAM, LPARAM) override;
+    int GetCaptionHeight() const override;
+    void RecalcLayout() override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void OnUpdateCmdUI(CFrameWnd *, BOOL) override;
+    void OnPaneContextMenu(CWnd *, CPoint) override;
+    BOOL HideInPrintPreviewMode() const override { return FALSE; }
+    BOOL OnSetAccData(long) override;
+    CSize CalcFixedLayout(BOOL, BOOL) override;
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    void OnRTLChanged(BOOL) override;
 };                                          // 8400
 
 //=============================================================================
@@ -1802,15 +2719,12 @@ public:
     virtual ~CMFCPopupMenuBar();
     INT_PTR OnToolHitTest(CPoint point, TOOLINFOW* info) const override;
 
-    virtual BOOL ImportFromMenu(HMENU hMenu, BOOL bShowAllCommands = FALSE);
-    virtual HMENU ExportToMenu() const;
     BOOL BuildOrigItems(UINT uiMenuResID);
     CMFCToolBarMenuButton* GetMenuItem(int nIndex) const;
     int GetGutterWidth() const;
     virtual CSize CalcSize(BOOL bVertDock);
     virtual void AdjustLayout();
     virtual void AdjustLocations();
-    virtual void CloseDelayedSubMenu();
 
     BOOL m_bDisableSideBarInXPMode = FALSE;
     CMFCToolBar* m_pRelatedToolbar = nullptr;
@@ -1837,6 +2751,44 @@ public:
     CMFCToolBarMenuButton* m_pDelayedPopupMenuButton = nullptr;
     CMFCToolBarMenuButton* m_pDelayedClosePopupMenuButton = nullptr;
     openmfc::detail::ButtonIndexMap m_HiddenItemsAccel;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CSize GetCurrentMenuImageSize() const;
+    virtual BOOL ImportFromMenu(HMENU hMenu, BOOL bShowAllCommands = FALSE);
+    virtual HMENU ExportToMenu() const;
+    virtual void CloseDelayedSubMenu();
+    virtual void RestoreDelayedSubMenu();
+    virtual BOOL IsRibbonPanel() const { return FALSE; }
+    virtual BOOL IsRibbonPanelInRegularMode() const { return FALSE; }
+    const AFX_MSGMAP *GetMessageMap() const override;
+    HRESULT get_accRole(VARIANT, VARIANT*) override;
+    HRESULT get_accState(VARIANT, VARIANT*) override;
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    void AdjustSizeImmediate(BOOL) override { }
+    BOOL IsButtonExtraSizeAvailable() const override { return FALSE; }
+    void SetButtonStyle(int, UINT) override;
+    BOOL TranslateChar(UINT) override { return FALSE; }
+    BOOL OnSetDefaultButtonText(CMFCToolBarButton *) override;
+    void OnFillBackground(CDC *) override;
+    BOOL OnUserToolTip(CMFCToolBarButton *, CString &) const override { return FALSE; }
+    void OnChangeHot(int) override;
+    void DrawDragCursor(CDC *) override;
+    CWnd *GetCommandTarget() const override;
+    DROPEFFECT OnDragOver(COleDataObject *, DWORD, CPoint) override;
+    int FindDropIndex(const CPoint, CRect &) const override;
+    BOOL OnSendCommand(const CMFCToolBarButton *) override;
+    BOOL AllowSelectDisabled() const override;
+    BOOL AllowShowOnList() const override { return FALSE; }
+    BOOL AlwaysSaveSelection() const override { return FALSE; }
+    void DrawSeparator(CDC *, const CRect &, BOOL) override;
+    CMFCToolBarButton *CreateDroppedButton(COleDataObject *) override;
+    BOOL OnKey(UINT) override;
+    BOOL EnableContextMenuItems(CMFCToolBarButton *, CMenu *) override;
+    void OnCalcSeparatorRect(CMFCToolBarButton *, CRect &, BOOL) override;
+    void ShowCommandMessageString(UINT) override;
+    BOOL AllowAltCustomization() const override { return FALSE; }
+    void OnAfterButtonDelete() override;
 };
 static_assert(offsetof(CMFCPopupMenuBar, m_arColumns) == 0x13b0);
 static_assert(offsetof(CMFCPopupMenuBar, m_HiddenItemsAccel) == 0x13e8);
@@ -1857,10 +2809,8 @@ public:
     static CMFCPopupMenu* GetSafeActivePopupMenu();
     static void SetForceMenuFocus(BOOL bForceFocus = TRUE);
     static BOOL ActivatePopupMenu(CFrameWnd* pTopFrame, CMFCPopupMenu* pPopupMenu);
-    BOOL Create(CWnd* pParentWnd, int x, int y, HMENU hMenu, BOOL bLocked = FALSE, BOOL bIsMainMenu = FALSE);
     BOOL CreateForButton(CWnd* parent, const CRect& anchor, HMENU menu, CMFCToolBarMenuButton* button, BOOL horizontal);
     void CloseMenu(BOOL bSetFocusToBar = FALSE);
-    void SaveState();
     int GetMenuItemCount() const;
     CMFCToolBarMenuButton* GetMenuItem(int nIndex) const;
     CMFCToolBarMenuButton* GetSelItem();
@@ -1912,6 +2862,40 @@ public:
     int m_QuickType = 2;
     CMFCRibbonBaseElement* m_pParentRibbonElement = nullptr;
     HWND m_hwndConnectedFloaty = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CMFCPopupMenuBar *GetMenuBar();
+    virtual BOOL InCommand();
+    virtual BOOL IsIdle() const;
+    virtual CWnd *GetParentArea(CRect &);
+    virtual BOOL IsAlwaysClose() const { return FALSE; }
+    virtual BOOL DefaultMouseClickOnClose() const { return TRUE; }
+    virtual void SaveState();
+    virtual BOOL IsScrollUpAvailable();
+    virtual BOOL IsScrollDnAvailable();
+    virtual void DoPaint(CDC *);
+    virtual void DrawFade(CDC *);
+    virtual BOOL InitMenuBar();
+    virtual BOOL TearOff(CPoint);
+    virtual CPane *CreateTearOffBar(CFrameWnd *, UINT, LPCTSTR);
+    virtual void OnChooseItem(UINT) { }
+    virtual void OnChangeHot(int) { }
+    virtual BOOL IsRibbonMiniToolBar() const { return FALSE; }
+    virtual int GetBorderSize() const;
+    virtual BOOL Create(CWnd* pParentWnd, int x, int y, HMENU hMenu, BOOL bLocked = FALSE, BOOL bIsMainMenu = FALSE);
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    HRESULT get_accParent(IDispatch**) override;
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT get_accName(VARIANT, BSTR*) override;
+    HRESULT get_accRole(VARIANT, VARIANT*) override;
+    HRESULT get_accState(VARIANT, VARIANT*) override;
+    BOOL OnNotify(WPARAM, LPARAM, LRESULT*) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    void PostNcDestroy() override;
+    void RecalcLayout(BOOL) override;
 };
 static_assert(offsetof(CMFCPopupMenu, m_wndMenuBar) == 0x230);
 static_assert(offsetof(CMFCPopupMenu, m_hMenu) == 0x1658);
@@ -1968,48 +2952,27 @@ public:
     CMFCBaseTabCtrl();
     virtual ~CMFCBaseTabCtrl();
 
-    virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
+    BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
     int GetTabsCount() const;
     void AutoDestroyWindow(BOOL destroy = TRUE) { m_bAutoDestroyWindow = destroy; }
     void SyncTabInfo();
     CMFCTabInfo* GetTabInfo(int index) const;
-    BOOL OnSetAccData(long child);
     const CAccessibilityData& GetTabAccData() const { return m_AccData; }
-    void FireChangeActiveTab(int index);
-    BOOL FireChangingActiveTab(int index);
-    CWnd* CreateWrapper(CWnd* window, const wchar_t* text, BOOL detachable);
-    BOOL DetachTab(int method, int index, BOOL hide);
     void EnterDragMode();
     void HandleTabMouse(UINT message, UINT flags, CPoint point);
     void DestroyTabRecords(BOOL refresh);
     void InitializeTabWindow();
     // The base tab control declines OLE transfers. Derived tab controls can
     // support a data format by overriding these callbacks.
-    virtual BOOL OnDrop(COleDataObject*, DROPEFFECT, CPoint) { return FALSE; }
-    virtual DROPEFFECT OnDragEnter(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
-    virtual void OnDragLeave() {}
-    virtual DROPEFFECT OnDragOver(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
     void DestroyTabWindow();
     BOOL LabelNoPrefix() const { return m_bLabelNoPrefix; }
     void SetDrawNoPrefix(BOOL enabled) { m_bLabelNoPrefix = enabled; }
     void MarkTabPositionChanged() { m_bWindowPosChanged = TRUE; }
     int GetLocation() const { return m_location; }
-    void AddTab(CWnd* pWnd, const wchar_t* lpszLabel, UINT uiId = (UINT)-1, BOOL bDetachable = TRUE);
-    BOOL InsertTab(CWnd* window, const wchar_t* label, int index, UINT image, BOOL detachable);
-    int RemoveTab(int nIndex, int nOption = 0);
-    void SetActiveTab(int nIndex);
-    BOOL ShowTab(int index, BOOL show, BOOL keepActive, BOOL activate);
-    int GetActiveTab() const;
-    CWnd* GetTabWnd(int nIndex) const;
-    BOOL IsTabDetachable(int nIndex) const;
-    void MoveTab(int from, int to);
-    void SwapTabs(int first, int second);
     BOOL SetTabsOrder(const CArray<int, int>& order);
     void SetMDITab(BOOL mdi);
     BOOL IsMDITab() const { return m_bIsMDITab; }
     void ReorderTabRecords(int from, int to);
-    void SetLocation(int location);
-    void HideSingleTab(BOOL hide);
     void RefreshTabs();
     BOOL EnableCustomToolTips(BOOL enable = TRUE);
     BOOL UsesCustomToolTips() const { return m_customToolTips; }
@@ -2017,28 +2980,8 @@ public:
     BOOL IsTabCloseButtonHighlighted() const { return m_closeButtonHighlighted; }
     BOOL IsTabCloseButtonPressed() const { return m_closeButtonPressed; }
     CRect GetTabCloseButton() const { return m_closeButtonRect; }
-    BOOL SetImageList(UINT resource, int width = 15, COLORREF transparent = RGB(255, 0, 255));
-    BOOL SetImageList(HIMAGELIST images);
-    void ClearImageList();
     void ResetImageList();
-    const CImageList* GetImageList() const;
     HIMAGELIST GetImageListHandle() const;
-    CSize GetImageSize() const { return m_sizeImage; }
-    BOOL SetTabIcon(int index, UINT image);
-    BOOL SetTabHicon(int index, HICON icon);
-    HICON GetTabHicon(int index) const;
-    BOOL HasImage(int index) const;
-    BOOL SetTabIconOnly(int index, BOOL iconOnly = TRUE, BOOL tooltipAlways = FALSE);
-    BOOL IsTabIconOnly(int index) const;
-    void SetActiveTabColor(COLORREF color);
-    void SetActiveTabTextColor(COLORREF color);
-    COLORREF GetActiveTabColor() const;
-    COLORREF GetActiveTabTextColor() const;
-    virtual BOOL SetTabLabel(int index, const CString& label);
-    virtual BOOL StartRenameTab(int index);
-    virtual BOOL RenameTab();
-    virtual BOOL OnRenameTab(int index, CString& name);
-    virtual void EnableInPlaceEdit(BOOL enable);
     BOOL PreTranslateMessage(MSG* message) override;
     LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
     void OnCancelMode();
@@ -2111,6 +3054,115 @@ protected:
     CRect m_closeButtonRect{};
     CAccessibilityData m_AccData;
     BOOL m_bUserSelectedTab = FALSE;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsPtInTabArea(CPoint) const;
+    virtual void GetTabArea(CRect &, CRect &) const;
+    virtual BOOL SetImageList(UINT resource, int width = 15, COLORREF transparent = RGB(255, 0, 255));
+    virtual BOOL SetImageList(HIMAGELIST images);
+    virtual void ClearImageList();
+    virtual void SetTabsHeight();
+    virtual int GetTabsHeight() const;
+    virtual void GetTabsRect(CRect &) const;
+    virtual void RecalcLayout();
+    virtual void AddTab(CWnd* pWnd, const wchar_t* lpszLabel, UINT uiId = (UINT)-1, BOOL bDetachable = TRUE);
+    virtual void AddTab(CWnd *, UINT, UINT, BOOL);
+    virtual BOOL InsertTab(CWnd* window, const wchar_t* label, int index, UINT image, BOOL detachable);
+    virtual void InsertTab(CWnd *, UINT, int, UINT, BOOL);
+    virtual int RemoveTab(int nIndex, int nOption = 0);
+    virtual void RemoveAllTabs();
+    virtual BOOL DetachTab(int method, int index, BOOL hide);
+    virtual int GetVisibleTabsNum() const;
+    virtual BOOL ShowTab(int index, BOOL show, BOOL keepActive, BOOL activate);
+    virtual int GetTabsNum() const;
+    virtual CWnd* GetTabWnd(int nIndex) const;
+    virtual CWnd *GetTabWndNoWrapper(int) const;
+    virtual BOOL GetTabRect(int, CRect &) const;
+    virtual BOOL GetTabLabel(int, CString &) const;
+    virtual BOOL SetTabLabel(int index, const CString& label);
+    virtual UINT GetTabIcon(int) const;
+    virtual BOOL SetTabIcon(int index, UINT image);
+    virtual BOOL IsTabIconOnly(int index) const;
+    virtual BOOL SetTabIconOnly(int index, BOOL iconOnly = TRUE, BOOL tooltipAlways = FALSE);
+    virtual BOOL SetTabHicon(int index, HICON icon);
+    virtual HICON GetTabHicon(int index) const;
+    virtual COLORREF GetTabBkColor(int) const;
+    virtual BOOL SetTabBkColor(int, COLORREF);
+    virtual COLORREF GetTabTextColor(int) const;
+    virtual BOOL SetTabTextColor(int, COLORREF);
+    virtual int GetTabFullWidth(int) const;
+    virtual BOOL IsTabDetachable(int nIndex) const;
+    virtual BOOL EnableTabDetach(int, BOOL);
+    virtual BOOL StartRenameTab(int index);
+    virtual BOOL RenameTab();
+    virtual BOOL OnRenameTab(int index, CString& name);
+    virtual void EnableInPlaceEdit(BOOL enable);
+    virtual void CalcRectEdit(CRect &);
+    virtual int GetActiveTab() const;
+    virtual CWnd *GetActiveWnd() const;
+    virtual void SetActiveTab(int nIndex);
+    virtual int GetTabFromPoint(CPoint &) const;
+    virtual int GetTabFromHwnd(HWND) const;
+    virtual int GetTabByID(int) const;
+    virtual BOOL EnsureVisible(int) { return FALSE; }
+    virtual void SetActiveTabColor(COLORREF color);
+    virtual void SetActiveTabTextColor(COLORREF color);
+    virtual COLORREF GetActiveTabColor() const;
+    virtual COLORREF GetActiveTabTextColor() const;
+    virtual CSize GetImageSize() const { return m_sizeImage; }
+    virtual const CImageList* GetImageList() const;
+    virtual BOOL HasImage(int index) const;
+    virtual void SetTabBorderSize(int, BOOL);
+    virtual int GetTabBorderSize() const;
+    virtual CWnd *FindTargetWnd(const CPoint &);
+    virtual void ApplyRestoredTabInfo(BOOL);
+    virtual CWnd *GetFirstVisibleTab(int &);
+    virtual CWnd *GetFirstVisibleTab(int, int &);
+    virtual CWnd *GetLastVisibleTab(int &);
+    virtual void SwapTabs(int first, int second);
+    virtual void MoveTab(int from, int to);
+    virtual CSize GetMaxWindowSize() const;
+    virtual void OnChangeTabs() { }
+    virtual void FireChangeActiveTab(int index);
+    virtual BOOL FireChangingActiveTab(int index);
+    virtual void SetLocation(int location);
+    virtual BOOL IsTabVisible(int) const;
+    virtual BOOL IsFlatTab() const { return FALSE; }
+    virtual BOOL IsActiveTabCloseButton() const { return FALSE; }
+    virtual BOOL IsOneNoteStyle() const { return FALSE; }
+    virtual BOOL IsVS2005Style() const { return FALSE; }
+    virtual BOOL IsLeftRightRounded() const { return FALSE; }
+    virtual BOOL IsFlatFrame() const { return FALSE; }
+    virtual BOOL IsInPlaceEdit() const;
+    virtual int GetFirstVisibleTabNum() const { return -1; }
+    virtual BOOL IsHideSingleTab() const;
+    virtual void HideSingleTab(BOOL hide);
+    virtual BOOL IsColored() const;
+    virtual BOOL OnDrop(COleDataObject*, DROPEFFECT, CPoint) { return FALSE; }
+    virtual DROPEFFECT OnDragEnter(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
+    virtual void OnDragLeave() {}
+    virtual DROPEFFECT OnDragOver(COleDataObject*, DWORD, CPoint) { return DROPEFFECT_NONE; }
+    virtual void CleanUp();
+    virtual int GetTabNumberToDetach(int) const;
+    virtual CWnd* CreateWrapper(CWnd* window, const wchar_t* text, BOOL detachable);
+    virtual void InitAutoColors();
+    virtual BOOL ActivateOnBtnUp() const;
+    virtual BOOL OnSetAccData(long child);
+    virtual BOOL SetACCData(CMFCTabInfo *, CAccessibilityData &, BOOL);
+    void Serialize(CArchive&) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT get_accName(VARIANT, BSTR*) override;
+    HRESULT get_accValue(VARIANT, BSTR*) override;
+    HRESULT get_accRole(VARIANT, VARIANT*) override;
+    HRESULT get_accState(VARIANT, VARIANT*) override;
+    HRESULT get_accDefaultAction(VARIANT, BSTR*) override;
+    HRESULT accLocation(LONG*, LONG*, LONG*, LONG*, VARIANT) override;
+    HRESULT accNavigate(LONG, VARIANT, VARIANT*) override;
+    HRESULT accHitTest(LONG, LONG, VARIANT*) override;
+    HRESULT accDoDefaultAction(VARIANT) override;
 };
 
 //=============================================================================
@@ -2122,10 +3174,7 @@ public:
     CBaseTabbedPane(int iStyle = 0);
     ~CBaseTabbedPane() override;
     CMFCTabCtrl* GetTabs() const { return m_pTabWnd; }
-    BOOL AddTab(CWnd* window, BOOL visible, BOOL activate, BOOL detachable);
     BOOL InsertTab(CWnd* window, int index, BOOL visible, BOOL activate, BOOL detachable);
-    BOOL RemovePane(CWnd* window);
-    BOOL ShowTab(CWnd* window, BOOL show, BOOL activate);
     void Serialize(CArchive& archive) override;
     void AutoDestroyWithWindow() { m_bAutoDestroy = TRUE; }
     void RecalcLayout() override;
@@ -2140,6 +3189,42 @@ protected:
 
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CMFCBaseTabCtrl *GetUnderlyingWindow();
+    virtual int GetTabsNum() const;
+    virtual int GetVisibleTabsNum() const;
+    virtual BOOL IsHideSingleTab() const;
+    virtual BOOL AllowDestroyEmptyTabbedPane() const { return TRUE; }
+    virtual BOOL AddTab(CWnd* window, BOOL visible, BOOL activate, BOOL detachable);
+    virtual BOOL FloatTab(CWnd *, int, AFX_DOCK_METHOD, BOOL);
+    virtual BOOL DetachPane(CWnd *, BOOL);
+    virtual BOOL RemovePane(CWnd* window);
+    virtual BOOL ShowTab(CWnd *, BOOL, BOOL, BOOL);
+    virtual CWnd *FindPaneByID(UINT);
+    virtual CWnd *FindBarByTabNumber(int, BOOL);
+    virtual CWnd *GetFirstVisibleTab(int &);
+    virtual void ApplyRestoredTabInfo(BOOL);
+    virtual void SerializeTabWindow(CArchive &);
+    virtual void SaveSiblingBarIDs(CArchive &);
+    virtual void EnableSetCaptionTextToTabName(BOOL);
+    virtual BOOL CanSetCaptionTextToTabName() const;
+    virtual void GetPaneList(CObList &, CRuntimeClass *);
+    virtual void OnActivateTab(int) { }
+    HICON GetPaneIcon(BOOL) override;
+    BOOL CanFloat() const override;
+    BOOL FloatPane(CRect, AFX_DOCK_METHOD, bool) override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void GetMinSize(CSize&) const override;
+    void ConvertToTabbedDocument(BOOL) override;
+    BOOL Dock(CBasePane *, LPCRECT, AFX_DOCK_METHOD) override;
+    void StoreRecentDockSiteInfo() override;
+    void GetTabArea(CRect &, CRect &) const override;
+    BOOL HasAutoHideMode() const override { return FALSE; }
+    CMFCAutoHideBar*SetAutoHideMode(BOOL, DWORD, CMFCAutoHideBar*, BOOL) override;
+    BOOL ShowTab(CWnd* window, BOOL show, BOOL activate);
 };
 
 class CTabbedPane : public CBaseTabbedPane {
@@ -2151,6 +3236,16 @@ public:
 
 protected:
     DECLARE_MESSAGE_MAP()
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL CheckTabbedBarAlignment();
+    void OnPressCloseButton() override;
+    void GetTabArea(CRect &, CRect &) const override;
+    BOOL IsTabLocationBottom() const override;
+    BOOL HasAutoHideMode() const override { return TRUE; }
+    BOOL FloatTab(CWnd *, int, AFX_DOCK_METHOD, BOOL) override;
+    BOOL DetachPane(CWnd *, BOOL) override;
 };
 
 class CUserTool : public CObject {
@@ -2256,11 +3351,9 @@ public:
     CScrollBar* GetScrollBar();
     BOOL SynchronizeScrollBar(SCROLLINFO* info = nullptr);
     void HideActiveWindowHorzScrollBar();
-    void AdjustWndScroll();
     void SetResizeMode(ResizeMode mode);
     ResizeMode GetResizeMode() const { return m_resizeMode; }
     void StopResize(BOOL cancel);
-    void DrawResizeDragRect(const CRect& next, const CRect& previous);
     BOOL SetResizeCursor();
     void OnMouseMove(UINT flags, CPoint point);
     void OnCancelMode();
@@ -2272,7 +3365,6 @@ public:
     void EnableInPlaceEdit(BOOL enable) override;
     void EnableTabDocumentsMenu(BOOL enable = TRUE);
     static HICON GetDocumentIcon(UINT command);
-    virtual void OnShowTabDocumentsMenu(CPoint point);
     void EnableTabSwap(BOOL bEnable = TRUE);
     void SetTabBorderSize(int nTabBorderSize);
     void SetTabsHeight(int nTabHeight);
@@ -2325,6 +3417,34 @@ private:
 
 protected:
     DECLARE_MESSAGE_MAP()
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnDraw(CDC *);
+    virtual void AdjustTabs();
+    virtual void AdjustTabsScroll();
+    virtual void AdjustWndScroll();
+    virtual BOOL AllowDestroyEmptyTabbedPane() const { return TRUE; }
+    virtual void OnShowTabDocumentsMenu(CPoint point);
+    virtual BOOL IsMDITabGroup() const;
+    virtual void Draw3DTab(CDC *, CMFCTabInfo *, BOOL);
+    virtual void DrawFlatTab(CDC *, CMFCTabInfo *, BOOL);
+    virtual void DrawResizeDragRect(const CRect& next, const CRect& previous);
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL IsPtInTabArea(CPoint) const override;
+    void GetTabArea(CRect &, CRect &) const override;
+    BOOL SetImageList(HIMAGELIST) override;
+    BOOL SetImageList(UINT, int, COLORREF) override;
+    void SetTabsHeight() override;
+    int GetTabsHeight() const override;
+    void GetTabsRect(CRect &) const override;
+    void CalcRectEdit(CRect &) override;
+    void SetActiveTab(int) override;
+    int GetTabFromPoint(CPoint &) const override;
+    CWnd *FindTargetWnd(const CPoint &) override;
+    int GetFirstVisibleTabNum() const override;
+    void HideSingleTab(BOOL) override;
+    DROPEFFECT OnDragOver(COleDataObject*, DWORD, CPoint) override;
 };
 
 //=============================================================================
@@ -2342,8 +3462,6 @@ public:
     virtual ~CMFCPropertyGridProperty();
 
     const CString& GetName() const;
-    const COleVariant& GetValue() const;
-    void SetValue(const COleVariant& varValue);
     BOOL IsModified() const;
     void SetModified(BOOL bModified = TRUE);
     BOOL IsEnabled() const;
@@ -2369,17 +3487,8 @@ public:
     int GetExpandedSubItems(BOOL bIncludeHidden = TRUE) const;
     int GetHierarchyLevel() const;
     BOOL IsParentExpanded() const;
-    virtual CString FormatProperty();
-    virtual CString GetNameTooltip();
-    virtual CString GetValueTooltip();
-    virtual void ResetOriginalValue();
-    virtual void SetOriginalValue(const COleVariant& varValue);
     void SetName(const wchar_t* lpszName, BOOL bRedraw = TRUE);
     void Redraw();
-    virtual BOOL OnUpdateValue();
-    virtual BOOL OnEndEdit();
-    virtual void OnSelectCombo();
-    virtual void OnCloseCombo();
 
 protected:
     friend class CMFCPropertyGridCtrl;
@@ -2397,10 +3506,8 @@ protected:
     BOOL IsSubItem(CMFCPropertyGridProperty* pProp) const;
     BOOL IsSubItem(void* pProp) const;
     CMFCPropertyGridProperty* FindSubItemByData(DWORD_PTR dwData) const;
-    virtual BOOL IsValueChanged() const;
     void SetOwnerList(CMFCPropertyGridCtrl* pWndList);
     void SetModifiedFlag();
-    virtual BOOL OnRotateListValue(BOOL bForward = TRUE);
 
     CString m_strName;
     COleVariant m_varValue;
@@ -2411,6 +3518,54 @@ protected:
     BOOL m_bVisible;
     BOOL m_bExpanded;
     char _propgridproperty_padding[64];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void ResetOriginalValue();
+    virtual void OnDrawName(CDC *, CRect);
+    virtual void OnDrawValue(CDC *, CRect);
+    virtual void OnDrawExpandBox(CDC *, CRect);
+    virtual void OnDrawButton(CDC *, CRect);
+    virtual void OnDrawDescription(CDC *, CRect);
+    virtual CString FormatProperty();
+    virtual BOOL OnUpdateValue();
+    virtual BOOL OnEdit(LPPOINT);
+    virtual CWnd *CreateInPlaceEdit(CRect, BOOL &);
+    virtual CSpinButtonCtrl *CreateSpinControl(CRect);
+    virtual BOOL OnEndEdit();
+    virtual void OnClickButton(CPoint);
+    virtual BOOL OnClickValue(UINT, CPoint);
+    virtual BOOL OnDblClk(CPoint);
+    virtual void OnSelectCombo();
+    virtual void OnCloseCombo();
+    virtual BOOL OnSetCursor() const;
+    virtual BOOL PushChar(UINT);
+    virtual CString GetNameTooltip();
+    virtual CString GetValueTooltip();
+    virtual void OnClickName(CPoint) { }
+    virtual void OnRClickName(CPoint) { }
+    virtual void OnRClickValue(CPoint, BOOL) { }
+    virtual void OnPosSizeChanged(CRect) { }
+    virtual void OnSetSelection(CMFCPropertyGridProperty *) { }
+    virtual void OnKillSelection(CMFCPropertyGridProperty *) { }
+    virtual void AdjustButtonRect();
+    virtual void AdjustInPlaceEditRect(CRect &, CRect &);
+    virtual HBRUSH OnCtlColor(CDC *, UINT);
+    virtual CComboBox *CreateCombo(CWnd *, CRect);
+    virtual void OnDestroyWindow();
+    virtual BOOL OnKillFocus(CWnd *) { return TRUE; }
+    virtual BOOL OnEditKillFocus() { return TRUE; }
+    virtual BOOL HasButton() const;
+    virtual BOOL IsProcessFirstClick() const { return TRUE; }
+    virtual BOOL HasValueField() const { return TRUE; }
+    virtual BOOL TextToVar(const CString &);
+    virtual BOOL IsValueChanged() const;
+    virtual BOOL OnActivateByTab();
+    virtual BOOL OnRotateListValue(BOOL bForward = TRUE);
+    virtual const COleVariant& GetValue() const;
+    virtual void SetValue(const COleVariant& varValue);
+    virtual void SetOriginalValue(const COleVariant& varValue);
+    virtual BOOL IsSelected() const;
 };
 
 //=============================================================================
@@ -2424,7 +3579,6 @@ public:
 
     LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
     BOOL PreTranslateMessage(MSG* message) override;
-    virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
     int AddProperty(CMFCPropertyGridProperty* pProp, int nPos = -1, int bRedraw = TRUE);
     int GetPropertyCount() const;
     CMFCPropertyGridProperty* GetProperty(int nIndex) const;
@@ -2433,7 +3587,6 @@ public:
     CMFCPropertyGridProperty* FindItemByData(DWORD_PTR dwData, BOOL bSearchSubItems = TRUE) const;
     void RemoveAll();
     void ExpandAll(BOOL bExpand = TRUE);
-    void AdjustLayout();
     void SetDescriptionRows(int nRows);
     void SetCurSel(CMFCPropertyGridProperty* pProp, BOOL bRedraw = TRUE);
     void ResetOriginalValues(BOOL bRedraw = TRUE);
@@ -2450,9 +3603,53 @@ protected:
 #endif
 
     int GetTotalItems(BOOL bIncludeHidden = TRUE) const;
-    virtual int CompareProps(const CMFCPropertyGridProperty* pProp1, const CMFCPropertyGridProperty* pProp2) const;
 
     char _propgridctrl_padding[128];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CMFCHeaderCtrl &GetHeaderCtrl();
+    virtual void CloseColorPopup();
+    virtual void UpdateColor(COLORREF);
+    virtual void AdjustLayout();
+    virtual void OnPropertyChanged(CMFCPropertyGridProperty *) const;
+    virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
+    virtual void OnChangeSelection(CMFCPropertyGridProperty *, CMFCPropertyGridProperty *) { }
+    virtual BOOL EditItem(CMFCPropertyGridProperty *, LPPOINT);
+    virtual void OnClickButton(CPoint);
+    virtual BOOL EndEditItem(BOOL);
+    virtual BOOL ValidateItemData(CMFCPropertyGridProperty *) { return TRUE; }
+    virtual int OnDrawProperty(CDC *, CMFCPropertyGridProperty *) const;
+    virtual void InitHeader();
+    virtual void Init();
+    virtual void OnFillBackground(CDC *, CRect);
+    virtual void OnDraw(CDC *);
+    virtual void OnDrawBorder(CDC *);
+    virtual void OnDrawList(CDC *);
+    virtual void OnDrawDescription(CDC *, CRect);
+    virtual BOOL ProcessClipboardAccelerators(UINT);
+    virtual int CompareProps(const CMFCPropertyGridProperty* pProp1, const CMFCPropertyGridProperty* pProp2) const;
+    virtual void NotifyAccessibility(CMFCPropertyGridProperty *);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    void PreSubclassWindow() override;
+    CScrollBar*GetScrollBarCtrl(int) const override;
+    HRESULT get_accChildCount(LONG*) override;
+    HRESULT get_accChild(VARIANT, IDispatch**) override;
+    HRESULT get_accName(VARIANT, BSTR*) override;
+    HRESULT get_accValue(VARIANT, BSTR*) override;
+    HRESULT get_accDescription(VARIANT, BSTR*) override;
+    HRESULT get_accRole(VARIANT, VARIANT*) override;
+    HRESULT get_accState(VARIANT, VARIANT*) override;
+    HRESULT get_accHelp(VARIANT, BSTR*) override;
+    HRESULT get_accHelpTopic(BSTR*, VARIANT, LONG*) override;
+    HRESULT get_accKeyboardShortcut(VARIANT, BSTR*) override;
+    HRESULT get_accFocus(VARIANT*) override;
+    HRESULT get_accSelection(VARIANT*) override;
+    HRESULT get_accDefaultAction(VARIANT, BSTR*) override;
+    HRESULT accSelect(LONG, VARIANT) override;
+    HRESULT accLocation(LONG*, LONG*, LONG*, LONG*, VARIANT) override;
+    HRESULT accHitTest(LONG, LONG, VARIANT*) override;
+    BOOL OnNotify(WPARAM, LPARAM, LRESULT*) override;
 };
 
 //=============================================================================
@@ -2466,6 +3663,10 @@ public:
 
 protected:
     char _taskspanetask_padding[32];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL SetACCData(CWnd *, CAccessibilityData &);
 };
 
 //=============================================================================
@@ -2477,7 +3678,7 @@ public:
     CMFCTasksPane();
     virtual ~CMFCTasksPane();
 
-    virtual BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
+    BOOL Create(DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, UINT nID);
     int AddTask(int nGroup, const wchar_t* lpszName, int nIcon = -1, unsigned int uiCmdID = 0, unsigned __int64 dwUserData = 0);
     void AddTask(int nGroup, CMFCTasksPaneTask* pTask);
     void RemoveAllTasks();
@@ -2498,6 +3699,43 @@ protected:
     // The exported task, page, scroll and navigation handlers share the
     // in-place x64 members described by CMFCTasksPaneSupport.h.
     alignas(8) char _taskspane_padding[0x1b18 - sizeof(CDockablePane)];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnPressBackButton();
+    virtual void OnPressForwardButton();
+    virtual void OnPressHomeButton();
+    virtual void OnPressOtherButton(CMFCCaptionMenuButton *, CWnd *);
+    virtual void OnClickTask(int, int, UINT, DWORD_PTR);
+    virtual void OnOK();
+    virtual void OnCancel();
+    virtual void ShowCommandMessageString(UINT);
+    virtual void Update();
+    virtual BOOL IsToolBox() const { return FALSE; }
+    virtual void OnFillBackground(CDC *, CRect);
+    virtual void OnDrawTasks(CDC *, CRect);
+    virtual void OnActivateTasksPanePage() { }
+    virtual BOOL GetMRUFileName(CRecentFileList *, int, CString &);
+    virtual CSize GetTasksGroupBorders() const;
+    virtual void ScrollChild(HWND, int) { }
+    virtual int ReposTasks(BOOL);
+    virtual CMFCTasksPaneTaskGroup *GroupCaptionHitTest(CPoint) const;
+    void Serialize(CArchive&) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    CScrollBar*GetScrollBarCtrl(int) const override;
+    BOOL PreTranslateMessage(MSG*) override;
+    CPaneFrameWnd *CreateDefaultMiniframe(CRect) override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void OnUpdateCmdUI(CFrameWnd *, BOOL) override;
+    BOOL OnSetAccData(long) override;
+    BOOL IsAccessibilityCompatible() override { return TRUE; }
+    void DoPaint(CDC *) override;
+    void OnPressButtons(UINT) override;
+    void DrawCaption(CDC *, CRect) override;
+    void OnTrackCaptionButtons(CPoint) override;
+    void StopCaptionButtonsTracking() override;
+    void SetCaptionButtons() override;
 };
 
 //=============================================================================
@@ -2510,24 +3748,7 @@ public:
     virtual ~CPaneFrameWnd();
     void Serialize(CArchive& archive) override;
 
-    virtual BOOL Create(const wchar_t* lpszClassName, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, CCreateContext* pContext = nullptr);
-    virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID);
-    virtual void AddPane(CBasePane* pBar);
-    virtual void RemovePane(CBasePane* pBar, BOOL bDestroy = FALSE);
-    virtual void AdjustLayout();
-    virtual void CalcBorderSize(CRect& rect) const;
-    virtual void CalcMinSize(CSize& size, MINMAXINFO* pMMI);
-    virtual void GetCaptionRect(CRect& rect) const;
-    virtual CString GetCaptionText();
-    virtual CWnd* GetFirstVisiblePane() const;
-    virtual CWnd* GetPane() const;
-    virtual BOOL IsRollDown() const;
-    virtual BOOL IsRollUp() const;
-    virtual int GetCaptionHeight() const { return m_nCaptionHeight; }
-    virtual void RecalcCaptionHeight();
-    virtual void SizeToContent();
     void UpdateToolbarOptionsButton();
-    virtual void OnPressButtons(UINT hit);
     BOOL PreTranslateMessage(MSG* message) override;
 
     BOOL CreatePopup(DWORD extendedStyle, const wchar_t* title, DWORD style, const RECT& rect,
@@ -2572,6 +3793,68 @@ protected:
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
 
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL CanBeDockedToPane(const CDockablePane *) const;
+    virtual BOOL IsRollDown() const;
+    virtual BOOL IsRollUp() const;
+    virtual int GetCaptionHeight() const { return m_nCaptionHeight; }
+    virtual BOOL CanBeAttached() const;
+    virtual void AddPane(CBasePane* pBar);
+    virtual void RemovePane(CBasePane *, BOOL, BOOL);
+    virtual void ReplacePane(CBasePane *, CBasePane *);
+    virtual CDockablePane *DockPane(BOOL &);
+    virtual void CheckGripperVisibility() { }
+    virtual void SetCaptionButtons(DWORD);
+    virtual BOOL SetPreDockState(AFX_PREDOCK_STATE, CBasePane *, AFX_DOCK_METHOD);
+    virtual void OnMovePane(CPane *, CPoint);
+    virtual void OnDockToRecentPos();
+    virtual BOOL OnBeforeDock();
+    virtual int GetPaneCount() const;
+    virtual int GetVisiblePaneCount() const;
+    virtual CWnd* GetPane() const;
+    virtual CWnd* GetFirstVisiblePane() const;
+    virtual AFX_DOCK_TYPE GetDockingMode() const;
+    virtual void SizeToContent();
+    virtual CString GetCaptionText();
+    virtual void CalcBorderSize(CRect& rect) const;
+    virtual void CalcExpectedDockedRect(CWnd *, CPoint, CRect &, BOOL &, CDockablePane **);
+    virtual CBasePane *PaneFromPoint(CPoint, int, BOOL);
+    virtual void GetCaptionRect(CRect& rect) const;
+    virtual void OnPaneRecalcLayout();
+    virtual void AdjustLayout();
+    virtual BOOL SaveState(LPCTSTR, UINT);
+    virtual BOOL LoadState(LPCTSTR, UINT);
+    virtual void SetDockState(CDockingManager *);
+    virtual void StoreRecentDockSiteInfo(CPane *);
+    virtual void StoreRecentTabRelatedInfo(CDockablePane *, CDockablePane *);
+    virtual void OnShowPane(CDockablePane *, BOOL) { }
+    virtual LRESULT HitTest(CPoint, BOOL);
+    virtual void RemoveNonValidPanes();
+    virtual void OnSetRollUpTimer();
+    virtual void OnKillRollUpTimer();
+    virtual void AdjustPaneFrames() { }
+    virtual void ConvertToTabbedDocument();
+    virtual BOOL Create(const wchar_t* lpszClassName, DWORD dwStyle, const RECT& rect, CWnd* pParentWnd, CCreateContext* pContext = nullptr);
+    virtual BOOL CreateEx(DWORD, LPCTSTR, DWORD, const RECT &, CWnd *, CCreateContext *);
+    virtual void OnCapture(BOOL);
+    virtual void EnterDragMode(HWND);
+    virtual void OnDrawBorder(CDC *);
+    virtual void OnDrawCaptionButtons(CDC *);
+    virtual void SaveRecentFloatingState();
+    virtual BOOL OnCloseMiniFrame();
+    virtual void CloseMiniFrame();
+    virtual void OnPressButtons(UINT hit);
+    virtual CDockablePane *DockPaneStandard(BOOL &);
+    virtual void AddButton(UINT);
+    virtual void OnTrackCaptionButtons(CPoint);
+    virtual void StopCaptionButtonsTracking();
+    virtual void CalcMinSize(CSize& size, MINMAXINFO* pMMI);
+    virtual void OnCheckRollState();
+    virtual void RecalcCaptionHeight();
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    BOOL Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID);
+    void RemovePane(CBasePane* pBar, BOOL bDestroy = FALSE);
 };
 
 //=============================================================================
@@ -2591,8 +3874,6 @@ public:
     void FloatPane(CBasePane* pBar, CPoint ptOffset, DWORD dwAlignment);
     void HidePane(CBasePane* pBar);
     void ShowPane(CBasePane* pBar, BOOL bDelay = FALSE);
-    void RecalcLayout();
-    void SetDockState();
 
 protected:
     // OpenMFC's compact field remains at +0x08 for existing users. Retail
@@ -2600,6 +3881,31 @@ protected:
     // are kept in the pThis-keyed DockingManagerState side table.
     CFrameWnd* m_pParentWnd;
     char _dockingmanager_padding[128];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CBasePane *PaneFromPoint(CPoint, int, bool, CRuntimeClass *, BOOL, const CBasePane *) const;
+    virtual CBasePane *PaneFromPoint(CPoint, int, DWORD &, CRuntimeClass *, const CBasePane *) const;
+    virtual CPaneFrameWnd *FrameFromPoint(CPoint, CPaneFrameWnd *, BOOL) const;
+    virtual AFX_CS_STATUS DeterminePaneAndStatus(CPoint, int, DWORD, CBasePane **, const CBasePane *, const CBasePane *);
+    virtual BOOL AddMiniFrame(CPaneFrameWnd *);
+    virtual BOOL RemoveMiniFrame(CPaneFrameWnd *);
+    virtual CBasePane *FindPaneByID(UINT, BOOL);
+    virtual CDockSite *FindDockSite(DWORD, BOOL);
+    virtual CDockSite *FindDockSiteByPane(CPane *);
+    virtual void FixupVirtualRects();
+    virtual void RecalcLayout(BOOL);
+    virtual void AdjustDockingLayout(HDWP);
+    virtual BOOL OnMoveMiniFrame(CWnd *);
+    virtual void AdjustPaneFrames();
+    virtual BOOL SaveState(LPCTSTR, UINT);
+    virtual BOOL LoadState(LPCTSTR, UINT);
+    virtual void SetDockState();
+    virtual BOOL ShowPanes(BOOL);
+    virtual void ShowDelayShowMiniFrames(BOOL);
+    virtual void OnActivateFrame(BOOL);
+    virtual BOOL AdjustRectToClientArea(CRect &, DWORD);
+    void RecalcLayout();
 };
 
 //=============================================================================
@@ -2636,6 +3942,35 @@ public:
     CDockingManager m_dockManager;
     BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
     CFrameWnd* m_pPrintPreviewFrame = nullptr;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void AdjustDockingLayout(HDWP);
+    virtual BOOL OnMoveMiniFrame(CWnd *);
+    virtual void AdjustClientArea();
+    virtual COleClientItem *GetInPlaceActiveItem();
+    virtual BOOL OnShowPopupMenu(CMFCPopupMenu *);
+    virtual BOOL OnShowCustomizePane(CMFCPopupMenu *, UINT);
+    virtual void OnClosePopupMenu(CMFCPopupMenu *);
+    virtual BOOL OnDrawMenuImage(CDC *, const CMFCToolBarMenuButton *, const CRect &);
+    virtual BOOL OnMenuButtonToolHitTest(CMFCToolBarButton *, TTTOOLINFOW *) { return FALSE; }
+    virtual BOOL GetToolbarButtonToolTipText(CMFCToolBarButton *, CString &) { return FALSE; }
+    virtual void OnDrawMenuLogo(CDC *, CMFCPopupMenu *, const CRect &) { }
+    virtual BOOL OnTearOffMenu(CMFCPopupMenu *, CPane *) { return TRUE; }
+    virtual BOOL OnShowPanes(BOOL);
+    virtual BOOL OnCloseMiniFrame(CPaneFrameWnd *) { return TRUE; }
+    virtual BOOL OnCloseDockingPane(CDockablePane *) { return TRUE; }
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void WinHelpW(ULONG_PTR, UINT) override;
+    void HtmlHelpW(ULONG_PTR, UINT) override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    void RecalcLayout(BOOL) override;
+    BOOL NegotiateBorderSpace(UINT, RECT*) override;
+    void OnUpdateFrameTitle(BOOL) override;
+    void DelayUpdateFrameMenu(HMENU) override;
 };
 
 class CMDITabInfo {
@@ -2678,12 +4013,6 @@ public:
     const CObList& GetMDITabGroups() const;
     BOOL AreMDITabs(int* type = nullptr) const;
     CMFCTabCtrl& GetMDITabs();
-    virtual CMDIChildWndEx* ControlBarToTabbedDocument(CDockablePane* pane);
-    virtual BOOL TabbedDocumentToControlBar(CMDIChildWndEx* document);
-    virtual BOOL LoadMDIState(const wchar_t* profile);
-    virtual BOOL SaveMDIState(const wchar_t* profile);
-    virtual CMDIChildWndEx* CreateDocumentWindow(const wchar_t* name, CObject* state);
-    virtual CMDIChildWndEx* CreateNewWindow(const wchar_t* name, CObject* state);
 
     // Command UI update handlers
     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
@@ -2691,6 +4020,46 @@ public:
 protected:
     CMFCVisualManager* m_pVisualManager;
     char _mdiframewndex_padding[128];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void AdjustDockingLayout(HDWP);
+    virtual BOOL OnMoveMiniFrame(CWnd *);
+    virtual BOOL OnShowMDITabContextMenu(CPoint, DWORD, BOOL);
+    virtual CMDIChildWndEx* ControlBarToTabbedDocument(CDockablePane* pane);
+    virtual BOOL TabbedDocumentToControlBar(CMDIChildWndEx* document);
+    virtual BOOL CanConvertControlBarToMDIChild();
+    virtual BOOL OnSetMenu(HMENU);
+    virtual BOOL OnShowPopupMenu(CMFCPopupMenu *);
+    virtual BOOL OnShowCustomizePane(CMFCPopupMenu *, UINT);
+    virtual void OnClosePopupMenu(CMFCPopupMenu *);
+    virtual BOOL OnDrawMenuImage(CDC *, const CMFCToolBarMenuButton *, const CRect &);
+    virtual BOOL OnMenuButtonToolHitTest(CMFCToolBarButton *, TTTOOLINFOW *) { return FALSE; }
+    virtual BOOL GetToolbarButtonToolTipText(CMFCToolBarButton *, CString &) { return FALSE; }
+    virtual BOOL OnEraseMDIClientBackground(CDC *) { return FALSE; }
+    virtual void OnSizeMDIClient(const CRect &, const CRect &) { }
+    virtual void OnDrawMenuLogo(CDC *, CMFCPopupMenu *, const CRect &) { }
+    virtual BOOL OnTearOffMenu(CMFCPopupMenu *, CPane *) { return TRUE; }
+    virtual BOOL OnShowPanes(BOOL);
+    virtual void AdjustClientArea();
+    virtual BOOL OnCloseMiniFrame(CPaneFrameWnd *) { return TRUE; }
+    virtual BOOL OnCloseDockingPane(CDockablePane *) { return TRUE; }
+    virtual BOOL LoadMDIState(const wchar_t* profile);
+    virtual BOOL SaveMDIState(const wchar_t* profile);
+    virtual CMDIChildWndEx* CreateDocumentWindow(const wchar_t* name, CObject* state);
+    virtual CMDIChildWndEx* CreateNewWindow(const wchar_t* name, CObject* state);
+    virtual COleClientItem *GetInPlaceActiveItem();
+    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    void WinHelpW(ULONG_PTR, UINT) override;
+    void HtmlHelpW(ULONG_PTR, UINT) override;
+    BOOL OnCommand(WPARAM, LPARAM) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    BOOL LoadFrame(UINT, DWORD, CWnd*, CCreateContext*) override;
+    void RecalcLayout(BOOL) override;
+    BOOL NegotiateBorderSpace(UINT, RECT*) override;
+    HWND GetWindowMenuPopup(HMENU) override;
 };
 
 class CMDIChildWndEx : public CMDIChildWnd {
@@ -2702,7 +4071,6 @@ public:
 
     void AddTabbedPane(CDockablePane* pane);
     CDockablePane* GetTabbedPane() const;
-    virtual const wchar_t* GetDocumentName(CObject** state);
     BOOL AttachTabbedPane(CDockablePane& pane);
     BOOL RestoreTabbedPane(BOOL restoreDocking);
     void AutoDestroyWithWindow();
@@ -2714,6 +4082,38 @@ protected:
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
     char _mdichildwndex_padding[64];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void AdjustDockingLayout(HDWP);
+    virtual BOOL OnMoveMiniFrame(CWnd *);
+    virtual BOOL GetToolbarButtonToolTipText(CMFCToolBarButton *, CString &) { return FALSE; }
+    virtual void RegisterTaskbarTab(CMDIChildWndEx *);
+    virtual CString GetFrameText() const;
+    virtual HICON GetFrameIcon() const;
+    virtual BOOL CanShowOnMDITabs();
+    virtual BOOL CanShowOnWindowsList() { return TRUE; }
+    virtual BOOL IsReadOnly() { return FALSE; }
+    virtual void UpdateTaskbarTabIcon(HICON);
+    virtual BOOL CanShowOnTaskBarTabs() { return TRUE; }
+    virtual HBITMAP OnGetIconicThumbnail(int, int) { return nullptr; }
+    virtual HBITMAP OnGetIconicLivePreviewBitmap(BOOL, CPoint &) { return nullptr; }
+    virtual BOOL OnTaskbarTabThumbnailStretch(HBITMAP, const CRect &, HBITMAP, const CRect &);
+    virtual CWnd *GetTaskbarPreviewWnd();
+    virtual void OnPressTaskbarThmbnailCloseButton();
+    virtual void OnTaskbarTabThumbnailActivate(UINT, CWnd *, BOOL);
+    virtual int OnTaskbarTabThumbnailMouseActivate(CWnd *, UINT, UINT);
+    virtual CRect GetTaskbarThumbnailClipRect() const;
+    virtual const wchar_t* GetDocumentName(CObject** state);
+    virtual BOOL SetTaskbarThumbnailClipRect(CRect);
+    virtual void ActivateTopLevelFrame();
+    virtual void SetTaskbarTabText(LPCTSTR);
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    BOOL PreTranslateMessage(MSG*) override;
+    void RecalcLayout(BOOL) override;
+    void ActivateFrame(int) override;
+    void OnUpdateFrameTitle(BOOL) override;
+    BOOL IsTabbedMDIChild() override;
 };
 
 //=============================================================================
@@ -2765,9 +4165,6 @@ public:
     HWND GetHwnd() override;
     BOOL CanBeStretched() const override { return TRUE; }
 
-    virtual INT_PTR AddItem(const wchar_t* lpszItem, DWORD_PTR dwData = 0);
-    virtual INT_PTR AddSortedItem(const wchar_t* lpszItem, DWORD_PTR dwData = 0);
-    virtual int Compare(const wchar_t* lpszItem1, const wchar_t* lpszItem2);
     BOOL DeleteItem(int nIndex);
     BOOL DeleteItem(DWORD_PTR dwData);
     BOOL DeleteItem(const wchar_t* lpszText);
@@ -2794,6 +4191,37 @@ public:
     BOOL m_bCenterVert;
 
     char _pad[192];  // CMFCToolBarComboBoxButton real sizeof 336 (base 136 + 8 + 192)
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual INT_PTR AddItem(const wchar_t* lpszItem, DWORD_PTR dwData = 0);
+    virtual INT_PTR AddSortedItem(const wchar_t* lpszItem, DWORD_PTR dwData = 0);
+    virtual CComboBox *CreateCombo(CWnd *, const CRect &);
+    virtual CMFCToolBarComboBoxEdit *CreateEdit(CWnd *, const CRect &, DWORD);
+    virtual CEdit *GetEditCtrl();
+    virtual void DuplicateData() { }
+    virtual void ClearData() { }
+    virtual int Compare(const wchar_t* lpszItem1, const wchar_t* lpszItem2);
+    virtual CString GetPrompt() const;
+    void CopyFrom(const CMFCToolBarButton&) override;
+    void OnDraw(CDC*, const CRect&, CMFCToolBarImages*, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    SIZE OnCalculateSize(CDC*, const CSize&, BOOL) override;
+    BOOL OnClick(CWnd*, BOOL) override;
+    void OnChangeParentWnd(CWnd*) override;
+    BOOL ExportToMenuButton(CMFCToolBarMenuButton&) const override;
+    BOOL NotifyCommand(int) override;
+    void OnAddToCustomizePage() override;
+    HBRUSH OnCtlColor(CDC*, UINT) override;
+    void OnGlobalFontsChanged() override;
+    int OnDrawOnCustomizeList(CDC*, const CRect&, BOOL) override;
+    void OnShow(BOOL) override;
+    void SetStyle(UINT) override;
+    void EnableWindow(BOOL) override;
+    BOOL IsWindowVisible() override;
+    BOOL IsOwnerOf(HWND) override;
+    BOOL HasFocus() const override;
+    BOOL OnUpdateToolTip(CWnd*, int, CToolTipCtrl&, CString&) override;
+    BOOL SetACCData(CWnd*, CAccessibilityData&) override;
 };
 
 class CMFCFontInfo;
@@ -2818,6 +4246,12 @@ public:
         BYTE m_nPitchAndFamily;
         CObList* m_pLstFontsExternal;
     } m_fontSettings;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL AddFont(ENUMLOGFONT *, int, LPCTSTR);
+    void CopyFrom(const CMFCToolBarButton&) override;
+    CComboBox *CreateCombo(CWnd *, const CRect &) override;
 };
 
 class CMFCToolBarFontSizeComboBox : public CMFCToolBarComboBoxButton {
@@ -2831,6 +4265,9 @@ public:
     void RebuildFontSizes(const CString& face);
 
     int m_nLogVert = 0;
+
+public:
+    CComboBox *CreateCombo(CWnd *, const CRect &) override;
 };
 
 class CMFCToolBarEditBoxButton : public CMFCToolBarButton {
@@ -2845,7 +4282,6 @@ public:
     HWND GetHwnd() override;
     BOOL CanBeStretched() const override { return TRUE; }
 
-    virtual void SetContents(const CString& sContents);
 
     static CMFCToolBarEditBoxButton* GetByCmd(UINT uiCmd);
     static CString GetContentsAll(UINT uiCmd);
@@ -2854,6 +4290,29 @@ public:
     BOOL m_bFlat;
 
     char _pad[36];  // CMFCToolBarEditBoxButton real sizeof 176 (base 136 + 4 + 36)
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual CEdit *CreateEdit(CWnd *, const CRect &);
+    virtual void SetContents(const CString& sContents);
+    virtual void GetEditBorder(CRect &);
+    virtual void OnShowEditbox(BOOL) { }
+    void CopyFrom(const CMFCToolBarButton&) override;
+    void OnDraw(CDC*, const CRect&, CMFCToolBarImages*, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    SIZE OnCalculateSize(CDC*, const CSize&, BOOL) override;
+    BOOL OnClick(CWnd*, BOOL) override;
+    void OnChangeParentWnd(CWnd*) override;
+    BOOL NotifyCommand(int) override;
+    void OnAddToCustomizePage() override;
+    HBRUSH OnCtlColor(CDC*, UINT) override;
+    BOOL HaveHotBorder() const override;
+    void OnGlobalFontsChanged() override;
+    int OnDrawOnCustomizeList(CDC*, const CRect&, BOOL) override;
+    void OnShow(BOOL) override;
+    const CRect GetInvalidateRect() const override;
+    void SetStyle(UINT) override;
+    BOOL OnUpdateToolTip(CWnd*, int, CToolTipCtrl&, CString&) override;
+    BOOL SetACCData(CWnd*, CAccessibilityData&) override;
 };
 
 class CMFCToolBarDateTimeCtrl : public CMFCToolBarButton {
@@ -2878,6 +4337,26 @@ public:
     int m_iWidth;
     BOOL m_bHorz;
     LONGLONG m_time;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void DuplicateData() { }
+    virtual CMFCToolBarDateTimeCtrlImpl *CreateDateTimeCtrl(CWnd *, const CRect &);
+    void CopyFrom(const CMFCToolBarButton&) override;
+    void OnDraw(CDC*, const CRect&, CMFCToolBarImages*, BOOL, BOOL, BOOL, BOOL, BOOL) override;
+    SIZE OnCalculateSize(CDC*, const CSize&, BOOL) override;
+    BOOL OnClick(CWnd*, BOOL) override;
+    void OnChangeParentWnd(CWnd*) override;
+    BOOL ExportToMenuButton(CMFCToolBarMenuButton&) const override;
+    BOOL NotifyCommand(int) override;
+    void OnAddToCustomizePage() override;
+    HBRUSH OnCtlColor(CDC*, UINT) override;
+    BOOL HaveHotBorder() const override;
+    void OnGlobalFontsChanged() override;
+    int OnDrawOnCustomizeList(CDC*, const CRect&, BOOL) override;
+    void OnShow(BOOL) override;
+    void SetStyle(UINT) override;
+    BOOL OnUpdateToolTip(CWnd*, int, CToolTipCtrl&, CString&) override;
 };
 
 class CMFCToolBarMenuButton : public CMFCToolBarButton {
@@ -3121,6 +4600,9 @@ private:
     void SetOwner(CWnd* owner);
     static LRESULT CALLBACK TooltipWindowSubclass(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
     static LRESULT CALLBACK TooltipOwnerSubclass(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 
 class CTagManager : public CObject {
@@ -3262,9 +4744,6 @@ public:
     BOOL WriteInt(const wchar_t* lpszEntry, int nValue);
     CString GetString(const wchar_t* lpszEntry, const wchar_t* lpszDefault = L"");
     BOOL WriteString(const wchar_t* lpszEntry, const wchar_t* lpszValue);
-    virtual BOOL LoadState(const wchar_t* lpszSectionName = nullptr, void* pFrameImpl = nullptr);
-    virtual BOOL SaveState(const wchar_t* lpszSectionName = nullptr, void* pFrameImpl = nullptr);
-    virtual BOOL CleanState(const wchar_t* lpszSectionName = nullptr);
     BOOL IsStateExists(const wchar_t* lpszSectionName);
     virtual int ExitInstance() override;
 
@@ -3293,6 +4772,24 @@ public:
 private:
     static CTooltipManager* m_pTooltipManager;
     void ReleaseManagers();
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL LoadState(const wchar_t* lpszSectionName = nullptr, void* pFrameImpl = nullptr);
+    virtual BOOL CleanState(const wchar_t* lpszSectionName = nullptr);
+    virtual BOOL SaveState(const wchar_t* lpszSectionName = nullptr, void* pFrameImpl = nullptr);
+    virtual BOOL OnViewDoubleClick(CWnd *, int);
+    virtual BOOL ShowPopupMenu(UINT, const CPoint &, CWnd *);
+    virtual void OnAppContextHelp(CWnd *, const DWORD *);
+    virtual BOOL OnWorkspaceIdle(CWnd *) { return FALSE; }
+    virtual void OnClosingMainFrame(void*);
+    virtual void PreLoadState() { }
+    virtual void LoadCustomState() { }
+    virtual void PreSaveState() { }
+    virtual void SaveCustomState() { }
+    virtual BOOL LoadWindowPlacement(CRect &, int &, int &);
+    virtual BOOL StoreWindowPlacement(const CRect &, int, int);
+    virtual BOOL ReloadWindowPlacement(CFrameWnd *);
 };
 
 class CMFCDesktopAlertDialog;
@@ -3389,9 +4886,6 @@ public:
     CPaneDivider();
     CPaneDivider(BOOL defaultDivider, CWnd* parent);
     ~CPaneDivider() override;
-    virtual void AddPane(CDockablePane* pPane);
-    virtual void RemovePane(CDockablePane* pPane);
-    virtual BOOL CheckVisibility();
     CPaneContainer* FindPaneContainer(CDockablePane* pBar, int& nIndex);
     const CBasePane* GetFirstPane() const;
     void GetPaneDividers(CObList& lst);
@@ -3434,6 +4928,30 @@ public:
 protected:
     void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void Move(CPoint &, BOOL);
+    virtual void AddPane(CDockablePane* pPane);
+    virtual CDockablePane *AddRecentPane(CDockablePane *);
+    virtual BOOL InsertPane(CDockablePane *, CDockablePane *, DWORD, LPCRECT);
+    virtual BOOL ReplacePane(CDockablePane *, CDockablePane *);
+    virtual void RemovePane(CDockablePane* pPane);
+    virtual void RepositionPanes(CRect &, HDWP &);
+    virtual BOOL AddPaneContainer(CPaneContainerManager &, BOOL);
+    virtual BOOL AddPaneContainer(CDockablePane *, CPaneContainerManager &, DWORD);
+    virtual BOOL CheckVisibility();
+    virtual void OnShowPane(CDockablePane *, BOOL);
+    virtual BOOL DoesContainFloatingPane();
+    virtual void CalcExpectedDockedRect(CWnd *, CPoint, CRect &, BOOL &, CDockablePane **);
+    virtual void NotifyAboutRelease();
+    virtual BOOL Create(DWORD, const RECT &, CWnd *, UINT, CCreateContext *);
+    virtual BOOL CreateEx(DWORD, DWORD, const RECT &, CWnd *, UINT, CCreateContext *);
+    virtual void StopTracking(BOOL);
+    void Serialize(CArchive&) override;
+    BOOL IsHorizontal() const override;
+    BOOL DoesAllowDynInsertBefore() const override;
+    BOOL IsAutoHideMode() const override;
 };
 
 class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup(); char _pad[32]; };
@@ -3515,6 +5033,13 @@ public:
     bool m_bDestroying = false;
 
     DECLARE_MESSAGE_MAP()
+
+public:
+    CSize StretchPane(int, BOOL) override;
+    CSize CalcFixedLayout(BOOL, BOOL) override;
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    BOOL Create(LPCTSTR, DWORD, const RECT &, CWnd *, UINT, DWORD, CCreateContext *) override;
+    BOOL OnShowControlBarMenu(CPoint) override { return FALSE; }
 };
 class CMFCRibbonCheckBox : public CMFCRibbonButton {
     DECLARE_DYNAMIC(CMFCRibbonCheckBox)
@@ -3812,6 +5337,25 @@ public:
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arExElements;
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arCustomizeItems;
     CList<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_lstDynElements;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL GetExtendedArea(CRect &) const;
+    virtual void OnDrawInformation(CDC *, CString &, CRect);
+    const AFX_MSGMAP *GetMessageMap() const override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    HRESULT get_accChildCount(LONG*) override;
+    void RecalcLayout() override;
+    BOOL LoadState(LPCTSTR, int, UINT) override;
+    BOOL SaveState(LPCTSTR, int, UINT) override;
+    void OnUpdateCmdUI(CFrameWnd *, BOOL) override;
+    void OnPaneContextMenu(CWnd *, CPoint) override;
+    CSize CalcFixedLayout(BOOL, BOOL) override;
+    void OnRTLChanged(BOOL) override;
+    CMFCRibbonBaseElement *HitTest(CPoint, BOOL, BOOL) override;
+    CMFCRibbonBaseElement *GetDroppedDown() override;
+    BOOL IsMainRibbonBar() const override { return FALSE; }
+    BOOL IsShowGroupBorder(CMFCRibbonButtonsGroup *) const override { return TRUE; }
 };
 
 class CMFCRibbonStatusBarPane : public CMFCRibbonButton {
@@ -3853,7 +5397,12 @@ public:
     CString m_strAlmostLargeText;
     CMFCToolBarImages m_AnimImages;
 };
-class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32]; };
+class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32];
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL SetACCData(CWnd *, CAccessibilityData &);
+};
 
 //=============================================================================
 // Visual Studio list box wrappers
@@ -3992,6 +5541,18 @@ public:
 protected:
     CPoint m_ptClick{-1, -1};
     CVSListBoxEditCtrl m_wndEdit;
+
+public:
+    int AddItem(const CString& text, DWORD_PTR data = 0, int index = -1) override;
+    BOOL RemoveItem(int) override;
+    int GetCount() const override;
+    int GetSelItem() const override;
+    BOOL SelectItem(int) override;
+    CString GetItemText(int) const override;
+    void SetItemText(int, const CString&) override;
+    DWORD_PTR GetItemData(int) const override;
+    void SetItemData(int, DWORD_PTR) override;
+    void OnSizeList() override;
 };
 
 static_assert(sizeof(CVSListBoxBase) == 0x1d8);

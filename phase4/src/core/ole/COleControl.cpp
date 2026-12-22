@@ -2687,7 +2687,7 @@ BOOL COleControl::SetLicenseKey(const wchar_t* lpszLicenseKey) {
     state->licenseKey = lpszLicenseKey ? lpszLicenseKey : L"";
     return TRUE;
 }
-void COleControl::DoDataExchange(void* pDX) { (void)pDX; }
+void COleControl::DoDataExchange(CDataExchange* pDX) { (void)pDX; }
 void COleControl::OnResetState() {
     OleControlState* state = GetOleControlState(this, true);
     if (state) state->text.Empty();

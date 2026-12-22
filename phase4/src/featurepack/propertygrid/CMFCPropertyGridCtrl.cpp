@@ -2777,3 +2777,9 @@ LRESULT CMFCPropertyGridCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lPa
     }
     return CWnd::WindowProc(message, wParam, lParam);
 }
+
+// This grid draws no header window, so callers get one that has no window.
+CMFCHeaderCtrl& CMFCPropertyGridCtrl::GetHeaderCtrl() {
+    static CMFCHeaderCtrl header;
+    return header;
+}

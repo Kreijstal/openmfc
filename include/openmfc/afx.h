@@ -773,6 +773,16 @@ public:
     
 protected:
     FILE* m_pStream;
+
+public:
+    ULONGLONG GetPosition() const override;
+    BOOL Open(const wchar_t*, UINT, ATL::CAtlTransactionManager*, CFileException*) override;
+    BOOL Open(const wchar_t*, UINT, CFileException*) override;
+    CFile*Duplicate() const override;
+    ULONGLONG GetLength() const override;
+    void LockRange(ULONGLONG, ULONGLONG) override;
+    void UnlockRange(ULONGLONG, ULONGLONG) override;
+    void Abort() override;
 };
 
 
