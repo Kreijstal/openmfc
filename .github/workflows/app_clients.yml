@@ -32,8 +32,9 @@ jobs:
         with:
           arch: x64
       - name: Microsoft
+        shell: cmd
+        run: python tests/build_ui_clients.py --build clients --reference --client ole_storage --client context_menus
+      - name: Repeat
+        if: always()
         shell: bash
-        run: |
-          python tests/build_ui_clients.py --build clients --reference --client ole_storage || true
-          python tests/build_ui_clients.py --build clients --reference --client context_menus || true
-          for i in 1 2 3 4 5 6; do ./clients/test_context_menus_reference.exe | tail -22; echo "run $i"; done
+        run: for i in 1 2 3 4 5 6; do ./clients/test_context_menus_reference.exe | tail -22; echo "run $i"; done
