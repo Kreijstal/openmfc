@@ -16,7 +16,9 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
                'featurepack_colors', 'frame_menu', 'featurepack_customization', 'featurepack_image_editor', 'winapp_ex', 'context_menus', 'featurepack_menus',
                'featurepack_alerts', 'window_controls', 'ole_sites', 'ole_enumerators', 'ole_control', 'ole_binding',
                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
-               'settings_store', 'document_templates', 'document_preview', 'user_tools')
+               'settings_store', 'document_templates', 'document_preview', 'user_tools',
+               'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+               'preview_view', 'ole_ip_frames', 'mdi_frames')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
@@ -73,7 +75,9 @@ def main():
                 'shell32.lib', 'ole32.lib', 'oleaut32.lib', 'uuid.lib', 'advapi32.lib']
         if client.startswith('featurepack_') or client in (
                 'frame_menu', 'winapp_ex', 'context_menus', 'document_templates', 'view_stubs',
-                'settings_store', 'user_tools'):
+                'settings_store', 'user_tools',
+                'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+                'preview_view', 'ole_ip_frames', 'mdi_frames'):
             libs.extend(['gdiplus.lib', 'oleacc.lib'])
         if client == 'featurepack_visual':
             libs.append('uxtheme.lib')
