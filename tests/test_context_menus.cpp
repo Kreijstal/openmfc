@@ -20,6 +20,14 @@ extern __declspec(dllimport) CMenuHash afxMenuHash;
     std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); std::exit(1); \
 } } while (0)
 
+static LONG WINAPI Report(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode == 0x406d1388 || e->ExceptionRecord->ExceptionCode == 0x40010006) return EXCEPTION_CONTINUE_SEARCH;
+    printf("@exception %lx at %p address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void*)e->ExceptionRecord->ExceptionInformation[1]);
+    void* frames[40]; const int n = CaptureStackBackTrace(0, 40, frames, nullptr);
+    for (int i = 0; i < n; ++i) { HMODULE m = nullptr; wchar_t name[MAX_PATH]{}; GetModuleHandleExW(6, (LPCWSTR)frames[i], &m); GetModuleFileNameW(m, name, MAX_PATH); printf("@  %ls+%llx\n", wcsrchr(name, 92) ? wcsrchr(name, 92) + 1 : name, (unsigned long long)((BYTE*)frames[i] - (BYTE*)m)); }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static int reporting = (setvbuf(stdout, nullptr, _IONBF, 0), AddVectoredExceptionHandler(1, Report), 1);
 namespace {
 class TestApp : public CWinAppEx {
 public:
@@ -451,7 +459,8 @@ void checkGlobalData() {
         font = static_cast<HFONT>(local.fontRegular.GetSafeHandle());
         CHECK(font && font != horizontal.GetSafeHandle() && CFont::FromHandle(font) == &local.fontRegular);
     }
-    CHECK(::GetObjectType(font) == 0 && horizontal.GetSafeHandle());
+    LOGFONTW deleted;
+    CHECK(!::GetObjectW(font, sizeof(deleted), &deleted) && horizontal.GetSafeHandle());
 
     CString expected;
     HINSTANCE instance = AfxGetInstanceHandle();

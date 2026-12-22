@@ -215,12 +215,7 @@ struct Item : COleClientItem {
         CHECK(!IsModified());
         Close(OLECLOSE_NOSAVE);
         CHECK(m_lpObject == object && m_lpStorage == storage && GetItemState() == loadedState);
-        { CLSID id{}; HRESULT a = ReadClassStg(storage, &id); IUnknown* x = nullptr; HRESULT b = CoCreateInstance(kObjectClass, nullptr, CLSCTX_INPROC_HANDLER, IID_PPV_ARGS(&x)); if (x) x->Release(); x = nullptr;
-          HRESULT c = CoCreateInstance(kObjectClass, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER, IID_PPV_ARGS(&x)); if (x) x->Release(); x = nullptr;
-          HRESULT d = OleLoad(storage, IID_IUnknown, nullptr, (void**)&x); printf("@class %lx same %d handler %lx any %lx load %lx\n", a, id == kObjectClass, b, c, d); if (x) x->Release();
-          DWORD type = 0; wchar_t v[99]{}; DWORD z = sizeof v; wchar_t g[60]; StringFromGUID2(kObjectClass, g, 60); LSTATUS s = RegGetValueW(HKEY_CLASSES_ROOT, (std::wstring(L"CLSID\\") + g + L"\\InprocHandler32").c_str(), nullptr, RRF_RT_ANY, &type, v, &z); printf("@registry %ld '%ls'\n", s, v); }
-        const BOOL again = Reload(); printf("@reload %d last %lx\n", again, m_scLast); CHECK(again);
-        if (!m_lpObject) return;
+        CHECK(Reload());
         CHECK(m_lpObject && m_lpStorage == storage && GetItemState() == loadedState);
         CHECK(SetIconicMetafile(nullptr) && m_nDrawAspect == DVASPECT_CONTENT);
         STGMEDIUM medium{};
@@ -342,7 +337,9 @@ struct ObservedItem : Item {
     }
     void WriteItem(CArchive& archive) override {
         ++written;
-        COleClientItem::WriteItem(archive);
+        printf("@write %d same %d new %p storage %p commit %d\n", written, GetDocument() ? 1 : 0, m_lpNewStorage, m_lpStorage, m_bNeedCommit);
+        try { COleClientItem::WriteItem(archive); } catch (COleException* e) { printf("@sc %lx\n", e->m_sc);
+            IPersistStorage* p = nullptr; m_lpObject->QueryInterface(IID_PPV_ARGS(&p)); CLSID c{}; printf("@class %lx dirty %lx\n", p->GetClassID(&c), p->IsDirty()); printf("@save %lx\n", OleSave(p, m_lpNewStorage ? m_lpNewStorage : m_lpStorage, m_lpNewStorage == nullptr)); p->Release(); throw; }
     }
     void CommitItem(BOOL success) override {
         ++committed;
@@ -384,6 +381,7 @@ struct ObservedItem : Item {
         Serialize(output);
         output.Close();
         CHECK(written == 1);
+        CommitItem(TRUE);   // the object is not saved again before that
     }
 };
 
@@ -501,11 +499,11 @@ int main() {
                 ObservedItem item(&doc);
                 item.create(true);
                 CHECK(item.storageCalls == 1);
-                item.checkNotifications();
-                doc.printDevice(item);
-                item.clipboard();
-                item.saveAs(doc, FALSE);
-                item.saveAs(doc, TRUE);
+                printf("@item.checkNotifications()\n"); item.checkNotifications();
+                printf("@doc.printDevice(item)\n"); doc.printDevice(item);
+                printf("@item.clipboard()\n"); item.clipboard();
+                printf("@item.saveAs(doc, FALSE)\n"); item.saveAs(doc, FALSE);
+                printf("@item.saveAs(doc, TRUE)\n"); item.saveAs(doc, TRUE);
             } else {
                 roundTrip(i != 0, i == 2);
             }
