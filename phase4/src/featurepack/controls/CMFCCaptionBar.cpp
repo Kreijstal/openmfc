@@ -942,7 +942,7 @@ void CMFCCaptionBar::UpdateTooltips() {
     if (!m_pToolTip || !m_pToolTip->GetSafeHwnd()) return;
     const auto setArea = [this](UINT_PTR id, const CRect& rect, bool active) {
         TOOLINFOW info{};
-        info.cbSize = sizeof info;
+        info.cbSize = TTTOOLINFOW_V2_SIZE;
         info.hwnd = m_hWnd;
         info.uId = id;
         if (active) info.rect = {rect.left, rect.top, rect.right, rect.bottom};

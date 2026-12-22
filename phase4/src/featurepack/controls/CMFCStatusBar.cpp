@@ -6,70 +6,6 @@
 // transcribes.  All RVAs in this file are mfc140u addresses unless a comment
 // says otherwise.
 //
-// ---------------------------------------------------------------------------
-// The object this file runs on is NOT the retail object.  Read this first.
-// ---------------------------------------------------------------------------
-// Retail CMFCStatusBar derives from CPane (sizeof == 0x420, confirmed by the
-// scalar deleting destructor at RVA 0x133ce0, which frees 0x420 bytes) and the
-// retail constructor (RVA 0x133c70) lays its own members out past the
-// 0x3F8-byte CPane sub-object:
-//
-//   +0x1B8  int     m_nCount            (CPane member: number of panes)
-//   +0x1C0  void*   m_pData             (CPane member: CMFCStatusBarPaneInfo[])
-//   +0x1C8  int     m_cxLeftBorder = 4  (CPane member, written by the ctor)
-//   +0x1CC  int     m_cxRightBorder = 0
-//   +0x1D0  int     m_cyTopBorder = 2
-//   +0x1D4  int     m_cyBottomBorder = 0
-//   +0x1D8  int     m_cxDefaultGap = 2  (CPane member; set by CPane::CPane 0x9f2f0,
-//                                        untouched by the CMFCStatusBar ctor;
-//                                        RecalcLayout 0x1359d0 reads it)
-//   +0x104  DWORD   m_dwStyle           (CBasePane member; PreCreateWindow 0x133dd0,
-//                                        SetTipText 0x134d10 and the inlined
-//                                        CBasePane::SetPaneStyle at 0x8810 touch it)
-//   +0x3F8  HFONT   m_hFont             (GetCurrentFont 0x136080, OnSetFont 0x135520)
-//   +0x400  int     m_cxSizeBox         (RecalcLayout 0x1359d0 writes it; OnNcHitTest
-//                                        0x135380 / OnSysCommand 0x135460 test it)
-//   +0x404  CRect   m_rectSizeBox       (ctor SetRectEmpty; RecalcLayout writes;
-//                                        DoPaint 0x134f60 reads)
-//   +0x414  BOOL    m_bPaneDoubleClick  (EnablePaneDoubleClick 0x134e30 is
-//                                        `mov %edx,0x414(%rcx)`)
-//   +0x418  BOOL    m_bDrawExtendedArea (GetExtendedArea 0x136120 tests it)
-//
-// OpenMFC's CMFCStatusBar (include/openmfc/afxmfc.h:1745) is declared as
-//   class CMFCStatusBar : public CStatusBar { ...; char _pad[64]; };
-// i.e. a CControlBar-based object of 400 bytes.  It cannot hold the retail
-// layout: +0x3F8 is one past its end, and its base class is not CPane.  So this
-// file maps the retail fields onto the storage the OpenMFC object does have:
-//
-//   retail CPane::m_nCount / m_pData / m_cx*Border / m_cy*Border / m_cxDefaultGap
-//       -> CControlBar::m_nCount / m_pData / m_cxLeftBorder ... (afxole.h:97-104)
-//   retail CBasePane::m_dwStyle  -> CControlBar::m_dwStyle (afxole.h:107)
-//   retail own members (+0x3F8..+0x41B, 36 bytes)
-//       -> the 64-byte `_pad` blob at offset 336 (struct SbOwn below)
-//
-// The pane records themselves keep the retail CMFCStatusBarPaneInfo layout
-// (0x68 bytes, struct SbPane below) because retail hands CMFCStatusBarPaneInfo*
-// to client code (HitTest) and to the visual managers.
-//
-// What this remap cannot reproduce, and what is therefore deliberately NOT
-// done here (each site says so again):
-//   * retail calls CPane / CBasePane base handlers and vtable slots (CPane::
-//     OnDestroy 0xa1780, CPane::OnLButtonDblClk 0xa1a50, CPane::OnStyleChanged
-//     0xa2600, CBasePane::OnSize 0xc2a0, CPane::CalcInsideRect 0xa1950, CPane::
-//     AllocElements 0xa18c0, the RecalcLayout/SetPaneText/OnDrawPane virtuals).
-//     The object has no CPane vtable, so the pane-specific parts are replaced
-//     by their CWnd-level equivalent (Default()) or by a local transcription
-//     that reads the CControlBar fields; virtual self-calls go straight to the
-//     sibling thunk in this file (non-virtual).
-//   * CreateEx (0x133e20) registers the new bar with the parent frame
-//     (CFrameWndEx::AddPane / CMDIFrameWndEx::AddPane / CDockingManager::
-//     AddPane).  Registering a CControlBar-based object as a CBasePane would
-//     make OpenMFC's docking code call CBasePane virtuals through the wrong
-//     vtable, so the window is created but not registered.
-// Fixing all of that needs the header change listed in headerRequests
-// (derive from CPane, declare the retail members, sizeof 0x420).
-// ---------------------------------------------------------------------------
-
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
@@ -156,6 +92,16 @@ extern "C" void MS_ABI impl__OnDrawPane_CMFCStatusBar__MEAAXPEAVCDC__PEAVCMFCSta
 extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
     CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long dwCtrlStyle, unsigned long dwStyle, unsigned int nID);
 
+extern "C" {
+int MS_ABI impl__AllocElements_CPane__QEAAHHH_Z(CPane*, int, int);
+void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(const CPane*, RECT*, BOOL);
+void MS_ABI impl__OnDestroy_CPane__IEAAXXZ(CPane*);
+CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ();
+CRuntimeClass* MS_ABI impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ();
+BOOL MS_ABI impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(CFrameWndEx*, CBasePane*, BOOL);
+BOOL MS_ABI impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(CMDIFrameWndEx*, CBasePane*, BOOL);
+BOOL MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(CDockingManager*, CBasePane*, BOOL, BOOL, BOOL);
+}
 namespace {
 
 // ---- retail constants (afxext.h / afxres.h values as they appear in the code)
@@ -216,36 +162,8 @@ static_assert(offsetof(SbPane, clrProgressBar) == 0x5c, "clrProgressBar @0x5c");
 static_assert(offsetof(SbPane, clrProgressBarDest) == 0x60, "clrProgressBarDest @0x60");
 static_assert(offsetof(SbPane, clrProgressText) == 0x64, "clrProgressText @0x64");
 
-// ---- the retail own-member block, kept inside OpenMFC's `_pad[64]` blob.
-// Retail offsets are +0x3F8.. (see the file header); here the block starts at
-// offsetof(CMFCStatusBar, _pad) == 336.  This is the one place where the
-// offsets in this file are NOT the retail ones -- see headerRequests.
-struct SbOwn {
-    HFONT m_hFont;              // retail +0x3F8
-    int   m_cxSizeBox;          // retail +0x400
-    RECT  m_rectSizeBox;        // retail +0x404
-    BOOL  m_bPaneDoubleClick;   // retail +0x414
-    BOOL  m_bDrawExtendedArea;  // retail +0x418
-};
-// Measured with the phase4 mingw flags the blob starts at offset 332 -- the
-// Itanium ABI folds it into CStatusBar's four bytes of tail padding -- so the
-// block is placed at the first 8-byte boundary inside it (offset 336) to keep
-// m_hFont naturally aligned; 336 + 36 <= 332 + 64.
-constexpr size_t kPadOffset = offsetof(CMFCStatusBar, _pad);
-constexpr size_t kOwnOffset = (kPadOffset + 7) & ~static_cast<size_t>(7);
-static_assert(kOwnOffset + sizeof(SbOwn) <= kPadOffset + sizeof(CMFCStatusBar::_pad),
-              "own members must fit the padding blob");
-static_assert(kOwnOffset == 336, "padding blob moved; recheck SbOwn placement");
-static_assert(sizeof(CMFCStatusBar) == 400, "CMFCStatusBar size changed; recheck the remap in the file header");
-static_assert(offsetof(CControlBar, m_nCount) == 268 && offsetof(CControlBar, m_pData) == 272,
-              "pane array storage moved");
-
-inline SbOwn& Own(CMFCStatusBar* p) {
-    return *reinterpret_cast<SbOwn*>(reinterpret_cast<char*>(p) + kOwnOffset);
-}
-inline const SbOwn& Own(const CMFCStatusBar* p) {
-    return *reinterpret_cast<const SbOwn*>(reinterpret_cast<const char*>(p) + kOwnOffset);
-}
+inline CMFCStatusBar& Own(CMFCStatusBar* p) { return *p; }
+inline const CMFCStatusBar& Own(const CMFCStatusBar* p) { return *p; }
 inline SbPane* Panes(const CMFCStatusBar* p) { return reinterpret_cast<SbPane*>(p->m_pData); }
 
 inline CPoint UnpackPoint(long long v) {
@@ -284,76 +202,11 @@ SbPane* GetPanePtr(const CMFCStatusBar* pThis, int nIndex)
     return Panes(pThis) + nIndex;
 }
 
-// CPane::AllocElements(int nElements, int cbElement) -- retail RVA 0xa18c0,
-// transcribed (retail: m_nCount +0x1B8 / m_pData +0x1C0; here the CControlBar
-// members, since OpenMFC's impl__AllocElements_CPane thunk reads the CPane
-// offsets, which this object does not have):
-//     ENSURE(nElements >= 0 && cbElement >= 0);
-//     ENSURE(m_pData != NULL || m_nCount == 0);
-//     void* pData = NULL;
-//     if (nElements > 0) { ENSURE(cbElement > 0);
-//                          if ((pData = calloc(nElements, cbElement)) == NULL) return FALSE; }
-//     free(m_pData); m_pData = pData; m_nCount = nElements; return TRUE;
-BOOL AllocElements(CMFCStatusBar* pThis, int nElements, int cbElement)
-{
-    if (nElements < 0 || cbElement < 0) return FALSE;                    // retail throws
-    if (pThis->m_pData == nullptr && pThis->m_nCount != 0) return FALSE; // retail throws
-    void* pData = nullptr;
-    if (nElements > 0) {
-        if (cbElement <= 0) return FALSE;                                // retail throws
-        pData = std::calloc(static_cast<size_t>(nElements), static_cast<size_t>(cbElement));
-        if (pData == nullptr) return FALSE;
-    }
-    std::free(pThis->m_pData);
-    pThis->m_pData = static_cast<UINT*>(pData);
-    pThis->m_nCount = nElements;
-    return TRUE;
+inline BOOL AllocElements(CMFCStatusBar* pThis, int nElements, int cbElement) {
+    return impl__AllocElements_CPane__QEAAHHH_Z(pThis, nElements, cbElement);
 }
-
-// CPane::CalcInsideRect(CRect& rect, BOOL bHorz) const -- retail RVA 0xa1950,
-// transcribed:
-//     DWORD dwStyle = GetPaneStyle();                       // vslot 114 -> m_dwStyle
-//     if (!IsFloating() /*vslot 94*/ && !IsTabbed() /*vslot 93*/) {
-//         if (dwStyle & CBRS_BORDER_LEFT)   rect.left++;
-//         if (dwStyle & CBRS_BORDER_TOP)    rect.top++;
-//         if (dwStyle & CBRS_BORDER_RIGHT)  rect.right--;
-//         if (dwStyle & CBRS_BORDER_BOTTOM) rect.bottom--;
-//     }
-//     if (bHorz) {
-//         rect.left += m_cxLeftBorder; rect.top += m_cyTopBorder;
-//         rect.right -= m_cxRightBorder; rect.bottom -= m_cyBottomBorder;
-//         if ((dwStyle & 0x400001) == CBRS_GRIPPER)
-//             { if (GetExStyle() & WS_EX_LAYOUTRTL) rect.right -= 7; else rect.left += 7; }
-//     } else {
-//         rect.left += m_cyTopBorder; rect.top += m_cxLeftBorder;
-//         rect.right -= m_cyBottomBorder; rect.bottom -= m_cxRightBorder;
-//         if ((dwStyle & 0x400001) == CBRS_GRIPPER) rect.top += 7;
-//     }
-// Deviation: IsFloating/IsTabbed are CPane vtable slots this object does not
-// have; a status bar is neither, so both are taken as FALSE.
-void CalcInsideRect(const CMFCStatusBar* pThis, RECT& rect, BOOL bHorz)
-{
-    const DWORD dwStyle = pThis->m_dwStyle;
-    if (dwStyle & 0x100) rect.left++;
-    if (dwStyle & 0x200) rect.top++;
-    if (dwStyle & 0x400) rect.right--;
-    if (dwStyle & 0x800) rect.bottom--;
-    if (bHorz) {
-        rect.left   += pThis->m_cxLeftBorder;
-        rect.top    += pThis->m_cyTopBorder;
-        rect.right  -= pThis->m_cxRightBorder;
-        rect.bottom -= pThis->m_cyBottomBorder;
-        if ((dwStyle & 0x400001) == kCBRS_GRIPPER) {
-            if (impl__GetExStyle_CWnd__QEBAKXZ(pThis) & kWS_EX_LAYOUTRTL) rect.right -= 7;
-            else rect.left += 7;
-        }
-    } else {
-        rect.left   += pThis->m_cyTopBorder;
-        rect.top    += pThis->m_cxLeftBorder;
-        rect.right  -= pThis->m_cyBottomBorder;
-        rect.bottom -= pThis->m_cxRightBorder;
-        if ((dwStyle & 0x400001) == kCBRS_GRIPPER) rect.top += 7;
-    }
+inline void CalcInsideRect(const CMFCStatusBar* pThis, RECT& rect, BOOL bHorz) {
+    impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(pThis, &rect, bHorz);
 }
 
 // afxGlobalData accessors.  Retail reads the fields straight out of
@@ -450,7 +303,7 @@ void MS_ABI CmdUI_SetText(MsCmdUI* self, const wchar_t* lpszText)
 {
     CMFCStatusBar* pBar = static_cast<CMFCStatusBar*>(self->m_pOther);
     if (pBar == nullptr) return;   // retail: AfxThrowInvalidArgException
-    impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(pBar, self->m_nIndex, lpszText, TRUE);
+    pBar->SetPaneText(self->m_nIndex, lpszText, TRUE);
 }
 const void* const g_msCmdUIVtbl[4] = {
     reinterpret_cast<const void*>(&CmdUI_Enable),
@@ -471,32 +324,13 @@ constexpr int kCN_COMMAND = 0;
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// C++ constructor / destructor (the exported ??0/??1 thunks in featurepack/
-// controls/Thunks.cpp placement-new / destroy through these).
-// Retail ctor (RVA 0x133c70): CPane::CPane(); m_hFont = NULL; m_cxSizeBox = 0;
-// m_bPaneDoubleClick = m_bDrawExtendedArea = 0; m_cxLeftBorder = 4;
-// m_cxRightBorder = 0; m_cyTopBorder = 2; m_cyBottomBorder = 0;
-// ::SetRectEmpty(&m_rectSizeBox) (import slot resolved: USER32!SetRectEmpty).
-// It does NOT touch m_cxDefaultGap (+0x1D8), which therefore keeps the value
-// CPane::CPane (RVA 0x9f2f0) stored: `lea 0x2(%rsi),%eax ; mov %eax,0x1d8(%rdi)`
-// with rsi == 0, i.e. 2.  OpenMFC's CControlBar ctor (core/controlbar/
-// CControlBar.cpp) initialises the same member to 0 and CStatusBar's ctor
-// leaves it, so it is set here explicitly -- RecalcLayout below uses it as the
-// inter-pane gap and the pane rectangles would otherwise differ from retail.
-// Retail dtor (RVA 0x133d50): installs the vftable and tail-jumps to
-// CPane::~CPane (0x9f490); it frees nothing itself (pane text/icons are
-// released in OnDestroy).  OpenMFC's CStatusBar::~CStatusBar frees m_pData,
-// which matches the calloc'd pane array.
-// ---------------------------------------------------------------------------
-CMFCStatusBar::CMFCStatusBar() {
-    memset(_pad, 0, sizeof(_pad));
+CMFCStatusBar::CMFCStatusBar()
+    : m_hFont(nullptr), m_cxSizeBox(0), m_rectSizeBox(0, 0, 0, 0),
+      m_bPaneDoubleClick(FALSE), m_bDrawExtendedArea(FALSE) {
     m_cxLeftBorder = 4;
     m_cxRightBorder = 0;
     m_cyTopBorder = 2;
     m_cyBottomBorder = 0;
-    m_cxDefaultGap = 2;   // inherited from CPane::CPane in retail, see above
-    ::SetRectEmpty(&Own(this).m_rectSizeBox);
 }
 CMFCStatusBar::~CMFCStatusBar() {}
 
@@ -711,23 +545,13 @@ extern "C" int MS_ABI impl__Create_CMFCStatusBar__QEAAHPEAVCWnd__KI_Z(
 //     else if (IsKindOf(RUNTIME_CLASS(CDialog)) &&
 //              pParentWnd->m_hWnd == AfxGetMainWnd()->m_hWnd)         afxGlobalUtils.m_bDialogApp = TRUE;   // 0x3b1d00
 //     return TRUE;
-// Deviations, each forced by the object/infrastructure (see file header):
-//   * the AfxIsExtendedFrameClass gate is not applied: OpenMFC's export is a
-//     generated stub that returns 0, so applying it would reject every parent.
-//   * m_dwControlBarStyle has no counterpart on the CControlBar-based object.
-//   * the MDI-tab exception to SBARS_SIZEGRIP reads two CMDIFrameWndEx members
-//     (+0x4574/+0x4668) OpenMFC's class does not declare; the grip is added
-//     whenever the parent has WS_THICKFRAME.
-//   * the AddPane registration is not done (wrong vtable for the docking code).
-//   * OpenMFC's CWnd::Create thunk calls the CWnd PreCreateWindow, not this
-//     class's virtual override; the override's only effect (the m_dwStyle
-//     border fix-up, see PreCreateWindow below) is applied inline first.
 // Symbol: ?CreateEx@CMFCStatusBar@@QEAAHPEAVCWnd@@KKI@Z
 extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
-    CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long /*dwCtrlStyle*/, unsigned long dwStyle, unsigned int nID) {
+    CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long dwCtrlStyle, unsigned long dwStyle, unsigned int nID) {
     if (pThis == nullptr || pParentWnd == nullptr) return FALSE;
 
     pThis->m_dwStyle = (pThis->m_dwStyle & ~kCBRS_ALIGN_ANY) | (dwStyle & kCBRS_ALL);
+    pThis->m_dwControlBarStyle = dwCtrlStyle;
 
     RECT rect;
     ::SetRectEmpty(&rect);
@@ -747,10 +571,18 @@ extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
         return FALSE;
     }
 
-    // CDialog-hosted bar in the main window: afxGlobalUtils.m_bDialogApp = TRUE
-    // (BOOL at +8 of the exported 16-byte CGlobalUtils object).
-    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pParentWnd, impl__GetThisClass_CDialog__SAPEAUCRuntimeClass__XZ())) {
+    const auto is = [&](CRuntimeClass* type) {
+        return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParentWnd, type) != FALSE;
+    };
+    if (is(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(reinterpret_cast<CFrameWndEx*>(pParentWnd), pThis, TRUE);
+    } else if (is(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+        impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(reinterpret_cast<CMDIFrameWndEx*>(pParentWnd), pThis, TRUE);
+    } else if (auto* manager = openmfc::detail::mfccore::DockingManagerForFrame(pParentWnd)) {
+        impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(manager, pThis, TRUE, FALSE, FALSE);
+    } else if (is(impl__GetThisClass_CDialog__SAPEAUCRuntimeClass__XZ())) {
+        // CDialog-hosted bar in the main window: afxGlobalUtils.m_bDialogApp = TRUE
+        // (BOOL at +8 of the exported 16-byte CGlobalUtils object).
         CWnd* pMain = impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
         HWND hMain = pMain ? pMain->m_hWnd : nullptr;
         if (pParentWnd->m_hWnd == hMain) {
@@ -816,13 +648,13 @@ extern "C" void MS_ABI impl__DoPaint_CMFCStatusBar__MEAAXPEAVCDC___Z(CMFCStatusB
 
     SbPane* panes = Panes(pThis);
     for (int i = 0; i < pThis->m_nCount; ++i) {
-        impl__OnDrawPane_CMFCStatusBar__MEAAXPEAVCDC__PEAVCMFCStatusBarPaneInfo___Z(pThis, pDC, panes + i);
+        pThis->OnDrawPane(pDC, reinterpret_cast<CMFCStatusBarPaneInfo*>(panes + i));
     }
 
     if (hOldFont) ::SelectObject(pDC->m_hDC, hOldFont);
 
-    const RECT& rectSizeBox = Own(pThis).m_rectSizeBox;
-    if (!::IsRectEmpty(&rectSizeBox)) {
+    const CRect& rectSizeBox = Own(pThis).m_rectSizeBox;
+    if (!::IsRectEmpty(rectSizeBox)) {
         if (CMFCVisualManager* pVM = VisualManager()) {
             pVM->OnDrawStatusBarSizeBox(pDC, pThis, CRect(rectSizeBox));
         }
@@ -1014,11 +846,11 @@ extern "C" int MS_ABI impl__OnCreate_CMFCStatusBar__IEAAHPEAUtagCREATESTRUCTW___
 extern "C" void MS_ABI impl__OnDestroy_CMFCStatusBar__IEAAXXZ(CMFCStatusBar* pThis) {
     if (pThis == nullptr) return;
     for (int i = 0; i < pThis->m_nCount; ++i) {
-        impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(pThis, i, nullptr, FALSE);
+        pThis->SetPaneText(i, nullptr, FALSE);
         impl__SetTipText_CMFCStatusBar__QEAAXHPEB_W_Z(pThis, i, nullptr);
         impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(pThis, i, nullptr, FALSE);
     }
-    impl__OnDestroy_CWnd__IEAAXXZ(pThis);
+    impl__OnDestroy_CPane__IEAAXXZ(pThis);
 }
 
 // CMFCStatusBar::OnDrawPane(CDC*, CMFCStatusBarPaneInfo*) -- retail RVA 0x1356d0.
@@ -1263,7 +1095,7 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCStatusBar__IEAA_JVCPoint___Z(CMF
 extern "C" void MS_ABI impl__OnSetFont_CMFCStatusBar__IEAAXPEAVCFont__H_Z(CMFCStatusBar* pThis, CFont* pFont, int bRedraw) {
     if (pThis == nullptr) return;
     Own(pThis).m_hFont = pFont ? static_cast<HFONT>(pFont->m_hObject) : nullptr;
-    impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+    pThis->RecalcLayout();
     if (bRedraw) {
         ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(pThis->m_hWnd);
@@ -1278,7 +1110,7 @@ extern "C" int MS_ABI impl__OnSetText_CMFCStatusBar__IEAAHPEB_W_Z(CMFCStatusBar*
     if (pThis == nullptr) return -1;
     const int nIndex = impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0);
     if (nIndex < 0) return -1;
-    return impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(pThis, nIndex, lpszText, TRUE) ? 0 : -1;
+    return pThis->SetPaneText(nIndex, lpszText, TRUE) ? 0 : -1;
 }
 
 // CMFCStatusBar::OnSettingChange(UINT, LPCTSTR) -- retail RVA 0x133d30:
@@ -1286,7 +1118,7 @@ extern "C" int MS_ABI impl__OnSetText_CMFCStatusBar__IEAAHPEB_W_Z(CMFCStatusBar*
 // Symbol: ?OnSettingChange@CMFCStatusBar@@IEAAXIPEB_W@Z
 extern "C" void MS_ABI impl__OnSettingChange_CMFCStatusBar__IEAAXIPEB_W_Z(CMFCStatusBar* pThis, unsigned int /*uFlags*/, const wchar_t* /*lpszSection*/) {
     if (pThis == nullptr) return;
-    impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+    pThis->RecalcLayout();
 }
 
 // CMFCStatusBar::OnShowWindow(BOOL, UINT) -- retail RVA 0x1361d0:
@@ -1315,7 +1147,7 @@ extern "C" void MS_ABI impl__OnShowWindow_CMFCStatusBar__IEAAXHI_Z(CMFCStatusBar
 extern "C" void MS_ABI impl__OnSize_CMFCStatusBar__IEAAXIHH_Z(CMFCStatusBar* pThis, unsigned int /*nType*/, int /*cx*/, int /*cy*/) {
     if (pThis == nullptr) return;
     impl__Default_CWnd__IEAA_JXZ(pThis);
-    impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+    pThis->RecalcLayout();
     ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
     ::UpdateWindow(pThis->m_hWnd);
 }
@@ -1332,7 +1164,7 @@ extern "C" void MS_ABI impl__OnStyleChanged_CMFCStatusBar__IEAAXHPEAUtagSTYLESTR
     impl__Default_CWnd__IEAA_JXZ(pThis);
     if (lpStyleStruct == nullptr) return;   // retail dereferences it unconditionally
     if ((lpStyleStruct->styleNew & kSBARS_SIZEGRIP) && !(lpStyleStruct->styleOld & kSBARS_SIZEGRIP)) {
-        impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+        pThis->RecalcLayout();
     }
 }
 
@@ -1523,7 +1355,7 @@ extern "C" int MS_ABI impl__PreCreateWindow_CMFCStatusBar__UEAAHAEAUtagCREATESTR
 // Symbol: ?RecalcLayout@CMFCStatusBar@@MEAAXXZ
 extern "C" void MS_ABI impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(CMFCStatusBar* pThis) {
     if (pThis == nullptr || pThis->m_hWnd == nullptr) return;   // retail: AfxThrowInvalidArgException
-    SbOwn& own = Own(pThis);
+    CMFCStatusBar& own = *pThis;
 
     RECT rect;
     ::SetRectEmpty(&rect);
@@ -1569,7 +1401,7 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(CMFCStatusBar* 
         own.m_rectSizeBox.right = rect.right +
             std::min<int>(own.m_cxSizeBox, (rect.bottom - rect.top) + pThis->m_cyTopBorder);
     } else {
-        ::SetRectEmpty(&own.m_rectSizeBox);
+        ::SetRectEmpty(own.m_rectSizeBox);
     }
 }
 
@@ -1614,7 +1446,7 @@ extern "C" int MS_ABI impl__SetIndicators_CMFCStatusBar__QEAAHPEBIH_Z(CMFCStatus
     if (pThis == nullptr) return FALSE;
 
     for (int i = 0; i < pThis->m_nCount; ++i) {
-        impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(pThis, i, nullptr, FALSE);
+        pThis->SetPaneText(i, nullptr, FALSE);
         impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(pThis, i, nullptr, FALSE);
         impl__SetTipText_CMFCStatusBar__QEAAXHPEB_W_Z(pThis, i, nullptr);
     }
@@ -1658,7 +1490,7 @@ extern "C" int MS_ABI impl__SetIndicators_CMFCStatusBar__QEAAHPEBIH_Z(CMFCStatus
                 SIZE size = { 0, 0 };
                 ::GetTextExtentPoint32W(hdcScreen, static_cast<const wchar_t*>(strText), strText.GetLength(), &size);
                 p->cxText = size.cx;
-                if (!impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(pThis, i, static_cast<const wchar_t*>(strText), FALSE)) {
+                if (!pThis->SetPaneText(i, static_cast<const wchar_t*>(strText), FALSE)) {
                     bResult = FALSE;
                     break;
                 }
@@ -1672,7 +1504,7 @@ extern "C" int MS_ABI impl__SetIndicators_CMFCStatusBar__QEAAHPEBIH_Z(CMFCStatus
         ::ReleaseDC(nullptr, hdcScreen);
     }
 
-    impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+    pThis->RecalcLayout();
     return bResult;
 }
 
@@ -1721,7 +1553,7 @@ extern "C" void MS_ABI impl__SetPaneAnimation_CMFCStatusBar__QEAAXHPEAU_IMAGELIS
         ::ImageList_ReplaceIcon(p->hImage, -1, hIcon);
         ::DestroyIcon(hIcon);
     }
-    impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+    pThis->RecalcLayout();
     if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
     ::SetTimer(pThis->m_hWnd, p->nID, nFrameRate, nullptr);
 }
@@ -1776,7 +1608,7 @@ extern "C" void MS_ABI impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHBITMAP____KH_
         p->cxIcon = bmp.bmWidth;
         p->cyIcon = bmp.bmHeight;
         p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 0);
-        impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+        pThis->RecalcLayout();
     } else {
         ::ImageList_Remove(p->hImage, 0);   // retail removes image 0, not -1 (the list holds one image)
     }
@@ -1830,7 +1662,7 @@ extern "C" void MS_ABI impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(
         p->cyIcon = bmp.bmHeight;
         p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 0);
         ::ImageList_ReplaceIcon(p->hImage, -1, hIcon);
-        impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+        pThis->RecalcLayout();
     } else {
         ::ImageList_ReplaceIcon(p->hImage, 0, hIcon);
     }
@@ -1896,7 +1728,7 @@ extern "C" void MS_ABI impl__SetPaneWidth_CMFCStatusBar__QEAAXHH_Z(CMFCStatusBar
     if (p->cxIcon > 0) cxText -= 4;
     p->cxText = (cxText < 0) ? 0 : cxText;
     if (cx != cxOld) {
-        impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(pThis);
+        pThis->RecalcLayout();
         ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(pThis->m_hWnd);
     }

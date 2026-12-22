@@ -2004,8 +2004,15 @@ CMFCRibbonBar::~CMFCRibbonBar() {
     if (m_hWnd) ::RemoveWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this));
     ClearRibbonBarState(this);
 }
+extern "C" int MS_ABI impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(CMFCRibbonBar*, CWnd*, unsigned long, unsigned long, unsigned int);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ();
 BOOL CMFCRibbonBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
     if (!pParentWnd) return FALSE;
+    if (pParentWnd->IsKindOf(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
+        pParentWnd->IsKindOf(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ()))
+        return impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(this, pParentWnd, 0, dwStyle, nID);
+    // Other windows have no docking manager.
     g_ribbonBarStates[this].parent = pParentWnd;
     // OnCreate initializes the window.
     const CString className = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:RibbonBar");

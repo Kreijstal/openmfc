@@ -318,7 +318,8 @@ struct Bar : CMFCCaptionBar {
         CHECK(fills.size() == 1 && fills[0].rect == button && borders.size() == 1 && borders[0].rect == button);
         CHECK(!fills[0].pressed && !fills[0].highlighted && !fills[0].disabled && fills[0].arrow && !fills[0].system);
         CHECK(count(barColor, CRect(200, 0, 300, client.bottom)) == 100 * client.bottom);
-        CHECK(count(textColor, m_rectDrawText) > 20 && count(textColor, CRect(m_rectDrawText.right + 1, 0, 300, client.bottom)) == 0);
+        // Smooth text has pixels of its own colors.
+        CHECK(m_rectDrawText.Width() * m_rectDrawText.Height() - count(barColor, m_rectDrawText) > 20 && count(textColor, CRect(m_rectDrawText.right + 1, 0, 300, client.bottom)) == 0);
         // The drop-down arrow has twelve pixels in the lower right corner.
         const CRect arrow(button.right - 10, button.bottom - 10, button.right - 4, button.bottom - 7);
         CHECK(count(textColor, arrow) == 12);

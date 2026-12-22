@@ -568,6 +568,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDockablePane__UEBAPEAUCR
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ() {
     return CDockablePane::GetThisClass();
 }
+extern "C" int MS_ABI impl__CreateDlg_CWnd__IEAAHPEB_WPEAV1__Z(CWnd*, const wchar_t*, void*);
 // Symbol: ?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@AEBUtagRECT@@HIKKKPEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagRECT__HIKKKPEAUCCreateContext___Z(
     CDockablePane* pThis, const wchar_t* lpszCaption, CWnd* pParentWnd, const RECT& rect,
@@ -593,9 +594,27 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
     DockablePaneField<BOOL>(pThis, kOffHasGripper) = bHasGripper;
     pThis->m_dwControlBarStyle = dwControlBarStyle;
     pThis->m_dwStyle = dwStyle;
+    if (pThis->m_lpszBarTemplateName) {
+        // CPaneDialog has its size and its controls from the dialog.
+        if (!impl__CreateDlg_CWnd__IEAAHPEB_WPEAV1__Z(pThis, pThis->m_lpszBarTemplateName, pParentWnd)) return FALSE;
+        ::SetWindowLongPtrW(pThis->m_hWnd, GWLP_ID, nID);
+        pThis->SetWindowText(lpszCaption ? lpszCaption : L"");
+        CRect dialog;
+        pThis->GetWindowRect(dialog);
+        pThis->m_sizeDialog = dialog.Size();
+        {
+            std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Cbarcore);
+            g_paneCoreState_Cbarcore[pThis].recentRect = CRect(CPoint(0, 0), dialog.Size());
+        }
+        ::SetWindowLongPtrW(pThis->m_hWnd, GWL_STYLE, (::GetWindowLongPtrW(pThis->m_hWnd, GWL_STYLE) &
+            ~LONG_PTR(WS_CAPTION | WS_SYSMENU)) | WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
+        impl__EnableGripper_CDockablePane__UEAAXH_Z(pThis, bHasGripper);
+        return TRUE;
+    }
     const auto* cls = impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
         CS_DBLCLKS, ::LoadCursorW(nullptr, IDC_ARROW), ::GetSysColorBrush(COLOR_BTNFACE), nullptr);
-    if (!cls || !pThis->CWnd::Create(cls, lpszCaption, dwStyle ? dwStyle : WS_CHILD | WS_VISIBLE,
+    if (!cls || !pThis->CWnd::Create(cls, lpszCaption,
+                                (dwStyle ? dwStyle : WS_CHILD | WS_VISIBLE) | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
                                 *static_cast<const RECT*>(useRect), pParentWnd, nID, pContext)) return FALSE;
     impl__EnableGripper_CDockablePane__UEAAXH_Z(pThis, bHasGripper);
     return TRUE;

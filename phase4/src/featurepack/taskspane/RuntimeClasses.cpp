@@ -72,7 +72,6 @@ extern CRuntimeClass classCTasksPaneNavigateButton;
 #define TOOLBAR_CUSTOMIZE_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-TOOLBAR_CUSTOMIZE_DESC(CMFCTasksPane, 6936, 0x80000001, &CDockablePane::classCDockablePane);
 TOOLBAR_CUSTOMIZE_DESC(CMFCTasksPaneFrameWnd, 608, 0x80000002, &CPaneFrameWnd::classCPaneFrameWnd);
 #undef TOOLBAR_CUSTOMIZE_DESC
 
@@ -115,9 +114,12 @@ TOOLBAR_BUTTONS_GETTERS(CTasksPaneNavigateButton,
     extern "C" CRuntimeClass* MS_ABI GetRtSym(const void*) { return &class##Cls; }
 // Symbol: ?GetThisClass@CMFCTasksPane@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCTasksPane@@UEBAPEAUCRuntimeClass@@XZ
-TOOLBAR_CUSTOMIZE_GETTERS(CMFCTasksPane,
-           impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ,
-           impl__GetRuntimeClass_CMFCTasksPane__UEBAPEAUCRuntimeClass__XZ)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ() {
+    return CMFCTasksPane::GetThisClass();
+}
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCTasksPane__UEBAPEAUCRuntimeClass__XZ(const void*) {
+    return CMFCTasksPane::GetThisClass();
+}
 // Symbol: ?GetThisClass@CMFCTasksPaneFrameWnd@@SAPEAUCRuntimeClass@@XZ
 // Symbol: ?GetRuntimeClass@CMFCTasksPaneFrameWnd@@UEBAPEAUCRuntimeClass@@XZ
 TOOLBAR_CUSTOMIZE_GETTERS(CMFCTasksPaneFrameWnd,

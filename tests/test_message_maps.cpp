@@ -89,6 +89,8 @@ public:
         if (message == WM_COMMAND && LOWORD(wp) == ID_HELP) events += "help ";
         return CMDIFrameWnd::WindowProc(message, wp, lp);
     }
+    // The frame has no menu for a client window yet. main creates the client.
+    BOOL OnCreateClient(LPCREATESTRUCT, CCreateContext*) override { return TRUE; }
 };
 
 struct CommandUI : CCmdUI {

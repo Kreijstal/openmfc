@@ -131,8 +131,9 @@ struct DropBar : CMFCDropDownToolBar {
 struct Popup : CMFCDropDownFrame {
     static int destroyed;
     ~Popup() override { ++destroyed; }
-    void check(DropBar& bar) {
+    void check(DropBar& bar, CMFCDropDownToolbarButton& owner) {
         CHECK(m_bAutoDestroyParent && m_bAutoDestroy && !m_pParentBtn && !m_pWndOriginToolbar);
+        m_pParentBtn = &owner;   // told about the end of the frame
         CHECK(CMFCDropDownFrame::Create(&bar, 40, 55, &bar));
         CHECK(m_pWndOriginToolbar == &bar && !GetParentMenuBar() && !GetParentPopupMenu());
         CHECK(m_wndToolBar.GetCount() == bar.GetCount());
@@ -149,16 +150,16 @@ int Popup::destroyed = 0;
 
 struct DropButton : CMFCDropDownToolbarButton {
     using CMFCDropDownToolbarButton::CMFCDropDownToolbarButton;
-    void check(DropBar& bar, Frame& frame) {
+    void check(DropBar& bar, CMFCToolBar& host, Frame& frame) {
         CHECK(m_nID == 101 && m_strName == L"Colors" && m_iSelectedImage == 0);
         CHECK(!m_uiTimer && !IsDropDown() && GetDropDownToolBar() == &bar);
         SetDefaultCommand(103);
         CHECK(m_nID == 103 && m_iSelectedImage == 2);
-        OnChangeParentWnd(&bar);
-        CHECK(!OnClick(&bar, TRUE) && m_uiTimer && !OnClickUp() && !m_uiTimer);
-        CHECK(DropDownToolbar(&bar) && IsDropDown());
-        CHECK(!DropDownToolbar(&bar) && OnClickUp() && !IsDropDown());
-        CHECK(DropDownToolbar(&bar));
+        OnChangeParentWnd(&host);
+        CHECK(!OnClick(&host, TRUE) && m_uiTimer && !OnClickUp() && !m_uiTimer);
+        CHECK(DropDownToolbar(&host) && IsDropDown());
+        CHECK(!DropDownToolbar(&host) && OnClickUp() && !IsDropDown());
+        CHECK(DropDownToolbar(&host));
         HWND child = ::GetCapture();
         CHECK(child && ::GetParent(child) == m_pPopupMenu->m_hWnd);
         auto* menu = static_cast<CMFCDropDownToolBar*>(CWnd::FromHandlePermanent(child));
@@ -183,11 +184,15 @@ void CheckDropDown(Frame& frame) {
     DropBar bar;
     bar.check(frame);
     auto* popup = new Popup;
-    popup->check(bar);
+    CMFCDropDownToolbarButton owner(L"Owner", &bar);
+    popup->check(bar, owner);
     popup->DestroyWindow();
     CHECK(Popup::destroyed == 1);
     DropButton button(L"Colors", &bar);
-    button.check(bar, frame);
+    CMFCToolBar host;
+    CHECK(host.Create(&frame, WS_CHILD | WS_VISIBLE | CBRS_TOP, 312));
+    button.check(bar, host, frame);
+    host.DestroyWindow();
     bar.DestroyWindow();
 }
 

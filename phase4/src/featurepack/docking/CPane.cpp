@@ -603,10 +603,12 @@ void CPane::ReleaseFloatingFrame() {
 
 CPane::~CPane() {
     impl__ResetState_CMFCDragFrameImpl__QEAAXXZ(&m_dragFrameImpl);
+    if (m_pParentDockBar) openmfc::detail::mfccore::RemoveBarFromSite(*this);
     ReleaseFloatingFrame();
 }
 
 void CPane::PostNcDestroy() {
+    if (m_pParentDockBar) openmfc::detail::mfccore::RemoveBarFromSite(*this);
     impl__ResetState_CMFCDragFrameImpl__QEAAXXZ(&m_dragFrameImpl);
     ReleaseFloatingFrame();
     CBasePane::PostNcDestroy();

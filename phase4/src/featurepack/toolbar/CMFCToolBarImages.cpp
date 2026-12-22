@@ -28,6 +28,7 @@ CMFCToolBarImages::~CMFCToolBarImages() {
 namespace {
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*, const wchar_t*);
 extern "C" BOOL MS_ABI impl__Load_CPngImage__QEAAHPEB_WPEAUHINSTANCE_____Z(void*, const wchar_t*, HINSTANCE);
+extern "C" int MS_ABI impl__MapBmpTo3dColors_CMFCToolBarImages__KAHAEAPEAUHBITMAP____HKK_Z(HBITMAP*, int, unsigned long, unsigned long);
 extern "C" BOOL MS_ABI impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP____H_Z(HBITMAP, int);
 
 using OwnedBitmap = std::unique_ptr<std::remove_pointer_t<HBITMAP>, decltype(&::DeleteObject)>;
@@ -365,6 +366,15 @@ BOOL CMFCToolBarImages::LoadStr(const wchar_t* name, HINSTANCE module, BOOL appe
     if (append && id && GetResourceOffset(id) >= 0) return TRUE;
 
     const auto bitmap = LoadImageResource(name, module, m_bAutoCheckPremlt, &module);
+    if (bitmap && m_bMapTo3DColors) {
+        // Old bitmaps have the gray of a button face as background.
+        BITMAP info{};
+        ::GetObjectW(bitmap.get(), sizeof(info), &info);
+        HBITMAP mapped = bitmap.get();
+        if (info.bmBitsPixel < 32)
+            impl__MapBmpTo3dColors_CMFCToolBarImages__KAHAEAPEAUHBITMAP____HKK_Z(
+                &mapped, FALSE, RGB(192, 192, 192), ::GetSysColor(COLOR_BTNFACE));
+    }
     const int first = StoreImageStrip(bitmap.get(), append);
     if (first < 0) return FALSE;
     if (!append) {
@@ -930,14 +940,16 @@ BOOL PaintLegacyImage(HDC dest, const CRect& bounds, HDC src, const CRect& sourc
             if (pixels[i]) pixels[i] = shadow;
         opacity = 255;
     } else if (disabled && !onGlass) {
+        // The lightness of the color, halfway to white.
         const auto count = static_cast<size_t>(width) * height;
         for (size_t i = 0; i < count; ++i) {
             const auto color = pixels[i];
             if (!color) continue;
-            const unsigned int gray = ((color >> 16 & 0xff) * 30 + (color >> 8 & 0xff) * 59 +
-                                      (color & 0xff) * 11) / 100;
+            const auto [low, high] = std::minmax({color >> 16 & 0xff, color >> 8 & 0xff, color & 0xff});
+            const DWORD gray = ((low + high) / 2 + 255) / 2;
             pixels[i] = 0xff000000 | gray * 0x010101;
         }
+        opacity = 255;
     }
     return PaintImage(dest, bounds, converted.get(), convertedBounds, true, CLR_INVALID, opacity);
 }

@@ -451,7 +451,8 @@ void checkGlobalData() {
         font = static_cast<HFONT>(local.fontRegular.GetSafeHandle());
         CHECK(font && font != horizontal.GetSafeHandle() && CFont::FromHandle(font) == &local.fontRegular);
     }
-    CHECK(::GetObjectType(font) == 0 && horizontal.GetSafeHandle());
+    LOGFONTW deleted;
+    CHECK(!::GetObjectW(font, sizeof(deleted), &deleted) && horizontal.GetSafeHandle());
 
     CString expected;
     HINSTANCE instance = AfxGetInstanceHandle();

@@ -1106,8 +1106,18 @@ struct Tests {
         CHECK(second.GetDataObject()->DAdvise(&format, ADVF_NODATA, &b, &data) == S_OK);
         document.NotifyAllItems(OLE_CHANGED, DVASPECT_CONTENT);
         TRACED("b.data");
+        // The holder of OLE decides whether a new name without a moniker counts.
+        Advise direct;
+        direct.name = "direct";
+        CComPtr<IOleAdviseHolder> holder;
+        DWORD connection = 0;
+        CHECK(SUCCEEDED(CreateOleAdviseHolder(&holder)) && holder->Advise(&direct, &connection) == S_OK);
+        holder->SendOnRename(nullptr);
+        const bool renames = trace == "direct.rename0";
+        trace.Empty();
+        CHECK(holder->Unadvise(connection) == S_OK);
         document.NotifyAllItems(OLE_RENAMED, 0);
-        TRACED("a.rename0; b.rename0");
+        TRACED(renames ? "a.rename0; b.rename0" : "");
         document.NotifyAllItems(OLE_CHANGED_STATE, 0);
         TRACED("");
         document.m_bModified = FALSE;

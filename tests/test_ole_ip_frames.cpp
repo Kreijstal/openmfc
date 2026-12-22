@@ -68,6 +68,12 @@ struct Popup final : CMFCPopupMenu {
     }
 };
 
+// An empty floating frame closes itself with a posted message.
+void PumpMessages() {
+    MSG message;
+    while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) ::DispatchMessageW(&message);
+}
+
 struct MiniFrame final : CPaneFrameWnd {
     int idles = 0;
     LRESULT WindowProc(UINT message, WPARAM w, LPARAM l) override {
@@ -341,6 +347,7 @@ template <class Base> struct Tests {
             CHECK(name == L"Mine" && bar->GetDlgCtrlID() == 0x7100);
             CHECK(frame.OnToolbarDelete(0, result));
             CHECK(!frame.GetUserToolBarByIndex(0));
+            PumpMessages();
         }
         bool thrown = false;
         try {
@@ -484,6 +491,7 @@ template <class Base> struct Tests {
         const LRESULT made = frame.SendMessage(AFX_WM_CREATETOOLBAR, 0, LPARAM(L"Mine"));
         CHECK(made && made == LRESULT(frame.GetUserToolBarByIndex(0)));
         if (made) CHECK(frame.SendMessage(AFX_WM_DELETETOOLBAR, 0, made) && !frame.GetUserToolBarByIndex(0));
+        PumpMessages();
         CHECK(frame.SendMessage(AFX_WM_TOOLBARMENU, 0, 0) == 1);
 
         frame.accept = 0x9100;

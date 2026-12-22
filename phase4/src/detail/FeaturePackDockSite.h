@@ -76,6 +76,17 @@ static_assert(offsetof(CAutoHideDockSite, m_nOffsetLeft) == 0x220);
 namespace openmfc::detail::mfccore {
 RECT EmptyDockSiteBounds(RECT bounds, DWORD alignment);
 void ForgetDockSite(CDockingManager* manager, CDockSite* site);
+
+// The rows of toolbars and menu bars in a dock site.
+void DockBarInSite(CDockSite& site, CPane& bar, const RECT* screen);
+bool DockBarLeftOf(CPane& bar, CPane& neighbor);
+void RemoveBarFromSite(CPane& bar);
+// Places the bars and returns the thickness of the site.
+int LayoutDockSiteRows(CDockSite& site, int available);
+// Makes a bar of the library a toolbar control of Windows.
+void UseCommonControl(CMFCToolBar& bar);
+// Lays out the frame that owns the bar, after the bar was shown or hidden.
+void RelayoutBarOwner(CBasePane& bar);
 void ConfigureAutoHideRow(void* row, int extraSpace, BOOL trailingEdge);
 void ArrangeAutoHideRow(void* row, int offset);
 }

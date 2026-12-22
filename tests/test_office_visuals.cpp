@@ -159,6 +159,8 @@ template <class Base> struct Marked : Base {
 
 struct Manager2003 : Marked<CMFCVisualManagerOffice2003> {
     using Marked::Marked;
+    // The palettes for the themes of Windows have colors of their own.
+    WinXpTheme GetStandardWindowsTheme() override { return WinXpTheme_NonStandard; }
     void Palette();
     void Sliders(Canvas& dc);
     void Bars(Canvas& dc);

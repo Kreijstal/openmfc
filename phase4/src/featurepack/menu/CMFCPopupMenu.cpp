@@ -6,6 +6,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/FeaturePackDockSite.h"
 #include "detail/CMFCPopupMenuSupport.h"
 #include "detail/CMFCCustomizeMenuButtonSupport.h"
 #include "detail/CMFCCustomizeButtonSupport.h"
@@ -1203,6 +1204,7 @@ using PopupMenuHandle = openmfc::detail::TearOffMenuHandle;
 
 class TearOffToolbar final : public CMFCToolBar {
 public:
+    TearOffToolbar() { openmfc::detail::mfccore::UseCommonControl(*this); }
     ~TearOffToolbar() override {
         destroying = true;
         if (m_hWnd) DestroyWindow();
@@ -1767,7 +1769,17 @@ void PopupMouseInput(CMFCPopupMenu* root, HWND window, UINT message, LPARAM posi
         }
         return;
     }
-    if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) root->CloseMenu(TRUE);
+    if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN) {
+        root->CloseMenu(TRUE);
+    } else if (message == WM_MOUSEMOVE && ::IsWindow(rootState.parentWindow)) {
+        // The menu has the mouse capture. The bar opens the menu of another button below the mouse.
+        auto* bar = static_cast<CWnd*>(CWnd::FromHandlePermanent(rootState.parentWindow));
+        RECT client{};
+        POINT point = screen;
+        if (bar && bar->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) && !bar->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar)) &&
+            ::ScreenToClient(bar->m_hWnd, &point) && ::GetClientRect(bar->m_hWnd, &client) && ::PtInRect(&client, point))
+            ::SendMessageW(bar->m_hWnd, WM_MOUSEMOVE, 0, MAKELPARAM(point.x, point.y));
+    }
 }
 
 enum class PopupAnimation : UINT { None, Unfold, Slide, Fade, System = 999 };
@@ -2094,6 +2106,7 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         }
         break;
     case WM_CAPTURECHANGED:
+        if (reinterpret_cast<HWND>(lp) == window) break;
         if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
             g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(lp) == state.scrollBar) break;
@@ -2101,6 +2114,8 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         popup->CloseMenu();
         return 0;
     case WM_KILLFOCUS:
+        // Windows also reports a change of the focus from the popup to itself.
+        if (reinterpret_cast<HWND>(wp) == window) break;
         if (g_pActivePopupMenu && g_pActivePopupMenu != popup &&
             g_popupMenuStates.at(g_pActivePopupMenu).preserveActive) break;
         if (state.scrollBar && reinterpret_cast<HWND>(wp) == state.scrollBar) break;

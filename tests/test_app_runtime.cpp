@@ -246,6 +246,13 @@ void checkPaths() {
     CHECK(!AfxComparePath(L"first", L"second"));
 }
 
+// Windows shows file names with or without the extension.
+CString Title(const wchar_t* path) {
+    wchar_t title[MAX_PATH]{};
+    ::GetFileTitleW(path, title, MAX_PATH);
+    return title;
+}
+
 void checkRecentFiles(TestApp& app) {
     CRecentFileList files(8, L"Entries", L"Item%d", 4, 20);
     CHECK(files.GetSize() == 4 && files.m_nStart == 8 && files[0].IsEmpty());
@@ -253,12 +260,12 @@ void checkRecentFiles(TestApp& app) {
     files[1] = L"C:\\work\\A&B.txt";
     files[2] = L"C:\\work\\z.txt";
     CString name;
-    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"C:\\work\\...\\note.txt");
-    CHECK(files.GetDisplayName(name, 0, L"C:\\WORK\\parent\\doc\\", 19, TRUE) && name == L"note.txt");
+    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"C:\\work\\...\\" + Title(L"note.txt"));
+    CHECK(files.GetDisplayName(name, 0, L"C:\\WORK\\parent\\doc\\", 19, TRUE) && name == Title(L"note.txt"));
     files.m_nMaxDisplayLength = 6;
     CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, FALSE) && name.IsEmpty());
-    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"note.txt");
-    CHECK(!files.GetDisplayName(name, 3, L"", 0, TRUE) && name == L"note.txt");
+    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == Title(L"note.txt"));
+    CHECK(!files.GetDisplayName(name, 3, L"", 0, TRUE) && name == Title(L"note.txt"));
     files.m_nMaxDisplayLength = -1;
 
     CMenu menu;
@@ -273,9 +280,9 @@ void checkRecentFiles(TestApp& app) {
     files.UpdateMenu(&ui);
     CHECK(files.m_strOriginal == L"Recent" && ui.m_nIndex == 3 && ui.m_nIndexMax == 5 && ui.m_bEnableChanged);
     CHECK(menu.GetMenuItemID(4) == 2 && menu.GetMenuItemID(2) == ID_FILE_MRU_FILE2);
-    CHECK(menu.GetMenuString(1, name, MF_BYPOSITION) && name == L"&9 C:\\work\\parent\\doc\\note.txt");
-    CHECK(menu.GetMenuString(2, name, MF_BYPOSITION) && name == L"1&0 C:\\work\\A&&B.txt");
-    CHECK(menu.GetMenuString(3, name, MF_BYPOSITION) && name == L"11 C:\\work\\z.txt");
+    CHECK(menu.GetMenuString(1, name, MF_BYPOSITION) && name == L"&9 C:\\work\\parent\\doc\\" + Title(L"note.txt"));
+    CHECK(menu.GetMenuString(2, name, MF_BYPOSITION) && name == L"1&0 C:\\work\\A&&" + Title(L"B.txt"));
+    CHECK(menu.GetMenuString(3, name, MF_BYPOSITION) && name == L"11 C:\\work\\" + Title(L"z.txt"));
     files.WriteList();
     CRecentFileList copy(0, L"Entries", L"Item%d", 4);
     copy.ReadList();

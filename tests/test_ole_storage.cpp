@@ -4,6 +4,29 @@
 
 namespace {
 
+// Two classes without a server. The default handler of OLE works for them.
+const CLSID kObjectClass = {0x5b0a6c31, 0x7d42, 0x4e0c, {0x91, 0x5e, 0x2f, 0x60, 0x1b, 0x9d, 0x3a, 0x01}};
+const CLSID kOtherClass = {0x5b0a6c31, 0x7d42, 0x4e0c, {0x91, 0x5e, 0x2f, 0x60, 0x1b, 0x9d, 0x3a, 0x02}};
+
+struct RegisteredClass {
+    HKEY root = HKEY_CURRENT_USER;
+    wchar_t key[80] = L"Software\\Classes\\CLSID\\";
+    RegisteredClass(const CLSID& id, const wchar_t* name) {
+        ::StringFromGUID2(id, key + wcslen(key), 40);
+        CHECK(::RegSetValueW(root, key, REG_SZ, name, 0) == ERROR_SUCCESS);
+        LPOLESTR type = nullptr;
+        if (SUCCEEDED(::OleRegGetUserType(id, USERCLASSTYPE_FULL, &type))) {
+            ::CoTaskMemFree(type);
+            return;
+        }
+        // Not every system merges the classes of the user with the common ones.
+        ::RegDeleteTreeW(root, key);
+        root = HKEY_LOCAL_MACHINE;
+        CHECK(::RegSetValueW(root, key, REG_SZ, name, 0) == ERROR_SUCCESS);
+    }
+    ~RegisteredClass() { ::RegDeleteTreeW(root, key); }
+};
+
 struct Document : COleDocument {
     explicit Document(bool compound) {
         m_bAutoDelete = FALSE;
@@ -90,7 +113,7 @@ struct Item : COleClientItem {
             CHECK(stat.pwcsName && !wcscmp(stat.pwcsName, L"Embedding 42"));
             CoTaskMemFree(stat.pwcsName);
         }
-        CHECK(SUCCEEDED(OleCreateDefaultHandler(CLSID_StaticDib, nullptr, IID_PPV_ARGS(&m_lpObject))));
+        CHECK(SUCCEEDED(OleCreateDefaultHandler(kObjectClass, nullptr, IID_PPV_ARGS(&m_lpObject))));
         IPersistStorage* persist = nullptr;
         CHECK(m_lpObject && SUCCEEDED(m_lpObject->QueryInterface(IID_PPV_ARGS(&persist))));
         if (!persist) return;
@@ -99,7 +122,7 @@ struct Item : COleClientItem {
         CHECK(SUCCEEDED(persist->SaveCompleted(nullptr)));
         persist->Release();
         CHECK(FinishCreate(S_OK));
-        CHECK(m_lpViewObject && m_nItemState == 1 && m_nItemType == 2);
+        CHECK(m_lpViewObject && m_nItemState == 1 && m_nItemType == OT_EMBEDDED);
     }
 
     void descriptor() {
@@ -112,7 +135,7 @@ struct Item : COleClientItem {
         auto* data = static_cast<OBJECTDESCRIPTOR*>(GlobalLock(medium.hGlobal));
         CHECK(data && data->cbSize <= GlobalSize(medium.hGlobal));
         if (data) {
-            CHECK(data->clsid == CLSID_StaticDib && data->dwDrawAspect == DVASPECT_CONTENT);
+            CHECK(data->clsid == kObjectClass && data->dwDrawAspect == DVASPECT_CONTENT);
             HDC dc = GetDC(nullptr);
             CHECK(data->pointl.x == MulDiv(offset.x, 2540, GetDeviceCaps(dc, LOGPIXELSX)));
             CHECK(data->pointl.y == MulDiv(offset.y, 2540, GetDeviceCaps(dc, LOGPIXELSY)));
@@ -145,7 +168,7 @@ struct Item : COleClientItem {
         CHECK(data->GetData(&format, &medium) == S_OK && medium.tymed == TYMED_HGLOBAL);
         if (medium.tymed == TYMED_HGLOBAL) {
             auto* descriptor = static_cast<OBJECTDESCRIPTOR*>(GlobalLock(medium.hGlobal));
-            CHECK(descriptor && descriptor->clsid == CLSID_StaticDib);
+            CHECK(descriptor && descriptor->clsid == kObjectClass);
             CHECK(descriptor && descriptor->pointl.x > descriptor->pointl.y);
             CHECK(descriptor && descriptor->sizel.cy > descriptor->sizel.cx);
             GlobalUnlock(medium.hGlobal);
@@ -206,10 +229,10 @@ struct Item : COleClientItem {
             ReleaseStgMedium(&medium);
         }
         SetDrawAspect(DVASPECT_CONTENT);
-        CHECK(ConvertTo(CLSID_StaticDib));
+        CHECK(ConvertTo(kOtherClass));
         CLSID converted{};
         CHECK(m_lpStorage == storage && SUCCEEDED(ReadClassStg(storage, &converted)));
-        CHECK(converted == CLSID_StaticDib && GetItemState() == loadedState);
+        CHECK(converted == kOtherClass && GetItemState() == loadedState);
     }
 
     void freezeBitmap() {
@@ -437,6 +460,8 @@ int main() {
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || FAILED(OleInitialize(nullptr)))
         return 2;
     registryIcon();
+    const RegisteredClass object(kObjectClass, L"OpenMFC test object");
+    const RegisteredClass other(kOtherClass, L"OpenMFC other test object");
     {
         Document doc(false);
         Item image(&doc);

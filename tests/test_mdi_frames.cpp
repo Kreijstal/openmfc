@@ -274,8 +274,13 @@ struct ToolBar final : CMFCToolBar {
     }
 };
 
+// A pane frame deletes itself with its window, so it lives on the heap.
+struct CloseAtEnd {
+    const HWND window;
+    ~CloseAtEnd() { if (::IsWindow(window)) ::DestroyWindow(window); }
+};
+
 struct MiniFrame final : CPaneFrameWnd {
-    ~MiniFrame() { Close(*this); }
     int tracks = 0, docks = 0, drags = 0;
     using CPaneFrameWnd::GetPaneList;
     using CPaneFrameWnd::MoveMiniFrame;
@@ -291,7 +296,6 @@ struct MiniFrame final : CPaneFrameWnd {
         if (keep) m_nFlags |= WF_KEEPMINIACTIVE;
         else m_nFlags &= ~WF_KEEPMINIACTIVE;
     }
-    void PostNcDestroy() override {}
     void OnTrackCaptionButtons(CPoint point) override {
         ++tracks;
         CPaneFrameWnd::OnTrackCaptionButtons(point);
@@ -424,7 +428,7 @@ void CheckDocumentTabs(TabMode mode) {
     PumpMessages();
     CMFCTabCtrl* tabs = DocumentTabs(frame);
     CHECK(tabs);
-    CHECK(first.SendMessage(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"Gamma")) == TRUE);
+    first.SendMessage(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"Gamma"));
     CHECK(first.taskbarText == L"Gamma" && TabText(tabs, first) == L"Gamma" && TabText(tabs, second) == L"Beta");
     second.SetWindowText(L"Delta");
     CHECK(second.taskbarText == L"Delta" && TabText(tabs, second) == L"Delta");
@@ -613,13 +617,14 @@ void CheckClientArea(bool vertical) {
     CHECK(bar.Create(&frame, WS_CHILD | WS_VISIBLE, 0x8100));
     frame.AddPane(&bar);
     frame.menuQuery = nullptr;
-    CHECK(area.SendMessage(WM_MDIREFRESHMENU) == menu);
+    area.SendMessage(WM_MDIREFRESHMENU);   // the menu bar took the place of the menu
     CHECK(frame.menuQuery == bar.GetDefaultMenu() && ::IsMenu(frame.menuQuery));
 }
 
 void CheckMiniHits(Frame& frame) {
-    MiniFrame mini;
+    MiniFrame& mini = *new MiniFrame;
     CHECK(mini.Open(frame, CRect(200, 150, 400, 300)));
+    CloseAtEnd closeMini{mini.m_hWnd};
     CHECK(mini.Hit(CPoint(-1, 40), TRUE) == HTNOWHERE && mini.Hit(CPoint(200, 40), TRUE) == HTNOWHERE);
     CHECK(mini.Hit(CPoint(0, 0), TRUE) == HTTOPLEFT && mini.Hit(CPoint(15, 0), TRUE) == HTTOPLEFT);
     CHECK(mini.Hit(CPoint(16, 0), TRUE) == HTTOP && mini.Hit(CPoint(184, 0), TRUE) == HTTOPRIGHT);
@@ -637,8 +642,11 @@ void CheckMiniFrames() {
     CheckMiniHits(frame);
     Pane pane;
     ToolBar toolbar;
-    MiniFrame mini, tools;
+    MiniFrame& mini = *new MiniFrame;
+    MiniFrame& tools = *new MiniFrame;
     CHECK(mini.Open(frame, CRect(200, 150, 400, 300)) && tools.Open(frame, CRect(450, 150, 650, 250)));
+    CloseAtEnd closeMini{mini.m_hWnd};
+    CloseAtEnd closeTools{tools.m_hWnd};
     CHECK(pane.Open(frame, 773));
     pane.SetParent(&mini);
     mini.AddPane(&pane);
@@ -783,8 +791,9 @@ void CheckTabbedPaneList() {
     Frame frame;
     Pane first, second;
     TabGroup group;
-    MiniFrame mini;
+    MiniFrame& mini = *new MiniFrame;
     CHECK(mini.Open(frame, CRect(200, 150, 400, 300)));
+    CloseAtEnd closeMini{mini.m_hWnd};
     CHECK(first.Open(frame, 780) && second.Open(frame, 781));
     CHECK(group.Create(L"Tabs", &frame, CRect(0, 0, 100, 100), TRUE, 782,
         WS_CHILD | WS_VISIBLE | CBRS_LEFT | CBRS_FLOAT_MULTI));

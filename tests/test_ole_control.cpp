@@ -102,6 +102,7 @@ int main() {
                                           rect, &host, 313));
             CHECK(!host.GetControlContainer()->FindItem(313));
             CHECK(!rejected.GetControlUnknown());
+            factory.object.client.Detach();   // its site is gone
             CHECK(factory.object.refs == 1);
         }
         CHECK(AfxUnregisterSiteFactory(&factory));

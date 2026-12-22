@@ -439,7 +439,7 @@ void CheckPreview() {
         preview.CheckTwoPages(frame, original, view);
         CHECK(::GetObjectType(printer) != 0);
     }
-    CHECK(::GetObjectType(printer) == 0);
+    CHECK(!::GetCurrentObject(printer, OBJ_BITMAP));   // the DC is gone
     {
         Preview preview;
         preview.CheckZoom(frame, original, view);

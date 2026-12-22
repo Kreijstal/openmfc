@@ -420,8 +420,7 @@ extern "C" void MS_ABI impl__FillInterior_CMFCToolBarButton__IEAAXPEAVCDC__AEBVC
         !impl__m_bAltCustomizeMode_CMFCToolBar__1HA && !button->m_bLocked;
     const auto state = ToolbarPaintState(*button, hot, customize);
     if (auto* visual = ToolbarPaintManager()) {
-        impl__OnFillButtonInterior_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
-            visual, dc, button, *bounds, state);
+        visual->OnFillButtonInterior(dc, button, *bounds, static_cast<CMFCVisualManager::AFX_BUTTON_STATE>(state));
     } else if (!customize && (button->m_nStyle & (kPaintChecked | kPaintIndeterminate))) {
         ::FillRect(dc->GetSafeHdc(), *bounds, ::GetSysColorBrush(COLOR_BTNFACE));
     }
@@ -576,7 +575,10 @@ SIZE CMFCToolBarButton::OnCalculateSize(CDC* dc, const CSize& defaultSize, BOOL 
         size.cy += m_sizeText.cy + 1;
     } else if (m_bText) {
         const SIZE extent = ToolbarTextExtent(hdc, ParseToolbarLabel(*this).text);
-        const LONG span = extent.cx + (hasImage ? 6 : 9);
+        LONG span = extent.cx + (hasImage ? 6 : 9);
+        // The size of an image already has the border of the visual manager.
+        if (!hasImage && horizontal && m_bExtraSize)
+            span += CMFCVisualManager::GetInstance()->GetButtonExtraBorder().cx;
         if (horizontal) size.cx += span;
         else size.cy += span;
     }
@@ -689,7 +691,7 @@ void CMFCToolBarButton::OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* 
     }
     if (drawBorder && !disabled && state != CMFCVisualManager::ButtonsIsRegular) {
         if (auto* visual = ToolbarPaintManager()) {
-            visual->CMFCVisualManager::OnDrawButtonBorder(dc, this, bounds, state);
+            visual->OnDrawButtonBorder(dc, this, bounds, state);
         } else {
             RECT border{bounds.left, bounds.top, bounds.right, bounds.bottom};
             ::DrawEdge(hdc, &border, pressed ? BDR_SUNKENOUTER : BDR_RAISEDINNER, BF_RECT);

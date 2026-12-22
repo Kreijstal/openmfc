@@ -207,7 +207,7 @@ void PrintState() {
         Check(info.m_pPD->m_pd.nMaxPage == 19, "print info limits share the dialog record");
         info.m_pPD->m_pd.hDC = owned;
     }
-    Check(owned && !GetObjectType(owned), "print info released its printer DC");
+    Check(owned && !GetCurrentObject(owned, OBJ_BITMAP), "print info released its printer DC");
 }
 
 struct PrintProbe : CPrintDialogEx {

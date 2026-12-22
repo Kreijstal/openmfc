@@ -578,7 +578,10 @@ CDockingManager* openmfc::detail::mfccore::DockingManagerForMdiFrame(CMDIFrameWn
 
 // Symbol: ?CreateObject@CMDIFrameWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMDIFrameWndEx__SAPEAVCObject__XZ() {
-    return new CMDIFrameWndEx();
+    // Programs use the members of the declared class, which is larger.
+    void* storage = ::operator new(18192);
+    std::memset(storage, 0, 18192);
+    return new (storage) CMDIFrameWndEx();
 }
 // Symbol: ?GetThisClass@CMDIFrameWndEx@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ() {

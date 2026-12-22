@@ -136,6 +136,19 @@ void CheckList() {
     CHECK(frame.DestroyWindow());
 }
 
+// The names of the modifier keys belong to the keyboard layout. The tests write
+// them in capitals.
+CString KeyText(CString text) {
+    const struct { const wchar_t* word; UINT key; } names[] = {
+        {L"CONTROL", VK_CONTROL}, {L"SHIFT", VK_SHIFT}, {L"ALT", VK_MENU}, {L"TAB", VK_TAB}};
+    for (const auto& name : names) {
+        wchar_t local[64]{};
+        ::GetKeyNameTextW(::MapVirtualKeyW(name.key, MAPVK_VK_TO_VSC) << 16, local, 64);
+        text.Replace(name.word, local);
+    }
+    return text;
+}
+
 struct KeyControl : CMFCAcceleratorKeyAssignCtrl {
     BOOL Send(UINT message, WPARAM key, LPARAM flags = 0) {
         MSG msg{m_hWnd, message, key, flags};
@@ -144,7 +157,7 @@ struct KeyControl : CMFCAcceleratorKeyAssignCtrl {
     bool Shows(const wchar_t* text, bool defined, BYTE flags, WORD key) const {
         CString current;
         GetWindowText(current);
-        return current == text && !IsKeyDefined() == !defined && m_Accel.fVirt == flags && m_Accel.key == key;
+        return current == KeyText(text) && !IsKeyDefined() == !defined && m_Accel.fVirt == flags && m_Accel.key == key;
     }
 };
 
@@ -159,18 +172,18 @@ void CheckKeyControl() {
     CHECK(control.Send(WM_KEYDOWN, 'B') && control.Shows(L"B", true, FVIRTKEY, 'B'));
     CHECK(!control.Send(WM_CHAR, 'B'));
 
-    CHECK(control.Send(WM_KEYDOWN, VK_CONTROL) && control.Shows(L"Control+", false, FCONTROL, 0));
-    CHECK(control.Send(WM_KEYDOWN, VK_SHIFT) && control.Shows(L"Control+Shift+", false, FCONTROL | FSHIFT, 0));
-    CHECK(control.Send(WM_KEYUP, VK_SHIFT) && control.Shows(L"Control+", false, FCONTROL, 0));
-    CHECK(control.Send(WM_KEYDOWN, 'X') && control.Shows(L"Control+X", true, FVIRTKEY | FCONTROL, 'X'));
-    CHECK(control.Send(WM_KEYDOWN, 'X', 1 << 30) && control.Shows(L"Control+X", true, FVIRTKEY | FCONTROL, 'X'));
+    CHECK(control.Send(WM_KEYDOWN, VK_CONTROL) && control.Shows(L"CONTROL+", false, FCONTROL, 0));
+    CHECK(control.Send(WM_KEYDOWN, VK_SHIFT) && control.Shows(L"CONTROL+SHIFT+", false, FCONTROL | FSHIFT, 0));
+    CHECK(control.Send(WM_KEYUP, VK_SHIFT) && control.Shows(L"CONTROL+", false, FCONTROL, 0));
+    CHECK(control.Send(WM_KEYDOWN, 'X') && control.Shows(L"CONTROL+X", true, FVIRTKEY | FCONTROL, 'X'));
+    CHECK(control.Send(WM_KEYDOWN, 'X', 1 << 30) && control.Shows(L"CONTROL+X", true, FVIRTKEY | FCONTROL, 'X'));
     CHECK(control.Send(WM_KEYUP, 'X') && control.Send(WM_KEYUP, VK_CONTROL) &&
-        control.Shows(L"Control+X", true, FVIRTKEY | FCONTROL, 'X'));
+        control.Shows(L"CONTROL+X", true, FVIRTKEY | FCONTROL, 'X'));
 
     CHECK(control.Send(WM_KEYDOWN, VK_ESCAPE) && control.Shows(L"", false, 0, 0));
     CHECK(!control.Send(WM_KEYDOWN, VK_TAB) && control.Shows(L"", false, 0, 0));
     CHECK(control.Send(WM_SYSKEYDOWN, VK_MENU) && control.Send(WM_SYSKEYDOWN, VK_TAB) &&
-        control.Shows(L"Alt+Tab", true, FVIRTKEY | FALT, VK_TAB));
+        control.Shows(L"ALT+TAB", true, FVIRTKEY | FALT, VK_TAB));
 
     parent.SetFocus();
     CHECK(!control.IsFocused());
@@ -179,7 +192,7 @@ void CheckKeyControl() {
     ACCEL accelerator{FVIRTKEY | FCONTROL | FSHIFT | FALT, 'K', 1};
     CString text;
     CMFCAcceleratorKey(&accelerator).Format(text);
-    CHECK(text == L"Control+Shift+Alt+K");
+    CHECK(text == KeyText(L"CONTROL+SHIFT+ALT+K"));
     parent.DestroyWindow();
 }
 

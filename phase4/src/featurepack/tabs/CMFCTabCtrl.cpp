@@ -911,7 +911,7 @@ void UpdateLabelTooltips(CMFCTabCtrl& tabs, TabCtrlState& state, const std::vect
             if (::SendMessageW(state.labelTooltips, TTM_GETMAXTIPWIDTH, 0, 0) < 0)
                 labelTooltip->SetMaxTipWidth(600);
         }
-        TOOLINFOW tool{sizeof(TOOLINFOW)};
+        TOOLINFOW tool{UINT(TTTOOLINFOW_V2_SIZE)};
         tool.hwnd = owner;
         tool.uId = TabTooltipId(tab);
         tool.uFlags = TTF_SUBCLASS;
@@ -926,7 +926,7 @@ void UpdateLabelTooltips(CMFCTabCtrl& tabs, TabCtrlState& state, const std::vect
 
     for (UINT_PTR id : state.labelTooltipIds) {
         if (std::find(updated.begin(), updated.end(), id) != updated.end()) continue;
-        TOOLINFOW tool{sizeof(TOOLINFOW)};
+        TOOLINFOW tool{UINT(TTTOOLINFOW_V2_SIZE)};
         tool.hwnd = owner;
         tool.uId = id;
         ::SendMessageW(state.labelTooltips, TTM_DELTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
@@ -937,7 +937,7 @@ void UpdateLabelTooltips(CMFCTabCtrl& tabs, TabCtrlState& state, const std::vect
 void UpdateCloseTooltip(CMFCTabCtrl& tabs, CToolTipCtrl*& closeTooltip) {
     const CRect bounds = tabs.GetTabCloseButton();
     if (!closeTooltip && (bounds.IsRectEmpty() || !CreateTabTooltip(tabs, closeTooltip))) return;
-    TOOLINFOW tool{sizeof(TOOLINFOW)};
+    TOOLINFOW tool{UINT(TTTOOLINFOW_V2_SIZE)};
     tool.hwnd = tabs.m_hWnd;
     tool.uId = 1;
     tool.rect = *static_cast<const RECT*>(bounds);

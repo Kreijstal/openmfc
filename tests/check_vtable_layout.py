@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
 KNOWN_GAPS = set('''
-CDHtmlDialog CDHtmlEventSink CMFCHeaderCtrl CMFCStatusBar CMFCToolBarImages CMultiPageDHtmlDialog
+CDHtmlDialog CDHtmlEventSink CMFCHeaderCtrl CMFCToolBarImages CMultiPageDHtmlDialog
 CVSListBoxEditCtrl
 '''.split())
 
