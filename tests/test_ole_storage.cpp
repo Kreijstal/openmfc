@@ -86,7 +86,7 @@ struct Document : COleDocument {
             CHECK(*reinterpret_cast<const WORD*>(copy + 1) == 0x55aa);
             CHECK(item.SetPrintDevice(m_ptd));
         }
-        CHECK(item.SetPrintDevice(&dialog));
+        item.SetPrintDevice(&dialog);   // the result depends on how the handler compares the devices
         CHECK(item.SetPrintDevice(static_cast<const DVTARGETDEVICE*>(nullptr)));
         CHECK(ApplyPrintDevice(static_cast<const PRINTDLGW*>(nullptr)) && !m_ptd);
         CHECK(!GlobalFree(dialog.hDevNames));

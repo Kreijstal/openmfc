@@ -161,6 +161,7 @@ int main() {
     printf("@142 ");
     CHECK(add(grid, count, TRUE, TRUE) == 0);
     HWND tooltip = nullptr;
+    printf("@144 ");
     ::EnumThreadWindows(::GetCurrentThreadId(), findGridTooltip, reinterpret_cast<LPARAM>(&tooltip));
     printf("@145 ");
     CHECK(tooltip && ::SendMessageW(tooltip, TTM_GETTOOLCOUNT, 0, 0) == 3);
@@ -193,22 +194,29 @@ int main() {
     CHECK(::GetObjectW(brush, sizeof(infoBrush), &infoBrush) && infoBrush.lbColor == background);
     printf("@167 ");
     CHECK(::GetTextColor(dc) == foreground && ::GetBkColor(dc) == background);
+    printf("@168 ");
     ::ReleaseDC(editor, dc);
     colors(grid, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE, CLR_NONE);
+    printf("@170 ");
     ::SetWindowTextW(editor, L"34");
+    printf("@171 ");
     ::SendMessageW(hwnd, WM_USER + 101, 0, 0);
     printf("@172 ");
     CHECK(valueOf(grid, 1) == L"34" && changes == 1 && lastChange == count);
+    printf("@173 ");
     ::SetWindowTextW(editor, L"52");
     printf("@174 ");
     CHECK(end(grid, FALSE));
     printf("@175 ");
     CHECK(!::IsWindow(editor) && !::IsWindow(upDown) && valueOf(grid, 1) == L"34");
+    printf("@176 ");
     ::SendMessageW(hwnd, WM_LBUTTONDOWN, 0, MAKELPARAM(210, 8));
     editor = ::FindWindowExW(hwnd, nullptr, L"Edit", nullptr);
     printf("@178 ");
     CHECK(editor);
+    printf("@179 ");
     ::SetWindowTextW(editor, L"41");
+    printf("@180 ");
     ::SendMessageW(editor, WM_KEYDOWN, VK_RETURN, 0);
     printf("@181 ");
     CHECK(!::IsWindow(editor) && valueOf(grid, 1) == L"41" && changes == 2);
@@ -230,7 +238,9 @@ int main() {
     HWND combo = ::FindWindowExW(hwnd, nullptr, L"ComboBox", nullptr);
     printf("@195 ");
     CHECK(combo && ::SendMessageW(combo, CB_GETCOUNT, 0, 0) == 2);
+    printf("@196 ");
     ::SendMessageW(combo, CB_SETCURSEL, 0, 0);
+    printf("@197 ");
     ::SendMessageW(hwnd, WM_COMMAND, MAKEWPARAM(3, CBN_SELENDOK), reinterpret_cast<LPARAM>(combo));
     printf("@198 ");
     CHECK(valueOf(grid, 2) == L"Yes" && lastChange == boolean);
@@ -241,9 +251,11 @@ int main() {
     printf("@201 ");
     CHECK(edit(grid, boolean, nullptr));
     combo = ::FindWindowExW(hwnd, nullptr, L"ComboBox", nullptr);
+    printf("@203 ");
     ::SetFocus(combo);
     printf("@204 ");
     CHECK(combo && ::GetFocus() == combo);
+    printf("@205 ");
     ::SetFocus(host);
     printf("@206 ");
     CHECK(!::IsWindow(combo) && options(boolean) == 0);
@@ -252,6 +264,7 @@ int main() {
     string.vt = VT_BSTR;
     string.bstrVal = ::SysAllocString(L"before");
     void* path = property(string, L"Path");
+    printf("@212 ");
     ::VariantClear(&string);
     printf("@213 ");
     CHECK(add(grid, path, TRUE, TRUE) == 2 && valueOf(grid, 3) == L"before");
@@ -260,7 +273,9 @@ int main() {
     editor = ::FindWindowExW(hwnd, nullptr, L"Edit", nullptr);
     printf("@216 ");
     CHECK(editor);
+    printf("@217 ");
     ::SetWindowTextW(editor, L"changed");
+    printf("@218 ");
     ::SetFocus(host);
     printf("@219 ");
     CHECK(!::IsWindow(editor) && valueOf(grid, 3) == L"changed");
@@ -278,9 +293,10 @@ int main() {
     printf("@229 ");
     CHECK(editor && ::GetWindowTextW(editor, text, 64) == 6 && !std::wcscmp(text, L"123456"));
     printf("@230 ");
-    CHECK(!::SetWindowTextW(editor, L"nothex"));
+    CHECK(!::SendMessageW(editor, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"nothex")));
     printf("@231 ");
     CHECK(::GetWindowTextW(editor, text, 64) == 6 && !std::wcscmp(text, L"123456"));
+    printf("@232 ");
     ::SetWindowTextW(editor, L"ffa022");
     printf("@233 ");
     CHECK(end(grid, TRUE) && valueOf(grid, 4) == L"ffa022" && lastChange == color);
@@ -291,6 +307,7 @@ int main() {
     HWND palette = ::GetFocus();
     printf("@238 ");
     CHECK(palette && palette != host && (::GetWindowLongPtrW(palette, GWL_STYLE) & WS_POPUP));
+    printf("@239 ");
     ::SendMessageW(palette, WM_KEYDOWN, VK_ESCAPE, 0);
     printf("@240 ");
     CHECK(!::IsWindow(palette) && end(grid, FALSE));
@@ -302,7 +319,9 @@ int main() {
     palette = ::GetFocus();
     printf("@246 ");
     CHECK(palette && palette != host && (::GetWindowLongPtrW(palette, GWL_STYLE) & WS_POPUP));
+    printf("@247 ");
     ::SendMessageW(palette, WM_KEYDOWN, VK_HOME, 0);
+    printf("@248 ");
     ::SendMessageW(palette, WM_KEYDOWN, VK_RETURN, 0);
     printf("@249 ");
     CHECK(!::IsWindow(palette) && valueOf(grid, 4) == L"Automatic" && end(grid, TRUE));
@@ -314,14 +333,15 @@ int main() {
     void* last = nullptr;
     for (int i = 0; i < 12; ++i) {
         last = property(number, L"Extra");
-        printf("@256 ");
         CHECK(add(grid, last, TRUE, TRUE) == i + 4);
     }
+    printf("@258 ");
     ::SendMessageW(hwnd, WM_VSCROLL, SB_LINEDOWN, reinterpret_cast<LPARAM>(scroll));
     printf("@259 ");
     CHECK(::GetScrollPos(scroll, SB_CTL) == 1);
     printf("@260 ");
     CHECK(hit(grid, {20, 6}, &area, FALSE) == boolean);
+    printf("@261 ");
     ::SendMessageW(hwnd, WM_VSCROLL, SB_BOTTOM, reinterpret_cast<LPARAM>(scroll));
     SCROLLINFO info{sizeof(info), SIF_ALL};
     printf("@263 ");
@@ -371,6 +391,7 @@ int main() {
     load<void(*)(void*)>("??1CMFCPropertyGridCtrl@@UEAA@XZ")(grid);
     printf("@294 ");
     CHECK(!::IsWindow(hwnd) && !::IsWindow(hdr) && !::IsWindow(scroll) && !::IsWindow(tooltip));
+    printf("@295 ");
     ::DestroyWindow(host);
     std::puts("Property grid editing, colors, header and scrolling passed");
     return 0;

@@ -31,9 +31,18 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Microsoft
+      - name: Get the library of the last build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51163731574 -n openmfc-dll -D ours -R Kreijstal/openmfc
+      - name: Ours
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference --client context_menus
+        run: python tests/build_ui_clients.py --build ours --client propertygrid_stubs --client ole_storage
+      - name: Microsoft
+        if: always()
+        shell: cmd
+        run: python tests/build_ui_clients.py --build clients --reference --client context_menus --client ole_storage
       - name: Repeat
         if: always()
         shell: bash
