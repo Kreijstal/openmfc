@@ -1,3 +1,4 @@
+#include <initializer_list>
 // Verify application startup and recent-file behavior through SDK declarations.
 #define _AFX_NOFORCE_LIBS
 #define _ATL_NO_DEFAULT_LIBS
