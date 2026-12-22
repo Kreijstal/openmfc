@@ -23,6 +23,51 @@ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', '
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
 
+def open_windows(process_id):
+    """The texts of the visible windows of a program, to tell what it waits for."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.WinDLL('user32')
+    visit = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    lines = []
+
+    def describe(window, indent):
+        name, text = ctypes.create_unicode_buffer(128), ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(window, name, 128)
+        # Unlike WM_GETTEXT, this does not wait for the program.
+        user32.InternalGetWindowText(window, text, 256)
+        lines.append(f'{indent}{name.value} "{text.value}"')
+
+    def child(window, _):
+        describe(window, '    ')
+        return True
+
+    def top(window, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
+        if owner.value == process_id and user32.IsWindowVisible(window):
+            describe(window, '  ')
+            user32.EnumChildWindows(window, visit(child), 0)
+        return True
+
+    user32.EnumWindows(visit(top), 0)
+    return lines
+
+
+def run_client(command, out, env):
+    """None, or the reason why the program failed."""
+    process = subprocess.Popen(command, cwd=out, env=env)
+    try:
+        code = process.wait(timeout=90)
+    except subprocess.TimeoutExpired:
+        if os.name == 'nt':
+            print('Windows of the program:', *open_windows(process.pid), sep='\n', flush=True)
+        process.kill()
+        process.wait()
+        return 'did not end within 90 seconds'
+    return f'exit code {code:#x}' if code else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', type=Path, required=True, help='directory containing openmfc.dll and openmfc.lib')
@@ -65,6 +110,11 @@ def main():
         env.setdefault('WINEDEBUG', '-all')
         runner = (['xvfb-run', '-a'] if not env.get('DISPLAY') else []) + ['wine']
 
+    if os.name == 'nt' and args.reference:
+        for library in Path(os.environ['VCToolsRedistDir']).glob('x64/Microsoft.VC*.MFC/mfc140u.dll'):
+            shutil.copy2(library, out / library.name)
+
+    failures = []
     for client in clients:
         source = ROOT / 'tests' / f'test_{client}.cpp'
         name = source.stem + ('_reference' if args.reference else '')
@@ -89,13 +139,22 @@ def main():
             options.append('/D_AFXDLL')
             libs.extend(['mfc140u.lib' if args.reference else 'openmfc.lib', 'atls.lib'])
         print(f'Building and running {name}', flush=True)
-        subprocess.run(build_msvc.compile_command(source, obj, args.compiler, options),
-                       cwd=out, env=env, check=True)
-        subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console',
-                        '/opt:ref', '/out:' + str(exe), *['/libpath:' + str(p) for p in libraries],
-                        str(obj), *libs], cwd=out, env=env, check=True)
-        subprocess.run([*runner, str(exe)], cwd=out, env=env, check=True, timeout=90)
+        try:
+            subprocess.run(build_msvc.compile_command(source, obj, args.compiler, options),
+                           cwd=out, env=env, check=True)
+            subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console',
+                            '/opt:ref', '/out:' + str(exe), *['/libpath:' + str(p) for p in libraries],
+                            str(obj), *libs], cwd=out, env=env, check=True)
+        except subprocess.CalledProcessError:
+            reason = 'does not build'
+        else:
+            reason = run_client([*runner, str(exe)], out, env)
+        if reason:
+            failures.append(f'FAILED {name}: {reason}')
+            print(failures[-1], flush=True)
+    print(f'{len(clients) - len(failures)} of {len(clients)} clients passed', *failures, sep='\n', flush=True)
+    return 1 if failures else 0
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
