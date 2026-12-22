@@ -1184,7 +1184,10 @@ extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBU
     if (p0->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
         auto* pane = static_cast<CDockablePane*>(p0);
         const DWORD side = pane->m_dwStyle & CBRS_ALIGN_ANY;
-        if (side && !impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane) &&
+        // A pane that can neither float nor be resized has no divider.
+        constexpr DWORD canFloat = 1, canResize = 4;
+        const bool movable = (pane->m_dwControlBarStyle & (canFloat | canResize)) != 0;
+        if (movable && side && !impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane) &&
             impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__KPEAVCBasePane__HH_Z(
                 pane, side, p2, 0, nullptr, -1, FALSE)) return;
     }

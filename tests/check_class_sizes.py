@@ -22,7 +22,7 @@ import build_msvc
 
 KNOWN_GAPS = set('''
 CDHtmlEventSink CDockablePane CDockingManager CMDIChildWndEx CMDIFrameWndEx CMFCHeaderCtrl
-CMFCPropertyGridCtrl CMFCPropertyGridProperty CMFCStatusBar CMFCTasksPaneTask
+CMFCPropertyGridCtrl CMFCPropertyGridProperty CMFCTasksPaneTask
 CMFCTasksPaneTaskGroup COleMessageFilter COleObjectFactory COleTemplateServer
 '''.split())
 

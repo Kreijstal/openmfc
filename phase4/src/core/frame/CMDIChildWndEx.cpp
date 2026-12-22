@@ -555,7 +555,10 @@ void EndFramePrintPreview(CMDIFrameWndEx* frame) {
 
 // Symbol: ?CreateObject@CMDIChildWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMDIChildWndEx__SAPEAVCObject__XZ() {
-    return new CMDIChildWndEx();
+    // Programs use the members of the declared class, which is larger.
+    void* storage = ::operator new(2072);
+    std::memset(storage, 0, 2072);
+    return new (storage) CMDIChildWndEx();
 }
 // Symbol: ?GetThisClass@CMDIChildWndEx@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ() {

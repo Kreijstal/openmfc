@@ -17,11 +17,28 @@ on:
     paths: *paths
   workflow_dispatch:
 
-permissions:
-  actions: read
-  contents: read
-
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
+  openmfc:
+    name: OpenMFC
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: clients
+      - name: Build and run the clients
+        shell: cmd
+        run: python tests/build_ui_clients.py --build clients
+
   microsoft:
     name: Microsoft MFC
     runs-on: windows-latest
@@ -31,21 +48,6 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Get the library of the last build
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 51163731574 -n openmfc-dll -D ours -R Kreijstal/openmfc
-      - name: Ours
+      - name: Build and run the clients
         shell: cmd
-        run: python tests/build_ui_clients.py --build ours --client propertygrid_stubs --client ole_storage
-      - name: Microsoft
-        if: always()
-        shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference --client context_menus --client ole_storage
-      - name: Repeat
-        if: always()
-        shell: bash
-        run: |
-          bad=0
-          for i in $(seq 60); do ./clients/test_context_menus_reference.exe > out.txt 2>&1 || { echo "run $i"; tail -40 out.txt; bad=$((bad+1)); [ $bad -ge 2 ] && break; }; done; echo "bad $bad of $i"
+        run: python tests/build_ui_clients.py --build clients --reference

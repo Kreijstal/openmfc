@@ -196,7 +196,7 @@ void ReleaseGridWindows(PropertyGridCtrlState& grid) {
 
 TOOLINFOW ToolInfo(HWND owner, UINT_PTR id) {
     TOOLINFOW tool{};
-    tool.cbSize = sizeof(tool);
+    tool.cbSize = TTTOOLINFOW_V2_SIZE;   // version 5 of the controls rejects the longer structure
     tool.hwnd = owner;
     tool.uId = id;
     return tool;

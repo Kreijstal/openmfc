@@ -5217,9 +5217,38 @@ public:
     COLORREF* m_cFadeTmpBits = nullptr;
 };
 static_assert(sizeof(CMFCDesktopAlertWnd) == 0x1810);
-class CMFCStatusBar : public CStatusBar {
+class CMFCStatusBar : public CPane {
     DECLARE_DYNAMIC(CMFCStatusBar)
-public: CMFCStatusBar(); virtual ~CMFCStatusBar(); void EnablePaneProgressBar(int nIndex, long nTotal, int nMax, unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText); long GetPaneProgress(int nIndex) const; void SetPaneProgress(int nIndex, long nProgress, int bRedraw); char _pad[64]; };
+public:
+    CMFCStatusBar();
+    ~CMFCStatusBar() override;
+    void EnablePaneProgressBar(int nIndex, long nTotal, int nMax, unsigned long clrBar,
+                               unsigned long clrProgressBarDest, unsigned long clrProgressText);
+    long GetPaneProgress(int nIndex) const;
+    void SetPaneProgress(int nIndex, long nProgress, int bRedraw);
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
+
+    BOOL DoesAllowDynInsertBefore() const override { return FALSE; }
+    virtual BOOL SetPaneText(int, LPCTSTR, BOOL = TRUE);
+    virtual BOOL GetExtendedArea(CRect&) const;
+    CSize CalcFixedLayout(BOOL, BOOL) override;
+    BOOL PreCreateWindow(CREATESTRUCTW&) override;
+    virtual void OnDrawPane(CDC*, CMFCStatusBarPaneInfo*);
+    void RecalcLayout() override;
+    void DoPaint(CDC*) override;
+    void OnUpdateCmdUI(CFrameWnd*, BOOL) override;
+    INT_PTR OnToolHitTest(CPoint, TOOLINFOW*) const override;
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    BOOL HideInPrintPreviewMode() const override { return FALSE; }
+
+    HFONT m_hFont;                 // 0x3F8
+    int m_cxSizeBox;               // 0x400
+    CRect m_rectSizeBox;           // 0x404
+    BOOL m_bPaneDoubleClick;       // 0x414
+    BOOL m_bDrawExtendedArea;      // 0x418
+};
+static_assert(sizeof(CMFCStatusBar) == 0x420, "status bar of the public header");
 class CPaneDivider : public CBasePane {
     DECLARE_DYNCREATE(CPaneDivider)
 public:

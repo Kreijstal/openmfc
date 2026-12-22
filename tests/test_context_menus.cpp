@@ -20,14 +20,6 @@ extern __declspec(dllimport) CMenuHash afxMenuHash;
     std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); std::exit(1); \
 } } while (0)
 
-static LONG WINAPI Report(EXCEPTION_POINTERS* e) {
-    if (e->ExceptionRecord->ExceptionCode == 0x406d1388 || e->ExceptionRecord->ExceptionCode == 0x40010006) return EXCEPTION_CONTINUE_SEARCH;
-    printf("@exception %lx at %p address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void*)e->ExceptionRecord->ExceptionInformation[1]);
-    void* frames[40]; const int n = CaptureStackBackTrace(0, 40, frames, nullptr);
-    for (int i = 0; i < n; ++i) { HMODULE m = nullptr; wchar_t name[MAX_PATH]{}; GetModuleHandleExW(6, (LPCWSTR)frames[i], &m); GetModuleFileNameW(m, name, MAX_PATH); printf("@  %ls+%llx\n", wcsrchr(name, 92) ? wcsrchr(name, 92) + 1 : name, (unsigned long long)((BYTE*)frames[i] - (BYTE*)m)); }
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-static int reporting = (setvbuf(stdout, nullptr, _IONBF, 0), AddVectoredExceptionHandler(1, Report), 1);
 namespace {
 class TestApp : public CWinAppEx {
 public:
@@ -357,16 +349,12 @@ void checkMenuPage(Manager& manager, HMENU menu) {
     CFrameWnd frame;
     HWND owner = ::CreateWindowW(L"STATIC", L"Menu owner", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
         20, 20, 440, 340, nullptr, nullptr, nullptr, nullptr);
-    printf("@360 ");
     CHECK(owner && frame.Attach(owner));
     MenuPageProbe page(&frame);
-    printf("@362 ");
     CHECK(page.GetRuntimeClass()->m_nObjectSize == sizeof(page));
-    printf("@363 ");
     CHECK(page.GetThisMessageMap()->lpEntries->nMessage);
     HWND parent = ::CreateWindowW(L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, 400, 280, owner,
         nullptr, nullptr, nullptr);
-    printf("@366 ");
     CHECK(parent && page.Attach(parent));
     for (int id : {0x407a, 0x407b, 0x407c, 0x4087, 0x4088, 0x409f,
                    0x40ed, 0x40ee, 0x40ef, 0x40f0, 0x40f1, 0x40f2}) {
@@ -376,72 +364,44 @@ void checkMenuPage(Manager& manager, HMENU menu) {
         CHECK(::CreateWindowW(type, L"", WS_CHILD | WS_VISIBLE | (combo ? CBS_DROPDOWNLIST : 0),
             0, 0, 220, 90, parent, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(id)), nullptr, nullptr));
     }
-    printf("@375 ");
     CHECK(page.UpdateData(FALSE));
     auto& names = page.m_wndContextMenus;
     auto& reset = page.m_wndResetMenuButton;
-    printf("@378 ");
     CHECK(names.GetSafeHwnd() == ::GetDlgItem(parent, 0x40ee));
-    printf("@379 ");
     CHECK(names.AddString(L"None") == 0 && names.AddString(L"Files") == 1 && names.AddString(L"Tools") == 2);
     CMFCToolBar::SetCustomizeMode(TRUE);
     auto select = [&](int index) {
         CHECK(names.SetCurSel(index) == index);
         page.OnSelchangeContextMenuList();
     };
-    printf("@385 ");
     select(0);
-    printf("@386 ");
     CHECK(!page.m_pContextMenu && !reset.IsWindowEnabled());
-    printf("@387 ");
     select(1);
     auto* popup = page.m_pContextMenu;
-    printf("@389 ");
     CHECK(popup && ::IsWindow(popup->GetSafeHwnd()) && popup->GetHMenu() == menu);
-    printf("@390 ");
     CHECK(page.m_uiContextMenuResId == 100 && page.m_strContextMenuName == L"Files");
-    printf("@391 ");
     CHECK(reset.IsWindowEnabled() && popup->GetMenuItemCount() == 4);
-    printf("@392 ");
     CHECK(popup->RemoveItem(0) && popup->GetMenuItemCount() == 3);
-    printf("@393 ");
     select(2);
-    printf("@394 ");
     CHECK(page.m_pContextMenu && page.m_uiContextMenuResId == 101);
-    printf("@395 ");
     CHECK(page.m_pContextMenu->GetHMenu() == ::GetSubMenu(manager.GetMenuById(101), 0));
-    printf("@396 ");
     select(1);
-    printf("@397 ");
     CHECK(page.m_pContextMenu && page.m_pContextMenu->GetMenuItemCount() == 3);
     attempts = 0;
     const auto timer = ::SetTimer(nullptr, 0, 50, resetQuestion);
-    printf("@400 ");
     CHECK(timer);
-    printf("@401 ");
     page.OnResetMenu();
-    printf("@402 ");
     ::KillTimer(nullptr, timer);
-    printf("@403 ");
     CHECK(attempts && page.m_pContextMenu && page.m_pContextMenu->GetMenuItemCount() == 4);
-    printf("@404 ");
     CHECK(page.m_pContextMenu->GetMenuItem(0)->m_nID == 301);
-    printf("@405 ");
     page.m_pContextMenu->SendMessage(WM_CLOSE);
-    printf("@406 ");
     CHECK(!page.m_pContextMenu && page.m_uiContextMenuResId == 0);
-    printf("@407 ");
     CHECK(names.GetCurSel() == 0 && !reset.IsWindowEnabled());
     CMFCToolBar::SetCustomizeMode(FALSE);
-    printf("@409 ");
     CHECK(page.Detach() == parent);
-    printf("@410 ");
     CHECK(frame.Detach() == owner);
-    printf("@411 ");
     CHECK(::DestroyWindow(owner));
-    printf("@412 ");
     CHECK(::IsMenu(menu));
-    printf("@413 ");
     CHECK(manager.ResetState());
 }
 

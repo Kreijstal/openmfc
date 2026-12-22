@@ -89,6 +89,8 @@ inline CPoint UnpackPoint(long long v) {
 // featurepack/toolbar/StaticData.cpp, featurepack/toolbar/CMFCToolBar.cpp and
 // featurepack/CMFC_misc_stubs.cpp.  The addresses are the mfc140u ones the
 // retail bodies read.
+class CPane;
+extern "C" void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(const CPane*, RECT*, BOOL);
 extern "C" std::int32_t  impl__m_bRecentlyUsedMenus_CMFCMenuBar__1HA;               // 0x1803b1b08
 extern "C" std::int32_t  impl__m_bShowAllCommands_CMFCMenuBar__1HA;                 // 0x1803be254
 extern "C" std::int32_t  impl__m_bCustomizeMode_CMFCToolBar__1HA;                   // 0x1803be35c
@@ -228,11 +230,27 @@ extern "C" void MS_ABI impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(
 extern "C" CMFCToolBarButton* MS_ABI impl__GetMenuItem_CMFCMenuBar__QEBAPEAVCMFCToolBarButton__H_Z(const CMFCMenuBar* pThis, int nIndex) {
     return pThis ? pThis->GetMenuItem(nIndex) : nullptr;
 }
+namespace {
+CSize FixedMenuBarSize(CMFCMenuBar* bar, bool horizontal) {
+    if (!bar) return CSize(0, 0);
+    if (!bar->GetCount()) return bar->GetButtonSize();
+    CSize size = bar->CalcSize(!horizontal);
+    CRect inside(0, 0, 0, 0);
+    impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(bar, inside, horizontal);
+    size.cx -= inside.Width();
+    size.cy -= inside.Height();
+    CRect frame(0, 0, 0, 0);
+    if (auto* parent = bar->GetParentFrame()) parent->GetClientRect(frame);
+    if (horizontal && frame.Width() > 0) size.cx = frame.Width();
+    if (!horizontal && frame.Height() > 0) size.cy = frame.Height();
+    return size;
+}
+}
+
 // Symbol: ?CalcFixedLayout@CMFCMenuBar@@UEAA?AVCSize@@HH@Z
 extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCMenuBar__UEAA_AVCSize__HH_Z(CMFCMenuBar* pThis, CSize* pRet, int bStretch, int bHorz) {
-    (void)bStretch;
-    (void)bHorz;
-    new (pRet) CSize(CalcMenuBarFixedLayout(pThis));
+    (void)bStretch;   // a menu bar always has the length of its frame
+    new (pRet) CSize(FixedMenuBarSize(pThis, bHorz));
     return pRet;
 }
 // Symbol: ?CalcLayout@CMFCMenuBar@@UEAA?AVCSize@@KH@Z
@@ -389,20 +407,18 @@ CMFCToolBarButton* CMFCMenuBar::GetMenuItem(int index) const {
 }
 
 CSize CMFCMenuBar::CalcLayout(DWORD, int nLength) {
-    CSize size = CalcMenuBarFixedLayout(this);
-    if (nLength > 0) size.cx = nLength;
+    const bool horizontal = (GetCurrentAlignment() & CBRS_ORIENT_HORZ) != 0;
+    CSize size = FixedMenuBarSize(this, horizontal);
+    if (nLength > 0) (horizontal ? size.cx : size.cy) = nLength;
     return size;
 }
 void CMFCMenuBar::AdjustLocations() {
-    const int count = GetCount();
-    const int height = 22;
-    const int width = count > 0 ? std::max(23, (count * 80)) : 23;
-    if (GetSafeHwnd()) {
-        ::SendMessageW(GetSafeHwnd(), TB_AUTOSIZE, 0, 0);
-        ::InvalidateRect(GetSafeHwnd(), nullptr, TRUE);
-    }
+    CMFCToolBar::AdjustLocations();
+    if (GetSafeHwnd()) ::InvalidateRect(GetSafeHwnd(), nullptr, TRUE);
+    CRect bounds(0, 0, 0, 0);
+    if (GetSafeHwnd()) GetClientRect(bounds);
     std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    g_paneCoreState_Mfccore[this].recentRect = CRect(0, 0, width, height);
+    g_paneCoreState_Mfccore[this].recentRect = bounds;
 }
 CFont& CMFCMenuBar::GetMenuFont(BOOL horizontal) {
     EnsureGlobalDataInitialized();

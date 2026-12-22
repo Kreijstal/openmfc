@@ -15,14 +15,6 @@
 BOOL AFXAPI AfxComparePath(LPCWSTR, LPCWSTR);
 void AFXAPI AfxAutosaveTimerProc(HWND, UINT, UINT_PTR, DWORD);
 
-static LONG WINAPI Report(EXCEPTION_POINTERS* e) {
-    if (e->ExceptionRecord->ExceptionCode == 0x406d1388 || e->ExceptionRecord->ExceptionCode == 0x40010006) return EXCEPTION_CONTINUE_SEARCH;
-    printf("@exception %lx at %p address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void*)e->ExceptionRecord->ExceptionInformation[1]);
-    void* frames[40]; const int n = CaptureStackBackTrace(0, 40, frames, nullptr);
-    for (int i = 0; i < n; ++i) { HMODULE m = nullptr; wchar_t name[MAX_PATH]{}; GetModuleHandleExW(6, (LPCWSTR)frames[i], &m); GetModuleFileNameW(m, name, MAX_PATH); printf("@  %ls+%llx\n", wcsrchr(name, 92) ? wcsrchr(name, 92) + 1 : name, (unsigned long long)((BYTE*)frames[i] - (BYTE*)m)); }
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-static int reporting = (setvbuf(stdout, nullptr, _IONBF, 0), AddVectoredExceptionHandler(1, Report), 1);
 namespace {
 class TestApp : public CWinApp {
 public:
@@ -263,125 +255,80 @@ CString Title(const wchar_t* path) {
 
 void checkRecentFiles(TestApp& app) {
     CRecentFileList files(8, L"Entries", L"Item%d", 4, 20);
-    printf("@258 ");
     CHECK(files.GetSize() == 4 && files.m_nStart == 8 && files[0].IsEmpty());
     // Without an extension, which Windows might hide. The length decides which folders are shown.
     files[0] = L"C:\\work\\parent\\doc\\notetext";
     files[1] = L"C:\\work\\A&Bee";
     files[2] = L"C:\\work\\zed";
     CString name;
-    printf("@264 ");
     CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"C:\\work\\...\\notetext");
-    printf("@265 ");
     CHECK(files.GetDisplayName(name, 0, L"C:\\WORK\\parent\\doc\\", 19, TRUE) && name == L"notetext");
-    printf("@266 ");
     files.m_nMaxDisplayLength = 6;
-    printf("@267 ");
     CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, FALSE) && name.IsEmpty());
-    printf("@268 ");
     CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"notetext");
-    printf("@269 ");
     CHECK(!files.GetDisplayName(name, 3, L"", 0, TRUE) && name == L"notetext");
-    printf("@270 ");
     files.m_nMaxDisplayLength = -1;
 
     CMenu menu;
-    printf("@273 ");
     CHECK(menu.CreatePopupMenu());
-    printf("@274 ");
     CHECK(menu.AppendMenu(MF_STRING, 1, L"Before") && menu.AppendMenu(MF_STRING, ID_FILE_MRU_FILE1, L"Recent"));
-    printf("@275 ");
     CHECK(menu.AppendMenu(MF_STRING, 2, L"After"));
     CCmdUI ui;
     ui.m_pMenu = &menu;
     ui.m_nID = ID_FILE_MRU_FILE1;
     ui.m_nIndex = 1;
     ui.m_nIndexMax = 3;
-    printf("@281 ");
     files.UpdateMenu(&ui);
-    printf("@282 ");
     CHECK(files.m_strOriginal == L"Recent" && ui.m_nIndex == 3 && ui.m_nIndexMax == 5 && ui.m_bEnableChanged);
-    printf("@283 ");
     CHECK(menu.GetMenuItemID(4) == 2 && menu.GetMenuItemID(2) == ID_FILE_MRU_FILE2);
-    printf("@284 ");
     CHECK(menu.GetMenuString(1, name, MF_BYPOSITION) && name == L"&9 C:\\work\\parent\\doc\\notetext");
-    printf("@285 ");
     CHECK(menu.GetMenuString(2, name, MF_BYPOSITION) && name == L"1&0 C:\\work\\A&&Bee");
-    printf("@286 ");
     CHECK(menu.GetMenuString(3, name, MF_BYPOSITION) && name == L"11 C:\\work\\zed");
-    printf("@287 ");
     files.WriteList();
     CRecentFileList copy(0, L"Entries", L"Item%d", 4);
-    printf("@289 ");
     copy.ReadList();
-    printf("@290 ");
     CHECK(copy[0] == files[0] && copy[1] == files[1] && copy[2] == files[2] && copy[3].IsEmpty());
-    printf("@291 ");
     files.Remove(1);
-    printf("@292 ");
     files.WriteList();
-    printf("@293 ");
     copy.ReadList();
-    printf("@294 ");
     CHECK(copy[1] == L"C:\\work\\zed" && copy[2].IsEmpty());
-    printf("@295 ");
     files.Add(L"C:\\WORK\\Zed");
-    printf("@296 ");
     CHECK(files[0].CompareNoCase(copy[1]) == 0 && files[1] == copy[0] && files[2].IsEmpty());
 
     wchar_t current[MAX_PATH];
-    printf("@299 ");
     CHECK(::GetModuleFileNameW(nullptr, current, MAX_PATH));
-    printf("@300 ");
     app.AddToRecentFileList(current);
-    printf("@301 ");
     CHECK(!app.m_pRecentFileList);
-    printf("@302 ");
     CHECK(app.WriteProfileInt(L"Settings", L"PreviewPages", 3));
-    printf("@303 ");
     CHECK(app.WriteProfileString(L"Recent File List", L"File1", L"C:\\missing.txt"));
-    printf("@304 ");
     app.m_dwPolicies = 0;
-    printf("@305 ");
     app.LoadStdProfileSettings(4);
     auto* list = app.m_pRecentFileList;
-    printf("@307 ");
     CHECK(list && list->GetSize() == 4 && (*list)[0] == L"C:\\missing.txt" && app.m_nNumPreviewPages == 3);
-    printf("@308 ");
     app.AddToRecentFileList(current);
-    printf("@309 ");
     CHECK((*list)[0].CompareNoCase(current) == 0 && (*list)[1] == L"C:\\missing.txt");
-    printf("@310 ");
     CHECK(app.OnOpenRecentFile(ID_FILE_MRU_FILE2));
-    printf("@311 ");
     CHECK(app.opened == L"C:\\missing.txt" && (*list)[1].IsEmpty());
-    printf("@312 ");
     app.m_nNumPreviewPages = 2;
-    printf("@313 ");
     app.SaveStdProfileSettings();
-    printf("@314 ");
     CHECK(app.GetProfileString(L"Recent File List", L"File1").CompareNoCase(current) == 0);
-    printf("@315 ");
     CHECK(app.GetProfileInt(L"Settings", L"PreviewPages", 0) == 2);
 }
 }
 
 int wmain(int argc, wchar_t** argv) {
+    CHECK(SUCCEEDED(::OleInitialize(nullptr)));   // the shell needs it for recent documents
     TestApp app;
-    printf("@321 ");
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), SW_SHOW));
     wchar_t directory[MAX_PATH], file[MAX_PATH];
-    printf("@323 ");
     CHECK(::GetTempPathW(MAX_PATH, directory) && ::GetTempFileNameW(directory, L"omf", 0, file));
     std::free(const_cast<wchar_t*>(app.m_pszProfileName));
-    printf("@325 ");
     app.m_pszProfileName = ::_wcsdup(file);
     checkPaths();
     checkRecentFiles(app);
     checkTaskbar(app);
     checkRecovery(app);
     checkCommands(app, argc, argv);
-    printf("@331 ");
     CHECK(::DeleteFileW(file));
     std::puts("Application runtime tests passed");
 }

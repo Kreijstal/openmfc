@@ -44,9 +44,10 @@ extern "C" void MS_ABI impl__FillWindowList_CMFCRibbonButton__IEAAXXZ(CMFCRibbon
 extern "C" int MS_ABI impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ(const CMFCRibbonBaseElement*);
 
 namespace {
-// The popup that a button opened. The button's m_pPopupMenu refers to it.
+// The popup that a button opened. The button's m_pPopupMenu refers to it. The map
+// is never destroyed: at the end of the process the menu states are already gone.
 auto& ButtonPopups() {
-    static std::unordered_map<const CMFCRibbonButton*, std::unique_ptr<CMFCPopupMenu>> popups;
+    static auto& popups = *new std::unordered_map<const CMFCRibbonButton*, std::unique_ptr<CMFCPopupMenu>>;
     return popups;
 }
 

@@ -220,6 +220,10 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCStandardColorsPr
 DEF_MM(CMFCStatusBar,
        impl__GetMessageMap_CMFCStatusBar__MEBAPEBUAFX_MSGMAP__XZ,
        impl__GetThisMessageMap_CMFCStatusBar__KAPEBUAFX_MSGMAP__XZ)
+const AFX_MSGMAP* AFXAPI CMFCStatusBar::GetThisMessageMap() {
+    return impl__GetThisMessageMap_CMFCStatusBar__KAPEBUAFX_MSGMAP__XZ();
+}
+const AFX_MSGMAP* CMFCStatusBar::GetMessageMap() const { return GetThisMessageMap(); }
 #undef DEF_MM
 #define DEF_MM(Cls, GMSym, GTMSym) \
     extern "C" const AFX_MSGMAP* MS_ABI GMSym(const void*) { return &class##Cls##_msgmap; } \

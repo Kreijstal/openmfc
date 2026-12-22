@@ -623,7 +623,7 @@ extern "C" void MS_ABI impl__UpdateTooltips_CPaneFrameWnd__IEAAXXZ(void* pThis) 
     }
 
     impl__SetCaptionButtonsToolTips_CPaneFrameWnd__IEAAXXZ(pThis);
-    TOOLINFOW tool{sizeof(tool)};
+    TOOLINFOW tool{UINT(TTTOOLINFOW_V2_SIZE)};
     tool.hwnd = frame;
     for (const auto& rect : regions) {
         ++tool.uId;
@@ -3339,7 +3339,7 @@ extern "C" void MS_ABI impl__SetCaptionButtonsToolTips_CPaneFrameWnd__IEAAXXZ(vo
         if (!state) return;
         count = state->captionButtons.size();
     }
-    TOOLINFOW tool{sizeof(tool)};
+    TOOLINFOW tool{UINT(TTTOOLINFOW_V2_SIZE)};
     tool.hwnd = HwndOf(pThis);
     tool.lpszText = LPSTR_TEXTCALLBACKW;
     auto registered = static_cast<UINT_PTR>(::SendMessageW(tooltip, TTM_GETTOOLCOUNT, 0, 0));

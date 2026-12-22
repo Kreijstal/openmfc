@@ -283,10 +283,11 @@ void CheckLayout(Pane& pane, HBITMAP bitmap) {
         CHECK(size.cy == 18 + 10 + height && size.cx == (std::max)(20, (std::min)(width, text.Width())));
         CHECK(button.m_bIsWholeText == (text.Width() <= width));
     }
-    CRect narrow(0, 0, 0, 0);
-    const int tall = dc.DrawText(button.m_strText, narrow, DT_CALCRECT | DT_WORDBREAK);
-    { CSize z(button.OnCalculateSize(&dc, CSize(60, 20), TRUE)); printf("DBG size %d,%d narrow %d tall %d\n", z.cx, z.cy, narrow.Width(), tall); }
-    CHECK(CSize(button.OnCalculateSize(&dc, CSize(60, 20), TRUE)) == CSize(60 + 10 + narrow.Width(), (std::min)(20, tall)));
+    // The text takes the width of its longest word.
+    int longest = 0;
+    for (const wchar_t* word : {L"Hello", L"world", L"of", L"words"})
+        longest = (std::max)(longest, static_cast<int>(dc.GetTextExtent(word, static_cast<int>(wcslen(word))).cx));
+    CHECK(CSize(button.OnCalculateSize(&dc, CSize(60, 20), TRUE)) == CSize(60 + 10 + longest, 20));
     button.m_strText = L"Oneverylongwordthatdoesnotfit";
     CHECK(CSize(button.OnCalculateSize(&dc, CSize(40, 18), FALSE)).cx == 40 && !button.m_bIsWholeText);
     dc.SelectObject(old);

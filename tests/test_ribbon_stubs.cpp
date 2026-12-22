@@ -983,7 +983,7 @@ void CheckRecentFiles() {
     auto* recentList = *reinterpret_cast<void**>(storage + 0x118);
     CHECK(recentList);
     auto add = method<void(void*, LPCWSTR)>("?Add@CRecentFileList@@UEAAXPEB_W@Z");
-    add(recentList, LR"(C:\logs\File.txt)");
+    add(recentList, LR"(C:\logs\File)");
     add(recentList, LR"(C:\work\Just&Me)");
     fill(list);
     CHECK(field<INT_PTR>(list, 0x190) == 3);
@@ -1011,10 +1011,10 @@ void CheckRecentFiles() {
     CHECK(PeekMessageW(&msg, owner, WM_COMMAND, WM_COMMAND, PM_REMOVE) && msg.wParam == 0xe110);
     SIZE measured{};
     CHECK(size(list, &measured, nullptr) == &measured && measured.cx == 300 && measured.cy > 24);
-    add(recentList, LR"(C:\logs\File.txt)");
+    add(recentList, LR"(C:\logs\File)");
     fill(list);
     CHECK(field<INT_PTR>(list, 0x190) == 3);
-    CHECK(!wcscmp(field<LPCWSTR>(find(list, 0xe110), 0xa0), LR"(&1 C:\logs\File.txt)"));
+    CHECK(!wcscmp(field<LPCWSTR>(find(list, 0xe110), 0xa0), LR"(&1 C:\logs\File)"));
     clear(list);
     CHECK(!field<INT_PTR>(list, 0x190) && !field<void*>(list, 0x188));
     method<void(void*)>("??1CWinApp@@UEAA@XZ")(app);

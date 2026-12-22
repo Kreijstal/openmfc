@@ -1,0 +1,34 @@
+name: Phase 4 - CString Tests
+
+on:
+  push:
+    branches: [phase4-cstring, phase4-cobject, phase4-cwnd, master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
+  test-cstring:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Setup MSVC
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Download the DLL
+      uses: actions/download-artifact@v8
+      with:
+        name: openmfc-dll
+        path: production
+
+    - name: Build and run string, object, array, dispatch and application tests
+      shell: cmd
+      run: python tests/build_core_clients.py --build "%RUNNER_TEMP%/core" --library production/openmfc_objects.lib

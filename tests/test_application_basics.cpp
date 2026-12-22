@@ -408,7 +408,47 @@ struct Sheet : CPropertySheet {
     }
 };
 
+// A form whose handler reads all fields when one changes.
+struct Form : CWnd {
+    int first = 4, second = -1, changes = 0;
+    void DoDataExchange(CDataExchange* exchange) override {
+        DDX_Text(exchange, 1, first);
+        DDX_Text(exchange, 2, second);
+    }
+    afx_msg void OnChange() { ++changes; UpdateData(); }
+    DECLARE_MESSAGE_MAP()
+};
+BEGIN_MESSAGE_MAP(Form, CWnd)
+    ON_EN_CHANGE(1, &Form::OnChange)
+    ON_EN_CHANGE(2, &Form::OnChange)
+END_MESSAGE_MAP()
+
+void CheckDataExchange(CWnd& parent) {
+    Form form;
+    CHECK(form.Create(nullptr, L"Form", WS_CHILD, CRect(0, 0, 90, 90), &parent, 77));
+    CEdit fields[2];
+    for (int i = 0; i < 2; ++i) CHECK(fields[i].Create(WS_CHILD, CRect(0, 0, 40, 20), &form, i + 1));
+    // The handlers wait until all fields are filled.
+    CHECK(form.UpdateData(FALSE) && !form.changes && form.first == 4 && form.second == -1);
+    CString text;
+    fields[1].GetWindowText(text);
+    CHECK(text == L"-1");
+    fields[1].SetWindowText(L"12");
+    CHECK(form.changes == 1 && form.first == 4 && form.second == 12);
+    form.DestroyWindow();
+}
+
+bool offersHelp = false;
+
 void CheckPropertySheets(CWnd& parent) {
+    // The Help button depends on a handler for ID_HELP.
+    for (bool help : {false, true}) {
+        offersHelp = help;
+        CPropertySheet sheet(L"Help", &parent);
+        CPropertyPage page;
+        CHECK(((sheet.m_psh.dwFlags & PSH_HASHELP) != 0) == help && ((page.m_psp.dwFlags & PSP_HASHELP) != 0) == help);
+    }
+    offersHelp = false;
     struct { DLGTEMPLATE header; WORD menu, type; WCHAR title[4]; } shape{{WS_CHILD | WS_CAPTION, 0, 0, 0, 0, 150, 80}, 0, 0, L"One"};
     for (const UINT command : {IDOK, IDCANCEL}) {
         Page page(&shape.header);
@@ -501,6 +541,9 @@ struct Main : CFrameWnd {
     }
 };
 struct App : CWinApp {
+    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
+        return (offersHelp && id == ID_HELP && info) || CWinApp::OnCmdMsg(id, code, extra, info);
+    }
     int idle = 0;
     BOOL OnIdle(LONG count) override {
         CWinApp::OnIdle(count);
@@ -539,6 +582,7 @@ int main() {
     CheckSynchronization();
     CheckCommonDialogs();
     CheckPropertySheets(parent);
+    CheckDataExchange(parent);
     CheckControlSettings(parent);
     CheckMessages();
     parent.DestroyWindow();

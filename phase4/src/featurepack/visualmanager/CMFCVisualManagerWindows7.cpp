@@ -20,7 +20,7 @@ extern "C" int MS_ABI impl__SetStyle_CMFCVisualManagerWindows7__SAHPEB_W_Z(const
 // Symbol: ?OnDrawButtonBorder@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
 extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
     CMFCVisualManagerWindows7* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
-    pThis->CMFCVisualManager::OnDrawButtonBorder(pDC, pButton, rect, state);
+    pThis->CMFCVisualManagerWindows::OnDrawButtonBorder(pDC, pButton, rect, state);
 }
 // Symbol: ?OnDrawComboDropButton@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@VCRect@@HHHPEAVCMFCToolBarComboBoxButton@@@Z
 extern "C" void MS_ABI impl__OnDrawComboDropButton_CMFCVisualManagerWindows7__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z(
@@ -476,8 +476,10 @@ extern "C" CSize* MS_ABI impl__GetSystemBorders_CMFCVisualManagerWindows7__IEBA_
     const CMFCVisualManagerWindows7* /*pThis*/, CSize* pRet, int bAdjust)
 {
     if (!pRet) return pRet;
-    const int cxFrame = ::GetSystemMetrics(SM_CXSIZEFRAME);
-    const int cyFrame = ::GetSystemMetrics(SM_CYSIZEFRAME);
+    // Windows counts the padding of a frame that can be sized separately.
+    const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
+    const int cxFrame = ::GetSystemMetrics(SM_CXSIZEFRAME) + padding;
+    const int cyFrame = ::GetSystemMetrics(SM_CYSIZEFRAME) + padding;
     pRet->cy = cxFrame;
     pRet->cx = cyFrame;
     if (bAdjust) {
@@ -990,8 +992,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManagerWindows7__U
 extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerWindows7__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
     CMFCVisualManagerWindows7* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea)
 {
-    if (!pThis) return;
-    pThis->CMFCVisualManager::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
+    if (pThis) pThis->CMFCVisualManagerWindows::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
 }
 
 // Symbol: ?OnFillButtonInterior@CMFCVisualManagerWindows7@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z

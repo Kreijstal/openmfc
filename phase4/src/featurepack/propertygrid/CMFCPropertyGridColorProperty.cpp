@@ -234,6 +234,8 @@ public:
             ::InvalidateRect(m_hWnd, nullptr, FALSE);
             return 0;
         }
+        // Windows also reports a change of the focus from the window to itself.
+        if (msg == WM_KILLFOCUS && reinterpret_cast<HWND>(wParam) == m_hWnd) return CWnd::WindowProc(msg, wParam, lParam);
         if ((msg == WM_KILLFOCUS || msg == WM_CLOSE) && !choosing && ColorTail(prop)->m_pPopup == this) {
             CloseGridColorPopup(prop);
             return 0;

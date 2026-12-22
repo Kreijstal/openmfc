@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <memory>
 #include "detail/MessageMapEntries.h"
+extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
 extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
 extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
 extern "C" int MS_ABI impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z(HWND, UINT, LPARAM);
@@ -297,6 +298,7 @@ void CPropertySheet::CommonConstruct(CWnd* parent, UINT select) {
     m_psh = {};
     m_psh.dwSize = sizeof(m_psh);
     m_psh.dwFlags = PSH_PROPSHEETPAGE;
+    if (impl__AfxHelpEnabled__YAHXZ()) m_psh.dwFlags |= PSH_HASHELP;
     m_psh.nStartPage = select;
     m_pParentWnd = parent;
     m_bStacked = TRUE;

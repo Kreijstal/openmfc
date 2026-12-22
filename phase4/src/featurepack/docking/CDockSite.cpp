@@ -347,6 +347,193 @@ RECT openmfc::detail::mfccore::EmptyDockSiteBounds(RECT rect, DWORD alignment) {
     return rect;
 }
 
+namespace {
+struct PlacedBar {
+    CPane* bar;
+    int start;
+    int length;
+    int thickness;
+};
+
+std::vector<S_CDockingPanesRow*> SiteRows(const CDockSite& site) {
+    std::vector<S_CDockingPanesRow*> rows;
+    for (ObNode* n = HeadNode(&site.m_lstDockBarRows); n; n = n->pNext) rows.push_back(RowOf(n));
+    return rows;
+}
+
+std::vector<CPane*> RowBars(const S_CDockingPanesRow& row) {
+    std::vector<CPane*> bars;
+    for (ObNode* n = HeadNode(&row.m_lstControlBars); n; n = n->pNext) bars.push_back(PaneOf(n));
+    return bars;
+}
+
+bool IsBarShown(const CPane& bar) {
+    return bar.m_hWnd && (::GetWindowLongPtrW(bar.m_hWnd, GWL_STYLE) & WS_VISIBLE);
+}
+
+bool HasExclusiveBar(const S_CDockingPanesRow& row) {
+    const auto bars = RowBars(row);
+    return std::any_of(bars.begin(), bars.end(), [](const CPane* bar) { return bar->GetExclusiveRowMode(); });
+}
+
+// Bars keep the place where they were docked. In a frame that is too narrow
+// they move together, and the last ones lose their end.
+void PlaceInRow(std::vector<PlacedBar>& bars, int available) {
+    int end = 0;
+    for (auto& item : bars) {
+        item.start = (std::max)(item.start, end);
+        end = item.start + item.length;
+    }
+    int limit = available;
+    for (auto item = bars.rbegin(); item != bars.rend(); ++item) {
+        item->start = (std::min)(item->start, limit - item->length);
+        limit = item->start;
+    }
+    end = 0;
+    for (auto& item : bars) {
+        item.start = (std::max)(item.start, end);
+        item.length = (std::clamp)(item.length, 0, (std::max)(0, available - item.start));
+        end = item.start + item.length;
+    }
+}
+
+void AttachBarToRow(CDockSite& site, S_CDockingPanesRow& row, CPane& bar, CPane* before, int start) {
+    if (before) row.m_lstControlBars.InsertBefore(row.m_lstControlBars.Find(before), &bar);
+    else row.m_lstControlBars.AddTail(&bar);
+    site.m_lstControlBars.AddTail(&bar);
+    CWnd* previous = bar.GetParent();
+    // Commands and messages of the bar still go to the frame.
+    if (!bar.m_hWndOwner) bar.m_hWndOwner = ::GetParent(site.m_hWnd);
+    if (previous != &site) ::SetParent(bar.m_hWnd, site.m_hWnd);
+    bar.m_pParentDockBar = reinterpret_cast<CDockBar*>(&site);
+    bar.m_pDockBarRow = reinterpret_cast<CDockBarRow*>(&row);
+    bar.m_dwStyle = (bar.m_dwStyle & ~(CBRS_ALIGN_ANY | CBRS_FLOATING)) | SiteAlignment(&site) | CBRS_BORDER_ANY;
+    ::SetWindowPos(bar.m_hWnd, nullptr, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    bar.m_rectVirtual.left = bar.m_rectVirtual.top = start;
+    if (previous != &site) bar.OnAfterChangeParent(previous);
+}
+}
+
+int openmfc::detail::mfccore::LayoutDockSiteRows(CDockSite& site, int available) {
+    const bool horizontal = SiteIsHorz(&site);
+    int offset = 0;
+    for (auto* row : SiteRows(site)) {
+        std::vector<PlacedBar> bars;
+        int thickness = 0;
+        for (auto* bar : RowBars(*row)) {
+            if (!IsBarShown(*bar)) continue;
+            const CSize size = bar->CalcFixedLayout(FALSE, horizontal);
+            PlacedBar item{bar, 0, horizontal ? size.cx : size.cy, horizontal ? size.cy : size.cx};
+            item.start = horizontal ? bar->m_rectVirtual.left : bar->m_rectVirtual.top;
+            if (bar->GetExclusiveRowMode()) {
+                item.start = 0;
+                item.length = available;
+            }
+            thickness = (std::max)(thickness, item.thickness);
+            bars.push_back(item);
+        }
+        row->m_bVisible = !bars.empty();
+        row->m_nRowOffset = offset;
+        if (bars.empty()) continue;
+        row->m_nRowHeight = thickness;
+        PlaceInRow(bars, available);
+        for (const auto& item : bars) {
+            const RECT place = horizontal
+                ? RECT{item.start, offset, item.start + item.length, offset + item.thickness}
+                : RECT{offset, item.start, offset + item.thickness, item.start + item.length};
+            RECT current{};
+            ::GetWindowRect(item.bar->m_hWnd, &current);
+            ::MapWindowPoints(nullptr, site.m_hWnd, reinterpret_cast<POINT*>(&current), 2);
+            if (!::EqualRect(&current, &place))
+                ::SetWindowPos(item.bar->m_hWnd, nullptr, place.left, place.top, place.right - place.left,
+                    place.bottom - place.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        offset += thickness;
+    }
+    return offset;
+}
+
+void openmfc::detail::mfccore::RemoveBarFromSite(CPane& bar) {
+    auto* site = reinterpret_cast<CDockSite*>(bar.m_pParentDockBar);
+    auto* row = RowOf(bar.m_pDockBarRow);
+    bar.m_pParentDockBar = nullptr;
+    bar.m_pDockBarRow = nullptr;
+    if (!site) return;
+    if (ObNode* node = FindNode(&site->m_lstControlBars, &bar)) site->m_lstControlBars.RemoveAt(PosFromNode(node));
+    ObNode* place = row ? FindNode(&site->m_lstDockBarRows, row) : nullptr;
+    if (!place) return;
+    if (ObNode* node = FindNode(&row->m_lstControlBars, &bar)) row->m_lstControlBars.RemoveAt(PosFromNode(node));
+    if (row->m_lstControlBars.IsEmpty()) {
+        site->m_lstDockBarRows.RemoveAt(PosFromNode(place));
+        DeleteRow(row);
+    }
+}
+
+// Without a place the bar gets a row of its own, after the others.
+void openmfc::detail::mfccore::DockBarInSite(CDockSite& site, CPane& bar, const RECT* screen) {
+    if (bar.m_pParentDockBar) RemoveBarFromSite(bar);
+    const bool horizontal = SiteIsHorz(&site);
+    S_CDockingPanesRow* target = nullptr;
+    CPane* before = nullptr;
+    int start = 0;
+    if (screen && !::IsRectEmpty(screen)) {
+        POINT corner{screen->left, screen->top};
+        ::ScreenToClient(site.m_hWnd, &corner);
+        const int across = horizontal ? corner.y : corner.x;
+        start = (std::max)(0, static_cast<int>(horizontal ? corner.x : corner.y));
+        for (auto* row : SiteRows(site)) {
+            if (row->m_bVisible && across >= row->m_nRowOffset && across < row->m_nRowOffset + row->m_nRowHeight &&
+                !bar.GetExclusiveRowMode() && !HasExclusiveBar(*row)) target = row;
+        }
+        if (target) {
+            for (auto* other : RowBars(*target)) {
+                if ((horizontal ? other->m_rectVirtual.left : other->m_rectVirtual.top) >= start) {
+                    before = other;
+                    break;
+                }
+            }
+        }
+    }
+    if (!target) {
+        target = RowOf(impl__CreateRow_CDockSite__UEAAPEAVCDockingPanesRow__PEAV1_HH_Z(&site, &site, 0, 0));
+        if (!target) return;
+        site.m_lstDockBarRows.AddTail(reinterpret_cast<CObject*>(target));
+    }
+    AttachBarToRow(site, *target, bar, before, start);
+}
+
+bool openmfc::detail::mfccore::DockBarLeftOf(CPane& bar, CPane& neighbor) {
+    if (&bar == &neighbor || !neighbor.m_pParentDockBar || !neighbor.m_pDockBarRow) return false;
+    if (bar.m_pParentDockBar) RemoveBarFromSite(bar);
+    auto& site = *reinterpret_cast<CDockSite*>(neighbor.m_pParentDockBar);
+    const bool horizontal = SiteIsHorz(&site);
+    const int start = horizontal ? neighbor.m_rectVirtual.left : neighbor.m_rectVirtual.top;
+    AttachBarToRow(site, *RowOf(neighbor.m_pDockBarRow), bar, &neighbor, start);
+    const CSize size = bar.CalcFixedLayout(FALSE, horizontal);
+    int end = start + (horizontal ? size.cx : size.cy);
+    bool behind = false;
+    for (auto* other : RowBars(*RowOf(neighbor.m_pDockBarRow))) {
+        behind = behind || other == &neighbor;
+        if (!behind) continue;
+        auto& place = horizontal ? other->m_rectVirtual.left : other->m_rectVirtual.top;
+        if (place >= end) break;
+        place = end;
+        const CSize next = other->CalcFixedLayout(FALSE, horizontal);
+        end += horizontal ? next.cx : next.cy;
+    }
+    return true;
+}
+
+void openmfc::detail::mfccore::RelayoutBarOwner(CBasePane& bar) {
+    if (bar.IsKindOf(RUNTIME_CLASS(CDockablePane)) || !bar.m_hWnd) return;
+    auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(bar.m_hWnd)));
+    if (parent && parent->IsKindOf(RUNTIME_CLASS(CDockSite)))
+        parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(parent->m_hWnd)));
+    if (!parent || !parent->IsKindOf(RUNTIME_CLASS(CFrameWnd))) return;
+    if (auto* manager = DockingManagerForFrame(static_cast<CFrameWnd*>(parent))) manager->RecalcLayout();
+}
+
 BOOL CDockSite::Create(DWORD style, const RECT& rect, CWnd* parent, DWORD controlBarStyle,
                        CCreateContext* context) {
     return CreateEx(0, style, rect, parent, controlBarStyle, context);
@@ -555,10 +742,14 @@ extern "C" int MS_ABI impl__ShowPane_CDockSite__UEAAHPEAVCBasePane__HHH_Z(void* 
 // Symbol: ?AdjustDockingLayout@CDockSite@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustDockingLayout_CDockSite__UEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Cbarcore);
+    std::unique_lock<std::mutex> lock(g_paneCoreStateMutex_Cbarcore);
     DockSiteCoreState& state = g_dockSiteCoreState[pThis];
     state.recentRect = NormalizeRect(&state.recentRect, 320, 220);
     ++state.layoutRevision;
+    if (auto* manager = state.manager) {
+        lock.unlock();
+        if (!Site(pThis)->m_lstDockBarRows.IsEmpty()) manager->RecalcLayout();
+    }
 }
 // Symbol: ?AdjustLayout@CDockSite@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CDockSite__UEAAXXZ(void* pThis) {
@@ -620,6 +811,12 @@ CDockSite::~CDockSite() {
     }
     if (manager) openmfc::detail::mfccore::ForgetDockSite(manager, this);
     if (m_hWnd) DestroyWindow();
+    // Bars may live longer than the site.
+    for (ObNode* node = HeadNode(&m_lstControlBars); node; node = node->pNext) {
+        PaneOf(node)->m_pParentDockBar = nullptr;
+        PaneOf(node)->m_pDockBarRow = nullptr;
+    }
+    m_lstControlBars.RemoveAll();
     while (!m_lstDockBarRows.IsEmpty()) DeleteRow(m_lstDockBarRows.RemoveHead());
 }
 

@@ -9,6 +9,7 @@
 #include "detail/RegcoreSupport.h"
 #include "openmfc/afxole.h"
 #include "detail/MessageMapEntries.h"
+extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
 extern "C" BOOL MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd*, LONGLONG*);
 extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
 
@@ -70,6 +71,7 @@ void CPropertyPage::CommonConstruct(LPCWSTR name, UINT caption, UINT title, UINT
     psp = {};
     psp.dwSize = size;
     psp.dwFlags = PSP_USECALLBACK;
+    if (impl__AfxHelpEnabled__YAHXZ()) psp.dwFlags |= PSP_HASHELP;
     psp.hInstance = name ? impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_DIALOG) : nullptr;
     psp.pszTemplate = name;
     psp.pfnDlgProc = impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z;

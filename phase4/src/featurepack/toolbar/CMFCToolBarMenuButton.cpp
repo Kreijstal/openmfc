@@ -356,7 +356,12 @@ constexpr UINT kMenuChecked = UINT(TBSTATE_CHECKED) << 16;
 constexpr UINT kMenuDisabled = UINT(TBSTATE_ENABLED) << 16;
 constexpr UINT kMenuPressed = UINT(TBSTATE_PRESSED) << 16;
 
+bool IsInMenuBar(const CMFCToolBarMenuButton& button) {
+    return button.m_pWndParent && button.m_pWndParent->IsKindOf(RUNTIME_CLASS(CMFCMenuBar));
+}
+
 bool MbHasSubmenu(const CMFCToolBarMenuButton& button) {
+    if (IsInMenuBar(button)) return false;
     return button.m_bDrawDownArrow || button.HasMenu();
 }
 
@@ -478,10 +483,10 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
     CRect glyph = text;
     if (rtl) {
         glyph.left = (std::max)(glyph.left, glyph.right - cell.cx);
-        text.right = glyph.left - 5;
+        text.right = glyph.left - 9;
     } else {
         glyph.right = (std::min)(glyph.right, glyph.left + cell.cx);
-        text.left = glyph.right + 5;
+        text.left = glyph.right + 9;
     }
 
     const int index = GetImage();
@@ -514,11 +519,13 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
             const int length = static_cast<int>(std::wcslen(accelerator + 1));
             ::GetTextExtentPoint32W(hdc, accelerator + 1, length, &extent);
             CRect shortcut = text;
+            // The keys end before the column for the arrows of submenus.
+            if (arrow.IsRectEmpty()) (rtl ? shortcut.left : shortcut.right) += rtl ? 8 : -8;
             if (rtl) {
-                shortcut.right = (std::min)(text.right, text.left + static_cast<int>(extent.cx));
+                shortcut.right = (std::min)(shortcut.right, shortcut.left + static_cast<int>(extent.cx));
                 text.left = shortcut.right + 9;
             } else {
-                shortcut.left = (std::max)(text.left, text.right - static_cast<int>(extent.cx));
+                shortcut.left = (std::max)(shortcut.left, shortcut.right - static_cast<int>(extent.cx));
                 text.right = shortcut.left - 9;
             }
             const UINT edge = rtl ? DT_LEFT | DT_RTLREADING : DT_RIGHT;
@@ -598,6 +605,8 @@ SIZE CMFCToolBarMenuButton::OnCalculateSize(CDC* dc, const CSize& defaultSize, B
         size.cx = (std::max)(size.cx, static_cast<LONG>(label.Width() + cell.cx + 18));
         size.cy = (std::max)(size.cy, static_cast<LONG>((std::max)(label.Height(), cell.cy) + 4));
     }
+    // The labels of a menu bar stand further apart.
+    if (horizontal && IsInMenuBar(*this)) size.cx += 6;
     if (MbHasSubmenu(*this)) {
         if (horizontal) size.cx += MenuArrowWidth();
         else size.cy += MenuArrowWidth();

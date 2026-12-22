@@ -198,7 +198,8 @@ SIZE CMFCOutlookBarPaneButton::OnCalculateSize(CDC* dc, const CSize& defaultSize
     const int available = defaultSize.cx - 9;
     CSize text(0, 0);
     if (m_bTextBelow && dc) {
-        RECT bounds{0, 0, horizontal ? 0 : available, 0};
+        // One pixel gives the width of the longest word. Windows measures nothing for an empty width.
+        RECT bounds{0, 0, horizontal ? 1 : available, 0};
         const int height = ::DrawTextW(dc->GetSafeHdc(), m_strText.GetString(), m_strText.GetLength(), &bounds,
                                        DT_CALCRECT | DT_WORDBREAK);
         text = CSize(bounds.right - bounds.left, (std::max)(height, static_cast<int>(bounds.bottom - bounds.top)));

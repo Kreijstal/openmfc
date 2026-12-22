@@ -1960,8 +1960,136 @@ void PopulateToolbarContextMenu(HMENU popup) {
 }
 } // namespace
 
-// The toolbar window is a common control that routes its own mouse, size and
-// paint messages. The handlers below add to its default handling.
+// A toolbar draws its buttons and handles the mouse itself. Only the internal bars
+// of popup menus, Outlook bars, task panes and the image editor are still common
+// controls. Those route their own mouse, size and paint messages.
+namespace {
+std::unordered_set<const CMFCToolBar*>& SelfDrawnBars() {
+    static auto& bars = *new std::unordered_set<const CMFCToolBar*>;
+    return bars;
+}
+
+std::unordered_set<const CMFCToolBar*>& CommonControlBars() {
+    static auto& bars = *new std::unordered_set<const CMFCToolBar*>;
+    return bars;
+}
+
+void PaintToolbarDragFeedback(const CMFCToolBar& toolbar, HDC hdc);
+extern "C" void MS_ABI impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(CPane*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnLButtonUp_CPane__IEAAXIVCPoint___Z(CPane*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnMouseMove_CPane__IEAAXIVCPoint___Z(CPane*, UINT, CPoint);
+
+bool DrawsItself(const CMFCToolBar* bar) { return SelfDrawnBars().count(bar) != 0; }
+
+bool NeedsCommonControl(const CMFCToolBar& bar) {
+    if (CommonControlBars().count(&bar)) return true;
+    for (auto* type = bar.GetRuntimeClass(); type; type = type->m_pfnGetBaseClass ? type->m_pfnGetBaseClass() : nullptr)
+        for (const char* name : {"CMFCPopupMenuBar", "CMFCOutlookBarPane", "CMFCOutlookBarToolBar",
+                                 "CMFCTasksPaneToolBar", "CMFCImageEditorPaletteBar"})
+            if (!std::strcmp(type->m_lpszClassName, name)) return true;
+    return false;
+}
+
+void MS_ABI PaintBar(CMFCToolBar* bar) {
+    if (!DrawsItself(bar)) {
+        impl__Default_CWnd__IEAA_JXZ(bar);
+        return;
+    }
+    PAINTSTRUCT paint{};
+    const HDC window = ::BeginPaint(bar->m_hWnd, &paint);
+    RECT client{};
+    ::GetClientRect(bar->m_hWnd, &client);
+    const HDC memory = window ? ::CreateCompatibleDC(window) : nullptr;
+    const HBITMAP bitmap = memory ? ::CreateCompatibleBitmap(window, (std::max)(1L, client.right), (std::max)(1L, client.bottom)) : nullptr;
+    const HDC target = bitmap ? memory : window;
+    const HGDIOBJ previous = bitmap ? ::SelectObject(memory, bitmap) : nullptr;
+    const RECT& update = paint.rcPaint;
+    if (bitmap) ::IntersectClipRect(memory, update.left, update.top, update.right, update.bottom);
+    if (target && !::IsRectEmpty(&update)) {
+        CDC dc;
+        dc.m_hDC = dc.m_hAttribDC = target;
+        bar->DoPaint(&dc);
+        dc.m_hDC = dc.m_hAttribDC = nullptr;
+        PaintToolbarDragFeedback(*bar, target);
+        if (bitmap) ::BitBlt(window, update.left, update.top, update.right - update.left, update.bottom - update.top,
+                             memory, update.left, update.top, SRCCOPY);
+    }
+    if (bitmap) {
+        ::SelectObject(memory, previous);
+        ::DeleteObject(bitmap);
+    }
+    if (memory) ::DeleteDC(memory);
+    ::EndPaint(bar->m_hWnd, &paint);
+}
+
+BOOL MS_ABI EraseBar(CMFCToolBar* bar, CDC*) {
+    return DrawsItself(bar) || impl__Default_CWnd__IEAA_JXZ(bar) != 0;
+}
+
+// The borders and the gripper belong to the frame of the window.
+void MS_ABI MeasureBarFrame(CMFCToolBar* bar, BOOL, NCCALCSIZE_PARAMS* sizes) {
+    if (DrawsItself(bar))
+        impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(bar, &sizes->rgrc[0], ToolbarIsHorizontal(*bar));
+    else impl__Default_CWnd__IEAA_JXZ(bar);
+}
+
+void MS_ABI PaintBarFrame(CMFCToolBar* bar) {
+    auto* manager = DrawsItself(bar) ? CMFCVisualManager::GetInstance() : nullptr;
+    if (!manager) {
+        impl__Default_CWnd__IEAA_JXZ(bar);
+        return;
+    }
+    const HDC window = ::GetWindowDC(bar->m_hWnd);
+    if (!window) return;
+    CRect frame, client;
+    bar->GetWindowRect(frame);
+    bar->GetClientRect(client);
+    ::MapWindowPoints(bar->m_hWnd, nullptr, reinterpret_cast<POINT*>(static_cast<RECT*>(client)), 2);
+    client.OffsetRect(-frame.left, -frame.top);
+    frame.OffsetRect(-frame.left, -frame.top);
+    ::ExcludeClipRect(window, client.left, client.top, client.right, client.bottom);
+    CDC dc;
+    dc.m_hDC = dc.m_hAttribDC = window;
+    CRect border = frame;
+    manager->OnDrawPaneBorder(&dc, bar, border);
+    manager->OnFillBarBackground(&dc, bar, frame, CRect(0, 0, 0, 0), TRUE);
+    if ((bar->m_dwStyle & CBRS_GRIPPER) && !IsFloatingToolbar(*bar)) {
+        CRect inside = frame;
+        const bool horizontal = ToolbarIsHorizontal(*bar);
+        impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(bar, inside, horizontal);
+        CRect gripper = frame;
+        if (horizontal) gripper.right = inside.left - bar->m_cxLeftBorder;
+        else gripper.bottom = inside.top - bar->m_cxLeftBorder;
+        manager->OnDrawBarGripper(&dc, gripper, horizontal, bar);
+    }
+    dc.m_hDC = dc.m_hAttribDC = nullptr;
+    ::ReleaseDC(bar->m_hWnd, window);
+}
+
+// The gripper takes the mouse like the rest of the bar.
+LRESULT MS_ABI HitBar(CMFCToolBar* bar, CPoint) {
+    return DrawsItself(bar) ? HTCLIENT : impl__Default_CWnd__IEAA_JXZ(bar);
+}
+
+template<class... Args, class Handler>
+void OwnOrDefault(CMFCToolBar* bar, Handler handler, Args... args) {
+    if (DrawsItself(bar)) handler(bar, args...);
+    else impl__Default_CWnd__IEAA_JXZ(bar);
+}
+void MS_ABI BarMouseMove(CMFCToolBar* bar, UINT flags, CPoint point);
+void MS_ABI BarMouseLeave(CMFCToolBar* bar);
+extern "C" void MS_ABI impl__OnMouseLeave_CMFCToolBar__IEAAXXZ(CMFCToolBar*);
+void MS_ABI BarButtonDown(CMFCToolBar* bar, UINT flags, CPoint point);
+void PressBarButton(CMFCToolBar& bar, UINT flags, CPoint point);
+void ReleaseBarButton(CMFCToolBar& bar, UINT flags, CPoint point);
+void MS_ABI BarButtonUp(CMFCToolBar* bar, UINT flags, CPoint point);
+void MS_ABI BarDoubleClick(CMFCToolBar* bar, UINT flags, CPoint point);
+void MS_ABI BarCancelMode(CMFCToolBar* bar);
+void MS_ABI BarSize(CMFCToolBar* bar, UINT type, int cx, int cy);
+}
+
+void openmfc::detail::mfccore::UseCommonControl(CMFCToolBar& bar) { CommonControlBars().insert(&bar); }
+
 #define TOOLBAR_HANDLER(message, signature, handler) \
     {message, 0, 0, 0, signature, openmfc::detail::docview::ViewHandler(&handler)},
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCToolBar__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(CMFCToolBar*, CDC*, CWnd*, unsigned int);
@@ -1974,6 +2102,18 @@ OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBar, CMFCBaseToolBar)
     TOOLBAR_HANDLER(WM_SETFOCUS, AfxSig_v_W_v, impl__OnSetFocus_CMFCToolBar__IEAAXPEAVCWnd___Z)
     TOOLBAR_HANDLER(WM_SETTINGCHANGE, AfxSig_v_u_cs, impl__OnSettingChange_CMFCToolBar__IEAAXIPEB_W_Z)
     TOOLBAR_HANDLER(WM_SHOWWINDOW, AfxSig_v_u_u, impl__OnShowWindow_CMFCToolBar__IEAAXHI_Z)
+    TOOLBAR_HANDLER(WM_PAINT, AfxSig_v_v_v, PaintBar)
+    TOOLBAR_HANDLER(WM_ERASEBKGND, AfxSig_b_D_v, EraseBar)
+    TOOLBAR_HANDLER(WM_NCCALCSIZE, AfxSig_v_b_NCCALCSIZEPARAMS, MeasureBarFrame)
+    TOOLBAR_HANDLER(WM_NCPAINT, AfxSig_v_v_v, PaintBarFrame)
+    TOOLBAR_HANDLER(WM_NCHITTEST, AfxSig_l_p, HitBar)
+    TOOLBAR_HANDLER(WM_SIZE, AfxSig_v_u_ii, BarSize)
+    TOOLBAR_HANDLER(WM_MOUSEMOVE, AfxSig_v_u_p, BarMouseMove)
+    TOOLBAR_HANDLER(WM_MOUSELEAVE, AfxSig_v_v_v, BarMouseLeave)
+    TOOLBAR_HANDLER(WM_LBUTTONDOWN, AfxSig_v_u_p, BarButtonDown)
+    TOOLBAR_HANDLER(WM_LBUTTONUP, AfxSig_v_u_p, BarButtonUp)
+    TOOLBAR_HANDLER(WM_LBUTTONDBLCLK, AfxSig_v_u_p, BarDoubleClick)
+    TOOLBAR_HANDLER(WM_CANCELMODE, AfxSig_v_v_v, BarCancelMode)
     ON_NOTIFY_EX_RANGE(TTN_NEEDTEXTW, 0, 0xffff, &CMFCToolBar::OnNeedTipText)
     ON_REGISTERED_MESSAGE(impl__AFX_WM_UPDATETOOLTIPS__3IA, &CMFCToolBar::OnUpdateToolTips)
     ON_COMMAND_RANGE(ResetCommand, NewMenuCommand, &CMFCToolBar::OnToolbarCommand)
@@ -3136,9 +3276,9 @@ constexpr int toolbarRowGap = 5;
 // A wrapped separator is the break itself. It has no additional width at the
 // end of a row. A vertically docked toolbar uses a single column.
 CSize MeasureToolbar(CMFCToolBar& bar, bool vertical, bool arrange) {
-    if (!bar.GetCount()) return CSize(0, 0);
+    if (!bar.GetCount()) return DrawsItself(&bar) ? bar.GetButtonSize() : CSize(0, 0);
     ToolbarDC draw(bar, nullptr);
-    const CSize size = bar.GetButtonSize();
+    const CSize size = DrawsItself(&bar) ? CSize(bar.GetColumnWidth(), bar.GetRowHeight()) : bar.GetButtonSize();
     int x = vertical ? 0 : 1, y = vertical ? 1 : 0;
     int row = 0, right = 0, bottom = 0;
     for (int i = 0; i < bar.GetCount(); ++i) {
@@ -3790,7 +3930,7 @@ void PaintToolbarDragFeedback(const CMFCToolBar& toolbar, HDC hdc) {
 
 void PaintToolbarClient(CMFCToolBar& toolbar, HDC hdc, const RECT& update) {
     if (!hdc) return;
-    ::FillRect(hdc, &update, ::GetSysColorBrush(COLOR_BTNFACE));
+    if (!DrawsItself(&toolbar)) ::FillRect(hdc, &update, ::GetSysColorBrush(COLOR_BTNFACE));
     const LRESULT windowFont = ::SendMessageW(toolbar.GetSafeHwnd(), WM_GETFONT, 0, 0);
     const auto font = windowFont ? reinterpret_cast<HFONT>(windowFont) : static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
     const auto previous = font ? ::SelectObject(hdc, font) : nullptr;
@@ -3860,6 +4000,9 @@ LRESULT CALLBACK FeatureToolbarPaintSubclass(HWND window, UINT message, WPARAM w
         return TRUE;
     } else if (message == WM_SETCURSOR && LOWORD(lp) == HTCLIENT && SetToolbarStretchCursor(*toolbar)) {
         return TRUE;
+    } else if (DrawsItself(toolbar) && message != WM_PRINTCLIENT &&
+               (message == WM_PAINT || message == WM_LBUTTONDOWN || message == WM_CANCELMODE)) {
+        // These have handlers in the message map.
     } else if (message == WM_MOUSEMOVE && toolbar->m_bStretchButton) {
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
         impl__OnMouseMove_CMFCToolBar__IEAAXIVCPoint___Z(toolbar, static_cast<UINT>(wp), point);
@@ -3887,7 +4030,8 @@ LRESULT CALLBACK FeatureToolbarPaintSubclass(HWND window, UINT message, WPARAM w
     } else if (message == WM_CANCELMODE) {
         if (toolbar->m_bStretchButton) EndToolbarStretch(*toolbar);
         CloseToolbarMenus(*toolbar);
-    } else if ((message == WM_PAINT || message == WM_PRINTCLIENT) && HasToolbarPaintContent(*toolbar)) {
+    } else if ((message == WM_PAINT || message == WM_PRINTCLIENT) &&
+               (DrawsItself(toolbar) || HasToolbarPaintContent(*toolbar))) {
         if (message == WM_PRINTCLIENT) {
             RECT client{};
             if (::GetClientRect(window, &client)) PaintToolbarClient(*toolbar, reinterpret_cast<HDC>(wp), client);
@@ -3953,6 +4097,8 @@ void DeleteToolbarCopies(CObList& list) {
 }
 
 CMFCToolBar::~CMFCToolBar() {
+    SelfDrawnBars().erase(this);
+    CommonControlBars().erase(this);
     if (m_hWnd) UnregisterToolbar(this);
     CTooltipManager::DeleteToolTip(m_pToolTip);
     DeleteToolbarCopies(m_OrigButtons);
@@ -3970,24 +4116,32 @@ BOOL CMFCToolBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
 }
 BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD controlStyle, DWORD dwStyle, CRect borders, UINT nID) {
     if (!pParentWnd || m_hWnd) return FALSE;
+    const bool selfDrawn = !NeedsCommonControl(*this);
+    const DWORD frameStyle = m_dwStyle;
+    if (selfDrawn) SelfDrawnBars().insert(this);
     INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_BAR_CLASSES};
     ::InitCommonControlsEx(&controls);
     const RECT bounds{};
     const DWORD common = WS_CLIPSIBLINGS | WS_CLIPCHILDREN | CCS_NORESIZE | CCS_NOPARENTALIGN |
                          CCS_NODIVIDER | controlStyle;
-    if (!CWnd::Create(TOOLBARCLASSNAMEW, nullptr, (dwStyle & 0xffff0000u) | common,
-                      bounds, pParentWnd, nID)) return FALSE;
+    const CString className = selfDrawn ? RegisterWindowClass(L"Afx:ToolBar") : CString(TOOLBARCLASSNAMEW);
+    const DWORD windowStyle = (dwStyle & 0xffff0000u) & ~(selfDrawn ? CBRS_GRIPPER : 0);
+    // The size of the frame depends on the style of the pane.
+    m_dwStyle = dwStyle | common | 0x00400000u;
+    m_cxLeftBorder = borders.left;
+    m_cxRightBorder = borders.right;
+    m_cyTopBorder = borders.top;
+    m_cyBottomBorder = borders.bottom;
+    if (!CWnd::Create(className, nullptr, windowStyle | common, bounds, pParentWnd, nID)) {
+        m_dwStyle = frameStyle;
+        return FALSE;
+    }
 
     if (!::SetWindowSubclass(m_hWnd, FeatureToolbarPaintSubclass, reinterpret_cast<UINT_PTR>(this),
                              reinterpret_cast<DWORD_PTR>(this))) {
         DestroyWindow();
         return FALSE;
     }
-    m_dwStyle = dwStyle | common | 0x00400000u;
-    m_cxLeftBorder = borders.left;
-    m_cxRightBorder = borders.right;
-    m_cyTopBorder = borders.top;
-    m_cyBottomBorder = borders.bottom;
     g_toolBarStates[this].parent = pParentWnd;
     ::SendMessageW(m_hWnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
     RegisterToolbarDropTarget(*this);
@@ -4130,10 +4284,17 @@ void CMFCToolBar::SetSizes(SIZE sizeButton, SIZE sizeImage) {
     }
 }
 CSize CMFCToolBar::GetButtonSize() const {
-    if (m_bLocked) return m_bLargeIconsAreEnbaled ? m_sizeCurButtonLocked : m_sizeButtonLocked;
+    // Some visual managers draw a wider border.
+    CSize extra(0, 0);
+    if (DrawsItself(this) && IsButtonExtraSizeAvailable())
+        extra = CMFCVisualManager::GetInstance()->GetButtonExtraBorder();
+    if (m_bLocked) {
+        const CSize& locked = m_bLargeIconsAreEnbaled ? m_sizeCurButtonLocked : m_sizeButtonLocked;
+        return CSize(locked.cx + extra.cx, locked.cy + extra.cy);
+    }
     const auto size = m_bLargeIconsAreEnbaled ? impl__m_sizeCurButton_CMFCToolBar__1VCSize__A :
                                                 impl__m_sizeButton_CMFCToolBar__1VCSize__A;
-    return CSize(size.cx, size.cy);
+    return CSize(size.cx + extra.cx, size.cy + extra.cy);
 }
 void CMFCToolBar::EnableDocking(DWORD dwDockStyle) {
     g_toolBarStates[this].dockStyle = dwDockStyle;
@@ -4155,8 +4316,12 @@ void CMFCToolBar::AdjustLayout() {
         ::SendMessageW(m_hWnd, TB_SETBUTTONSIZE, 0, MAKELPARAM(state.buttonSize.cx, state.buttonSize.cy));
         ::SendMessageW(m_hWnd, TB_SETBITMAPSIZE, 0, MAKELPARAM(state.imageSize.cx, state.imageSize.cy));
         ::SendMessageW(m_hWnd, TB_AUTOSIZE, 0, 0);
-        if (GetRuntimeClass() == RUNTIME_CLASS(CMFCToolBar))
+        if (DrawsItself(this)) {
+            AdjustLocations();
+            if (m_pDockBarRow) RelayoutBarOwner(*this);
+        } else if (GetRuntimeClass() == RUNTIME_CLASS(CMFCToolBar)) {
             impl__AdjustLocations_CMFCToolBar__MEAAXXZ(this);
+        }
         ::InvalidateRect(m_hWnd, nullptr, TRUE);
     }
 
@@ -4480,6 +4645,10 @@ extern "C" int MS_ABI impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButto
 }
 
 CSize CMFCToolBar::CalcFixedLayout(BOOL stretch, BOOL horizontal) {
+    if (DrawsItself(this)) {
+        constexpr DWORD modeStretch = 1, modeHorizontal = 2;
+        return CalcLayout((stretch ? modeStretch : 0) | (horizontal ? modeHorizontal : 0), -1);
+    }
     const HWND toolbar = m_hWnd;
     const bool horizontalControl = toolbar && (::GetWindowLongPtrW(toolbar, GWL_STYLE) & CCS_VERT) == 0;
     SIZE content{};
@@ -4753,8 +4922,18 @@ extern "C" void MS_ABI impl__DrawSeparator_CMFCToolBar__MEAAXPEAVCDC__AEBVCRect_
 void CMFCToolBar::DoPaint(CDC* dc) {
     const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     if (!hdc) return;
+    HGDIOBJ previousFont = nullptr;
+    if (DrawsItself(this)) {
+        CRect client, clip;
+        GetClientRect(client);
+        ::GetClipBox(hdc, clip);
+        CMFCVisualManager::GetInstance()->OnFillBarBackground(dc, this, client, clip, FALSE);
+        ::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
+        ::SetBkMode(hdc, TRANSPARENT);
+        previousFont = ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT));
+    }
     const BOOL horizontal = ToolbarIsHorizontal(*this);
-    const int highlighted = m_iHighlighted >= 0 || !m_hWnd ? m_iHighlighted :
+    const int highlighted = m_iHighlighted >= 0 || !m_hWnd || DrawsItself(this) ? m_iHighlighted :
         static_cast<int>(::SendMessageW(m_hWnd, TB_GETHOTITEM, 0, 0));
     const int count = GetCount();
     for (int index = 0; index < count; ++index) {
@@ -4768,14 +4947,16 @@ void CMFCToolBar::DoPaint(CDC* dc) {
         const CRect& bounds = button->m_rect;
         if (bounds.IsRectEmpty() || !::RectVisible(hdc, bounds)) continue;
         if (button->m_nStyle & TBSTYLE_SEP) {
-            impl__DrawSeparator_CMFCToolBar__MEAAXPEAVCDC__AEBVCRect__H_Z(this, dc, &bounds, horizontal);
+            DrawSeparator(dc, bounds, horizontal);
             continue;
         }
         const BOOL hot = index == highlighted || index == m_iButtonCapture;
         const auto image = ToolbarImagesForButton(*this, *button, hot);
-        impl__DrawButton_CMFCToolBar__MEAAHPEAVCDC__PEAVCMFCToolBarButton__PEAVCMFCToolBarImages__HH_Z(
-            this, dc, button, image.images, hot, image.dedicatedDisabled);
+        // Pixels in the color of a button face are the background of the images.
+        if (image.images && DrawsItself(this)) image.images->SetTransparentColor(::GetSysColor(COLOR_BTNFACE));
+        DrawButton(dc, button, image.images, hot, image.dedicatedDisabled);
     }
+    if (previousFont) ::SelectObject(hdc, previousFont);
 }
 
 // Symbol: ?DoPaint@CMFCToolBar@@MEAAXPEAVCDC@@@Z
@@ -4798,8 +4979,8 @@ extern "C" int MS_ABI impl__DrawButton_CMFCToolBar__MEAAHPEAVCDC__PEAVCMFCToolBa
             combo, dc, static_cast<const RECT*>(button->m_rect), images, ToolbarIsHorizontal(*toolbar),
             customize, hot, toolbar->m_bShowHotBorder, toolbar->m_bGrayDisabledButtons && !dedicatedDisabled);
     } else {
-        ButtonOnDraw(button, dc, button->m_rect, images, ToolbarIsHorizontal(*toolbar), customize, hot,
-                     toolbar->m_bShowHotBorder, toolbar->m_bGrayDisabledButtons && !dedicatedDisabled);
+        button->OnDraw(dc, button->m_rect, images, ToolbarIsHorizontal(*toolbar), customize, hot,
+                       toolbar->m_bShowHotBorder, toolbar->m_bGrayDisabledButtons && !dedicatedDisabled);
     }
     return TRUE;
 }
@@ -6246,8 +6427,130 @@ bool TryStartToolbarButtonDrag(CMFCToolBar& toolbar, CPoint point) {
 
 // Symbol: ?OnLButtonDown@CMFCToolBar@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCToolBar__IEAAXIVCPoint___Z(
-    CMFCToolBar* toolbar, unsigned int, CPoint point) {
-    if (toolbar) TryStartToolbarButtonDrag(*toolbar, point);
+    CMFCToolBar* toolbar, unsigned int flags, CPoint point) {
+    if (!toolbar) return;
+    if (DrawsItself(toolbar)) PressBarButton(*toolbar, flags, point);
+    else TryStartToolbarButtonDrag(*toolbar, point);
+}
+
+namespace {
+constexpr UINT kPressedStyle = UINT(TBSTATE_PRESSED) << 16;
+constexpr UINT kCheckedStyle = UINT(TBSTATE_CHECKED) << 16;
+
+bool IsLiveBar(HWND window, const CMFCToolBar* bar) {
+    return ::IsWindow(window) && CWnd::FromHandlePermanent(window) == bar;
+}
+
+bool ClickOpens(CMFCToolBar& bar, CMFCToolBarButton& button, CPoint point) {
+    const POINT position = point;
+    if (auto* menu = AsMenuButton(&button); menu && menu->ClickMenu(&bar, &position)) return true;
+    if (auto* combo = AsComboButton(&button); combo && !openmfc::detail::HitToolBarComboArrow(*combo, point)) return false;
+    return button.OnClick(&bar, FALSE) != FALSE;
+}
+
+void PressBarButton(CMFCToolBar& bar, UINT flags, CPoint point) {
+    const HWND window = bar.m_hWnd;
+    if (TryStartToolbarButtonDrag(bar, point)) return;
+    const int hit = ToolbarHitTest(bar, point);
+    if (hit < 0) {
+        impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(&bar, flags, point);
+        return;
+    }
+    impl__UpdateButton_CMFCToolBar__QEAAXH_Z(&bar, hit);
+    auto* button = bar.GetButton(hit);
+    if (!button || ((button->m_nStyle & kToolbarPaintDisabled) && !bar.AllowSelectDisabled())) return;
+    bar.m_iButtonCapture = hit;
+    bar.m_iHighlighted = hit;
+    SetToolbarButtonStyle(bar, hit, button->m_nStyle | kPressedStyle);
+    ::UpdateWindow(window);
+    ShowToolbarPrompt(bar, button->m_nID);
+    const HWND capture = ::GetCapture();
+    bar.m_pWndLastCapture = capture && capture != window ? CWnd::FromHandle(capture) : nullptr;
+    ::SetCapture(window);
+    if (!ClickOpens(bar, *button, point) || !IsLiveBar(window, &bar)) return;
+
+    // The button did its work already, for example with a menu.
+    const int index = impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButton___Z(&bar, button);
+    bar.m_iButtonCapture = -1;
+    if (::GetCapture() == window) ::ReleaseCapture();
+    bar.m_pWndLastCapture = nullptr;
+    if (index < 0) return;
+    SetToolbarButtonStyle(bar, index, button->m_nStyle & ~kPressedStyle);
+    bar.m_iHighlighted = -1;
+    if (!button->IsDroppedDown()) ChangeHotButton(bar, -1);
+    ::UpdateWindow(window);
+}
+
+void ReleaseBarButton(CMFCToolBar& bar, UINT flags, CPoint point) {
+    const HWND window = bar.m_hWnd;
+    const int captured = bar.m_iButtonCapture;
+    if (captured < 0) {
+        impl__OnLButtonUp_CPane__IEAAXIVCPoint___Z(&bar, flags, point);
+        return;
+    }
+    const int hit = ToolbarHitTest(bar, point);
+    if (::GetCapture() == window) ::ReleaseCapture();
+    bar.m_pWndLastCapture = nullptr;
+    auto* button = bar.GetButton(captured);
+    bool toggled = false;
+    if (button && hit == captured) {
+        impl__UpdateButton_CMFCToolBar__QEAAXH_Z(&bar, captured);
+        ShowIdleMessage(bar);
+        bar.m_iHighlighted = -1;
+        if (!(button->m_nStyle & kToolbarPaintDisabled) && !bar.OnSendCommand(button)) {
+            impl__InvalidateButton_CMFCToolBar__QEAAPEAVCMFCToolBarButton__H_Z(&bar, captured);
+            ::UpdateWindow(window);
+            const UINT command = button->m_nID;
+            toggled = (button->m_nStyle & TBSTYLE_CHECK) != 0;
+            if (!button->OnClickUp() && command && command != UINT(-1))
+                ::SendMessageW(ToolbarOwner(bar), WM_COMMAND, command, 0);
+        }
+    } else {
+        ShowIdleMessage(bar);
+        bar.m_iHighlighted = -1;
+    }
+    if (!IsLiveBar(window, &bar)) return;
+    bar.m_iButtonCapture = -1;
+    // The command can replace the buttons.
+    const int index = impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButton___Z(&bar, button);
+    if (index >= 0) {
+        impl__UpdateButton_CMFCToolBar__QEAAXH_Z(&bar, index);
+        UINT style = button->m_nStyle & ~kPressedStyle;
+        if (toggled) style ^= kCheckedStyle;
+        SetToolbarButtonStyle(bar, index, style);
+        impl__InvalidateButton_CMFCToolBar__QEAAPEAVCMFCToolBarButton__H_Z(&bar, index);
+    }
+    ::UpdateWindow(window);
+    bar.m_ptLastMouse = CPoint(-1, -1);
+    impl__OnMouseMove_CMFCToolBar__IEAAXIVCPoint___Z(&bar, flags, point);
+}
+
+void MS_ABI BarButtonDown(CMFCToolBar* bar, UINT flags, CPoint point) {
+    if (DrawsItself(bar)) PressBarButton(*bar, flags, point);
+    else impl__Default_CWnd__IEAA_JXZ(bar);
+}
+
+void MS_ABI BarButtonUp(CMFCToolBar* bar, UINT flags, CPoint point) {
+    if (!DrawsItself(bar)) impl__Default_CWnd__IEAA_JXZ(bar);
+    else if (bar->m_bStretchButton) impl__OnLButtonUp_CMFCToolBar__IEAAXIVCPoint___Z(bar, flags, point);
+    else ReleaseBarButton(*bar, flags, point);
+}
+
+void MS_ABI BarDoubleClick(CMFCToolBar* bar, UINT flags, CPoint point) {
+    OwnOrDefault(bar, &impl__OnLButtonDblClk_CMFCToolBar__IEAAXIVCPoint___Z, flags, point);
+}
+
+// The pane follows the mouse while its gripper is dragged.
+void MS_ABI BarMouseMove(CMFCToolBar* bar, UINT flags, CPoint point) {
+    if (DrawsItself(bar) && bar->m_bCaptured) impl__OnMouseMove_CPane__IEAAXIVCPoint___Z(bar, flags, point);
+    else OwnOrDefault(bar, &impl__OnMouseMove_CMFCToolBar__IEAAXIVCPoint___Z, flags, point);
+}
+
+void MS_ABI BarMouseLeave(CMFCToolBar* bar) { OwnOrDefault(bar, &impl__OnMouseLeave_CMFCToolBar__IEAAXXZ); }
+void MS_ABI BarCancelMode(CMFCToolBar* bar) { OwnOrDefault(bar, &impl__OnCancelMode_CMFCToolBar__IEAAXXZ); }
+void MS_ABI BarSize(CMFCToolBar* bar, UINT type, int cx, int cy) {
+    OwnOrDefault(bar, &impl__OnSize_CMFCToolBar__IEAAXIHH_Z, type, cx, cy);
+}
 }
 
 // Retail (RVA 0x151260, mfc140u; the WM_LBUTTONUP entry of the message map)
@@ -6255,8 +6558,12 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCToolBar__IEAAXIVCPoint___Z(
 // outside the six-pixel grip. The common control still routes ordinary clicks.
 // Symbol: ?OnLButtonUp@CMFCToolBar@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCToolBar__IEAAXIVCPoint___Z(
-    CMFCToolBar* toolbar, unsigned int, CPoint point) {
-    if (!toolbar || !toolbar->m_bStretchButton) return;
+    CMFCToolBar* toolbar, unsigned int flags, CPoint point) {
+    if (!toolbar) return;
+    if (!toolbar->m_bStretchButton) {
+        if (DrawsItself(toolbar)) ReleaseBarButton(*toolbar, flags, point);
+        return;
+    }
 
     auto* button = toolbar->m_pDragButton;
     const HWND window = toolbar->GetSafeHwnd();
@@ -6880,6 +7187,11 @@ void RestoreNativeToolbarButtons(CMFCToolBar& toolbar) {
     SyncToolbarButtonList(toolbar);
     const HWND window = toolbar.GetSafeHwnd();
     if (!window) return;
+    if (DrawsItself(&toolbar)) {
+        for (int i = 0; i < toolbar.GetCount(); ++i) RestoreToolbarControl(toolbar, *toolbar.GetButton(i));
+        toolbar.AdjustLayout();
+        return;
+    }
     while (::SendMessageW(window, TB_BUTTONCOUNT, 0, 0) > 0) {
         if (!::SendMessageW(window, TB_DELETEBUTTON, 0, 0)) break;
     }

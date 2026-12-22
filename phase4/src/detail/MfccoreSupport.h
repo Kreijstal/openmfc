@@ -1066,9 +1066,6 @@ struct TasksPaneTaskState {
 } } }
 
 namespace openmfc { namespace detail { namespace mfccore {
-extern thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
-} } }
-namespace openmfc { namespace detail { namespace mfccore {
 extern thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGridCtrlState>& g_propertyGridCtrlStates;
 } } }
 namespace openmfc { namespace detail { namespace mfccore {

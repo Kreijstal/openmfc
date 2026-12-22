@@ -9,16 +9,12 @@
 #include "detail/MfccoreSupport.h"
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows@@SAPEAVCObject@@XZ
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCCaptionBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerWindows__SAPEAVCObject__XZ() { return new CMFCVisualManagerWindows(); }
 // Symbol: ?GetThisClass@CMFCVisualManagerWindows@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManagerWindows__SAPEAUCRuntimeClass__XZ() { return CMFCVisualManagerWindows::GetThisClass(); }
 // Symbol: ?GetRuntimeClass@CMFCVisualManagerWindows@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManagerWindows__UEBAPEAUCRuntimeClass__XZ(CMFCVisualManagerWindows* pThis) { return CMFCVisualManagerWindows::GetThisClass(); }
-// Symbol: ?OnDrawButtonBorder@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
-extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
-    CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
-    pThis->CMFCVisualManager::OnDrawButtonBorder(pDC, pButton, rect, state);
-}
 // Symbol: ?OnDrawComboDropButton@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@VCRect@@HHHPEAVCMFCToolBarComboBoxButton@@@Z
 extern "C" void MS_ABI impl__OnDrawComboDropButton_CMFCVisualManagerWindows__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CRect rect, int bDisabled, int bIsDropped, int bIsHighlighted, CMFCToolBarComboBoxButton* pButton) {
@@ -288,6 +284,26 @@ inline void* VMW_ThemeHandle(const void* pVM, std::ptrdiff_t off)
     return h;
 }
 
+bool VMW_DrawPart(const CMFCVisualManagerWindows* manager, CMFCBaseVisualManager::ThemePart theme, CDC* dc,
+                  int part, int state, const RECT& rect) {
+    const HANDLE handle = manager ? manager->Theme(theme) : nullptr;
+    return handle && dc && dc->GetSafeHdc() &&
+        SUCCEEDED(::DrawThemeBackground(handle, dc->GetSafeHdc(), part, state, &rect, nullptr));
+}
+
+bool VMW_IsThemedButton(const CMFCVisualManagerWindows* manager, const CMFCToolBarButton* button) {
+    return manager && button && manager->Theme(CMFCBaseVisualManager::Toolbar);
+}
+
+// The state of a toolbar button in the theme, or zero for one without a frame.
+int VMW_ButtonState(const CMFCToolBarButton& button, int state) {
+    const auto has = [&](UINT flag) { return (button.m_nStyle & (flag << 16)) != 0; };
+    if (has(TBSTATE_ENABLED)) return 0;   // the flag of the disabled state in a button style
+    if (has(TBSTATE_CHECKED)) return TS_CHECKED;
+    if (state != CMFCVisualManager::ButtonsIsHighlighted && !has(TBSTATE_PRESSED)) return 0;
+    return has(TBSTATE_PRESSED) ? TS_PRESSED : TS_HOT;
+}
+
 // CDC::Draw3dRect(LPCRECT, COLORREF clrTopLeft, COLORREF clrBottomRight)
 // (retail 0x2a3b00): one-pixel top/left edges in clrTopLeft, one-pixel
 // bottom/right edges in clrBottomRight.  Open-coded with ::FillRect for the
@@ -323,21 +339,13 @@ void VMW_Draw3dRect(CDC* pDC, const CRect& rect, COLORREF clrTopLeft, COLORREF c
 
 } // namespace
 
-// CMFCVisualManagerWindows::GetButtonExtraBorder (retail 0x1b9070) is
-//     return CSize(m_hTheme@+0x08 != NULL ? 2 : 2*0, same);
-// i.e. the whole body is
-//     mov 0x8(%rcx),%rax ; neg %rax ; sbb %ecx,%ecx ; and $0x2,%ecx
-//     mov %ecx,(%rdx) ; mov %ecx,0x4(%rdx) ; mov %rdx,%rax
-// -- CSize(2,2) when the theme handle at +0x08 is non-NULL, CSize(0,0)
-// otherwise, written through the hidden return slot in RDX which is also
-// returned in RAX.  The handle is never opened here, so this returns CSize(0,0).
-// (The previous body returned nullptr without writing the caller's slot at all,
-// which left an MSVC caller's CSize uninitialised.)
+// Themed buttons have a border that is two pixels wider.
 // Symbol: ?GetButtonExtraBorder@CMFCVisualManagerWindows@@UEBA?AVCSize@@XZ
 extern "C" CSize* MS_ABI impl__GetButtonExtraBorder_CMFCVisualManagerWindows__UEBA_AVCSize__XZ(
-    const CMFCVisualManagerWindows* /*pThis*/, CSize* pRet)
+    const CMFCVisualManagerWindows* pThis, CSize* pRet)
 {
-    if (pRet != nullptr) { pRet->cx = 0; pRet->cy = 0; }
+    const int border = pThis && VMW_ThemeHandle(pThis, kVMW_hThemeWindow) ? 2 : 0;
+    if (pRet != nullptr) *pRet = CSize(border, border);
     return pRet;
 }
 
@@ -394,6 +402,13 @@ extern "C" int MS_ABI impl__IsDefaultWinXPPopupButton_CMFCVisualManagerWindows__
         pButton->m_bIsCloseButton && pButton->m_bIsCaptionButton;
 }
 
+// Symbol: ?OnDrawButtonBorder@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
+extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+    CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
+    if (VMW_IsThemedButton(pThis, pButton)) return;   // drawn with the interior
+    pThis->CMFCVisualManager::OnDrawButtonBorder(pDC, pButton, rect, state);
+}
+
 // CMFCVisualManagerWindows::IsWinXPThemeAvailable (retail 0x1b7110), a static:
 //     CMFCVisualManager* p = CMFCVisualManager::m_pVisManager;          // 0x1b7119
 //     if (p != NULL && p->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows)))  // 0x233310
@@ -429,15 +444,22 @@ extern "C" int MS_ABI impl__IsWinXPThemeAvailable_CMFCVisualManagerWindows__SAHX
     return FALSE;
 }
 
-// CMFCVisualManagerWindows::OnDrawBarGripper (retail 0x1b7480):
-//     if (m_hTheme@+0x18 == NULL || pBar == NULL || pBar->m_hWnd(+0x40) == NULL)
-//         { CMFCVisualManagerOfficeXP::OnDrawBarGripper(pDC, rectGripper, bHorz, pBar); return; }  // 0x1aca30
-//     ... otherwise a themed REBAR gripper drawn through +0x18 ...
-// The +0x18 handle is NULL here, so the OfficeXP call is the reachable branch.
 // Symbol: ?OnDrawBarGripper@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@VCRect@@HPEAVCBasePane@@@Z
 extern "C" void MS_ABI impl__OnDrawBarGripper_CMFCVisualManagerWindows__UEAAXPEAVCDC__VCRect__HPEAVCBasePane___Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CRect rectGripper, int bHorz, CBasePane* pBar)
 {
+    if (pBar && pBar->m_hWnd && !pBar->IsKindOf(RUNTIME_CLASS(CDockablePane)) &&
+        pThis->Theme(CMFCBaseVisualManager::Rebar)) {
+        CRect grip = rectGripper;
+        if (bHorz) {
+            grip.DeflateRect(0, 2);
+            grip.left = grip.CenterPoint().x - 2;
+        } else {
+            grip.DeflateRect(2, 0);
+            grip.top = grip.CenterPoint().y - 2;
+        }
+        if (VMW_DrawPart(pThis, CMFCBaseVisualManager::Rebar, pDC, bHorz ? RP_GRIPPER : RP_GRIPPERVERT, 0, *static_cast<const RECT*>(grip))) return;
+    }
     impl__OnDrawBarGripper_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__HPEAVCBasePane___Z(
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, rectGripper, bHorz, pBar);
 }
@@ -458,16 +480,14 @@ extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManagerWindows__UEAAHPE
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, rect, pEdit, state, pclrText);
 }
 
-// CMFCVisualManagerWindows::OnDrawButtonSeparator (retail 0x1b7ff0):
-//     if (m_hTheme@+0x10 == NULL)
-//         { CMFCVisualManagerOfficeXP::OnDrawButtonSeparator(pDC, pButton, rect, state, bHorz); return; }  // 0x1b1820
-//     ::InflateRect(&rect, 2, 2);
-//     ::DrawThemeBackground(+0x10, pDC->m_hDC, bHorz ? 5 : 6, 0, &rect, NULL);
-// The +0x10 handle is NULL here, so the OfficeXP call is the reachable branch.
 // Symbol: ?OnDrawButtonSeparator@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@H@Z
 extern "C" void MS_ABI impl__OnDrawButtonSeparator_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager__H_Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, int state, int bHorz)
 {
+    if (pThis->Theme(CMFCBaseVisualManager::Toolbar)) {
+        rect.InflateRect(2, 2);
+        if (VMW_DrawPart(pThis, CMFCBaseVisualManager::Toolbar, pDC, bHorz ? TP_SEPARATOR : TP_SEPARATORVERT, 0, *static_cast<const RECT*>(rect))) return;
+    }
     impl__OnDrawButtonSeparator_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager__H_Z(
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, pButton, rect, state, bHorz);
 }
@@ -789,16 +809,11 @@ extern "C" void MS_ABI impl__OnDrawScrollButtons_CMFCVisualManagerWindows__UEAAX
         pDC, iImage, pRect, 0 /* the IMAGE_STATE retail passes */, &sizeZero);
 }
 
-// CMFCVisualManagerWindows::OnDrawSeparator (retail 0x1b8090):
-//     if (m_hTheme@+0x10 == NULL || pBar->[+0xf4] != 0)
-//         { CMFCVisualManagerOfficeXP::OnDrawSeparator(pDC, pBar, rect, bHorz); return; }  // 0x1ada00
-//     ... otherwise a themed separator drawn through +0x10, with an extra
-//     CObject::IsKindOf test on pBar ...
-// The +0x10 handle is NULL here, so the OfficeXP call is the reachable branch.
 // Symbol: ?OnDrawSeparator@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@H@Z
 extern "C" void MS_ABI impl__OnDrawSeparator_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCBasePane__VCRect__H_Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CBasePane* pBar, CRect rect, int bHorz)
 {
+    if (VMW_DrawPart(pThis, CMFCBaseVisualManager::Toolbar, pDC, bHorz ? TP_SEPARATOR : TP_SEPARATORVERT, 0, *static_cast<const RECT*>(rect))) return;
     impl__OnDrawSeparator_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCBasePane__VCRect__H_Z(
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, pBar, rect, bHorz);
 }
@@ -828,6 +843,11 @@ extern "C" void MS_ABI impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerWindows_
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCStatusBar* pBar, CRect rectPane, unsigned int uiID,
     unsigned int nStyle)
 {
+    if (pThis->Theme(CMFCBaseVisualManager::Status)) {
+        if (!(nStyle & SBT_NOBORDERS))
+            VMW_DrawPart(pThis, CMFCBaseVisualManager::Status, pDC, SP_PANE, 0, *static_cast<const RECT*>(rectPane));
+        return;
+    }
     impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect__II_Z(
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, pBar, rectPane, uiID, nStyle);
 }
@@ -843,6 +863,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerWindows_
 extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect___Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCStatusBar* pBar, CRect rectSizeBox)
 {
+    if (VMW_DrawPart(pThis, CMFCBaseVisualManager::Status, pDC, SP_GRIPPER, 0, *static_cast<const RECT*>(rectSizeBox))) return;
     impl__OnDrawStatusBarSizeBox_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect___Z(
         pThis, pDC, pBar, rectSizeBox);
 }
@@ -1019,35 +1040,33 @@ extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManagerWindows__UEAAHPEAV
         pThis, pDC, rect, pTabWnd);
 }
 
-// CMFCVisualManagerWindows::OnFillBarBackground (retail 0x1b7870):
-//     if ((pBar->IsKindOf(RUNTIME_CLASS(CMFCStatusBar)) || pBar->IsKindOf(RUNTIME_CLASS(CMFCRibbonStatusBar)))
-//         && m_hTheme@+0x28 != NULL) { ::DrawThemeBackground(+0x28, ..., 0, 0, rectClient, NULL); return; }
-//     if (m_hTheme@+0x18 == NULL || pBar->[+0xf4] != 0
-//         || pBar->IsKindOf(RUNTIME_CLASS(CMFCCaptionBar)) || pBar->IsKindOf(RUNTIME_CLASS(CMFCColorBar)))
-//         { CMFCVisualManagerOfficeXP::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea); return; } // 0x1ad730
-//     (the CRuntimeClass statics at 0x30f690 / 0x30b0c0 / 0x2ddcf8 / 0x3aa0e8 are
-//     not exports; their m_lpszClassName strings were read out of the PE)
-//     ... otherwise a rebar / toolbar themed fill, or the visual-manager virtual
-//     at vtable +0x48 (CMFCBaseVisualManager::FillReBarPane) ...
-// Both handles are NULL here, so the OfficeXP call is the reachable branch.
+// Toolbars, menu bars and docked panes look like the bands of a rebar.
 // Symbol: ?OnFillBarBackground@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@2H@Z
 extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea)
 {
+    const bool status = pBar && (pBar->IsKindOf(RUNTIME_CLASS(CMFCStatusBar)) || pBar->IsKindOf(RUNTIME_CLASS(CMFCRibbonStatusBar)));
+    if (status && VMW_DrawPart(pThis, CMFCBaseVisualManager::Status, pDC, 0, 0, *static_cast<const RECT*>(rectClient))) return;
+    const bool plain = pBar && !status && !pBar->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar)) &&
+        !pBar->IsKindOf(RUNTIME_CLASS(CMFCRibbonBar)) && !pBar->IsKindOf(impl__GetThisClass_CMFCCaptionBar__SAPEAUCRuntimeClass__XZ());
+    if (plain && pThis->Theme(CMFCBaseVisualManager::Rebar)) {
+        pThis->FillReBarPane(pDC, pBar, rectClient);
+        return;
+    }
     impl__OnFillBarBackground_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, pBar, rectClient, rectClip, bNCArea);
 }
 
-// CMFCVisualManagerWindows::OnFillButtonInterior (retail 0x1b7ad0):
-//     if (m_hTheme@+0x10 == NULL)
-//         { CMFCVisualManagerOfficeXP::OnFillButtonInterior(pDC, pButton, rect, state); return; } // 0x1aded0
-//     ... otherwise it derives a TP_BUTTON state from the button's runtime class
-//     and its +0x80 parent, then ::DrawThemeBackground(+0x10, ..., 1, state, rect, NULL) ...
-// The +0x10 handle is NULL here, so the OfficeXP call is the reachable branch.
+// The theme draws the button with its border.
 // Symbol: ?OnFillButtonInterior@CMFCVisualManagerWindows@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
 extern "C" void MS_ABI impl__OnFillButtonInterior_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, int state)
 {
+    if (VMW_IsThemedButton(pThis, pButton)) {
+        const int part = VMW_ButtonState(*pButton, state);
+        if (part) VMW_DrawPart(pThis, CMFCBaseVisualManager::Toolbar, pDC, TP_BUTTON, part, *static_cast<const RECT*>(rect));
+        return;
+    }
     impl__OnFillButtonInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
         reinterpret_cast<CMFCVisualManagerOfficeXP*>(pThis), pDC, pButton, rect, state);
 }

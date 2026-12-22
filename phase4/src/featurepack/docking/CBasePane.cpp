@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/FeaturePackDockSite.h"
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/SdkVirtual.h"
@@ -33,7 +34,7 @@ extern "C" int MS_ABI impl__CreateEx_CBasePane__UEAAHKPEB_W0KAEBUtagRECT__PEAVCW
     return TRUE;
 }
 // Symbol: ?ShowPane@CBasePane@@UEAAXHHH@Z
-extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(CBasePane* pThis, int bShow, int, int) {
+extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(CBasePane* pThis, int bShow, int bDelay, int) {
     if (pThis == nullptr) return;
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Cbarcore);
@@ -41,6 +42,7 @@ extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(CBasePane* pThis, in
     }
     if (pThis->GetSafeHwnd() != nullptr) {
         pThis->ShowWindow(bShow ? SW_SHOW : SW_HIDE);
+        if (!bDelay) openmfc::detail::mfccore::RelayoutBarOwner(*pThis);
     }
 }
 // Symbol: ?GetRuntimeClass@CBasePane@@UEBAPEAUCRuntimeClass@@XZ
@@ -248,7 +250,7 @@ extern "C" void MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTr
     const CWnd* pThis, CString* rString);
 extern "C" OLECHAR* MS_ABI impl__AllocSysString___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEBAPEA_WXZ(
     void* pThis);
-extern "C" int MS_ABI impl__ExecuteDlgInit_CWnd__QEAAHPEAX_Z(CWnd* pThis, void* lpResource);
+extern "C" int MS_ABI impl__ExecuteDlgInit_CWnd__QEAAHPEB_W_Z(CWnd* pThis, const wchar_t* name);
 extern "C" int MS_ABI impl__UpdateData_CWnd__QEAAHH_Z(CWnd* pThis, int bSaveAndValidate);
 extern "C" LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
     const CWnd* pThis, CPoint point, TOOLINFOW* pTI);
@@ -1192,9 +1194,9 @@ extern "C" __int64 MS_ABI impl__HandleInitDialog_CBasePane__IEAA_J_K_J_Z(
     (void)lParam;
     if (pThis == nullptr) return 0;
     if (pThis->m_lpszBarTemplateName != nullptr &&
-        !impl__ExecuteDlgInit_CWnd__QEAAHPEAX_Z(
+        !impl__ExecuteDlgInit_CWnd__QEAAHPEB_W_Z(
             static_cast<CWnd*>(pThis),
-            const_cast<wchar_t*>(pThis->m_lpszBarTemplateName))) {
+            pThis->m_lpszBarTemplateName)) {
         return 0;
     }
     return impl__UpdateData_CWnd__QEAAHH_Z(static_cast<CWnd*>(pThis), FALSE) != 0 ? 1 : 0;
@@ -1491,9 +1493,7 @@ extern "C" __int64 MS_ABI impl__OnHelpHitTest_CBasePane__IEAA_J_K_J_Z(
 // test -- says yes, else AFXGetParentFrame(this).)
 // Symbol: ?OnIdleUpdateCmdUI@CBasePane@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CBasePane__IEAA_J_K_J_Z(
-    CBasePane* pThis, unsigned __int64 wParam, __int64 lParam) {
-    (void)wParam;
-    (void)lParam;
+    CBasePane* pThis, unsigned __int64 wParam, __int64) {
     if (pThis == nullptr) return 0;
     if ((impl__GetStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pThis)) & WS_VISIBLE) == 0) {
         return 0;
@@ -1503,6 +1503,10 @@ extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CBasePane__IEAA_J_K_J_Z(
         (impl__GetStyle_CWnd__QEBAKXZ(pParentDockBar) & WS_VISIBLE) == 0) {
         return 0;
     }
+    // The frame decides about the commands of the pane.
+    auto* target = static_cast<CWnd*>(CWnd::FromHandlePermanent(pThis->m_hWndOwner ? pThis->m_hWndOwner : ::GetParent(pThis->m_hWnd)));
+    if (!target || !target->IsFrameWnd()) target = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
+    if (target) pThis->OnUpdateCmdUI(static_cast<CFrameWnd*>(target), wParam != 0);
     return 0;
 }
 
@@ -1526,7 +1530,7 @@ extern "C" void MS_ABI impl__OnPaint_CBasePane__IEAAXXZ(CBasePane* pThis) {
     CPaintDC* pDC = reinterpret_cast<CPaintDC*>(dcStorage);
     impl___0CPaintDC__QEAA_PEAVCWnd___Z(pDC, static_cast<CWnd*>(pThis));
     if ((impl__GetStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pThis)) & WS_VISIBLE) != 0) {
-        impl__DoPaint_CBasePane__MEAAXPEAVCDC___Z(pThis, static_cast<CDC*>(pDC));
+        pThis->DoPaint(static_cast<CDC*>(pDC));
     }
     impl___1CPaintDC__UEAA_XZ(pDC);
 }
