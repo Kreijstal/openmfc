@@ -762,7 +762,7 @@ extern "C" int MS_ABI impl__CanShowOnMDITabs_CMDIChildWndEx__UEAAHXZ(CMDIChildWn
     if (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_VISIBLE) {
         return TRUE;
     }
-    CDocument* pDoc = impl__GetActiveDocument_CFrameWnd__UEAAPEAVCDocument__XZ(pThis);
+    CDocument* pDoc = pThis->GetActiveDocument();
     if (!pDoc) {
         return FALSE;
     }
@@ -2193,8 +2193,8 @@ extern "C" void MS_ABI impl__OnPressTaskbarThmbnailCloseButton_CMDIChildWndEx__U
     if (!impl__IsWindowEnabled_CWnd__QEBAHXZ(pFrame)) {
         return;
     }
-    CDocument* pDoc = impl__GetActiveDocument_CFrameWnd__UEAAPEAVCDocument__XZ(pThis);
-    if (pDoc != nullptr && impl__IsModified_CDocument__UEBAHXZ(pDoc)) {
+    CDocument* pDoc = pThis->GetActiveDocument();
+    if (pDoc != nullptr && pDoc->IsModified()) {
         impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(pThis);
     }
     ::PostMessage(pThis->m_hWnd, WM_CLOSE, 0, 0);

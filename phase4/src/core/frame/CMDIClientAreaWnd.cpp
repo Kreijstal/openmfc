@@ -710,11 +710,7 @@ void FrameRecalcLayout(CFrameWnd* pFrame, BOOL bNotify) {
     if (pFrame == nullptr) {
         return;
     }
-    if (CMDIFrameWndEx* pEx = AsFrameEx(pFrame)) {
-        impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pEx, bNotify);
-    } else {
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrame, bNotify);
-    }
+    pFrame->RecalcLayout(bNotify);
 }
 
 } // namespace

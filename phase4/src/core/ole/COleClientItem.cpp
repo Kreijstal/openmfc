@@ -1971,10 +1971,9 @@ extern "C" int MS_ABI impl__OnScrollBy_COleClientItem__MEAAHVCSize___Z(
     CSplitterWnd* pSplitter =
         impl__GetParentSplitter_CView__SAPEAVCSplitterWnd__PEBVCWnd__H_Z(pView, FALSE);
     if (pSplitter) {
-        return impl__DoScrollBy_CSplitterWnd__UEAAHPEAVCView__VCSize__H_Z(
-            pSplitter, pView, sizeExtent, TRUE);
+        return pSplitter->DoScrollBy(pView, CSize(static_cast<int>(sizeExtent), static_cast<int>(sizeExtent >> 32)), TRUE);
     }
-    return impl__OnScrollBy_CView__UEAAHVCSize__H_Z(pView, sizeExtent, TRUE);
+    return pView->OnScrollBy(CSize(static_cast<int>(sizeExtent), static_cast<int>(sizeExtent >> 32)), TRUE);
 }
 
 // Symbol: ?OnSetMenu@COleClientItem@@UEAAXPEAVCMenu@@PEAXPEAUHWND__@@@Z

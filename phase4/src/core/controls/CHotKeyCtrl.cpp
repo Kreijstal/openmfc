@@ -95,8 +95,8 @@ extern "C" void MS_ABI impl__GetHotKey_CHotKeyCtrl__QEBAXAEAG0_Z(
     }
 
     const LRESULT hotkey = ::SendMessageW(pWnd->GetSafeHwnd(), HKM_GETHOTKEY, 0, 0);
-    const unsigned short virtualKey = static_cast<unsigned short>(LOWORD(static_cast<unsigned long>(hotkey)));
-    const unsigned short modifierFlags = static_cast<unsigned short>(HIWORD(static_cast<unsigned long>(hotkey)));
+    const unsigned short virtualKey = static_cast<unsigned short>(LOBYTE(hotkey));
+    const unsigned short modifierFlags = static_cast<unsigned short>(HIBYTE(hotkey));
     state.m_virtualKey = virtualKey;
     state.m_modifierFlags = modifierFlags;
     if (pVirtualKey != nullptr) {

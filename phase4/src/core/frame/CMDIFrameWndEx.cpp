@@ -909,7 +909,7 @@ CMDIChildWndEx* CMDIFrameWndEx::CreateNewWindow(const wchar_t* name, CObject*) {
         }
     }
 
-    auto* document = impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_WH_Z(AfxGetApp(), name, TRUE);
+    auto* document = AfxGetApp()->OpenDocumentFile(name);
     if (!document) return nullptr;
     for (auto pos = document->GetFirstViewPosition(); pos;) {
         auto* view = document->GetNextView(pos);
@@ -1109,7 +1109,7 @@ extern "C" void MS_ABI impl__EnableWindowsDialog_CMDIFrameWndEx__QEAAXIIHH_Z(
 extern "C" void* MS_ABI impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(
     CMDIFrameWndEx* pThis) {
     if (!pThis) return nullptr;
-    CFrameWnd* pFrame = impl__GetActiveFrame_CMDIFrameWnd__UEAAPEAVCFrameWnd__XZ(pThis);
+    CFrameWnd* pFrame = pThis->GetActiveFrame();
     if (pFrame == nullptr) {
         return nullptr;
     }

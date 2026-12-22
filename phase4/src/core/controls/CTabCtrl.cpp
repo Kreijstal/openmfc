@@ -55,10 +55,10 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CTabCtrl__KAPEBUAFX_
 }
 // Symbol: ?InsertItem@CTabCtrl@@QEAAJIHPEB_WH_J@Z
 extern "C" __int64 MS_ABI impl__InsertItem_CTabCtrl__QEAAJIHPEB_WH_J_Z(
-    CTabCtrl* pThis, int nItem, int nMask, const wchar_t* lpszItem, int nImage, LPARAM lParam) {
+    CTabCtrl* pThis, UINT nMask, int nItem, const wchar_t* lpszItem, int nImage, LPARAM lParam) {
     if (!pThis || !pThis->m_hWnd) return -1;
     TCITEMW item = {};
-    item.mask = (UINT)nMask;
+    item.mask = nMask;
     item.pszText = const_cast<wchar_t*>(lpszItem);
     item.iImage = nImage;
     item.lParam = lParam;
@@ -67,8 +67,8 @@ extern "C" __int64 MS_ABI impl__InsertItem_CTabCtrl__QEAAJIHPEB_WH_J_Z(
 // Symbol: ?InsertItem@CTabCtrl@@QEAAJIHPEB_WH_JKK@Z
 extern "C" __int64 MS_ABI impl__InsertItem_CTabCtrl__QEAAJIHPEB_WH_JKK_Z(
     CTabCtrl* pThis,
+    UINT nMask,
     int nItem,
-    int nMask,
     const wchar_t* lpszItem,
     int nImage,
     LPARAM lParam,
@@ -76,7 +76,7 @@ extern "C" __int64 MS_ABI impl__InsertItem_CTabCtrl__QEAAJIHPEB_WH_JKK_Z(
     DWORD dwStateMask) {
     if (!pThis || !pThis->m_hWnd) return -1;
     TCITEMW item = {};
-    item.mask = (UINT)nMask;
+    item.mask = nMask;
     item.pszText = const_cast<wchar_t*>(lpszItem);
     item.iImage = nImage;
     item.lParam = lParam;

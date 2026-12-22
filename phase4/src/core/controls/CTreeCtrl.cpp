@@ -41,7 +41,7 @@ extern "C" int MS_ABI impl__CreateEx_CTreeCtrl__QEAAHKKAEBUtagRECT__PEAVCWnd__I_
 // Symbol: ?GetCheck@CTreeCtrl@@QEBAHPEAU_TREEITEM@@@Z
 extern "C" int MS_ABI impl__GetCheck_CTreeCtrl__QEBAHPEAU_TREEITEM___Z(const CTreeCtrl* pThis, HTREEITEM hItem) {
     UINT state = (UINT)::SendMessageW(TreeCtrlHwnd(pThis), TVM_GETITEMSTATE, (WPARAM)hItem, TVIS_STATEIMAGEMASK);
-    return ((state >> 12) - 1) > 0 ? TRUE : FALSE;
+    return static_cast<int>(state >> 12) - 1;   // -1 without a check box
 }
 // Symbol: ?GetItemData@CTreeCtrl@@QEBA_KPEAU_TREEITEM@@@Z
 extern "C" uintptr_t MS_ABI impl__GetItemData_CTreeCtrl__QEBA_KPEAU_TREEITEM___Z(

@@ -36,7 +36,9 @@ extern "C" void MS_ABI impl__GetRange_CSliderCtrl__QEBAXAEAH0_Z(
 extern "C" void MS_ABI impl__SetRange_CSliderCtrl__QEAAXHHH_Z(
     CSliderCtrl* pThis, int nMin, int nMax, int bRedraw) {
     if (!pThis || !pThis->m_hWnd) return;
-    ::SendMessageW(pThis->m_hWnd, TBM_SETRANGE, bRedraw ? TRUE : FALSE, MAKELPARAM(nMin, nMax));
+    // TBM_SETRANGE would cut the values to 16 bits.
+    ::SendMessageW(pThis->m_hWnd, TBM_SETRANGEMIN, bRedraw, nMin);
+    ::SendMessageW(pThis->m_hWnd, TBM_SETRANGEMAX, bRedraw, nMax);
 }
 // Symbol: ?GetSelection@CSliderCtrl@@QEBAXAEAH0@Z
 extern "C" void MS_ABI impl__GetSelection_CSliderCtrl__QEBAXAEAH0_Z(

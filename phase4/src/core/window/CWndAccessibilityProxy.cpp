@@ -167,7 +167,7 @@ LONGLONG CWnd::OnGetObject(ULONGLONG wParam, LONGLONG objectID) {
     if (!m_hWnd) return 0;
     if (m_bEnableActiveAccessibility) {
         __int64 result = 0;
-        if (SUCCEEDED(impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z(this, wParam, objectID, &result)))
+        if (SUCCEEDED(CreateAccessibleProxy(wParam, objectID, &result)))
             return result;
     }
     return static_cast<LONGLONG>(::DefWindowProcW(m_hWnd, WM_GETOBJECT,

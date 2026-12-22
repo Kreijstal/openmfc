@@ -595,7 +595,7 @@ extern "C" COleClientItem* MS_ABI impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPE
     CFrameWndEx* pThis) {
     if (!pThis) return nullptr;
     CFrameWnd* pFrame = static_cast<CFrameWnd*>(
-        impl__GetActiveFrame_CFrameWnd__UEAAPEAV1_XZ(pThis));
+        pThis->GetActiveFrame());
     if (!pFrame) return nullptr;
     CView* pView = static_cast<CView*>(pFrame->m_pViewActive);
     if (!pView || impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(

@@ -153,9 +153,9 @@ extern "C" void MS_ABI impl__DeleteContents_CRichEditDoc__UEAAXXZ(CRichEditDoc* 
     pThis->m_bUpdateObjectCache = FALSE;
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (pApp) impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pApp);
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = pThis->GetView();
     if (pView != nullptr) {
-        impl__DeleteContents_CRichEditView__UEAAXXZ(pView);
+        pView->DeleteContents();
         ::SendMessageW(ViewCtrlHwnd(pView), EM_SETMODIFY, 0, 0);
     }
     if (pApp) impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pApp);
@@ -214,7 +214,7 @@ extern "C" CRichEditView* MS_ABI impl__GetView_CRichEditDoc__UEBAPEAVCRichEditVi
 // Symbol: ?IsModified@CRichEditDoc@@UEAAHXZ
 extern "C" int MS_ABI impl__IsModified_CRichEditDoc__UEAAHXZ(CRichEditDoc* pThis) {
     if (!pThis) return FALSE;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = pThis->GetView();
     if (pView == nullptr) return FALSE;
     return static_cast<int>(::SendMessageW(ViewCtrlHwnd(pView), EM_GETMODIFY, 0, 0));
 }
@@ -225,7 +225,7 @@ extern "C" void MS_ABI impl__MarkItemsClear_CRichEditDoc__IEBAXXZ(const CRichEdi
     void* pos = reinterpret_cast<void*>(pThis->GetStartPosition());
     while (pos != nullptr) {
         CDocItem* pItem = static_cast<CDocItem*>(
-            impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
+            pThis->GetNextItem(pos));
         if (pItem && IsRichEditItem(pItem)) {
             auto* client = static_cast<CRichEditCntrItem*>(pItem);
             client->m_bMark = client->m_lpObject == nullptr;
@@ -261,7 +261,7 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
         ::SendMessageW(pFrame->m_hWnd, WM_SETREDRAW, FALSE, 0);
         bSetRedraw = TRUE;
     }
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = pThis->GetView();
     if (pView != nullptr) {
         IRichEditOle* pOle = ViewRichEditOle(pView);
         if (pOle != nullptr) {
@@ -288,8 +288,8 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
 // Symbol: ?Serialize@CRichEditDoc@@UEAAXAEAVCArchive@@@Z
 extern "C" void MS_ABI impl__Serialize_CRichEditDoc__UEAAXAEAVCArchive___Z(CRichEditDoc* pThis, CArchive& ar) {
     if (!pThis) return;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
-    if (pView != nullptr) impl__Serialize_CRichEditView__UEAAXAEAVCArchive___Z(pView, ar);
+    CRichEditView* pView = pThis->GetView();
+    if (pView != nullptr) pView->Serialize(ar);
 }
 
 // CRichEditDoc::SetModifiedFlag(BOOL) -- mfc140u 0x286ce0:
@@ -300,7 +300,7 @@ extern "C" void MS_ABI impl__Serialize_CRichEditDoc__UEAAXAEAVCArchive___Z(CRich
 // Symbol: ?SetModifiedFlag@CRichEditDoc@@UEAAXH@Z
 extern "C" void MS_ABI impl__SetModifiedFlag_CRichEditDoc__UEAAXH_Z(CRichEditDoc* pThis, int bModified) {
     if (!pThis) return;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = pThis->GetView();
     if (pView != nullptr) {
         ::SendMessageW(ViewCtrlHwnd(pView), EM_SETMODIFY, static_cast<WPARAM>(static_cast<INT_PTR>(bModified)), 0);
     }
@@ -331,7 +331,7 @@ extern "C" void MS_ABI impl__SetPathName_CRichEditDoc__UEAAXPEB_WH_Z(CRichEditDo
 extern "C" void MS_ABI impl__SetTitle_CRichEditDoc__UEAAXPEB_W_Z(CRichEditDoc* pThis, const wchar_t* lpszTitle) {
     if (!pThis) return;
     pThis->CDocument::SetTitle(lpszTitle);
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    CRichEditView* pView = pThis->GetView();
     if (pView == nullptr) return;
     IRichEditOle* pOle = ViewRichEditOle(pView);
     if (pOle == nullptr) return;
@@ -359,7 +359,7 @@ extern "C" void MS_ABI impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(CRichEditDo
     if (!pThis) return;
     // GetObject may reenter through an OLE callback and invalidate the cache again.
     pThis->m_bUpdateObjectCache = FALSE;
-    auto* view = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(pThis);
+    auto* view = pThis->GetView();
     if (!view) return;
     auto* editor = ViewRichEditOle(view);
     if (!editor) return;
@@ -374,7 +374,7 @@ extern "C" void MS_ABI impl__UpdateObjectCache_CRichEditDoc__IEAAXXZ(CRichEditDo
         }
         auto* item = pThis->LookupItem(object.poleobj);
         if (!item) {
-            item = impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(pThis, &object);
+            item = pThis->CreateClientItem(&object);
             if (item) impl__UpdateItemType_COleClientItem__QEAAXXZ(item);
         }
         if (item) item->m_bMark = TRUE;

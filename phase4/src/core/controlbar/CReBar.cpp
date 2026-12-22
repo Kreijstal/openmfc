@@ -322,7 +322,7 @@ BOOL AddBarImpl(CControlBar* pThis, CWnd* pBar, REBARBANDINFOW* pRBBI) {
     }
     CFrameWnd* pFrameWnd = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
     if (pFrameWnd != nullptr) {
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrameWnd, TRUE);   // CFrameWnd vslot 96
+        pFrameWnd->RecalcLayout(TRUE);
     }
     REBARBANDINFOW rbBand;
     std::memset(&rbBand, 0, sizeof(rbBand));
@@ -547,7 +547,7 @@ extern "C" void MS_ABI impl__OnHeightChange_CReBar__IEAAXPEAUtagNMHDR__PEA_J_Z(
     CFrameWnd* pFrameWnd = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
     if (pFrameWnd != nullptr) {
         if (!FrameInRecalcLayout(pFrameWnd)) {
-            impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrameWnd, TRUE);   // CFrameWnd vslot 96
+            pFrameWnd->RecalcLayout(TRUE);
         } else {
             ::PostMessage(pThis->m_hWnd, kWM_RECALCPARENT, 0, 0);
         }
@@ -623,7 +623,7 @@ extern "C" void MS_ABI impl__OnRecalcParent_CReBar__IEAAXXZ(CControlBar* pThis) 
         impl__AfxThrowInvalidArgException__YAXXZ();
         return;
     }
-    impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrameWnd, TRUE);   // CFrameWnd vslot 96
+    pFrameWnd->RecalcLayout(TRUE);
 }
 
 // Transcribed from retail RVA 0x1dd830 (mfc140u):

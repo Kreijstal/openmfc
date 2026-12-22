@@ -409,6 +409,7 @@ private:
 static_assert(sizeof(CDockBar) == kSizeofCDockBar);
 
 CDockBar::CDockBar(BOOL floating) {
+    m_cxLeftBorder = m_cyTopBorder = m_cxRightBorder = m_cyBottomBorder = 0;
     tail.m_bFloating = floating;
     m_bAutoDelete = TRUE;
     Bars(this).SetAtGrow(0, nullptr);
@@ -704,7 +705,7 @@ extern "C" int MS_ABI impl__Create_CDockBar__UEAAHPEAVCWnd__KI_Z(void* pThis, CW
     RECT rect = {};
     ::SetRectEmpty(&rect);
     if (!impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
-            AsWnd(pThis), nullptr, nullptr, static_cast<DWORD>(dwStyle), rect, pParentWnd, nID, nullptr))
+            AsWnd(pThis), L"AfxControlBar140u", nullptr, static_cast<DWORD>(dwStyle), rect, pParentWnd, nID, nullptr))
         return FALSE;
     if (pParentWnd->IsFrameWnd()) {
         auto* frame = static_cast<CFrameWnd*>(pParentWnd);

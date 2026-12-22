@@ -648,7 +648,7 @@ extern "C" void MS_ABI impl__OnNcCalcSize_CToolBar__IEAAXHPEAUtagNCCALCSIZE_PARA
     // The borders of a control bar are drawn outside the client area.
     if (!pThis || !lpncsp) return;
     CRect inside(0, 0, 0, 0);
-    impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(pThis, inside, (pThis->GetBarStyle() & CBRS_ORIENT_HORZ) != 0);
+    pThis->CalcInsideRect(inside, (pThis->GetBarStyle() & CBRS_ORIENT_HORZ) != 0);
     lpncsp->rgrc[0].left += inside.left;
     lpncsp->rgrc[0].top += inside.top;
     lpncsp->rgrc[0].right += inside.right;
@@ -667,14 +667,43 @@ extern "C" int MS_ABI impl__OnNcCreate_CToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(C
 extern "C" __int64 MS_ABI impl__OnNcHitTest_CToolBar__IEAA_JVCPoint___Z(CToolBar* pThis, CPoint point) {
     return HTCLIENT;
 }
+namespace {
+// Version 6 of the controls sizes buttons with a drop-down arrow differently.
+// The arrows are off while the control works out the size of its buttons.
+class HiddenArrows {
+public:
+    explicit HiddenArrows(HWND bar) : bar_(bar) {
+        if (ComCtlVersion() < kVERSION_6 || !::IsWindow(bar)) return;
+        const auto style = static_cast<DWORD>(::SendMessageW(bar, kTB_GETEXTENDEDSTYLE, 0, 0));
+        style_ = static_cast<DWORD>(::SendMessageW(bar, kTB_SETEXTENDEDSTYLE, 0, style & ~DWORD(TBSTYLE_EX_DRAWDDARROWS)));
+    }
+    ~HiddenArrows() {
+        if (style_ && ::IsWindow(bar_)) ::SendMessageW(bar_, kTB_SETEXTENDEDSTYLE, 0, style_);
+    }
+    HiddenArrows(const HiddenArrows&) = delete;
+    HiddenArrows& operator=(const HiddenArrows&) = delete;
+private:
+    HWND bar_;
+    DWORD style_ = 0;
+};
+}
+// The control takes a new image list.
 // Symbol: ?OnPreserveSizingPolicyHelper@CToolBar@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64, __int64) {
-    return pThis ? pThis->GetBarStyle() : 0;
+    if (!pThis) return 0;
+    const HiddenArrows hidden(pThis->GetSafeHwnd());
+    return impl__Default_CWnd__IEAA_JXZ(pThis);
 }
+// The control takes a new font or new settings. It measures flat buttons without a border.
 // Symbol: ?OnPreserveZeroBorderHelper@CToolBar@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z(
     CToolBar* pThis, unsigned __int64, __int64) {
-    return pThis ? pThis->GetBarStyle() : 0;
+    if (!pThis) return 0;
+    const DWORD style = impl__GetStyle_CWnd__QEBAKXZ(pThis);
+    const BOOL modified = impl__ModifyStyle_CWnd__QEAAHKKI_Z(pThis, 0, TBSTYLE_TRANSPARENT | TBSTYLE_FLAT, 0);
+    const __int64 result = impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (modified) ::SetWindowLongW(pThis->m_hWnd, GWL_STYLE, static_cast<LONG>(style));
+    return result;
 }
 // Transcribed from retail CToolBar::OnSetButtonSize, RVA 0x1dced0 (mfc140u;
 // TB_SETBUTTONSIZE handler):
@@ -1031,9 +1060,13 @@ SIZE CToolBar::GetToolBarCtrlSize() const {
     return sz;
 }
 void CToolBar::SetHeight(int cyHeight) {
-    if (!m_hWnd) return;
-    m_sizeButton.cy = cyHeight;
-    ::SendMessageW(m_hWnd, TB_SETBUTTONSIZE, 0, MAKELPARAM(m_sizeButton.cx, m_sizeButton.cy));
+    // The buttons keep their size. The space around them grows or shrinks.
+    m_cyTopBorder = m_cyBottomBorder = 0;
+    CRect decoration(0, 0, 0, 0);
+    CalcInsideRect(decoration, TRUE);
+    const int extra = cyHeight + (decoration.bottom - decoration.top) - m_sizeButton.cy;
+    m_cyBottomBorder = extra > 0 ? extra / 2 : extra;
+    m_cyTopBorder = extra > 0 ? extra - m_cyBottomBorder : 0;
 }
 int CToolBar::GetHeight() const {
     return m_sizeButton.cy;

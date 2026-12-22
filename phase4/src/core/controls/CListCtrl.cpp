@@ -37,7 +37,7 @@ extern "C" void MS_ABI impl__DrawItem_CListCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z(
 // Symbol: ?GetCheck@CListCtrl@@QEBAHH@Z
 extern "C" int MS_ABI impl__GetCheck_CListCtrl__QEBAHH_Z(const CListCtrl* pThis, int nItem) {
     UINT state = (UINT)::SendMessageW(ListCtrlHwnd(pThis), LVM_GETITEMSTATE, nItem, LVIS_STATEIMAGEMASK);
-    return ((state >> 12) - 1) > 0 ? TRUE : FALSE;
+    return static_cast<int>(state >> 12) - 1;   // -1 without a check box
 }
 // Symbol: ?GetColumnOrderArray@CListCtrl@@QEBAHPEAHH@Z
 extern "C" int MS_ABI impl__GetColumnOrderArray_CListCtrl__QEBAHPEAHH_Z(
@@ -46,7 +46,8 @@ extern "C" int MS_ABI impl__GetColumnOrderArray_CListCtrl__QEBAHPEAHH_Z(
 }
 // Symbol: ?GetHeaderCtrl@CListCtrl@@QEBAPEAVCHeaderCtrl@@XZ
 extern "C" CHeaderCtrl* MS_ABI impl__GetHeaderCtrl_CListCtrl__QEBAPEAVCHeaderCtrl__XZ(const CListCtrl* pThis) {
-    return (CHeaderCtrl*)::SendMessageW(ListCtrlHwnd(pThis), LVM_GETHEADER, 0, 0);
+    const auto header = reinterpret_cast<HWND>(::SendMessageW(ListCtrlHwnd(pThis), LVM_GETHEADER, 0, 0));
+    return header ? reinterpret_cast<CHeaderCtrl*>(CWnd::FromHandle(header)) : nullptr;
 }
 // Symbol: ?GetItemData@CListCtrl@@QEBA_KH@Z
 extern "C" uintptr_t MS_ABI impl__GetItemData_CListCtrl__QEBA_KH_Z(const CListCtrl* pThis, int nItem) {

@@ -1053,9 +1053,9 @@ extern "C" int MS_ABI impl__AutosaveAllDocumentInfo_CDataRecoveryHandler__UEAAHX
             while (posTemplate != nullptr) {
                 CDocTemplate* pTemplate = impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(pApp, &posTemplate);
                 if (pTemplate == nullptr) continue;
-                void* posDoc = impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(pTemplate);
+                void* posDoc = pTemplate->GetFirstDocPosition();
                 while (posDoc != nullptr) {
-                    CDocument* pDoc = impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(pTemplate, posDoc);
+                    CDocument* pDoc = pTemplate->GetNextDoc(posDoc);
                     bRet &= VCall<int>(s, kDR_AutosaveDocumentInfo, pDoc, FALSE);
                 }
             }
@@ -1458,7 +1458,7 @@ extern "C" int MS_ABI impl__RestoreAutosavedDocuments_CDataRecoveryHandler__UEAA
                         CString strTitle;
                         if (strDocName.FindOneOf(L":/\\") != -1) {
                             VCall<void>(pDocument, kDoc_SetPathName, static_cast<const wchar_t*>(strDocName), FALSE);
-                            strTitle = impl__GetTitle_CDocument__UEBAPEB_WXZ(pDocument);
+                            strTitle = pDocument->GetTitle();
                         } else {
                             VCall<void>(pDocument, kDoc_ClearPathName);
                             strTitle = strDocName;
@@ -1525,8 +1525,8 @@ extern "C" int MS_ABI impl__RestoreAutosavedDocuments_CDataRecoveryHandler__UEAA
 extern "C" CString* MS_ABI impl__GetDocumentListName_CDataRecoveryHandler__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCDocument___Z(
     const void* pThis, CString* pRet, CDocument* pDocument) {
     (void)pThis;
-    CString* pName = new (pRet) CString(impl__GetPathName_CDocument__UEBAPEB_WXZ(pDocument));
-    if (pName->IsEmpty()) *pName = impl__GetTitle_CDocument__UEBAPEB_WXZ(pDocument);
+    CString* pName = new (pRet) CString(pDocument->GetPathName());
+    if (pName->IsEmpty()) *pName = pDocument->GetTitle();
     return pRet;
 }
 

@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DocviewSupport.h"
+#include "detail/CMirrorFileSupport.h"
 #include "detail/InterfaceMapsSupport.h"
 #include <shobjidl.h>
 #include <propsys.h>
@@ -122,6 +123,35 @@ const IID kIID_IPreviewHandlerFrame =
 
 } // namespace
 
+extern "C" int MS_ABI impl__DoPromptFileName_CWinApp__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
+    CWinApp*, CString*, unsigned int, unsigned long, int, CDocTemplate*);
+
+extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t*, UINT, UINT);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+
+namespace {
+constexpr UINT kSaveFile = 0xf001, kUntitled = 0xf003, kSaveFileCopy = 0xf004;
+constexpr UINT kIncorrectFileName = 0xf100, kFailedToOpen = 0xf101, kFailedToSave = 0xf102, kAskToSave = 0xf103;
+constexpr int kFilterExtension = 4;   // CDocTemplate::DocStringIndex
+constexpr int kAfterNewDocument = 0, kAfterSaveDocument = 2;   // CDocument::DocumentEvent
+
+class WaitCursor {
+public:
+    WaitCursor() { if (auto* app = AfxGetApp()) impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(app); }
+    ~WaitCursor() { if (auto* app = AfxGetApp()) impl__EndWaitCursor_CCmdTarget__QEAAXXZ(app); }
+};
+
+// The name of a file as Windows shows it, with or without the extension.
+CString DisplayName(const wchar_t* path) {
+    wchar_t title[MAX_PATH]{};
+    if (::GetFileTitleW(path, title, MAX_PATH) == 0) return title;
+    const wchar_t* slash = std::wcsrchr(path, L'\\');
+    return slash ? slash + 1 : path;
+}
+}
+
 // Default Constructor
 // Symbol: ??0CDocument@@QEAA@XZ
 // The last block initialises the S_CDocumentRetailTail overlay with exactly the
@@ -144,50 +174,73 @@ extern "C" void MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis) {
 extern "C" void MS_ABI impl___1CDocument__UEAA_XZ(CDocument* pThis) {
     if (pThis) pThis->CDocument::~CDocument();
 }
-// OnNewDocument
 // Symbol: ?OnNewDocument@CDocument@@UEAAHXZ
 extern "C" int MS_ABI impl__OnNewDocument_CDocument__UEAAHXZ(CDocument* pThis) {
     if (!pThis) return FALSE;
     pThis->DeleteContents();
+    pThis->m_strPathName.Empty();
     pThis->SetModifiedFlag(FALSE);
+    pThis->OnDocumentEvent(kAfterNewDocument);
     return TRUE;
 }
-// OnOpenDocument
 // Symbol: ?OnOpenDocument@CDocument@@UEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnOpenDocument_CDocument__UEAAHPEB_W_Z(
     CDocument* pThis, const wchar_t* lpszPathName)
 {
-    if (!pThis || !lpszPathName || !lpszPathName[0]) return FALSE;
-    pThis->DeleteContents();
-    CFile file;
-    CFileException fileException;
-    if (!impl__Open_CFile__UEAAHPEB_WIPEAVCFileException___Z(&file, lpszPathName, CFile::modeRead | CFile::shareDenyWrite, &fileException)) {
+    if (!pThis) return FALSE;
+    CFileException openError;
+    CFile* file = pThis->GetFile(lpszPathName, CFile::modeRead | CFile::shareDenyWrite, &openError);
+    if (!file) {
+        pThis->ReportSaveLoadException(lpszPathName, &openError, FALSE, kFailedToOpen);
         return FALSE;
     }
-    CArchive archive(&file, CArchive::load);
-    pThis->Serialize(archive);
-    archive.Close();
-    file.Close();
-    pThis->SetPathName(lpszPathName, TRUE);
+    pThis->DeleteContents();
+    pThis->SetModifiedFlag(TRUE);   // until everything is read
+    try {
+        const WaitCursor wait;
+        if (file->GetLength() != 0) {
+            CArchive archive(file, CArchive::load | CArchive::bNoFlushOnDelete);
+            archive.m_pDocument = pThis;
+            archive.m_bForceFlat = FALSE;
+            pThis->Serialize(archive);
+            archive.Close();
+        }
+        pThis->ReleaseFile(file, FALSE);
+    } catch (CException* error) {
+        pThis->ReleaseFile(file, TRUE);
+        pThis->DeleteContents();
+        pThis->ReportSaveLoadException(lpszPathName, error, FALSE, kFailedToOpen);
+        error->Delete();
+        return FALSE;
+    }
     pThis->SetModifiedFlag(FALSE);
     return TRUE;
 }
-// OnSaveDocument
 // Symbol: ?OnSaveDocument@CDocument@@UEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSaveDocument_CDocument__UEAAHPEB_W_Z(
     CDocument* pThis, const wchar_t* lpszPathName)
 {
-    if (!pThis || !lpszPathName || !lpszPathName[0]) return FALSE;
-    CFile file;
-    CFileException fileException;
-    if (!impl__Open_CFile__UEAAHPEB_WIPEAVCFileException___Z(&file, lpszPathName, CFile::modeCreate | CFile::modeWrite | CFile::shareExclusive, &fileException)) {
+    if (!pThis) return FALSE;
+    CFileException openError;
+    CFile* file = pThis->GetFile(lpszPathName, CFile::modeCreate | CFile::modeReadWrite | CFile::shareExclusive, &openError);
+    if (!file) {
+        pThis->ReportSaveLoadException(lpszPathName, &openError, TRUE, kIncorrectFileName);
         return FALSE;
     }
-    CArchive archive(&file, CArchive::store);
-    pThis->Serialize(archive);
-    archive.Close();
-    file.Close();
-    pThis->SetPathName(lpszPathName, TRUE);
+    try {
+        const WaitCursor wait;
+        CArchive archive(file, CArchive::store | CArchive::bNoFlushOnDelete);
+        archive.m_pDocument = pThis;
+        archive.m_bForceFlat = FALSE;
+        pThis->Serialize(archive);
+        archive.Close();
+        pThis->ReleaseFile(file, FALSE);
+    } catch (CException* error) {
+        pThis->ReleaseFile(file, TRUE);
+        pThis->ReportSaveLoadException(lpszPathName, error, TRUE, kFailedToSave);
+        error->Delete();
+        return FALSE;
+    }
     pThis->SetModifiedFlag(FALSE);
     return TRUE;
 }
@@ -220,54 +273,88 @@ extern "C" void MS_ABI impl__OnCloseDocument_CDocument__UEAAXXZ(CDocument* pThis
 extern "C" void MS_ABI impl__DeleteContents_CDocument__UEAAXXZ(CDocument* pThis) {
     if (pThis) pThis->ClearChunkList();
 }
-// SetTitle
 // Symbol: ?SetTitle@CDocument@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetTitle_CDocument__UEAAXPEB_W_Z(
     CDocument* pThis, const wchar_t* lpszTitle)
 {
-    if (pThis) {
-        pThis->m_strTitle = lpszTitle ? lpszTitle : L"";
-    }
+    if (!pThis) return;
+    pThis->m_strTitle = lpszTitle ? lpszTitle : L"";
+    pThis->UpdateFrameCounts();   // shows the title in the frames
 }
-// SetPathName
 // Symbol: ?SetPathName@CDocument@@UEAAXPEB_WH@Z
 extern "C" void MS_ABI impl__SetPathName_CDocument__UEAAXPEB_WH_Z(
     CDocument* pThis, const wchar_t* lpszPathName, int bAddToMRU)
 {
-    (void)bAddToMRU;
-    if (pThis) {
-        pThis->m_strPathName = lpszPathName ? lpszPathName : L"";
-        if (!pThis->m_strPathName.IsEmpty()) {
-            const wchar_t* path = pThis->m_strPathName;
-            const wchar_t* slash = wcsrchr(path, L'\\');
-            const wchar_t* fslash = wcsrchr(path, L'/');
-            const wchar_t* name = slash > fslash ? slash : fslash;
-            pThis->m_strTitle = name ? name + 1 : path;
-        }
+    if (!pThis) return;
+    if (!lpszPathName || !*lpszPathName) {
+        pThis->m_strPathName.Empty();
+        return;
+    }
+    const DWORD length = ::GetFullPathNameW(lpszPathName, 0, nullptr, nullptr);
+    std::wstring full(length, L'\0');
+    full.resize(length ? ::GetFullPathNameW(lpszPathName, length, full.data(), nullptr) : 0);
+    pThis->m_strPathName = full.empty() ? lpszPathName : full.c_str();
+    pThis->SetTitle(DisplayName(pThis->m_strPathName));
+    if (bAddToMRU) {
+        if (auto* app = AfxGetApp()) app->AddToRecentFileList(pThis->m_strPathName);
     }
 }
-// SaveModified
 // Symbol: ?SaveModified@CDocument@@UEAAHXZ
 extern "C" int MS_ABI impl__SaveModified_CDocument__UEAAHXZ(CDocument* pThis) {
     if (!pThis || !pThis->IsModified()) return TRUE;
-    const wchar_t* path = pThis->GetPathName();
-    return path && *path ? pThis->DoFileSave() : TRUE;
+    CString name = pThis->m_strPathName.IsEmpty() ? pThis->m_strTitle : DisplayName(pThis->m_strPathName);
+    if (name.IsEmpty()) name.LoadString(kUntitled);
+    CString question;
+    question.FormatMessage(kAskToSave, static_cast<const wchar_t*>(name));
+    switch (impl__AfxMessageBox__YAHPEB_WII_Z(question, MB_YESNOCANCEL, kAskToSave)) {
+    case IDYES: return pThis->DoFileSave();
+    case IDNO: return TRUE;
+    default: return FALSE;
+    }
 }
-// DoSave
 // Symbol: ?DoSave@CDocument@@UEAAHPEB_WH@Z
 extern "C" int MS_ABI impl__DoSave_CDocument__UEAAHPEB_WH_Z(
     CDocument* pThis, const wchar_t* lpszPathName, int bReplace)
 {
-    (void)bReplace;
     if (!pThis) return FALSE;
-    return impl__OnSaveDocument_CDocument__UEAAHPEB_W_Z(pThis, lpszPathName);
+    CString name = lpszPathName;
+    if (name.IsEmpty()) {
+        auto* type = pThis->m_pDocTemplate;
+        name = pThis->m_strPathName;
+        if (name.IsEmpty() && bReplace) {
+            name = pThis->m_strTitle;
+            const int illegal = name.FindOneOf(L":/\\");
+            if (illegal != -1) name = name.Left(illegal);
+            CString extension;
+            if (type && type->GetDocString(extension, kFilterExtension)) {
+                const int more = extension.Find(L';');
+                name += more == -1 ? extension : extension.Left(more);
+            }
+        }
+        auto* app = AfxGetApp();
+        if (!app || !impl__DoPromptFileName_CWinApp__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
+                app, &name, bReplace ? kSaveFile : kSaveFileCopy, OFN_HIDEREADONLY | OFN_PATHMUSTEXIST, FALSE, type)) return FALSE;
+    }
+    const WaitCursor wait;
+    const bool existed = ::GetFileAttributesW(name) != INVALID_FILE_ATTRIBUTES;
+    if (!pThis->OnSaveDocument(name)) {
+        // Remove what a failed "Save As" has left. A file from before stays.
+        if (!lpszPathName && !existed) ::DeleteFileW(name);
+        return FALSE;
+    }
+    if (bReplace) {
+        pThis->SetPathName(name);
+        pThis->OnDocumentEvent(kAfterSaveDocument);
+    }
+    return TRUE;
 }
-// DoFileSave
 // Symbol: ?DoFileSave@CDocument@@UEAAHXZ
 extern "C" int MS_ABI impl__DoFileSave_CDocument__UEAAHXZ(CDocument* pThis) {
     if (!pThis) return FALSE;
-    const wchar_t* path = impl__GetPathName_CDocument__UEBAPEB_WXZ(pThis);
-    return impl__DoSave_CDocument__UEAAHPEB_WH_Z(pThis, path, TRUE);
+    // A file that is gone or cannot be written needs another name.
+    const DWORD attributes = ::GetFileAttributesW(pThis->m_strPathName);
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_READONLY)) return pThis->DoSave(nullptr);
+    return pThis->DoSave(pThis->m_strPathName);
 }
 // Symbol: ?GetRuntimeClass@CDocument@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocument__UEBAPEAUCRuntimeClass__XZ(const CDocument*) { return &CDocument::classCDocument; }
@@ -289,18 +376,14 @@ extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CDocument__MEBAP
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetThisInterfaceMap_CDocument__KAPEBUAFX_INTERFACEMAP__XZ() { return &documentMap; }
 // Symbol: ?GetFile@CDocument@@UEAAPEAVCFile@@PEB_WIPEAVCFileException@@@Z
 extern "C" CFile* MS_ABI impl__GetFile_CDocument__UEAAPEAVCFile__PEB_WIPEAVCFileException___Z(CDocument*, const wchar_t* path, unsigned int openFlags, CFileException* exception) {
-    CFile* file = new (std::nothrow) CFile();
-    if (!file) return nullptr;
-    if (!impl__Open_CFile__UEAAHPEB_WIPEAVCFileException___Z(file, path, openFlags, exception)) {
-        delete file;
-        return nullptr;
-    }
-    return file;
+    std::unique_ptr<CMirrorFile> file(new CMirrorFile);
+    return path && *path && file->Open(path, openFlags, exception) ? file.release() : nullptr;
 }
 // Symbol: ?ReleaseFile@CDocument@@UEAAXPEAVCFile@@H@Z
 extern "C" void MS_ABI impl__ReleaseFile_CDocument__UEAAXPEAVCFile__H_Z(CDocument*, CFile* file, int abort) {
     if (!file) return;
-    if (!abort) file->Close();
+    if (abort) file->Abort();
+    else file->Close();
     delete file;
 }
 // Symbol: ?ClearPathName@CDocument@@UEAAXXZ
@@ -362,7 +445,21 @@ extern "C" void MS_ABI impl__OnFileSaveAs_CDocument__IEAAXXZ(CDocument* pThis) {
 // Symbol: ?OnFileClose@CDocument@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileClose_CDocument__IEAAXXZ(CDocument* pThis) { if (pThis && pThis->SaveModified()) pThis->OnCloseDocument(); }
 // Symbol: ?ReportSaveLoadException@CDocument@@UEAAXPEB_WPEAVCException@@HI@Z
-extern "C" void MS_ABI impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCException__HI_Z(CDocument*, const wchar_t*, CException* ex, int, unsigned int) { if (ex) impl__ReportError_CException__UEAAHII_Z(ex, MB_OK | MB_ICONEXCLAMATION, 0); }
+extern "C" void MS_ABI impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCException__HI_Z(
+    CDocument*, const wchar_t* path, CException* error, int, unsigned int prompt) {
+    if (error && error->IsKindOf(RUNTIME_CLASS(CUserException))) return;   // the user already knows
+    if (error && error->IsKindOf(RUNTIME_CLASS(CFileException))) {
+        auto* file = static_cast<CFileException*>(error);
+        if (file->m_strFileName.IsEmpty()) file->m_strFileName = path;
+        wchar_t message[512]{};
+        UINT help = 0;
+        if (file->GetErrorMessage(message, 512, &help) && *message) {
+            impl__AfxMessageBox__YAHPEB_WII_Z(message, MB_ICONEXCLAMATION, help);
+            return;
+        }
+    }
+    impl__AfxMessageBox__YAHIII_Z(prompt, MB_ICONEXCLAMATION, prompt);
+}
 // Chunk/read-preview state.
 // Symbol: ?ClearChunkList@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__ClearChunkList_CDocument__UEAAXXZ(CDocument* doc) {

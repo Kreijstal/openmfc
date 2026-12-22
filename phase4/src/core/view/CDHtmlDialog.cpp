@@ -1651,7 +1651,7 @@ extern "C" int MS_ABI impl__IsSinkedElement_CDHtmlDialog__IEAAHPEAUIDispatch___Z
 extern "C" __int64 MS_ABI impl__OnDestroyModeless_CDHtmlDialog__IEAA_J_K_J_Z(
     CDHtmlDialog* pThis, unsigned __int64 wParam, __int64 lParam) {
     (void)wParam; (void)lParam;
-    impl__DestroyWindow_CWnd__UEAAHXZ(pThis);
+    pThis->DestroyWindow();
     return 0;
 }
 

@@ -1258,7 +1258,7 @@ extern "C" void MS_ABI impl__OnFileSaveCopyAs_COleServerDoc__IEAAXXZ(COleServerD
 // Symbol: ?OnFileUpdate@COleServerDoc@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileUpdate_COleServerDoc__IEAAXXZ(COleServerDoc* pThis) {
     if (!pThis) return;
-    impl__UpdateModifiedFlag_COleDocument__UEAAXXZ(pThis);
+    pThis->UpdateModifiedFlag();
     impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(pThis);
 }
 

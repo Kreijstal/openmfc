@@ -995,7 +995,7 @@ extern "C" long MS_ABI impl__OnLoadDocumentFromStream_COleDocument__MEAAJPEAUISt
     }
     if (lpStorage != nullptr) {
         pThis->m_lpRootStg = lpStorage;
-        impl__LoadFromStorage_COleDocument__MEAAXXZ(pThis);
+        pThis->LoadFromStorage();
     }
     if (lpLockBytes) lpLockBytes->Release();
     return S_OK;
@@ -1099,7 +1099,7 @@ extern "C" int MS_ABI impl__OnOpenDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
         if (FAILED(sc)) impl__AfxThrowOleException__YAXJ_Z(sc);
         pThis->m_lpRootStg = lpStorage;
     }
-    impl__LoadFromStorage_COleDocument__MEAAXXZ(pThis);
+    pThis->LoadFromStorage();
     pThis->SetModifiedFlag(FALSE);
     pThis->m_strPathName = lpszPathName ? lpszPathName : L"";
     pThis->m_strStorageName = lpszPathName ? lpszPathName : L"";
@@ -1174,7 +1174,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
         if (sc != S_OK) impl__AfxThrowOleException__YAXJ_Z(sc);
         pThis->m_lpRootStg = lpStorage;
     }
-    impl__SaveToStorage_COleDocument__MEAAXPEAVCObject___Z(pThis, nullptr);
+    pThis->SaveToStorage(nullptr);
     if (lpszPathName != nullptr) {
         impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(
             pThis, (pThis->m_bRemember && !pThis->m_bSameAsLoad) ? TRUE : FALSE, nullptr);
@@ -1207,7 +1207,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
 extern "C" void MS_ABI impl__PreCloseFrame_COleDocument__UEAAXPEAVCFrameWnd___Z(COleDocument* pThis, CFrameWnd* pFrameWnd) {
     if (!pThis) return;
     COleClientItem* pItem = static_cast<COleClientItem*>(
-        impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(pThis, pFrameWnd));
+        pThis->GetInPlaceActiveItem(pFrameWnd));
     if (pItem != nullptr) {
         impl__Deactivate_COleClientItem__QEAAXXZ(pItem);
         impl__Close_COleClientItem__QEAAXW4tagOLECLOSE___Z(pItem, OLECLOSE_NOSAVE);
@@ -1254,7 +1254,7 @@ extern "C" int MS_ABI impl__SaveModified_COleDocument__UEAAHXZ(COleDocument* pTh
             }
         }
     }
-    impl__UpdateModifiedFlag_COleDocument__UEAAXXZ(pThis);
+    pThis->UpdateModifiedFlag();
     return pThis->CDocument::SaveModified();
 }
 
@@ -1325,13 +1325,13 @@ extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleD
         unsigned long dwCount = 0;
         POSITION pos = reinterpret_cast<POSITION>(pThis->GetStartPosition());
         while (pos) {
-            CDocItem* pItem = static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
+            CDocItem* pItem = static_cast<CDocItem*>(pThis->GetNextItem(pos));
             if (pItem && !pItem->IsBlank()) ++dwCount;
         }
         impl__Write_CArchive__QEAAXPEBXI_Z(ar, &dwCount, sizeof(dwCount));
         pos = reinterpret_cast<POSITION>(pThis->GetStartPosition());
         while (pos) {
-            CDocItem* pItem = static_cast<CDocItem*>(impl__GetNextItem_COleDocument__UEBAPEAVCDocItem__AEAPEAU__POSITION___Z(pThis, &pos));
+            CDocItem* pItem = static_cast<CDocItem*>(pThis->GetNextItem(pos));
             if (pItem && !pItem->IsBlank()) impl__WriteObject_CArchive__QEAAXPEBVCObject___Z(ar, pItem);
         }
     } else {

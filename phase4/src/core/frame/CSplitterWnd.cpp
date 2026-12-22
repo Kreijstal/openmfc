@@ -97,6 +97,39 @@ extern "C" void MS_ABI impl__StopTracking_CSplitterWnd__MEAAXH_Z(CSplitterWnd* p
 extern "C" void MS_ABI impl__TrackColumnSize_CSplitterWnd__MEAAXHH_Z(CSplitterWnd* pThis, int x, int col);
 extern "C" void MS_ABI impl__TrackRowSize_CSplitterWnd__MEAAXHH_Z(CSplitterWnd* pThis, int y, int row);
 
+// Calls of the functions that a derived splitter can override.
+namespace Own {
+int CreateScrollBarCtrl(CSplitterWnd* bar, DWORD style, UINT id) { return bar->CreateScrollBarCtrl(style, id); }
+void DeleteColumn(CSplitterWnd* bar, int col) { bar->DeleteColumn(col); }
+void DeleteRow(CSplitterWnd* bar, int row) { bar->DeleteRow(row); }
+void DeleteView(CSplitterWnd* bar, int row, int col) { bar->DeleteView(row, col); }
+void DrawAllSplitBars(CSplitterWnd* bar, CDC* dc, int right, int bottom) { bar->DrawAllSplitBars(dc, right, bottom); }
+CWnd* GetActivePane(CSplitterWnd* bar, int* row, int* col) { return bar->GetActivePane(row, col); }
+void GetHitRect(CSplitterWnd* bar, int hit, RECT* rect) {
+    CRect result(*rect);
+    bar->GetHitRect(hit, result);
+    ::CopyRect(rect, result);
+}
+void GetInsideRect(const CSplitterWnd* bar, RECT* rect) {
+    CRect result(*rect);
+    bar->GetInsideRect(result);
+    ::CopyRect(rect, result);
+}
+int HitTest(const CSplitterWnd* bar, long long point) {
+    return bar->HitTest(CPoint(static_cast<int>(point), static_cast<int>(point >> 32)));
+}
+void OnDraw(CSplitterWnd* bar, CDC* dc) { bar->OnDraw(dc); }
+void OnDrawSplitter(CSplitterWnd* bar, CDC* dc, int type, const RECT* rect) {
+    bar->OnDrawSplitter(dc, static_cast<CSplitterWnd::ESplitType>(type), CRect(*rect));
+}
+int SplitColumn(CSplitterWnd* bar, int before) { return bar->SplitColumn(before); }
+int SplitRow(CSplitterWnd* bar, int before) { return bar->SplitRow(before); }
+void StartTracking(CSplitterWnd* bar, int hit) { bar->StartTracking(hit); }
+void StopTracking(CSplitterWnd* bar, int accept) { bar->StopTracking(accept); }
+void TrackColumnSize(CSplitterWnd* bar, int x, int col) { bar->TrackColumnSize(x, col); }
+void TrackRowSize(CSplitterWnd* bar, int y, int row) { bar->TrackRowSize(y, row); }
+}
+
 namespace {
 
 // ---- constants (afxext.h / afxres.h / winsplit.cpp; values as read in the bodies) ----
@@ -399,7 +432,7 @@ BOOL CSplitterWnd::CreateView(int row, int col, CRuntimeClass* pViewClass,
     std::memset(&contextT, 0, sizeof(contextT));
     BOOL bSendInitialUpdate = FALSE;
     if (pContext == nullptr) {
-        CWnd* pOldView = static_cast<CWnd*>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(this, nullptr, nullptr));
+        CWnd* pOldView = static_cast<CWnd*>(Own::GetActivePane(this, nullptr, nullptr));
         if (pOldView != nullptr && KindOf(pOldView, RtcView())) {
             contextT.m_pLastView = static_cast<CView*>(pOldView);
             contextT.m_pCurrentDoc = static_cast<CView*>(pOldView)->m_pDocument;
@@ -413,9 +446,9 @@ BOOL CSplitterWnd::CreateView(int row, int col, CRuntimeClass* pViewClass,
     if (pWnd == nullptr) impl__AfxThrowMemoryException__YAXXZ();
 
     RECT rect = { 0, 0, sizeInit.cx, sizeInit.cy };
-    if (!impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
-            pWnd, nullptr, nullptr, WS_CHILD | WS_VISIBLE, rect, this,
-            static_cast<UINT>(IdFromRowColImpl(row, col)), pContext)) {
+    // A view can have a Create of its own, for example with another splitter in it.
+    if (!pWnd->Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE, rect, this,
+                      static_cast<UINT>(IdFromRowColImpl(row, col)), pContext)) {
         return FALSE;
     }
     if (bSendInitialUpdate) ::SendMessageW(pWnd->m_hWnd, kWmInitialUpdate, 0, 0);
@@ -480,7 +513,7 @@ void CSplitterWnd::RecalcLayout() {
     ::GetClientRect(m_hWnd, &rectClient);
     InflateRC(rectClient, -x.cxBorder, -x.cyBorder);
     RECT rectInside = {};
-    impl__GetInsideRect_CSplitterWnd__MEBAXAEAVCRect___Z(this, &rectInside);
+    Own::GetInsideRect(this, &rectInside);
 
     LayoutRowCol(x.pColInfo, m_nCols, rectInside.right - rectInside.left, m_cxSplitterGap);
     LayoutRowCol(x.pRowInfo, m_nRows, rectInside.bottom - rectInside.top, m_cySplitterGap);
@@ -540,7 +573,7 @@ void CSplitterWnd::RecalcLayout() {
         xx += cxCol + m_cxSplitterGap;
     }
     if (hDWP != nullptr) ::EndDeferWindowPos(hDWP);
-    impl__DrawAllSplitBars_CSplitterWnd__MEAAXPEAVCDC__HH_Z(this, nullptr, rectInside.right, rectInside.bottom);
+    Own::DrawAllSplitBars(this, nullptr, rectInside.right, rectInside.bottom);
 }
 // ?SetSplitCursor@CSplitterWnd@@MEAAXH@Z, RVA 0x2acfc0 (mfc140u):
 //     AfxLockGlobals(CRIT_SPLITTERWND);
@@ -740,7 +773,7 @@ extern "C" int MS_ABI impl__CreateCommon_CSplitterWnd__IEAAHPEAVCWnd__UtagSIZE__
     if (!pThis || !pParentWnd) return FALSE;
     impl__AfxEndDeferRegisterClass__YAHJ_Z(kAfxWndMdiFrameReg);
     if (!impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
-            pThis, 0, nullptr, nullptr, dwStyle & ~(WS_HSCROLL | WS_VSCROLL | WS_BORDER),
+            pThis, 0, L"AfxMDIFrame140u", nullptr, dwStyle & ~(WS_HSCROLL | WS_VSCROLL | WS_BORDER),
             0, 0, 0, 0, pParentWnd->m_hWnd, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(nID)), nullptr)) {
         return FALSE;
     }
@@ -813,7 +846,7 @@ extern "C" void MS_ABI impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(CSplitterWnd* p
     CWnd* pScrollDel = pThis->m_bHasHScroll
         ? impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwHScrollFirst) + colDelete) : nullptr;
     for (int row = 0; row < pThis->m_nRows; row++) {
-        impl__DeleteView_CSplitterWnd__UEAAXHH_Z(pThis, row, colDelete);
+        Own::DeleteView(pThis, row, colDelete);
         for (int col = colDelete + 1; col < pThis->m_nCols; col++) {
             CWnd* pPane = PaneAt(pThis, row, col);
             if (pPane && pPane->m_hWnd)   // retail calls SetDlgCtrlID on it unguarded
@@ -845,7 +878,7 @@ extern "C" void MS_ABI impl__DeleteRow_CSplitterWnd__UEAAXH_Z(CSplitterWnd* pThi
     CWnd* pScrollDel = pThis->m_bHasVScroll
         ? impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwVScrollFirst) + rowDelete) : nullptr;
     for (int col = 0; col < pThis->m_nCols; col++) {
-        impl__DeleteView_CSplitterWnd__UEAAXHH_Z(pThis, rowDelete, col);
+        Own::DeleteView(pThis, rowDelete, col);
         for (int row = rowDelete + 1; row < pThis->m_nRows; row++) {
             CWnd* pPane = PaneAt(pThis, row, col);
             if (pPane && pPane->m_hWnd)   // retail calls SetDlgCtrlID on it unguarded
@@ -874,7 +907,7 @@ extern "C" void MS_ABI impl__DeleteView_CSplitterWnd__UEAAXHH_Z(CSplitterWnd* pT
     if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, nullptr) == pPane) {
         pThis->ActivateNext(FALSE);
     }
-    if (pPane) impl__DestroyWindow_CWnd__UEAAHXZ(pPane);
+    if (pPane) pPane->DestroyWindow();
 }
 
 // ?DrawAllSplitBars@CSplitterWnd@@MEAAXPEAVCDC@@HH@Z, RVA 0x2acaa0 (mfc140u):
@@ -924,7 +957,7 @@ extern "C" void MS_ABI impl__DrawAllSplitBars_CSplitterWnd__MEAAXPEAVCDC__HH_Z(C
         rect.left += x.pColInfo[col].nCurSize + pThis->m_cxBorderShare;
         rect.right = rect.left + pThis->m_cxSplitter;
         if (rect.left > cxInside) break;
-        impl__OnDrawSplitter_CSplitterWnd__MEAAXPEAVCDC__W4ESplitType_1_AEBVCRect___Z(pThis, pDC, kSplitBar, &rect);
+        Own::OnDrawSplitter(pThis, pDC, kSplitBar, &rect);
         rect.left = rect.right + pThis->m_cxBorderShare;
     }
     ::GetClientRect(pThis->m_hWnd, &rect);
@@ -933,20 +966,20 @@ extern "C" void MS_ABI impl__DrawAllSplitBars_CSplitterWnd__MEAAXPEAVCDC__HH_Z(C
         rect.top += x.pRowInfo[row].nCurSize + pThis->m_cyBorderShare;
         rect.bottom = rect.top + pThis->m_cySplitter;
         if (rect.top > cyInside) break;
-        impl__OnDrawSplitter_CSplitterWnd__MEAAXPEAVCDC__W4ESplitType_1_AEBVCRect___Z(pThis, pDC, kSplitBar, &rect);
+        Own::OnDrawSplitter(pThis, pDC, kSplitBar, &rect);
         rect.top = rect.bottom + pThis->m_cyBorderShare;
     }
     ::GetClientRect(pThis->m_hWnd, &rect);
     int xx = rect.left;
     for (col = 0; col < pThis->m_nCols; col++) {
         int cx = x.pColInfo[col].nCurSize + 2 * x.cxBorder;
-        if (col == pThis->m_nCols - 1 && pThis->m_bHasVScroll) cx += ::GetSystemMetrics(SM_CXVSCROLL) - kCxBorder;
+        if (col == pThis->m_nCols - 1 && pThis->m_bHasVScroll) cx += ::GetSystemMetrics(SM_CXVSCROLL);
         int yy = rect.top;
         for (row = 0; row < pThis->m_nRows; row++) {
             int cy = x.pRowInfo[row].nCurSize + 2 * x.cyBorder;
-            if (row == pThis->m_nRows - 1 && pThis->m_bHasHScroll) cy += ::GetSystemMetrics(SM_CYHSCROLL) - kCyBorder;
+            if (row == pThis->m_nRows - 1 && pThis->m_bHasHScroll) cy += ::GetSystemMetrics(SM_CYHSCROLL);
             RECT rc = { xx, yy, xx + cx, yy + cy };
-            impl__OnDrawSplitter_CSplitterWnd__MEAAXPEAVCDC__W4ESplitType_1_AEBVCRect___Z(pThis, pDC, kSplitBorder, &rc);
+            Own::OnDrawSplitter(pThis, pDC, kSplitBorder, &rc);
             yy += cy - 2 * x.cyBorder + pThis->m_cySplitterGap;
         }
         xx += cx - 2 * x.cxBorder + pThis->m_cxSplitterGap;
@@ -1039,8 +1072,8 @@ extern "C" void MS_ABI impl__GetInsideRect_CSplitterWnd__MEBAXAEAVCRect___Z(cons
     RECT rect = {};
     if (pThis->m_hWnd) ::GetClientRect(pThis->m_hWnd, &rect);
     InflateRC(rect, -x.cxBorder, -x.cyBorder);
-    if (pThis->m_bHasVScroll) rect.right  -= ::GetSystemMetrics(SM_CXVSCROLL) - kCxBorder;
-    if (pThis->m_bHasHScroll) rect.bottom -= ::GetSystemMetrics(SM_CYHSCROLL) - kCyBorder;
+    if (pThis->m_bHasVScroll) rect.right  -= ::GetSystemMetrics(SM_CXVSCROLL);
+    if (pThis->m_bHasHScroll) rect.bottom -= ::GetSystemMetrics(SM_CYHSCROLL);
     *pRect = rect;
 }
 
@@ -1119,7 +1152,7 @@ extern "C" int MS_ABI impl__HitTest_CSplitterWnd__MEBAHVCPoint___Z(const CSplitt
     ::GetClientRect(pThis->m_hWnd, &rectClient);
     InflateRC(rectClient, -x.cxBorder, -x.cyBorder);
     RECT rectInside = {};
-    impl__GetInsideRect_CSplitterWnd__MEBAXAEAVCRect___Z(pThis, &rectInside);
+    Own::GetInsideRect(pThis, &rectInside);
     if (pThis->m_bHasVScroll && pThis->m_nRows < pThis->m_nMaxRows) {
         RECT rc = { rectInside.right, rectClient.top, rectClient.right, rectClient.top + pThis->m_cySplitter - kCyBorder };
         if (::PtInRect(&rc, pt)) return kVSplitterBox;
@@ -1156,7 +1189,7 @@ extern "C" int MS_ABI impl__HitTest_CSplitterWnd__MEBAHVCPoint___Z(const CSplitt
 //     StopTracking(FALSE);          // vtable slot 119, tail call
 // Symbol: ?OnCancelMode@CSplitterWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCancelMode_CSplitterWnd__IEAAXXZ(CSplitterWnd* pThis) {
-    impl__StopTracking_CSplitterWnd__MEAAXH_Z(pThis, FALSE);
+    Own::StopTracking(pThis, FALSE);
 }
 
 // ?OnCommand@CSplitterWnd@@MEAAH_K_J@Z, RVA 0x2ad6c0 (mfc140u):
@@ -1196,16 +1229,16 @@ extern "C" void MS_ABI impl__OnDraw_CSplitterWnd__MEAAXPEAVCDC___Z(CSplitterWnd*
     ::GetClientRect(pThis->m_hWnd, &rectClient);
     InflateRC(rectClient, -x.cxBorder, -x.cyBorder);
     RECT rectInside = {};
-    impl__GetInsideRect_CSplitterWnd__MEBAXAEAVCRect___Z(pThis, &rectInside);
+    Own::GetInsideRect(pThis, &rectInside);
     if (pThis->m_bHasVScroll && pThis->m_nRows < pThis->m_nMaxRows) {
         RECT rect = { rectInside.right, rectClient.top, rectClient.right, rectClient.top + pThis->m_cySplitter };
-        impl__OnDrawSplitter_CSplitterWnd__MEAAXPEAVCDC__W4ESplitType_1_AEBVCRect___Z(pThis, pDC, kSplitBox, &rect);
+        Own::OnDrawSplitter(pThis, pDC, kSplitBox, &rect);
     }
     if (pThis->m_bHasHScroll && pThis->m_nCols < pThis->m_nMaxCols) {
         RECT rect = { rectClient.left, rectInside.bottom, rectClient.left + pThis->m_cxSplitter, rectClient.bottom };
-        impl__OnDrawSplitter_CSplitterWnd__MEAAXPEAVCDC__W4ESplitType_1_AEBVCRect___Z(pThis, pDC, kSplitBox, &rect);
+        Own::OnDrawSplitter(pThis, pDC, kSplitBox, &rect);
     }
-    impl__DrawAllSplitBars_CSplitterWnd__MEAAXPEAVCDC__HH_Z(pThis, pDC, rectInside.right, rectInside.bottom);
+    Own::DrawAllSplitBars(pThis, pDC, rectInside.right, rectInside.bottom);
 }
 
 // ?OnHScroll@CSplitterWnd@@IEAAXIIPEAVCScrollBar@@@Z, RVA 0x2ad980 (mfc140u):
@@ -1257,8 +1290,8 @@ extern "C" void MS_ABI impl__OnKeyDown_CSplitterWnd__IEAAXIII_Z(CSplitterWnd* pT
     const int cz = ::GetKeyState(VK_CONTROL) < 0 ? 1 : 16;
     int dx = 0, dy = 0;
     switch (nChar) {
-    case VK_RETURN: impl__StopTracking_CSplitterWnd__MEAAXH_Z(pThis, TRUE);  return;
-    case VK_ESCAPE: impl__StopTracking_CSplitterWnd__MEAAXH_Z(pThis, FALSE); return;
+    case VK_RETURN: Own::StopTracking(pThis, TRUE);  return;
+    case VK_ESCAPE: Own::StopTracking(pThis, FALSE); return;
     case VK_LEFT:  dx = -1; break;
     case VK_RIGHT: dx = 1;  break;
     case VK_UP:    dy = -1; break;
@@ -1306,24 +1339,24 @@ extern "C" void MS_ABI impl__OnKeyDown_CSplitterWnd__IEAAXIII_Z(CSplitterWnd* pT
 extern "C" void MS_ABI impl__OnLButtonDblClk_CSplitterWnd__IEAAXIVCPoint___Z(CSplitterWnd* pThis, unsigned int nFlags, long long ptPacked) {
     (void)nFlags;
     if (!pThis) return;
-    const int ht = impl__HitTest_CSplitterWnd__MEBAHVCPoint___Z(pThis, ptPacked);
-    impl__StopTracking_CSplitterWnd__MEAAXH_Z(pThis, FALSE);
+    const int ht = Own::HitTest(pThis, ptPacked);
+    Own::StopTracking(pThis, FALSE);
     if (!(StyleOf(pThis) & kSplsDynamicSplit)) return;
     const SplitterExtra x = Extra(pThis);
     if (ht == kVSplitterBox) {
-        if (x.pRowInfo) impl__SplitRow_CSplitterWnd__UEAAHH_Z(pThis, x.pRowInfo[0].nCurSize / 2);
+        if (x.pRowInfo) Own::SplitRow(pThis, x.pRowInfo[0].nCurSize / 2);
     } else if (ht == kHSplitterBox) {
-        if (x.pColInfo) impl__SplitColumn_CSplitterWnd__UEAAHH_Z(pThis, x.pColInfo[0].nCurSize / 2);
+        if (x.pColInfo) Own::SplitColumn(pThis, x.pColInfo[0].nCurSize / 2);
     } else if (IsVBar(ht)) {
         int rowDelete = ht - kVSplitterBar1, rowActive = 0;
-        if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, &rowActive, nullptr) != nullptr && rowDelete == rowActive)
+        if (Own::GetActivePane(pThis, &rowActive, nullptr) != nullptr && rowDelete == rowActive)
             rowDelete++;
-        impl__DeleteRow_CSplitterWnd__UEAAXH_Z(pThis, rowDelete);
+        Own::DeleteRow(pThis, rowDelete);
     } else if (IsHBar(ht)) {
         int colDelete = ht - kHSplitterBar1, colActive = 0;
-        if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, &colActive) != nullptr && colDelete == colActive)
+        if (Own::GetActivePane(pThis, nullptr, &colActive) != nullptr && colDelete == colActive)
             colDelete++;
-        impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(pThis, colDelete);
+        Own::DeleteColumn(pThis, colDelete);
     } else if (IsIsect(ht)) {
         int rowDelete = (ht - kSplitterIntersection1) / 15;
         int colDelete = (ht - kSplitterIntersection1) % 15;
@@ -1332,8 +1365,8 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CSplitterWnd__IEAAXIVCPoint___Z(CSp
             if (colDelete == colActive) colDelete++;
             if (rowDelete == rowActive) rowDelete++;
         }
-        impl__DeleteRow_CSplitterWnd__UEAAXH_Z(pThis, rowDelete);
-        impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(pThis, colDelete);
+        Own::DeleteRow(pThis, rowDelete);
+        Own::DeleteColumn(pThis, colDelete);
     }
 }
 
@@ -1345,7 +1378,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CSplitterWnd__IEAAXIVCPoint___Z(CSpli
     (void)nFlags;
     if (!pThis) return;
     if (Track(pThis).m_bTracking) return;
-    impl__StartTracking_CSplitterWnd__MEAAXH_Z(pThis, impl__HitTest_CSplitterWnd__MEBAHVCPoint___Z(pThis, ptPacked));
+    Own::StartTracking(pThis, Own::HitTest(pThis, ptPacked));
 }
 
 // ?OnLButtonUp@CSplitterWnd@@IEAAXIVCPoint@@@Z, RVA 0x2ad4b0 (mfc140u):
@@ -1354,7 +1387,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CSplitterWnd__IEAAXIVCPoint___Z(CSpli
 extern "C" void MS_ABI impl__OnLButtonUp_CSplitterWnd__IEAAXIVCPoint___Z(CSplitterWnd* pThis, unsigned int nFlags, long long ptPacked) {
     (void)nFlags;
     (void)ptPacked;
-    impl__StopTracking_CSplitterWnd__MEAAXH_Z(pThis, TRUE);
+    Own::StopTracking(pThis, TRUE);
 }
 
 // ?OnMouseMove@CSplitterWnd@@IEAAXIVCPoint@@@Z, RVA 0x2ad0c0 (mfc140u):
@@ -1379,7 +1412,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CSplitterWnd__IEAAXIVCPoint___Z(CSplitt
     (void)nFlags;
     if (!pThis) return;
     if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetCapture()) != pThis)
-        impl__StopTracking_CSplitterWnd__MEAAXH_Z(pThis, FALSE);
+        Own::StopTracking(pThis, FALSE);
     SplitterTrackState& t = Track(pThis);
     if (t.m_bTracking) {
         POINT pt = UnpackPoint(ptPacked);
@@ -1407,7 +1440,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CSplitterWnd__IEAAXIVCPoint___Z(CSplitt
             pThis->OnInvertTracker(CRect(t.m_rectTracker2));
         }
     } else {
-        pThis->SetSplitCursor(impl__HitTest_CSplitterWnd__MEBAHVCPoint___Z(pThis, ptPacked));
+        pThis->SetSplitCursor(Own::HitTest(pThis, ptPacked));
     }
 }
 
@@ -1443,7 +1476,7 @@ extern "C" int MS_ABI impl__OnMouseWheel_CSplitterWnd__IEAAHIFVCPoint___Z(CSplit
         for (col = 0; col < pThis->m_nCols && !bVertScroll; col++) {
             CWnd* pPane = PaneAt(pThis, row, col);
             if (pPane != nullptr && KindOf(pPane, pRtcScrollView)) {
-                CScrollBar* pBar = impl__GetScrollBarCtrl_CView__UEBAPEAVCScrollBar__H_Z(static_cast<CView*>(pPane), SB_VERT);
+                CScrollBar* pBar = static_cast<CView*>(pPane)->GetScrollBarCtrl(SB_VERT);
                 if (pBar != nullptr && pBar->m_hWnd && ::IsWindowEnabled(pBar->m_hWnd)) bVertScroll = TRUE;
             }
         }
@@ -1452,7 +1485,7 @@ extern "C" int MS_ABI impl__OnMouseWheel_CSplitterWnd__IEAAHIFVCPoint___Z(CSplit
         for (col = 0; col < pThis->m_nCols; col++) {
             CWnd* pPane = PaneAt(pThis, row, col);
             if (pPane == nullptr || !KindOf(pPane, pRtcScrollView)) continue;
-            CScrollBar* pBar = impl__GetScrollBarCtrl_CView__UEBAPEAVCScrollBar__H_Z(static_cast<CView*>(pPane), bVertScroll ? SB_VERT : SB_HORZ);
+            CScrollBar* pBar = static_cast<CView*>(pPane)->GetScrollBarCtrl(bVertScroll ? SB_VERT : SB_HORZ);
             if (pBar == nullptr || !pBar->m_hWnd || !::IsWindowEnabled(pBar->m_hWnd)) continue;
             const int nOldPos = ::GetScrollPos(pBar->m_hWnd, SB_CTL);
             impl__DoMouseWheel_CScrollView__QEAAHIFVCPoint___Z(static_cast<CScrollView*>(pPane), fFlags, zDelta, CPoint(pt.x, pt.y));
@@ -1506,7 +1539,7 @@ extern "C" void MS_ABI impl__OnPaint_CSplitterWnd__IEAAXXZ(CSplitterWnd* pThis) 
     std::memset(storage, 0, sizeof(storage));
     CPaintDC* pDC = reinterpret_cast<CPaintDC*>(storage);
     impl___0CPaintDC__QEAA_PEAVCWnd___Z(pDC, pThis);
-    impl__OnDraw_CSplitterWnd__MEAAXPEAVCDC___Z(pThis, pDC);
+    Own::OnDraw(pThis, pDC);
     impl___1CPaintDC__UEAA_XZ(pDC);
 }
 
@@ -1517,7 +1550,7 @@ extern "C" void MS_ABI impl__OnPaint_CSplitterWnd__IEAAXXZ(CSplitterWnd* pThis) 
 extern "C" __int64 MS_ABI impl__OnPrintClient_CSplitterWnd__IEAA_JPEAVCDC__I_Z(CSplitterWnd* pThis, CDC* pDC, unsigned int nFlags) {
     (void)nFlags;
     if (pDC != nullptr && pDC->m_hDC != nullptr) {
-        impl__OnDraw_CSplitterWnd__MEAAXPEAVCDC___Z(pThis, pDC);
+        Own::OnDraw(pThis, pDC);
         return 0;
     }
     return -1;
@@ -1617,7 +1650,7 @@ extern "C" void MS_ABI impl__SetScrollStyle_CSplitterWnd__QEAAXK_Z(CSplitterWnd*
         const int nID = static_cast<int>(kIdwHScrollFirst) + col;
         CWnd* pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, nID);
         if (pBar == nullptr) {
-            if (!impl__CreateScrollBarCtrl_CSplitterWnd__UEAAHKI_Z(pThis, SBS_HORZ, static_cast<unsigned>(nID)))
+            if (!Own::CreateScrollBarCtrl(pThis, SBS_HORZ, static_cast<unsigned>(nID)))
                 impl__AfxThrowResourceException__YAXXZ();
             pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, nID);
         }
@@ -1627,7 +1660,7 @@ extern "C" void MS_ABI impl__SetScrollStyle_CSplitterWnd__QEAAXK_Z(CSplitterWnd*
         const int nID = static_cast<int>(kIdwVScrollFirst) + row;
         CWnd* pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, nID);
         if (pBar == nullptr) {
-            if (!impl__CreateScrollBarCtrl_CSplitterWnd__UEAAHKI_Z(pThis, SBS_VERT, static_cast<unsigned>(nID)))
+            if (!Own::CreateScrollBarCtrl(pThis, SBS_VERT, static_cast<unsigned>(nID)))
                 impl__AfxThrowResourceException__YAXXZ();
             pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, nID);
         }
@@ -1636,7 +1669,7 @@ extern "C" void MS_ABI impl__SetScrollStyle_CSplitterWnd__QEAAXK_Z(CSplitterWnd*
     if (pThis->m_bHasVScroll && pThis->m_bHasHScroll) {
         CWnd* pBox = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwSizeBox));
         if (pBox == nullptr) {
-            if (!impl__CreateScrollBarCtrl_CSplitterWnd__UEAAHKI_Z(pThis, SBS_SIZEBOX | WS_DISABLED, kIdwSizeBox))
+            if (!Own::CreateScrollBarCtrl(pThis, SBS_SIZEBOX | WS_DISABLED, kIdwSizeBox))
                 impl__AfxThrowResourceException__YAXXZ();
             pBox = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwSizeBox));
         }
@@ -1679,7 +1712,7 @@ extern "C" int MS_ABI impl__SplitRow_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pThis,
     const int cyAfter = x.pRowInfo[rowNew - 1].nCurSize - pThis->m_cySplitter - cyBefore;
     if (cyAfter < x.pRowInfo[rowNew].nMinSize || cyAfter == -1) return FALSE;
     if (pThis->m_bHasVScroll &&
-        !impl__CreateScrollBarCtrl_CSplitterWnd__UEAAHKI_Z(pThis, SBS_VERT, kIdwVScrollFirst + static_cast<unsigned>(rowNew)))
+        !Own::CreateScrollBarCtrl(pThis, SBS_VERT, kIdwVScrollFirst + static_cast<unsigned>(rowNew)))
         return FALSE;
     pThis->m_nRows++;
     for (int col = 0; col < pThis->m_nCols; col++) {
@@ -1687,7 +1720,7 @@ extern "C" int MS_ABI impl__SplitRow_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pThis,
         if (!pThis->CreateView(rowNew, col, x.pDynamicViewClass, size, nullptr)) {
             while (col > 0) {
                 col--;
-                impl__DeleteView_CSplitterWnd__UEAAXHH_Z(pThis, rowNew, col);
+                Own::DeleteView(pThis, rowNew, col);
             }
             if (pThis->m_bHasVScroll) {
                 CWnd* pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwVScrollFirst) + rowNew);
@@ -1717,7 +1750,7 @@ extern "C" int MS_ABI impl__SplitColumn_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pTh
     const int cxAfter = x.pColInfo[colNew - 1].nCurSize - pThis->m_cxSplitter - cxBefore;
     if (cxAfter < x.pColInfo[colNew].nMinSize || cxAfter == -1) return FALSE;
     if (pThis->m_bHasHScroll &&
-        !impl__CreateScrollBarCtrl_CSplitterWnd__UEAAHKI_Z(pThis, SBS_HORZ, kIdwHScrollFirst + static_cast<unsigned>(colNew)))
+        !Own::CreateScrollBarCtrl(pThis, SBS_HORZ, kIdwHScrollFirst + static_cast<unsigned>(colNew)))
         return FALSE;
     pThis->m_nCols++;
     for (int row = 0; row < pThis->m_nRows; row++) {
@@ -1725,7 +1758,7 @@ extern "C" int MS_ABI impl__SplitColumn_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pTh
         if (!pThis->CreateView(row, colNew, x.pDynamicViewClass, size, nullptr)) {
             while (row > 0) {
                 row--;
-                impl__DeleteView_CSplitterWnd__UEAAXHH_Z(pThis, row, colNew);
+                Own::DeleteView(pThis, row, colNew);
             }
             if (pThis->m_bHasHScroll) {
                 CWnd* pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwHScrollFirst) + colNew);
@@ -1778,31 +1811,31 @@ extern "C" int MS_ABI impl__SplitColumn_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pTh
 extern "C" void MS_ABI impl__StartTracking_CSplitterWnd__MEAAXH_Z(CSplitterWnd* pThis, int ht) {
     if (!pThis || ht == kNoHit) return;
     SplitterTrackState& t = Track(pThis);
-    impl__GetInsideRect_CSplitterWnd__MEBAXAEAVCRect___Z(pThis, &t.m_rectLimit);
+    Own::GetInsideRect(pThis, &t.m_rectLimit);
     if (IsIsect(ht)) {
         const int row = (ht - kSplitterIntersection1) / 15;
         const int col = (ht - kSplitterIntersection1) % 15;
-        impl__GetHitRect_CSplitterWnd__MEAAXHAEAVCRect___Z(pThis, kVSplitterBar1 + row, &t.m_rectTracker);
+        Own::GetHitRect(pThis, kVSplitterBar1 + row, &t.m_rectTracker);
         const int yTrackOffset = t.m_ptTrackOffset.y;
         t.m_bTracking2 = TRUE;
-        impl__GetHitRect_CSplitterWnd__MEAAXHAEAVCRect___Z(pThis, kHSplitterBar1 + col, &t.m_rectTracker2);
+        Own::GetHitRect(pThis, kHSplitterBar1 + col, &t.m_rectTracker2);
         t.m_ptTrackOffset.y = yTrackOffset;
     } else if (ht == kBothSplitterBox) {
-        impl__GetHitRect_CSplitterWnd__MEAAXHAEAVCRect___Z(pThis, kVSplitterBox, &t.m_rectTracker);
+        Own::GetHitRect(pThis, kVSplitterBox, &t.m_rectTracker);
         const int yTrackOffset = t.m_ptTrackOffset.y;
         t.m_bTracking2 = TRUE;
-        impl__GetHitRect_CSplitterWnd__MEAAXHAEAVCRect___Z(pThis, kHSplitterBox, &t.m_rectTracker2);
+        Own::GetHitRect(pThis, kHSplitterBox, &t.m_rectTracker2);
         t.m_ptTrackOffset.y = yTrackOffset;
         ::OffsetRect(&t.m_rectTracker, 0, (t.m_rectLimit.bottom - t.m_rectLimit.top) / 2);
         ::OffsetRect(&t.m_rectTracker2, (t.m_rectLimit.right - t.m_rectLimit.left) / 2, 0);
     } else {
-        impl__GetHitRect_CSplitterWnd__MEAAXHAEAVCRect___Z(pThis, ht, &t.m_rectTracker);
+        Own::GetHitRect(pThis, ht, &t.m_rectTracker);
     }
-    CWnd* pWnd = static_cast<CWnd*>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, nullptr));
+    CWnd* pWnd = static_cast<CWnd*>(Own::GetActivePane(pThis, nullptr, nullptr));
     if (pWnd != nullptr && KindOf(pWnd, RtcView())) {
         CFrameWnd* pFrameWnd = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
         if (!pFrameWnd) impl__AfxThrowInvalidArgException__YAXXZ();
-        impl__OnActivateFrame_CView__MEAAXIPEAVCFrameWnd___Z(static_cast<CView*>(pWnd), WA_INACTIVE, pFrameWnd);
+        static_cast<CView*>(pWnd)->OnActivateFrame(WA_INACTIVE, pFrameWnd);
     }
     ::SetCapture(pThis->m_hWnd);
     ::SetFocus(pThis->m_hWnd);
@@ -1845,30 +1878,30 @@ extern "C" void MS_ABI impl__StopTracking_CSplitterWnd__MEAAXH_Z(CSplitterWnd* p
     pThis->OnInvertTracker(CRect(t.m_rectTracker));
     if (t.m_bTracking2) pThis->OnInvertTracker(CRect(t.m_rectTracker2));
     t.m_bTracking = t.m_bTracking2 = FALSE;
-    CWnd* pOldActiveView = static_cast<CWnd*>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, nullptr));
+    CWnd* pOldActiveView = static_cast<CWnd*>(Own::GetActivePane(pThis, nullptr, nullptr));
     ::OffsetRect(&t.m_rectTracker, -kCxBorder, -kCyBorder);
     ::OffsetRect(&t.m_rectTracker2, -kCxBorder, -kCyBorder);
     if (bAccept) {
         const int ht = t.m_htTrack;
         if (ht == kVSplitterBox) {
-            impl__SplitRow_CSplitterWnd__UEAAHH_Z(pThis, t.m_rectTracker.top);
+            Own::SplitRow(pThis, t.m_rectTracker.top);
         } else if (IsVBar(ht)) {
-            impl__TrackRowSize_CSplitterWnd__MEAAXHH_Z(pThis, t.m_rectTracker.top, ht - kVSplitterBar1);
+            Own::TrackRowSize(pThis, t.m_rectTracker.top, ht - kVSplitterBar1);
             pThis->RecalcLayout();
         } else if (ht == kHSplitterBox) {
-            impl__SplitColumn_CSplitterWnd__UEAAHH_Z(pThis, t.m_rectTracker.left);
+            Own::SplitColumn(pThis, t.m_rectTracker.left);
         } else if (IsHBar(ht)) {
-            impl__TrackColumnSize_CSplitterWnd__MEAAXHH_Z(pThis, t.m_rectTracker.left, ht - kHSplitterBar1);
+            Own::TrackColumnSize(pThis, t.m_rectTracker.left, ht - kHSplitterBar1);
             pThis->RecalcLayout();
         } else if (IsIsect(ht)) {
             const int row = (ht - kSplitterIntersection1) / 15;
             const int col = (ht - kSplitterIntersection1) % 15;
-            impl__TrackRowSize_CSplitterWnd__MEAAXHH_Z(pThis, t.m_rectTracker.top, row);
-            impl__TrackColumnSize_CSplitterWnd__MEAAXHH_Z(pThis, t.m_rectTracker2.left, col);
+            Own::TrackRowSize(pThis, t.m_rectTracker.top, row);
+            Own::TrackColumnSize(pThis, t.m_rectTracker2.left, col);
             pThis->RecalcLayout();
         } else if (ht == kBothSplitterBox) {
-            impl__SplitRow_CSplitterWnd__UEAAHH_Z(pThis, t.m_rectTracker.top);
-            impl__SplitColumn_CSplitterWnd__UEAAHH_Z(pThis, t.m_rectTracker2.left);
+            Own::SplitRow(pThis, t.m_rectTracker.top);
+            Own::SplitColumn(pThis, t.m_rectTracker2.left);
         }
     }
     if (pOldActiveView == impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, nullptr) &&
@@ -1902,9 +1935,9 @@ extern "C" void MS_ABI impl__TrackColumnSize_CSplitterWnd__MEAAXHH_Z(CSplitterWn
     ex.pColInfo[col].nIdealSize = pt.x;
     if (pt.x < ex.pColInfo[col].nMinSize) {
         ex.pColInfo[col].nIdealSize = 0;
-        if (StyleOf(pThis) & kSplsDynamicSplit) impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(pThis, col);
+        if (StyleOf(pThis) & kSplsDynamicSplit) Own::DeleteColumn(pThis, col);
     } else if (ex.pColInfo[col].nCurSize + ex.pColInfo[col + 1].nCurSize < pt.x + ex.pColInfo[col + 1].nMinSize) {
-        if (StyleOf(pThis) & kSplsDynamicSplit) impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(pThis, col + 1);
+        if (StyleOf(pThis) & kSplsDynamicSplit) Own::DeleteColumn(pThis, col + 1);
     }
 }
 
@@ -1923,9 +1956,9 @@ extern "C" void MS_ABI impl__TrackRowSize_CSplitterWnd__MEAAXHH_Z(CSplitterWnd* 
     ex.pRowInfo[row].nIdealSize = pt.y;
     if (pt.y < ex.pRowInfo[row].nMinSize) {
         ex.pRowInfo[row].nIdealSize = 0;
-        if (StyleOf(pThis) & kSplsDynamicSplit) impl__DeleteRow_CSplitterWnd__UEAAXH_Z(pThis, row);
+        if (StyleOf(pThis) & kSplsDynamicSplit) Own::DeleteRow(pThis, row);
     } else if (ex.pRowInfo[row].nCurSize + ex.pRowInfo[row + 1].nCurSize < pt.y + ex.pRowInfo[row + 1].nMinSize) {
-        if (StyleOf(pThis) & kSplsDynamicSplit) impl__DeleteRow_CSplitterWnd__UEAAXH_Z(pThis, row + 1);
+        if (StyleOf(pThis) & kSplsDynamicSplit) Own::DeleteRow(pThis, row + 1);
     }
 }
 

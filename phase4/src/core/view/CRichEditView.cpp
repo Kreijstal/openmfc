@@ -173,7 +173,7 @@ extern "C" CRichEditCntrItem* MS_ABI impl__GetSelectedItem_CRichEditView__QEBAPE
     if (result != S_OK || !object.poleobj) return nullptr;
     auto* doc = static_cast<CRichEditDoc*>(pThis->m_pDocument);
     if (auto* item = doc->LookupItem(object.poleobj)) return item;
-    return impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(doc, &object);
+    return doc->CreateClientItem(&object);
 }
 extern "C" long MS_ABI impl__InsertItem_CRichEditView__QEAAJPEAVCRichEditCntrItem___Z(CRichEditView*, CRichEditCntrItem*);
 
@@ -181,7 +181,7 @@ namespace {
 std::unique_ptr<CRichEditCntrItem> NewRichItem(CRichEditView* view) {
     auto* doc = static_cast<CRichEditDoc*>(view->m_pDocument);
     return std::unique_ptr<CRichEditCntrItem>(
-        impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(doc, nullptr));
+        doc->CreateClientItem(nullptr));
 }
 
 CRichEditCntrItem* InsertRichItem(CRichEditView* view, std::unique_ptr<CRichEditCntrItem>& item) {
@@ -1061,7 +1061,7 @@ extern "C" CRichEditCntrItem* MS_ABI impl__GetInPlaceActiveItem_CRichEditView__Q
     if (result != S_OK || !(object.dwFlags & REO_INPLACEACTIVE)) return nullptr;
     auto* doc = static_cast<CRichEditDoc*>(pThis->m_pDocument);
     if (auto* item = doc->LookupItem(object.poleobj)) return item;
-    return impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(doc, &object);
+    return doc->CreateClientItem(&object);
 }
 
 // Symbol: ?OnEditReplace@CRichEditView@@IEAAXXZ

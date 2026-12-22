@@ -839,7 +839,7 @@ extern "C" void MS_ABI impl__OnNcCalcSize_CStatusBar__IEAAXHPEAUtagNCCALCSIZE_PA
     if (pThis == nullptr || lpncsp == nullptr) return;
     CRect rect;
     rect.SetRectEmpty();
-    impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(pThis, rect, TRUE);
+    pThis->CControlBar::CalcInsideRect(rect, TRUE);
     lpncsp->rgrc[0].left   += rect.left;
     lpncsp->rgrc[0].top    += rect.top - 2;
     lpncsp->rgrc[0].right  += rect.right;
