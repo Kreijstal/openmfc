@@ -73,6 +73,7 @@ extern "C" int impl__GetDockedVisibleCount_CDockBar__UEBAHXZ(const void* dock) {
 }
 extern "C" void impl__StartDrag_CDockContext__UEAAXVCPoint___Z(void*, long long) { std::abort(); }
 extern "C" void impl__StartResize_CDockContext__UEAAXHVCPoint___Z(void*, int, long long) { std::abort(); }
+extern "C" int MS_ABI impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(CWinApp*, const wchar_t*, const wchar_t*, int);
 extern "C" void impl__ToggleDocking_CDockContext__UEAAXXZ(void*) { std::abort(); }
 namespace openmfc::detail::dock {
 CControlBar* NewDockBar() {
@@ -373,6 +374,11 @@ int main() {
     check(Bars(snapshot.Get()).GetCount() == 2, "replace records");
     auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
     alignas(CWinApp) BYTE appIdentity[sizeof(CWinApp)]{};
+    // Dock states use the virtual profile functions of the application.
+    const void* functions[40]{};
+    functions[33] = reinterpret_cast<const void*>(&impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z);
+    functions[34] = reinterpret_cast<const void*>(&impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z);
+    *reinterpret_cast<const void* const**>(appIdentity) = functions;
     auto* app = reinterpret_cast<CWinApp*>(appIdentity);
     auto& currentApp = *reinterpret_cast<CWinApp**>(reinterpret_cast<BYTE*>(module) + 8);
     auto* previousApp = currentApp;
