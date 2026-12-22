@@ -649,9 +649,20 @@ struct Bar : CMFCOutlookBar {
     }
 };
 
+// The pointer of a shared desktop can be moved by others, so check its place.
+void PlaceCursor(int x, int y) {
+    for (int attempt = 0; attempt < 50; ++attempt) {
+        CPoint place;
+        if (::SetCursorPos(x, y) && ::GetCursorPos(&place) && place == CPoint(x, y)) return;
+        ::Sleep(20);
+    }
+}
+
 void CheckDocking() {
     DockFrame frame;
     CHECK(frame.Create(nullptr, L"dock", WS_POPUP | WS_VISIBLE, CRect(0, 0, 600, 500)));
+    // Another window must not cover the points that are tested.
+    frame.SetWindowPos(&CWnd::wndTopMost, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     frame.EnableDocking(CBRS_ALIGN_ANY);
     Bar bar;
     CHECK(bar.Create(L"bar", &frame, CRect(0, 0, 150, 300), 900, WS_CHILD | WS_VISIBLE | CBRS_LEFT));
@@ -664,9 +675,9 @@ void CheckDocking() {
     Pane pane;
     CHECK(pane.Create(&frame));
     CBasePane* target = &pane;
-    ::SetCursorPos(bounds.left + 10, bounds.top + 30);
+    PlaceCursor(bounds.left + 10, bounds.top + 30);
     CHECK(pane.IsChangeState(5, &target) == CS_DOCK_IMMEDIATELY && target == &bar);
-    ::SetCursorPos(bounds.right + 100, bounds.top + 50);
+    PlaceCursor(bounds.right + 100, bounds.top + 50);
     CHECK(pane.IsChangeState(5, &target) == CS_NOTHING && !target);
 
     CRect floating(0, 0, 50, 50);
@@ -678,9 +689,9 @@ void CheckDocking() {
         Pane child;
         CHECK(child.Create(&page));
         page.GetWindowRect(&bounds);
-        ::SetCursorPos(bounds.left + 5, bounds.top + 5);
+        PlaceCursor(bounds.left + 5, bounds.top + 5);
         CHECK(!child.OnBeforeFloat(floating, DM_MOUSE) && !child.m_hRecentOutlookWnd);
-        ::SetCursorPos(bounds.right + 20, bounds.top + 5);
+        PlaceCursor(bounds.right + 20, bounds.top + 5);
         CHECK(child.OnBeforeFloat(floating, DM_MOUSE) && child.m_hRecentOutlookWnd == frame.m_hWnd);
         CHECK(child.DestroyWindow());
     }
