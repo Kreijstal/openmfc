@@ -424,6 +424,7 @@ void CheckDocumentTabs(TabMode mode) {
     PumpMessages();
     CMFCTabCtrl* tabs = DocumentTabs(frame);
     CHECK(tabs);
+    { LRESULT r = first.SendMessage(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"Gamma")); CString s; first.GetWindowText(s); wprintf(L"DBG settext %lld '%s'\n", (long long)r, (LPCWSTR)s); }
     CHECK(first.SendMessage(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"Gamma")) == TRUE);
     CHECK(first.taskbarText == L"Gamma" && TabText(tabs, first) == L"Gamma" && TabText(tabs, second) == L"Beta");
     second.SetWindowText(L"Delta");

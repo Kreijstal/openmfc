@@ -172,6 +172,7 @@ void Manager2003::Palette() {
     CHECK(m_clrBarGradientDark != m_clrBarGradientLight);
     CHECK(m_clrToolBarGradientLight == m_clrToolBarGradientVertLight);
     CHECK(m_clrToolBarGradientVertDark == CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 98));
+    printf("DBG bottom %x dark %x 75 %x 98 %x face %x shadow %x\n", m_clrToolBarBottomLine, m_clrToolBarGradientDark, CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 75), CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 98), face, GetGlobalData()->clrBarShadow);
     CHECK(m_clrToolBarBottomLine == CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 75));
     CHECK(m_clrHighlightGradientLight == m_clrHighlight && m_clrHighlightGradientDark == m_clrHighlightDn);
     CHECK(m_clrTaskPaneGradientDark == m_clrBarGradientDark && m_clrTaskPaneGradientLight == m_clrToolBarGradientLight);

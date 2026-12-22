@@ -1,3 +1,4 @@
+#include <cstdio>
 // CMFCPopupMenu — OpenMFC implementation.
 // Sources: global_cmfcpopupmenu.cpp, mfccore.cpp, ole_olectors_exports.cpp
 //
@@ -1958,6 +1959,7 @@ bool CreatePopupBar(CMFCPopupMenu& popup) {
 }
 
 LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
+    if (message == 6 || message == 7 || message == 8 || message == 0x1c || message == 0x1f || message == 0x215 || message == 2 || message == 0x10 || message == 0x86) fprintf(stderr, "DBG popup msg %x %llx %llx self %p focus %p cap %p fg %p\n", message, (long long)wp, (long long)lp, window, ::GetFocus(), ::GetCapture(), ::GetForegroundWindow());
     if (message == WM_NCCREATE) {
         auto* create = reinterpret_cast<const CREATESTRUCTW*>(lp);
         auto* popup = static_cast<CMFCPopupMenu*>(create->lpCreateParams);

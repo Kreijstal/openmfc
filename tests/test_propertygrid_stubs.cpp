@@ -142,6 +142,7 @@ int main() {
     CHECK(add(grid, count, TRUE, TRUE) == 0);
     HWND tooltip = nullptr;
     ::EnumThreadWindows(::GetCurrentThreadId(), findGridTooltip, reinterpret_cast<LPARAM>(&tooltip));
+    printf("DBG tools %d\n", (int)::SendMessageW(tooltip, TTM_GETTOOLCOUNT, 0, 0));
     CHECK(tooltip && ::SendMessageW(tooltip, TTM_GETTOOLCOUNT, 0, 0) == 3);
     header(grid, TRUE, L"Name", L"Value");
     header(grid, FALSE, L"", L"");

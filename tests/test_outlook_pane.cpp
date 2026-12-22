@@ -285,6 +285,7 @@ void CheckLayout(Pane& pane, HBITMAP bitmap) {
     }
     CRect narrow(0, 0, 0, 0);
     const int tall = dc.DrawText(button.m_strText, narrow, DT_CALCRECT | DT_WORDBREAK);
+    { CSize z(button.OnCalculateSize(&dc, CSize(60, 20), TRUE)); printf("DBG size %d,%d narrow %d tall %d\n", z.cx, z.cy, narrow.Width(), tall); }
     CHECK(CSize(button.OnCalculateSize(&dc, CSize(60, 20), TRUE)) == CSize(60 + 10 + narrow.Width(), (std::min)(20, tall)));
     button.m_strText = L"Oneverylongwordthatdoesnotfit";
     CHECK(CSize(button.OnCalculateSize(&dc, CSize(40, 18), FALSE)).cx == 40 && !button.m_bIsWholeText);

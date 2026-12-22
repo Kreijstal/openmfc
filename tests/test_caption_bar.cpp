@@ -318,6 +318,7 @@ struct Bar : CMFCCaptionBar {
         CHECK(fills.size() == 1 && fills[0].rect == button && borders.size() == 1 && borders[0].rect == button);
         CHECK(!fills[0].pressed && !fills[0].highlighted && !fills[0].disabled && fills[0].arrow && !fills[0].system);
         CHECK(count(barColor, CRect(200, 0, 300, client.bottom)) == 100 * client.bottom);
+        printf("DBG text %d beside %d rect %d %d client %d\n", (int)count(textColor, m_rectDrawText), (int)count(textColor, CRect(m_rectDrawText.right + 1, 0, 300, client.bottom)), m_rectDrawText.left, m_rectDrawText.right, client.right);
         CHECK(count(textColor, m_rectDrawText) > 20 && count(textColor, CRect(m_rectDrawText.right + 1, 0, 300, client.bottom)) == 0);
         // The drop-down arrow has twelve pixels in the lower right corner.
         const CRect arrow(button.right - 10, button.bottom - 10, button.right - 4, button.bottom - 7);

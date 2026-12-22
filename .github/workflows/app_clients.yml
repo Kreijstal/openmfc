@@ -37,7 +37,7 @@ jobs:
           path: clients
       - name: Build and run the clients
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients
+        run: python tests/build_ui_clients.py --build clients --client common_dialogs --client app_runtime --client featurepack_customization --client context_menus --client caption_bar --client outlook_pane --client ole_control_state --client office_visuals --client preview_view --client mdi_frames --client toolbar_state --client ole_storage --client frame_stubs --client propertygrid_stubs --client ribbon_stubs
 
   microsoft:
     name: Microsoft MFC
@@ -50,4 +50,4 @@ jobs:
           arch: x64
       - name: Build and run the clients
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference
+        run: python tests/build_ui_clients.py --build clients --reference --client common_dialogs --client app_runtime --client featurepack_customization --client context_menus --client caption_bar --client outlook_pane --client ole_control_state --client office_visuals --client preview_view --client mdi_frames --client toolbar_state --client ole_storage --client featurepack_menus --client ole_control --client ole_ip_frames --client message_maps

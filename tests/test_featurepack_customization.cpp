@@ -159,6 +159,7 @@ void CheckKeyControl() {
     CHECK(control.Send(WM_KEYDOWN, 'B') && control.Shows(L"B", true, FVIRTKEY, 'B'));
     CHECK(!control.Send(WM_CHAR, 'B'));
 
+    { control.Send(WM_KEYDOWN, VK_CONTROL); CString s; control.GetWindowText(s); wchar_t k[64]; GetKeyNameText(MapVirtualKey(VK_CONTROL, 0) << 16, k, 64); wprintf(L"DBG key '%s' name '%s'\n", (LPCWSTR)s, k); }
     CHECK(control.Send(WM_KEYDOWN, VK_CONTROL) && control.Shows(L"Control+", false, FCONTROL, 0));
     CHECK(control.Send(WM_KEYDOWN, VK_SHIFT) && control.Shows(L"Control+Shift+", false, FCONTROL | FSHIFT, 0));
     CHECK(control.Send(WM_KEYUP, VK_SHIFT) && control.Shows(L"Control+", false, FCONTROL, 0));

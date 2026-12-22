@@ -253,6 +253,7 @@ void checkRecentFiles(TestApp& app) {
     files[1] = L"C:\\work\\A&B.txt";
     files[2] = L"C:\\work\\z.txt";
     CString name;
+    for (int n : {8, 12, 16, 17, 18, 19, 20, 24, 40}) { CRecentFileList x(8, L"E", L"I%d", 4, n); x[0] = files[0]; CString s; BOOL b = x.GetDisplayName(s, 0, L"C:\\", 3, TRUE); wprintf(L"DBG max %d -> %d '%s'\n", n, b, (LPCWSTR)s); }
     CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"C:\\work\\...\\note.txt");
     CHECK(files.GetDisplayName(name, 0, L"C:\\WORK\\parent\\doc\\", 19, TRUE) && name == L"note.txt");
     files.m_nMaxDisplayLength = 6;

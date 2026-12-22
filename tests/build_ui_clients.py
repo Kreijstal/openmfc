@@ -65,6 +65,13 @@ def run_client(command, out, env):
         process.kill()
         process.wait()
         return 'did not end within 90 seconds'
+    if os.name == 'nt' and code & 0xc0000000 == 0xc0000000:
+        cdb = Path(r'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe')
+        print('cdb', cdb.is_file(), flush=True)
+        if cdb.is_file():
+            log = subprocess.run([str(cdb), '-G', '-c', 'sxd *;sxe av;sxe c0000374;g;kn 40;q', command[0]], cwd=out, env=env,
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=120).stdout
+            print('\n'.join(l for l in log.splitlines() if not l.startswith('ModLoad'))[-6000:], flush=True)
     return f'exit code {code:#x}' if code else None
 
 

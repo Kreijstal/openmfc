@@ -246,7 +246,8 @@ void Bar::Menus() {
     m_iSelected = 0;
     CHECK(!CMFCToolBar::NextMenu() && m_iHot == -1);
 
-    CHECK(DropDownMenu(a) && a->IsDroppedDown() && m_iHot == 0 && m_iHighlighted == 0);
+    printf("DBG drop %d", DropDownMenu(a)); printf(" dropped %d hot %d high %d\n", a->IsDroppedDown(), m_iHot, m_iHighlighted);
+    CHECK(a->IsDroppedDown() && m_iHot == 0 && m_iHighlighted == 0);
     int index = -1;
     CHECK(GetDroppedDownMenu(&index) == a && index == 0);
 

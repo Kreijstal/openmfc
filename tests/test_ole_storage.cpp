@@ -99,6 +99,7 @@ struct Item : COleClientItem {
         CHECK(SUCCEEDED(persist->SaveCompleted(nullptr)));
         persist->Release();
         CHECK(FinishCreate(S_OK));
+        printf("DBG view %d state %d type %d\n", m_lpViewObject != nullptr, (int)m_nItemState, (int)m_nItemType);
         CHECK(m_lpViewObject && m_nItemState == 1 && m_nItemType == 2);
     }
 
