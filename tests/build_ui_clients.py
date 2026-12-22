@@ -18,7 +18,7 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
                'settings_store', 'document_templates', 'document_preview', 'user_tools',
                'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
-               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics')
+               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
@@ -65,13 +65,6 @@ def run_client(command, out, env):
         process.kill()
         process.wait()
         return 'did not end within 90 seconds'
-    if os.name == 'nt' and code & 0xc0000000 == 0xc0000000:
-        cdb = Path(r'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe')
-        print('cdb', cdb.is_file(), flush=True)
-        if cdb.is_file():
-            log = subprocess.run([str(cdb), '-G', '-c', 'sxd *;sxe av;sxe c0000374;g;kn 40;q', command[0]], cwd=out, env=env,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace', timeout=120).stdout
-            print('\n'.join(l for l in log.splitlines() if not l.startswith('ModLoad'))[-6000:], flush=True)
     return f'exit code {code:#x}' if code else None
 
 
@@ -134,7 +127,7 @@ def main():
                 'frame_menu', 'winapp_ex', 'context_menus', 'document_templates', 'view_stubs',
                 'settings_store', 'user_tools',
                 'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
-                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics'):
+                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking'):
             libs.extend(['gdiplus.lib', 'oleacc.lib'])
         if client == 'featurepack_visual':
             libs.append('uxtheme.lib')
@@ -149,7 +142,11 @@ def main():
         try:
             subprocess.run(build_msvc.compile_command(source, obj, args.compiler, options),
                            cwd=out, env=env, check=True)
-            subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console',
+            # Tooltips of the feature pack need version 6 of the common controls.
+            manifest = ['/manifest:embed', "/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' "
+                        "version='6.0.0.0' processorArchitecture='amd64' publicKeyToken='6595b64144ccf1df' language='*'",
+                        ] if client in ('caption_bar', 'featurepack_menus') else []
+            subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console', *manifest,
                             '/opt:ref', '/out:' + str(exe), *['/libpath:' + str(p) for p in libraries],
                             str(obj), *libs], cwd=out, env=env, check=True)
         except subprocess.CalledProcessError:

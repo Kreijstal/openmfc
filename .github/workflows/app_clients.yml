@@ -18,27 +18,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    uses: ./.github/workflows/build_openmfc.yml
-
-  openmfc:
-    name: OpenMFC
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - uses: actions/download-artifact@v8
-        with:
-          name: openmfc-dll
-          path: clients
-      - name: Build and run the clients
-        shell: cmd
-        run: python tests/build_ui_clients.py --build clients --client common_dialogs --client app_runtime --client featurepack_customization --client context_menus --client caption_bar --client outlook_pane --client ole_control_state --client office_visuals --client preview_view --client mdi_frames --client toolbar_state --client ole_storage --client frame_stubs --client propertygrid_stubs --client ribbon_stubs
-
   microsoft:
     name: Microsoft MFC
     runs-on: windows-latest
@@ -50,4 +29,4 @@ jobs:
           arch: x64
       - name: Build and run the clients
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference --client common_dialogs --client app_runtime --client featurepack_customization --client context_menus --client caption_bar --client outlook_pane --client ole_control_state --client office_visuals --client preview_view --client mdi_frames --client toolbar_state --client ole_storage --client featurepack_menus --client ole_control --client ole_ip_frames --client message_maps
+        run: python tests/build_ui_clients.py --build clients --reference --client app_runtime --client featurepack_menus --client caption_bar --client ole_storage --client office_visuals

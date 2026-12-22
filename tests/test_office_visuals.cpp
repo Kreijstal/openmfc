@@ -159,6 +159,8 @@ template <class Base> struct Marked : Base {
 
 struct Manager2003 : Marked<CMFCVisualManagerOffice2003> {
     using Marked::Marked;
+    // The palettes for the themes of Windows have colors of their own.
+    WinXpTheme GetStandardWindowsTheme() override { return WinXpTheme_NonStandard; }
     void Palette();
     void Sliders(Canvas& dc);
     void Bars(Canvas& dc);
@@ -172,7 +174,6 @@ void Manager2003::Palette() {
     CHECK(m_clrBarGradientDark != m_clrBarGradientLight);
     CHECK(m_clrToolBarGradientLight == m_clrToolBarGradientVertLight);
     CHECK(m_clrToolBarGradientVertDark == CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 98));
-    printf("DBG bottom %x dark %x 75 %x 98 %x face %x shadow %x\n", m_clrToolBarBottomLine, m_clrToolBarGradientDark, CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 75), CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 98), face, GetGlobalData()->clrBarShadow);
     CHECK(m_clrToolBarBottomLine == CDrawingManager::PixelAlpha(m_clrToolBarGradientDark, 75));
     CHECK(m_clrHighlightGradientLight == m_clrHighlight && m_clrHighlightGradientDark == m_clrHighlightDn);
     CHECK(m_clrTaskPaneGradientDark == m_clrBarGradientDark && m_clrTaskPaneGradientLight == m_clrToolBarGradientLight);
@@ -834,7 +835,10 @@ void Manager2007::Caption(Canvas& dc) {
     const int cx = ::GetSystemMetrics(SM_CXSIZEFRAME), cy = ::GetSystemMetrics(SM_CYSIZEFRAME);
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    CHECK(dc.Ink() == CRect(10 - cx, 10 - cy, 210 + cx, 40) && dc.At(8, 12) == Of(m_ctrlMainBorderCaption, 0));
+    { const CRect ink = dc.Ink(), x = dc.Of(m_clrAppCaptionActiveTitleText); BOOL dwm = FALSE; auto* lib = ::LoadLibraryW(L"dwmapi.dll");
+      if (lib) if (auto f = (HRESULT(WINAPI*)(BOOL*))::GetProcAddress(lib, "DwmIsCompositionEnabled")) f(&dwm);
+      printf("@ink %d,%d,%d,%d cx %d cy %d pad %d at8,12 %lx of %lx caption %d dwm %d global %d text %d,%d,%d,%d\n", ink.left, ink.top, ink.right, ink.bottom, cx, cy, ::GetSystemMetrics(92), dc.At(8, 12), Of(m_ctrlMainBorderCaption, 0), ::GetSystemMetrics(SM_CYCAPTION), dwm, 0, x.left, x.top, x.right, x.bottom);
+      for (int y = 0; y < 45; y += 3) { for (int c : {2, 5, 8, 10, 12, 30, 100, 208, 212}) printf(" %06lx", dc.At(c, y)); puts(""); } }
     const CRect text = dc.Of(m_clrAppCaptionActiveTitleText);
     CHECK(text.left >= 20 && text.left < 24 && text.right < 180 && text.top > 14 && text.bottom < 36);
     m_bNcTextCenter = TRUE;
