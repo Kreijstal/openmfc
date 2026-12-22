@@ -140,6 +140,9 @@ extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 extern "C" CMFCPopupMenu* MS_ABI impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
 extern "C" void MS_ABI impl__Deactivate_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);
 extern "C" void MS_ABI impl__RedrawUnderlines_CMFCToolBar__SAXXZ();
+extern "C" void MS_ABI impl__RestoreFocus_CMFCToolBar__UEAAXXZ(CMFCToolBar*);
+extern "C" int MS_ABI impl__OnSysKeyDown_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(CMFCRibbonBar*, CFrameWnd*, unsigned long long, long long);
+extern "C" int MS_ABI impl__OnSysKeyUp_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(CMFCRibbonBar*, CFrameWnd*, unsigned long long, long long);
 extern "C" int MS_ABI impl__TranslateChar_CMFCToolBar__UEAAHI_Z(CMFCToolBar* pThis, unsigned int nChar);
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
 // CWnd
@@ -3337,7 +3340,7 @@ extern "C" int MS_ABI impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(void* pThis
         if (list) {
             found = g_popupMenuStates.find(CMFCPopupMenu::GetSafeActivePopupMenu());
             if (found != g_popupMenuStates.end() && found->second.dropDownList &&
-                    found->second.dropDownList->EditWindow() == ::GetFocus()) return FALSE;
+                    focus != ::GetFocus() && found->second.dropDownList->EditWindow() == ::GetFocus()) return FALSE;
         }
         return TRUE;
     }
@@ -4235,4 +4238,84 @@ void openmfc::detail::TrackTearOffToolbar(CFrameWnd& frame, CBasePane& pane, boo
     if (!impl) return;
     if (add) impl__AddTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___Z(impl, &pane);
     else impl__RemoveTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___Z(impl, &pane);
+}
+
+namespace {
+CPoint MessagePoint(const MSG& message) {
+    POINT point{static_cast<short>(LOWORD(message.lParam)), static_cast<short>(HIWORD(message.lParam))};
+    // Messages of the client area count from the corner of their window.
+    if (message.message >= WM_MOUSEFIRST && message.message <= WM_MOUSELAST) ::ClientToScreen(message.hwnd, &point);
+    return point;
+}
+
+long long PackedMessagePoint(const MSG& message) {
+    const CPoint point = MessagePoint(message);
+    long long packed;
+    static_assert(sizeof(packed) == sizeof(point));
+    memcpy(&packed, &point, sizeof(packed));
+    return packed;
+}
+
+void ShowKeyboardCues() {
+    constexpr size_t kUnderline = 0x27c, kSystemUnderlines = 0x280;   // members of AFX_GLOBAL_DATA
+    EnsureGlobalDataInitialized();
+    if (GlobalDataInt(kSystemUnderlines) || GlobalDataInt(kUnderline)) return;
+    SetGlobalDataInt(kUnderline, TRUE);
+    impl__RedrawUnderlines_CMFCToolBar__SAXXZ();
+}
+
+// Alt or F10 moves the focus to the menu bar, and back.
+bool ToggleMenuBarFocus(const void* impl, WPARAM key) {
+    auto* bar = openmfc::detail::frame::HasVisibleMenuBar(impl) ? MenuBar(impl) : nullptr;
+    if (!bar || (key != VK_MENU && key != VK_F10)) return false;
+    if (key == VK_F10 && (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0)) return false;
+    if (::GetFocus() == bar->m_hWnd) {
+        impl__Deactivate_CMFCToolBar__UEAAXXZ(bar);
+        impl__RestoreFocus_CMFCToolBar__UEAAXXZ(bar);
+    } else {
+        ::SetFocus(bar->m_hWnd);
+    }
+    return true;
+}
+}
+
+bool openmfc::detail::frame::HandleFrameInput(void* impl, const MSG& message) {
+    const int key = static_cast<int>(message.wParam);
+    auto* popup = CMFCPopupMenu::GetSafeActivePopupMenu();
+    auto* ribbon = RibbonBar(impl);
+    switch (message.message) {
+    case WM_SYSKEYDOWN:
+    case WM_CONTEXTMENU:
+        if (message.message == WM_SYSKEYDOWN && ribbon && impl__OnSysKeyDown_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
+                ribbon, OwnerFrame(impl), message.wParam, message.lParam)) return true;
+        ShowKeyboardCues();
+        if (popup && key == VK_MENU) {
+            ::SendMessageW(popup->GetSafeHwnd(), WM_CLOSE, 0, 0);
+            return true;
+        }
+        return impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(impl, key, nullptr) != FALSE;
+    case WM_KEYDOWN: {
+        MSG copy = message;
+        return !impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(&copy) &&
+            impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(impl, key, nullptr);
+    }
+    case WM_SYSKEYUP:
+        if (ribbon && impl__OnSysKeyUp_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
+                ribbon, OwnerFrame(impl), message.wParam, message.lParam)) return true;
+        return popup || ToggleMenuBarFocus(impl, message.wParam);
+    case WM_MOUSEMOVE:
+        return impl__ProcessMouseMove_CFrameImpl__IEAAHUtagPOINT___Z(impl, PackedMessagePoint(message)) != FALSE;
+    case WM_MOUSEWHEEL:
+        return impl__ProcessMouseWheel_CFrameImpl__IEAAH_K_J_Z(impl, message.wParam, message.lParam) != FALSE;
+    case WM_NCLBUTTONDOWN: case WM_NCLBUTTONUP:
+    case WM_NCRBUTTONDOWN: case WM_NCRBUTTONUP:
+    case WM_NCMBUTTONDOWN: case WM_NCMBUTTONUP:
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN: case WM_RBUTTONUP:
+    case WM_MBUTTONDOWN: case WM_MBUTTONUP:
+        // Closing a menu can destroy the window the click was meant for.
+        return impl__ProcessMouseClick_CFrameImpl__IEAAHIUtagPOINT__PEAUHWND_____Z(
+            impl, message.message, PackedMessagePoint(message), message.hwnd) || !::IsWindow(message.hwnd);
+    }
+    return false;
 }

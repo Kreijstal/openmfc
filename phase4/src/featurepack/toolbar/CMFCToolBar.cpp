@@ -3495,6 +3495,10 @@ extern "C" int MS_ABI impl__TranslateChar_CMFCToolBar__UEAAHI_Z(
     animation = 0;
     const BOOL opened = impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(pThis, button);
     animation = previous;
+    // A menu that opens by a key starts with its first item.
+    if (opened) {
+        if (const auto* popup = CMFCPopupMenu::GetSafeActivePopupMenu()) ::SendMessageW(popup->GetSafeHwnd(), WM_KEYDOWN, VK_HOME, 0);
+    }
     return opened || impl__ProcessCommand_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(pThis, button);
 }
 // Symbol: ?UpdateButton@CMFCToolBar@@QEAAXH@Z
@@ -4081,6 +4085,7 @@ CMFCToolBar::CMFCToolBar() {
     m_iDragIndex     = -1;
     m_iAccHotItem    = -1;
     m_cxLeftBorder = m_cxRightBorder = m_cyTopBorder = m_cyBottomBorder = 1;
+    m_bLeaveFocus = TRUE;
     m_bLargeIconsAreEnbaled = TRUE;
     m_bDisableControlsIfNoHandler = TRUE;
     m_sizeButtonLocked = m_sizeCurButtonLocked = CSize(23, 22);

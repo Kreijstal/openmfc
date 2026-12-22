@@ -1187,6 +1187,13 @@ extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCMenuBar__UEBA_JVCPoint__PEAUta
 //         }
 //     }
 //     return CMFCToolBar::PreTranslateMessage(pMsg);                   // 0x154940
+namespace {
+// A menu that opens by a key starts with its first item.
+void SelectFirstItem() {
+    if (const auto* popup = CMFCPopupMenu::GetSafeActivePopupMenu()) ::SendMessageW(popup->GetSafeHwnd(), WM_KEYDOWN, VK_HOME, 0);
+}
+}
+
 // Symbol: ?PreTranslateMessage@CMFCMenuBar@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCMenuBar__UEAAHPEAUtagMSG___Z(CMFCMenuBar* pThis, MSG* pMsg) {
     if (!pThis || !pMsg) return FALSE;
@@ -1225,7 +1232,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCMenuBar__UEAAHPEAUtagMSG___Z
                 if (!impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(
                         pBar, impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(pBar, iHot))) {
                     impl__ProcessCommand_CMFCToolBar__QEAAHPEAVCMFCToolBarButton___Z(pBar, pBar->GetButton(iHot));
-                }
+                } else SelectFirstItem();
                 return TRUE;
             } else if (nChar == VK_ESCAPE) {
                 impl__Deactivate_CMFCToolBar__UEAAXXZ(pBar);      // vslot 0x6d0
@@ -1234,6 +1241,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMFCMenuBar__UEAAHPEAUtagMSG___Z
             } else if (nChar == VK_DOWN) {
                 impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(
                     pBar, impl__GetButton_CMFCToolBar__QEBAPEAVCMFCToolBarButton__H_Z(pBar, iHot));
+                SelectFirstItem();
                 return TRUE;
             } else if (impl__TranslateChar_CMFCToolBar__UEAAHI_Z(pBar, nChar)) {   // vslot 0x738
                 return TRUE;

@@ -1068,25 +1068,11 @@ extern "C" int MS_ABI impl__PreCreateWindow_CFrameWndEx__MEAAHAEAUtagCREATESTRUC
     return impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs);
 }
 
-// CFrameWndEx::PreTranslateMessage(MSG*) -- retail (RVA 0x67100) is a large
-// switch on pMsg->message.  Its arms reach the CFrameImpl handlers
-// (ProcessKeyboard 0x63710, ProcessMouseClick 0x63a10, ProcessMouseMove
-// 0x64110, ProcessMouseWheel 0x64210, OnShowPopupMenu 0x64300, IsHelpKey
-// 0x64850), the ribbon bar at this+0x370 (CMFCRibbonBar::OnSysKeyDown 0xe3580 /
-// OnSysKeyUp 0xe3710), CFullScreenImpl::RestoreState (0x69830),
-// CSmartDockingManager::CauseCancelMode (0x132390),
-// CMFCToolBar::RedrawUnderlines (0x15b970) and the accessibility bookkeeping
-// around afxGlobalData -- and, for every message the switch does not claim and
-// as the fall-through of the claimed ones, the base
-// CFrameWnd::PreTranslateMessage (0x18029ceb0).  Only that base delegation is
-// reproduced: CFrameImpl and the ribbon bar are not modelled, so no arm that
-// depends on them can be entered.  (The callee list above was read off the
-// call/jmp targets of the whole function; it is not a claim that every arm was
-// individually traced.)
 // Symbol: ?PreTranslateMessage@CFrameWndEx@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWndEx__UEAAHPEAUtagMSG___Z(
     CFrameWndEx* pThis, MSG* pMsg) {
     if (!pThis) return FALSE;
+    if (pMsg && openmfc::detail::frame::HandleFrameInput(pThis->m_frameImpl, *pMsg)) return TRUE;
     return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 

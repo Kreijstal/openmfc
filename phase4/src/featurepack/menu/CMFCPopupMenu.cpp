@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cwchar>
+#include <cwctype>
 #include <cstdlib>
 #include <commctrl.h>
 #include <windowsx.h>
@@ -713,6 +714,9 @@ constexpr wchar_t kPopupWindowClass[] = L"OpenMFC.FeaturePopupMenu";
 constexpr UINT_PTR kOpenSubmenuTimer = 1;
 constexpr UINT_PTR kPopupScrollTimer = 0xec16;
 constexpr UINT_PTR kPopupAnimationTimer = 0xec15;
+extern "C" int MS_ABI impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(CMFCToolBar*, CMFCToolBarButton*);
+extern "C" void MS_ABI impl__Deactivate_CMFCToolBar__UEAAXXZ(CMFCToolBar*);
+extern "C" void MS_ABI impl__RestoreFocus_CMFCToolBar__UEAAXXZ(CMFCToolBar*);
 constexpr DWORD kPopupStyle = WS_POPUP | WS_BORDER;
 constexpr DWORD kPopupExStyle = WS_EX_TOOLWINDOW;
 constexpr int kTearOffGripHeight = 12;
@@ -796,6 +800,11 @@ void UpdateCommandLooks(PopupMenuState& state) {
         if (find(command, &keys, top, TRUE) || find(command, &keys, top->GetActiveFrame(), FALSE))
             item->m_strText += L"\t" + keys;
     }
+}
+
+// The arrow keys also stop at disabled items, the mouse does not.
+bool CanReachMenuRow(const CMFCToolBarMenuButton* item) {
+    return item && item->m_bVisible && !item->m_bIsHidden && !(item->m_nStyle & TBSTYLE_SEP);
 }
 
 SIZE LayoutPopupRows(PopupMenuState& state) {
@@ -1252,6 +1261,7 @@ void PaintPopup(CMFCPopupMenu& popup, const PopupMenuState& state, HDC hdc, cons
 
 bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide);
 
+constexpr UINT kIdleUpdateCmdUI = 0x363;   // WM_IDLEUPDATECMDUI of afxpriv.h
 constexpr wchar_t kTearOffToolbarProperty[] = L"OpenMFC.TearOffToolbar";
 
 using PopupMenuHandle = openmfc::detail::TearOffMenuHandle;
@@ -1452,12 +1462,64 @@ void StepPopupSelection(CMFCPopupMenu* popup, int start, int step) {
     const int count = popup->GetMenuItemCount();
     for (int i = 0; i < count; ++i) {
         start = (start + step + count) % count;
-        if (CanSelectMenuRow(popup->GetMenuItem(start))) {
+        if (CanReachMenuRow(popup->GetMenuItem(start))) {
             EnsurePopupRowVisible(popup, g_popupMenuStates.at(popup), start);
             SelectPopupRow(popup, start);
             return;
         }
     }
+}
+
+void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard);
+
+CMFCMenuBar* MenuBarOf(const PopupMenuState& state) {
+    auto* window = state.parentButton ? state.parentButton->m_pWndParent : nullptr;
+    return window && window->IsKindOf(RUNTIME_CLASS(CMFCMenuBar)) ? static_cast<CMFCMenuBar*>(window) : nullptr;
+}
+
+// Left and Right go from one menu of the menu bar to the next.
+void OpenNeighborMenu(CMFCPopupMenu* popup, int step) {
+    auto* root = RootPopup(popup);
+    const auto& state = g_popupMenuStates.at(root);
+    auto* bar = MenuBarOf(state);
+    if (!bar) return;
+    if (::GetWindowLongPtrW(bar->GetSafeHwnd(), GWL_EXSTYLE) & WS_EX_LAYOUTRTL) step = -step;
+    const int count = bar->GetCount();
+    int current = 0;
+    while (current < count && bar->GetButton(current) != state.parentButton) ++current;
+    for (int i = 1; current < count && i < count; ++i) {
+        auto* button = bar->GetButton((current + step * i + count) % count);
+        if (!button || !button->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)) || !button->m_bVisible || button->m_bIsHidden ||
+            (button->m_nStyle & (TBSTYLE_SEP | kDisabledMenuItem)) ||
+            static_cast<CMFCToolBarMenuButton*>(button)->m_listCommands.IsEmpty()) continue;
+        root->CloseMenu();
+        impl__DropDownMenu_CMFCToolBar__IEAAHPEAVCMFCToolBarButton___Z(bar, button);
+        if (g_pActivePopupMenu) StepPopupSelection(g_pActivePopupMenu, -1, 1);
+        return;
+    }
+}
+
+bool ActivateMnemonic(CMFCPopupMenu* popup, UINT key) {
+    if (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_MENU) < 0) return false;
+    const auto letter = std::towupper(static_cast<wint_t>(::MapVirtualKeyW(key, MAPVK_VK_TO_CHAR) & 0xffff));
+    if (!letter) return false;
+    // The last of several items with the same letter counts.
+    for (int i = popup->GetMenuItemCount() - 1; i >= 0; --i) {
+        auto* item = popup->GetMenuItem(i);
+        if (!CanReachMenuRow(item)) continue;
+        for (const wchar_t* text = item->m_strText; (text = std::wcschr(text, L'&')) != nullptr && text[1]; text += 2) {
+            if (text[1] == L'&' || std::towupper(text[1]) != letter) continue;
+            if (!CanSelectMenuRow(item)) {
+                RootPopup(popup)->CloseMenu(TRUE);
+                return true;
+            }
+            EnsurePopupRowVisible(popup, g_popupMenuStates.at(popup), i);
+            SelectPopupRow(popup, i);
+            ActivatePopupRow(popup, false, true);
+            return true;
+        }
+    }
+    return false;
 }
 
 void PagePopupSelection(CMFCPopupMenu* popup, PopupMenuState& state, int direction) {
@@ -1470,7 +1532,7 @@ void PagePopupSelection(CMFCPopupMenu* popup, PopupMenuState& state, int directi
     const int index = (std::min)(static_cast<int>(row - state.rows.begin()), count - 1);
     for (int step : {direction, -direction}) {
         for (int i = index; i >= 0 && i < count; i += step) {
-            if (!CanSelectMenuRow(popup->GetMenuItem(i))) continue;
+            if (!CanReachMenuRow(popup->GetMenuItem(i))) continue;
             EnsurePopupRowVisible(popup, state, i);
             SelectPopupRow(popup, i);
             return;
@@ -1603,7 +1665,12 @@ void ActivatePopupRow(CMFCPopupMenu* popup, bool submenuOnly, bool keyboard) {
         if (result) *result = command;
         const bool systemMenu = root->m_pParentBtn &&
             root->m_pParentBtn->IsKindOf(RUNTIME_CLASS(CMFCToolBarSystemMenuButton));
+        auto* bar = MenuBarOf(g_popupMenuStates.at(root));
         root->CloseMenu(TRUE);
+        if (bar && ::IsWindow(bar->GetSafeHwnd()) && ::GetFocus() == bar->GetSafeHwnd()) {
+            impl__Deactivate_CMFCToolBar__UEAAXXZ(bar);
+            impl__RestoreFocus_CMFCToolBar__UEAAXXZ(bar);
+        }
         if (!result) ::PostMessageW(owner, systemMenu ? WM_SYSCOMMAND : WM_COMMAND, MAKEWPARAM(command, 0), 0);
     }
 }
@@ -1784,10 +1851,10 @@ void PopupMouseInput(CMFCPopupMenu* root, HWND window, UINT message, LPARAM posi
         if (state.scrollBar && state.maxScrollOffset && point.x >= state.viewport.right) {
             if (message == WM_LBUTTONDOWN) {
                 ::ScreenToClient(state.scrollBar, &screen);
-                const HWND scrollBar = state.scrollBar;
+                const HWND scrollBar = state.scrollBar, focus = ::GetFocus();
                 ::SendMessageW(scrollBar, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(screen.x, screen.y));
                 if (::IsWindow(target)) {
-                    if (::GetFocus() == scrollBar) ::SetFocus(target);
+                    if (::GetFocus() == scrollBar) ::SetFocus(focus);
                     if (!::GetCapture()) ::SetCapture(target);
                 }
             }
@@ -2131,22 +2198,35 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         case VK_PRIOR: PagePopupSelection(active, itemState, -1); return 0;
         case VK_NEXT: PagePopupSelection(active, itemState, 1); return 0;
         case VK_RETURN: ActivatePopupRow(active, false, true); return 0;
+        case VK_TAB:
+            if (itemState.dropDownList) break;
+            if (::GetKeyState(VK_SHIFT) < 0) StepPopupSelection(active, itemState.selected < 0 ? 0 : itemState.selected, -1);
+            else StepPopupSelection(active, itemState.selected, 1);
+            return 0;
         case VK_RIGHT:
             if (!itemState.dropDownList) {
-                ActivatePopupRow(active, true, true);
+                auto* item = active->GetSelItem();
+                if (CanSelectMenuRow(item) && !item->m_listCommands.IsEmpty()) ActivatePopupRow(active, true, true);
+                else OpenNeighborMenu(active, 1);
                 return 0;
             }
             break;
         case VK_LEFT:
             if (!itemState.dropDownList) {
                 if (itemState.parentPopup) active->CloseMenu();
+                else OpenNeighborMenu(active, -1);
                 return 0;
             }
             break;
-        case VK_ESCAPE:
+        case VK_ESCAPE: {
+            // The keyboard then moves along the menu bar.
+            auto* bar = itemState.parentPopup ? nullptr : MenuBarOf(itemState);
             active->CloseMenu(TRUE);
+            if (bar && ::IsWindow(bar->GetSafeHwnd())) ::SetFocus(bar->GetSafeHwnd());
             return 0;
         }
+        }
+        if (!itemState.dropDownList && ActivateMnemonic(active, static_cast<UINT>(wp))) return 0;
         if (itemState.dropDownList) {
             if (const HWND edit = itemState.dropDownList->EditWindow()) ::SendMessageW(edit, message, wp, lp);
             return 0;
@@ -2176,6 +2256,12 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         if (state.closing || state.parentPopup || popup->m_pMenuCustomizationPage) break;
         popup->CloseMenu();
         return 0;
+    case WM_ACTIVATEAPP:
+        if (!wp && !state.closing && !state.parentPopup && !popup->m_pMenuCustomizationPage) {
+            popup->CloseMenu();
+            return 0;
+        }
+        break;
     case WM_CANCELMODE:
     case WM_CLOSE:
         popup->CloseMenu(TRUE);
@@ -2199,11 +2285,11 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
         popup->m_bShown = FALSE;
         if (g_pActivePopupMenu == popup) {
             SetActivePopup(state.parentPopup);
-            if (state.preserveActive && state.previousFocus) {
+            if (state.preserveActive && state.previousMenu) {
                 for (auto& previous : g_popupMenuStates) {
-                    if (previous.first->GetSafeHwnd() == state.previousFocus && !previous.second.closing) {
+                    if (previous.first->GetSafeHwnd() == state.previousMenu && !previous.second.closing) {
                         SetActivePopup(const_cast<CMFCPopupMenu*>(previous.first));
-                        ::SetCapture(state.previousFocus);
+                        ::SetCapture(state.previousMenu);
                         break;
                     }
                 }
@@ -2224,6 +2310,8 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
 bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     auto& state = g_popupMenuStates.at(popup);
     if (state.items.empty()) return false;
+    if (state.preserveActive && g_pActivePopupMenu && g_pActivePopupMenu != popup)
+        state.previousMenu = RootPopup(g_pActivePopupMenu)->GetSafeHwnd();
     UpdateCommandLooks(state);
     const HINSTANCE instance = ::GetModuleHandleW(nullptr);
     WNDCLASSW cls{};
@@ -2261,10 +2349,13 @@ bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
         }
     }
     ::ShowWindow(window, SW_SHOWNOACTIVATE);
-    if (!state.parentPopup && !popup->m_pMenuCustomizationPage) {
-        ::SetFocus(window);
-        if (::IsWindow(window)) ::SetCapture(window);
-    }
+    // Commands without a handler are disabled from the start, not from the next idle time.
+    if (popup->m_wndMenuBar.GetSafeHwnd() && !popup->m_pMenuCustomizationPage)
+        ::SendMessageW(popup->m_wndMenuBar.GetSafeHwnd(), kIdleUpdateCmdUI, TRUE, 0);
+    if (!::IsWindow(window)) return false;
+    // The focus stays where it is, and the frame stays active. Frames, dialogs
+    // and TrackPopupMenu send the keys here.
+    if (!state.parentPopup && !popup->m_pMenuCustomizationPage) ::SetCapture(window);
     return ::IsWindow(window) != FALSE;
 }
 

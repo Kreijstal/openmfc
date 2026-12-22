@@ -22,4 +22,6 @@ void DetachMenuBar(CMFCMenuBar* bar);
 void ReplaceDefaultMenu(CMFCMenuBar* bar, HMENU menu);
 void SetMenuBarContents(CMFCMenuBar* bar, HMENU menu, BOOL isDefault, BOOL forceUpdate);
 BOOL SetMenu(void* impl, HMENU menu, bool removeFrameMenu);
+// Handles the keys and mouse messages that belong to an open menu, the menu bar or the ribbon.
+bool HandleFrameInput(void* impl, const MSG& message);
 }

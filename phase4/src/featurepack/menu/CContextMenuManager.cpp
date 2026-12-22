@@ -211,7 +211,13 @@ UINT CContextMenuManager::TrackPopupMenu(HMENU menu, int x, int y, CWnd* owner, 
             if (!result) ::PostQuitMessage(static_cast<int>(msg.wParam));
             break;
         }
-        if (!thread->CWinThread::PreTranslateMessage(&msg)) {
+        if (thread->CWinThread::PreTranslateMessage(&msg)) continue;
+        // The focus is not in the menu. A window that is neither a frame nor an extended dialog does not send it the keys.
+        const auto* active = CMFCPopupMenu::GetSafeActivePopupMenu();
+        const HWND menu = active ? active->GetSafeHwnd() : nullptr;
+        if (msg.message == WM_KEYDOWN && menu && msg.hwnd != menu && !::IsChild(menu, msg.hwnd)) {
+            ::SendMessageW(menu, WM_KEYDOWN, msg.wParam, msg.lParam);
+        } else {
             ::TranslateMessage(&msg);
             ::DispatchMessageW(&msg);
         }
