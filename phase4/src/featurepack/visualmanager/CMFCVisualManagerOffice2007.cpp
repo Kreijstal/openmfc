@@ -6,30 +6,20 @@
 #include "detail/VisualManagerDrawing.h"
 #include "detail/VisualManagerResources.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/OfficeVisualSupport.h"
 
 // OpenMFC: CMFCVisualManagerOffice2007 ribbon/status-bar drawing overrides
 // (Wave 2, feature-36).
 //
-// Every symbol here is an MSVC-x64 virtual override of CMFCVisualManager
-// exported by the retail mfc140u.dll under the CMFCVisualManagerOffice2007
-// class. The retail bodies paint full Office2007-theme chrome (bitmap caches,
-// theme colors, ribbon layout internals at offsets the OpenMFC headers do not
-// model), so they cannot be transcribed faithfully.
+// Until a style is loaded, the class looks like CMFCVisualManagerOffice2003.
+// With one, every part is painted with the renderers, images and colours the
+// style supplied. The style XML itself is not read by this implementation, but
+// a derived class can fill those members and set m_bLoaded.
 //
-// House pattern (matches mfccore.cpp for the other Office2007 overrides such as
-// OnDrawButtonBorder/OnDrawMenuBorder): delegate to the corresponding
-// CMFCVisualManager base-class implementation, which draws a generic but
-// functional representation. The handful of overrides with no base-class
-// virtual declared in the headers are emitted as type-correct conservative
-// no-ops.
+// Which member paints which part, and in which state, was measured against the
+// SDK's DLL with a derived manager whose members all had distinct colours.
 //
-// That paragraph describes the FIRST batch in this file only. The second
-// batch (from the "style/NC/menu/tab/toolbar overrides" banner below) was
-// decoded from the retail disassembly rather than assumed: not every symbol
-// there is a virtual override (CleanStyle, GetStyleResourceID and
-// MakeResourceID are statics), several are transcribed in full, and each
-// delegation states which retail callee it stands in for. Read the banner
-// comment there before adding to it.
+// The later batches in this file carry their own notes.
 
 #include "openmfc/afxmfc.h"
 
@@ -69,86 +59,507 @@ extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManager__UEAAX
 extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect);
 
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" int MS_ABI impl__Initialize_CMenuImages__KAHXZ();
+extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
+    CDC*, int, const CRect&, int, const CSize&);
+extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND);
+extern "C" CSize impl__m_sizeMenuImage_CMFCToolBar__1VCSize__A;
+extern "C" CSize impl__m_sizeImage_CMFCToolBar__1VCSize__A;
+extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC*, const RECT*, unsigned long, unsigned long);
+extern "C" void* MS_ABI impl___0CDrawingManager__QEAA_AEAVCDC___Z(void*, void*);
+extern "C" void MS_ABI impl___1CDrawingManager__UEAA_XZ(void*);
+extern "C" void MS_ABI impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(
+    void*, CRect*, unsigned long, unsigned long, int, int, int);
+extern "C" CSize* MS_ABI impl__GetSystemBorders_CMFCVisualManagerOffice2007__IEBA_AVCSize__H_Z(const void*, CSize*, int);
+extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
+    CMFCVisualManagerOffice2007*, CDC*, CMFCRibbonButton*);
+
+// Office 2003 painters, used while no style is loaded.
+#define OFFICE2003(result, name, ...) extern "C" result MS_ABI name(CMFCVisualManagerOffice2003*, CDC*, __VA_ARGS__)
+OFFICE2003(unsigned long, impl__OnDrawRibbonButtonsGroup_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonButtonsGroup__VCRect___Z,
+    CMFCRibbonButtonsGroup*, CRect);
+OFFICE2003(unsigned long, impl__OnDrawRibbonCategoryCaption_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonContextCaption___Z,
+    CMFCRibbonContextCaption*);
+OFFICE2003(unsigned long, impl__OnDrawRibbonCategoryTab_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonTab__H_Z,
+    CMFCRibbonTab*, int);
+OFFICE2003(void, impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z,
+    CMFCRibbonSlider*, CRect);
+OFFICE2003(void, impl__OnDrawRibbonSliderThumb_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHH_Z,
+    CMFCRibbonSlider*, CRect, int, int, int);
+OFFICE2003(void, impl__OnDrawRibbonSliderZoomButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHHH_Z,
+    CMFCRibbonSlider*, CRect, int, int, int, int);
+OFFICE2003(unsigned long, impl__OnDrawRibbonStatusBarPane_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonStatusBar__PEAVCMFCRibbonStatusBarPane___Z,
+    CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane*);
+OFFICE2003(void, impl__OnDrawScrollButtons_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEBVCRect__HHH_Z,
+    const CRect&, int, int, int);
+OFFICE2003(void, impl__OnDrawSeparator_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__H_Z,
+    CBasePane*, CRect, int);
+OFFICE2003(void, impl__OnDrawShowAllMenuItems_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z,
+    CRect, CMFCVisualManager::AFX_BUTTON_STATE);
+OFFICE2003(void, impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect__II_Z,
+    CMFCStatusBar*, CRect, unsigned int, unsigned int);
+OFFICE2003(void, impl__OnDrawStatusBarSizeBox_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect___Z,
+    CMFCStatusBar*, CRect);
+#undef OFFICE2003
+extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
+    CMFCVisualManagerOfficeXP*, CDC*, CMFCRibbonCategoryScroll*);
+
+namespace {
+// Positions of the style members. They follow afxvisualmanageroffice2007.h;
+// an array counts once per element.
+enum StyleImage {
+    ImageStatusPaneBorder = 2, ImageSizeBox = 3, ImageSysClose = 4, ImageSysRestore = 6,
+    ImageSysMaximize = 8, ImageSysMinimize = 10, ImageMenuMarker = 15, ImagePanelSeparator = 17,
+    ImageDefaultButton = 19
+};
+enum StyleRenderer {
+    PartSysBack = 3, PartMainBorderCaption = 8, PartMenuShowAll = 13, PartTaskScroll = 20,
+    PartCaptionQA = 27, PartCategoryBack = 29, PartCategoryTab = 30, PartTabSeparator = 31,
+    PartScrollPage = 32, PartPanelTop = 34, PartPanelBottom = 35, PartPanelQAT = 36,
+    PartMainPanel = 37, PartMainPanelBorder = 38, PartButton = 50, PartButtonDefault = 58,
+    PartButtonDefaultIcon = 59, PartButtonDefaultQAT = 61, PartStatusPane = 66, PartSliderThumb = 67,
+    PartSliderPlus = 68, PartSliderMinus = 69, PartContextPanelTop = 78, PartContextPanelBottom = 79,
+    PartContextSeparator = 80
+};
+enum StyleColor {
+    ColorCaptionStart = 0, ColorCaptionFinish = 1, ColorCaptionInactiveStart = 2, ColorCaptionInactiveFinish = 3,
+    ColorCaptionTitle = 6, ColorCaptionInactiveTitle = 7, ColorToolBarTextHot = 17,
+    ColorStatusText = 22, ColorStatusTextDisabled = 23, ColorExtendedStatusTextDisabled = 24,
+    ColorCategoryText = 77, ColorCategoryTextHot = 78, ColorPanelText = 80, ColorPanelTextHot = 81,
+    ColorPanelCaption = 82, ColorPanelCaptionHot = 83, ColorContextPanelText = 107, ColorContextPanelTextHot = 108
+};
+enum ContextRenderer { ContextCaptionPart, ContextBack, ContextTab, ContextButtonDefault };
+constexpr int kFocusColor = 2;   // AFX_CategoryColor_Orange
+enum Align { AlignNear, AlignCenter, AlignFar, AlignStretch };
+
+struct StyleMembers : CMFCVisualManagerOffice2007 {
+    static openmfc::detail::visual::OfficeResources& Of(CMFCVisualManagerOffice2007* manager) {
+        return *reinterpret_cast<openmfc::detail::visual::OfficeResources*>(
+            static_cast<StyleMembers*>(manager)->_styleData);
+    }
+    static bool CenterCaption(CMFCVisualManagerOffice2007* manager) {
+        return static_cast<StyleMembers*>(manager)->m_bNcTextCenter != FALSE;
+    }
+    static HPEN Pen(CMFCVisualManagerOffice2007* manager, CPen StyleMembers::*pen) {
+        return static_cast<HPEN>((static_cast<StyleMembers*>(manager)->*pen).GetSafeHandle());
+    }
+    static HPEN SeparatorPen(CMFCVisualManagerOffice2007* manager) { return Pen(manager, &StyleMembers::m_penSeparator); }
+    static HPEN SeparatorLightPen(CMFCVisualManagerOffice2007* manager) { return Pen(manager, &StyleMembers::m_penSeparatorLight); }
+};
+
+template <class T>
+T GlobalField(size_t offset) {
+    BOOL ready;
+    std::memcpy(&ready, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, sizeof(ready));
+    if (!ready) impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    T value;
+    std::memcpy(&value, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + offset, sizeof(value));
+    return value;
+}
+inline COLORREF GlobalBarShadow() { return GlobalField<COLORREF>(0x64); }
+inline COLORREF GlobalBarText() { return GlobalField<COLORREF>(0x74); }
+
+// CMFCVisualManagerOffice2007::CanDrawImage of the SDK.
+bool CanDrawImage(const CMFCVisualManagerOffice2007* manager) {
+    return manager->IsLoaded() && GlobalField<int>(0x288) > 8 &&
+        !GlobalField<BOOL>(0x260) && !GlobalField<BOOL>(0x264);
+}
+
+
+void DrawMenuArrow(CDC* dc, int id, const CRect& rect) {
+    if (impl__Initialize_CMenuImages__KAHXZ())
+        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
+            dc, id, rect, 0, CSize(0, 0));
+    else openmfc::office_visual::DrawArrow(dc->GetSafeHdc(), id, rect, GlobalField<COLORREF>(0x34));
+}
+
+bool IsBarActive(CMFCVisualManagerOffice2007* manager, const CMFCRibbonBar* bar) {
+    const HWND window = bar ? bar->m_hWnd : nullptr;
+    void* active = nullptr;
+    return !window || !manager->ActivationFlags().Lookup(::GetAncestor(window, GA_ROOT), active) || active;
+}
+
+void DrawGroove(CDC* dc, const CRect& rect, HPEN dark, HPEN light, bool horizontal) {
+    // CMFCVisualManagerOffice2007::DrawSeparator: one line beside the other.
+    const HDC hdc = dc->GetSafeHdc();
+    if (!hdc) return;
+    const int saved = ::SaveDC(hdc);
+    for (int i = 0; i < 2; ++i) {
+        if (HPEN pen = i ? light : dark) ::SelectObject(hdc, pen);
+        else continue;
+        if (horizontal) {
+            const int y = rect.top - 1 + rect.Height() / 2 + i;
+            ::MoveToEx(hdc, rect.left, y, nullptr);
+            ::LineTo(hdc, rect.right, y);
+        } else {
+            const int x = rect.left - 1 + rect.Width() / 2 + i;
+            ::MoveToEx(hdc, x, rect.top, nullptr);
+            ::LineTo(hdc, x, rect.bottom);
+        }
+    }
+    ::RestoreDC(hdc, saved);
+}
+
+void FillGradient(CDC* dc, CRect rect, COLORREF start, COLORREF finish) {
+    alignas(void*) unsigned char storage[16]{};
+    impl___0CDrawingManager__QEAA_AEAVCDC___Z(storage, dc);
+    impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(storage, &rect, start, finish, FALSE, 0, 0);
+    impl___1CDrawingManager__UEAA_XZ(storage);
+}
+
+
+// The quick access toolbar as far as its last command.
+CRect QuickAccessCommands(const CMFCRibbonBar* bar) {
+    namespace rs = openmfc::ribbon_side;
+    const auto& bars = openmfc::ribbon_state::RibbonBarStates();
+    const auto it = bars.find(bar);
+    const auto* toolbar = it != bars.end() && it->second.quickAccessToolbar ?
+        rs::Find(it->second.quickAccessToolbar) : nullptr;
+    if (!toolbar) return CRect(0, 0, 0, 0);
+    CRect rect(toolbar->rect);
+    rect.right = rect.left;
+    for (const auto* item : toolbar->items) {
+        const auto* state = rs::Find(item);
+        if (state && state->bIsVisible && !rs::RectIsEmpty(state->rect) &&
+            !rs::IsKindOf(item, "CMFCRibbonQuickAccessCustomizeButton"))
+            rect.right = (std::max)(static_cast<LONG>(rect.right), state->rect.right);
+    }
+    return rect;
+}
+
+HICON FrameIcon(HWND frame) {
+    if (!frame) return nullptr;
+    auto icon = reinterpret_cast<HICON>(::SendMessageW(frame, WM_GETICON, ICON_SMALL, 0));
+    if (!icon) icon = reinterpret_cast<HICON>(::SendMessageW(frame, WM_GETICON, ICON_BIG, 0));
+    if (!icon) icon = reinterpret_cast<HICON>(::GetClassLongPtrW(frame, GCLP_HICONSM));
+    if (!icon) icon = reinterpret_cast<HICON>(::GetClassLongPtrW(frame, GCLP_HICON));
+    return icon ? icon : ::LoadIconW(nullptr, MAKEINTRESOURCEW(32512));
+}
+
+// The line between two menu items starts after the image column, and reaches a
+// right edge of the menu that is close. Colour bars and ribbon popups that do
+// not look like a plain menu use the whole rectangle.
+CRect PopupSeparator(CBasePane* bar, CRect rect) {
+    const auto field = [](const void* object, size_t offset) {
+        return *reinterpret_cast<const int*>(static_cast<const BYTE*>(object) + offset);
+    };
+    if (openmfc::ribbon_side::IsKindOf(bar, "CMFCColorBar") ||
+        (openmfc::ribbon_side::IsKindOf(bar, "CMFCRibbonPanelMenuBar") &&
+         !field(bar, 0x142c /* CMFCRibbonPanelMenuBar::m_bIsDefaultMenuLook */))) return rect;
+    const CSize image = impl__m_sizeMenuImage_CMFCToolBar__1VCSize__A.cx == -1 ?
+        impl__m_sizeImage_CMFCToolBar__1VCSize__A : impl__m_sizeMenuImage_CMFCToolBar__1VCSize__A;
+    constexpr int margin = 3;
+    int left = field(bar, 0x1350 /* CMFCPopupMenuBar::m_bDisableSideBarInXPMode */) ? 0 :
+        rect.left + 1 + margin + image.cx;
+    CWnd* parent = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(bar->m_hWnd));
+    if (parent && openmfc::ribbon_side::IsKindOf(parent, "CMFCPopupMenu") &&
+        !field(parent, 0x19b0 /* CMFCPopupMenu::m_QuickType == QUICK_CUSTOMIZE_ADDREMOVE */))
+        left = rect.left + 2 * image.cx + 2 + 3 * margin;
+    RECT client{};
+    ::GetClientRect(bar->m_hWnd, &client);
+    if (client.right - rect.right < 50) rect.right = client.right;
+    rect.left = left;
+    return rect;
+}
+
+int PanelColor(const CMFCRibbonPanel* panel) {
+    const auto& states = openmfc::ribbon_state::RibbonCategoryStates();
+    for (const auto& [category, state] : states)
+        if (std::find(state.panels.begin(), state.panels.end(), panel) != state.panels.end())
+            return openmfc::office_visual::CategoryColor(category);
+    return 0;
+}
+
+// Hot, pressed and normal are the first three images of most button renderers.
+inline UINT ButtonImage(bool hot, bool pressed) { return hot ? pressed ? 2 : 1 : 0; }
+} // namespace
+
 // Symbol: ?OnDrawRibbonButtonsGroup@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonButtonsGroup@@VCRect@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonButtonsGroup_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonButtonsGroup__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonButtonsGroup* pGroup, CRect rect)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail paints the Office2007
-    // group theme (bitmap cache at 0x2c7b30 etc.); delegate to base drawing.
-    return (unsigned long)pThis->CMFCVisualManager::OnDrawRibbonButtonsGroup(pDC, pGroup, rect);
+    if (!pThis || !pDC || !pGroup) return CLR_INVALID;
+    if (!CanDrawImage(pThis))
+        return impl__OnDrawRibbonButtonsGroup_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonButtonsGroup__VCRect___Z(
+            pThis, pDC, pGroup, rect);
+    // Buttons bring their own share of the border. Only a quick access toolbar
+    // that is not part of the frame caption has a background.
+    if (openmfc::ribbon_side::IsKindOf(pGroup, "CMFCRibbonQuickAccessToolBar")) {
+        const auto* bar = openmfc::office_visual::ElementBar(pGroup);
+        if (!bar || !bar->m_bQuickAccessToolbarOnTop || !bar->m_bReplaceFrameCaption)
+            StyleMembers::Of(pThis).renderers[PartPanelQAT].Draw(pDC, rect);
+    }
+    return CLR_INVALID;
 }
 // Symbol: ?OnDrawRibbonCaption@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonBar@@VCRect@@2@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCaption_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonBar__VCRect__2_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonBar* pBar, CRect rectCaption, CRect rectText)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // caption/title text via the ribbon bar internals; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonCaption(pDC, pBar, rectCaption, rectText);
+    if (!pThis || !pDC || !pBar) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonCaption(pDC, pBar, rectCaption, rectText);
+        return;
+    }
+    const HDC hdc = pDC->GetSafeHdc();
+    if (!hdc) return;
+    auto& style = StyleMembers::Of(pThis);
+    const bool active = IsBarActive(pThis, pBar);
+    const HWND frame = pBar->m_hWnd ? ::GetAncestor(pBar->m_hWnd, GA_ROOT) : nullptr;
+
+    if (!pBar->m_bIsTransparentCaption) {
+        // The caption is painted together with the frame around it.
+        CSize border{};
+        impl__GetSystemBorders_CMFCVisualManagerOffice2007__IEBA_AVCSize__H_Z(pThis, &border, FALSE);
+        CRect background(rectCaption.left - border.cx, rectCaption.top - border.cy,
+                         rectCaption.right + border.cx, rectCaption.bottom);
+        if (style.type >= 20) {
+            style.renderers[PartMainBorderCaption].Draw(pDC, background, active ? 0 : 1);
+        } else {
+            // Styles of the beta versions fade from both ends to the middle.
+            const COLORREF start = style.colors[active ? ColorCaptionStart : ColorCaptionInactiveStart];
+            const COLORREF finish = style.colors[active ? ColorCaptionFinish : ColorCaptionInactiveFinish];
+            CRect half = background;
+            half.right = background.left + background.Width() / 2;
+            FillGradient(pDC, half, start, finish);
+            half.left = half.right;
+            half.right = background.right;
+            FillGradient(pDC, half, finish, start);
+            style.renderers[PartMainBorderCaption].DrawFrame(pDC, background, active ? 0 : 1);
+        }
+    }
+
+    const bool hidden = (pBar->m_dwHideFlags & 2 /* AFX_RIBBONBAR_HIDE_ALL */) != 0;
+    if (style.type == 10 && !hidden && pBar->m_bQuickAccessToolbarOnTop && pBar->m_bReplaceFrameCaption) {
+        // Only the first beta puts a plate under the commands in the caption.
+        CRect plate = QuickAccessCommands(pBar);
+        if (!plate.IsRectEmpty()) {
+            if (pBar->m_bIsTransparentCaption) plate.InflateRect(CRect(-1, 0, 1, 1));
+            else plate.InflateRect(CRect(0, 1, 3, 1));
+            style.renderers[pBar->m_bIsTransparentCaption ? PartCaptionQA + 1 : PartCaptionQA].Draw(pDC, plate);
+        }
+    }
+    if (hidden) {
+        // There is no application button, so the caption shows the frame's icon.
+        const int edge = ::GetSystemMetrics(SM_CXSMICON);
+        CRect icon(rectCaption.left + 5, rectCaption.top + (rectCaption.Height() - edge) / 2, 0, 0);
+        icon.right = icon.left + edge;
+        icon.bottom = icon.top + edge;
+        if (HICON image = FrameIcon(frame)) ::DrawIconEx(hdc, icon.left, icon.top, image, edge, edge, 0, nullptr, DI_NORMAL);
+        rectText.left = icon.right + 5;
+    }
+
+    if (!frame || rectText.IsRectEmpty()) return;
+    std::wstring title(::GetWindowTextLengthW(frame) + 1, L'\0');
+    title.resize(::GetWindowTextW(frame, title.data(), static_cast<int>(title.size())));
+    const int saved = ::SaveDC(hdc);
+    HGDIOBJ font = style.captionFont.GetSafeHandle();
+    HFONT owned = nullptr;
+    if (!font) {
+        NONCLIENTMETRICSW metrics{sizeof(metrics)};
+        ::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
+        font = owned = ::CreateFontIndirectW(&metrics.lfCaptionFont);
+    }
+    ::SelectObject(hdc, font);
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, pBar->m_bIsTransparentCaption ? RGB(0, 0, 0) :
+        style.colors[active ? ColorCaptionTitle : ColorCaptionInactiveTitle]);
+    UINT format = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
+    if (::GetWindowLongPtrW(frame, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) format |= DT_RTLREADING;
+    if (StyleMembers::CenterCaption(pThis)) {
+        SIZE extent{};
+        ::GetTextExtentPoint32W(hdc, title.c_str(), static_cast<int>(title.size()), &extent);
+        if (extent.cx <= rectText.Width()) format |= DT_CENTER;
+    }
+    ::DrawTextW(hdc, title.c_str(), static_cast<int>(title.size()), rectText, format);
+    ::RestoreDC(hdc, saved);
+    if (owned) ::DeleteObject(owned);
 }
 // Symbol: ?OnDrawRibbonCaptionButton@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonCaptionButton@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCaptionButton_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonCaptionButton___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonCaptionButton* pButton)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the caption
-    // button glyphs themed for Office2007; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonCaptionButton(pDC, pButton);
+    if (!pThis || !pDC || !pButton) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonCaptionButton(pDC, pButton);
+        return;
+    }
+    // The buttons of a maximized MDI child sit on the tabs, and look alike
+    // whether or not the frame is active.
+    const auto look = openmfc::office_visual::Look(pButton);
+    const bool child = reinterpret_cast<const openmfc::ribbon_bar::CaptionButton*>(pButton)->target != nullptr;
+    const bool active = child || IsBarActive(pThis, openmfc::office_visual::ElementBar(pButton));
+    auto& style = StyleMembers::Of(pThis);
+    if (active && look.hot)
+        style.renderers[child ? PartButton : PartSysBack].Draw(pDC, look.rect, look.pressed ? 1 : 0);
+
+    int image;
+    switch (pButton->GetID()) {
+    case SC_CLOSE: image = ImageSysClose; break;
+    case SC_MINIMIZE: image = ImageSysMinimize; break;
+    case SC_MAXIMIZE: image = ImageSysMaximize; break;
+    case SC_RESTORE: image = ImageSysRestore; break;
+    default: return;
+    }
+    // One image per state, from top to bottom: normal, hot, pressed, inactive.
+    // DrawEx keeps to a single cell, so the column becomes one for the call.
+    auto& glyphs = style.images[image];
+    const CSize size = glyphs.GetImageSize();
+    const int state = active ? static_cast<int>(ButtonImage(look.hot, look.pressed)) : 3;
+    glyphs.SetImageSize(CSize(size.cx, 4 * size.cy));
+    glyphs.DrawEx(pDC, look.rect, 0, AlignCenter, AlignCenter, CRect(CPoint(0, state * size.cy), size));
+    glyphs.SetImageSize(size);
 }
 // Symbol: ?OnDrawRibbonCategory@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonCategory@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCategory_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonCategory__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonCategory* pCategory, CRect rectCategory)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail renders the category
-    // area (panels list at 0x5cf0 etc.); delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonCategory(pDC, pCategory, rectCategory);
+    if (!pThis || !pDC || !pCategory) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonCategory(pDC, pCategory, rectCategory);
+        return;
+    }
+    auto& style = StyleMembers::Of(pThis);
+    const int color = openmfc::office_visual::CategoryColor(pCategory);
+    auto& back = color ? style.categories[color - 1].renderers[ContextBack] : style.renderers[PartCategoryBack];
+    back.Draw(pDC, rectCategory);
 }
 // Symbol: ?OnDrawRibbonCategoryCaption@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonContextCaption@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryCaption_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonContextCaption___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonContextCaption* pCaption)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // context-caption bar and returns its text color; delegate to base.
-    return (unsigned long)pThis->CMFCVisualManager::OnDrawRibbonCategoryCaption(pDC, pCaption);
+    if (!pThis || !pDC || !pCaption) return CLR_INVALID;
+    if (!CanDrawImage(pThis))
+        return impl__OnDrawRibbonCategoryCaption_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonContextCaption___Z(
+            pThis, pDC, pCaption);
+    const auto* caption = reinterpret_cast<const openmfc::ribbon_bar::ContextCaption*>(pCaption);
+    if (caption->color < 1 || caption->color > 7) return GlobalBarText();
+    auto& style = StyleMembers::Of(pThis);
+    auto& context = style.categories[caption->color - 1];
+    const CRect rect = openmfc::office_visual::Look(caption).rect;
+    context.renderers[ContextCaptionPart].Draw(pDC, rect);
+    if (caption->rightEdge > 0) {
+        // Lines on both sides carry the caption down across its tabs.
+        const auto* bar = openmfc::office_visual::ElementBar(caption);
+        if (bar && bar->m_pActiveCategory) {
+            const CRect tab(openmfc::ribbon_side::Rect(openmfc::ribbon_bar::Tab(bar->m_pActiveCategory)));
+            if (!tab.IsRectEmpty())
+                style.renderers[PartContextSeparator].DrawFrame(
+                    pDC, CRect(rect.left, tab.top, caption->rightEdge, tab.bottom));
+        }
+    }
+    return context.colors[0];
 }
 // Symbol: ?OnDrawRibbonCategoryScroll@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCRibbonCategoryScroll@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed
-    // scroll-arrow bitmap (cache at 0x2c7b30); delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, pScroll);
+    if (!pThis || !pDC || !pScroll) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
+            pThis, pDC, pScroll);
+        return;
+    }
+    const auto look = openmfc::office_visual::Look(pScroll);
+    const CRect rect = look.rect.IsRectEmpty() ? CRect(pScroll->rect) : look.rect;
+    const bool hot = look.hot || pScroll->highlighted;
+    const UINT image = hot && look.pressed ? 2 : hot || look.pressed ? 1 : 0;
+    StyleMembers::Of(pThis).renderers[pScroll->left ? PartScrollPage : PartScrollPage + 1].Draw(pDC, rect, image);
+    DrawMenuArrow(pDC, pScroll->left ? openmfc::office_visual::ArrowLeftLarge : openmfc::office_visual::ArrowRightLarge, rect);
 }
 // Symbol: ?OnDrawRibbonCategoryTab@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonTab@@H@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryTab_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonTab__H_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonTab* pTab, int bIsActive)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail paints the selected/
-    // hover tab theme and returns the text color; delegate to base.
-    return (unsigned long)pThis->CMFCVisualManager::OnDrawRibbonCategoryTab(pDC, pTab, bIsActive);
+    if (!pThis || !pDC || !pTab) return CLR_INVALID;
+    if (!CanDrawImage(pThis))
+        return impl__OnDrawRibbonCategoryTab_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonTab__H_Z(
+            pThis, pDC, pTab, bIsActive);
+    using namespace openmfc;
+    const auto look = office_visual::Look(pTab);
+    const auto* bar = office_visual::ElementBar(pTab);
+    if (bar && (bar->m_dwHideFlags & 1 /* AFX_RIBBONBAR_HIDE_ELEMENTS */)) bIsActive = FALSE;
+    const bool hot = look.hot && !look.dropped;
+
+    // Images: normal, hot and pressed, then active and active hot.
+    const UINT image = bIsActive ? hot && !look.pressed ? 4 : 3 : ButtonImage(hot, look.pressed);
+    int color = office_visual::CategoryColor(pTab->GetParentCategory());
+    if (look.focused || (color && image == 4)) color = kFocusColor;
+
+    auto& style = StyleMembers::Of(pThis);
+    CRect rect = look.rect;
+    const int ratio = bar ? (std::min)(bar->m_nTabTruncateRatio, 100) : 0;
+    CRect separator(rect.right - 1, rect.top, rect.right + 2, rect.bottom);
+    ++rect.bottom;
+    if (ratio > 0) ++rect.left;
+    auto& face = color ? style.categories[color - 1].renderers[ContextTab] : style.renderers[PartCategoryTab];
+    face.Draw(pDC, rect, image);
+    if (ratio > 0) style.renderers[PartTabSeparator].Draw(pDC, separator, 0, static_cast<BYTE>(ratio * 255 / 100));
+
+    if (color) return style.categories[color - 1].colors[bIsActive ? 2 : 1];
+    return style.colors[bIsActive ? ColorCategoryTextHot : ColorCategoryText];
 }
 // Symbol: ?OnDrawRibbonCheckBoxOnList@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonCheckBox@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonCheckBoxOnList_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonCheckBox__VCRect__HH_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonCheckBox* pCheckBox, CRect rect, int bIsSelected, int bHighlighted)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail renders the themed
-    // check box glyph on the customize list; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonCheckBoxOnList(pDC, pCheckBox, rect, bIsSelected, bHighlighted);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonCheckBoxOnList(pDC, pCheckBox, rect, bIsSelected, bHighlighted);
+        return;
+    }
+    StyleMembers::Of(pThis).images[ImageMenuMarker].DrawEx(pDC, rect, 0, AlignCenter, AlignCenter);
 }
 // Symbol: ?OnDrawRibbonDefaultPaneButton@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButton_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonButton* pButton)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // default-pane button; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonDefaultPaneButton(pDC, pButton);
+    if (!pThis || !pDC || !pButton) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonDefaultPaneButton(pDC, pButton);
+        return;
+    }
+    using namespace openmfc;
+    const auto look = office_visual::Look(pButton);
+    const CRect rect = look.rect;
+    auto& style = StyleMembers::Of(pThis);
+    const bool collapsedPanel = ribbon_side::IsKindOf(pButton, "CMFCRibbonDefaultPanelButton");
+    const bool foreign = !ribbon_side::IsOwnObject(pButton);
+    CSize size{};
+    if (foreign) ribbon_side::VSlot<CSize* (*)(void*, CSize*, int)>(pButton, 0x238)(pButton, &size, CMFCRibbonButton::RibbonImageSmall);
+    else size = pButton->GetImageSize(CMFCRibbonButton::RibbonImageSmall);
+    const auto drawImage = [&](CRect area) {
+        // A panel without an icon gets the default image of the style.
+        const bool icon = !collapsedPanel ||
+            *reinterpret_cast<const HICON*>(reinterpret_cast<const BYTE*>(pButton) + 0x270) != nullptr;
+        if (!icon) style.images[ImageDefaultButton].DrawEx(pDC, area, 0, AlignCenter, AlignCenter);
+        else if (foreign) ribbon_side::VSlot<void (*)(void*, CDC*, int, CRect*)>(pButton, 0x250)(
+            pButton, pDC, CMFCRibbonButton::RibbonImageSmall, &area);
+        else pButton->DrawImage(pDC, CMFCRibbonButton::RibbonImageSmall, area);
+    };
+
+    const bool hot = look.hot || look.focused;
+    if (look.quickAccess) {
+        style.renderers[PartButtonDefaultQAT].Draw(pDC, rect, look.dropped ? 2 : ButtonImage(hot, look.pressed));
+        drawImage(rect);
+        return;
+    }
+    if (collapsedPanel) {
+        const int color = office_visual::CategoryColor(pButton->GetParentCategory());
+        auto& face = color ? style.categories[color - 1].renderers[ContextButtonDefault] : style.renderers[PartButtonDefault];
+        face.Draw(pDC, rect, look.dropped ? 2 : look.focused ? 3 :
+            look.hot ? ButtonImage(true, look.pressed) : look.checked ? 2 : 0);
+    } else if (look.dropped || look.checked || hot) {
+        // Images of ordinary buttons: hot, pressed, checked, checked and hot.
+        style.renderers[PartButton + 1].Draw(pDC, rect,
+            look.dropped ? 2 : look.checked ? hot ? 3 : 2 : look.pressed ? 1 : 0);
+    }
+    // The image near the top has a frame of its own.
+    const int left = (rect.left + rect.right) / 2 - size.cx / 2, top = rect.top + 10;
+    style.renderers[PartButtonDefaultIcon].Draw(pDC,
+        CRect(left - 11, top - 7, left + size.cx + 11, top + size.cy + 15));
+    drawImage(CRect(rect.left, top, rect.right, top + size.cy));
 }
 // Symbol: ?OnDrawRibbonDefaultPaneButtonIndicator@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
@@ -160,10 +571,15 @@ extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualMa
 extern "C" void MS_ABI impl__OnDrawRibbonGalleryBorder_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonGallery__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonGallery* pGallery, CRect rect)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed
-    // gallery border; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonGalleryBorder(pDC, pGallery, rect);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonGalleryBorder(pDC, pGallery, rect);
+        return;
+    }
+    // Beside a styled border there is a gap before the scroll buttons.
+    rect.right -= 5;
+    const COLORREF color = GlobalBarShadow();
+    impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(pDC, rect, color, color);
 }
 // Symbol: ?OnDrawRibbonGalleryButton@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonGalleryIcon@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonGalleryButton_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
@@ -187,19 +603,20 @@ extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManagerOffice200
 extern "C" void MS_ABI impl__OnDrawRibbonMainPanelButtonBorder_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonButton* pButton)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed main
-    // panel button border; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonMainPanelButtonBorder(pDC, pButton);
+    // Styled buttons are complete once their background is filled.
+    if (pThis && !CanDrawImage(pThis)) pThis->CMFCVisualManager::OnDrawRibbonMainPanelButtonBorder(pDC, pButton);
 }
 // Symbol: ?OnDrawRibbonMainPanelFrame@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonMainPanel@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonMainPanelFrame_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail frames the main panel
-    // with the Office2007 theme; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonMainPanelFrame(pDC, pPanel, rect);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonMainPanelFrame(pDC, pPanel, rect);
+        return;
+    }
+    rect.right += 2;
+    StyleMembers::Of(pThis).renderers[PartMainPanelBorder].DrawFrame(pDC, rect);
 }
 // Symbol: ?OnDrawRibbonMenuCheckFrame@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect___Z(
@@ -211,19 +628,48 @@ extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManagerOffice2
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonPanel_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonPanel__VCRect__2_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectPanel, CRect rectCaption)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail paints the panel
-    // background/caption chrome and returns the caption text color.
-    return (unsigned long)pThis->CMFCVisualManager::OnDrawRibbonPanel(pDC, pPanel, rectPanel, rectCaption);
+    if (!pThis || !pDC || !pPanel) return CLR_INVALID;
+    if (!CanDrawImage(pThis))
+        return pThis->CMFCVisualManager::OnDrawRibbonPanel(pDC, pPanel, rectPanel, rectCaption);
+    auto& style = StyleMembers::Of(pThis);
+    if (openmfc::ribbon_side::IsKindOf(pPanel, "CMFCRibbonMainPanel")) {
+        rectPanel.InflateRect(1, 1);
+        style.renderers[PartMainPanel].Draw(pDC, rectPanel);
+        return style.colors[ColorPanelText];
+    }
+    const bool hot = OpenMfcPanelHighlighted(pPanel);
+    const bool context = PanelColor(pPanel) != 0;
+    if (const int height = rectCaption.Height(); height > 0) {
+        CRect top = rectPanel, bottom = rectPanel;
+        top.bottom = bottom.top = rectPanel.bottom - height;
+        style.renderers[context ? PartContextPanelTop : PartPanelTop].Draw(pDC, top, hot ? 1 : 0);
+        style.renderers[context ? PartContextPanelBottom : PartPanelBottom].Draw(pDC, bottom, hot ? 1 : 0);
+    }
+    if (context) return style.colors[hot ? ColorContextPanelTextHot : ColorContextPanelText];
+    return style.colors[hot ? ColorPanelTextHot : ColorPanelText];
 }
 // Symbol: ?OnDrawRibbonPanelCaption@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonPanel@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonPanelCaption_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonPanel__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectCaption)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail renders the themed
-    // panel caption; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonPanelCaption(pDC, pPanel, rectCaption);
+    if (!pThis || !pDC || !pPanel) return;
+    if (!CanDrawImage(pThis)) {
+        pThis->CMFCVisualManager::OnDrawRibbonPanelCaption(pDC, pPanel, rectCaption);
+        return;
+    }
+    const HDC hdc = pDC->GetSafeHdc();
+    if (!hdc) return;
+    if (const auto* launch = OpenMfcPanelLaunchButton(pPanel); launch && launch->GetID())
+        rectCaption.right = openmfc::ribbon_side::Rect(launch).left - 2;
+    rectCaption.bottom -= 2;
+    const CString name = pPanel->GetName();
+    const int saved = ::SaveDC(hdc);
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::SetTextColor(hdc, StyleMembers::Of(pThis).colors[
+        OpenMfcPanelHighlighted(pPanel) ? ColorPanelCaptionHot : ColorPanelCaption]);
+    ::DrawTextW(hdc, name.GetString(), name.GetLength(), rectCaption,
+                DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+    ::RestoreDC(hdc, saved);
 }
 // Symbol: ?OnDrawRibbonRecentFilesFrame@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonMainPanel@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
@@ -235,91 +681,158 @@ extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManagerOffic
 extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // slider channel; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonSliderChannel(pDC, pSlider, rect);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
+            pThis, pDC, pSlider, rect);
+        return;
+    }
+    // A groove along the channel, crossed by the mark of the middle value.
+    auto& style = StyleMembers::Of(pThis);
+    const HPEN dark = static_cast<HPEN>(style.pens[5].GetSafeHandle());
+    const HPEN light = static_cast<HPEN>(style.pens[4].GetSafeHandle());
+    DrawGroove(pDC, rect, dark, light, true);
+    DrawGroove(pDC, CRect(rect.left, rect.top - 2, rect.right, rect.bottom + 2), dark, light, false);
 }
 // Symbol: ?OnDrawRibbonSliderThumb@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@HHH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderThumb_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHH_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, int bIsHighlighted, int bIsPressed, int bIsDisabled)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed
-    // slider thumb for the hover/pressed/disabled states; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonSliderThumb(pDC, pSlider, rect, bIsHighlighted, bIsPressed, bIsDisabled);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawRibbonSliderThumb_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHH_Z(
+            pThis, pDC, pSlider, rect, bIsHighlighted, bIsPressed, bIsDisabled);
+        return;
+    }
+    StyleMembers::Of(pThis).renderers[PartSliderThumb].FillInterior(
+        pDC, rect, AlignCenter, AlignCenter, bIsPressed ? 2 : bIsHighlighted ? 1 : 0);
 }
 // Symbol: ?OnDrawRibbonSliderZoomButton@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@HHHH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderZoomButton_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHHH_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, int bIsZoomOut, int bIsHighlighted, int bIsPressed, int bIsDisabled)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed zoom
-    // (+/-) button for the hover/pressed/disabled states; delegate to base.
-    pThis->CMFCVisualManager::OnDrawRibbonSliderZoomButton(pDC, pSlider, rect, bIsZoomOut, bIsHighlighted, bIsPressed, bIsDisabled);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawRibbonSliderZoomButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHHH_Z(
+            pThis, pDC, pSlider, rect, bIsZoomOut, bIsHighlighted, bIsPressed, bIsDisabled);
+        return;
+    }
+    StyleMembers::Of(pThis).renderers[bIsZoomOut ? PartSliderMinus : PartSliderPlus].FillInterior(
+        pDC, rect, AlignCenter, AlignCenter, ButtonImage(bIsHighlighted, bIsPressed));
 }
 // Symbol: ?OnDrawRibbonStatusBarPane@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonStatusBar@@PEAVCMFCRibbonStatusBarPane@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonStatusBarPane_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonStatusBar__PEAVCMFCRibbonStatusBarPane___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonStatusBar* pBar, CMFCRibbonStatusBarPane* pPane)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // status-bar pane and returns its text color; delegate to base.
-    return (unsigned long)pThis->CMFCVisualManager::OnDrawRibbonStatusBarPane(pDC, pBar, pPane);
+    if (!pThis || !pDC || !pPane) return CLR_INVALID;
+    if (!CanDrawImage(pThis))
+        return impl__OnDrawRibbonStatusBarPane_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonStatusBar__PEAVCMFCRibbonStatusBarPane___Z(
+            pThis, pDC, pBar, pPane);
+    const auto look = openmfc::office_visual::Look(pPane, true);
+    auto& style = StyleMembers::Of(pThis);
+    if (look.hot || look.checked) {
+        CRect rect = look.rect;
+        rect.DeflateRect(1, 1);
+        style.renderers[PartStatusPane].Draw(pDC, rect, look.checked || look.pressed ? 1 : 0);
+    }
+    if (look.disabled)
+        return style.colors[pPane->m_bIsExtended ? ColorExtendedStatusTextDisabled : ColorStatusTextDisabled];
+    return style.colors[look.hot ? ColorToolBarTextHot : ColorStatusText];
 }
 // Symbol: ?OnDrawRibbonTabsFrame@CMFCVisualManagerOffice2007@@UEAAKPEAVCDC@@PEAVCMFCRibbonBar@@VCRect@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonTabsFrame_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonBar__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonBar* pBar, CRect rectTab)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // tabs background and returns the tab text color; delegate to base.
-    return (unsigned long)pThis->CMFCVisualManager::OnDrawRibbonTabsFrame(pDC, pBar, rectTab);
+    if (!pThis) return CLR_INVALID;
+    // The tabs lie directly on the background of the bar.
+    if (CanDrawImage(pThis)) return StyleMembers::Of(pThis).colors[ColorCategoryText];
+    return pThis->CMFCVisualManager::OnDrawRibbonTabsFrame(pDC, pBar, rectTab);
 }
 // Symbol: ?OnDrawScrollButtons@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@AEBVCRect@@HHH@Z
 extern "C" void MS_ABI impl__OnDrawScrollButtons_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__AEBVCRect__HHH_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, const CRect* rect, int nBorderSize, int iImage, int bHilited)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed
-    // scroll arrow buttons; delegate to base.
-    pThis->CMFCVisualManager::OnDrawScrollButtons(pDC, *rect, nBorderSize, iImage, bHilited);
+    if (!pThis || !pDC || !rect) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawScrollButtons_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEBVCRect__HHH_Z(
+            pThis, pDC, *rect, nBorderSize, iImage, bHilited);
+        return;
+    }
+    CRect button = *rect;
+    --button.top;
+    StyleMembers::Of(pThis).renderers[PartTaskScroll].Draw(pDC, button, bHilited ? 1 : 0);
+    DrawMenuArrow(pDC, iImage, *rect);
 }
 // Symbol: ?OnDrawSeparator@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@H@Z
 extern "C" void MS_ABI impl__OnDrawSeparator_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCBasePane__VCRect__H_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CBasePane* pBar, CRect rect, int bHorz)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed
-    // separator line; delegate to base.
-    pThis->CMFCVisualManager::OnDrawSeparator(pDC, pBar, rect, bHorz);
+    if (!pThis || !pDC || !pBar) return;
+    if (!CanDrawImage(pThis) || pBar->m_bIsDlgControl) {
+        impl__OnDrawSeparator_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__H_Z(
+            pThis, pDC, pBar, rect, bHorz);
+        return;
+    }
+    auto& style = StyleMembers::Of(pThis);
+    if (openmfc::ribbon_side::IsKindOf(pBar, "CMFCRibbonStatusBar")) {
+        rect.InflateRect(1, 5);
+        style.images[ImageStatusPaneBorder].DrawEx(pDC, rect, 0, AlignFar, AlignStretch);
+        return;
+    }
+    const bool popup = openmfc::ribbon_side::IsKindOf(pBar, "CMFCPopupMenuBar");
+    if (openmfc::ribbon_side::IsKindOf(pBar, "CMFCRibbonBar") ||
+        (bHorz && openmfc::ribbon_side::IsKindOf(pBar, "CMFCRibbonPanelMenuBar"))) {
+        style.images[ImagePanelSeparator].DrawEx(pDC, rect, 0, AlignCenter, AlignCenter);
+        return;
+    }
+    if (popup && !bHorz) {
+        const CRect line = PopupSeparator(pBar, rect);
+        DrawGroove(pDC, line, StyleMembers::SeparatorPen(pThis),
+                   static_cast<HPEN>(style.pens[4].GetSafeHandle()), true);
+        return;
+    }
+    if (bHorz) rect.DeflateRect(0, rect.Height() / 5);
+    else rect.DeflateRect(rect.Width() / 5, 0);
+    DrawGroove(pDC, rect, static_cast<HPEN>(style.pens[5].GetSafeHandle()),
+               StyleMembers::SeparatorLightPen(pThis), !bHorz);
 }
 // Symbol: ?OnDrawShowAllMenuItems@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
 extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // "show all menu items" bar; delegate to base.
-    pThis->CMFCVisualManager::OnDrawShowAllMenuItems(pDC, rect, state);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawShowAllMenuItems_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+            pThis, pDC, rect, state);
+        return;
+    }
+    StyleMembers::Of(pThis).renderers[PartMenuShowAll].FillInterior(
+        pDC, rect, AlignCenter, AlignCenter, state == CMFCVisualManager::ButtonsIsHighlighted ? 1 : 0);
 }
 // Symbol: ?OnDrawStatusBarPaneBorder@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@II@Z
 extern "C" void MS_ABI impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect__II_Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCStatusBar* pBar, CRect rectPane, unsigned int uiID, unsigned int nStyle)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail draws the themed
-    // status-bar pane border; delegate to base.
-    pThis->CMFCVisualManager::OnDrawStatusBarPaneBorder(pDC, pBar, rectPane, uiID, nStyle);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect__II_Z(
+            pThis, pDC, pBar, rectPane, uiID, nStyle);
+        return;
+    }
+    ++rectPane.right;
+    StyleMembers::Of(pThis).images[ImageStatusPaneBorder].DrawEx(pDC, rectPane, 0, AlignFar, AlignStretch);
 }
 // Symbol: ?OnDrawStatusBarSizeBox@CMFCVisualManagerOffice2007@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManagerOffice2007__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect___Z(
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCStatusBar* pBar, CRect rectSizeBox)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially -- retail paints the themed
-    // status-bar sizing grip; delegate to base.
-    pThis->CMFCVisualManager::OnDrawStatusBarSizeBox(pDC, pBar, rectSizeBox);
+    if (!pThis || !pDC) return;
+    if (!CanDrawImage(pThis)) {
+        impl__OnDrawStatusBarSizeBox_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCStatusBar__VCRect___Z(
+            pThis, pDC, pBar, rectSizeBox);
+        return;
+    }
+    StyleMembers::Of(pThis).images[ImageSizeBox].DrawEx(pDC, rectSizeBox, 0, AlignFar, AlignFar);
 }
 // Symbol: ?CreateObject@CMFCVisualManagerOffice2007@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerOffice2007__SAPEAVCObject__XZ() { return new CMFCVisualManagerOffice2007(); }

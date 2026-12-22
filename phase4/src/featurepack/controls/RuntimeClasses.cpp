@@ -26,7 +26,9 @@
 #define MFC_DIALOGS_CTRLS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-MFC_DIALOGS_CTRLS_DESC(CMFCCaptionBar, 1720, 0xFFFF, &CPane::classCPane);
+extern "C" CObject* MS_ABI impl__CreateObject_CMFCCaptionBar__SAPEAVCObject__XZ();
+CRuntimeClass classCMFCCaptionBar = {"CMFCCaptionBar", 1720, 0xFFFF,
+    &impl__CreateObject_CMFCCaptionBar__SAPEAVCObject__XZ, &CPane::GetThisClass, nullptr, nullptr};
 MFC_DIALOGS_CTRLS_DESC(CMFCColorPropertySheet, 408, 0xFFFF, &CPropertySheet::classCPropertySheet);
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomColorsPropertyPage__SAPEAVCObject__XZ();
 CRuntimeClass classCMFCCustomColorsPropertyPage = {"CMFCCustomColorsPropertyPage", 1072, 0xFFFF,

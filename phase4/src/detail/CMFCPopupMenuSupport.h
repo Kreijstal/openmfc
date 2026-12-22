@@ -22,12 +22,8 @@ using namespace openmfc::detail::cmfcpopupmenu;
 // at 0x16ac/0x16bc.  Without pack(4) the compiler would push m_pSelItem to
 // 0x1690 and inflate the class to 0x19d8.
 //
-// Faithfully transcribed: EnableMenuLogo, OnActivateApp, OnCmdMsg, OnCreate and
-// the constant part of Initialize.  The remaining bodies depend on unmodeled
-// vtable slots (0x3a0 GetMenuBar, 0x300 relayout, 0x730 hit-test, 0x158
-// getter), opaque runtime classes or heavy menu-bar machinery; they are
-// type-correct safe defaults with the retail return value where it is
-// observable, marked `// TODO(clean-room): transcribed partially`.
+// The exports are implemented on the native classes in
+// featurepack/menu/CMFCPopupMenu.cpp.
 //
 // Conventions (see IMPLEMENTATION_GUIDE.md):
 //   * every export is `extern "C"` + `__attribute__((ms_abi))`;

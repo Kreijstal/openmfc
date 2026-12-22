@@ -98,6 +98,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/SdkVirtual.h"
 #include "detail/OlecoreSupport.h"
 #include "detail/COleCntrFrameWndSupport.h"
 #include "detail/ClassicDockingSupport.h"
@@ -379,6 +380,13 @@ extern "C" int MS_ABI impl__BuildSharedMenu_COleIPFrameWnd__MEAAHXZ(COleIPFrameW
     return frame && frame->COleIPFrameWnd::BuildSharedMenu() == S_OK;
 }
 
+// The public headers place this virtual at another position than OpenMFC does.
+static HMENU InPlaceMenu(COleIPFrameWnd& frame) {
+    using Menu = HMENU (MS_ABI*)(COleIPFrameWnd*);
+    const auto menu = openmfc::detail::sdk::Callback<Menu>(&frame, 0x3c0, nullptr);
+    return menu ? menu(&frame) : frame.GetInPlaceMenu();
+}
+
 HRESULT COleIPFrameWnd::BuildSharedMenu(BOOL docObject) {
     auto& state = *Tail(this);
     if (state.m_hSharedMenu) return S_OK;
@@ -386,7 +394,7 @@ HRESULT COleIPFrameWnd::BuildSharedMenu(BOOL docObject) {
 
     auto storage = std::make_unique<SharedMenuState>();
     storage->resource = GetOleMenuResource(GetActiveDocument(), true);
-    storage->serverSource = GetInPlaceMenu();
+    storage->serverSource = InPlaceMenu(*this);
     const HMENU shared = ::CreateMenu();
     if (!shared) return E_OUTOFMEMORY;
     state.sharedMenuState = storage.release();
@@ -482,7 +490,7 @@ void COleIPFrameWnd::DestroySharedMenu() {
     if (!shared) return;
 
     if (menu && menu->installed && container) container->SetMenu(nullptr, nullptr, nullptr);
-    const HMENU source = menu ? menu->serverSource : GetInPlaceMenu();
+    const HMENU source = menu ? menu->serverSource : InPlaceMenu(*this);
     impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(shared, source, help);
     if (!container || container->RemoveMenus(shared) != S_OK) {
         // A failed container callback may have left borrowed popups attached.

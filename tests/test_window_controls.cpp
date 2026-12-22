@@ -215,6 +215,15 @@ void checkTips(CWnd& parent, CWnd& child) {
     }
     CHECK(!::IsWindow(window) && !CWnd::FromHandlePermanent(window));
 }
+
+void checkListText(CWnd& parent) {
+    CListCtrl list;
+    CHECK(list.Create(WS_CHILD | LVS_REPORT, CRect(0, 0, 90, 60), &parent, 700));
+    list.InsertColumn(0, L"Name");
+    CString text(L'x', 200);   // longer than the first buffer
+    CHECK(list.InsertItem(0, text) == 0);
+    CHECK(list.GetItemText(0, 0) == text && list.GetItemText(3, 0).IsEmpty());
+}
 } // namespace
 
 int main() {
@@ -244,6 +253,7 @@ int main() {
     checkOwnerDraw(frame, frame.child);
     gestures(frame);
     noSite(frame);
+    checkListText(frame);
     CHECK(zero.UnsubclassWindow() == nested && !zero.GetSafeHwnd());
     CHECK(!CWnd::FromHandlePermanent(nested));
     CHECK(frame.DestroyWindow());

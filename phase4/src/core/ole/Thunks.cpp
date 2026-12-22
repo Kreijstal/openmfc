@@ -1585,8 +1585,11 @@ extern "C" COleControlSite* MS_ABI impl__FindItem_COleControlContainer__UEBAPEAV
 }
 // Symbol: ?FireEvent@COleControl@@QEAAXJPEAEZZ
 // COleControl::FireEvent
-extern "C" void MS_ABI impl__FireEvent_COleControl__QEAAXJPEAEZZ(COleControl* pThis, long p0, unsigned char* p1) {
-    pThis->FireEvent(p0, p1);
+extern "C" void MS_ABI impl__FireEvent_COleControl__QEAAXJPEAEZZ(COleControl* pThis, long p0, unsigned char* p1, ...) {
+    va_list args;
+    va_start(args, p1);
+    pThis->FireEventV(p0, p1, args);
+    va_end(args);
 }
 // Symbol: ?FireEventV@COleControl@@IEAAXJPEAEPEAD@Z
 // COleControl::FireEventV

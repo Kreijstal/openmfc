@@ -3,6 +3,7 @@
 
 #include "detail/CMFCAcceleratorKeyAssignCtrlSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ViewMessageMap.h"
 
 #include <cstddef>
 
@@ -37,6 +38,9 @@ extern "C" void* MS_ABI impl___0CMFCAcceleratorKey__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CMFCAcceleratorKey__UEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl___1CEdit__UEAA_XZ(CEdit* pThis);
 extern "C" void MS_ABI impl__ResetKey_CMFCAcceleratorKeyAssignCtrl__QEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__SetAccelFlag_CMFCAcceleratorKeyAssignCtrl__IEAAXEH_Z(void*, unsigned char, int);
+extern "C" void MS_ABI impl__Format_CMFCAcceleratorKey__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const void*, CString&);
 extern "C" void MS_ABI impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(
     CWnd* pThis, const wchar_t* lpszString);
 
@@ -54,21 +58,99 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCAcceleratorKeyAssignCtrl__IEAAXPEAV
     static_cast<CAccelKeyAssignCtrl*>(pThis)->m_bKillFocus = 0;
     impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis));
 }
-// Retail RVA 0x3530 (mfc140u) processes key and character messages using the
-// +0xe8/+0xec/+0xee tracking fields, formats the +0xf8 CString through
-// CMFCAcceleratorKey::Format (RVA 0x28f0, mfc140u), and may update focus/text.
-// This OpenMFC body omits that state machine and delegates every message to
-// CWnd::PreTranslateMessage (RVA 0x28bc00, mfc140u); it is a fallback-only
-// approximation, not a faithful transcription.
+// The dispatcher passes the control in the first register, so the entry is the
+// exported handler itself.
+extern const AFX_MSGMAP_ENTRY CMFCAcceleratorKeyAssignCtrlEntries[];
+const AFX_MSGMAP_ENTRY CMFCAcceleratorKeyAssignCtrlEntries[] = {
+    {WM_KILLFOCUS, 0, 0, 0, AfxSig_v_W_v, openmfc::detail::docview::ViewHandler(
+        &impl__OnKillFocus_CMFCAcceleratorKeyAssignCtrl__IEAAXPEAVCWnd___Z)},
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+
+namespace {
+BYTE ModifierFlag(WPARAM key) {
+    switch (key) {
+    case VK_SHIFT: return FSHIFT;
+    case VK_CONTROL: return FCONTROL;
+    case VK_MENU: return FALT;
+    default: return 0;
+    }
+}
+
+void ShowPressedKeys(S_AccelKeyAssignCtrlDtor& control, void* window) {
+    CString text;
+    impl__Format_CMFCAcceleratorKey__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        &control.m_helper, text);
+    impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(static_cast<CWnd*>(window), text);
+}
+}
+
+// The control records a key combination instead of editing text. Modifiers
+// accumulate while they are held; the next key completes the combination, and
+// any later key press starts a new one. The first ordinary key message after
+// the control loses the focus only marks it as focused again. Escape clears the
+// combination and Tab keeps its dialog meaning, unless a modifier is held.
 // Symbol: ?PreTranslateMessage@CMFCAcceleratorKeyAssignCtrl@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCAcceleratorKeyAssignCtrl__UEAAHPEAUtagMSG___Z(
     void* pThis, MSG* pMsg)
 {
-    if (!pThis) return FALSE;
-    // The retail key-tracking state machine and its focus/text side effects are
-    // not modeled here; preserve the base-class fallback for all messages.
-    return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(
-        reinterpret_cast<CWnd*>(pThis), pMsg);
+    if (!pThis || !pMsg) return FALSE;
+    auto& control = *static_cast<S_AccelKeyAssignCtrlDtor*>(pThis);
+    const BYTE modifier = ModifierFlag(pMsg->wParam);
+
+    switch (pMsg->message) {
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN:
+    case WM_MBUTTONDOWN:
+        static_cast<CWnd*>(pThis)->SetFocus();
+        control.m_bIsFocused = TRUE;
+        return TRUE;
+
+    case WM_KEYDOWN:
+    case WM_SYSKEYDOWN: {
+        constexpr LPARAM autoRepeat = LPARAM(1) << 30;
+        if (control.m_bIsDefined) {
+            if (pMsg->lParam & autoRepeat) return TRUE;
+            impl__ResetKey_CMFCAcceleratorKeyAssignCtrl__QEAAXXZ(pThis);
+        }
+        if (modifier) {
+            impl__SetAccelFlag_CMFCAcceleratorKeyAssignCtrl__IEAAXEH_Z(pThis, modifier, TRUE);
+        } else {
+            if (!control.m_bIsFocused) {
+                control.m_bIsFocused = TRUE;
+                return TRUE;
+            }
+            if (!control.m_accel.fVirt) {
+                if (pMsg->wParam == VK_TAB) break;
+                if (pMsg->wParam == VK_ESCAPE) {
+                    impl__ResetKey_CMFCAcceleratorKeyAssignCtrl__QEAAXXZ(pThis);
+                    return TRUE;
+                }
+            }
+            control.m_accel.key = static_cast<WORD>(pMsg->wParam);
+            control.m_accel.fVirt |= FVIRTKEY;
+            control.m_bIsDefined = TRUE;
+        }
+        ShowPressedKeys(control, pThis);
+        return TRUE;
+    }
+
+    case WM_KEYUP:
+    case WM_SYSKEYUP:
+        if (control.m_bIsDefined) return TRUE;
+        if (modifier) {
+            impl__SetAccelFlag_CMFCAcceleratorKeyAssignCtrl__IEAAXEH_Z(pThis, modifier, FALSE);
+        } else {
+            if (!control.m_bIsFocused) {
+                control.m_bIsFocused = TRUE;
+                return TRUE;
+            }
+            control.m_accel.key = static_cast<WORD>(pMsg->wParam);
+        }
+        ShowPressedKeys(control, pThis);
+        return TRUE;
+    }
+    return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(static_cast<CWnd*>(pThis), pMsg);
 }
 // Retail RVA 0x3700 (mfc140u): memset clears +0xec..+0xf1, +0xe8 is zeroed,
 // and a non-null +0x40 HWND causes CWnd::SetWindowTextW(this, L"") (RVA

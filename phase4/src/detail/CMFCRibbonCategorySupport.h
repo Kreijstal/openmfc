@@ -7,25 +7,8 @@ using namespace openmfc::detail::cmfcribboncategory;
 // CMFCRibbonCategory / CMFCRibbonGallery exports implemented for the
 // wave2_mfc-feature-17 batch (30 symbols).
 //
-// Each body was decoded from the retail mfc140u export (ordinal -> RVA ->
-// objdump). The retail layouts of both classes are much larger than the
-// clean-room declarations in include/openmfc/afxmfc.h model:
-//
-//   CMFCRibbonCategory retail members used here include the panel CArray at
-//   +0x7a8/+0x7b0, the hidden-element CArray at +0xb00/+0xb08/+0xb10, image
-//   sizes at +0x838/+0x9d0, the scroll-button chain (+0x768) and the size
-//   cache members (+0xb0/+0x770). OpenMFC declares only m_strName plus opaque
-//   padding, and keeps the panel list in ribbon_state.h instead, so the
-//   category functions are implemented against that side table where they
-//   can return working results (GetElements / GetElementsByID /
-//   GetItemIDsList / FindByID / FindPanelWithElem / GetPanelIndex /
-//   first/last-visible-element) and conservatively otherwise.
-//
-//   CMFCRibbonGallery retail members used in these bodies (m_Items at +0x480,
-//   m_arGroups at +0x2a0/+0x2a8, m_Images at +0x2e8, m_nNotifyParentID at
-//   +0x4d0, m_bBuilt at +0x4e0 ...) are entirely unmodeled: the clean-room
-//   class is a placeholder with only a 32-byte pad, so every gallery mutator
-//   gets a type-correct no-op with a TODO(clean-room) note.
+// Panels and elements are kept in detail/RibbonState.h, which the category
+// and gallery functions share with the ribbon bar.
 //
 // Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
 // `// Symbol:` comments) drops the generated stubs for these ordinals.

@@ -10,6 +10,8 @@
 #include "detail/FeaturePackDockSite.h"
 #include "detail/CMFCAutoHideButtonSupport.h"
 #include "detail/ClassicDockingSupport.h"
+#include "detail/CMFCCaptionBarSupport.h"
+#include "detail/SdkVirtualCall.h"
 #include "openmfc/afxole.h"
 
 #include <cstdlib>
@@ -1333,6 +1335,38 @@ void ArrangeEdgePanes(const DockingManagerState& state, RECT& remaining, bool mo
     }
 }
 
+bool IsCaptionStrip(CBasePane* pane) {
+    return pane && pane->m_hWnd && pane->IsKindOf(RUNTIME_CLASS(CMFCCaptionBar));
+}
+
+bool HasCaptionStrip(const DockingManagerState& state) {
+    return std::any_of(state.panes.begin(), state.panes.end(), IsCaptionStrip);
+}
+
+// Caption bars span the frame below its toolbars and above its docked panes.
+void ArrangeCaptionStrips(const DockingManagerState& state, RECT& remaining) {
+    namespace sdk = openmfc::detail::sdk;
+    for (auto* pane : state.panes) {
+        if (!IsPaneVisibleForDocking(state, pane) || !IsCaptionStrip(pane) ||
+            ::GetParent(pane->m_hWnd) != state.parentFrame->m_hWnd ||
+            !(::GetWindowLongW(pane->m_hWnd, GWL_STYLE) & WS_VISIBLE)) continue;
+        auto* bar = static_cast<CMFCCaptionBar*>(pane);
+        CSize size;
+        if (sdk::HasClientVtable(bar)) {
+            // A member function returns its CSize through a hidden second argument.
+            using Calculate = CSize* (*)(CMFCCaptionBar*, CSize*, BOOL, BOOL);
+            reinterpret_cast<Calculate>((*reinterpret_cast<void* const* const*>(bar))[sdk::pane::CalcFixedLayout])(
+                bar, &size, FALSE, TRUE);
+        } else {
+            size = bar->CalcFixedLayout(FALSE, TRUE);
+        }
+        const LONG height = (std::clamp)(LONG(size.cy), 0L, EdgeSpan(remaining, false));
+        ::SetWindowPos(bar->m_hWnd, nullptr, remaining.left, remaining.top, EdgeSpan(remaining, true), height,
+            SWP_NOZORDER | SWP_NOACTIVATE);
+        remaining.top += height;
+    }
+}
+
 RECT DockedFrameBounds(const DockingManagerState& state, const RECT& frameBounds) {
     RECT bounds = frameBounds;
     if (state.fitFrameClient) {
@@ -1457,8 +1491,10 @@ void CDockingManager::RecalcLayout() {
     if (parent) {
         ::GetClientRect(parent, &client);
         const RECT frameBounds = client;
-        state.fitFrameClient = state.fitFrameClient || !state.edgePanes.empty();
+        const bool hasStrip = state.parentFrame && HasCaptionStrip(state);
+        state.fitFrameClient = state.fitFrameClient || !state.edgePanes.empty() || hasStrip;
         client = DockedFrameBounds(state, frameBounds);
+        if (hasStrip) ArrangeCaptionStrips(state, client);
         ArrangeEdgePanes(state, client);
         state.clientAreaBounds = client;
         LayoutDockSites(*this, state, frameBounds);
@@ -1466,7 +1502,7 @@ void CDockingManager::RecalcLayout() {
     }
     const auto canTile = [&state](CBasePane* pane) {
         if (!IsPaneVisibleForDocking(state, pane) || state.floatingPanes.count(pane) ||
-            DockedPaneDivider(pane)) return false;
+            IsCaptionStrip(pane) || DockedPaneDivider(pane)) return false;
         auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd)));
         return !parent || !parent->IsKindOf(RUNTIME_CLASS(CDockSite));
     };

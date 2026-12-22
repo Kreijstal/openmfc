@@ -6,13 +6,10 @@ namespace openmfc { namespace detail { namespace cmfctoolbar {} } }
 using namespace openmfc::detail::cmfctoolbar;
 // CMFCToolBar Feature Pack exports, wave 3 ("mfc-feature-3").
 //
-// Each function is transcribed from the retail mfc140u export
-// (ordinal -> RVA -> objdump) against the member layout documented in
-// include/openmfc/afxmfc.h (CMFCToolBar own members run 0x3F8..0x1350, i.e.
-// m_ImagesLocked .. m_AccelKeys). Where the retail body needs internal helpers
-// or virtual slots that OpenMFC does not model, the implementation keeps the
-// visible side effects (member writes, window invalidation) and returns the
-// safe default, with a `// TODO(clean-room)` marker.
+// The toolbar functions work on the member layout documented in
+// include/openmfc/afxmfc.h (CMFCToolBar's own members run 0x3F8..0x1350, i.e.
+// m_ImagesLocked .. m_AccelKeys). Overridable members are dispatched through
+// detail/SdkVirtual.h, so clients that derive from the SDK class are called.
 //
 // Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass drops the
 // generated stubs for these ordinals.

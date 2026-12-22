@@ -4,6 +4,7 @@
 #include "detail/Ole09MsgmapSupport.h"
 #include "detail/Ole10MsgmapSupport.h"
 #include "detail/Other11MsgmapSupport.h"
+#include "detail/OleFeaturePackSupport.h"
 #include "openmfc/afxole.h"
 
 #define DEF_MM(Cls, GMSym, GTMSym) \
@@ -26,9 +27,12 @@ DEF_MM(COleDocIPFrameWnd,
        impl__GetThisMessageMap_COleDocIPFrameWnd__KAPEBUAFX_MSGMAP__XZ)
 // Symbol: ?GetMessageMap@COleDocIPFrameWndEx@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@COleDocIPFrameWndEx@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(COleDocIPFrameWndEx,
-       impl__GetMessageMap_COleDocIPFrameWndEx__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_COleDocIPFrameWndEx__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_COleDocIPFrameWndEx__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return openmfc::detail::olecore::FeaturePackInPlaceFrame::MessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_COleDocIPFrameWndEx__KAPEBUAFX_MSGMAP__XZ() {
+    return openmfc::detail::olecore::FeaturePackInPlaceFrame::MessageMap();
+}
 // Symbol: ?GetMessageMap@COleIPFrameWnd@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@COleIPFrameWnd@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_COleIPFrameWnd__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
@@ -39,9 +43,12 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_COleIPFrameWnd__KAPE
 }
 // Symbol: ?GetMessageMap@COleIPFrameWndEx@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@COleIPFrameWndEx@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(COleIPFrameWndEx,
-       impl__GetMessageMap_COleIPFrameWndEx__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_COleIPFrameWndEx__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_COleIPFrameWndEx__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return openmfc::detail::olecore::FeaturePackInPlaceFrame::MessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_COleIPFrameWndEx__KAPEBUAFX_MSGMAP__XZ() {
+    return openmfc::detail::olecore::FeaturePackInPlaceFrame::MessageMap();
+}
 // Symbol: ?GetMessageMap@COlePropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@COlePropertyPage@@KAPEBUAFX_MSGMAP@@XZ
 DEF_MM(COlePropertyPage,

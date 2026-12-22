@@ -1450,7 +1450,8 @@ public:
         COleServerItem* m_pEmbeddedItem;        // +0x248
         COleIPFrameWnd* m_pInPlaceFrame;         // +0x250; ctor RVA 0x2657b0 (mfc140u)
         openmfc::detail::olecore::ServerInPlaceState* m_inPlaceState; // +0x258
-        BYTE m_reserved_260[8];
+        BOOL m_closing;                          // set while CanCloseFrame lets the document go
+        BYTE m_reserved_264[4];
         CDocObjectServer* m_pDocObjectServer;    // +0x268; ctor RVA 0x2657b0 (mfc140u)
         void* m_xPersistStorageVftable;          // interface part +0x270; ctor RVA 0x2657b0 (mfc140u)
         XOleObject m_xOleObject;                  // interface part +0x278; ctor RVA 0x2657b0 (mfc140u)
@@ -2601,6 +2602,8 @@ public:
 class COleControl : public CWnd {
     DECLARE_DYNAMIC(COleControl)
 public:
+    static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    const AFX_MSGMAP* GetMessageMap() const override;
     // Nested control data source
     class CControlDataSource : public COleDataSource {
     public:

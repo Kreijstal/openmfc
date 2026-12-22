@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/SdkVirtual.h"
 #include "detail/OlecoreSupport.h"
 #include "openmfc/afxdocob.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
@@ -111,6 +112,7 @@ extern "C" IUnknown* MS_ABI impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEB
 extern "C" unsigned long MS_ABI impl__InternalRelease_CCmdTarget__QEAAKXZ(
     CCmdTarget* pThis);                                      // core/runtime/CCmdTarget.cpp
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
 namespace openmfc::detail::olecore {
 struct ReleaseInterface {
@@ -329,10 +331,9 @@ void ReleaseClientSite(COleServerDoc* document) {
 // COleServerDoc
 //=============================================================================
 //
-// The retail COleServerDoc carries its in-place frame, doc-frame, item rects,
-// and doc-object server inside the region that OpenMFC leaves as padding (only
-// m_bEmbedded is declared). Functions below that depend on that region return
-// safe defaults and are marked TODO(clean-room).
+// The client site, in-place frame, closing flag and doc-object server are in
+// COleServerDoc::RetailTailStorage; the rest of the in-place session (container
+// frames, borders, the reparented view) is in ServerInPlaceState.
 
 
 
@@ -455,7 +456,11 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
             frame->SetInPlaceControlBarFrames(mainBars, documentBars, state.document.get(), info);
             {
                 openmfc::detail::colecntrframewnd::InPlaceBarCreation creatingBars(mainBars, documentBars);
-                if (!frame->OnCreateControlBars(mainBars, documentBars)) return E_FAIL;
+                // The CFrameWnd overload, at its position in a client's vtable.
+                using CreateBars = BOOL (MS_ABI*)(COleIPFrameWnd*, CFrameWnd*, CFrameWnd*);
+                const auto create = openmfc::detail::sdk::Callback<CreateBars>(frame, 0x390, nullptr);
+                if (!(create ? create(frame, mainBars, documentBars)
+                             : frame->OnCreateControlBars(mainBars, documentBars))) return E_FAIL;
             }
             OnSetItemRects(&position, &clip);
         }
@@ -493,34 +498,32 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
     return status;
 }
 
-// COleServerDoc::CanCloseFrame(CFrameWnd*) — retail (0x2660a0):
-//     m_bInPlaceCloseDeactivate@0x244 = 1;
-//     if (CDocument::CanCloseFrame(pFrameWnd)) return TRUE;
-//     m_bInPlaceCloseDeactivate@0x244 = 0;
-//     return FALSE;
-// The 0x244 flag is not modeled; the base result is forwarded unchanged.
+// COleServerDoc::CanCloseFrame notes that the document is going away. Until
+// the frame has been kept open after all, OnClose requests coming back from
+// the container (from the save prompt, for instance) are ignored.
 // Symbol: ?CanCloseFrame@COleServerDoc@@UEAAHPEAVCFrameWnd@@@Z
 extern "C" int MS_ABI impl__CanCloseFrame_COleServerDoc__UEAAHPEAVCFrameWnd___Z(
     COleServerDoc* pThis, CFrameWnd* pFrameWnd)
 {
     if (!pThis) return TRUE;
-    // TODO(clean-room): retail also tracks the result in the unmodeled
-    // m_bInPlaceCloseDeactivate flag (offset 0x244).
-    return impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(pThis, pFrameWnd);
+    pThis->m_retailTail.m_closing = TRUE;
+    if (impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(pThis, pFrameWnd)) return TRUE;
+    pThis->m_retailTail.m_closing = FALSE;
+    return FALSE;
 }
-// COleServerDoc::ConnectView(CWnd*, CView*) — retail (0x2676f0) connects the
-// view's HWND into the frame/view machinery (SetWindowLong of the view
-// association, then virtual OnActivateView on the frame and the view
-// redirection helpers 0x28e200/0x29ed20). The frame/view machinery is not
-// modeled; a no-op is the safe, type-correct body.
+// COleServerDoc::ConnectView moves an existing view to another parent window
+// and makes it the active view of the frame it is in now. The view is not
+// notified: it does not lose or gain activation.
 // Symbol: ?ConnectView@COleServerDoc@@IEAAXPEAVCWnd@@PEAVCView@@@Z
 extern "C" void MS_ABI impl__ConnectView_COleServerDoc__IEAAXPEAVCWnd__PEAVCView___Z(
-    COleServerDoc* pThis, CWnd* /*pWnd*/, CView* /*pView*/)
+    COleServerDoc* pThis, CWnd* pParentWnd, CView* pView)
 {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially. Retail links the view to the
-    // frame window and notifies the frame (virtual OnActivateView, vtable slot
-    // 0x2B0); the frame/view association is not modeled.
+    if (!pThis || !pParentWnd || !pView) return;
+    ::SetParent(pView->m_hWnd, pParentWnd->m_hWnd);
+    CFrameWnd* frame = pView->GetParentFrame();
+    if (!frame) impl__AfxThrowInvalidArgException__YAXXZ();
+    frame->SetActiveView(pView, FALSE);
+    frame->RecalcLayout();
 }
 // Symbol: ?CreateInPlaceFrame@COleServerDoc@@MEAAPEAVCOleIPFrameWnd@@PEAVCWnd@@@Z
 extern "C" COleIPFrameWnd* MS_ABI
@@ -573,30 +576,20 @@ COleIPFrameWnd* COleServerDoc::CreateInPlaceFrame(CWnd* parent) {
     frame->SetActiveView(view, FALSE);
     return static_cast<COleIPFrameWnd*>(owner.Release());
 }
-// COleServerDoc::DeactivateAndUndo() — retail (0x2680d0):
-//     pSite = QueryInterface(m_lpClientSite@0x230, IID_IOleInPlaceSite);
-//     if (pSite) { hr = pSite->DeactivateAndUndo(); pSite->Release();
-//                  return SUCCEEDED(hr); }
-//     return FALSE;
-// Verified against mfc140.dll 0x266e90: `mov 0x230(%rcx),%rcx` feeds the QI
-// helper 0x26ba50 with the IID at 0x2d7b68, then vtable slot 13 (0x68) is
-// called and the result Release'd (slot 2).  m_lpClientSite is not modeled.
 // Symbol: ?DeactivateAndUndo@COleServerDoc@@QEAAHXZ
 extern "C" int MS_ABI impl__DeactivateAndUndo_COleServerDoc__QEAAHXZ(
     COleServerDoc* pThis)
 {
     if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially. Retail asks the client site
-    // (m_lpClientSite@0x230, queried for IID_IOleInPlaceSite) to
-    // DeactivateAndUndo; the client-site member is not modeled.
-    return FALSE;
+    auto site = QueryInPlaceSite(pThis->m_retailTail.m_clientSite);
+    return site && site->DeactivateAndUndo() == S_OK;
 }
 // Symbol: ?DeleteContents@COleServerDoc@@UEAAXXZ
 extern "C" void MS_ABI impl__DeleteContents_COleServerDoc__UEAAXXZ(
     COleServerDoc* pThis)
 {
     if (!pThis) return;
-    pThis->COleDocument::DeleteContents();
+    pThis->COleDocument::DeleteContents();   // releases and deletes the loaded client items
     // Hold each item across callbacks that may release other items in the document.
     POSITION pos = pThis->GetStartPosition();
     while (auto* item = pThis->GetNextServerItem(pos))
@@ -607,9 +600,6 @@ extern "C" void MS_ABI impl__DeleteContents_COleServerDoc__UEAAXXZ(
     pos = pThis->GetStartPosition();
     while (auto* item = pThis->GetNextServerItem(pos))
         impl__InternalRelease_CCmdTarget__QEAAKXZ(item);
-    // TODO(clean-room): transcribed partially. Retail additionally iterates the
-    // document's COleClientItem list and calls Delete(TRUE) on each; the item
-    // list iteration is not modeled in OpenMFC.
 }
 // Symbol: ?DestroyInPlaceFrame@COleServerDoc@@MEAAXPEAVCOleIPFrameWnd@@@Z
 extern "C" void MS_ABI impl__DestroyInPlaceFrame_COleServerDoc__MEAAXPEAVCOleIPFrameWnd___Z(
@@ -645,50 +635,35 @@ void COleServerDoc::DestroyInPlaceFrame(COleIPFrameWnd* frame) {
     frame->SetActivePreviewView(nullptr);
     if (::IsWindow(frame->m_hWnd)) frame->DestroyWindow();
 }
-// COleServerDoc::DiscardUndoState() — retail (mfc140u 0x268130 = mfc140
-// 0x266ef0): mirror image of DeactivateAndUndo using
-// IOleInPlaceSite::DiscardUndoState (vtable byte offset 0x60, slot 12) on
-// m_lpClientSite@0x230.  m_lpClientSite is not modeled.
 // Symbol: ?DiscardUndoState@COleServerDoc@@QEAAHXZ
 extern "C" int MS_ABI impl__DiscardUndoState_COleServerDoc__QEAAHXZ(
     COleServerDoc* pThis)
 {
     if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially. Retail asks the client site's
-    // IOleInPlaceSite to DiscardUndoState; m_lpClientSite is not modeled.
-    return FALSE;
+    auto site = QueryInPlaceSite(pThis->m_retailTail.m_clientSite);
+    return site && site->DiscardUndoState() == S_OK;
 }
-// COleServerDoc::GetDefaultAccelerator() — retail (mfc140u 0x266410 = mfc140
-// 0x2651c0):
-//     void* pState = *(this+0x50);          // server-state object
-//     if (pState == NULL) return NULL;
-//     if (m_pInPlaceFrame@0x250 != NULL) return *(pState+0x90);
-//     if (m_lpClientSite@0x230 != NULL) return *(pState+0x80);
-//     return NULL;
-// None of the three members is modeled; NULL is the safe default.
+// COleServerDoc::GetDefaultAccelerator and GetDefaultMenu return the resources
+// that CDocTemplate::SetServerInfo loaded for the document's current role:
+// in-place active, or embedded and open in its own frame. A stand-alone
+// document leaves the choice to the frame.
 // Symbol: ?GetDefaultAccelerator@COleServerDoc@@MEAAPEAUHACCEL__@@XZ
 extern "C" HACCEL MS_ABI impl__GetDefaultAccelerator_COleServerDoc__MEAAPEAUHACCEL____XZ(
     COleServerDoc* pThis)
 {
-    if (!pThis) return nullptr;
-    // TODO(clean-room): transcribed partially. Retail picks the accelerator
-    // out of the server-state object at retail offset 0x50, selecting on
-    // m_pInPlaceFrame@0x250 / m_lpClientSite@0x230; not modeled.
-    return nullptr;
+    const CDocTemplate* resources = pThis ? pThis->GetDocTemplate() : nullptr;
+    if (!resources) return nullptr;
+    if (pThis->m_retailTail.m_pInPlaceFrame) return resources->m_hAccelInPlaceServer;
+    return pThis->m_retailTail.m_clientSite ? resources->m_hAccelEmbedding : nullptr;
 }
-// COleServerDoc::GetDefaultMenu() — retail (mfc140u 0x2663e0 = mfc140
-// 0x265190): same shape as GetDefaultAccelerator but returns the menu handle
-// (*(pState+0x88) when m_pInPlaceFrame@0x250 is set, *(pState+0x78) when only
-// m_lpClientSite@0x230 is).  Not modeled; NULL is the safe default.
 // Symbol: ?GetDefaultMenu@COleServerDoc@@MEAAPEAUHMENU__@@XZ
 extern "C" HMENU MS_ABI impl__GetDefaultMenu_COleServerDoc__MEAAPEAUHMENU____XZ(
     COleServerDoc* pThis)
 {
-    if (!pThis) return nullptr;
-    // TODO(clean-room): transcribed partially. Retail picks the menu out of
-    // the server-state object at retail offset 0x50, selecting on
-    // m_pInPlaceFrame@0x250 / m_lpClientSite@0x230; not modeled.
-    return nullptr;
+    const CDocTemplate* resources = pThis ? pThis->GetDocTemplate() : nullptr;
+    if (!resources) return nullptr;
+    if (pThis->m_retailTail.m_pInPlaceFrame) return resources->m_hMenuInPlaceServer;
+    return pThis->m_retailTail.m_clientSite ? resources->m_hMenuEmbedding : nullptr;
 }
 // The base class leaves DocObject creation to derived server documents.
 // Symbol: ?GetDocObjectServer@COleServerDoc@@MEAAPEAVCDocObjectServer@@PEAUIOleDocumentSite@@@Z
@@ -699,19 +674,17 @@ extern "C" CDocObjectServer* MS_ABI impl__GetDocObjectServer_COleServerDoc__MEAA
 CDocObjectServer* COleServerDoc::GetDocObjectServer(IOleDocumentSite* site) {
     return impl__GetDocObjectServer_COleServerDoc__MEAAPEAVCDocObjectServer__PEAUIOleDocumentSite___Z(this, site);
 }
-// COleServerDoc::GetFileTypeString(CString&) — retail (0x2660e0) fills the
-// string from the server-state object at 0x50 (a virtual GetFileTypeString on
-// it) and returns TRUE when the string is non-empty. The server-state object is
-// not modeled, so FALSE (no string) is returned and the string left untouched.
+// COleServerDoc::GetFileTypeString asks the document template for the type name
+// it shows in File New.
 // Symbol: ?GetFileTypeString@COleServerDoc@@MEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" int MS_ABI
 impl__GetFileTypeString_COleServerDoc__MEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    COleServerDoc* pThis, CString& /*rString*/)
+    COleServerDoc* pThis, CString& rString)
 {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially. Retail asks the server-state
-    // object (retail offset 0x50) for the file type string; not modeled.
-    return 0;
+    CDocTemplate* documentTemplate = pThis ? pThis->GetDocTemplate() : nullptr;
+    if (!documentTemplate) return FALSE;
+    documentTemplate->GetDocString(rString, 2);   // CDocTemplate::fileNewName
+    return !rString.IsEmpty();
 }
 // An attached DocObject supplies interfaces while the owning document keeps
 // its own IUnknown and controls the lifetime of the returned parts.
@@ -741,64 +714,55 @@ extern "C" void MS_ABI impl__GetItemPosition_COleServerDoc__QEBAXPEAUtagRECT___Z
     auto* frame = document ? document->m_retailTail.m_pInPlaceFrame : nullptr;
     *position = frame ? frame->GetInPlacePosition() : RECT{};
 }
-// COleServerDoc::GetMoniker(OLEGETMONIKER) — retail (mfc140u 0x266330 = mfc140
-// 0x2650e0):
-//     LPOLECLIENTSITE pSite = m_lpClientSite@0x230;
-//     if (pSite != NULL) {
-//         LPMONIKER pmk = NULL;
-//         pSite->GetMoniker(nAssign, OLEWHICHMK_OBJFULL /*3*/, &pmk);  // slot 4
-//         return pmk;
-//     }
-//     return COleLinkingDoc::GetMoniker(nAssign);   // tail jmp 0x25cd80
-// m_lpClientSite is not modeled, so the base (document-file moniker) path
-// always applies — which is the retail fallback.
+// COleServerDoc::GetMoniker. The container names an embedded document; only a
+// document without a client site has a moniker of its own.
 // Symbol: ?GetMoniker@COleServerDoc@@UEAAPEAUIMoniker@@W4tagOLEGETMONIKER@@@Z
 extern "C" LPMONIKER MS_ABI impl__GetMoniker_COleServerDoc__UEAAPEAUIMoniker__W4tagOLEGETMONIKER___Z(
     COleServerDoc* pThis, int nAssign)
 {
     if (!pThis) return nullptr;
-    // TODO(clean-room): transcribed partially. Retail, when it has a client
-    // site, asks IOleClientSite::GetMoniker; without m_lpClientSite the base
-    // COleLinkingDoc::GetMoniker result is returned.
+    if (IOleClientSite* site = pThis->m_retailTail.m_clientSite) {
+        IMoniker* moniker = nullptr;
+        site->GetMoniker(nAssign, OLEWHICHMK_OBJFULL, &moniker);
+        return moniker;
+    }
     return pThis->COleLinkingDoc::GetMoniker(static_cast<OLEGETMONIKER>(nAssign));
 }
-// COleServerDoc::GetZoomFactor(SIZE*, SIZE*, const RECT*) const — retail
-// (mfc140u 0x265cd0 = mfc140 0x264a80): with no in-place frame, both factors
-// are set to 1 and FALSE is returned; with a frame, the factors are computed
-// from the frame's rects (m_pInPlaceFrame@0x250). Only the no-frame branch is
-// reproducible in OpenMFC.
+// COleServerDoc::GetZoomFactor compares the pixels the container gives to the
+// item with the pixels its natural extent takes up. The result is TRUE only
+// when the two differ; without an in-place frame the factor is 1.
 // Symbol: ?GetZoomFactor@COleServerDoc@@QEBAHPEAUtagSIZE@@0PEBUtagRECT@@@Z
 extern "C" int MS_ABI impl__GetZoomFactor_COleServerDoc__QEBAHPEAUtagSIZE__0PEBUtagRECT___Z(
     const COleServerDoc* pThis, tagSIZE* lpSizeNum, tagSIZE* lpSizeDen,
-    const RECT* /*lpRect*/)
+    const RECT* lpRect)
 {
     if (!pThis) return FALSE;
-    // m_pInPlaceFrame (retail offset 0x250) is not modeled, so the
-    // "no frame" branch always applies.
-    if (lpSizeNum) {
-        lpSizeNum->cx = 1;
-        lpSizeNum->cy = 1;
-        if (lpSizeDen) {
-            lpSizeDen->cx = 1;
-            lpSizeDen->cy = 1;
+    SIZE num{1, 1}, den{1, 1};
+    if (const COleIPFrameWnd* frame = pThis->m_retailTail.m_pInPlaceFrame) {
+        const RECT position = lpRect ? *lpRect : frame->GetInPlacePosition();
+        num = {position.right - position.left, position.bottom - position.top};
+        den = num;
+        CSize extent(0, 0);
+        COleServerItem* item = const_cast<COleServerDoc*>(pThis)->GetEmbeddedItem();
+        if (item && item->OnGetExtent(DVASPECT_CONTENT, extent) && extent.cx && extent.cy) {
+            HDC screen = ::GetDC(nullptr);
+            den = {::MulDiv(extent.cx, ::GetDeviceCaps(screen, LOGPIXELSX), 2540),
+                   ::MulDiv(extent.cy, ::GetDeviceCaps(screen, LOGPIXELSY), 2540)};
+            ::ReleaseDC(nullptr, screen);
         }
     }
-    // TODO(clean-room): transcribed partially. Retail computes the zoom from
-    // the in-place doc frame's item/clip rects when the frame exists.
-    return FALSE;
+    if (lpSizeNum) *lpSizeNum = num;
+    if (lpSizeDen) *lpSizeDen = den;
+    return num.cx != den.cx || num.cy != den.cy;
 }
-// COleServerDoc::NotifyAllItems(OLE_NOTIFICATION, unsigned __int64) — retail
-// (0x265ba0) iterates the document's COleServerItem list and calls each item's
-// Notify(nCode, dwParam). The server-item list iteration is not modeled in
-// OpenMFC, so a no-op is emitted.
 // Symbol: ?NotifyAllItems@COleServerDoc@@IEAAXW4OLE_NOTIFICATION@@_K@Z
 extern "C" void MS_ABI impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(
-    COleServerDoc* pThis, int /*nCode*/, unsigned long long /*dwParam*/)
+    COleServerDoc* pThis, int nCode, unsigned long long dwParam)
 {
     if (!pThis) return;
-    // TODO(clean-room): transcribed partially. Retail forwards to each
-    // COleServerItem::Notify in the document's item list; the list is not
-    // modeled in OpenMFC.
+    POSITION pos = pThis->GetStartPosition();
+    while (auto* item = pThis->GetNextServerItem(pos))
+        item->NotifyClient(static_cast<OLE_NOTIFICATION>(nCode), dwParam);
 }
 // Symbol: ?OnUpdateFileExit@COleServerDoc@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateFileExit_COleServerDoc__IEAAXPEAVCCmdUI___Z(COleServerDoc*, CCmdUI* ui) {
@@ -834,10 +798,10 @@ COleServerDoc::~COleServerDoc() {
     SetContainerVisible(this, FALSE);
 }
 void COleServerDoc::NotifyChanged() {
-    SetModifiedFlag(TRUE);
-    UpdateAllViews(nullptr, 0, nullptr);
+    impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(this, OLE_CHANGED, DVASPECT_CONTENT);
 }
 void COleServerDoc::NotifyClosed() {
+    impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(this, OLE_CLOSED, 0);
     if (m_bRegistered || m_lpMoniker) Revoke();
 }
 void COleServerDoc::NotifyRename(const wchar_t* lpszNewName) {
@@ -849,9 +813,13 @@ void COleServerDoc::NotifyRename(const wchar_t* lpszNewName) {
     }
 }
 void COleServerDoc::NotifySaved() {
-    SetModifiedFlag(FALSE);
+    impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(this, OLE_SAVED, 0);
 }
 void COleServerDoc::SaveEmbedding() {
+    if (m_retailTail.m_clientSite) {
+        m_retailTail.m_clientSite->SaveObject();   // the container saves an embedding
+        return;
+    }
     const wchar_t* path = GetPathName();
     if (path && *path) {
         OnSaveDocument(path);
@@ -1010,8 +978,6 @@ extern "C" int MS_ABI impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(COleServerDo
 // therefore load-bearing here too -- OpenMFC's CDocument::OnCloseDocument
 // (core/doc/CDocument.cpp:83) also ends in `if (m_bAutoDelete) delete pThis;`,
 // so removing the guard would free the document under the caller.
-// Transcribed except for the m_bInPlaceCloseDeactivate guard and the in-place
-// deactivation, neither of which OpenMFC models (see the offsets note above).
 // The GetFirstFrame/IsWindowVisible override is kept as written; the
 // COleDocument::GetFirstFrame thunk it goes through currently returns NULL,
 // so the override does not fire yet and will start working on its own once
@@ -1021,8 +987,7 @@ extern "C" void MS_ABI impl__OnClose_COleServerDoc__MEAAXW4tagOLECLOSE___Z(
     COleServerDoc* document, unsigned long closeOption)
 {
     if (!document) return;
-    // TODO(clean-room): retail returns early here when the unmodeled flag at
-    // retail offset 0x244 is set (the one CanCloseFrame above sets/clears).
+    if (document->m_retailTail.m_closing) return;   // CanCloseFrame is already closing it
     CWnd* pFrame = reinterpret_cast<CWnd*>(
         impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(document));
     if (pFrame != nullptr && ::IsWindowVisible(pFrame->m_hWnd))
@@ -1260,22 +1225,26 @@ extern "C" long MS_ABI impl__OnExecOleCmd_COleServerDoc__MEAAJPEBU_GUID__KKPEAUt
     return (long)0x80004001L;   // E_NOTIMPL — transcribed from mfc140u 0xf4d0
 }
 
-// COleServerDoc::OnFileSaveCopyAs() — retail 0x265240:
-//     LPSTORAGE lpSave = m_lpRootStg@0x1c8;   m_lpRootStg = NULL;
-//     m_bRemember@0x1d4 = FALSE;
-//     TRY { DoSave(NULL, FALSE); }            // vtable slot 58
-//     __finally { m_lpRootStg = lpSave; m_bRemember = TRUE; }
-// m_lpRootStg is a COleDocument member OpenMFC does not model, so the
-// save/restore of it is dropped; m_bRemember *is* modeled, and DoSave is a
-// CDocument virtual, so the rest is transcribed as written.
+// COleServerDoc::OnFileSaveCopyAs prompts for a file and saves to it without
+// adopting it: the document keeps its storage and its name. Errors have been
+// reported to the user by the save itself.
 // Symbol: ?OnFileSaveCopyAs@COleServerDoc@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileSaveCopyAs_COleServerDoc__IEAAXXZ(COleServerDoc* pThis) {
     if (!pThis) return;
-    // TODO(clean-room): retail also detaches and restores m_lpRootStg
-    // (COleDocument, retail offset 0x1c8) around the save; not modeled.
+    struct RestoreStorage {
+        COleServerDoc* document;
+        IStorage* storage;
+        ~RestoreStorage() {
+            document->m_lpRootStg = storage;
+            document->m_bRemember = TRUE;
+        }
+    } restore{pThis, std::exchange(pThis->m_lpRootStg, nullptr)};
     pThis->m_bRemember = FALSE;
-    pThis->DoSave(nullptr, FALSE);
-    pThis->m_bRemember = TRUE;
+    try {
+        pThis->DoSave(nullptr, FALSE);
+    } catch (CException* error) {
+        if (error) error->Delete();
+    }
 }
 
 // COleServerDoc::OnFileUpdate() — retail 0x265200 is exactly two virtual
@@ -1629,7 +1598,13 @@ extern "C" void MS_ABI impl__OnSetItemRects_COleServerDoc__MEAAXPEBUtagRECT__0_Z
 
 void COleServerDoc::OnSetItemRects(LPCRECT position, LPCRECT clip) {
     auto* frame = m_retailTail.m_pInPlaceFrame;
-    if (frame && position && clip) frame->RepositionFrame(position, clip);
+    if (!frame || !position || !clip) return;
+    // The public headers place this virtual at another position than OpenMFC does.
+    using Reposition = void (MS_ABI*)(COleIPFrameWnd*, LPCRECT, LPCRECT);
+    if (const auto reposition = openmfc::detail::sdk::Callback<Reposition>(frame, 0x3a0, nullptr))
+        reposition(frame, position, clip);
+    else
+        frame->RepositionFrame(position, clip);
 }
 
 // Symbol: ?OnShowControlBars@COleServerDoc@@UEAAXPEAVCFrameWnd@@H@Z

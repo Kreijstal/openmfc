@@ -7,6 +7,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MDIClientSupport.h"
+#include "detail/CMFCCaptionBarSupport.h"
 
 // OpenMFC — CMDIFrameWndEx methods (wave1_other-3, revised; 2026-09-14
 // implementation pass on the remaining stubs).
@@ -2446,9 +2447,10 @@ extern "C" int MS_ABI impl__SaveMDIState_CMDIFrameWndEx__UEAAHPEB_W_Z(
 // Symbol: ?ShowPane@CMDIFrameWndEx@@QEAAXPEAVCBasePane@@HHH@Z
 extern "C" void MS_ABI impl__ShowPane_CMDIFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
     CMDIFrameWndEx* pThis, CBasePane* pBar, int bShow, int bDelay, int bActivate) {
-    (void)pThis;
-    if (pBar == nullptr) return;   // retail dereferences it unconditionally
+    if (pBar == nullptr) return;
     DispatchShowPane(pBar, bShow, bDelay, bActivate);
+    if (pThis && !bDelay && pBar->IsKindOf(RUNTIME_CLASS(CMFCCaptionBar)))
+        impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
 }
 
 // CMDIFrameWndEx::ShowPopupMenu(CMFCPopupMenu*) — retail entry RVA 0x88bd0

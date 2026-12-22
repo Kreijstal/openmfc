@@ -191,13 +191,13 @@ int CMDIFrameWnd::CreateClient(void* lpCreateStruct, CMenu* pWindowMenu) {
     ccs.idFirstChild = 0xFF00;  // First MDI child ID
 
     m_hWndMDIClient = ::CreateWindowExW(
-        0,
+        WS_EX_CLIENTEDGE,
         L"MDICLIENT",
         nullptr,
-        WS_CHILD | WS_CLIPCHILDREN | WS_VSCROLL | WS_HSCROLL | WS_VISIBLE,
+        WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | MDIS_ALLCHILDSTYLES,
         0, 0, 0, 0,
         m_hWnd,
-        nullptr,
+        reinterpret_cast<HMENU>(static_cast<UINT_PTR>(0xe900 /* AFX_IDW_PANE_FIRST */)),
         AfxGetInstanceHandle(),
         &ccs
     );

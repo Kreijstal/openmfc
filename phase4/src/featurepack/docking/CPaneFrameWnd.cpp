@@ -11,8 +11,10 @@
 #include "detail/DragFrameSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/Pane16MsgmapSupport.h"
+#include "detail/SdkVirtualCall.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <new>
 #include <string>
 #include <windowsx.h>
@@ -39,6 +41,19 @@ extern "C" int MS_ABI impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCB
 extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ();
+extern "C" int MS_ABI impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(CMFCToolBar*, const wchar_t*, int, UINT);
+extern "C" int MS_ABI impl__LoadState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(void*, const wchar_t*, int, UINT);
+extern "C" int MS_ABI impl__LoadState_CDockablePane__UEAAHPEB_WHI_Z(CDockablePane*, const wchar_t*, int, UINT);
+extern "C" int MS_ABI impl__LoadState_CPane__UEAAHPEB_WHI_Z(CPane*, const wchar_t*, int, UINT);
+extern "C" int MS_ABI impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(CBasePane*, const wchar_t*, int, UINT);
+extern "C" int MS_ABI impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(CPane*, long long);
+extern "C" void MS_ABI impl__OnPaneContextMenu_CBasePane__UEAAXPEAVCWnd__VCPoint___Z(CBasePane*, CWnd*, long long);
+extern "C" void MS_ABI impl__GetPaneList_CBaseTabbedPane__UEAAXAEAVCObList__PEAUCRuntimeClass___Z(
+    CBaseTabbedPane*, CObList*, CRuntimeClass*);
+extern "C" void MS_ABI impl__SaveRecentFloatingState_CPaneFrameWnd__MEAAXXZ(void*);
+extern "C" void MS_ABI impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(void*, int);
 
 // ---------------------------------------------------------------------------
 // Retail decode notes for the handlers added in this file.
@@ -190,6 +205,24 @@ CMFCCaptionButton* HitCaptionButton(const void* frame, CPoint screen) {
     return nullptr;
 }
 
+// Members that the public header reads and writes inline.
+struct FrameMembers : CPaneFrameWnd {
+    static bool BlocksMove(CPaneFrameWnd& frame) {
+        return (frame.*(&FrameMembers::_paneFrameBeforeCaptionHeight))[0] != 0;
+    }
+    static BOOL& Active(CPaneFrameWnd& frame) {
+        return *reinterpret_cast<BOOL*>(frame.*(&FrameMembers::_paneFrameBeforeCaptionHeight) + 4); // 0xec
+    }
+    static bool& Captured(CPaneFrameWnd& frame) {
+        static_assert(offsetof(CPaneFrameWnd, m_nCaptionHeight) == 0x114);
+        return *reinterpret_cast<bool*>(frame.*(&FrameMembers::_paneFrameBeforeCaptionHeight) + 0x25); // 0x10d
+    }
+    static RECT& RecentFloatingRect(CPaneFrameWnd& frame) {
+        static_assert(offsetof(CPaneFrameWnd, m_nCaptionHeight) + sizeof(UINT) + 0x38 == 0x150);
+        return *reinterpret_cast<RECT*>(frame.*(&FrameMembers::_paneFrameBeforeMinSize) + 0x38);
+    }
+};
+
 CPoint CaptionMessagePoint(LPARAM position) {
     return CPoint(GET_X_LPARAM(position), GET_Y_LPARAM(position));
 }
@@ -259,6 +292,96 @@ void TrackCaptionButton(void* frame, UINT id) {
 }
 }  // namespace
 
+namespace {
+namespace sdk = openmfc::detail::sdk;
+
+// The native classes declare these virtuals in another order than the public
+// headers, so an application's frame or pane has to be called by position.
+int CaptionHeight(const CPaneFrameWnd& frame) {
+    return sdk::HasClientVtable(&frame) ? sdk::CallVirtual<int>(&frame, sdk::paneFrame::GetCaptionHeight)
+                                        : frame.GetCaptionHeight();
+}
+CWnd* HostedPane(const CPaneFrameWnd& frame) {
+    return sdk::HasClientVtable(&frame) ? sdk::CallVirtual<CWnd*>(&frame, sdk::paneFrame::GetPane) : frame.GetPane();
+}
+CWnd* FirstVisiblePane(const CPaneFrameWnd& frame) {
+    return sdk::HasClientVtable(&frame) ? sdk::CallVirtual<CWnd*>(&frame, sdk::paneFrame::GetFirstVisiblePane)
+                                        : frame.GetFirstVisiblePane();
+}
+BOOL CursorOpensFrame(const CPaneFrameWnd& frame) {
+    return sdk::HasClientVtable(&frame) ? sdk::CallVirtual<BOOL>(&frame, sdk::paneFrame::IsRollDown) : frame.IsRollDown();
+}
+BOOL CursorClosesFrame(const CPaneFrameWnd& frame) {
+    return sdk::HasClientVtable(&frame) ? sdk::CallVirtual<BOOL>(&frame, sdk::paneFrame::IsRollUp) : frame.IsRollUp();
+}
+void CaptionBounds(const CPaneFrameWnd& frame, CRect& rect) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::GetCaptionRect, &rect);
+    else frame.GetCaptionRect(rect);
+}
+void BorderSize(const CPaneFrameWnd& frame, CRect& rect) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::CalcBorderSize, &rect);
+    else frame.CalcBorderSize(rect);
+}
+void MinTrackSize(CPaneFrameWnd& frame, CSize& size, MINMAXINFO* limits) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::CalcMinSize, &size, limits);
+    else frame.CalcMinSize(size, limits);
+}
+CFrameWnd* OwnerFrameOf(const CPaneFrameWnd& frame) {
+    HWND owner = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        if (const auto* state = FindStatePtr(&frame)) owner = state->ownerHwnd;
+    }
+    auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(owner));
+    return window && window->IsKindOf(RUNTIME_CLASS(CFrameWnd)) ? static_cast<CFrameWnd*>(window) : nullptr;
+}
+const sdk::FrameSlots* FeatureFrameSlots(const CFrameWnd& frame) {
+    if (frame.IsKindOf(RUNTIME_CLASS(CFrameWndEx))) return &sdk::frameEx;
+    if (frame.IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) return &sdk::mdiFrameEx;
+    if (frame.IsKindOf(RUNTIME_CLASS(CMDIChildWndEx))) return &sdk::mdiChildEx;
+    if (frame.IsKindOf(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
+        frame.IsKindOf(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ())) return &sdk::oleFrameEx;
+    return nullptr;
+}
+void AdjustFrameLayout(CPaneFrameWnd& frame) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::AdjustLayout);
+    else frame.AdjustLayout();
+}
+void FitContent(CPaneFrameWnd& frame) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::SizeToContent);
+    else frame.SizeToContent();
+}
+void NotifyCapture(CPaneFrameWnd& frame, BOOL captured) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::OnCapture, captured);
+    else impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(&frame, captured);
+}
+void PressButton(CPaneFrameWnd& frame, UINT hit) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::OnPressButtons, hit);
+    else frame.OnPressButtons(hit);
+}
+void RefreshCaptionHeight(CPaneFrameWnd& frame) {
+    if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::RecalcCaptionHeight);
+    else frame.RecalcCaptionHeight();
+}
+BOOL CanClosePane(const CBasePane& pane) {
+    return sdk::HasClientVtable(&pane) ? sdk::CallVirtual<BOOL>(&pane, sdk::pane::CanBeClosed) : pane.CanBeClosed();
+}
+void PaneMinSize(const CPane& pane, CSize& size) {
+    if (sdk::HasClientVtable(&pane)) sdk::CallVirtual<void>(&pane, sdk::pane::GetMinSize, &size);
+    else pane.GetMinSize(size);
+}
+template<class Pane>
+void AdjustPaneLayout(Pane& pane) {
+    if (sdk::HasClientVtable(&pane)) sdk::CallVirtual<void>(&pane, sdk::pane::AdjustLayout);
+    else pane.AdjustLayout();
+}
+CSize PaneFixedSize(CPane& pane) {
+    if (!sdk::HasClientVtable(&pane)) return pane.CalcFixedLayout(FALSE, TRUE);
+    CSize size;
+    sdk::CallVirtual<CSize*>(&pane, sdk::pane::CalcFixedLayout, &size, FALSE, TRUE);
+    return size;
+}
+}
 
 // Symbol: ?Create@CPaneFrameWnd@@UEAAHPEB_WKAEBUtagRECT@@PEAVCWnd@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__Create_CPaneFrameWnd__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__PEAUCCreateContext___Z(
@@ -288,7 +411,7 @@ extern "C" void MS_ABI impl__AddPane_CPaneFrameWnd__UEAAXPEAVCBasePane___Z(void*
         state.rollUp = FALSE;
     }
     impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(pPane, TRUE);
-    if (first && paneHwnd && pane->CanBeClosed() &&
+    if (first && paneHwnd && CanClosePane(*pane) &&
         (::GetWindowLongPtrW(HwndOf(pThis), GWL_STYLE) & WS_SYSMENU))
         impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(pThis, 2);
     static_cast<CPaneFrameWnd*>(pThis)->UpdateToolbarOptionsButton();
@@ -336,7 +459,7 @@ extern "C" void MS_ABI impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z(
 // Symbol: ?AdjustLayout@CPaneFrameWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustLayout_CPaneFrameWnd__UEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
-    const int captionHeight = static_cast<CPaneFrameWnd*>(pThis)->GetCaptionHeight();
+    const int captionHeight = CaptionHeight(*static_cast<CPaneFrameWnd*>(pThis));
     std::lock_guard<std::mutex> lock(g_wave2Mutex);
     PaneState& state = g_framePanes[pThis];
     if (state.recentRect.Width() <= 0 || state.recentRect.Height() <= 0) {
@@ -380,7 +503,7 @@ extern "C" void MS_ABI impl__GetCaptionRect_CPaneFrameWnd__UEBAXAEAVCRect___Z(vo
         return;
     }
     const int bottom = info.rcClient.top - info.rcWindow.top;
-    rect->SetRect(info.rcClient.left - info.rcWindow.left, bottom - frame->GetCaptionHeight(),
+    rect->SetRect(info.rcClient.left - info.rcWindow.left, bottom - CaptionHeight(*frame),
                   info.rcClient.right - info.rcWindow.left, bottom);
 }
 
@@ -433,7 +556,7 @@ extern "C" int MS_ABI impl__IsRollUp_CPaneFrameWnd__UEBAHXZ(void* pThis) {
 // Symbol: ?StartTearOff@CPaneFrameWnd@@QEAAHPEAVCMFCPopupMenu@@@Z
 extern "C" int MS_ABI impl__StartTearOff_CPaneFrameWnd__QEAAHPEAVCMFCPopupMenu___Z(void* pThis, void*) {
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
-    if (!frame || !frame->GetPane() || !::IsWindow(frame->GetSafeHwnd())) return FALSE;
+    if (!frame || !HostedPane(*frame) || !::IsWindow(frame->GetSafeHwnd())) return FALSE;
     frame->BeginPaneDrag();
     return ::GetCapture() == frame->GetSafeHwnd();
 }
@@ -521,10 +644,10 @@ void CPaneFrameWnd::CalcBorderSize(CRect& rect) const {
 void CPaneFrameWnd::CalcMinSize(CSize& size, MINMAXINFO* pMMI) {
     if (!pMMI) return;
     CRect borders(0, 0, 0, 0);
-    CalcBorderSize(borders);
+    BorderSize(*this, borders);
     const int buttonWidth = impl__GetCaptionButtonTotalWidth_CPaneFrameWnd__IEBAHXZ(this);
     pMMI->ptMinTrackSize.x = (std::max)(m_sizeMinSize.cx, (std::max)(size.cx, buttonWidth) + borders.left + borders.right);
-    pMMI->ptMinTrackSize.y = (std::max)(m_sizeMinSize.cy, size.cy + GetCaptionHeight() + borders.top + borders.bottom);
+    pMMI->ptMinTrackSize.y = (std::max)(m_sizeMinSize.cy, size.cy + CaptionHeight(*this) + borders.top + borders.bottom);
 }
 void CPaneFrameWnd::GetCaptionRect(CRect& rect) const {
     impl__GetCaptionRect_CPaneFrameWnd__UEBAXAEAVCRect___Z(const_cast<CPaneFrameWnd*>(this), &rect);
@@ -548,36 +671,56 @@ BOOL CPaneFrameWnd::IsRollDown() const {
 BOOL CPaneFrameWnd::IsRollUp() const {
     return impl__IsRollUp_CPaneFrameWnd__UEBAHXZ(const_cast<CPaneFrameWnd*>(this));
 }
+// The caption strip has priority over the resize border, and the border over
+// the interior. Dockable panes can also be resized from the corners. The
+// caption counts as client area unless the caller asks for it. Caption buttons
+// are looked up separately.
 // Symbol: ?HitTest@CPaneFrameWnd@@UEAA_JVCPoint@@H@Z
-// Retail walks caption-button and pane hit paths (border/caption/button ids,
-// CDockablePane resize handles). Semantic button records now exist, but this
-// partial hit test still lacks their native geometry and the pane virtuals; only
-// its window/caption-region approximation is currently transcribed.
-// TODO(clean-room): transcribed partially.
 extern "C" __int64 MS_ABI impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z(
-    void* pThis, CPoint point, int nIndex) {
-    if (pThis == nullptr) return 1;
-    HWND hwnd = HwndOf(pThis);
-    if (hwnd == nullptr) return 1;
-    if (const auto* button = HitCaptionButton(pThis, point)) return button->m_nHit;
+    void* pThis, CPoint point, int detectCaption) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    RECT window{}, client{};
+    if (!frame || !::GetWindowRect(frame->m_hWnd, &window) || !::PtInRect(&window, point)) return HTNOWHERE;
 
-    RECT wr;
-    ::GetWindowRect(hwnd, &wr);
-    CRect winRect(wr);
-    if (!winRect.PtInRect(point)) return 1;   // outside window -> HTNOWHERE-ish
+    CRect caption;
+    CaptionBounds(*frame, caption);
+    if (!caption.IsRectEmpty()) {
+        caption.OffsetRect(window.left, window.top);
+        if (caption.PtInRect(point)) return detectCaption ? HTCAPTION : HTCLIENT;
+    }
 
-    RECT cr;
-    ::GetClientRect(hwnd, &cr);
-    CRect clientRect(cr);
-    ::ClientToScreen(hwnd, reinterpret_cast<LPPOINT>(&clientRect.left));   // (left, top)
-    ::ClientToScreen(hwnd, reinterpret_cast<LPPOINT>(&clientRect.right));  // (right, bottom)
-    if (clientRect.PtInRect(point)) return 1;    // inside client area
+    auto* pane = HostedPane(*frame);
+    if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar))) {
+        constexpr int corner = 16;
+        const bool left = point.x < window.left + corner;
+        const bool right = point.x >= window.right - corner;
+        if (point.y < window.top + corner) {
+            if (left) return HTTOPLEFT;
+            if (right) return HTTOPRIGHT;
+        } else if (point.y >= window.bottom - corner) {
+            if (right) return HTBOTTOMRIGHT;
+            if (left) return HTBOTTOMLEFT;
+        }
+    }
 
-    CRect captionRect;
-    static_cast<CPaneFrameWnd*>(pThis)->GetCaptionRect(captionRect);
-    captionRect.OffsetRect(winRect.left, winRect.top);
-    if (captionRect.PtInRect(point) && nIndex != 0) return HTCAPTION;
-    return 1;
+    // The system frame may be wider than the border that the class reports.
+    ::GetClientRect(frame->m_hWnd, &client);
+    ::MapWindowPoints(frame->m_hWnd, HWND_DESKTOP, reinterpret_cast<POINT*>(&client), 2);
+    CRect border;
+    BorderSize(*frame, border);
+    RECT inner{window.left + border.left, window.top + border.top,
+               window.right - border.right, window.bottom - border.bottom};
+    if (!caption.IsRectEmpty()) {
+        inner.left = (std::max<LONG>)(inner.left, caption.left);
+        inner.top = (std::max<LONG>)(inner.top, caption.top);
+        inner.right = (std::min<LONG>)(inner.right, caption.right);
+    }
+    inner.bottom = (std::min<LONG>)(inner.bottom, (std::max)(client.bottom, inner.top));
+    if (point.y < inner.top) return HTTOP;
+    if (point.x < inner.left) return HTLEFT;
+    if (point.x >= inner.right) return HTRIGHT;
+    if (point.y >= inner.bottom) return HTBOTTOM;
+    return ::PtInRect(&client, point) ? HTCLIENT : HTNOWHERE;
 }
 // Symbol: ?IsCustModeAndNotFloatingToolbar@CPaneFrameWnd@@IEBAHXZ
 // Retail: (CMFCToolBar::IsCustomizeMode() && pane != NULL &&
@@ -647,16 +790,26 @@ extern "C" void MS_ABI impl__KillRollupTimer_CPaneFrameWnd__IEAAXXZ(void* pThis)
     if (hwnd) ::KillTimer(hwnd, static_cast<UINT_PTR>(id));
     impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(pThis, dwButtons & ~1UL);
 }
+// The hosted pane keeps the state. The frame has none of its own.
 // Symbol: ?LoadState@CPaneFrameWnd@@UEAAHPEB_WI@Z
-// Retail: if the hosted pane (0x148) is a CMFCToolBar it delegates to
-// CDockablePane::LoadState (vtable 0x468); otherwise returns TRUE. The pane
-// lookup + virtual dispatch are not modeled, so the non-toolbar default
-// (TRUE) is returned.
-// TODO(clean-room): transcribed partially.
 extern "C" int MS_ABI impl__LoadState_CPaneFrameWnd__UEAAHPEB_WI_Z(
-    void* pThis, const wchar_t* /*lpszProfileName*/, unsigned int /*uiID*/) {
-    if (pThis == nullptr) return FALSE;
-    return TRUE;
+    void* pThis, const wchar_t* profile, unsigned int id) {
+    if (!pThis) return FALSE;
+    auto* window = HostedPane(*static_cast<CPaneFrameWnd*>(pThis));
+    if (!window || !window->IsKindOf(RUNTIME_CLASS(CBasePane))) return TRUE;
+    auto* pane = static_cast<CBasePane*>(window);
+    const int index = static_cast<int>(id);
+    constexpr UINT ownId = UINT(-1);
+    if (sdk::HasClientVtable(pane)) return sdk::CallVirtual<BOOL>(pane, sdk::pane::LoadState, profile, index, ownId);
+    if (pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)))
+        return impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(static_cast<CMFCToolBar*>(pane), profile, index, ownId);
+    if (pane->IsKindOf(impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ()))
+        return impl__LoadState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(pane, profile, index, ownId);
+    if (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
+        return impl__LoadState_CDockablePane__UEAAHPEB_WHI_Z(static_cast<CDockablePane*>(pane), profile, index, ownId);
+    if (pane->IsKindOf(RUNTIME_CLASS(CPane)))
+        return impl__LoadState_CPane__UEAAHPEB_WHI_Z(static_cast<CPane*>(pane), profile, index, ownId);
+    return impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(pane, profile, index, ownId);
 }
 namespace {
 CMFCDragFrameImpl* FrameDrag(CPaneFrameWnd& frame) {
@@ -673,14 +826,18 @@ extern "C" void MS_ABI impl__MoveDragFrame_CPaneFrameWnd__IEAAXXZ(void* pThis) {
             openmfc::detail::UpdateDockDragPreview(*drag, true, true);
     }
 }
+// The owning frame decides whether the moved mini-frame can dock.
 // Symbol: ?MoveMiniFrame@CPaneFrameWnd@@IEAAHXZ
-// Retail dispatches to a pane-type-specific MoveWindow-style virtual on the
-// hosted frame (0x130), returning FALSE when no class matches. The virtual
-// dispatch is not modeled -> return the "no match" default.
-// TODO(clean-room): transcribed partially.
 extern "C" int MS_ABI impl__MoveMiniFrame_CPaneFrameWnd__IEAAHXZ(void* pThis) {
-    if (pThis == nullptr) return FALSE;
-    return FALSE;
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    CFrameWnd* owner = frame ? OwnerFrameOf(*frame) : nullptr;
+    const auto* slots = owner ? FeatureFrameSlots(*owner) : nullptr;
+    if (!slots) return FALSE;
+    if (sdk::HasClientVtable(owner))
+        return sdk::CallVirtual<BOOL>(owner, slots->onMoveMiniFrame, static_cast<CWnd*>(frame));
+    CGlobalUtils utils;
+    auto* manager = utils.GetDockingManager(owner);
+    return manager && impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(manager, frame);
 }
 // Symbol: ?OnBeforeDock@CPaneFrameWnd@@UEAAHXZ
 extern "C" int MS_ABI impl__OnBeforeDock_CPaneFrameWnd__UEAAHXZ(void* pThis) {
@@ -706,6 +863,7 @@ extern "C" void MS_ABI impl__OnCancelMode_CPaneFrameWnd__IEAAXXZ(void* pThis) {
 extern "C" void MS_ABI impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(
     void* pThis, int capture) {
     if (!pThis) return;
+    FrameMembers::Captured(*static_cast<CPaneFrameWnd*>(pThis)) = capture != FALSE;
     HWND paneWindow = nullptr;
     HWND frameHelper = nullptr;
     const HWND frameWindow = HwndOf(pThis);
@@ -728,22 +886,27 @@ extern "C" void MS_ABI impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(
     if (paneHelper != frameWindow && paneHelper != frameHelper && ::IsWindow(paneHelper))
         ::DestroyWindow(paneHelper);
 }
+// Escape abandons a drag.
 // Symbol: ?OnChar@CPaneFrameWnd@@IEAAXIII@Z
-// Retail ESC path (while dragging) either calls OnCancelMode or releases the
-// capture and docks back to the recent position; both paths end in Default().
-// TODO(clean-room): transcribed partially.
 extern "C" void MS_ABI impl__OnChar_CPaneFrameWnd__IEAAXIII_Z(
-    void* pThis, unsigned int nChar, unsigned int /*nRepCnt*/, unsigned int /*nFlags*/) {
-    if (pThis == nullptr) return;
-    {
+    void* pThis, unsigned int nChar, unsigned int, unsigned int) {
+    if (!pThis) return;
+    bool dragging = false;
+    if (nChar == VK_ESCAPE) {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
-        PaneFrameState& st = GetState(pThis);
-        if (st.dragging && nChar == 0x1b) {
-            st.dragging = false;
-            ::ReleaseCapture();
-        }
+        const auto* state = FindStatePtr(pThis);
+        dragging = state && state->dragging;
     }
-    impl__Default_CWnd__IEAA_JXZ(AsCwnd(pThis));
+    auto& frame = *static_cast<CPaneFrameWnd*>(pThis);
+    if (dragging) {
+        frame.OnCancelPaneDrag(0, 0); // ends in Default
+        return;
+    }
+    if (nChar == VK_ESCAPE && FrameMembers::Captured(frame)) {
+        ::ReleaseCapture();
+        NotifyCapture(frame, FALSE);
+    }
+    impl__Default_CWnd__IEAA_JXZ(&frame);
 }
 // Symbol: ?OnCheckEmptyState@CPaneFrameWnd@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnCheckEmptyState_CPaneFrameWnd__IEAA_J_K_J_Z(
@@ -769,8 +932,8 @@ extern "C" void MS_ABI impl__OnCheckRollState_CPaneFrameWnd__MEAAXXZ(void* pThis
     }
     RECT bounds{}, client{};
     if (!::GetWindowRect(frame->m_hWnd, &bounds) || !::GetClientRect(frame->m_hWnd, &client)) return;
-    const bool expand = rolledUp && frame->IsRollDown();
-    if (!expand && (rolledUp || !frame->IsRollUp())) return;
+    const bool expand = rolledUp && CursorOpensFrame(*frame);
+    if (!expand && (rolledUp || !CursorClosesFrame(*frame))) return;
     const LONG height = bounds.bottom - bounds.top;
     const LONG target = expand ? static_cast<LONG>(expandedHeight) : height - (client.bottom - client.top);
     if (target <= 0) return;
@@ -797,21 +960,39 @@ extern "C" void MS_ABI impl__OnClose_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(pThis);
 }
+// The top-level frame may refuse to close the mini-frame. The feature pack
+// frames allow it unless an application overrides OnCloseMiniFrame.
 // Symbol: ?OnCloseMiniFrame@CPaneFrameWnd@@MEAAHXZ
-// Retail dispatches CloseMiniFrame to the top-level frame (global + virtuals);
-// not reproducible. TRUE is the retail default when no frame is found.
-// TODO(clean-room): transcribed partially.
 extern "C" int MS_ABI impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ(void* pThis) {
-    if (pThis == nullptr) return FALSE;
-    return TRUE;
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return FALSE;
+    auto* owner = OwnerFrameOf(*frame);
+    auto* top = owner ? owner->GetTopLevelFrame() : nullptr;
+    const auto* slots = top ? FeatureFrameSlots(*top) : nullptr;
+    if (!slots || !slots->onCloseMiniFrame || !sdk::HasClientVtable(top)) return TRUE;
+    return sdk::CallVirtual<BOOL>(top, slots->onCloseMiniFrame, frame);
 }
+// A dockable pane shows its own menu for the whole frame. Other panes show the
+// list of panes, and only for the caption.
 // Symbol: ?OnContextMenu@CPaneFrameWnd@@IEAAXPEAVCWnd@@VCPoint@@@Z
-// Retail shows a docking context menu via the docking manager's delayed menu
-// (needs global captured-pane + manager internals). Safe no-op.
-// TODO(clean-room): transcribed partially.
 extern "C" void MS_ABI impl__OnContextMenu_CPaneFrameWnd__IEAAXPEAVCWnd__VCPoint___Z(
-    void* pThis, CWnd* /*pWnd*/, CPoint /*point*/) {
-    if (pThis == nullptr) return;
+    void* pThis, CWnd*, CPoint point) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    auto* window = frame ? HostedPane(*frame) : nullptr;
+    if (!window || !window->IsKindOf(RUNTIME_CLASS(CBasePane))) return;
+    const POINT screen{point.x, point.y};
+    long long packed = 0;
+    std::memcpy(&packed, &screen, sizeof(packed));
+    const bool client = sdk::HasClientVtable(window);
+    if (window->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
+        if (client) sdk::CallVirtual<BOOL>(window, sdk::pane::OnShowControlBarMenu, packed);
+        else impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(static_cast<CPane*>(window), packed);
+        return;
+    }
+    if (impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z(pThis, point, TRUE) != HTCAPTION) return;
+    CWnd* owner = OwnerFrameOf(*frame);
+    if (client) sdk::CallVirtual<void>(window, sdk::pane::OnPaneContextMenu, owner, packed);
+    else impl__OnPaneContextMenu_CBasePane__UEAAXPEAVCWnd__VCPoint___Z(static_cast<CBasePane*>(window), owner, packed);
 }
 // Symbol: ?OnCreate@CPaneFrameWnd@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CPaneFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(
@@ -825,17 +1006,31 @@ extern "C" void MS_ABI impl__OnDestroy_CPaneFrameWnd__IEAAXXZ(void* pThis) {
 // Symbol: ?OnDockToRecentPos@CPaneFrameWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__OnDockToRecentPos_CPaneFrameWnd__UEAAXXZ(void* pThis) {
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
-    auto* pane = frame ? frame->GetPane() : nullptr;
+    auto* pane = frame ? HostedPane(*frame) : nullptr;
     if (pane && pane->IsKindOf(RUNTIME_CLASS(CPane)))
         static_cast<CPane*>(pane)->DockToRecentPosition();
 }
+// The visual manager paints the border. Toolbars have a style of their own.
 // Symbol: ?OnDrawBorder@CPaneFrameWnd@@MEAAXPEAVCDC@@@Z
-// Retail paints the frame border via the visual manager using docking-manager
-// state; not modeled. Safe no-op.
-// TODO(clean-room): transcribed partially.
-extern "C" void MS_ABI impl__OnDrawBorder_CPaneFrameWnd__MEAAXPEAVCDC___Z(
-    void* pThis, void* /*pDC*/) {
-    if (pThis == nullptr) return;
+extern "C" void MS_ABI impl__OnDrawBorder_CPaneFrameWnd__MEAAXPEAVCDC___Z(void* pThis, void* pDC) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    auto* dc = static_cast<CDC*>(pDC);
+    auto* manager = CMFCVisualManager::GetInstance();
+    RECT window{};
+    if (!frame || !dc || !manager || !::GetWindowRect(frame->m_hWnd, &window)) return;
+    CRect bounds(0, 0, window.right - window.left, window.bottom - window.top);
+    CRect border;
+    BorderSize(*frame, border);
+    auto* pane = HostedPane(*frame);
+    auto* toolbar = pane && pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) ? static_cast<CMFCToolBar*>(pane) : nullptr;
+    if (!sdk::HasClientVtable(manager)) {
+        if (toolbar) manager->OnDrawFloatingToolbarBorder(dc, toolbar, bounds, border);
+        else manager->OnDrawMiniFrameBorder(dc, frame, bounds, border);
+    } else if (toolbar) {
+        sdk::CallVirtual<void>(manager, sdk::visualManager::OnDrawFloatingToolbarBorder, dc, toolbar, &bounds, &border);
+    } else {
+        sdk::CallVirtual<void>(manager, sdk::visualManager::OnDrawMiniFrameBorder, dc, frame, &bounds, &border);
+    }
 }
 // Symbol: ?OnDrawCaptionButtons@CPaneFrameWnd@@MEAAXPEAVCDC@@@Z
 // Draw the caption list in native order. The pin glyph follows the pin state.
@@ -924,8 +1119,8 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CPaneFrameWnd__IEAAXPEAUtagMINMAXIN
 void CPaneFrameWnd::OnGetMinMaxInfo(MINMAXINFO* limits) {
     if (auto* pane = EmbeddedPane(this); pane && limits) {
         CSize size;
-        pane->GetMinSize(size);
-        CalcMinSize(size, limits);
+        PaneMinSize(*pane, size);
+        MinTrackSize(*this, size, limits);
     }
     Default();
 }
@@ -979,25 +1174,54 @@ extern "C" void MS_ABI impl__OnKillRollUpTimer_CPaneFrameWnd__UEAAXXZ(void* pThi
     if (pThis == nullptr) return;
     impl__KillRollupTimer_CPaneFrameWnd__IEAAXXZ(pThis);
 }
+// A double click docks the pane where it was docked last, except on a button.
 // Symbol: ?OnLButtonDblClk@CPaneFrameWnd@@IEAAXIVCPoint@@@Z
-// Retail hit-tests caption buttons (FindButton + vtable 0x340) and always ends
-// in Default(). Semantic button records exist, but native hit-test/action routing
-// is not modeled -> Default() only.
-// TODO(clean-room): transcribed partially.
 extern "C" void MS_ABI impl__OnLButtonDblClk_CPaneFrameWnd__IEAAXIVCPoint___Z(
-    void* pThis, unsigned int /*nFlags*/, CPoint /*point*/) {
-    if (pThis == nullptr) return;
-    impl__Default_CWnd__IEAA_JXZ(AsCwnd(pThis));
+    void* pThis, unsigned int, CPoint point) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return;
+    const HWND window = frame->m_hWnd;
+    POINT screen{point.x, point.y};
+    ::ClientToScreen(window, &screen);
+    if (!HitCaptionButton(frame, CPoint(screen))) {
+        if (sdk::HasClientVtable(frame)) sdk::CallVirtual<void>(frame, sdk::paneFrame::OnDockToRecentPos);
+        else impl__OnDockToRecentPos_CPaneFrameWnd__UEAAXXZ(frame);
+    }
+    if (CWnd::FromHandlePermanent(window) == frame) impl__Default_CWnd__IEAA_JXZ(frame);
 }
+// A click presses the button under tracking, or else starts a drag. It also
+// dismisses an open popup menu.
 // Symbol: ?OnLButtonDown@CPaneFrameWnd@@IEAAXIVCPoint@@@Z
-// Retail closes any captured popup, routes the click to a caption button
-// (list at +0x188) or starts a drag, and ends in Default(). Semantic records
-// exist, but native hit-test/action routing is not modeled; only Default() runs.
-// TODO(clean-room): transcribed partially.
 extern "C" void MS_ABI impl__OnLButtonDown_CPaneFrameWnd__IEAAXIVCPoint___Z(
-    void* pThis, unsigned int /*nFlags*/, CPoint /*point*/) {
-    if (pThis == nullptr) return;
-    impl__Default_CWnd__IEAA_JXZ(AsCwnd(pThis));
+    void* pThis, unsigned int, CPoint) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return;
+    const HWND window = frame->m_hWnd;
+    if (auto* popup = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA))
+        ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
+
+    bool pressed = false;
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        if (auto* state = FindStatePtr(frame)) {
+            if (auto* button = FindCaptionButton(*state, state->hotButtonID)) {
+                state->hitButtonID = button->m_nHit;
+                button->m_bPushed = TRUE;
+                pressed = true;
+            }
+        }
+    }
+    if (pressed) {
+        ::SetCapture(window);
+        ::SendMessageW(window, WM_NCPAINT, 0, 0);
+    } else if (sdk::HasClientVtable(frame)) {
+        sdk::CallVirtual<void>(frame, sdk::paneFrame::EnterDragMode, static_cast<HWND>(nullptr));
+        sdk::CallVirtual<void>(frame, sdk::paneFrame::SaveRecentFloatingState);
+    } else {
+        frame->BeginPaneDrag();
+        impl__SaveRecentFloatingState_CPaneFrameWnd__MEAAXXZ(frame);
+    }
+    if (CWnd::FromHandlePermanent(window) == frame) impl__Default_CWnd__IEAA_JXZ(frame);
 }
 // Symbol: ?OnLButtonUp@CPaneFrameWnd@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CPaneFrameWnd__IEAAXIVCPoint___Z(
@@ -1110,7 +1334,8 @@ void CPaneFrameWnd::PostNcDestroy() {
 }
 
 void CPaneFrameWnd::OnClose() {
-    impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(this);
+    if (sdk::HasClientVtable(this)) sdk::CallVirtual<void>(this, sdk::paneFrame::CloseMiniFrame);
+    else impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(this);
 }
 
 int CPaneFrameWnd::OnCreate(CREATESTRUCTW*) {
@@ -1147,7 +1372,7 @@ void CPaneFrameWnd::OnDestroy() {
 }
 
 LRESULT CPaneFrameWnd::OnCheckEmptyState(WPARAM, LPARAM) {
-    if (GetPane()) return 0;
+    if (HostedPane(*this)) return 0;
     if (IsKindOf(CMultiPaneFrameWnd::GetThisClass()) &&
         impl__GetTotalRefCount_CPaneContainerManager__QEBAHXZ(
             static_cast<CMultiPaneFrameWnd*>(this)->GetContainerManager())) {
@@ -1254,7 +1479,7 @@ extern "C" void MS_ABI impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(void* 
         return;
     }
     CRect caption;
-    static_cast<CPaneFrameWnd*>(pThis)->GetCaptionRect(caption);
+    CaptionBounds(*static_cast<CPaneFrameWnd*>(pThis), caption);
     const CSize size = CMFCCaptionButton::GetSize();
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
@@ -1330,9 +1555,11 @@ extern "C" int MS_ABI impl__CanBeDockedToPane_CPaneFrameWnd__UEBAHPEBVCDockableP
 // pThis guard is also added; retail dereferences this unconditionally.
 extern "C" void MS_ABI impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
-    if (!impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ(pThis)) return;
+    const BOOL allowed = sdk::HasClientVtable(pThis) ? sdk::CallVirtual<BOOL>(pThis, sdk::paneFrame::OnCloseMiniFrame)
+                                                     : impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ(pThis);
+    if (!allowed) return;
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
-    auto* pane = frame->GetPane();
+    auto* pane = HostedPane(*frame);
     CDockingManager* manager = nullptr;
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
@@ -1349,7 +1576,7 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(CDo
 // Symbol: ?ConvertToTabbedDocument@CPaneFrameWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__ConvertToTabbedDocument_CPaneFrameWnd__UEAAXXZ(void* pThis) {
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
-    auto* pane = frame ? frame->GetFirstVisiblePane() : nullptr;
+    auto* pane = frame ? FirstVisiblePane(*frame) : nullptr;
     if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CDockablePane))) return;
     const HWND window = frame->m_hWnd;
     impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(static_cast<CDockablePane*>(pane), FALSE);
@@ -1367,7 +1594,7 @@ extern "C" int MS_ABI impl__CreateEx_CPaneFrameWnd__UEAAHKPEB_WKAEBUtagRECT__PEA
 namespace {
 CDockablePane* DropFramePane(CPaneFrameWnd* frame, BOOL& docked, int method = 1) {
     docked = FALSE;
-    auto* pane = frame ? frame->GetPane() : nullptr;
+    auto* pane = frame ? HostedPane(*frame) : nullptr;
     if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) || ::GetKeyState(VK_CONTROL) < 0)
         return nullptr;
     POINT point{};
@@ -1415,7 +1642,7 @@ void openmfc::detail::ClearPaneFrameDockPreview(CPaneFrameWnd& frame) {
 
 namespace {
 bool UsesStandardDocking(CPaneFrameWnd& frame) {
-    auto* window = frame.GetFirstVisiblePane();
+    auto* window = FirstVisiblePane(frame);
     return window && window->IsKindOf(RUNTIME_CLASS(CBasePane)) &&
         (impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(static_cast<CBasePane*>(window)) & 2 /* DT_STANDARD */);
 }
@@ -1424,12 +1651,12 @@ bool FinishPaneFrameMove(CPaneFrameWnd& frame) {
     BOOL docked = FALSE;
     if (UsesStandardDocking(frame)) {
         const HWND popup = frame.m_hWnd;
-        const auto* first = frame.GetFirstVisiblePane();
+        const auto* first = FirstVisiblePane(frame);
         if (frame.IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
             impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z(&frame, &docked);
         else
             impl__DockPaneStandard_CPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z(&frame, &docked);
-        return docked || CWnd::FromHandlePermanent(popup) != &frame || frame.GetFirstVisiblePane() != first;
+        return docked || CWnd::FromHandlePermanent(popup) != &frame || FirstVisiblePane(frame) != first;
     } else {
         DropFramePane(&frame, docked);
         return docked != FALSE;
@@ -1466,7 +1693,7 @@ void CPaneFrameWnd::BeginPaneDrag() {
         openmfc::detail::EndPaneFrameDockDrag(*this);
         return;
     }
-    impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(this, TRUE);
+    NotifyCapture(*this, TRUE);
     ::SetCursor(::LoadCursorW(nullptr, IDC_SIZEALL));
 }
 
@@ -1536,7 +1763,7 @@ void CPaneFrameWnd::OnLButtonUp(UINT, CPoint clientPoint) {
                 }
                 ::SendMessageW(window, WM_NCPAINT, 0, 0);
             } else {
-                OnPressButtons(pressed);
+                PressButton(*this, pressed);
             }
             return;
         }
@@ -1578,7 +1805,7 @@ LRESULT CPaneFrameWnd::OnCaptionButtonDown(WPARAM hit, LPARAM position) {
             return 0;
         }
     }
-    if (hit != HTCAPTION || !GetPane()) return Default();
+    if (hit != HTCAPTION || !HostedPane(*this)) return Default();
     ::SetActiveWindow(m_hWnd);
     BeginPaneDrag();
     return 0;
@@ -1590,7 +1817,7 @@ LRESULT CPaneFrameWnd::OnCaptionHitTest(WPARAM, LPARAM position) {
     const LRESULT result = Default();
     if (result == HTCLIENT || result == HTNOWHERE) {
         CRect caption;
-        GetCaptionRect(caption);
+        CaptionBounds(*this, caption);
         RECT bounds{};
         if (!caption.IsRectEmpty() && ::GetWindowRect(m_hWnd, &bounds)) {
             caption.OffsetRect(bounds.left, bounds.top);
@@ -1715,7 +1942,7 @@ LRESULT CPaneFrameWnd::OnCaptureChanged(WPARAM, LPARAM) {
     if (lostDrag) openmfc::detail::ClearPaneFrameDockPreview(*this);
     impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ(this);
     const LRESULT result = Default();
-    if (paneCapture) impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(this, FALSE);
+    if (paneCapture) NotifyCapture(*this, FALSE);
     return result;
 }
 
@@ -1823,43 +2050,33 @@ extern "C" int MS_ABI impl__GetCaptionButtonTotalWidth_CPaneFrameWnd__IEBAHXZ(co
 extern "C" int MS_ABI impl__GetDockingMode_CPaneFrameWnd__UEBA_AW4AFX_DOCK_TYPE__XZ(
     const void* pThis) {
     const auto* frame = static_cast<const CPaneFrameWnd*>(pThis);
-    const auto* pane = frame ? frame->GetPane() : nullptr;
+    const auto* pane = frame ? HostedPane(*frame) : nullptr;
     return impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(
         pane && pane->IsKindOf(RUNTIME_CLASS(CBasePane)) ? static_cast<const CBasePane*>(pane) : nullptr);
 }
 
+// The filter selects one exact class. A tabbed pane stands for its pages when
+// the caller asks for them.
 // Symbol: ?GetPaneList@CPaneFrameWnd@@KAXAEAVCObList@@PEAUCRuntimeClass@@H@Z
-// Static (protected).  Retail (0xb3d50) walks m_mapFloatingBars and, for each
-// value HWND:
-//     CWnd* p = CWnd::FromHandle(h);
-//     if (bIncludeTabbed && p && p->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane)))
-//         p->vtable[0x7e0](lstBars, pRTCFilter);   // let the tabbed pane add its own
-//     else if (p && p->IsKindOf(RUNTIME_CLASS(CBasePane)) &&
-//              (pRTCFilter == NULL || p->GetRuntimeClass() == pRTCFilter))
-//         lstBars.AddTail(p);
-// The tabbed-pane branch needs an unexported CBaseTabbedPane virtual, so a
-// tabbed pane is passed to the plain branch here instead of expanding it.
-// TODO(clean-room): transcribed partially (tabbed-pane expansion).
 extern "C" void MS_ABI impl__GetPaneList_CPaneFrameWnd__KAXAEAVCObList__PEAUCRuntimeClass__H_Z(
-    CObList* pLstBars, void* pRTCFilter, int /*bIncludeTabbed*/) {
-    if (pLstBars == nullptr) return;
-    CRuntimeClass* pBasePane = impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ();
-    if (pBasePane == nullptr) return;
-    std::unordered_map<int, HWND> snapshot;
+    CObList* list, void* filter, int includeTabs) {
+    if (!list) return;
+    std::vector<HWND> windows;
     {
         std::lock_guard<std::mutex> lock(FloatingPaneMutex());
-        snapshot = FloatingPaneMap();
+        for (const auto& entry : FloatingPaneMap()) windows.push_back(entry.second);
     }
-    for (std::unordered_map<int, HWND>::const_iterator it = snapshot.begin();
-         it != snapshot.end(); ++it) {
-        CWnd* pWnd = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(it->second);
-        if (pWnd == nullptr) continue;
-        if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pWnd, pBasePane)) continue;
-        if (pRTCFilter != nullptr &&
-            impl__GetRuntimeClass_CObject__UEBAPEAUCRuntimeClass__XZ(pWnd) != pRTCFilter) {
-            continue;
+    auto* type = static_cast<CRuntimeClass*>(filter);
+    for (HWND window : windows) {
+        auto* pane = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CBasePane))) continue;
+        if (includeTabs && pane->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
+            if (sdk::HasClientVtable(pane)) sdk::CallVirtual<void>(pane, sdk::pane::GetPaneList, list, type);
+            else impl__GetPaneList_CBaseTabbedPane__UEAAXAEAVCObList__PEAUCRuntimeClass___Z(
+                static_cast<CBaseTabbedPane*>(pane), list, type);
+        } else if (!type || pane->GetRuntimeClass() == type) {
+            list->AddTail(pane);
         }
-        pLstBars->AddTail(static_cast<CObject*>(pWnd));
     }
 }
 
@@ -1932,35 +2149,23 @@ extern "C" void MS_ABI impl__OnMoving_CPaneFrameWnd__IEAAXIPEAUtagRECT___Z(
     if (frame) static_cast<CPaneFrameWnd*>(frame)->OnMoving(side, bounds);
 }
 
+// The parent keeps a synchronized frame active, and WF_KEEPMINIACTIVE (0x200)
+// vetoes the change. Any other frame is active while it has the focus itself.
 // Symbol: ?OnNcActivate@CPaneFrameWnd@@IEAAHH@Z
-// Retail (0xb1350):
-//     if (GetStyle() & MFS_SYNCACTIVE /*0x100, afxwin.h*/)
-//         return !((m_flags /*0xa8*/ >> 9) & 1);
-//     BOOL bActive = (CWnd::FromHandle(::GetFocus()) == this);
-//     if (m_bActive /*0xec*/ != bActive) {
-//         m_bActive = bActive;
-//         if (m_pDockManager /*0x248*/ ||
-//             afxGlobalUtils.GetDockingManager(CWnd::FromHandlePermanent(m_hwndOwner /*0x130*/)))
-//             ::SendMessage(m_hWnd, WM_NCPAINT /*0x85*/, 0, 0);
-//     }
-//     return TRUE;
-// Reproduced: the focus comparison and the active-flag bookkeeping, kept in the
-// side table's `idleActive`.
-// TODO(clean-room): transcribed partially -- the MFS_SYNCACTIVE early return
-// reads an unmodelled CWnd/CMiniFrameWnd bitfield (0xa8) so TRUE is returned on
-// that path too, and the WM_NCPAINT repaint is skipped because whether retail
-// sends it depends on a docking manager this repo does not model.  (The
-// immediate at 0xb13bc is 0x85 = WM_NCPAINT, not WM_NCACTIVATE -- an earlier
-// note here read it as WM_NCACTIVATE.  The only 0x86 this class ever sends is
-// in OnFloatStatus, 0xb1dfe.)
-extern "C" int MS_ABI impl__OnNcActivate_CPaneFrameWnd__IEAAHH_Z(void* pThis, int /*bActive*/) {
-    if (pThis == nullptr) return TRUE;
-    CWnd* pFocus = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
-    const int bActiveNow = (pFocus == reinterpret_cast<CWnd*>(pThis)) ? 1 : 0;
+extern "C" int MS_ABI impl__OnNcActivate_CPaneFrameWnd__IEAAHH_Z(void* pThis, int) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return TRUE;
+    if (::GetWindowLongPtrW(frame->m_hWnd, GWL_STYLE) & 0x100 /* MFS_SYNCACTIVE */)
+        return !(frame->m_nFlags & 0x200);
+    const int active = ::GetFocus() == frame->m_hWnd;
+    int previous = 0;
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
-        GetState(pThis).idleActive = bActiveNow;
+        previous = std::exchange(GetState(frame).idleActive, active);
     }
+    FrameMembers::Active(*frame) = active;
+    CGlobalUtils utils;
+    if (previous != active && utils.GetDockingManager(frame)) ::SendMessageW(frame->m_hWnd, WM_NCPAINT, 0, 0);
     return TRUE;
 }
 
@@ -1979,7 +2184,7 @@ LRESULT CPaneFrameWnd::OnCaptionNcCalcSize(WPARAM calcValidRects, LPARAM params)
     const int systemHeight = ::GetSystemMetrics(toolWindow ? SM_CYSMCAPTION : SM_CYCAPTION);
     RECT& client = calcValidRects ? reinterpret_cast<NCCALCSIZE_PARAMS*>(params)->rgrc[0]
                                  : *reinterpret_cast<RECT*>(params);
-    client.top = (std::min)(client.bottom, client.top + GetCaptionHeight() - systemHeight);
+    client.top = (std::min)(client.bottom, client.top + CaptionHeight(*this) - systemHeight);
     return result;
 }
 
@@ -2060,25 +2265,25 @@ extern "C" void MS_ABI impl__OnNcLButtonDblClk_CPaneFrameWnd__IEAAXIVCPoint___Z(
 }
 
 // Symbol: ?OnNcMouseMove@CPaneFrameWnd@@IEAAXIVCPoint@@@Z
-// Retail (0xb2130), transcribed in full:
-//     if (m_bInNcMouseMove /*0xe8*/ == 0 && m_bDragging /*0x10d*/ == 0)
-//         OnTrackCaptionButtons(point);            // vtable 0x478
-//     CWnd::Default();                             // tail jump
-// TODO(clean-room): transcribed partially -- the 0xe8 re-entry byte has no
-// counterpart here, so only the dragging test (the side table's `dragging`)
-// guards the call.  The call is made directly rather than through the vtable.
 extern "C" void MS_ABI impl__OnNcMouseMove_CPaneFrameWnd__IEAAXIVCPoint___Z(
-    void* pThis, unsigned int /*nHitTest*/, CPoint point) {
-    if (pThis == nullptr) return;
-    bool bDragging = false;
+    void* pThis, unsigned int, CPoint point) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return;
+    bool dragging = false;
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
-        bDragging = GetState(pThis).dragging;
+        const auto* state = FindStatePtr(frame);
+        dragging = state && state->dragging;
     }
-    if (!bDragging) {
-        impl__OnTrackCaptionButtons_CPaneFrameWnd__MEAAXVCPoint___Z(pThis, point);
+    if (!dragging && !FrameMembers::Captured(*frame) && !FrameMembers::BlocksMove(*frame)) {
+        const POINT screen{point.x, point.y};
+        long long packed = 0;
+        std::memcpy(&packed, &screen, sizeof(packed));
+        if (sdk::HasClientVtable(frame))
+            sdk::CallVirtual<void>(frame, sdk::paneFrame::OnTrackCaptionButtons, packed);
+        else impl__OnTrackCaptionButtons_CPaneFrameWnd__MEAAXVCPoint___Z(frame, point);
     }
-    impl__Default_CWnd__IEAA_JXZ(AsCwnd(pThis));
+    impl__Default_CWnd__IEAA_JXZ(frame);
 }
 
 // Symbol: ?OnNcPaint@CPaneFrameWnd@@IEAAXXZ
@@ -2087,7 +2292,7 @@ extern "C" void MS_ABI impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
     if (!frame || !frame->m_hWnd) return;
     CRect caption;
-    frame->GetCaptionRect(caption);
+    CaptionBounds(*frame, caption);
     if (caption.IsRectEmpty()) return;
     CRect title = caption;
     title.DeflateRect(3, 0);
@@ -2112,6 +2317,11 @@ extern "C" void MS_ABI impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(void* pThis) {
         ::ReleaseDC(window, hdc);
         return;
     }
+    CDC surface;
+    surface.SetOutputDC(hdc);
+    if (sdk::HasClientVtable(frame)) sdk::CallVirtual<void>(frame, sdk::paneFrame::OnDrawBorder, &surface);
+    else impl__OnDrawBorder_CPaneFrameWnd__MEAAXPEAVCDC___Z(frame, &surface);
+    surface.ReleaseOutputDC();
     ::IntersectClipRect(hdc, caption.left, caption.top, caption.right, caption.bottom);
     if (!::IsRectEmpty(&redraw))
         ::IntersectClipRect(hdc, redraw.left, redraw.top, redraw.right, redraw.bottom);
@@ -2230,7 +2440,7 @@ extern "C" void MS_ABI impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ(void* pTh
     bool expanded = false;
     if (impl__m_bHandleMinSize_CPane__2HA != 0) {
         CSize minimum;
-        pane->GetMinSize(minimum);
+        PaneMinSize(*pane, minimum);
         if (clientRect.right - clientRect.left < minimum.cx) {
             clientRect.right = clientRect.left + minimum.cx;
             expanded = true;
@@ -2246,12 +2456,12 @@ extern "C" void MS_ABI impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ(void* pTh
         clientRect.right - clientRect.left, clientRect.bottom - clientRect.top,
         0x34, nullptr);
     ::RedrawWindow(pane->m_hWnd, nullptr, nullptr, 0x105);
-    if (expanded) frame->SizeToContent();
+    if (expanded) FitContent(*frame);
 }
 
 namespace {
 CMFCToolBar* FloatingToolbar(CPaneFrameWnd& frame) {
-    auto* pane = frame.GetPane();
+    auto* pane = HostedPane(frame);
     if (!pane || !pane->m_hWnd || !pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar))) return nullptr;
     return static_cast<CMFCToolBar*>(pane);
 }
@@ -2437,8 +2647,8 @@ void CPaneFrameWnd::OnPressButtons(UINT hit) {
     } else {
         return;
     }
-    if (CWnd::FromHandlePermanent(toolbarWindow) == toolbar) toolbar->AdjustLayout();
-    if (CWnd::FromHandlePermanent(window) == frame) frame->SizeToContent();
+    if (CWnd::FromHandlePermanent(toolbarWindow) == toolbar) AdjustPaneLayout(*toolbar);
+    if (CWnd::FromHandlePermanent(window) == frame) FitContent(*frame);
 }
 
 // Symbol: ?OnSetCursor@CPaneFrameWnd@@IEAAHPEAVCWnd@@II@Z
@@ -2479,55 +2689,28 @@ extern "C" int MS_ABI impl__OnSetCursor_CPaneFrameWnd__IEAAHPEAVCWnd__II_Z(
     return TRUE;
 }
 
+// The first visible pane takes the focus if it can. A toolbar cannot, and the
+// previous window gets the focus back when the frame stops moving.
 // Symbol: ?OnSetFocus@CPaneFrameWnd@@IEAAXPEAVCWnd@@@Z
-// Retail (0xb3e50):
-//     CWnd::OnSetFocus(pOldWnd);
-//     m_hwndLastFocus /*0x140*/ = NULL;
-//     if (m_hwndPane /*0x148*/ && ::IsWindow(m_hwndPane) &&
-//         CWnd::FromHandle(m_hwndPane)->IsKindOf(RUNTIME_CLASS(CMFCToolBar)))
-//         m_hwndLastFocus = pOldWnd ? pOldWnd->m_hWnd : NULL;
-//     CWnd* p = GetFirstVisiblePane();                 // vtable 0x368
-//     if (p && p->IsKindOf(RUNTIME_CLASS(CBasePane)) && p->vtable[0x3c0]())
-//         p->SetFocus();
-//     if (GetParentFrame())
-//         GetParentFrame()->SetWindowPos(&wndTop, 0, 0, 0, 0,
-//                                        SWP_NOSIZE|SWP_NOMOVE|SWP_NOACTIVATE);
-// The side table's `exitSizeMoveHwnd` is retail's 0x140, so that bookkeeping is
-// reproduced.
-// The `&wndTop` insert-after resolves to CWnd::wndTop.m_hWnd == HWND_TOP, which
-// is what is passed to ::SetWindowPos below.
-// TODO(clean-room): transcribed partially -- the CBasePane "can this pane take
-// the focus" virtual (+0x3c0) is unexported, so the focus is given to the first
-// visible pane whenever it is a CBasePane.
-extern "C" void MS_ABI impl__OnSetFocus_CPaneFrameWnd__IEAAXPEAVCWnd___Z(
-    void* pThis, CWnd* pOldWnd) {
-    if (pThis == nullptr) return;
-    impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(AsCwnd(pThis), pOldWnd);
-    HWND hLastFocus = nullptr;
-    CWnd* pPane = reinterpret_cast<CWnd*>(
-        impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
-    CRuntimeClass* pToolBarClass = impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
-    if (pPane && pPane->GetSafeHwnd() && ::IsWindow(pPane->GetSafeHwnd()) &&
-        pToolBarClass != nullptr &&
-        impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pToolBarClass)) {
-        hLastFocus = pOldWnd ? pOldWnd->GetSafeHwnd() : nullptr;
-    }
+extern "C" void MS_ABI impl__OnSetFocus_CPaneFrameWnd__IEAAXPEAVCWnd___Z(void* pThis, CWnd* previous) {
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return;
+    impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(frame, previous);
+    auto* pane = HostedPane(*frame);
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
-        GetState(pThis).exitSizeMoveHwnd = hLastFocus;
+        GetState(frame).exitSizeMoveHwnd =
+            pane && previous && pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) ? previous->m_hWnd : nullptr;
     }
-    CWnd* pVisible = reinterpret_cast<CWnd*>(
-        impl__GetFirstVisiblePane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
-    CRuntimeClass* pBasePane = impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ();
-    if (pVisible && pVisible->GetSafeHwnd() && pBasePane != nullptr &&
-        impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pVisible, pBasePane)) {
-        ::SetFocus(pVisible->GetSafeHwnd());
+    auto* visible = FirstVisiblePane(*frame);
+    if (visible && visible->IsKindOf(RUNTIME_CLASS(CBasePane))) {
+        const bool accepts = sdk::HasClientVtable(visible) ? sdk::CallVirtual<BOOL>(visible, sdk::pane::CanFocus) != FALSE
+                                                          : !visible->IsKindOf(RUNTIME_CLASS(CMFCToolBar));
+        if (accepts) ::SetFocus(visible->m_hWnd);
     }
-    CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(AsCwnd(pThis));
-    if (pFrame != nullptr && pFrame->GetSafeHwnd() != nullptr) {
-        ::SetWindowPos(pFrame->GetSafeHwnd(), HWND_TOP, 0, 0, 0, 0,
-                       SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
-    }
+    auto* owner = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(frame);
+    if (owner && owner->m_hWnd)
+        ::SetWindowPos(owner->m_hWnd, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
 }
 
 // Symbol: ?OnSetRollUpTimer@CPaneFrameWnd@@UEAAXXZ
@@ -2562,9 +2745,9 @@ extern "C" void MS_ABI impl__OnSettingChange_CPaneFrameWnd__IEAAXIPEB_W_Z(
 
 void CPaneFrameWnd::OnSettingChange(UINT, const wchar_t*) {
     Default();
-    const int previousHeight = GetCaptionHeight();
-    RecalcCaptionHeight();
-    if (m_hWnd && GetCaptionHeight() != previousHeight) {
+    const int previousHeight = CaptionHeight(*this);
+    RefreshCaptionHeight(*this);
+    if (m_hWnd && CaptionHeight(*this) != previousHeight) {
         ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(this);
@@ -2581,7 +2764,7 @@ void CPaneFrameWnd::OnSize(UINT type, int width, int height) {
     Default();
     if (type == SIZE_MINIMIZED) return;
     impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(this);
-    if (auto* pane = GetPane(); pane && ::GetParent(pane->m_hWnd) == m_hWnd) {
+    if (auto* pane = HostedPane(*this); pane && ::GetParent(pane->m_hWnd) == m_hWnd) {
         ::SetWindowPos(pane->m_hWnd, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
@@ -2660,7 +2843,7 @@ LRESULT CPaneFrameWnd::OnUpdateToolTips(WPARAM types, LPARAM) {
 //         else
 //             ::SetRect(&rect, lpwndpos->x, lpwndpos->y,
 //                       lpwndpos->x + lpwndpos->cx, lpwndpos->y + lpwndpos->cy);
-//         int n = GetCaptionHeight();      // vtable 0x2f0 -> 0x92350, `return m_nCaptionHeight;`
+//         int n = CaptionHeight(*this);      // vtable 0x2f0 -> 0x92350, `return m_nCaptionHeight;`
 //         CRect rectDelta(n, n, n, n);
 //         afxGlobalUtils.AdjustRectToWorkArea(rect, &rectDelta);
 //         lpwndpos->x = rect.left; lpwndpos->y = rect.top;
@@ -2684,7 +2867,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CPaneFrameWnd__IEAAXPEAUtagWIND
                 rect.SetRect(lpwndpos->x, lpwndpos->y,
                              lpwndpos->x + lpwndpos->cx, lpwndpos->y + lpwndpos->cy);
             }
-            const int captionHeight = static_cast<CPaneFrameWnd*>(pThis)->GetCaptionHeight();
+            const int captionHeight = CaptionHeight(*static_cast<CPaneFrameWnd*>(pThis));
             CRect rectDelta(captionHeight, captionHeight, captionHeight, captionHeight);
             impl__AdjustRectToWorkArea_CGlobalUtils__QEAAXAEAVCRect__PEAV2__Z(
                 impl__afxGlobalUtils__3VCGlobalUtils__A, &rect, &rectDelta);
@@ -2776,9 +2959,12 @@ extern "C" void MS_ABI impl__RecalcCaptionHeight_CPaneFrameWnd__MEAAXXZ(void* pT
 
 void CPaneFrameWnd::RecalcCaptionHeight() {
     const auto* manager = CMFCVisualManager::GetInstance();
-    // Retail VM slot 83 returns CSize through a hidden result pointer.
-    CSize extraBorder(0,0);
-    if (manager) reinterpret_cast<CSize* (MS_ABI*)(const void*,CSize*)>((*reinterpret_cast<void* const* const*>(manager))[83])(manager,&extraBorder);
+    CSize extraBorder(0, 0);
+    if (manager && openmfc::detail::sdk::HasClientVtable(manager))
+        openmfc::detail::sdk::CallVirtual<CSize*>(manager,
+            openmfc::detail::sdk::visualManager::GetCaptionButtonExtraBorder, &extraBorder);
+    else if (manager)
+        extraBorder = manager->GetCaptionButtonExtraBorder();
     const int extra = extraBorder.cy;
     m_nCaptionHeight = ::GetSystemMetrics(SM_CYSMCAPTION) + extra;
     m_sizeMinSize.SetSize(m_nCaptionHeight + 15, m_nCaptionHeight + 15);
@@ -2861,11 +3047,11 @@ extern "C" void MS_ABI impl__RemoveButton_CPaneFrameWnd__IEAAXI_Z(void* pThis, U
 // Retail (0xb3c80), transcribed in full.  It decides whether the hosted pane is
 // still usable and, if not, forgets it:
 //     BOOL bValid = FALSE;
-//     CWnd* p = GetPane();                              // vtable 0x360
+//     CWnd* p = HostedPane(*this);                              // vtable 0x360
 //     if (p && p->IsKindOf(RUNTIME_CLASS(CWnd)) && ::IsWindow(p->m_hWnd)) {
 //         if (p->GetDlgCtrlID() != -1) bValid = TRUE;   // 0x2a78b0
 //         else {
-//             CWnd* p2 = GetPane();
+//             CWnd* p2 = HostedPane(*this);
 //             bValid = p2 && p2->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane)) &&
 //                      p2-><unexported CBaseTabbedPane virtual, +0x758>();
 //         }
@@ -2975,31 +3161,29 @@ void openmfc::detail::ReplaceFloatingPaneRegistration(
     impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(&newPane, TRUE);
 }
 
+// The pane remembers the frame's bounds and the cursor position within itself,
+// so that it can float at the same place again.
 // Symbol: ?SaveRecentFloatingState@CPaneFrameWnd@@MEAAXXZ
-// Retail (0xada90), transcribed in full:
-//     ::GetWindowRect(m_hWnd, &m_rectRecentFloatingRect /*0x150*/);
-//     if (m_hwndPane /*0x148*/ != NULL) {
-//         CWnd* p = CWnd::FromHandlePermanent(m_hwndPane);
-//         if (p && p->IsKindOf(RUNTIME_CLASS(CPane))) {
-//             p->m_rectRecentFloating /*pane +0x2c0*/ = m_rectRecentFloatingRect;
-//             CPoint pt(0, 0);
-//             ::GetCursorPos(&pt);
-//             ::ScreenToClient(p->m_hWnd, &pt);
-//             p->m_ptRecentFloating /*pane +0x208*/ = pt;
-//         }
-//     }
-// TODO(clean-room): transcribed partially -- the two CPane members (0x2c0,
-// 0x208) are not modelled, so only the frame's own half is reproduced.  Its
-// counterpart here is g_framePanes[this].recentRect, the rectangle this file's
-// Create / AdjustLayout / IsRollUp bookkeeping already treats as retail 0x150.
 extern "C" void MS_ABI impl__SaveRecentFloatingState_CPaneFrameWnd__MEAAXXZ(void* pThis) {
-    if (pThis == nullptr) return;
-    HWND hwnd = HwndOf(pThis);
-    if (hwnd == nullptr) return;
-    RECT wr = {};
-    ::GetWindowRect(hwnd, &wr);
-    std::lock_guard<std::mutex> lock(g_wave2Mutex);
-    g_framePanes[pThis].recentRect = CRect(wr);
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    RECT bounds{};
+    if (!frame || !::GetWindowRect(frame->m_hWnd, &bounds)) return;
+    {
+        std::lock_guard<std::mutex> lock(g_wave2Mutex);
+        g_framePanes[pThis].recentRect = CRect(bounds);
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_other6Mutex);
+        GetState(frame).recentFloatingRect = bounds;
+    }
+    FrameMembers::RecentFloatingRect(*frame) = bounds;
+    if (auto* pane = EmbeddedPane(frame)) {
+        pane->m_recentDockInfo.m_layout.m_rectRecentFloatingRect = bounds;
+        POINT cursor{};
+        ::GetCursorPos(&cursor);
+        ::ScreenToClient(pane->m_hWnd, &cursor);
+        pane->m_ptClientHotSpot = CPoint(cursor);
+    }
 }
 
 // Symbol: ?SaveState@CPaneFrameWnd@@UEAAHPEB_WI@Z
@@ -3032,6 +3216,8 @@ extern "C" int MS_ABI impl__SaveState_CPaneFrameWnd__UEAAHPEB_WI_Z(
 
     const int nIndex = static_cast<int>(uiID);
     const unsigned int paneUIID = static_cast<unsigned int>(-1);
+    if (sdk::HasClientVtable(pPane))
+        return sdk::CallVirtual<BOOL>(pPane, sdk::pane::SaveState, lpszProfileName, nIndex, paneUIID);
     CRuntimeClass* pToolbarClass = impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
     if (pToolbarClass != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pToolbarClass)) {
@@ -3073,7 +3259,7 @@ void CPaneFrameWnd::Serialize(CArchive& archive) {
         style = static_cast<DWORD>(::GetWindowLongPtrW(m_hWnd, GWL_STYLE));
         ::GetWindowRect(m_hWnd, &bounds);
         visible = ::IsWindowVisible(m_hWnd);
-        if (auto* pane = GetPane()) paneId = static_cast<UINT>(impl__GetDlgCtrlID_CWnd__QEBAHXZ(pane));
+        if (auto* pane = HostedPane(*this)) paneId = static_cast<UINT>(impl__GetDlgCtrlID_CWnd__QEBAHXZ(pane));
         {
             std::lock_guard<std::mutex> lock(g_other6Mutex);
             if (const auto* state = FindStatePtr(this)) {
@@ -3108,7 +3294,7 @@ void CPaneFrameWnd::Serialize(CArchive& archive) {
 // Retail mfc140.dll ANSI twin entry RVA 0xb13f0, transcribed in full:
 //     RemoveAllCaptionButtons();                        // 0xb1810
 //     if (dwButtons & 2) {
-//         CWnd* p = GetPane();                          // vtable 0x360
+//         CWnd* p = HostedPane(*this);                          // vtable 0x360
 //         if (p && p->IsKindOf(RUNTIME_CLASS(CBasePane) /*descriptor VA 0x1802da490, mfc140.dll*/) &&
 //             p-><vtable +0x3a0>())
 //             AddButton(0x14);                          // vtable 0x470
@@ -3125,8 +3311,8 @@ extern "C" void MS_ABI impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(
     if (pThis == nullptr) return;
     impl__RemoveAllCaptionButtons_CPaneFrameWnd__IEAAXXZ(pThis);
     if ((dwButtons & 0x2) != 0) {
-        auto* pane = static_cast<CPaneFrameWnd*>(pThis)->GetPane();
-        if (pane && pane->IsKindOf(RUNTIME_CLASS(CBasePane)) && static_cast<CBasePane*>(pane)->CanBeClosed())
+        auto* pane = HostedPane(*static_cast<CPaneFrameWnd*>(pThis));
+        if (pane && pane->IsKindOf(RUNTIME_CLASS(CBasePane)) && CanClosePane(*static_cast<CBasePane*>(pane)))
             impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, HTCLOSE);
     }
     if ((dwButtons & 0x1) != 0)  impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, 9);
@@ -3202,7 +3388,7 @@ void openmfc::detail::FinishFloatingFrameRestore(CPaneFrameWnd& frame, bool show
     }
     impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(&frame, buttons);
     if (buttons & 1) impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(&frame);
-    if (auto* pane = frame.GetPane()) {
+    if (auto* pane = HostedPane(frame)) {
         std::wstring caption(::GetWindowTextLengthW(pane->m_hWnd) + 1, L'\0');
         ::GetWindowTextW(pane->m_hWnd, caption.data(), static_cast<int>(caption.size()));
         frame.SetWindowTextW(caption.c_str());
@@ -3211,7 +3397,7 @@ void openmfc::detail::FinishFloatingFrameRestore(CPaneFrameWnd& frame, bool show
             ::SendMessageW(frame.m_hWnd, WM_SETICON, size, icon);
         }
     }
-    frame.AdjustLayout();
+    AdjustFrameLayout(frame);
     ::ShowWindow(frame.m_hWnd, show ? SW_SHOWNOACTIVATE : SW_HIDE);
 }
 
@@ -3244,7 +3430,7 @@ extern "C" void MS_ABI impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManage
         ? impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(manager, id, TRUE) : nullptr;
     if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CPane)) ||
         !openmfc::detail::RestorePaneInFloatingFrame(*static_cast<CPane*>(pane), *frame, *manager, visible)) {
-        if (!frame->GetPane()) frame->DestroyWindow();
+        if (!HostedPane(*frame)) frame->DestroyWindow();
         return;
     }
     RECT client{};
@@ -3259,7 +3445,7 @@ extern "C" int MS_ABI impl__SetPreDockState_CPaneFrameWnd__UEAAHW4AFX_PREDOCK_ST
     void* pThis, int request, void* bar, int method) {
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
     if (!frame || !frame->m_hWnd || (request != PreDockRegular && request != PreDockToTab)) return TRUE;
-    auto* window = frame->GetPane();
+    auto* window = HostedPane(*frame);
     if (!window || !window->IsKindOf(RUNTIME_CLASS(CDockablePane))) return TRUE;
     auto* pane = static_cast<CDockablePane*>(window);
     auto* candidate = static_cast<CBasePane*>(bar);
@@ -3337,7 +3523,7 @@ void CPaneFrameWnd::SizeToContent() {
     auto* pane = EmbeddedPane(this);
     if (!pane) return;
 
-    const CSize content = pane->CalcFixedLayout(FALSE, TRUE);
+    const CSize content = PaneFixedSize(*pane);
     RECT frame{}, client{};
     if (!::GetWindowRect(window, &frame) || !::GetClientRect(window, &client)) return;
 

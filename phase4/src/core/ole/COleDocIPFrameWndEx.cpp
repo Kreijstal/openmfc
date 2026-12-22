@@ -1,7 +1,9 @@
 // COleDocIPFrameWndEx — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp, olecore.cpp
 //
-// Behaviour below was decoded from retail disassembly. Unless a comment
+// Exports that cite an RVA below were decoded from retail disassembly; the others
+// follow the SDK headers, the documentation and tests/test_ole_ip_frames.cpp.
+// Unless a comment
 // explicitly says mfc140u, unqualified RVAs and image addresses are from
 // mfc140.dll (the ANSI twin); do not treat them as mfc140u addresses. The two
 // images have byte-identical bodies but different export RVAs. ?AddDockSite@
@@ -66,38 +68,13 @@
 //     phase4/src/core/ole/RuntimeClasses.cpp:244.
 //   * the base COleDocIPFrameWnd constructor (0x255950) is called with %rcx
 //     unchanged, so COleDocIPFrameWnd and COleDocIPFrameWndEx share offset 0.
-//   * the constructor then initialises members OpenMFC does not model:
-//         this+0x288  DWORD      (in-context-help flag; see OnContextHelp,
-//                                 WinHelp and HtmlHelp below)
-//         this+0x290  void*      (HWND of the previously active frame)
-//         this+0x298  CFrameImpl (constructed with `this`)
-//         this+0x428  CDockingManager
-//     NOTE the help flag is at 0x288 here; the corresponding member of
-//     COleIPFrameWndEx is at 0x284 (read from ??0COleIPFrameWndEx@@, 0x96510),
-//     and COleIPFrameWndEx additionally stores `this` at this+0x5d8, which this
-//     class's constructor does not do.  That layout difference accounts for the
-//     ctor, the dtor and the WinHelp/HtmlHelp/OnContextHelp trio having their
-//     own bodies.  It does NOT account for the other two unfolded methods, and
-//     the two classes are not one source modulo one member offset — both of the
-//     following were read out of the image and differ in logic, not offsets:
-//       - OnActivate: this class (0x95cb0) calls CFrameImpl::DeactivateMenu
-//         unconditionally on deactivation; COleIPFrameWndEx's own copy
-//         (0x966b0) first gates it on the module DWORD at 0x3b70bc
-//         (CMFCToolBar's customize-mode flag — see OnCommand below).
-//       - RecalcLayout: this class (0x96210) calls
-//         COleDocIPFrameWnd::RecalcLayout (0x2559d0) and then only the docking
-//         manager's vtable +0x78; COleIPFrameWndEx's copy (0x96770) calls
-//         COleIPFrameWnd::RecalcLayout (0x25c500) and ALSO the docking
-//         manager's vtable +0x80 before +0x78.
-//   * both retail CRuntimeClass descriptors read out of the image agree with
-//     this tree: COleDocIPFrameWnd 640 bytes, COleDocIPFrameWndEx 1936 bytes.
+//   * both CRuntimeClass descriptors agree with this tree: COleDocIPFrameWnd
+//     640 bytes, COleDocIPFrameWndEx 1936 bytes.
 //
-// OpenMFC has no COleDocIPFrameWndEx and no COleDocIPFrameWnd class — grep over
-// include/openmfc/ finds only a forward declaration of COleDocIPFrameWnd
-// (afxole.h:528) — and there is no shadow struct for either in
-// phase4/src/detail/.  The CDockingManager (+0x428) and the CFrameImpl token
-// (+0x298) are reached through FeaturePackInPlaceFrame and the Ipfx* helpers
-// below; the remaining members above are still unmodeled.
+// The native object is FeaturePackInPlaceFrame (detail/OleFeaturePackSupport.h),
+// shared with COleIPFrameWndEx.  Its virtual overrides and message handlers are
+// in COleIPFrameWndEx.cpp and select the COleDocIPFrameWnd layout and context
+// help flag for this class.
 
 #define OPENMFC_APPCORE_IMPL
 
@@ -121,8 +98,6 @@
 // manager is the real m_dockManager of FeaturePackInPlaceFrame; OpenMFC's
 // CFrameImpl is an address-keyed token (core/frame/CFrameImpl.cpp), so the
 // token is this+0x298, inside the frame's otherwise unused m_frameStorage.
-extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, CFrameWnd* pFrame);
-extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis);
 extern "C" int MS_ABI impl__DeleteToolBar_CFrameImpl__IEAAHPEAVCMFCToolBar___Z(void* pThis, void* pToolBar);
 extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__PEAVCFrameWnd___Z(
     void* pThis, void* pPopupMenu, CFrameWnd* pWnd);
@@ -159,10 +134,6 @@ static_assert(offsetof(IpfxFrame, m_managerPadding) <= kIpfxOffPanesMenuFlag &&
 void* IpfxFrameImpl(void* pThis) { return static_cast<unsigned char*>(pThis) + kIpfxOffFrameImpl; }
 CDockingManager* IpfxDockManager(const void* pThis) {
     return &static_cast<IpfxFrame*>(const_cast<void*>(pThis))->m_dockManager;
-}
-void IpfxConstructFrameImpl(void* pThis) {
-    impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(IpfxFrameImpl(pThis),
-                                               static_cast<IpfxFrame*>(pThis));
 }
 // The vptr's home image tells an OpenMFC-built object (C++ vtable, retail slot
 // indices do not apply) from a client-derived one (MSVC vtable laid out per the
@@ -235,69 +206,11 @@ extern "C" void* MS_ABI impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__I
     void* pDockManager, unsigned int nID, int bSearchMiniFrames);
 extern "C" DWORD MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);
 
-// ---- sibling impl_ exports we delegate to (all verified to exist in the tree)
-// COleDocIPFrameWnd / COleIPFrameWnd (core/ole/COleDocIPFrameWnd.cpp,
-// core/ole/COleIPFrameWnd.cpp, core/ole/Thunks.cpp).  Checked symbol by symbol:
-//   * impl___1COleDocIPFrameWnd__UEAA_XZ    — returns nullptr, does nothing;
-//     defined at core/ole/COleDocIPFrameWnd.cpp:11 with NO parameters.
-//   * impl__RecalcLayout_COleDocIPFrameWnd__MEAAXH_Z — empty body, defined at
-//     core/ole/COleDocIPFrameWnd.cpp:32 as `(int p0)`, i.e. also no `this`.
-//   * impl__OnDestroy_COleIPFrameWnd__IEAAXXZ — empty body, defined at
-//     core/ole/COleIPFrameWnd.cpp:89, declared there with NO parameters.
-//   * impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ — has NO definition
-//     anywhere in phase4/src; the export is satisfied by build_phase4.sh's
-//     generated stub set.  It is already declared with a `void* pThis` in
-//     phase4/src/detail/COleCntrFrameWndSupport.h:59, which is the convention
-//     followed here.
-// Declaring a `this` parameter that the definition does not have is harmless
-// under MS x64: `this` rides in RCX and the callee simply ignores it.
-extern "C" void* MS_ABI impl___1COleDocIPFrameWnd__UEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl__RecalcLayout_COleDocIPFrameWnd__MEAAXH_Z(void* pThis, int bNotify);
-extern "C" void MS_ABI impl__OnDestroy_COleIPFrameWnd__IEAAXXZ(void* pThis);
-// CFrameWnd (core/frame/CFrameWnd.cpp, core/frame/Thunks.cpp)
-extern "C" int MS_ABI impl__LoadFrame_CFrameWnd__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(
-    CFrameWnd* pThis, UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParentWnd, CCreateContext* pContext);
-extern "C" void MS_ABI impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z(
-    CFrameWnd* pThis, unsigned int nState, CWnd* pWndOther, int bMinimized);
 extern "C" void MS_ABI impl__OnClose_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
-extern "C" int MS_ABI impl__OnCmdMsg_CFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-    CFrameWnd* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo);
-extern "C" int MS_ABI impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(
-    CFrameWnd* pThis, WPARAM wParam, LPARAM lParam);
-extern "C" void MS_ABI impl__OnContextHelp_CFrameWnd__QEAAXXZ(CFrameWnd* pThis);
-extern "C" __int64 MS_ABI impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z(
-    CFrameWnd* pThis, unsigned int nChar, unsigned int nFlags, CMenu* pMenu);
-
 extern "C" int MS_ABI impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(
     CFrameWnd* pThis, CREATESTRUCTW& cs);
-extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(
-    CFrameWnd* pThis, MSG* pMsg);
-// CWnd (core/window/CWnd.cpp)
-extern "C" void MS_ABI impl__HtmlHelpW_CWnd__UEAAX_KI_Z(
-    CWnd* pThis, unsigned __int64 dwData, unsigned int nCmd);
-extern "C" void MS_ABI impl__WinHelpW_CWnd__UEAAX_KI_Z(
-    CWnd* pThis, unsigned __int64 dwData, unsigned int nCmd);
-// MFC exception helper (phase4/src/detail/MfcExceptionsSupport.cpp:35).
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
-// CBasePane::ShowPane (featurepack/docking/CBasePane.cpp:29).  The pane is
-// carried as void* here — ABI-identical for a pointer argument, and the same
-// thunk is forwarded to from featurepack/docking/CDockSite.cpp and
-// CDockablePane.cpp, which spell the first parameter CBasePane*.
 extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(
     void* pPane, int bShow, int bDelay, int bActivate);
-
-// CMFCPopupMenu's module-global "currently active popup" pointer.  Retail keeps
-// it at 0x3b6fe8; OpenMFC models it as openmfc::detail::mfccore::g_pActivePopupMenu
-// (declared phase4/src/detail/MfccoreSupport.h:781, defined and maintained in
-// featurepack/menu/CMFCPopupMenu.cpp).  Reached here through the two exported
-// thunks that read and write it — ?GetSafeActivePopupMenu@ (CMFCPopupMenu.cpp:395)
-// and ?ActivatePopupMenu@ (the thunk at CMFCPopupMenu.cpp:391, forwarding to
-// CMFCPopupMenu::ActivatePopupMenu at CMFCPopupMenu.cpp:450, whose entire body
-// is `g_pActivePopupMenu = pPopupMenu; return pPopupMenu != nullptr;`).  Both
-// are spelled with void* pointers here, which is ABI-identical.
-extern "C" void* MS_ABI impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
-extern "C" int MS_ABI impl__ActivatePopupMenu_CMFCPopupMenu__SAHPEAVCFrameWnd__PEAV1__Z(
-    void* pTopFrame, void* pPopupMenu);
 
 // Forward declaration of our own HMENU overload; the WPARAM/LPARAM overload
 // calls it, exactly as retail does (RVA 0x95820 -> 0x95860).
@@ -309,9 +222,6 @@ extern "C" void* MS_ABI impl___0COleDocIPFrameWndEx__IEAA_XZ(void* storage) {
     using namespace openmfc::detail::olecore;
     if (!storage) return nullptr;
     ::new (storage) FeaturePackInPlaceFrame(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ());
-    // Retail constructs the CFrameImpl at this+0x298 with `this` (see the
-    // helper notes near the top of this file).
-    IpfxConstructFrameImpl(storage);
     return storage;
 }
 
@@ -327,14 +237,8 @@ extern "C" void MS_ABI impl__OnUpdatePaneMenu_COleDocIPFrameWndEx__IEAAXPEAVCCmd
 // Symbol: ??1COleDocIPFrameWndEx@@MEAA@XZ
 extern "C" void* MS_ABI impl___1COleDocIPFrameWndEx__MEAA_XZ(void* pThis) {
     using openmfc::detail::olecore::FeaturePackInPlaceFrame;
-    if (pThis) {
-        // Retail destroys the dock manager, then the CFrameImpl at +0x298
-        // (??1CFrameImpl, 0x620b0), then the base.  DEVIATION: the CFrameImpl
-        // token is released first here, because the C++ destructor below
-        // tears down the dock manager and the base together.
-        impl___1CFrameImpl__UEAA_XZ(IpfxFrameImpl(pThis));
-        static_cast<FeaturePackInPlaceFrame*>(pThis)->FeaturePackInPlaceFrame::~FeaturePackInPlaceFrame();
-    }
+    // The frame destructor releases the CFrameImpl before the dock manager.
+    if (pThis) static_cast<FeaturePackInPlaceFrame*>(pThis)->FeaturePackInPlaceFrame::~FeaturePackInPlaceFrame();
     return pThis;
 }
 
@@ -362,9 +266,7 @@ extern "C" void MS_ABI impl__AdjustDockingLayout_COleDocIPFrameWndEx__UEAAXPEAX_
 // Symbol: ?CreateObject@COleDocIPFrameWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_COleDocIPFrameWndEx__SAPEAVCObject__XZ() {
     using namespace openmfc::detail::olecore;
-    auto* frame = new FeaturePackInPlaceFrame(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ());
-    IpfxConstructFrameImpl(frame);   // as the exported constructor does
-    return frame;
+    return new FeaturePackInPlaceFrame(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ());
 }
 
 // Symbol: ?DockPane@COleDocIPFrameWndEx@@QEAAXPEAVCBasePane@@IPEBUtagRECT@@@Z
@@ -416,25 +318,12 @@ extern "C" void* MS_ABI impl__GetPane_COleDocIPFrameWndEx__QEAAPEAVCBasePane__I_
     return frame ? static_cast<FeaturePackInPlaceFrame*>(frame)->FindPane(id) : nullptr;
 }
 
-// COleDocIPFrameWndEx::HtmlHelp(DWORD_PTR, UINT) — retail (RVA 0x95bc0; the map
-// names that entry ?HtmlHelpA@COleDocIPFrameWndEx@@, the Unicode DLL's exported
-// name being the W one aliased here; slot +0x110 of this class's vftable points
-// at it), transcribed in full:
-//     if (dwData != 0) jmp CWnd::HtmlHelp(dwData, nCmd);      // 0x28b350
-//     if (this->[0x288] != 0) jmp COleDocIPFrameWndEx::OnContextHelp (0x95c00);
-//     jmp CWnd::HtmlHelp(dwData, nCmd);
-// this+0x288 is the "already inside context help" flag the constructor zeroes
-// and OnContextHelp sets for its duration.  This file does not read it at all:
-// it always takes the CWnd branch.  (It does NOT "read as clear" — offset 0x288
-// is simply unowned memory in whatever object the caller passed, and nothing
-// here inspects it.)
+// HtmlHelp with no data while OnContextHelp is running continues context help;
+// every other request goes to CWnd::HtmlHelp.
 // Symbol: ?HtmlHelpW@COleDocIPFrameWndEx@@MEAAX_KI@Z
 extern "C" void MS_ABI impl__HtmlHelpW_COleDocIPFrameWndEx__MEAAX_KI_Z(
-    CWnd* pThis, unsigned __int64 dwData, unsigned int nCmd) {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially — the this+0x288 re-entry branch
-    // into OnContextHelp is not modeled.
-    impl__HtmlHelpW_CWnd__UEAAX_KI_Z(pThis, dwData, nCmd);
+    FeaturePackInPlaceFrame* pThis, unsigned __int64 dwData, unsigned int nCmd) {
+    if (pThis) pThis->FeaturePackInPlaceFrame::HtmlHelpW(dwData, nCmd);
 }
 
 // Symbol: ?InsertPane@COleDocIPFrameWndEx@@QEAAHPEAVCBasePane@@0H@Z
@@ -451,75 +340,29 @@ extern "C" BOOL MS_ABI impl__IsPointNearDockSite_COleDocIPFrameWndEx__QEBAHVCPoi
         frame ? &frame->m_dockManager : nullptr, point, alignment, outerEdge);
 }
 
-// COleDocIPFrameWndEx::LoadFrame(UINT, DWORD, CWnd*, CCreateContext*) — retail
-// (RVA 0x95b80, named ?LoadFrame@COleIPFrameWndEx@@ in the map; slot +0x2e0 of
-// this class's vftable points at it), transcribed in full:
-//     this->m_Impl.[+0x10] = nIDResource;              // CFrameImpl at this+0x298
-//     CFrameImpl::LoadLargeIconsState(&this->m_Impl);  // 0x64750
-//     jmp CFrameWnd::LoadFrame(this, nIDResource, dwDefaultStyle,
-//                              pParentWnd, pContext);  // 0x29bb90
-// The CFrameImpl sub-object is not modeled; the base LoadFrame is performed.
+// Records the default resource, restores the toolbar icon size and loads the
+// frame as CFrameWnd does.
 // Symbol: ?LoadFrame@COleDocIPFrameWndEx@@UEAAHIKPEAVCWnd@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__LoadFrame_COleDocIPFrameWndEx__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(
-    CFrameWnd* pThis, unsigned int nIDResource, unsigned long dwDefaultStyle,
+    FeaturePackInPlaceFrame* pThis, unsigned int nIDResource, unsigned long dwDefaultStyle,
     CWnd* pParentWnd, CCreateContext* pContext) {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially — the CFrameImpl at this+0x298
-    // (default resource id + LoadLargeIconsState) is not modeled.
-    return impl__LoadFrame_CFrameWnd__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(
-        pThis, nIDResource, dwDefaultStyle, pParentWnd, pContext);
+    return pThis && pThis->FeaturePackInPlaceFrame::LoadFrame(nIDResource, dwDefaultStyle, pParentWnd, pContext);
 }
 
-// COleDocIPFrameWndEx::OnActivate(UINT, CWnd*, BOOL) — retail (RVA 0x95cb0, one
-// of this class's OWN bodies; reached from message-map entry 1, WM_ACTIVATE):
-//     CFrameWnd::OnActivate(this, nState, pWndOther, bMinimized);   // 0x29c460
-//     if (nState != 0) {
-//         if (nState == 2) ::UpdateWindow(this->m_hWnd);   // IAT slot 0x2c5328
-//         // remember the frame that was active BEFORE this one, then take over
-//         this->[0x290] = g_pActiveFrame ? g_pActiveFrame->m_hWnd : nullptr;
-//         g_pActiveFrame = this;                           // global at 0x3b6f18
-//     } else {
-//         CFrameImpl::DeactivateMenu(this+0x298);          // 0x646e0, unconditional
-//         if (g_pActivePopupMenu)                          // global at 0x3b6fe8
-//             ::SendMessage(g_pActivePopupMenu->m_hWnd, 0x10 /*WM_CLOSE*/, 0, 0);
-//         if (g_pActiveFrame == this) {
-//             p = CWnd::FromHandlePermanent(this->[0x290]);          // 0x2891d0
-//             g_pActiveFrame = (p && p->IsKindOf(&classCFrameWnd)) ? p : nullptr;
-//         }
-//     }
-// (The descriptor at 0x338990 was read out of the image: name "CFrameWnd",
-// m_nObjectSize 472.  The SendMessage above is IAT slot 0x2c5378, which the
-// import directory of this image names USER32!SendMessageA.)
-// Only the base activation is reproduced.  Of the state the rest touches:
-// this+0x290 and the CFrameImpl at this+0x298 are unmodeled; the module
-// "active frame" pointer at 0x3b6f18 has no counterpart anywhere in this tree
-// (grep over phase4/src finds only per-window CFrameWnd::GetActiveFrame); and
-// while the active-popup pointer at 0x3b6fe8 IS modeled here, retail's use of
-// it is ::SendMessage(popup->m_hWnd, WM_CLOSE, ...) and OpenMFC's
-// CMFCPopupMenu::Create (featurepack/menu/CMFCPopupMenu.cpp) only records
-// state in a side table — it never creates a window — so there is no HWND to
-// post to.
+// Activation makes the frame the Feature Pack top-level frame. Deactivation
+// closes an open menu and restores the previous one.
 // Symbol: ?OnActivate@COleDocIPFrameWndEx@@IEAAXIPEAVCWnd@@H@Z
 extern "C" void MS_ABI impl__OnActivate_COleDocIPFrameWndEx__IEAAXIPEAVCWnd__H_Z(
-    CFrameWnd* pThis, unsigned int nState, CWnd* pWndOther, int bMinimized) {
-    if (!pThis) return;
-    impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z(pThis, nState, pWndOther, bMinimized);
-    // TODO(clean-room): transcribed partially — this+0x290, the CFrameImpl at
-    // this+0x298 and the two module globals are not modeled.
+    FeaturePackInPlaceFrame* pThis, unsigned int nState, CWnd* pWndOther, int bMinimized) {
+    if (pThis) pThis->HandleActivate(nState, pWndOther, bMinimized);
 }
 
-// COleDocIPFrameWndEx::OnClose() — retail (RVA 0x95d60, named
-// ?OnClose@COleIPFrameWndEx@@ in the map, reached from THIS class's message-map
-// entry 2), transcribed in full:
-//     CFrameImpl::OnCloseFrame(this+0x298);   // 0x62010
-//     jmp CFrameWnd::OnClose(this);           // 0x29bf10
-// The CFrameImpl sub-object is not modeled; the base close is performed.
+// CFrameWnd::OnClose runs CFrameImpl::OnCloseFrame for every frame with a
+// registered CFrameImpl, so the application is told exactly once.
 // Symbol: ?OnClose@COleDocIPFrameWndEx@@IEAAXXZ
-extern "C" void MS_ABI impl__OnClose_COleDocIPFrameWndEx__IEAAXXZ(CFrameWnd* pThis) {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially — CFrameImpl::OnCloseFrame on the
-    // sub-object at this+0x298 is not modeled.
-    impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
+extern "C" void MS_ABI impl__OnClose_COleDocIPFrameWndEx__IEAAXXZ(
+    FeaturePackInPlaceFrame* pThis) {
+    if (pThis) impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
 }
 
 // COleDocIPFrameWndEx::OnClosePopupMenu(CMFCPopupMenu*) -- mfc140u RVA 0x95500 (shared body),
@@ -535,79 +378,26 @@ extern "C" void MS_ABI impl__OnClosePopupMenu_COleDocIPFrameWndEx__UEAAXPEAVCMFC
     *reinterpret_cast<DWORD*>(static_cast<unsigned char*>(pThis) + kIpfxOffPanesMenuFlag) = 0;
 }
 
-// COleDocIPFrameWndEx::OnCmdMsg(UINT, int, void*, AFX_CMDHANDLERINFO*) — retail
-// (RVA 0x96460, named ?OnCmdMsg@COleIPFrameWndEx@@ in the map; slot +0x028 of
-// this class's vftable points at it), transcribed in full:
-//     if (CFrameWnd::OnCmdMsg(this, nID, nCode, pExtra, pHandlerInfo)) // 0x29c1f0
-//         return TRUE;
-//     return CDockingManager::ProcessPaneContextMenuCommand(              // 0x4e870
-//                this+0x428, nID, nCode, pExtra, pHandlerInfo);
-// The docking manager at this+0x428 is not modeled; the base dispatch is done.
+// Commands the frame does not handle go to the pane context menu.
 // Symbol: ?OnCmdMsg@COleDocIPFrameWndEx@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_COleDocIPFrameWndEx__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-    CFrameWnd* pThis, unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
-    if (!pThis) return FALSE;
-    if (impl__OnCmdMsg_CFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-            pThis, nID, nCode, pExtra, pHandlerInfo))
-        return TRUE;
-    // TODO(clean-room): transcribed partially — the pane context-menu command
-    // fallback needs the embedded CDockingManager at this+0x428.
-    return FALSE;
+    FeaturePackInPlaceFrame* pThis, unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
+    return pThis && pThis->FeaturePackInPlaceFrame::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);
 }
 
-// COleDocIPFrameWndEx::OnCommand(WPARAM, LPARAM) — retail (RVA 0x95ae0, named
-// ?OnCommand@COleIPFrameWndEx@@ in the map; slot +0x1f8 of this class's vftable
-// points at it), transcribed in full:
-//     if (HIWORD(wParam) == 1) {                        // accelerator
-//         CMFCCmdUsageCount::AddCmd(&g_usage, LOWORD(wParam));   // 0x233a0,
-//                                                       // object at 0x3aafd0
-//         if (CFrameImpl::ProcessKeyboard(this+0x298, 27, nullptr)) return TRUE;
-//                                                       // 0x63540
-//         if (g_pUserToolsManager &&                    // global at 0x3b7110
-//             CUserToolsManager::InvokeTool(g_pUserToolsManager, LOWORD(wParam)))
-//             return TRUE;                              // 0x1824f0
-//     }
-//     if (g_moduleFlag != 0) return FALSE;              // DWORD at 0x3b70bc
-//     return CFrameWnd::OnCommand(this, wParam, lParam);            // 0x29b180
-// The DWORD at 0x3b70bc is not named in the RVA map, but it is written only by
-// ?SetCustomizeMode@CMFCToolBar@@SAHH@Z (0x150e40, `mov %esi,0x3b70bc` at
-// 0x150ed4) and by CMFCToolBar::OnLButtonDown (0x14eec6/0x14eefe): it is
-// CMFCToolBar's customize-mode flag, i.e. the gate is documented MFC's
-// `if (CMFCToolBar::IsCustomizeMode()) return FALSE;`.  This tree has no
-// implementation of ?IsCustomizeMode@CMFCToolBar@@SAHXZ (grep over phase4/src
-// finds none), so the gate is left unreproduced rather than routed through a
-// generated stub.  The CFrameImpl sub-object, the usage counter and the
-// user-tools manager are likewise not modeled, so the accelerator fast path is
-// skipped entirely and the base dispatch is performed unconditionally.
+// An accelerator first dismisses an open popup menu and may name a user tool.
+// Commands are not dispatched while toolbars are being customized.
 // Symbol: ?OnCommand@COleDocIPFrameWndEx@@MEAAH_K_J@Z
 extern "C" int MS_ABI impl__OnCommand_COleDocIPFrameWndEx__MEAAH_K_J_Z(
-    CFrameWnd* pThis, unsigned __int64 wParam, __int64 lParam) {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially — the accelerator fast path and
-    // the module flag gating the base call are not modeled.
-    return impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(pThis, (WPARAM)wParam, (LPARAM)lParam);
+    FeaturePackInPlaceFrame* pThis, unsigned __int64 wParam, __int64 lParam) {
+    return pThis && pThis->FeaturePackInPlaceFrame::OnCommand(wParam, lParam);
 }
 
-// COleDocIPFrameWndEx::OnContextHelp() — retail (RVA 0x95c00, one of this
-// class's OWN bodies), transcribed in full:
-//     this->[0x288] = 1;
-//     if (this->[0x104] == 0 && CFrameWnd::CanEnterHelpMode(this))   // 0x29fbb0
-//         CMFCToolBar::SetHelpMode(TRUE);                            // 0x1554b0
-//     CFrameWnd::OnContextHelp(this);                                // 0x29fc30
-//     if (this->[0x104] == 0) CMFCToolBar::SetHelpMode(FALSE);
-//     this->[0x288] = 0;
-// The two flags (this+0x288, this+0x104) are not modeled, so neither the guard
-// nor the bracketing can be evaluated; only the base help loop is performed.
-// (?SetHelpMode@CMFCToolBar@@SAXH@Z IS reachable — the thunk is defined at
-// featurepack/toolbar/CMFCToolBar.cpp:2773 — but its body there is empty, so
-// calling it would reproduce no observable effect while implying a gate this
-// file cannot actually evaluate.)
+// Runs the frame help loop with toolbar help mode enabled.
 // Symbol: ?OnContextHelp@COleDocIPFrameWndEx@@IEAAXXZ
-extern "C" void MS_ABI impl__OnContextHelp_COleDocIPFrameWndEx__IEAAXXZ(CFrameWnd* pThis) {
-    if (!pThis) return;
-    impl__OnContextHelp_CFrameWnd__QEAAXXZ(pThis);
-    // TODO(clean-room): transcribed partially — the this+0x288 flag and the
-    // CMFCToolBar::SetHelpMode bracketing are not modeled.
+extern "C" void MS_ABI impl__OnContextHelp_COleDocIPFrameWndEx__IEAAXXZ(
+    FeaturePackInPlaceFrame* pThis) {
+    if (pThis) pThis->HandleContextHelp();
 }
 
 // Server activation installs the extended container frame before invoking this callback.
@@ -618,80 +408,27 @@ extern "C" int MS_ABI impl__OnCreateControlBars_COleDocIPFrameWndEx__MEAAHPEAVCF
         static_cast<CFrameWnd*>(pWndFrame), static_cast<CFrameWnd*>(pWndDoc));
 }
 
-// COleDocIPFrameWndEx::OnDestroy() — retail (RVA 0x95d90, named
-// ?OnDestroy@COleIPFrameWndEx@@ in the map, reached from THIS class's
-// message-map entry 3):
-//     if (g_pActivePopupMenu)                       // global at 0x3b6fe8
-//         ::SendMessage(g_pActivePopupMenu->m_hWnd, 0x10 /*WM_CLOSE*/, 0, 0);
-//     if (g_pActiveFrame == this) {                 // global at 0x3b6f18
-//         p = CWnd::FromHandlePermanent(this->[0x290]);
-//         g_pActiveFrame = (p && p->IsKindOf(&classCFrameWnd)) ? p : nullptr;
-//     }                                             // NB: restores, not clears
-//     CFrameImpl::DeactivateMenu(this+0x298);       // 0x646e0, unconditional
-//     if (this->[0xf8]) { ::DestroyAcceleratorTable(this->[0xf8]);
-//                         this->[0xf8] = nullptr; }
-//     this->[0x430] = 0;
-//     // collect the frame's child HWNDs (::GetTopWindow, then ::GetWindow with
-//     // GW_HWNDNEXT off each CHILD handle) into a local CPtrList, then for each:
-//     if (::IsWindow(h) && ::GetParent(h) == this->m_hWnd) ::DestroyWindow(h);
-//     COleIPFrameWnd::OnDestroy(this);              // 0x25c0c0
-// (Imports resolved through the PE import directory: 0x2c5378 SendMessageA,
-// 0x2c4d98 DestroyAcceleratorTable, 0x2c4da0 GetTopWindow, 0x2c4c88 GetWindow,
-// 0x2c5390 IsWindow, 0x2c5300 GetParent, 0x2c4da8 DestroyWindow.)
-// Only that final base call is reproduced; every other step touches state this
-// tree does not model — note in particular that the module "active frame"
-// global is *restored* to the previously active frame, not cleared.  (The
-// active-popup global at 0x3b6fe8 is the one piece that does exist here, but as
-// in OnActivate above retail only uses it to ::SendMessage the popup's HWND,
-// and this tree's CMFCPopupMenu never creates one.)
-// COleIPFrameWnd::OnDestroy really is the base retail calls (COleDocIPFrameWnd
-// does not override it); it is itself an empty stub at
-// core/ole/COleIPFrameWnd.cpp:89.
+// Closes an open menu, gives up the top-level role, frees the accelerator table
+// and destroys the child windows before the base teardown.
 // Symbol: ?OnDestroy@COleDocIPFrameWndEx@@IEAAXXZ
-extern "C" void MS_ABI impl__OnDestroy_COleDocIPFrameWndEx__IEAAXXZ(void* pThis) {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially — popup/menu/accelerator teardown
-    // and the child-window sweep run on unmodeled offsets and are skipped.
-    impl__OnDestroy_COleIPFrameWnd__IEAAXXZ(pThis);
+extern "C" void MS_ABI impl__OnDestroy_COleDocIPFrameWndEx__IEAAXXZ(
+    void* pThis) {
+    if (pThis) static_cast<FeaturePackInPlaceFrame*>(pThis)->HandleDestroy();
 }
 
-// COleDocIPFrameWndEx::OnIdleUpdateCmdUI(WPARAM, LPARAM) — retail (RVA 0x962d0,
-// named ?OnIdleUpdateCmdUI@COleIPFrameWndEx@@ in the map, reached from THIS
-// class's message-map entry 4), transcribed in full:
-//     COleIPFrameWnd::OnIdleUpdateCmdUI(this);                    // 0x25c160
-//     CDockingManager::SendMessageToMiniFrames(this+0x428, 0x363, 0, 0); // 0x4d0f0
-//     p = this->[0x210];
-//     if (p && p->IsKindOf(&classCOleCntrFrameWndEx))             // 0x2eec00
-//         COleCntrFrameWndEx::OnIdleUpdateCmdUI(p);               // 0x95530
-//     return 0;
-// Neither wParam nor lParam is read.  The base call is made; the docking manager
-// (this+0x428) and the container frame (this+0x210) are not modeled.
+// Updates this frame, its floating panes and an extended container frame.
 // Symbol: ?OnIdleUpdateCmdUI@COleDocIPFrameWndEx@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_COleDocIPFrameWndEx__IEAA_J_K_J_Z(
-    void* pThis, unsigned __int64 wParam, __int64 lParam) {
-    (void)wParam; (void)lParam;
-    if (!pThis) return 0;
-    impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ(static_cast<COleIPFrameWnd*>(pThis));
-    // TODO(clean-room): transcribed partially — the mini-frame broadcast and the
-    // container-frame forward need this+0x428 / this+0x210.
-    return 0;
+    void* pThis, unsigned __int64, __int64) {
+    return pThis ? static_cast<FeaturePackInPlaceFrame*>(pThis)->HandleIdleUpdate() : 0;
 }
 
-// COleDocIPFrameWndEx::OnMenuChar(UINT, UINT, CMenu*) — retail (RVA 0x957d0,
-// named ?OnMenuChar@COleIPFrameWndEx@@ in the map, reached from THIS class's
-// message-map entry 0, WM_MENUCHAR), transcribed in full:
-//     if (CFrameImpl::OnMenuChar(this+0x298, nChar))    // 0x64490
-//         return 0xffff0002;
-//     return CFrameWnd::OnMenuChar(this, nChar, nFlags, pMenu);   // 0x29ee90
-// The CFrameImpl sub-object is not modeled, so its branch never fires and the
-// base handler runs.
+// Toolbars and the menu bar get the character first. A handled one gives
+// the same result as CFrameWndEx::OnMenuChar does.
 // Symbol: ?OnMenuChar@COleDocIPFrameWndEx@@IEAA_JIIPEAVCMenu@@@Z
 extern "C" __int64 MS_ABI impl__OnMenuChar_COleDocIPFrameWndEx__IEAA_JIIPEAVCMenu___Z(
-    CFrameWnd* pThis, unsigned int nChar, unsigned int nFlags, CMenu* pMenu) {
-    if (!pThis) return 0;
-    // TODO(clean-room): transcribed partially — CFrameImpl::OnMenuChar on the
-    // sub-object at this+0x298 is not modeled.
-    return impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z(pThis, nChar, nFlags, pMenu);
+    FeaturePackInPlaceFrame* pThis, unsigned int nChar, unsigned int nFlags, CMenu* pMenu) {
+    return pThis ? pThis->HandleMenuChar(nChar, nFlags, pMenu) : 0;
 }
 
 // COleDocIPFrameWndEx::OnMoveMiniFrame(CWnd*) -- mfc140u RVA 0x95a90 (shared body):
@@ -795,23 +532,11 @@ extern "C" __int64 MS_ABI impl__OnToolbarContextMenu_COleDocIPFrameWndEx__IEAA_J
     return 1;
 }
 
-// COleDocIPFrameWndEx::OnToolbarCreateNew(WPARAM, LPARAM) — retail (RVA 0x95c60,
-// named ?OnToolbarCreateNew@COleIPFrameWndEx@@ in the map, reached from THIS
-// class's message-map entry 12), transcribed in full:
-//     if (lParam == 0) AfxThrowInvalidArgException();          // 0x225b80
-//     return CFrameImpl::CreateNewToolBar(this+0x298, (LPCTSTR)lParam);  // 0x62820
-// The CFrameImpl sub-object is not modeled, so the toolbar cannot be created;
-// the lParam==0 guard has no dependencies and is reproduced, which is how the
-// rest of this tree transcribes the same retail shape (see
-// featurepack/docking/CMFCAutoHideBar.cpp:261).
+// lParam names the new user toolbar. The result is the CMFCToolBar pointer.
 // Symbol: ?OnToolbarCreateNew@COleDocIPFrameWndEx@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnToolbarCreateNew_COleDocIPFrameWndEx__IEAA_J_K_J_Z(
-    void* pThis, unsigned __int64 wParam, __int64 lParam) {
-    (void)pThis; (void)wParam;
-    if (lParam == 0) impl__AfxThrowInvalidArgException__YAXXZ();
-    // TODO(clean-room): the CMFCToolBar* result needs the CFrameImpl at
-    // this+0x298; retail returns CFrameImpl::CreateNewToolBar's pointer.
-    return 0;
+    void* pThis, unsigned __int64, __int64 lParam) {
+    return static_cast<FeaturePackInPlaceFrame*>(pThis)->HandleCreateToolBar(reinterpret_cast<LPCWSTR>(lParam));
 }
 
 // COleDocIPFrameWndEx::OnToolbarDelete(WPARAM, LPARAM) -- mfc140u RVA 0x956d0 (shared body):
@@ -862,8 +587,7 @@ extern "C" void* MS_ABI impl__PaneFromPoint_COleDocIPFrameWndEx__QEBAPEAVCBasePa
 // of this class's vftable points at it), transcribed in full:
 //     this->[0x3b8] = this + 0x428;             // cache the docking manager
 //     jmp CFrameWnd::PreCreateWindow(this, cs); // 0x29b760
-// The docking-manager back-pointer at this+0x3b8 is not modeled; the base
-// PreCreateWindow is performed.
+// The CFrameImpl keeps the docking manager pointer, then the base runs.
 // Symbol: ?PreCreateWindow@COleDocIPFrameWndEx@@MEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_COleDocIPFrameWndEx__MEAAHAEAUtagCREATESTRUCTW___Z(
     CFrameWnd* pThis, CREATESTRUCTW* pcs) {
@@ -873,67 +597,20 @@ extern "C" int MS_ABI impl__PreCreateWindow_COleDocIPFrameWndEx__MEAAHAEAUtagCRE
     return impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(pThis, *pcs);
 }
 
-// COleDocIPFrameWndEx::PreTranslateMessage(MSG*) — retail (RVA 0x958b0, named
-// ?PreTranslateMessage@COleIPFrameWndEx@@ in the map; slot +0x228 of this
-// class's vftable points at it).  It switches on pMsg->message; the exact sets
-// were read off the compare chain and are NOT contiguous ranges:
-//   0x200 WM_MOUSEMOVE only -> pt = LOWORD/HIWORD(pMsg->lParam);
-//         p = CWnd::FromHandle(pMsg->hwnd); if (p) ::ClientToScreen(p->m_hWnd,&pt);
-//         CFrameImpl::ProcessMouseMove(this+0x298, pt)                  // 0x63f40
-//         (WM_NCMOUSEMOVE 0xa0 is NOT handled)
-//   0x100 WM_KEYDOWN        -> if (CFrameImpl::IsHelpKey(pMsg))         // 0x64680
-//             fall through to the base; else
-//             CFrameImpl::ProcessKeyboard(this+0x298, pMsg->wParam, nullptr)
-//                                                                       // 0x63540
-//   0xa1,0xa2,0xa4,0xa5,0xa7,0xa8 (the six NC button down/up messages; the NC
-//         double-clicks 0xa3/0xa6/0xa9 are excluded) ->
-//             CFrameImpl::ProcessMouseClick(this+0x298, pMsg->message,
-//                 LOWORD/HIWORD(pMsg->lParam), pMsg->hwnd)              // 0x63840
-//   0x201 and 0x203..0x209 (WM_LBUTTONDOWN plus WM_LBUTTONDBLCLK..WM_MBUTTONDBLCLK;
-//         WM_LBUTTONUP 0x202 is NOT in the set) -> same ProcessMouseClick, but
-//         preceded by CWnd::FromHandle + ::IsWindow + ::ClientToScreen on the
-//         point.
-// A non-zero result from any of those returns TRUE; on that last click path a
-// zero result ALSO returns TRUE when ::IsWindow(pMsg->hwnd) has become false.
-// Everything else falls through to CFrameWnd::PreTranslateMessage (0x29ad40).
-// CFrameImpl is not modeled, so only that fall-through path is performed.
+// Keyboard and mouse input reaches an open popup menu before normal frame
+// translation.
 // Symbol: ?PreTranslateMessage@COleDocIPFrameWndEx@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_COleDocIPFrameWndEx__UEAAHPEAUtagMSG___Z(
-    CFrameWnd* pThis, MSG* pMsg) {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially — the CFrameImpl mouse/keyboard
-    // pre-processing at this+0x298 is not modeled.
-    return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
+    FeaturePackInPlaceFrame* pThis, MSG* pMsg) {
+    return pThis && pThis->FeaturePackInPlaceFrame::PreTranslateMessage(pMsg);
 }
 
-// COleDocIPFrameWndEx::RecalcLayout(BOOL) — retail (RVA 0x96210, one of this
-// class's OWN bodies; slot +0x300 of its vftable points at it), transcribed in
-// full:
-//     COleDocIPFrameWnd::RecalcLayout(this, bNotify);   // 0x2559d0
-//     if (this->[0x1a0]) return;                        // re-entrancy guard
-//     this->[0x1a0] = 1;
-//     CDockingManager::RecalcLayout(this+0x428, bNotify);   // vtable +0x78, 0x49760
-//     v = this->[0x170];
-//     if (v && v->IsKindOf(&classCPreviewViewEx) && this->[0x630] != 0)
-//         CWnd::SetWindowPos(v, nullptr, this->[0x5f0], this->[0x5f4],
-//                            this->[0x5f8] - this->[0x5f0],
-//                            this->[0x5fc] - this->[0x5f4],
-//                            0x14 /*SWP_NOZORDER|SWP_NOACTIVATE*/);  // 0x2a7970
-//     this->[0x1a0] = 0;                                // guard released
-// (this+0x5f0..0x5fc is a RECT; the descriptor at 0x2f77f8 was read out of the
-// image: name "CPreviewViewEx", m_nObjectSize 5536 — the print-preview view.)
-// Unlike COleIPFrameWndEx::RecalcLayout (0x96770) this body does NOT call the
-// docking manager's AdjustDockingLayout (vtable +0x80) first; the only docking
-// call here is vtable +0x78.
-// Only the base call is reproduced.  impl__RecalcLayout_COleDocIPFrameWnd__MEAAXH_Z
-// is itself an empty stub (core/ole/COleDocIPFrameWnd.cpp:32).
+// Lays out the in-place frame and its docked panes. A print preview view fills
+// the area the panes leave free.
 // Symbol: ?RecalcLayout@COleDocIPFrameWndEx@@UEAAXH@Z
-extern "C" void MS_ABI impl__RecalcLayout_COleDocIPFrameWndEx__UEAAXH_Z(void* pThis, int bNotify) {
-    if (!pThis) return;
-    impl__RecalcLayout_COleDocIPFrameWnd__MEAAXH_Z(pThis, bNotify);
-    // TODO(clean-room): transcribed partially — the guard at this+0x1a0, the
-    // docking relayout at this+0x428 and the preview-view geometry at
-    // this+0x170 / this+0x5f0..0x630 are not modeled.
+extern "C" void MS_ABI impl__RecalcLayout_COleDocIPFrameWndEx__UEAAXH_Z(
+    void* pThis, int bNotify) {
+    if (pThis) static_cast<FeaturePackInPlaceFrame*>(pThis)->FeaturePackInPlaceFrame::RecalcLayout(bNotify);
 }
 
 // COleDocIPFrameWndEx::RemovePaneFromDockManager(CBasePane*, BOOL, BOOL, BOOL, CBasePane*) --
@@ -989,19 +666,10 @@ extern "C" int MS_ABI impl__ShowPopupMenu_COleDocIPFrameWndEx__IEAAHPEAVCMFCPopu
     return IpfxVSlot<Fn_OnShowPopupMenu>(pThis, 0x3e8)(pThis, pMenuPopup);
 }
 
-// COleDocIPFrameWndEx::WinHelp(DWORD_PTR, UINT) — retail (RVA 0x95be0; the map
-// names that entry ?WinHelpA@COleDocIPFrameWndEx@@, and slot +0x108 of this
-// class's vftable points at it), transcribed in full:
-//     if (dwData != 0) jmp CWnd::WinHelp(dwData, nCmd);       // 0x28b2c0
-//     if (this->[0x288] != 0) jmp COleDocIPFrameWndEx::OnContextHelp (0x95c00);
-//     jmp CWnd::WinHelp(dwData, nCmd);
-// Same unmodeled this+0x288 context-help flag as HtmlHelp above; this file does
-// not read it and always takes the CWnd branch.
+// WinHelp with no data while OnContextHelp is running continues context help;
+// every other request goes to CWnd::WinHelp.
 // Symbol: ?WinHelpW@COleDocIPFrameWndEx@@UEAAX_KI@Z
 extern "C" void MS_ABI impl__WinHelpW_COleDocIPFrameWndEx__UEAAX_KI_Z(
-    CWnd* pThis, unsigned __int64 dwData, unsigned int nCmd) {
-    if (!pThis) return;
-    // TODO(clean-room): transcribed partially — the this+0x288 re-entry branch
-    // into OnContextHelp is not modeled.
-    impl__WinHelpW_CWnd__UEAAX_KI_Z(pThis, dwData, nCmd);
+    FeaturePackInPlaceFrame* pThis, unsigned __int64 dwData, unsigned int nCmd) {
+    if (pThis) pThis->FeaturePackInPlaceFrame::WinHelpW(dwData, nCmd);
 }

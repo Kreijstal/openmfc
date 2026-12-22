@@ -39,6 +39,7 @@
 #include "detail/ToolBarComboSupport.h"
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/SdkVirtual.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -408,29 +409,19 @@ inline bool IsComboButton(const CObject* p) {
            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(p, impl__GetThisClass_CMFCToolBarComboBoxButton__SAPEAUCRuntimeClass__XZ()) != 0;
 }
 
-// The window objects this button owns.  Retail tears one down with
-//     pWnd->DestroyWindow();          // vftable +0xd0 (slot 26)
-//     pWnd->`scalar deleting dtor`(1) // vftable +0x08 (slot 1)
-// i.e. through the object's own MSVC vftable.  An object this file created
-// (CreateCombo below) carries OpenMFC's mingw CWnd vftable, on which those
-// slot numbers mean something else, so such an object is released through
-// the exported ?DestroyWindow@CWnd@@ / ??1CWnd@@ / ??3@ instead; g_ownCWndVptr
-// (the vptr ??0CWnd@@QEAA@XZ installs, recorded when the first one is built)
-// tells the two apart.  Any other object -- one a derived class's CreateCombo /
-// CreateEdit override handed us, built against the real MFC headers -- is
-// released exactly as retail does, through its own vftable slots.
+// The window objects this button owns. The combo is a CComboBox of this DLL or
+// the object a client's CreateCombo override returned; its class knows how to
+// destroy and free it. The editor is built in raw storage on the exported CWnd
+// constructor, so it is released through the matching exports. g_ownCWndVptr
+// (the vptr that constructor installs) identifies it.
 void* g_ownCWndVptr = nullptr;
 inline bool IsOwnCWnd(const CWnd* pWnd) {
     return g_ownCWndVptr != nullptr && *reinterpret_cast<void* const*>(pWnd) == g_ownCWndVptr;
 }
 inline void DestroyOwnedWindow(CWnd* pWnd) {
     if (pWnd == nullptr) return;
-    if (IsOwnCWnd(pWnd)) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(pWnd);
-        return;
-    }
-    using DestroyFn = int (MS_ABI*)(CWnd*);
-    reinterpret_cast<DestroyFn>((*reinterpret_cast<void***>(pWnd))[26])(pWnd);
+    if (IsOwnCWnd(pWnd)) impl__DestroyWindow_CWnd__UEAAHXZ(pWnd);
+    else pWnd->DestroyWindow();
 }
 inline void DeleteOwnedWindow(CWnd* pWnd) {
     if (pWnd == nullptr) return;
@@ -439,8 +430,7 @@ inline void DeleteOwnedWindow(CWnd* pWnd) {
         impl___3_YAXPEAX_Z(pWnd);
         return;
     }
-    using DeletingDtorFn = void* (MS_ABI*)(CWnd*, unsigned int);
-    reinterpret_cast<DeletingDtorFn>((*reinterpret_cast<void***>(pWnd))[1])(pWnd, 1u);
+    delete pWnd;
 }
 
 // CWnd::GetParent() as retail inlines it here: CWnd::FromHandle(::GetParent(m_hWnd)).
@@ -1134,28 +1124,13 @@ extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCToolBarComboBoxButton__UEAA_AU
 // Window creation / parent changes
 // ===========================================================================
 
-// Retail (RVA 0x1640e0, mfc140u), fully transcribed:
-//     CComboBox* pWndCombo = new CComboBox;              // 0xe8 bytes, CWnd ctor + CComboBox vftable
-//     if (!pWndCombo->Create(m_dwStyle, rect, pWndParent, m_nID)) {   // vslot 0x2d8 (91), devirtualised to 0x294150
-//         delete pWndCombo;                                            // vslot 0x08 (1)
-//         return NULL;
-//     }
-//     return pWndCombo;
-// DEVIATION: the object is built through ??2@YAPEAX_K@Z + the exported
-// ??0CWnd@@QEAA@XZ (CComboBox's own constructor is inline in MFC and not
-// exported, and `new CComboBox` would drag C++ CWnd machinery into this
-// translation unit), so its runtime class reads CWnd and its vftable is
-// OpenMFC's CWnd one; Create goes through the exported CComboBox::Create.
+// The default combo has the button's style and command ID.
 // Symbol: ?CreateCombo@CMFCToolBarComboBoxButton@@UEAAPEAVCComboBox@@PEAVCWnd@@AEBVCRect@@@Z
 extern "C" CComboBox* MS_ABI impl__CreateCombo_CMFCToolBarComboBoxButton__UEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z(
     CMFCToolBarComboBoxButton* pThis, CWnd* pWndParent, const RECT* pRect)
 {
     if (!pThis || !pRect) return nullptr;
-    void* pStorage = impl___2_YAPEAX_K_Z(sizeof(CComboBox));
-    if (!pStorage) return nullptr;
-    std::memset(pStorage, 0, sizeof(CComboBox));
-    CComboBox* pWndCombo = static_cast<CComboBox*>(impl___0CWnd__QEAA_XZ(pStorage));
-    if (g_ownCWndVptr == nullptr) g_ownCWndVptr = *reinterpret_cast<void**>(pWndCombo);
+    auto* pWndCombo = new CComboBox;
     if (!impl__Create_CComboBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(pWndCombo, Style(pThis), pRect, pWndParent, pThis->m_nID)) {
         DeleteOwnedWindow(pWndCombo);
         return nullptr;
@@ -1270,10 +1245,8 @@ void openmfc::detail::ReleaseToolBarComboWindows(CMFCToolBarComboBoxButton& butt
 // m_pWndParent is not recorded here); a combo whose parent cannot be resolved
 // is torn down and recreated where retail throws AfxThrowInvalidArgException
 // (the call at 0x16289b inside OnChangeParentWnd, 0x162240); the owner-window line for the edit is
-// skipped because the editor and combo have the same parent; the exported
-// CreateCombo / CreateEdit / ClearData bodies are reached
-// through this file's thunks (ClearData is the inline no-op) instead of the
-// vftable; the list mismatch exception is not raised; SetWindowText goes
+// skipped because the editor and combo have the same parent; ClearData, an
+// inline no-op, is not called; the list mismatch exception is not raised; SetWindowText goes
 // through the exported CWnd thunk (no control-site path).
 // Symbol: ?OnChangeParentWnd@CMFCToolBarComboBoxButton@@UEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarComboBoxButton__UEAAXPEAVCWnd___Z(CMFCToolBarComboBoxButton* pThis, CWnd* pWndParent) {
@@ -1290,8 +1263,12 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarComboBoxButton__UEAAXP
     ::InflateRect(&rect, -2, 0);
     rect.bottom = rect.top + DropDownHeight(pThis);
 
+    // Clients supply their own control through the CreateCombo virtual.
+    using CreateComboFn = CComboBox* (MS_ABI*)(void*, CWnd*, const RECT*);
     CComboBox* pCombo = nullptr;
-    if (pThis->IsKindOf(RUNTIME_CLASS(CMFCToolBarFontComboBox))) {
+    if (auto create = openmfc::detail::sdk::Callback<CreateComboFn>(pThis, 0x1b8, nullptr)) {
+        pCombo = create(pThis, pWndParent, &rect);
+    } else if (pThis->IsKindOf(RUNTIME_CLASS(CMFCToolBarFontComboBox))) {
         pCombo = impl__CreateCombo_CMFCToolBarFontComboBox__MEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect);
     } else if (pThis->IsKindOf(RUNTIME_CLASS(CMFCToolBarFontSizeComboBox))) {
         pCombo = impl__CreateCombo_CMFCToolBarFontSizeComboBox__MEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect);
@@ -1307,7 +1284,9 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarComboBoxButton__UEAAXP
     if (impl__m_bFlat_CMFCToolBarComboBoxButton__1HA != 0 &&
         (impl__GetStyle_CWnd__QEBAKXZ(pCombo) & 3) == CBS_DROPDOWN) {
         const DWORD dwEditStyle = kEditStyleBase | (impl__GetStyle_CWnd__QEBAKXZ(pCombo) & WS_TABSTOP);
-        CEdit* pEdit = impl__CreateEdit_CMFCToolBarComboBoxButton__UEAAPEAVCMFCToolBarComboBoxEdit__PEAVCWnd__AEBVCRect__K_Z(pThis, pWndParent, &rect, dwEditStyle);
+        CEdit* pEdit = openmfc::detail::sdk::Callback(pThis, 0x1c0,
+            &impl__CreateEdit_CMFCToolBarComboBoxButton__UEAAPEAVCMFCToolBarComboBoxEdit__PEAVCWnd__AEBVCRect__K_Z)(
+            pThis, pWndParent, &rect, dwEditStyle);
         WndEdit(pThis) = pEdit;
         if (HasWindow(pEdit)) {
             ::SendMessage(pEdit->m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(GlobalRegularFont()), TRUE);
@@ -1485,13 +1464,10 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCToolBarComboBoxButton__UEAAPEAUHBR
 //         rectText.top = (m_rectCombo.bottom /*+0xb4*/ - m_sizeText.cy /*+0x7c*/ + rect.bottom) / 2;
 //         pDC->DrawText(m_strText, rectText, DT_CENTER | DT_WORDBREAK);        // CDC vslot 0xe0 (28)
 //     }
-// DEVIATIONS: the base OnDraw is a null stub in OpenMFC, so the non-horizontal
-// / no-window case draws nothing; the owner-draw (DrawItem) branch is not
-// reproduced -- CComboBox::DrawItem is not reachable from here (no thunk, and
-// the control object carries OpenMFC's CWnd vftable) -- the text branch is
-// used for owner-draw combos too; the visual manager is the current
-// ?m_pVisManager@ (no lazy default construction, as in CMFCToolBar.cpp);
-// IsEditable is the inlined base body; CDC virtuals go through their thunks.
+// Differences: the visual manager is the current ?m_pVisManager@ (no lazy
+// default construction), IsEditable is the inlined base body and the CDC
+// virtuals go through their thunks. An owner-draw combo receives an itemAction
+// of zero, as clients of the original DLL do.
 // Symbol: ?OnDraw@CMFCToolBarComboBoxButton@@UEAAXPEAVCDC@@AEBVCRect@@PEAVCMFCToolBarImages@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCToolBarComboBoxButton__UEAAXPEAVCDC__AEBVCRect__PEAVCMFCToolBarImages__HHHHH_Z(
     CMFCToolBarComboBoxButton* pThis, CDC* pDC, const RECT* pRect, CMFCToolBarImages* pImages,
@@ -1546,12 +1522,24 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarComboBoxButton__UEAAXPEAVCDC__AEB
             RECT rectText = rectCombo;
             rectText.right = RectButton(pThis).left;
             ::InflateRect(&rectText, -2, -2);
-            // TODO(clean-room): the CBS_OWNERDRAWFIXED / CBS_OWNERDRAWVARIABLE
-            // DrawItem branch is not reproduced (see the deviation note).
-            const COLORREF clrOld = impl__SetTextColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
-            impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, static_cast<const wchar_t*>(StrEdit(pThis)),
-                                                             StrEdit(pThis).GetLength(), &rectText, kDtEditText);
-            impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrOld);
+            if (impl__GetStyle_CWnd__QEBAKXZ(pCombo) & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) {
+                // An owner-draw combo paints its own edit portion.
+                DRAWITEMSTRUCT item{};
+                item.CtlType = ODT_COMBOBOX;
+                item.CtlID = pThis->m_nID;
+                item.itemID = static_cast<UINT>(::SendMessageW(pCombo->m_hWnd, CB_GETCURSEL, 0, 0));
+                item.itemState = ODS_COMBOBOXEDIT | (bDisabled ? ODS_DISABLED : 0);
+                item.hwndItem = pCombo->m_hWnd;
+                item.hDC = pDC->GetSafeHdc();
+                item.rcItem = rectText;
+                item.itemData = ::SendMessageW(pCombo->m_hWnd, CB_GETITEMDATA, item.itemID, 0);
+                pCombo->DrawItem(&item);
+            } else {
+                const COLORREF clrOld = impl__SetTextColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
+                impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, static_cast<const wchar_t*>(StrEdit(pThis)),
+                                                                 StrEdit(pThis).GetLength(), &rectText, kDtEditText);
+                impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrOld);
+            }
         }
         impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
     }

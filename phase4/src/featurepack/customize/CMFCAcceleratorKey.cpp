@@ -60,19 +60,17 @@ impl__Format_CMFCAcceleratorKey__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__C
     if (fVirt & FCONTROL) {
         AddVirtKeyStrImpl(*str, VK_CONTROL, FALSE);
     }
-    if (fVirt & FALT) {
-        AddVirtKeyStrImpl(*str, VK_MENU, FALSE);
-    }
     if (fVirt & FSHIFT) {
         AddVirtKeyStrImpl(*str, VK_SHIFT, FALSE);
     }
+    if (fVirt & FALT) {
+        AddVirtKeyStrImpl(*str, VK_MENU, FALSE);
+    }
 
-    // Existing approximation appends the non-virtual key as wchar_t. Retail Format
-    // (RVA 0x28f0, mfc140u) skips key 0x1b and otherwise passes its sign-extended
-    // low byte to a char-append path.
+    // A character accelerator shows its character; Escape shows nothing.
     if (fVirt & FVIRTKEY) {
         AddVirtKeyStrImpl(*str, self->m_lpAccel->key, TRUE);
-    } else {
+    } else if (self->m_lpAccel->key != VK_ESCAPE) {
         wchar_t ch[2] = { (wchar_t)self->m_lpAccel->key, L'\0' };
         *str += ch;
     }

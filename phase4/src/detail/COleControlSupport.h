@@ -14,9 +14,9 @@ using namespace openmfc::detail::colecontrol;
 //   bit 10 = m_bInPlaceActive, bit 22 = m_bInPlaceSiteWndless,
 //   bits 4-6 = m_iButtonState, bits 7-9 = m_iDblClkState.
 //
-// Where a retail body depends on virtual slots or internal unexported helpers
-// that the OpenMFC headers do not model, a type-correct conservative version is
-// emitted (safe defaults, no state corruption) with a `TODO(clean-room)` note.
+// COleControl's C++ declaration does not have the vtable order of afxctl.h, so
+// overridable members are called through CtlVirt (COleControl.cpp) with the
+// slot of the public declaration.
 //
 // Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass drops the
 // generated stubs for these ordinals.

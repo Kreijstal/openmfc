@@ -21,12 +21,12 @@ using namespace openmfc::detail::ole6impl;
 // retail (RVA 0x27d0): the base control takes no action when a container
 // connects an event sink or freezes events.
 //
-// OnDoVerb and OnEnumVerbs tail-jump into the OLE verb-map machinery; a base
-// COleControl declares no verb map, so both report FALSE / a null enumerator.
+// OnDoVerb and OnEnumVerbs use the ON_OLEVERB / ON_STDOLEVERB entries of the
+// control's message map; a base COleControl has none, so both report FALSE.
 //
-// Where a retail body depends on virtual slots or internal unexported helpers
-// that the OpenMFC headers do not model, a type-correct conservative version is
-// emitted (safe defaults, no state corruption) with a `TODO(clean-room)` note.
+// COleControl's C++ declaration does not have the vtable order of afxctl.h, so
+// overridable members are called through CtlVirt (COleControl.cpp) with the
+// slot of the public declaration.
 //
 // Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass drops the
 // generated stubs for these ordinals.

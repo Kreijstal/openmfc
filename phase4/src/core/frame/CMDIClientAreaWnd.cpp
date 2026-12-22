@@ -115,6 +115,8 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MDIClientSupport.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/FrameImplSupport.h"
+#include "detail/SdkVirtualCall.h"
 
 #include <algorithm>
 #include <commctrl.h>
@@ -1584,55 +1586,45 @@ extern "C" void MS_ABI impl__AdjustMDIChildren_CMDIClientAreaWnd__AEAAXPEAVCMFCT
         FitTabDocuments(*self, *static_cast<CMFCTabCtrl*>(pTabGroup));
 }
 
-// CMDIClientAreaWnd::ApplyParams — retail entry RVA 0x7d1b0 (mfc140u), which
-// pushes m_mdiTabParams onto one tab group:
-//     pTab->ModifyTabStyle(m_style)                     (0x13c380)
-//     pTab->SetLocation(m_tabLocation)                  (vslot +0x500)
-//     pTab->m_bCloseBtn (+0x3d8) = m_bTabCloseButton
-//     pTab->m_bActiveTabCloseButton (+0x3fc) = m_bActiveTabCloseButton
-//     pTab->EnableTabDocumentsMenu(m_bDocumentMenu)     (0x13c7b0)
-//     pTab->EnableAutoColor(m_bAutoColor)               (0x1a190)
-//     pTab->m_bEnableTabSwap (CMFCBaseTabCtrl +0x1f0) = m_bEnableTabSwap
-//     pTab->SetTabBorderSize(m_nTabBorderSize, TRUE)    (vslot +0x498)
-//     pTab->EnableCustomToolTips(m_bTabCustomTooltips)  (0x1a9d0)
-//     pTab->[+0x1e8] = 0;  pTab->HideNoTabs(TRUE)       (0x13ba30)
-//     pTab->m_bAutoSizeWindow (+0x3e4) = 0;  pTab->[+0x1e4] = 0
-//     if (pTab->m_bFlatFrame (+0x3e0) != m_bFlatFrame) { store it;
-//         if (pTab->m_hWnd) { ::InvalidateRect(hwnd, NULL, TRUE); ::UpdateWindow(hwnd); } }
-//     pTab->m_bTransparent (+0x3e8) = pTab->m_bTopEdge (+0x3ec) = pTab->[+0x1f8] = 1
-//     pTab->SetActiveTabBoldFont(TRUE)                  (0x13c150)
-//     pTab->[+0xec] = pTab->[+0xf4] = pTab->[+0x200] = 1
-// (CMFCTabCtrl member names from the BOOL block of afxtabctrl.h counted back
-// from m_bIsActiveInMDITabGroup at +0x408; the CMFCBaseTabCtrl offsets +0x1e8,
-// +0x1e4, +0x1f8, +0xec, +0xf4, +0x200 were not identified.)
-// TODO(clean-room): partially transcribed.  The exported calls are forwarded
-// through their thunks (several of which are themselves partial in
-// featurepack/tabs); the thirteen raw CMFCTabCtrl stores are NOT made, because
-// OpenMFC's CMFCTabCtrl does not model those members and nothing on this side
-// would read them.  The one visible side effect of a skipped store, the
-// InvalidateRect/UpdateWindow on a changed m_bFlatFrame, is skipped with it.
+namespace {
+struct MdiTabFlags : CMFCTabCtrl {
+    static void Apply(CMFCTabCtrl& tab) {
+        tab.*(&MdiTabFlags::m_bAutoSizeWindow) = FALSE;
+        tab.*(&MdiTabFlags::m_bTransparent) = TRUE;
+        tab.*(&MdiTabFlags::m_bTopEdge) = TRUE;
+        tab.*(&MdiTabFlags::m_bHideInactiveWnd) = FALSE;
+        tab.*(&MdiTabFlags::m_bAutoDestroyWindow) = FALSE;
+        tab.*(&MdiTabFlags::m_bActivateTabOnRightClick) = TRUE;
+        tab.*(&MdiTabFlags::m_bActivateLastVisibleTab) = TRUE;
+        tab.*(&MdiTabFlags::m_bLabelNoPrefix) = TRUE;
+    }
+};
+}
+
+// Give a tab control the settings requested for MDI tabs. The documents are
+// placed by this window, so the control neither sizes nor hides them.
 // Symbol: ?ApplyParams@CMDIClientAreaWnd@@AEAAXPEAVCMFCTabCtrl@@@Z
 extern "C" void MS_ABI impl__ApplyParams_CMDIClientAreaWnd__AEAAXPEAVCMFCTabCtrl___Z(void* pThis, void* pTabGroup) {
-    S_CMDIClientAreaWnd* self = Self(pThis);
-    if (self == nullptr || pTabGroup == nullptr) {
-        return;
-    }
-    CMFCTabCtrl* pTab = static_cast<CMFCTabCtrl*>(pTabGroup);
-    CMFCBaseTabCtrl* pBase = AsBaseTab(pTabGroup);
+    auto* self = Self(pThis);
+    if (!self || !pTabGroup) return;
+    auto* tab = static_cast<CMFCTabCtrl*>(pTabGroup);
+    CMFCBaseTabCtrl* base = AsBaseTab(pTabGroup);
     const CMDITabInfo& params = self->m_mdiTabParams;
-    impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(pTab, params.m_style);
-    impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z(pBase, params.m_tabLocation);
-    impl__EnableTabDocumentsMenu_CMFCTabCtrl__QEAAXH_Z(pTab, params.m_bDocumentMenu);
-    impl__EnableAutoColor_CMFCBaseTabCtrl__QEAAXH_Z(pBase, params.m_bAutoColor);
-    pTab->SetTabBorderSize(params.m_nTabBorderSize);
-    impl__EnableCustomToolTips_CMFCBaseTabCtrl__QEAAHH_Z(pBase, params.m_bTabCustomTooltips);
-    impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(pTab, TRUE);
-    impl__SetActiveTabBoldFont_CMFCTabCtrl__QEAAXH_Z(pTab, TRUE);
-    pTab->SetMDITab(TRUE);
-    pTab->EnableTabSwap(params.m_bEnableTabSwap);
-    pTab->SetCloseButton(params.m_bTabCloseButton);
-    pTab->EnableActiveTabCloseButton(params.m_bActiveTabCloseButton);
-    pTab->SetFlatFrame(params.m_bFlatFrame);
+    impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(tab, params.m_style);
+    impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z(base, params.m_tabLocation);
+    tab->SetCloseButton(params.m_bTabCloseButton);
+    tab->EnableActiveTabCloseButton(params.m_bActiveTabCloseButton);
+    impl__EnableTabDocumentsMenu_CMFCTabCtrl__QEAAXH_Z(tab, params.m_bDocumentMenu);
+    impl__EnableAutoColor_CMFCBaseTabCtrl__QEAAXH_Z(base, params.m_bAutoColor);
+    tab->EnableTabSwap(params.m_bEnableTabSwap);
+    constexpr int defaultBorder = 2;
+    tab->SetTabBorderSize(params.m_nTabBorderSize < 0 ? defaultBorder : params.m_nTabBorderSize);
+    impl__EnableCustomToolTips_CMFCBaseTabCtrl__QEAAHH_Z(base, params.m_bTabCustomTooltips);
+    impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(tab, TRUE);
+    impl__SetActiveTabBoldFont_CMFCTabCtrl__QEAAXH_Z(tab, TRUE);
+    tab->SetMDITab(TRUE);
+    tab->SetFlatFrame(params.m_bFlatFrame);
+    MdiTabFlags::Apply(*tab);
 }
 
 // Symbol: ?CalcWindowRect@CMDIClientAreaWnd@@MEAAXPEAUtagRECT@@I@Z
@@ -2163,52 +2155,23 @@ extern "C" void* MS_ABI impl__GetFirstTabWnd_CMDIClientAreaWnd__QEAAPEAVCMFCTabC
     return AsTabCtrl(self->m_lstTabbedGroups.pNodeHead->data);
 }
 
-// CMDIClientAreaWnd::GetMDITabsContextMenuAllowedItems — retail entry RVA
-// 0x805e0 (mfc140u):
-//     CMFCTabCtrl* pActive = FindActiveTabWndByActiveChild();  if (!pActive) return 0;
-//     DWORD dw = 0;
-//     if (pActive->GetTabsNum() > 1)                                    // vslot +0x368
-//         dw = (m_lstTabbedGroups.GetCount() > 1)
-//                ? ((m_groupAlignment != GROUP_VERT_ALIGN) + 1)       // 1 = vert group, 2 = horz group
-//                : 3;
-//     if (pActive != m_lstTabbedGroups.GetHead()) dw |= 4;
-//     if (pActive != m_lstTabbedGroups.GetTail()) dw |= 8;
-//     CMDIChildWndEx* pChild = DYNAMIC_DOWNCAST(CMDIChildWndEx, pActive->GetActiveWnd());   // vslot +0x430
-//     CMDIFrameWndEx* pFrame = DYNAMIC_DOWNCAST(CMDIFrameWndEx, GetParentFrame());
-//     if (pChild && pChild->m_pTabbedControlBar /*+0x710, IsTabbedPane()*/ && pFrame && pFrame->[+0x6d8] == 0)
-//         dw |= 0x10;
-//     return dw;
-// TODO(clean-room): partially transcribed -- the 0x10 bit is never set here.
-// It needs CMDIChildWndEx +0x710 (zeroed at 0x838ab in the retail ctor but
-// never initialised by OpenMFC's, so it reads uninitialised app memory) and
-// CMDIFrameWndEx +0x6d8, which OpenMFC's frame does not model at all.
+// Bits of the public AFX_MDI_* set: 1 and 2 allow a new vertical or horizontal
+// group, 4 and 8 a move to the previous or next group, 0x10 allows docking a
+// pane that is shown as a document. Existing groups fix the direction of a new one.
 // Symbol: ?GetMDITabsContextMenuAllowedItems@CMDIClientAreaWnd@@QEAAKXZ
 extern "C" unsigned long MS_ABI impl__GetMDITabsContextMenuAllowedItems_CMDIClientAreaWnd__QEAAKXZ(void* pThis) {
-    S_CMDIClientAreaWnd* self = Self(pThis);
-    if (self == nullptr) {
-        return 0;
-    }
-    void* pActive = impl__FindActiveTabWndByActiveChild_CMDIClientAreaWnd__QEAAPEAVCMFCTabCtrl__XZ(pThis);
-    if (pActive == nullptr) {
-        return 0;
-    }
-    unsigned long dwAllowed = 0;
-    if (TabsNum(pActive) > 1) {
-        if (self->m_lstTabbedGroups.nCount > 1) {
-            dwAllowed = (self->m_groupAlignment != kGroupVertAlign ? 1u : 0u) + 1u;
-        } else {
-            dwAllowed = 3;
-        }
-    }
-    if (self->m_lstTabbedGroups.pNodeHead == nullptr || self->m_lstTabbedGroups.pNodeHead->data != pActive) {
-        dwAllowed |= 4;
-    }
-    if (self->m_lstTabbedGroups.pNodeTail == nullptr || self->m_lstTabbedGroups.pNodeTail->data != pActive) {
-        dwAllowed |= 8;
-    }
-    auto* child = AsChildEx(TabWnd(pActive, ActiveTab(pActive)));
-    if (child && child->GetTabbedPane()) dwAllowed |= 0x10;
-    return dwAllowed;
+    auto* self = Self(pThis);
+    void* active = self ? impl__FindActiveTabWndByActiveChild_CMDIClientAreaWnd__QEAAPEAVCMFCTabCtrl__XZ(pThis) : nullptr;
+    if (!active) return 0;
+    const auto& groups = self->m_lstTabbedGroups;
+    unsigned long allowed = 0;
+    if (TabsNum(active) > 1)
+        allowed = groups.nCount < 2 ? 3 : self->m_groupAlignment == kGroupVertAlign ? 1 : 2;
+    if (!groups.pNodeHead || groups.pNodeHead->data != active) allowed |= 4;
+    if (!groups.pNodeTail || groups.pNodeTail->data != active) allowed |= 8;
+    auto* child = AsChildEx(TabWnd(active, ActiveTab(active)));
+    if (child && child->GetTabbedPane()) allowed |= 0x10;
+    return allowed;
 }
 
 // CMDIClientAreaWnd::GetNextTabWnd — transcribed from retail entry RVA
@@ -2431,37 +2394,29 @@ extern "C" __int64 MS_ABI impl__OnDragComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z(
     return ResizeAdjacentGroups(*self, *group, IsVerticalSplit(*self) ? end.x : end.y);
 }
 
-// CMDIClientAreaWnd::OnEraseBkgnd — retail entry RVA 0x7d9d0 (mfc140):
-//     if (m_bIsMDITabbedGroup) {
-//         HWND h = (HWND)::SendMessage(m_hWnd, WM_MDIGETACTIVE, 0, 0);
-//         if (h && ::IsWindowVisible(h)) return TRUE;
-//     }
-//     CMDIFrameWndEx* pFrame = DYNAMIC_DOWNCAST(CMDIFrameWndEx, GetParentFrame());
-//     if (pFrame && pFrame->OnEraseMDIClientBackground(pDC)) return TRUE;   // vslot +0x408; the retail base is `xor eax,eax; ret`
-//     CRect rc; ::GetClientRect(m_hWnd, &rc);
-//     if (CMFCVisualManager::GetInstance()->OnEraseMDIClientArea(pDC, rc)) return TRUE;   // 0x97f4, vslot +0x5b0; base is `xor eax,eax; ret`
-//     return (BOOL)Default();                                                // 0x289090
-// TODO(clean-room): partially transcribed.  The two virtuals are not reached:
-// CMDIFrameWndEx::OnEraseMDIClientBackground has no thunk in this tree at all
-// and the CMFCVisualManager singleton is only reachable as a C++ static
-// (see featurepack/docking/CBasePane.cpp's DoPaint note).  Both retail base
-// implementations return FALSE, so with the default visual manager and an
-// un-overridden frame this body is exact; a custom visual manager's MDI
-// background is not painted here.
+// Visible group documents cover the window. Otherwise the frame, then the
+// visual manager, may paint the background before the system does.
 // Symbol: ?OnEraseBkgnd@CMDIClientAreaWnd@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_CMDIClientAreaWnd__IEAAHPEAVCDC___Z(void* pThis, void* pDC) {
-    (void)pDC;
-    S_CMDIClientAreaWnd* self = Self(pThis);
-    if (self == nullptr) {
-        return FALSE;
-    }
+    namespace sdk = openmfc::detail::sdk;
+    auto* self = Self(pThis);
+    if (!self) return FALSE;
+    const HWND window = WndHandle(self);
     if (self->m_bIsMDITabbedGroup) {
-        HWND hActive = reinterpret_cast<HWND>(::SendMessage(WndHandle(self), WM_MDIGETACTIVE, 0, 0));
-        if (hActive != nullptr && ::IsWindowVisible(hActive)) {
-            return TRUE;
-        }
+        const auto active = reinterpret_cast<HWND>(::SendMessageW(window, WM_MDIGETACTIVE, 0, 0));
+        if (active && ::IsWindowVisible(active)) return TRUE;
     }
-    (void)AsFrameEx(impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(SelfWnd(self)));   // the +0x408 hook is unreachable, see above
+    auto* dc = static_cast<CDC*>(pDC);
+    // The default frame and manager paint nothing here. Only client classes can.
+    auto* frame = AsFrameEx(impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(SelfWnd(self)));
+    if (frame && sdk::HasClientVtable(frame) &&
+        sdk::CallVirtual<BOOL>(frame, sdk::mdiFrame::OnEraseMDIClientBackground, dc)) return TRUE;
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (manager && sdk::HasClientVtable(manager)) {
+        RECT bounds{};
+        ::GetClientRect(window, &bounds);
+        if (sdk::CallVirtual<BOOL>(manager, sdk::visualManager::OnEraseMDIClientArea, dc, &bounds)) return TRUE;
+    }
     return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(SelfWnd(self)));
 }
 
@@ -2519,27 +2474,46 @@ extern "C" void MS_ABI impl__OnMDINext_CMDIClientAreaWnd__IEAAXPEAVCWnd__H_Z(voi
     impl__Default_CWnd__IEAA_JXZ(SelfWnd(self));
 }
 
-// CMDIClientAreaWnd::OnMDIRefreshMenu — retail entry RVA 0x7d930 (mfc140):
-//     LRESULT lres = Default();                                             // 0x289090
-//     CMDIFrameWndEx* pFrame = DYNAMIC_DOWNCAST(CMDIFrameWndEx, GetParentFrame());
-//     if (pFrame) {
-//         if (pFrame->[+0x6a0]) pFrame->[+0x1e8] = pFrame->vslot(+0x398)(pFrame->[+0x6a0]->[+0x1360]);   // GetWindowMenuPopup(HMENU)
-//         if (pFrame->[+0x710]) CMFCRibbonBar::SetActiveMDIChild(pFrame->[+0x710], pFrame->MDIGetActive(NULL));   // 0xe0e70 / 0x2a4a00
-//     }
-//     return (HMENU)lres;
-// TODO(clean-room): partially transcribed -- only the Default() forward and
-// the frame downcast are made.  The menu-bar (+0x6a0/+0x1e8) and ribbon-bar
-// (+0x710) refreshes need CMDIFrameWndEx members OpenMFC's padded frame does
-// not carry.
+extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(CMFCRibbonBar*, CWnd*);
+
+namespace {
+// The popup that lists the open documents is the first member after the
+// dialog text, where the frame's popup handling reads it.
+struct FrameMenus : CMDIFrameWndEx {
+    static HMENU& Window(CMDIFrameWndEx& frame) {
+        return *reinterpret_cast<HMENU*>(frame.*(&FrameMenus::_mdiframewndex_padding));
+    }
+};
+
+template<class Bar>
+Bar* FrameBar(const CWnd& frame) {
+    struct Search { HWND frame; Bar* found; } search{frame.m_hWnd, nullptr};
+    ::EnumChildWindows(frame.m_hWnd, [](HWND window, LPARAM param) -> BOOL {
+        auto& search = *reinterpret_cast<Search*>(param);
+        auto* object = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (!object || !object->IsKindOf(RUNTIME_CLASS(Bar))) return TRUE;
+        search.found = static_cast<Bar*>(object);
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&search));
+    return search.found;
+}
+}
+
+// The menu bar and the ribbon show data about the active document, so they
+// follow a refresh of the window menu.
 // Symbol: ?OnMDIRefreshMenu@CMDIClientAreaWnd@@IEAAPEAUHMENU__@@XZ
 extern "C" HMENU MS_ABI impl__OnMDIRefreshMenu_CMDIClientAreaWnd__IEAAPEAUHMENU____XZ(void* pThis) {
-    S_CMDIClientAreaWnd* self = Self(pThis);
-    if (self == nullptr) {
-        return nullptr;
-    }
-    LRESULT lres = impl__Default_CWnd__IEAA_JXZ(SelfWnd(self));
-    (void)AsFrameEx(impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(SelfWnd(self)));
-    return reinterpret_cast<HMENU>(lres);
+    auto* self = Self(pThis);
+    if (!self) return nullptr;
+    const LRESULT result = impl__Default_CWnd__IEAA_JXZ(SelfWnd(self));
+    auto* frame = AsFrameEx(impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(SelfWnd(self)));
+    if (!frame) return reinterpret_cast<HMENU>(result);
+    if (auto* bar = FrameBar<CMFCMenuBar>(*frame))
+        FrameMenus::Window(*frame) = reinterpret_cast<HMENU>(
+            frame->GetWindowMenuPopup(openmfc::detail::frame::DefaultMenu(bar)));
+    if (auto* ribbon = FrameBar<CMFCRibbonBar>(*frame))
+        impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, frame->MDIGetActive());
+    return reinterpret_cast<HMENU>(result);
 }
 
 // CMDIClientAreaWnd::OnMDISetMenu — transcribed from retail entry RVA

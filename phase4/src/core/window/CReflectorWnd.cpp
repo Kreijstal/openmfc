@@ -3,6 +3,9 @@
 
 #include <new>
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/SdkVirtual.h"
+
+extern "C" void MS_ABI impl__OnReflectorDestroyed_COleControl__MEAAXXZ(COleControl*);
 
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long flags);
 
@@ -30,10 +33,8 @@ extern "C" void MS_ABI impl__SetControl_CReflectorWnd__QEAAXPEAVCOleControl___Z(
 // Symbol: ?PostNcDestroy@CReflectorWnd@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CReflectorWnd__MEAAXXZ(void* pThis) {
     // Retail mfc140u RVA 0x1f3a80: notify control, then delete this virtually.
-    if (COleControl* control = ReflectorControl(pThis)) {
-        void** table = *reinterpret_cast<void***>(control);
-        reinterpret_cast<void (MS_ABI*)(COleControl*)>(table[0x4d8 / 8])(control);
-    }
+    if (COleControl* control = ReflectorControl(pThis))
+        openmfc::detail::sdk::Callback(control, 0x4d8, &impl__OnReflectorDestroyed_COleControl__MEAAXXZ)(control);
     void** table = *static_cast<void***>(pThis);
     reinterpret_cast<void* (MS_ABI*)(void*, UINT)>(table[1])(pThis, 1);
 }

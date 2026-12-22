@@ -26,16 +26,8 @@ using namespace openmfc::detail::mfcfeature7impl;
 //   m_bSingleLevelAccessibilityMode 6736
 //   m_Tabs                         6744 (0x1a58) opaque CMFCRibbonTabsGroup
 //
-// Most of these handlers walk the four opaque embedded group blobs
-// (m_TabElements / m_CaptionButtons / m_QAToolbar / m_Tabs), the undeclared
-// tab-group counter at +0x410 and the tooltip/size machinery behind the
-// private messages 0x407/0x418/0x41c. Those functions get type-correct
-// conservative bodies with a TODO(clean-room) note, exactly like the earlier
-// ribbon batches. The ones that only need the ribbon_state.h side tables or
-// declared members (category management, PreCreateWindow, OnSize's hide-flag
-// logic, SetApplicationButton, SetMaximizeMode tail) are implemented against
-// that state so they behave instead of reading uninitialized retail-shaped
-// blobs.
+// The groups, tabs, caption buttons and quick access toolbar are reached
+// through the native ribbon classes and the state in detail/RibbonState.h.
 //
 // Retail addresses for the folded CWnd default handlers: 0x18028ac80 is the
 // COMDAT-folded "CWnd::OnXxx() { Default(); }" used as the base of

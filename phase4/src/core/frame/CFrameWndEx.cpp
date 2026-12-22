@@ -7,6 +7,7 @@
 #include "detail/MfccoreSupport.h"
 
 #include "detail/FrameImplSupport.h"
+#include "detail/CMFCCaptionBarSupport.h"
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
@@ -1163,9 +1164,11 @@ extern "C" void MS_ABI impl__RemovePaneFromDockManager_CFrameWndEx__QEAAXPEAVCBa
 // Symbol: ?ShowPane@CFrameWndEx@@QEAAXPEAVCBasePane@@HHH@Z
 extern "C" void MS_ABI impl__ShowPane_CFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
     CFrameWndEx* pThis, CBasePane* pBar, int bShow, int bDelay, int bActivate) {
-    (void)pThis;
     if (!pBar) return;
     impl__ShowPane_CBasePane__UEAAXHHH_Z(pBar, bShow, bDelay, bActivate);
+    // The space of a caption bar goes to the client area, and comes back.
+    if (pThis && !bDelay && pBar->IsKindOf(RUNTIME_CLASS(CMFCCaptionBar)))
+        impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
 }
 
 // CFrameWndEx::ShowPopupMenu(CMFCPopupMenu*) -- retail entry RVA 0x67570

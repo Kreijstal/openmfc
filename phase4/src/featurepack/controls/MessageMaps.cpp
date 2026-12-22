@@ -3,6 +3,7 @@
 
 #include "detail/CMFCImageEditorSupport.h"
 #include "openmfc/afxmfc.h"
+#include "detail/CMFCCaptionBarSupport.h"
 #include "detail/CMFCColorButtonSupport.h"
 #include "detail/CMFCColorDialogSupport.h"
 #include "detail/CMFCDesktopAlertWndButtonSupport.h"
@@ -29,9 +30,12 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCButton__KAPEBUAF
 }
 // Symbol: ?GetMessageMap@CMFCCaptionBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCCaptionBar@@KAPEBUAFX_MSGMAP@@XZ
-DEF_MM(CMFCCaptionBar,
-       impl__GetMessageMap_CMFCCaptionBar__MEBAPEBUAFX_MSGMAP__XZ,
-       impl__GetThisMessageMap_CMFCCaptionBar__KAPEBUAFX_MSGMAP__XZ)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCCaptionBar__MEBAPEBUAFX_MSGMAP__XZ(const void*) {
+    return CMFCCaptionBar::GetThisMessageMap();
+}
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCCaptionBar__KAPEBUAFX_MSGMAP__XZ() {
+    return CMFCCaptionBar::GetThisMessageMap();
+}
 // Symbol: ?GetMessageMap@CMFCColorBar@@MEBAPEBUAFX_MSGMAP@@XZ
 // Symbol: ?GetThisMessageMap@CMFCColorBar@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCColorBar__MEBAPEBUAFX_MSGMAP__XZ(const void*) {

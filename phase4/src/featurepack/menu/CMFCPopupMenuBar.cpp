@@ -494,6 +494,7 @@ extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);            // ??3@YAXPEAX
 extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd* pWnd);
 extern "C" void MS_ABI impl__AFXPlaySystemSound__YAXH_Z(int nSound);
 extern "C" void* MS_ABI impl__GetCmdMgr__YAPEAVCCommandManager__XZ();
+extern "C" int MS_ABI impl__GetCmdImage_CCommandManager__QEBAHIH_Z(const void*, UINT, BOOL);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarButton__SAPEAUCRuntimeClass__XZ();
@@ -719,11 +720,8 @@ extern "C" void MS_ABI impl__DrawDragCursor_CMFCPopupMenuBar__MEAAXPEAVCDC___Z(C
 // (0xbca13), so a popup menu bar always draws its separators as horizontal
 // lines of a vertical bar.  Slot 0xa0 of the mfc140u CMFCVisualManager vftable
 // (0x18031c128) is ?OnDrawSeparator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCBasePane@@VCRect@@H@Z
-// (0x185140).  0x9774 is the inlined CMFCVisualManager::GetInstance(); the same
-// deviation as CMFCToolBar::DrawSeparator applies -- the current manager is read
-// from ?m_pVisManager@CMFCVisualManager@@1PEAV1@EA and the lazy construction
-// of a default manager is not reproduced, so with no manager created yet
-// nothing is drawn.  The OnDrawSeparator thunk (visualmanager/Thunks.cpp)
+// (0x185140).  GetInstance() creates the default manager when an application
+// has not selected one.  The OnDrawSeparator thunk (visualmanager/Thunks.cpp)
 // dispatches virtually on the C++ manager, so a derived manager's override IS
 // reached.
 // Symbol: ?DrawSeparator@CMFCPopupMenuBar@@MEAAXPEAVCDC@@AEBVCRect@@H@Z
@@ -732,11 +730,8 @@ extern "C" void MS_ABI impl__DrawSeparator_CMFCPopupMenuBar__MEAAXPEAVCDC__AEBVC
 {
     (void)bHorz;    // retail ignores it (see above)
     if (!pThis || !pRect) return;
-    CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
-    if (!pVM) {
-        // TODO(clean-room): retail's GetInstance() would create the default manager here.
-        return;
-    }
+    CMFCVisualManager* pVM = CMFCVisualManager::GetInstance();
+    if (!pVM) return;
     CRect rect(*pRect);
     impl__OnDrawSeparator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCBasePane__VCRect__H_Z(pVM, pDC, AsToolBar(pThis), rect, FALSE);
 }
@@ -993,6 +988,15 @@ extern "C" CWnd* MS_ABI impl__GetCommandTarget_CMFCPopupMenuBar__MEBAPEAVCWnd__X
     return impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(static_cast<const CWnd*>(pThis));
 }
 
+namespace {
+struct WinAppExAccess : CWinAppEx {
+    using CWinAppEx::m_pContextMenuManager;
+};
+struct ContextMenuManagerAccess : CContextMenuManager {
+    using CContextMenuManager::m_nLastCommandID;
+};
+}
+
 // Retail (RVA 0xbc2d0, mfc140u), transcribed (deviations listed after the body):
 //     CMFCPopupMenu* pParentMenu = DYNAMIC_DOWNCAST(CMFCPopupMenu, CWnd::FromHandle(::GetParent(m_hWnd)));
 //     if (pParentMenu != NULL && pParentMenu->m_pMessageWnd != NULL)                // +0x1f8
@@ -1058,13 +1062,6 @@ extern "C" CWnd* MS_ABI impl__GetCommandTarget_CMFCPopupMenuBar__MEBAPEAVCWnd__X
 //     SetInCommand(FALSE);
 //     pFrame->DestroyWindow();                                                          // vslot 0xd0 (slot 26 = ?DestroyWindow@CWnd@@), pFrame unchecked in retail
 // DEVIATIONS:
-//   * afxContextMenuManager (0x3be1b0) is not exported and OpenMFC keeps no such
-//     global, so the track-mode store of m_nLastCommandID is dropped (OpenMFC's
-//     CContextMenuManager::TrackPopupMenu never sets m_bTrackMode either).
-//   * The palette-mode image lookup (afxCommandManager->m_CommandIndex) and the
-//     SetImage virtual are not reproduced: OpenMFC's CCommandManager singleton
-//     keeps its CMaps empty and SetImage is not dispatchable; the m_nID store,
-//     GetImageRect and the invalidation are kept.
 //   * Virtuals (Deactivate, OnChooseItem, InvokeCommand, DestroyWindow) are
 //     reached through the exported base thunks, non-virtually.  OnChooseItem's
 //     base body is a bare `ret`, so it is omitted rather than "called".
@@ -1110,7 +1107,11 @@ extern "C" void MS_ABI impl__InvokeMenuCommand_CMFCPopupMenuBar__IEAAXIPEBVCMFCT
         if (At<int>(pThis, kOffDropDownListMode) != 0) {
             // pParentMenu->OnChooseItem(uiCmdId): vslot 0x410, base body is a bare `ret`.
         } else if (At<int>(pThis, kOffTrackMode) != 0) {
-            // TODO(clean-room): afxContextMenuManager->m_nLastCommandID = uiCmdId (see DEVIATIONS).
+            // The menu runs inside CContextMenuManager::TrackPopupMenu, which
+            // returns the command instead of having it sent to the owner.
+            if (auto* pManager = WinAppExAccess::m_pContextMenuManager) {
+                static_cast<ContextMenuManagerAccess*>(pManager)->m_nLastCommandID = uiCmdId;
+            }
         } else {
             pParentMenu = ParentPopupMenu(pThis);
             bool bHandled = false;
@@ -1157,7 +1158,8 @@ extern "C" void MS_ABI impl__InvokeMenuCommand_CMFCPopupMenuBar__IEAAXIPEBVCMFCT
             CMFCToolBarMenuButton* pBtn = At<CMFCToolBarMenuButton*>(pParentMenu, kOffPopupParentBtn);
             if (pBtn != nullptr && pBtn->m_pWndParent != nullptr) {
                 pBtn->m_nID = uiCmdId;
-                // TODO(clean-room): afxCommandManager->m_CommandIndex.Lookup + pBtn->SetImage (vslot 0x190) not reproduced.
+                pBtn->SetImage(impl__GetCmdImage_CCommandManager__QEBAHIH_Z(
+                    impl__GetCmdMgr__YAPEAVCCommandManager__XZ(), uiCmdId, FALSE));
                 CRect rectImage(0, 0, 0, 0);
                 impl__GetImageRect_CMFCToolBarMenuButton__QEAAXAEAVCRect___Z(pBtn, &rectImage);
                 const HWND hParent = HWndOf(pBtn->m_pWndParent);

@@ -9,6 +9,8 @@
 #include "detail/PaneContainerLayout.h"
 #include "detail/FrameLifetimeSupport.h"
 #include "detail/MDIClientSupport.h"
+#include "detail/SdkVirtualCall.h"
+#include "detail/FrameImplSupport.h"
 
 // Retail CMDIChildWndEx embeds a CFrameImpl, a CDockingManager and a
 // CMDITabProxyWnd. ChildExtra holds those objects when using OpenMFC's
@@ -29,6 +31,8 @@
 #include <cstddef>
 #include <cstring>
 #include <new>
+#include <utility>
+#include <vector>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -44,8 +48,8 @@ extern "C" void MS_ABI impl__OnSysCommand_CFrameWnd__IEAAXI_J_Z(
     CFrameWnd* pThis, unsigned int nID, __int64 lParam);
 // CMDIChildWnd::OnUpdateFrameTitle / PreCreateWindow / PreTranslateMessage
 // (frame_font_exports.cpp)
-extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(
-    CMDIChildWnd* pThis, int bAddToTitle);
+extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(
+    CMDIFrameWnd* pThis, int bAddToTitle);
 extern "C" int MS_ABI impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
     CMDIChildWnd* pThis, CREATESTRUCTW& cs);
 extern "C" int MS_ABI impl__PreTranslateMessage_CMDIChildWnd__UEAAHPEAUtagMSG___Z(
@@ -288,6 +292,18 @@ BOOL VisualManagerIsOwnerDrawCaption() {
     return FALSE;
 }
 
+// An application's visual manager is the only one that can ask for shaped frames here.
+void ApplyVisualManagerRegion(CMDIChildWndEx& child) {
+    namespace sdk = openmfc::detail::sdk;
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (!manager || !sdk::HasClientVtable(manager) ||
+        !sdk::CallVirtual<BOOL>(manager, sdk::visualManager::IsOwnerDrawCaption)) return;
+    RECT bounds{};
+    if (::GetWindowRect(child.m_hWnd, &bounds))
+        sdk::CallVirtual<BOOL>(manager, sdk::visualManager::OnSetWindowRegion, static_cast<CWnd*>(&child),
+            SIZE{bounds.right - bounds.left, bounds.bottom - bounds.top});
+}
+
 // Models retail's process-wide re-entrancy latch for
 // CMDIChildWndEx::OnMDIActivate (mfc140u data RVA 0x3c3e54, an int that the
 // handler sets to 1 around the base dispatch and clears afterwards).  Retail's
@@ -352,6 +368,7 @@ struct ChildExtra {
     HWND tabbedPane = nullptr;
     bool autoDelete = false;
     bool clipThumbnails = true;
+    RECT originalBounds{};            // placement to restore when WS_SYSMENU comes back
     openmfc::detail::mdi::TaskbarTab proxy;
     ChildExtra* pNext;
 };
@@ -469,6 +486,69 @@ ITaskbarList3* GetShellTaskbar() {
     EnsureGlobalDataInitialized();
     return static_cast<ITaskbarList3*>(impl__GetITaskbarList3_AFX_GLOBAL_DATA__QEAAPEAUITaskbarList3__XZ(
         impl__afxGlobalData__3UAFX_GLOBAL_DATA__A));
+}
+}
+
+extern "C" void MS_ABI impl__OnSetText_CFrameImpl__IEAAXPEB_W_Z(void*, const wchar_t*);
+extern "C" void MS_ABI impl__UpdateTabs_CMDIClientAreaWnd__QEAAXH_Z(void*, int);
+extern "C" int MS_ABI impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(CPane*, long long);
+
+namespace {
+namespace sdk = openmfc::detail::sdk;
+
+bool InTabbedGroups(const CMDIChildWndEx* child) {
+    auto* frame = MDIFrameOf(child);
+    return frame && frame->IsMDITabbedGroup();
+}
+
+void UpdateOwnerTabs(const CMDIChildWndEx* child) {
+    if (auto* area = openmfc::detail::mdi::ExistingClientArea(MDIFrameOf(child)))
+        impl__UpdateTabs_CMDIClientAreaWnd__QEAAXH_Z(area, FALSE);
+}
+
+void DispatchActivateTopLevelFrame(CMDIChildWndEx* child) {
+    if (sdk::HasClientVtable(child)) sdk::CallVirtual<void>(child, sdk::child::ActivateTopLevelFrame);
+    else impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(child);
+}
+
+RECT ParentBounds(HWND window) {
+    RECT bounds{};
+    ::GetWindowRect(window, &bounds);
+    ::MapWindowPoints(HWND_DESKTOP, ::GetParent(window), reinterpret_cast<POINT*>(&bounds), 2);
+    return bounds;
+}
+
+// Place the document so that its borders and caption fall outside the MDI
+// client and its own client area covers it.
+void CoverClientArea(CMDIChildWndEx& child) {
+    const HWND window = child.m_hWnd;
+    RECT target{}, bounds{}, client{};
+    if (!::GetClientRect(::GetParent(window), &target) || !::GetWindowRect(window, &bounds) ||
+        !::GetClientRect(window, &client)) return;
+    ::MapWindowPoints(window, HWND_DESKTOP, reinterpret_cast<POINT*>(&client), 2);
+    target.left -= client.left - bounds.left;
+    target.top -= client.top - bounds.top;
+    target.right += bounds.right - client.right;
+    target.bottom += bounds.bottom - client.bottom;
+    ::SetWindowPos(window, nullptr, target.left, target.top, target.right - target.left,
+        target.bottom - target.top, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void SetClientEdge(HWND window, bool edge) {
+    const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_EXSTYLE);
+    const LONG_PTR wanted = edge ? style | WS_EX_CLIENTEDGE : style & ~static_cast<LONG_PTR>(WS_EX_CLIENTEDGE);
+    if (style == wanted) return;
+    ::SetWindowLongPtrW(window, GWL_EXSTYLE, wanted);
+    ::SetWindowPos(window, nullptr, 0, 0, 0, 0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
+// Creating or destroying a document ends the frame's print preview first.
+void EndFramePrintPreview(CMDIFrameWndEx* frame) {
+    if (!frame) return;
+    const auto* docking = openmfc::detail::mfccore::FindDockingState(
+        openmfc::detail::mfccore::DockingManagerForMdiFrame(frame));
+    if (docking && docking->printPreviewMode) ::SendMessageW(frame->m_hWnd, WM_CLOSE, 0, 0);
 }
 }
 
@@ -688,20 +768,17 @@ extern "C" int MS_ABI impl__CanShowOnMDITabs_CMDIChildWndEx__UEAAHXZ(CMDIChildWn
     }
     return static_cast<COleServerDoc*>(pDoc)->IsEmbedded() ? TRUE : FALSE;
 }
-// CMDIChildWndEx::OnSetText(const wchar_t*) — retail (RVA 0x84720) calls
-// CWnd::Default() and propagates its result, then forwards the text to the
-// parent MDI frame's client area (this+0x718/+0x720 UpdateTabs), runs
-// CFrameImpl::OnSetText (this+0x218) and a vtable-0x458 virtual. The base
-// result is preserved; the unmodeled sub-object updates are skipped.
+// The document's tab and its taskbar tab follow the window text.
 // Symbol: ?OnSetText@CMDIChildWndEx@@IEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSetText_CMDIChildWndEx__IEAAHPEB_W_Z(
     CMDIChildWndEx* pThis, const wchar_t* lpszText) {
     if (!pThis) return 0;
-    int nResult = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
-    // TODO(clean-room): transcribed partially — retail also updates the MDI
-    // frame client area (this+0x718 +0x720), CFrameImpl (this+0x218) and a
-    // vtable-0x458 virtual with lpszText; unmodeled.
-    return nResult;
+    const int result = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
+    UpdateOwnerTabs(pThis);
+    impl__OnSetText_CFrameImpl__IEAAXPEB_W_Z(FrameImplOf(pThis), lpszText);
+    if (sdk::HasClientVtable(pThis)) sdk::CallVirtual<void>(pThis, sdk::child::SetTaskbarTabText, lpszText);
+    else impl__SetTaskbarTabText_CMDIChildWndEx__MEAAXPEB_W_Z(pThis, lpszText);
+    return result;
 }
 // CMDIChildWndEx::OnSize(UINT, int, int) — transcribed from retail mfc140u.dll
 // RVA 0x84c60.  Retail:
@@ -759,115 +836,71 @@ extern "C" void MS_ABI impl__OnSize_CMDIChildWndEx__IEAAXIHH_Z(
         impl__RecalcLayout_CMDIChildWndEx__UEAAXH_Z(pThis, TRUE);
     }
 }
-// CMDIChildWndEx::OnSizing(UINT, LPRECT) — retail (RVA 0x85520) calls
-// CWnd::Default(), compares the current window rect against the proposed rect
-// and calls RecalcLayout(FALSE) when the sizes differ. The comparison is
-// faithful (m_hWnd at 0x40 is modeled); the virtual RecalcLayout dispatch is
-// routed to the base layout instead of the derived vtable slot.
+// Docked panes are laid out again while the proposed size differs from the
+// current one. A move alone leaves them where they are.
 // Symbol: ?OnSizing@CMDIChildWndEx@@IEAAXIPEAUtagRECT@@@Z
 extern "C" void MS_ABI impl__OnSizing_CMDIChildWndEx__IEAAXIPEAUtagRECT___Z(
-    CMDIChildWndEx* pThis, unsigned int fwSide, RECT* pRect) {
-    (void)fwSide;
+    CMDIChildWndEx* pThis, unsigned int, RECT* pRect) {
     if (!pThis) return;
     impl__Default_CWnd__IEAA_JXZ(pThis);
-    if (pThis->GetSafeHwnd() && pRect) {
-        RECT rectWnd;
-        ::GetWindowRect(pThis->GetSafeHwnd(), &rectWnd);
-        const int nWndW = rectWnd.right - rectWnd.left;
-        const int nWndH = rectWnd.bottom - rectWnd.top;
-        const int nRectW = pRect->right - pRect->left;
-        const int nRectH = pRect->bottom - pRect->top;
-        if (nWndW != nRectW || nWndH != nRectH) {
-            // TODO(clean-room): retail dispatches RecalcLayout(FALSE) through
-            // the derived vtable; routed to the base layout conservatively.
-            pThis->CFrameWnd::RecalcLayout(FALSE);
-        }
-    }
+    RECT bounds{};
+    if (!pRect || !::GetWindowRect(pThis->m_hWnd, &bounds)) return;
+    if (bounds.right - bounds.left == pRect->right - pRect->left &&
+        bounds.bottom - bounds.top == pRect->bottom - pRect->top) return;
+    if (sdk::HasClientVtable(pThis))
+        sdk::CallVirtual<void>(pThis, sdk::child::AdjustDockingLayout, static_cast<HDWP>(nullptr));
+    else
+        impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(pThis, nullptr);
 }
-// CMDIChildWndEx::OnStyleChanged(int, LPSTYLESTRUCT) — transcribed from retail
-// mfc140u.dll RVA 0x859c0.  Retail, in order:
-//     CWnd::Default();                                        // 0x28ac80
-//     if (IsTaskbarTabsSupportEnabled())  vtbl[0x3c0](NULL);   // RegisterTaskbarTab
-//     else                                UnregisterTaskbarTab(TRUE);  // 0x855d0
-//     if ((lpss->styleOld & WS_SYSMENU) == (lpss->styleNew & WS_SYSMENU)) return;
-//     ... MDI-tabbed-group work driven by this+0x718 / this+0x1fc..0x208 /
-//         this+0x23c, ModifyStyleEx, ::GetClientRect on the group window at
-//         (this->[0x718])+0x760 and a final CWnd::SetWindowPos.
-// The style-change tail needs the owning frame's m_wndClientArea (frame+0x720,
-// reached through m_pMDIFrame; not constructed in this tree) and the cached
-// client rect at this+0x1fc..0x208 / the flag at +0x23c (no slots here), so
-// only the head is reproduced.  Retail dispatches RegisterTaskbarTab through
-// vtable slot 0x3c0 (confirmed against the retail CMDIChildWndEx vtable at
-// mfc140.dll 0x2ebf68); this build calls the class's own export directly, so an
-// override in a further-derived class is not honoured.
+// A document without a system menu covers the MDI client, whose edge is
+// dropped. Its previous placement comes back together with the menu. Tabbed
+// groups place their documents themselves.
 // Symbol: ?OnStyleChanged@CMDIChildWndEx@@IEAAXHPEAUtagSTYLESTRUCT@@@Z
 extern "C" void MS_ABI impl__OnStyleChanged_CMDIChildWndEx__IEAAXHPEAUtagSTYLESTRUCT___Z(
-    CMDIChildWndEx* pThis, int nStyleType, void* lpStyleStruct) {
-    (void)nStyleType;
-    (void)lpStyleStruct;
-    if (!pThis) {
-        return;
-    }
+    CMDIChildWndEx* pThis, int, void* lpStyleStruct) {
+    if (!pThis) return;
     impl__Default_CWnd__IEAA_JXZ(pThis);
-    if (impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pThis)) {
+    if (impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pThis))
         impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(pThis, nullptr);
-    } else {
+    else
         impl__UnregisterTaskbarTab_CMDIChildWndEx__QEAAXH_Z(pThis, TRUE);
+
+    const auto* styles = static_cast<const STYLESTRUCT*>(lpStyleStruct);
+    auto* extra = FindExtra(pThis);
+    if (!styles || !((styles->styleOld ^ styles->styleNew) & WS_SYSMENU) ||
+        !extra || !extra->pMDIFrame || InTabbedGroups(pThis)) return;
+    const HWND window = pThis->m_hWnd;
+    if (styles->styleNew & WS_SYSMENU) {
+        SetClientEdge(::GetParent(window), true);
+        const RECT bounds = extra->originalBounds;
+        if (!::IsRectEmpty(&bounds))
+            ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
+                bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    } else {
+        extra->originalBounds = ParentBounds(window);
+        SetClientEdge(::GetParent(window), false);
+        CoverClientArea(*pThis);
     }
-    // TODO(clean-room): the WS_SYSMENU-change tail needs the owning frame's
-    // unconstructed m_wndClientArea and the cached client rect at
-    // this+0x1fc..0x208.
 }
-// CMDIChildWndEx::OnSysCommand(UINT, LPARAM) — transcribed from retail
-// mfc140u.dll entry RVA 0x85e20, whose whole body is:
-//     if (nID == SC_CLOSE /*0xf100*/ && m_pMDIFrame != NULL              // this+0x718
-//         && (m_pMDIFrame->m_wndClientArea.m_bTabIsEnabled                // frame+0x4574
-//             || m_pMDIFrame->m_wndClientArea.m_bIsMDITabbedGroup))       // frame+0x4668
-//         return;                       // i.e. `if (nID == SC_CLOSE && IsTabbedMDIChild()) return;`
-//     CFrameWnd::OnSysCommand(nID, lParam);                               // 0x29e770
-// (An earlier version of this comment described the gate as "a tabbed control
-// bar attached and non-auto-hidden"; it is the owning frame's MDI-tabs /
-// tabbed-groups flags, the same pair IsTabbedMDIChild reads.)  m_pMDIFrame is
-// in ChildExtra, but the frame's m_wndClientArea is not constructed in this
-// tree, so the two flags are unreadable and taken as FALSE -- the base dispatch
-// is always performed.
+// Closing a tabbed document through its system command works like closing any
+// other document.
 // Symbol: ?OnSysCommand@CMDIChildWndEx@@IEAAXI_J@Z
 extern "C" void MS_ABI impl__OnSysCommand_CMDIChildWndEx__IEAAXI_J_Z(
     CMDIChildWndEx* pThis, unsigned int nID, __int64 lParam) {
-    if (!pThis) return;
-    // TODO(clean-room): retail skips the close for SC_CLOSE when the owning
-    // frame's MDI tabs / tabbed groups are on (frame+0x4574 / +0x4668, an
-    // unconstructed frame sub-object here).
-    impl__OnSysCommand_CFrameWnd__IEAAXI_J_Z(pThis, nID, lParam);
+    if (pThis) impl__OnSysCommand_CFrameWnd__IEAAXI_J_Z(pThis, nID, lParam);
 }
-// CMDIChildWndEx::OnTaskbarTabThumbnailActivate(UINT, CWnd*, BOOL) — retail
-// (RVA 0x866f0): when nState == 1 it activates the top-level frame through
-// vtable slot 0x450 (ActivateTopLevelFrame). The vtable slot is not modeled in
-// the simplified headers. Conservative no-op.
+// Activation without a click brings the document and its frame forward. A click
+// is reported through OnTaskbarTabThumbnailMouseActivate.
 // Symbol: ?OnTaskbarTabThumbnailActivate@CMDIChildWndEx@@UEAAXIPEAVCWnd@@H@Z
 extern "C" void MS_ABI impl__OnTaskbarTabThumbnailActivate_CMDIChildWndEx__UEAAXIPEAVCWnd__H_Z(
-    CMDIChildWndEx* pThis, unsigned int nState, CWnd* pWndOther, int bMinimized) {
-    (void)pWndOther;
-    (void)bMinimized;
-    if (!pThis) return;
-    if (nState == 1) {
-        // TODO(clean-room): retail calls ActivateTopLevelFrame (vtable 0x450);
-        // not modeled in the simplified headers.
-    }
+    CMDIChildWndEx* pThis, unsigned int nState, CWnd*, int) {
+    if (pThis && nState == WA_ACTIVE) DispatchActivateTopLevelFrame(pThis);
 }
-// CMDIChildWndEx::OnTaskbarTabThumbnailMouseActivate(CWnd*, UINT, UINT) —
-// retail (RVA 0x86710) returns TRUE unconditionally; on WM_LBUTTONUP (0x202)
-// it also activates the top-level frame (vtable 0x450). The constant result is
-// kept; the vtable dispatch is unmodeled.
 // Symbol: ?OnTaskbarTabThumbnailMouseActivate@CMDIChildWndEx@@UEAAHPEAVCWnd@@II@Z
 extern "C" int MS_ABI impl__OnTaskbarTabThumbnailMouseActivate_CMDIChildWndEx__UEAAHPEAVCWnd__II_Z(
-    CMDIChildWndEx* pThis, CWnd* pDesktopWnd, unsigned int nHitTest, unsigned int message) {
-    (void)pDesktopWnd;
-    (void)nHitTest;
-    (void)message;
+    CMDIChildWndEx* pThis, CWnd*, unsigned int, unsigned int message) {
     if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially — retail also activates the
-    // top-level frame (vtable 0x450) on WM_LBUTTONUP.
+    if (message == WM_LBUTTONUP) DispatchActivateTopLevelFrame(pThis);
     return TRUE;
 }
 // CMDIChildWndEx::OnTaskbarTabThumbnailStretch(HBITMAP, const CRect&, HBITMAP,
@@ -974,33 +1007,44 @@ extern "C" int MS_ABI impl__OnTaskbarTabThumbnailStretch_CMDIChildWndEx__UEAAHPE
     ::DeleteObject(hBmpSrc);   // ~CImage: the attached source bitmap is owned and destroyed
     return bResult;
 }
-// CMDIChildWndEx::OnUpdateFrameTitle(BOOL) — retail (RVA 0x84ad0) consults the
-// CWinApp frame state, this+0x248 flag, GetStyle() bit 0x10000 and the
-// taskbar-tab text before WM_NCACTIVATE / MDI-client UpdateTabs. The base
-// CMDIChildWnd::OnUpdateFrameTitle carries the documented contract; extras are
-// skipped.
+// The frame shows the active document in its own title. The document window
+// takes the document's name, and its number among several windows, only when it
+// has the FWS_ADDTOTITLE style. The tabs show the result.
 // Symbol: ?OnUpdateFrameTitle@CMDIChildWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWndEx__UEAAXH_Z(
     CMDIChildWndEx* pThis, int bAddToTitle) {
     if (!pThis) return;
-    // TODO(clean-room): transcribed partially — retail also handles
-    // WM_NCACTIVATE, MDI-client UpdateTabs and taskbar-tab text via unmodeled
-    // state.
-    impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(pThis, bAddToTitle);
+    if (auto* frame = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis)) {
+        if (sdk::HasClientVtable(frame)) frame->OnUpdateFrameTitle(bAddToTitle);
+        else impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(frame, bAddToTitle);
+    }
+    if (bAddToTitle && (impl__GetStyle_CWnd__QEBAKXZ(pThis) & 0x8000 /* FWS_ADDTOTITLE */)) {
+        auto* document = pThis->GetActiveDocument();
+        const wchar_t* title = document ? document->GetTitle() : openmfc::detail::frame::Title(pThis).GetString();
+        std::wstring text(title ? title : L"");
+        if (const int number = pThis->m_retailPrefix.m_nWindow; number > 0)
+            text.append(L":").append(std::to_wstring(number));
+        wchar_t current[256]{};
+        ::GetWindowTextW(pThis->m_hWnd, current, 256);
+        if (text != current) ::SetWindowTextW(pThis->m_hWnd, text.c_str());
+    }
+    UpdateOwnerTabs(pThis);
 }
-// CMDIChildWndEx::OnWindowPosChanged(WINDOWPOS*) — retail (RVA 0x85ec0): when
-// lpWndPos->flags has SWP_FRAMECHANGED (0x20) it updates the tabbed-bar layout
-// (this+0x218 / this+0x718) and clears the autohide flag at this+0x23c, then
-// unconditionally tail-calls CWnd::Default(). The base dispatch is kept.
+// A frame change may alter the shape that an owner-drawing visual manager
+// gives to a free document.
 // Symbol: ?OnWindowPosChanged@CMDIChildWndEx@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanged_CMDIChildWndEx__IEAAXPEAUtagWINDOWPOS___Z(
     CMDIChildWndEx* pThis, WINDOWPOS* lpWndPos) {
     if (!pThis) return;
-    if (lpWndPos && (lpWndPos->flags & SWP_FRAMECHANGED)) {
-        // TODO(clean-room): retail updates the tabbed-bar layout (this+0x218 /
-        // this+0x718) and clears the autohide flag at this+0x23c here.
-    }
+    const HWND window = pThis->m_hWnd;
     impl__Default_CWnd__IEAA_JXZ(pThis);
+    // Setting a region changes the frame again. That nested change is ours.
+    static thread_local HWND shaping = nullptr;
+    if (!lpWndPos || !(lpWndPos->flags & SWP_FRAMECHANGED) || shaping == window ||
+        !MDIFrameOf(pThis) || InTabbedGroups(pThis)) return;
+    const HWND previous = std::exchange(shaping, window);
+    ApplyVisualManagerRegion(*pThis);
+    shaping = previous;
 }
 // CMDIChildWndEx::PaneFromPoint(CPoint, int, DWORD&, CRuntimeClass*) const —
 // transcribed from retail mfc140u.dll entry RVA 0x850c0: `this += 0x3a8`, then
@@ -1115,58 +1159,23 @@ CMDIChildWndEx::CMDIChildWndEx() {
 CMDIChildWndEx::~CMDIChildWndEx() {
     DetachExtra(this);
 }
-// CMDIChildWndEx::ActivateFrame(int) — transcribed from retail mfc140u.dll
-// RVA 0x84650:
-//     CWnd* pParent = CWnd::FromHandle(::GetParent(m_hWnd));
-//     if (CMDIFrameWndEx::m_bDisableSetRedraw == 0 &&
-//         pParent != NULL && pParent->m_hWnd != NULL) {
-//         ::SendMessage(pParent->m_hWnd, WM_SETREDRAW, FALSE, 0);
-//         CMDIChildWnd::ActivateFrame(nCmdShow);
-//         ::SendMessage(pParent->m_hWnd, WM_SETREDRAW, TRUE, 0);
-//         ::RedrawWindow(pParent->m_hWnd, NULL, NULL, 0x185);
-//     } else {
-//         int nCmd = (GetStyle() & WS_SYSMENU) ? nCmdShow : SW_SHOWMAXIMIZED;
-//         if (this->[0x718] && ((char*)this->[0x718])[0x4668] != 0)
-//             nCmd = SW_SHOWNORMAL;
-//         CMDIChildWnd::ActivateFrame(nCmd);
-//     }
-// 0x185 == RDW_INVALIDATE|RDW_ERASE|RDW_UPDATENOW|RDW_NOCHILDREN
-// (0x1|0x4|0x80|0x100); the style test is `bt $0x13` on GetStyle()'s result,
-// i.e. bit 19 == WS_SYSMENU (0x00080000).  The gate is the exported static
-// ?m_bDisableSetRedraw@CMDIFrameWndEx@@2HA (mfc140u data RVA 0x3b1afc, which
-// sits directly after m_dwExcludeStyle/m_dwDefaultTaskbarTabPropertyFlags in
-// both twins); retail initialises it to 1, so the SetRedraw-bracketed arm is
-// NOT the default path in a real mfc140u.  OpenMFC's copy in
-// core/frame/StaticData.cpp is currently initialised to 0 -- see the
-// headerRequest filed with this file.  m_pMDIFrame (this+0x718) is in
-// ChildExtra, but the frame's m_wndClientArea.m_bIsMDITabbedGroup
-// (frame+0x4668) is unreadable in this tree (that sub-object is not
-// constructed), so the SW_SHOWNORMAL override is skipped; everything else is
-// transcribed.
+// Free documents without a system menu are always maximized. A document in a
+// tabbed group keeps the bounds of its tab page.
 // Symbol: ?ActivateFrame@CMDIChildWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__ActivateFrame_CMDIChildWndEx__UEAAXH_Z(
     CMDIChildWndEx* pThis, int nCmdShow) {
-    if (!pThis) {
+    if (!pThis) return;
+    const HWND parent = ::GetParent(pThis->m_hWnd);
+    if (!impl__m_bDisableSetRedraw_CMDIFrameWndEx__2HA && parent) {
+        ::SendMessageW(parent, WM_SETREDRAW, FALSE, 0);
+        impl__ActivateFrame_CMDIChildWnd__UEAAXH_Z(pThis, nCmdShow);
+        ::SendMessageW(parent, WM_SETREDRAW, TRUE, 0);
+        ::RedrawWindow(parent, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW | RDW_NOCHILDREN);
         return;
     }
-    CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(
-        ::GetParent(pThis->m_hWnd));
-    if (impl__m_bDisableSetRedraw_CMDIFrameWndEx__2HA == 0 &&
-        pParent != nullptr && pParent->m_hWnd != nullptr) {
-        ::SendMessage(pParent->m_hWnd, WM_SETREDRAW, FALSE, 0);
-        impl__ActivateFrame_CMDIChildWnd__UEAAXH_Z(pThis, nCmdShow);
-        ::SendMessage(pParent->m_hWnd, WM_SETREDRAW, TRUE, 0);
-        ::RedrawWindow(pParent->m_hWnd, nullptr, nullptr,
-                       RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW | RDW_NOCHILDREN);
-    } else {
-        const int nCmd =
-            (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_SYSMENU) ? nCmdShow
-                                                               : SW_SHOWMAXIMIZED;
-        // TODO(clean-room): retail forces SW_SHOWNORMAL when the owning
-        // frame's m_wndClientArea.m_bIsMDITabbedGroup (frame+0x4668) is set;
-        // that frame sub-object is not constructed in this tree.
-        impl__ActivateFrame_CMDIChildWnd__UEAAXH_Z(pThis, nCmd);
-    }
+    if (InTabbedGroups(pThis)) nCmdShow = SW_SHOWNORMAL;
+    else if (!(impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_SYSMENU)) nCmdShow = SW_SHOWMAXIMIZED;
+    impl__ActivateFrame_CMDIChildWnd__UEAAXH_Z(pThis, nCmdShow);
 }
 
 // CMDIChildWndEx::ActivateTopLevelFrame() — transcribed from retail mfc140u.dll
@@ -1826,207 +1835,77 @@ extern "C" int MS_ABI impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(
     return GlobalDataInt(kGlobalTaskbarFlag) && !(impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_SYSMENU);
 }
 
-// CMDIChildWndEx::OnChangeVisualManager(WPARAM, LPARAM) — transcribed from
-// retail mfc140u.dll entry RVA 0x860b0 (neither argument is read):
-//     if (m_pMDIFrame != NULL                                        // this+0x718
-//         && !m_pMDIFrame->m_wndClientArea.m_bIsMDITabbedGroup)      // frame+0x4668
-//         m_Impl.OnChangeVisualManager();   // ?OnChangeVisualManager@CFrameImpl@@QEAAXXZ
-//                                           // (0x668d0, mfc140u) on this+0x218
-//     return 0;
-// m_pMDIFrame and m_Impl are the ChildExtra ones (OnCreate stores the frame;
-// the ctor builds the CFrameImpl).  DEVIATION: frame+0x4668 is
-// m_wndClientArea.m_bIsMDITabbedGroup, and core/frame/CMDIFrameWndEx.cpp does
-// not construct m_wndClientArea, so the flag cannot be read; it is taken as
-// FALSE -- the value it holds while that file's EnableMDITabbedGroups is a
-// no-op (true as of this pass) -- which selects the arm that makes the
-// CFrameImpl call.
+// Documents in tabbed groups have no caption to restyle.
 // Symbol: ?OnChangeVisualManager@CMDIChildWndEx@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnChangeVisualManager_CMDIChildWndEx__IEAA_J_K_J_Z(
-    CMDIChildWndEx* pThis, unsigned __int64 wParam, __int64 lParam) {
-    (void)wParam;
-    (void)lParam;
-    if (!pThis) {
-        return 0;
-    }
-    if (MDIFrameOf(pThis) != nullptr) {
-        // TODO(clean-room): retail also requires the owning frame's
-        // m_wndClientArea.m_bIsMDITabbedGroup to be clear; unreadable here.
+    CMDIChildWndEx* pThis, unsigned __int64, __int64) {
+    if (pThis && MDIFrameOf(pThis) && !InTabbedGroups(pThis))
         impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(FrameImplOf(pThis));
-    }
     return 0;
 }
 
-// CMDIChildWndEx::OnCreate(LPCREATESTRUCT) — transcribed from retail
-// mfc140u.dll entry RVA 0x83a30:
-//     CMDIFrameWnd* f = GetMDIFrame();                            // 0x2a7870
-//     m_pMDIFrame = (f && f->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) ? f : NULL;  // +0x718
-//     m_bInOnCreate = TRUE;                                       // +0x210
-//     m_Impl.<+0x28> = (cs->style >> 23) & 1;                     // this+0x240: WS_BORDER
-//     if (!(GetStyle() & WS_SYSMENU)) {                           // bt $0x13
-//         CWnd* pParent = CWnd::FromHandle(::GetParent(m_hWnd));  // 0x28ad70
-//         ::SendMessageW(pParent->m_hWnd, WM_SETREDRAW, FALSE, 0);
-//         m_rectOriginal = {cs->x, cs->y, cs->x + cs->cx, cs->y + cs->cy};  // +0x1fc..0x208
-//         if (m_pMDIFrame && !m_pMDIFrame->m_wndClientArea.m_bIsMDITabbedGroup /*+0x4668*/) {
-//             RECT rcClient; ::GetClientRect(m_pMDIFrame->m_wndClientArea.m_hWnd /*+0x760*/, &rcClient);
-//             RECT rcMine;   ::GetClientRect(m_hWnd, &rcMine); ClientToScreen(&rcMine);  // 0x2a3310
-//             RECT rcWnd;    ::GetWindowRect(m_hWnd, &rcWnd);
-//             <grow rcClient by the (rcWnd - rcMine) frame borders on each side>
-//             SetWindowPos(NULL, rcClient.left, rcClient.top, width, height,
-//                          SWP_NOZORDER | SWP_NOACTIVATE /*0x14*/);   // 0x2a9a60
-//         }
-//         ::SendMessageW(pParent->m_hWnd, WM_SETREDRAW, TRUE, 0);
-//     }
-//     // 0x83bef: `mov (%rdi),%r8; mov 0x30(%r8),%r8` -- lpCreateParams is the
-//     // MDICREATESTRUCTW Windows hands an MDI child, and its lParam (+0x30) is
-//     // the CCreateContext* (the same unpacking CMDIChildWnd::OnCreate does)
-//     if (CFrameWnd::OnCreateHelper(cs,
-//             (CCreateContext*)((MDICREATESTRUCTW*)cs->lpCreateParams)->lParam) == -1)  // 0x29dba0
-//         { m_bInOnCreate = FALSE; return -1; }
-//     CDockingManager* dm = m_pMDIFrame->m_Impl.<+0x120>;        // frame+0x6b0, NO null test
-//                                                                // on m_pMDIFrame at 0x83c0a
-//     if (dm && dm-><+0x208>) ::SendMessageW(m_pMDIFrame->m_hWnd, WM_CLOSE, 0, 0);
-//     CFrameImpl::AddFrame(this);                                 // 0x66110
-//     this->vtbl[0x3c0](NULL);                                    // RegisterTaskbarTab(NULL)
-//     ::PostMessageW(m_hWnd, AFX_WM_CHANGEVISUALMANAGER, 0, 0);   // data 0x3c2508
-//     m_bInOnCreate = FALSE;
-//     return 0;
-// Reproduced: the m_pMDIFrame store (GetMDIFrame() when it IsKindOf
-// CMDIFrameWndEx, else NULL -- kept in ChildExtra, see the layout note above),
-// the OnCreateHelper call with the MDICREATESTRUCTW's lParam as the create
-// context (an earlier revision of this body passed lpCreateParams itself,
-// i.e. the MDICREATESTRUCTW, as the CCreateContext*; retail reads +0x30 of
-// it), failure propagation, the static
-// CFrameImpl::AddFrame registration, RegisterTaskbarTab(NULL) as a direct call
-// to this class's export (no MSVC vtable here), the AFX_WM_CHANGEVISUALMANAGER
-// post and the 0 result.  NOT reproduced, all for want of a slot in OpenMFC's
-// 0x228-byte CMDIChildWndEx: m_bInOnCreate, the m_Impl WS_BORDER flag, the
-// WS_SYSMENU-clear geometry pass (it needs m_rectOriginal and the frame's
-// client-area window at frame+0x760) and the frame-side print-preview probe
-// (frame+0x6b0 is m_Impl.m_pDockManager of the CMDIFrameWndEx; the WM_CLOSE it
-// sends is CFrameWnd::OnClose's print-preview exit path, not an application
-// close).  Deviations: a NULL lpCreateStruct returns -1 here where retail would
-// fault reading cs->style, and a NULL lpCreateParams passes a NULL context
-// where retail would fault reading its lParam.  The previous body was a bare
-// `return 0`, which skipped CFrameWnd::OnCreateHelper (and so the frame-list
-// registration and client creation) for every application that calls
-// CMDIChildWndEx::OnCreate from its own handler.
+// A document created without a system menu starts out covering the MDI client.
+// The requested placement is kept for the time the menu is added.
 // Symbol: ?OnCreate@CMDIChildWndEx@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMDIChildWndEx__IEAAHPEAUtagCREATESTRUCTW___Z(
-    CMDIChildWndEx* pThis, CREATESTRUCTW* lpCreateStruct) {
-    if (!pThis || !lpCreateStruct) {
-        return -1;
+    CMDIChildWndEx* pThis, CREATESTRUCTW* create) {
+    if (!pThis || !create) return -1;
+    auto* owner = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis);
+    auto* frame = owner && owner->IsKindOf(CMDIFrameWndEx::GetThisClass()) ?
+        static_cast<CMDIFrameWndEx*>(owner) : nullptr;
+    SetMDIFrame(pThis, frame);
+    openmfc::detail::frame::SetBorder(FrameImplOf(pThis), (create->style & WS_BORDER) != 0);
+
+    if (!(impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_SYSMENU)) {
+        AttachExtra(pThis)->originalBounds = ParentBounds(pThis->m_hWnd);
+        if (frame && !frame->IsMDITabbedGroup()) {
+            const HWND parent = ::GetParent(pThis->m_hWnd);
+            ::SendMessageW(parent, WM_SETREDRAW, FALSE, 0);
+            CoverClientArea(*pThis);
+            ::SendMessageW(parent, WM_SETREDRAW, TRUE, 0);
+        }
     }
-    CMDIFrameWnd* pMDIFrame = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis);
-    SetMDIFrame(pThis,
-                (pMDIFrame != nullptr &&
-                 impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-                     pMDIFrame, impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ()))
-                    ? static_cast<CMDIFrameWndEx*>(pMDIFrame)
-                    : nullptr);
-    // TODO(clean-room): m_bInOnCreate (+0x210), the m_Impl WS_BORDER flag
-    // (+0x240) and the WS_SYSMENU-clear geometry pass (+0x1fc..0x208,
-    // frame+0x760) are unmodeled.
-    // lpCreateParams of an MDI child is the MDICREATESTRUCTW; retail takes the
-    // CCreateContext* from its lParam (0x83bef..0x83bf8 inside OnCreate).
-    const MDICREATESTRUCTW* pMDICreate =
-        static_cast<const MDICREATESTRUCTW*>(lpCreateStruct->lpCreateParams);
-    CCreateContext* pContext =
-        pMDICreate != nullptr ? reinterpret_cast<CCreateContext*>(pMDICreate->lParam) : nullptr;
-    if (!impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
-            pThis, lpCreateStruct, pContext)) {
+
+    // An MDI child receives its create context in the lParam of the MDI structure.
+    const auto* mdi = static_cast<const MDICREATESTRUCTW*>(create->lpCreateParams);
+    auto* context = mdi ? reinterpret_cast<CCreateContext*>(mdi->lParam) : nullptr;
+    if (!impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(pThis, create, context))
         return -1;
-    }
-    // TODO(clean-room): retail ends the owning CMDIFrameWndEx's print preview
-    // here (frame+0x6b0 -> +0x208 probe, then WM_CLOSE to the frame); the
-    // frame-side state is unmodeled.
+    EndFramePrintPreview(frame);
     impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(pThis);
     impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(pThis, nullptr);
-    ::PostMessage(pThis->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
+    ::PostMessageW(pThis->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
     return 0;
 }
 
-// CMDIChildWndEx::OnDestroy() — partially transcribed from retail mfc140u.dll
-// entry RVA 0x856f0, which is, in order:
-//     UnregisterTaskbarTab(TRUE);                                 // 0x855d0
-//     if (m_pMDIFrame && m_pMDIFrame->m_Impl.m_pDockManager /*frame+0x6b0*/
-//         && m_pMDIFrame->m_Impl.m_pDockManager-><+0x208>)        // print-preview latch
-//         ::SendMessageW(m_pMDIFrame->m_hWnd, WM_CLOSE, 0, 0);
-//     if (m_pTabbedControlBar /*+0x710*/ && CWnd::FromHandlePermanent(its m_hWnd)) {  // 0x28adc0
-//         if (CWnd::FromHandle(::GetParent(bar->m_hWnd)) == this
-//             && m_pMDIFrame && !m_pMDIFrame-><+0x214>) {
-//             bar->ShowWindow(SW_HIDE);                           // 0x2a9ad0
-//             ::SetParent(bar->m_hWnd, bar->vtbl[0x348]() ? its m_hWnd : NULL);   // GetDockSiteFrameWnd
-//             m_pMDIFrame->m_dockManager.<0x4f198>(&bar->m_hWnd); // (frame+0x228)+0x2d0
-//         }
-//         m_pTabbedControlBar = NULL;
-//     }
-//     CFrameImpl::RemoveFrame(this);                              // 0x66160
-//     for (node = m_dockManager.m_lstMiniFrames.head /*this+0x528*/; node; node = node->next)
-//         if (node->data && node->data->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd) /*0x3b1418*/))
-//             node->data->vtbl[0xd0]();                           // CWnd::DestroyWindow
-//     CObList lstChildren;                                        // vftable 0x2e9248
-//     for (HWND h = ::GetTopWindow(m_hWnd); h; h = ::GetWindow(h, GW_HWNDNEXT))
-//         lstChildren.AddTail(CWnd::FromHandle(h)->m_hWnd);       // 0x7908
-//     for (each HWND h in lstChildren)
-//         if (::IsWindow(h) && ::GetParent(h) == m_hWnd) ::DestroyWindow(h);   // IAT 0x2c7138 /
-//                                                                 // 0x2c72d8 / 0x2c6d28
-//     m_pRelatedTabGroup = NULL;                                  // this+0x1e8
-//     CMDIChildWnd::UpdateClientEdge(NULL);                       // 0x2a72f0  } inlined
-//     CFrameWnd::OnDestroy();                                     // 0x29e2a0  } CMDIChildWnd::OnDestroy
-// Reproduced: UnregisterTaskbarTab(TRUE); CFrameImpl::RemoveFrame(this) (the
-// counterpart of the AddFrame that OnCreate performs -- without it the
-// frame list in core/frame/CFrameImpl.cpp keeps a dangling pointer that the
-// next AddFrame/RemoveFrame dereferences); the explicit destruction of every
-// direct child window, done on raw HWNDs instead of through CWnd::FromHandle
-// temporaries and a CObList (same windows, same order); the
-// m_pRelatedTabGroup reset (+0x1e8 lies inside OpenMFC's 0x228-byte object;
-// core/frame/CMDIClientAreaWnd.cpp writes the same slot raw); and the inlined
-// CMDIChildWnd::OnDestroy tail (UpdateClientEdge(NULL) then
-// CFrameWnd::OnDestroy, both as direct calls to those exports -- an earlier
-// version of this comment claimed retail does NOT chain to
-// CMDIChildWnd::OnDestroy; the calls at 0x8592b / 0x85933 are exactly that
-// chain, inlined).  NOT reproduced: the frame-side print-preview probe
-// (frame+0x6b0 is the CMDIFrameWndEx's m_Impl.m_pDockManager, unreadable from
-// here) and the mini-frame DestroyWindow walk (OpenMFC's CDockingManager keeps its
-// mini-frames in featurepack/docking/CDockingManager.cpp's side table, which
-// this file cannot reach).  Deviation: the child walk is skipped when m_hWnd
-// is NULL -- retail would call ::GetTopWindow(NULL) there and test top-level
-// windows against a NULL parent, a path no WM_DESTROY ever takes.
+// Mini-frames that belong to this document's docking manager are owned by the
+// top-level window, so they are destroyed here together with the children.
 // Symbol: ?OnDestroy@CMDIChildWndEx@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMDIChildWndEx__IEAAXXZ(CMDIChildWndEx* pThis) {
-    if (!pThis) {
-        return;
-    }
+    if (!pThis) return;
     impl__UnregisterTaskbarTab_CMDIChildWndEx__QEAAXH_Z(pThis, TRUE);
+    EndFramePrintPreview(MDIFrameOf(pThis));
     pThis->RestoreTabbedPane(FALSE);
     impl__RemoveFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(pThis);
-    // TODO(clean-room): the DestroyWindow walk over m_dockManager's mini-frame
-    // list (this+0x528) is unreachable from this file.
-    const HWND hWnd = pThis->m_hWnd;
-    if (hWnd != nullptr) {
-        // Snapshot first, destroy second, exactly as retail's CObList pass does
-        // (a hand-rolled list: array new/delete would add libstdc++ undefineds
-        // that this file's link audit rejects).
-        struct HwndNode { HWND hWnd; HwndNode* pNext; };
-        HwndNode* pHead = nullptr;
-        HwndNode** ppTail = &pHead;
-        for (HWND hChild = ::GetTopWindow(hWnd); hChild != nullptr;
-             hChild = ::GetWindow(hChild, GW_HWNDNEXT)) {
-            HwndNode* pNode = new HwndNode{hChild, nullptr};
-            *ppTail = pNode;
-            ppTail = &pNode->pNext;
-        }
-        while (pHead != nullptr) {
-            HwndNode* pNode = pHead;
-            pHead = pNode->pNext;
-            if (::IsWindow(pNode->hWnd) && ::GetParent(pNode->hWnd) == hWnd) {
-                ::DestroyWindow(pNode->hWnd);
-            }
-            delete pNode;
+
+    std::vector<HWND> windows;
+    if (const auto* docking = openmfc::detail::mfccore::FindDockingState(DockManagerOf(pThis))) {
+        for (auto* entry : docking->miniFrames) {
+            auto* mini = static_cast<CWnd*>(entry);
+            if (mini && mini->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd))) windows.push_back(mini->m_hWnd);
         }
     }
-    *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pThis) + kRelatedTabGroupOffset) =
-        nullptr;   // m_pRelatedTabGroup = NULL
+    const HWND window = pThis->m_hWnd;
+    for (HWND mini : windows)
+        if (::IsWindow(mini)) ::DestroyWindow(mini);
+    windows.clear();
+    if (window) {
+        for (HWND child = ::GetTopWindow(window); child; child = ::GetWindow(child, GW_HWNDNEXT))
+            windows.push_back(child);
+    }
+    for (HWND child : windows)
+        if (::IsWindow(child) && ::GetParent(child) == window) ::DestroyWindow(child);
+    *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pThis) + kRelatedTabGroupOffset) = nullptr;
     impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, nullptr);
     impl__OnDestroy_CFrameWnd__IEAAXXZ(pThis);
 }
@@ -2277,30 +2156,15 @@ extern "C" void MS_ABI impl__OnNcPaint_CMDIChildWndEx__IEAAXXZ(CMDIChildWndEx* p
     impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
-// CMDIChildWndEx::OnNcRButtonUp(UINT, CPoint) — transcribed from retail
-// mfc140u.dll entry RVA 0x865f0:
-//     if (m_pTabbedControlBar != NULL                             // this+0x710
-//         && nHitTest == HTCAPTION /*2*/
-//         && !::IsZoomed(m_hWnd)) {                               // IAT 0x2c6cf8
-//         m_pTabbedControlBar->vtbl[0x5d8](point);                // CPane::OnShowControlBarMenu
-//         return;
-//     }
-//     CWnd::Default();                                            // 0x28ac80
-// (slot 0x5d8 of the retail CDockablePane vftable is
-// ?OnShowControlBarMenu@CPane@@UEAAHVCPoint@@@Z.)  The tabbed-pane slot at
-// this+0x710 is not modeled by OpenMFC, so the guarded arm can never be taken
-// and the Default() arm is reproduced.
+// A right click on the caption of a document that hosts a pane opens the pane's menu.
 // Symbol: ?OnNcRButtonUp@CMDIChildWndEx@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnNcRButtonUp_CMDIChildWndEx__IEAAXIVCPoint___Z(
     CMDIChildWndEx* pThis, unsigned int nHitTest, long long point) {
-    (void)nHitTest;
-    (void)point;
-    if (!pThis) {
-        return;
-    }
-    // TODO(clean-room): retail shows the tabbed pane's control-bar menu on a
-    // caption right-click when m_pTabbedControlBar (+0x710) is set; unmodeled.
-    impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (!pThis) return;
+    auto* pane = nHitTest == HTCAPTION && !::IsZoomed(pThis->m_hWnd) ? pThis->GetTabbedPane() : nullptr;
+    if (!pane) impl__Default_CWnd__IEAA_JXZ(pThis);
+    else if (sdk::HasClientVtable(pane)) sdk::CallVirtual<BOOL>(pane, sdk::pane::OnShowControlBarMenu, point);
+    else impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(pane, point);
 }
 
 // CMDIChildWndEx::OnPressTaskbarThmbnailCloseButton() — transcribed from
@@ -2355,30 +2219,13 @@ extern "C" void MS_ABI impl__OnSendIconicThumbnail_CMDIChildWndEx__IEAAX_K_J_Z(
     if (child) openmfc::detail::mdi::SendChildPreview(child->m_hWnd, true);
 }
 
-// CMDIChildWndEx::OnSetIcon(BOOL, HICON) — transcribed from retail mfc140u.dll
-// entry RVA 0x849f0 (neither argument is read; CWnd::Default re-dispatches
-// the current message with its original wParam/lParam):
-//     LRESULT lRes = CWnd::Default();                             // 0x28ac80
-//     if (m_pMDIFrame != NULL)                                    // this+0x718
-//         m_pMDIFrame->m_wndClientArea.UpdateTabs(FALSE);         // 0x7ea10 on frame+0x720
-//     return (HICON)lRes;
-// The Default() dispatch and its result are reproduced; the tab refresh runs
-// on the owning frame's m_wndClientArea (frame+0x720), which
-// core/frame/CMDIFrameWndEx.cpp does not construct, so it is skipped even
-// though m_pMDIFrame itself is in ChildExtra.
 // Symbol: ?OnSetIcon@CMDIChildWndEx@@IEAAPEAUHICON__@@HPEAU2@@Z
 extern "C" HICON MS_ABI impl__OnSetIcon_CMDIChildWndEx__IEAAPEAUHICON____HPEAU2__Z(
-    CMDIChildWndEx* pThis, int bIsLarge, HICON hIcon) {
-    (void)bIsLarge;
-    (void)hIcon;
-    if (!pThis) {
-        return nullptr;
-    }
-    const __int64 lRes = impl__Default_CWnd__IEAA_JXZ(pThis);
-    // TODO(clean-room): retail then runs CMDIClientAreaWnd::UpdateTabs(FALSE)
-    // on the owning frame's client area (this+0x718 -> +0x720); that frame
-    // sub-object is not constructed in this tree.
-    return reinterpret_cast<HICON>(lRes);
+    CMDIChildWndEx* pThis, int, HICON) {
+    if (!pThis) return nullptr;
+    const auto previous = impl__Default_CWnd__IEAA_JXZ(pThis);
+    UpdateOwnerTabs(pThis);
+    return reinterpret_cast<HICON>(previous);
 }
 
 // CMDIChildWndEx::OnSetPreviewMode(BOOL, CPrintPreviewState*) — transcribed

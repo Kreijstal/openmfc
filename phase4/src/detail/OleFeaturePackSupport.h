@@ -22,9 +22,32 @@ namespace openmfc::detail::olecore {
 // Both extended in-place frame types use the same storage for their docking manager.
 class FeaturePackInPlaceFrame : public COleIPFrameWnd {
 public:
-    explicit FeaturePackInPlaceFrame(CRuntimeClass* type) : m_dockManager(this), type_(type) {}
+    explicit FeaturePackInPlaceFrame(CRuntimeClass* type);
+    ~FeaturePackInPlaceFrame() override;
     CRuntimeClass* GetRuntimeClass() const override { return type_; }
     void OnSetPreviewMode(BOOL preview, CPrintPreviewState* state) override;
+    BOOL LoadFrame(UINT resource, DWORD style, CWnd* parent, CCreateContext* context) override;
+    void RecalcLayout(BOOL notify = TRUE) override;
+    BOOL PreTranslateMessage(MSG* message) override;
+    int OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override;
+    BOOL OnCommand(WPARAM wParam, LPARAM lParam) override;
+    void WinHelpW(ULONG_PTR data, UINT command) override;
+    void HtmlHelpW(ULONG_PTR data, UINT command) override;
+
+    // Message handlers shared by the exports of both classes.
+    void HandleActivate(UINT state, CWnd* other, BOOL minimized);
+    void HandleDestroy();
+    void HandleContextHelp();
+    LRESULT HandleIdleUpdate();
+    LRESULT HandleMenuChar(UINT character, UINT flags, CMenu* menu);
+    LRESULT HandleCreateToolBar(LPCWSTR name);
+    LRESULT OnSetMenuMessage(WPARAM menu, LPARAM windowMenu);
+    LRESULT OnIdleUpdateMessage(WPARAM, LPARAM);
+    LRESULT OnCreateToolBarMessage(WPARAM, LPARAM name);
+    LRESULT OnDeleteToolBarMessage(WPARAM, LPARAM toolBar);
+    LRESULT OnToolBarMenuMessage(WPARAM, LPARAM);
+    COleCntrFrameWndEx* ContainerFrame();
+    void* FrameImpl();
     CBasePane* FindPane(UINT id);
     BOOL TogglePane(UINT id);
     void UpdatePaneMenu(CCmdUI* command);
@@ -35,6 +58,15 @@ public:
     CRuntimeClass* type_;
 
     DECLARE_MESSAGE_MAP()
+public:
+    // The exported maps of both classes; client frames chain to it.
+    static const AFX_MSGMAP* MessageMap() { return GetThisMessageMap(); }
+private:
+    bool IsDocFrame() const;
+    BOOL& ContextHelpFlag();
+    HWND& LastTopLevelFrame();
+    void RestoreTopLevelFrame();
+    static void CloseActivePopup();
 };
 static_assert(sizeof(FeaturePackInPlaceFrame) == 0x790);
 static_assert(offsetof(FeaturePackInPlaceFrame, m_dockManager) == 0x428);

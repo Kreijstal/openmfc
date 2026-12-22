@@ -4,9 +4,12 @@
 #include <afxwin.h>
 #include <afxcontrolbars.h>
 #include <afxtoolbarnamedialog.h>
+#include <afxacceleratorkey.h>
+#include <afxacceleratorkeyassignctrl.h>
 #include <afxtoolbarslistpropertypage.h>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 
 #define CHECK(condition) do { if (!(condition)) { \
     std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); std::exit(1); \
@@ -132,6 +135,65 @@ void CheckList() {
     CHECK(existing.DestroyWindow());
     CHECK(frame.DestroyWindow());
 }
+
+struct KeyControl : CMFCAcceleratorKeyAssignCtrl {
+    BOOL Send(UINT message, WPARAM key, LPARAM flags = 0) {
+        MSG msg{m_hWnd, message, key, flags};
+        return PreTranslateMessage(&msg);
+    }
+    bool Shows(const wchar_t* text, bool defined, BYTE flags, WORD key) const {
+        CString current;
+        GetWindowText(current);
+        return current == text && !IsKeyDefined() == !defined && m_Accel.fVirt == flags && m_Accel.key == key;
+    }
+};
+
+void CheckKeyControl() {
+    CWnd parent;
+    CHECK(parent.CreateEx(0, AfxRegisterWndClass(0), L"keys", WS_POPUP | WS_VISIBLE, CRect(0, 0, 200, 100), nullptr, 0));
+    KeyControl control;
+    CHECK(control.Create(WS_CHILD | WS_VISIBLE, CRect(0, 0, 150, 20), &parent, 7));
+    control.SetFocus();
+    // The first key after gaining focus is not recorded.
+    CHECK(control.Send(WM_KEYDOWN, 'A') && control.IsFocused() && control.Shows(L"", false, 0, 0));
+    CHECK(control.Send(WM_KEYDOWN, 'B') && control.Shows(L"B", true, FVIRTKEY, 'B'));
+    CHECK(!control.Send(WM_CHAR, 'B'));
+
+    CHECK(control.Send(WM_KEYDOWN, VK_CONTROL) && control.Shows(L"Control+", false, FCONTROL, 0));
+    CHECK(control.Send(WM_KEYDOWN, VK_SHIFT) && control.Shows(L"Control+Shift+", false, FCONTROL | FSHIFT, 0));
+    CHECK(control.Send(WM_KEYUP, VK_SHIFT) && control.Shows(L"Control+", false, FCONTROL, 0));
+    CHECK(control.Send(WM_KEYDOWN, 'X') && control.Shows(L"Control+X", true, FVIRTKEY | FCONTROL, 'X'));
+    CHECK(control.Send(WM_KEYDOWN, 'X', 1 << 30) && control.Shows(L"Control+X", true, FVIRTKEY | FCONTROL, 'X'));
+    CHECK(control.Send(WM_KEYUP, 'X') && control.Send(WM_KEYUP, VK_CONTROL) &&
+        control.Shows(L"Control+X", true, FVIRTKEY | FCONTROL, 'X'));
+
+    CHECK(control.Send(WM_KEYDOWN, VK_ESCAPE) && control.Shows(L"", false, 0, 0));
+    CHECK(!control.Send(WM_KEYDOWN, VK_TAB) && control.Shows(L"", false, 0, 0));
+    CHECK(control.Send(WM_SYSKEYDOWN, VK_MENU) && control.Send(WM_SYSKEYDOWN, VK_TAB) &&
+        control.Shows(L"Alt+Tab", true, FVIRTKEY | FALT, VK_TAB));
+
+    parent.SetFocus();
+    CHECK(!control.IsFocused());
+    CHECK(control.Send(WM_LBUTTONDOWN, 0) && control.IsFocused() && ::GetFocus() == control.m_hWnd);
+
+    ACCEL accelerator{FVIRTKEY | FCONTROL | FSHIFT | FALT, 'K', 1};
+    CString text;
+    CMFCAcceleratorKey(&accelerator).Format(text);
+    CHECK(text == L"Control+Shift+Alt+K");
+    parent.DestroyWindow();
+}
+
+void CheckRibbonTooltips() {
+    for (BOOL shown : {FALSE, TRUE}) {
+        CMFCRibbonButton button(5, L"Text", -1, -1, shown);
+        CHECK(button.GetToolTipText().IsEmpty());
+        button.SetToolTipText(L"Tip");
+        CHECK(button.GetToolTipText() == L"Tip");
+        button.SetDescription(L"Description");
+        // The ribbon already shows the description of such a button.
+        CHECK(button.GetToolTipText() == (shown ? L"" : L"Tip"));
+    }
+}
 }
 
 int main() {
@@ -139,6 +201,8 @@ int main() {
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), SW_SHOW));
     CHECK(SUCCEEDED(::OleInitialize(nullptr)));
     CheckList();
+    CheckKeyControl();
+    CheckRibbonTooltips();
     ::OleUninitialize();
     std::puts("Feature pack customization tests passed");
 }

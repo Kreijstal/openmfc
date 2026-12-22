@@ -1,12 +1,34 @@
 // CMFCColorPickerCtrl — OpenMFC implementation.
 // Sources: global_cmfccolorpickerctrl.cpp, manual_small_stub_implementations.cpp
 
-#include "detail/CMFCColorPickerCtrlSupport.h"
+#include "detail/CMFCColorDialogSupport.h"
 #include <cmath>
 
 using namespace openmfc::detail::cmfccolorpickerctrl;
 
 extern "C" COLORREF MS_ABI impl__HLStoRGB_TWO_CDrawingManager__SAKNNN_Z(double, double, double);
+
+extern CRuntimeClass classCMFCStandardColorsPropertyPage;
+extern "C" void MS_ABI impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(void* pThis);
+
+namespace {
+// The standard colors page places the hexagon above the gray bar. When an
+// arrow key leaves one of them, focus and selection move to the other.
+CMFCStandardColorsPropertyPage* ParentColorsPage(CMFCColorPickerCtrl* picker) {
+    if (!picker->m_hWnd) return nullptr;
+    auto* parent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(picker->m_hWnd));
+    if (!parent || !parent->IsKindOf(&classCMFCStandardColorsPropertyPage)) return nullptr;
+    return static_cast<CMFCStandardColorsPropertyPage*>(parent);
+}
+bool MoveToPicker(CMFCColorPickerCtrl& target, INT_PTR index) {
+    if (!target.m_hWnd || index >= target.m_arCells.GetCount()) return false;
+    ::SetFocus(target.m_hWnd);
+    impl__SetColor_CMFCColorPickerCtrl__QEAAXK_Z(
+        &target, static_cast<ColorCell*>(target.m_arCells[index])->color);
+    impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(&target);
+    return true;
+}
+}
 
 BEGIN_MESSAGE_MAP(CMFCColorPickerCtrl, CWnd)
     ON_WM_LBUTTONDOWN()
@@ -324,10 +346,9 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCColorPickerCtrl__IEAAXIVCPoint_
 // OnKeyDown(UINT nChar, UINT, UINT): adjusts the colour with the arrow keys.
 // Type 1 (luminance) moves L with Up/Down; type 2 moves H with Left/Right and
 // S with Up/Down; types 3/4 (hexagon) move the selected cell with the arrows,
-// then recompose through HLStoRGB and repaint the bar/dot regions.  The retail
-// "move into the parent picker" branches (type 3 VK_DOWN at the edge, type 4
-// Left/Up/Down on the first cell) depend on the unmodeled cross-control
-// geometry and are skipped.  Transcribed from retail RVA 0x2d7a0.
+// then recompose through HLStoRGB and repaint the bar/dot regions. On the
+// standard colors page, Down at the bottom of the hexagon selects the first
+// gray cell, and Left/Up on that cell selects the first tinted hexagon cell.
 // Symbol: ?OnKeyDown@CMFCColorPickerCtrl@@IEAAXIII@Z
 extern "C" void MS_ABI impl__OnKeyDown_CMFCColorPickerCtrl__IEAAXIII_Z(
     void* pThis, unsigned int nChar, unsigned int /*nRepCnt*/, unsigned int /*nFlags*/)
@@ -437,19 +458,19 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCColorPickerCtrl__IEAAXIII_Z(
                 }
                 impl__NotifyParent_CMFCColorPickerCtrl__IEAAXXZ(pThis);
             } else if (nChar == VK_DOWN) {
-                // TODO(clean-room): transcribed partially -- the retail moves
-                // the selection into the parent picker (FromHandle/IsKindOf of
-                // the parent CMFCColorPickerCtrl, SetFocus, colour copy from
-                // the parent's cell array at +0x3f0/+0x3f8); not modeled.
+                auto* page = ParentColorsPage(s);
+                if (page && s == &page->m_hexpicker) MoveToPicker(page->m_hexpicker_greyscale, 0);
             }
             (void)impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis));
             return;
         }
 
-        // Type 4: the cells are a linear array; arrows walk the neighbours.
+        // Type 4: the cells are a linear array; arrows walk the neighbours
+        // (Right/Down forward, Left/Up back).
         int ni = -1;
         switch (nChar) {
         case VK_RIGHT:
+        case VK_DOWN:
             if (idx >= n - 1) {
                 (void)impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis));
                 return;
@@ -458,11 +479,9 @@ extern "C" void MS_ABI impl__OnKeyDown_CMFCColorPickerCtrl__IEAAXIII_Z(
             break;
         case VK_LEFT:
         case VK_UP:
-        case VK_DOWN:
             if (idx <= 0) {
-                // TODO(clean-room): transcribed partially -- the retail jumps
-                // into the parent picker at the first cell (parent +0x298/
-                // +0x2a0 array); not modeled.
+                auto* page = ParentColorsPage(s);
+                if (page && s == &page->m_hexpicker_greyscale) MoveToPicker(page->m_hexpicker, 1);
                 (void)impl__Default_CWnd__IEAA_JXZ(reinterpret_cast<CWnd*>(pThis));
                 return;
             }

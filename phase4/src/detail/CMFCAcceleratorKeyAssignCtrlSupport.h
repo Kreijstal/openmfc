@@ -4,28 +4,9 @@
 // single instance across the classes this unit was split into.
 namespace openmfc { namespace detail { namespace cmfcacceleratorkeyassignctrl {} } }
 using namespace openmfc::detail::cmfcacceleratorkeyassignctrl;
-// OpenMFC: CMFCAcceleratorKeyAssignCtrl exports.
-//
-// All 4 exports are implemented here, transcribed from the retail mfc140u.dll
-// (14.51.36231, x64) by decoding the export table (ordinal -> RVA -> objdump
-// of the retail body).
-//
-// The class is not declared in the OpenMFC headers (opaque), so `this` is
-// taken as void*.  Only the +0xec flag byte and the +0xe8 enable flags touched
-// by ResetKey / SetAccelFlag are mirrored through raw offsets; the +0x108
-// kill-focus marker and the PreTranslateMessage state machine (+0xec..+0x108,
-// the +0xf8 CString) are unmodeled, so those bodies keep their NULL checks and
-// return the retail terminal value with a `// TODO(clean-room)` marker.
-//
-// Conventions (see IMPLEMENTATION_GUIDE.md):
-//   * every export is `extern "C"` + `__attribute__((ms_abi))`;
-//   * the implicit `this` is the first explicit parameter;
-//   * NULL-check pThis everywhere;
-//   * struct-returning exports take the hidden return slot in the register the
-//     retail body uses, as documented at each definition.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (the scan of
-// `// Symbol:` comments) drops the generated weak stubs for these ordinals.
+// Member layout for CMFCAcceleratorKeyAssignCtrl, which has no declaration in
+// the OpenMFC headers. SDK clients allocate the object, so `this` is taken as
+// void* and the members are reached through the struct below.
 
 #include "openmfc/afx.h"
 #include "openmfc/afxwin.h"

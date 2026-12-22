@@ -716,15 +716,16 @@ extern "C" CRect* MS_ABI impl__GetKeyTipRect_CMFCRibbonButton__MEAA_AVCRect__PEA
     return pResult;
 }
 
-// Partial: mfc140u RVA 0xe89e0 can substitute a button-specific tooltip
-// string based on unmodeled flags. Use the base implementation's safe fallback.
+// A button that already shows its description on the ribbon has no tooltip. The
+// quick access toolbar shows no description, so the tooltip stays there.
 // Symbol: ?GetToolTipText@CMFCRibbonButton@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonButton__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CMFCRibbonButton* pThis, CString* pResult) {
     if (!pResult) return nullptr;
-    impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    if (pThis && pThis->ShowsDescription() && !pThis->Description().IsEmpty() && !rs::State(pThis).bQuickAccessMode)
+        return new (pResult) CString();
+    return impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
         pThis, pResult);
-    return pResult;
 }
 
 extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);

@@ -10,12 +10,6 @@ using namespace openmfc::detail::mfcfeature5impl;
 // export (ordinal -> RVA -> objdump) against the member layout documented in
 // include/openmfc/afxmfc.h (CMFCToolBar own members run 0x3F8..0x1350).
 //
-// Where the retail body depends on unmodeled state (visual-manager virtuals,
-// the AFX_GLOBAL_DATA singleton, CMFCToolBarImages::OnSysColorChange is an
-// auto-stub, CObList internals live in a side table) the implementation keeps
-// the observable side effects (member writes, region creation, WM_COMMAND
-// posts, VARIANT results) and marks the gaps with `// TODO(clean-room)`.
-//
 // The toolbar image lists and default-command map are defined in CMFCToolBar.cpp.
 // The image lists use the modeled 408-byte structure. The command map keeps
 // the retail 56-byte layout.

@@ -25,15 +25,8 @@ using namespace openmfc::detail::cmfcribbonbar;
 //   m_CaptionButtons               3096 (0xc18)  opaque group blob
 //   m_QAToolbar                    4992 (0x1380) opaque group blob
 //
-// A lot of the retail bodies walk ribbon objects OpenMFC does not model:
-// CMFCRibbonButtonsGroup / CMFCRibbonQuickAccessToolBar / the category
-// internal panel groups (retail reads element rects at +0xc8, category
-// context IDs at +0xac and visibility at +0xa8, key tips, accessibility
-// objects). Those functions get type-correct conservative bodies with a
-// TODO(clean-room) note, exactly like the earlier ribbon batches. The ones
-// that only need the ribbon_state.h side tables (categories/panels/elements)
-// are implemented against that state so they return working results instead
-// of reading uninitialized retail-shaped blobs.
+// Categories, panels and elements are reached through the native ribbon
+// classes and the state in detail/RibbonState.h.
 //
 // Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
 // `// Symbol:` comments) drops the generated stubs for these ordinals.

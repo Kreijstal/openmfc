@@ -1,6 +1,8 @@
 #include "Mfc02MsgmapSupport.h"
 #include "openmfc/afxmfc.h"
 
+extern const AFX_MSGMAP_ENTRY CMFCAcceleratorKeyAssignCtrlEntries[];   // featurepack/customize/CMFCAcceleratorKeyAssignCtrl.cpp
+
 const AFX_MSGMAP* AFXAPI gbm_CMFCColorButton() { return &classCMFCButton_msgmap; }
 namespace openmfc { namespace detail { namespace mfc02msgmap {
 const AFX_MSGMAP_ENTRY g_emptyMsgEntries_Mfc02Msgmap[] = { {0,0,0,0, AfxSig_end, (AFX_PMSG)0} };
@@ -11,7 +13,7 @@ const AFX_MSGMAP* AFXAPI gbm_CMFCBaseToolBar() { return impl__GetThisMessageMap_
 const AFX_MSGMAP* AFXAPI gbm_CMFCButton() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCCaptionBar() { return impl__GetThisMessageMap_CPane__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCColorBar() { return impl__GetThisMessageMap_CMFCPopupMenuBar__KAPEBUAFX_MSGMAP__XZ(); }
-const AFX_MSGMAP classCMFCAcceleratorKeyAssignCtrl_msgmap = { gbm_CMFCAcceleratorKeyAssignCtrl, g_emptyMsgEntries_Mfc02Msgmap };
+const AFX_MSGMAP classCMFCAcceleratorKeyAssignCtrl_msgmap = { gbm_CMFCAcceleratorKeyAssignCtrl, CMFCAcceleratorKeyAssignCtrlEntries };
 namespace {
 using ThisClass = CMFCAutoHideBar;
 const AFX_MSGMAP_ENTRY autoHideBarEntries[] = {

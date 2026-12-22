@@ -3,12 +3,17 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/SdkVirtualCall.h"
+#include "detail/ViewMessageMap.h"
 #include "detail/COleControlSupport.h"
 #include "detail/AuxDataSupport.h"
 #include "detail/Ole6ImplSupport.h"
 #include "detail/OlecontrolBatch2Support.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/OlecoreSupport.h"
+#include <olectl.h>
+#include <deque>
+#include <utility>
 
 // COleControl methods that the corrected retail member layout makes
 // implementable for real. Every function here was decoded from the retail
@@ -402,6 +407,9 @@ extern "C" unsigned long MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPE
 extern "C" unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);
 extern "C" unsigned long MS_ABI impl__ExternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);
 
+// Base implementation at a position of the afxctl.h vtable (detail/COleControlBaseSlots.cpp).
+const void* CtlBaseFunction(size_t byteOffset);
+
 namespace {
 
 // Retail virtual dispatch.  A live COleControl is always an instance of a
@@ -410,9 +418,13 @@ namespace {
 // the very same byte offset out of the object's own vtable.  (OpenMFC's own
 // C++ declaration of COleControl does not share that slot order, which is why
 // the bodies below never call COleControl virtuals as C++ members.)
+// While ~COleControl runs the vtable is OpenMFC's own; the base implementation
+// of the same position is used then.
 template <class Fn>
 inline Fn CtlVirt(const void* pObj, size_t byteOffset)
 {
+    if (const void* base = openmfc::detail::sdk::HasClientVtable(pObj) ? nullptr : CtlBaseFunction(byteOffset))
+        return reinterpret_cast<Fn>(const_cast<void*>(base));
     const void* const* vft = *static_cast<const void* const* const*>(pObj);
     return reinterpret_cast<Fn>(const_cast<void*>(vft[byteOffset / sizeof(void*)]));
 }
@@ -784,6 +796,238 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__DestroyTracker_COleControl__IEAAXXZ(COleControl* pThis);
 // ==== END w6 helpers ====
 
+extern "C" void* MS_ABI impl__GetStartPosition_CConnectionPoint__QEBAPEAU__POSITION__XZ(const void*);
+extern "C" void* MS_ABI impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU__POSITION___Z(const void*, void**);
+extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* control);
+extern "C" long MS_ABI impl__Close_XOleObject_COleControl__UEAAJK_Z(void* pItf, unsigned long dwSaveOption);
+extern "C" void MS_ABI impl__ReleaseCaches_COleControl__IEAAXXZ(COleControl* pThis);
+extern "C" void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);
+extern "C" void MS_ABI impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(COleControl* pThis, const RECT* lpRect, int bErase);
+extern "C" void MS_ABI impl__ReleaseFont_CFontHolder__QEAAXXZ(void* pHolder);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ();
+
+namespace {
+// VT_MFCBYREF: marks a by-reference parameter in a VTS_ string.
+constexpr BYTE CTL_BYREF = 0x40;
+
+// Bits of the stock event mask, in the order of the DISPID_CLICK family.
+enum : DWORD {
+    kCtlEventClick     = 0x001,
+    kCtlEventDblClick  = 0x002,
+    kCtlEventKeyDown   = 0x004,
+    kCtlEventKeyPress  = 0x008,
+    kCtlEventKeyUp     = 0x010,
+    kCtlEventMouseDown = 0x020,
+    kCtlEventMouseMove = 0x040,
+    kCtlEventMouseUp   = 0x080,
+    kCtlButtonEvents = kCtlEventClick | kCtlEventDblClick | kCtlEventMouseDown | kCtlEventMouseUp,
+};
+
+DWORD CtlStockEvents(const COleControl* control)
+{
+    const EventMap* map = CtlVirt<const EventMap* (MS_ABI*)(const COleControl*)>(control, 0x4d0)(control);
+    return map && map->lpStockEventMask ? *map->lpStockEventMask : 0;
+}
+
+DWORD CtlStockProperties(const COleControl* control)
+{
+    const CtlDispMap* map = CtlVirt<const CtlDispMap* (MS_ABI*)(const COleControl*)>(control, 0x70)(control);
+    return map && map->stockMask ? *map->stockMask : 0;
+}
+
+void CtlDraw(COleControl* control, CDC* dc, const CRect& bounds, const CRect& invalid)
+{
+    CtlVirt<void (MS_ABI*)(COleControl*, CDC*, const CRect&, const CRect&)>(control, 0x2f0)(control, dc, bounds, invalid);
+}
+
+LRESULT CtlDefWindowProc(COleControl* control, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    return CtlVirt<LRESULT (MS_ABI*)(COleControl*, UINT, WPARAM, LPARAM)>(control, 0x248)(
+        control, message, wParam, lParam);
+}
+
+RECT& CtlRect(CRect& rect) { return reinterpret_cast<RECT&>(rect); }
+
+IFont* CtlFont(COleControl* control) { return reinterpret_cast<IFont*>(control->m_font.m_pFont); }
+
+// The font at its normal size, not locked.
+HFONT CtlFontHandle(IFont* font)
+{
+    HFONT handle = nullptr;
+    font->SetRatio(openmfc::detail::GetAuxData().cyPixelsPerInch, 2540);
+    return SUCCEEDED(font->get_hFont(&handle)) ? handle : nullptr;
+}
+
+// The control's tracker: a CRectTracker followed by the clip rectangle that
+// was in force when the control became UI active.
+struct CtlControlTracker {
+    CtlTrackerView view;
+    BYTE rest[0x50 - sizeof(CtlTrackerView)];
+    RECT clip;
+};
+static_assert(sizeof(CtlControlTracker) == 0x60, "tracker allocation");
+
+void CtlDeleteTracker(COleControl* control)
+{
+    if (void* tracker = std::exchange(control->m_pRectTracker, nullptr)) {
+        impl___1CRectTracker__UEAA_XZ(tracker);
+        impl___3_YAXPEAX_Z(tracker);
+    }
+}
+
+// The tracker works in client coordinates, so its rectangle starts at (0,0).
+void CtlUpdateTrackerRect(COleControl* control)
+{
+    RECT& rect = static_cast<CtlControlTracker*>(control->m_pRectTracker)->view.rect;
+    rect = {0, 0, control->m_rcPos.right - control->m_rcPos.left,
+            control->m_rcPos.bottom - control->m_rcPos.top};
+}
+
+// The CWindowlessDC of afxctl.h: a CDC on a borrowed handle that remembers the
+// viewport origin to put back.
+class CtlWindowlessDC : public CDC {
+public:
+    CtlWindowlessDC(HDC hdc, POINT origin)
+    {
+        impl__Attach_CDC__QEAAHPEAUHDC_____Z(this, hdc);
+        ::OffsetViewportOrgEx(hdc, origin.x, origin.y, &m_pointSaveOrg);
+    }
+    ~CtlWindowlessDC() override { if (m_hDC) Restore(); }
+    CRuntimeClass* GetRuntimeClass() const override
+    {
+        return impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ();
+    }
+    HDC Restore()
+    {
+        HDC hdc = impl__Detach_CDC__QEAAPEAUHDC____XZ(this);
+        if (hdc) ::SetViewportOrgEx(hdc, m_pointSaveOrg.x, m_pointSaveOrg.y, nullptr);
+        return hdc;
+    }
+private:
+    POINT m_pointSaveOrg;
+};
+static_assert(sizeof(CtlWindowlessDC) == 40, "CWindowlessDC size");
+
+// Picks the richest in-place site that both the control and its container want.
+bool CtlQueryInPlaceSite(COleControl* control)
+{
+    IOleClientSite* client = control->m_pClientSite;
+    const DWORD flags = CtlVirt<DWORD (MS_ABI*)(COleControl*)>(control, 0x478)(control);
+    control->m_bInPlaceSiteEx = control->m_bInPlaceSiteWndless = 0;
+    void** site = &control->m_pInPlaceSite;
+    if ((flags & 0x10 /* windowlessActivate */) &&
+        SUCCEEDED(client->QueryInterface(IID_IOleInPlaceSiteWindowless, site)) && *site) {
+        control->m_bInPlaceSiteEx = control->m_bInPlaceSiteWndless = 1;
+        return true;
+    }
+    if ((flags & 0x08 /* noFlickerActivate */) &&
+        SUCCEEDED(client->QueryInterface(IID_IOleInPlaceSiteEx, site)) && *site) {
+        control->m_bInPlaceSiteEx = 1;
+        return true;
+    }
+    if (SUCCEEDED(client->QueryInterface(IID_IOleInPlaceSite, site)) && *site) return true;
+    *site = nullptr;
+    return false;
+}
+
+// UI activation proper: menus, active object, border and toolbars.
+void CtlActivateUI(COleControl* control, IOleInPlaceSite* site, IOleInPlaceSiteEx* siteEx, const RECT& clip)
+{
+    if (siteEx && siteEx->RequestUIActivate() != S_OK) siteEx->OnUIDeactivate(FALSE);
+    if (FAILED(site->OnUIActivate())) return;
+    control->m_bUIActive = 1;
+    CtlVirt<BOOL (MS_ABI*)(COleControl*)>(control, 0x520)(control);   // BuildSharedMenu
+
+    auto* active = reinterpret_cast<IOleInPlaceActiveObject*>(&control->m_xOleInPlaceActiveObject);
+    if (control->m_pInPlaceFrame)
+        static_cast<IOleInPlaceFrame*>(control->m_pInPlaceFrame)->SetActiveObject(active, nullptr);
+    if (control->m_pInPlaceDoc)
+        static_cast<IOleInPlaceUIWindow*>(control->m_pInPlaceDoc)->SetActiveObject(active, nullptr);
+
+    if (!control->m_bInPlaceSiteWndless) {
+        const BOOL handles = control->AmbientShowGrabHandles();
+        const BOOL hatching = control->AmbientShowHatching();
+        if (handles || hatching)
+            impl__CreateTracker_COleControl__IEAAXHHPEBUtagRECT___Z(control, handles, hatching, &clip);
+    }
+    if (control->m_pInPlaceFrame)
+        CtlVirt<void (MS_ABI*)(COleControl*)>(control, 0x510)(control);   // AddFrameLevelUI
+
+    if (control->m_bInPlaceSiteWndless ||
+        (::GetFocus() != control->m_hWnd && !::IsChild(control->m_hWnd, ::GetFocus())))
+        impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(control);
+}
+
+// Converts the arguments of a fired event to DISPPARAMS order.
+struct CtlEventArguments {
+    std::vector<VARIANTARG> values;
+    struct Flag { BOOL* target; VARIANT_BOOL value; };
+    std::deque<Flag> flags;   // BOOL* parameters travel as VARIANT_BOOL*
+
+    ~CtlEventArguments()
+    {
+        // Everything but the strings created by Read belongs to the caller.
+        for (VARIANTARG& value : values)
+            if (value.vt == VT_BSTR) ::SysFreeString(value.bstrVal);
+    }
+    void CopyBack()
+    {
+        for (Flag& flag : flags) *flag.target = flag.value != VARIANT_FALSE;
+    }
+    bool Read(const BYTE* types, va_list args)
+    {
+        for (; types && *types; ++types) {
+            VARIANTARG value;
+            ::VariantInit(&value);
+            const VARTYPE type = *types & ~CTL_BYREF;
+            value.vt = type;
+            if (*types & CTL_BYREF) {
+                value.vt = VT_BYREF | type;
+                value.byref = va_arg(args, void*);
+                if (type == VT_BOOL && value.byref) {
+                    BOOL* target = static_cast<BOOL*>(value.byref);
+                    flags.push_back({target, static_cast<VARIANT_BOOL>(*target ? VARIANT_TRUE : VARIANT_FALSE)});
+                    value.pboolVal = &flags.back().value;
+                }
+            } else switch (type) {
+            case VT_I1: case VT_UI1:  value.bVal = static_cast<BYTE>(va_arg(args, int)); break;
+            case VT_I2: case VT_UI2:  value.iVal = static_cast<short>(va_arg(args, int)); break;
+            case VT_I4: case VT_UI4: case VT_ERROR: value.lVal = va_arg(args, long); break;
+            case VT_I8: case VT_UI8:  value.llVal = va_arg(args, long long); break;
+            case VT_R4:               value.fltVal = static_cast<float>(va_arg(args, double)); break;
+            case VT_R8: case VT_DATE: value.dblVal = va_arg(args, double); break;
+            case VT_CY:               value.cyVal = *va_arg(args, CY*); break;
+            case VT_BOOL:             value.boolVal = va_arg(args, int) ? VARIANT_TRUE : VARIANT_FALSE; break;
+            case VT_DISPATCH:         value.pdispVal = va_arg(args, IDispatch*); break;
+            case VT_UNKNOWN:          value.punkVal = va_arg(args, IUnknown*); break;
+            case VT_VARIANT: {
+                const VARIANT* source = va_arg(args, const VARIANT*);
+                if (source) value = *source;
+                if (value.vt == VT_BSTR)
+                    value.bstrVal = ::SysAllocStringLen(value.bstrVal, ::SysStringLen(value.bstrVal));
+                break;
+            }
+            case VT_BSTR:             value.bstrVal = ::SysAllocString(va_arg(args, const wchar_t*)); break;
+            case 14: {   // VTS_BSTR of a client built without UNICODE
+                const char* text = va_arg(args, const char*);
+                value.vt = VT_BSTR;
+                value.bstrVal = nullptr;
+                if (const int size = text ? ::MultiByteToWideChar(CP_ACP, 0, text, -1, nullptr, 0) : 0) {
+                    value.bstrVal = ::SysAllocStringLen(nullptr, size - 1);
+                    if (value.bstrVal) ::MultiByteToWideChar(CP_ACP, 0, text, -1, value.bstrVal, size);
+                }
+                break;
+            }
+            default: return false;
+            }
+            values.push_back(value);
+        }
+        std::reverse(values.begin(), values.end());
+        return true;
+    }
+};
+}
+
 
 
 
@@ -804,93 +1048,88 @@ impl__AmbientScaleUnits_COleControl__QEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV_
     new (pRet) CString(pThis->AmbientScaleUnits());
     return pRet;
 }
-// COleControl::DoClick() — retail (0x1e1b50) dispatches through the virtual
-// OnClick(1) (vtable slot 0x340); MFC's OnClick simply fires the Click event.
-// The header does not declare OnClick, so the event fire is done directly.
+// COleControl::DoClick simulates a click of the left button through the
+// OnClick override point.
 // Symbol: ?DoClick@COleControl@@QEAAXXZ
 extern "C" void MS_ABI impl__DoClick_COleControl__QEAAXXZ(COleControl* pThis)
 {
     if (!pThis) return;
-    pThis->FireClick();
+    CtlVirt<void (MS_ABI*)(COleControl*, unsigned short)>(pThis, 0x340)(pThis, 1);
 }
-// COleControl::FireError(SCODE, LPCTSTR, UINT) — retail (0x1e4420) fires the
-// stock Error event (DISPID_ERROREVENT) after resolving the description /
-// help-file strings. Only the four documented Error-event parameters are
-// carried by OpenMFC's FireEvent (retail additionally pushes internal help
-// strings and a retval slot that the event contract does not expose).
+// COleControl::FireError fires the stock Error event (Number, Description,
+// SCode, Source, HelpFile, HelpContext, CancelDisplay). The container may
+// rewrite the description, and unless it sets CancelDisplay the error is then
+// shown through DisplayError.
 // Symbol: ?FireError@COleControl@@QEAAXJPEB_WI@Z
 extern "C" void MS_ABI impl__FireError_COleControl__QEAAXJPEB_WI_Z(
     COleControl* pThis, long scode, const wchar_t* lpszDescription, unsigned int nHelpID)
 {
     if (!pThis) return;
-    // TODO(clean-room): transcribed partially.
-    BYTE params[] = { VT_I4, VT_BSTR, VT_BSTR, VT_I4, 0 };
-    pThis->FireEvent(DISPID_ERROREVENT, params,
-                     scode,
-                     lpszDescription ? lpszDescription : L"",
-                     static_cast<const wchar_t*>(nullptr),
-                     static_cast<long>(nHelpID));
+    const CWinApp* app = AfxGetApp();
+    const wchar_t* source = app && app->m_pszAppName ? app->m_pszAppName : L"";
+    const wchar_t* helpFile = nHelpID != 0 && app && app->m_pszHelpFilePath ? app->m_pszHelpFilePath : L"";
+
+    BSTR description = lpszDescription ? ::SysAllocString(lpszDescription) : nullptr;
+    BOOL cancelDisplay = FALSE;
+    BYTE params[] = { VT_I2, CTL_BYREF | VT_BSTR, VT_ERROR, VT_BSTR, VT_BSTR, VT_I4,
+                      CTL_BYREF | VT_BOOL, 0 };
+    pThis->FireEvent(DISPID_ERROREVENT, params, static_cast<int>(static_cast<short>(SCODE_CODE(scode))),
+                     &description, scode, source, helpFile, static_cast<long>(nHelpID), &cancelDisplay);
+    if (!cancelDisplay)
+        CtlVirt<void (MS_ABI*)(COleControl*, long, const wchar_t*, const wchar_t*, const wchar_t*, unsigned int)>(
+            pThis, 0x310)(pThis, scode, description ? description : L"", source, helpFile, nHelpID);
+    ::SysFreeString(description);
 }
-// COleControl::ButtonDown(USHORT, UINT, CPoint) — retail (0x1e3dd0):
-//     if (button-message || m_bPendingUIActivation) {
-//         if (m_iButtonState == 0) SetCapture();
-//         m_iButtonState = nButton;                // bits 4-6 of the 0x160 word
-//         if (message & 0x20) FireEvent(MOUSEDOWN, nButton, shift, x, y);
-//         m_iDblClkState &= ~nButton;              // bits 7-9 cleared
-//     }
-// The message-gating (which the retail derives from the current MSG) is not
-// reproducible without the message window; firing is what MFC documents.
+// The stock mouse helpers only run for controls whose event map asks for one
+// of the stock mouse button events (or, for ButtonDown, while a click is
+// about to UI-activate the control). m_iButtonState collects the buttons that
+// are down and owns the capture; m_iDblClkState marks the ones whose release
+// belongs to a double click and so must not raise Click.
 // Symbol: ?ButtonDown@COleControl@@IEAAXGIVCPoint@@@Z
 extern "C" void MS_ABI impl__ButtonDown_COleControl__IEAAXGIVCPoint___Z(
-    COleControl* pThis, unsigned short nButton, unsigned int nShiftState,
+    COleControl* pThis, unsigned short nButton, unsigned int /*nShiftState*/,
     unsigned long long pt)
 {
     if (!pThis) return;
+    const DWORD mask = CtlStockEvents(pThis);
+    if (!(mask & kCtlButtonEvents) && !pThis->m_bPendingUIActivation) return;
     if (pThis->m_iButtonState == 0) pThis->SetCapture();
-    pThis->m_iButtonState = nButton & 7;
+    pThis->m_iButtonState |= nButton & 7;
+    if (mask & kCtlEventMouseDown)
+        pThis->FireMouseDown((short)nButton, GetShiftState(), PtX(pt), PtY(pt));
     pThis->m_iDblClkState &= ~(nButton & 7);
-    pThis->FireMouseDown((short)nButton, (short)nShiftState, PtX(pt), PtY(pt));
 }
-// COleControl::ButtonDblClk(USHORT, UINT, CPoint) — retail (0x1e3fd0):
-//     if (button-message) {
-//         SetCapture();
-//         m_iButtonState = nButton;
-//         if (message & 0x2) FireEvent(DISPID_DBLCLICK, no params);
-//         m_iDblClkState = nButton;                // bits 7-9
-//     }
 // Symbol: ?ButtonDblClk@COleControl@@IEAAXGIVCPoint@@@Z
 extern "C" void MS_ABI impl__ButtonDblClk_COleControl__IEAAXGIVCPoint___Z(
     COleControl* pThis, unsigned short nButton, unsigned int /*nShiftState*/,
     unsigned long long /*pt*/)
 {
     if (!pThis) return;
-    pThis->SetCapture();
-    pThis->m_iButtonState = nButton & 7;
-    pThis->FireDblClick();
-    pThis->m_iDblClkState = nButton & 7;
+    const DWORD mask = CtlStockEvents(pThis);
+    if (!(mask & kCtlButtonEvents)) return;
+    if (pThis->m_iButtonState == 0) pThis->SetCapture();
+    pThis->m_iButtonState |= nButton & 7;
+    if (mask & kCtlEventDblClick) {
+        pThis->FireDblClick();
+        pThis->m_iDblClkState |= nButton & 7;
+    }
 }
-// COleControl::ButtonUp(USHORT, UINT, CPoint) — retail (0x1e3e90):
-//     if (m_iButtonState == 0) return;
-//     m_iButtonState &= ~nButton;
-//     if (m_iButtonState == 0) ReleaseCapture();
-//     if (message & 0x80) FireEvent(MOUSEUP, nButton, shift, x, y);
-//     if ((message & 0x1) && !(m_iDblClkState & nButton) && PtInRect(rc, pt))
-//         OnClick(nButton);                        // fires DISPID_CLICK
-//     m_iDblClkState &= ~nButton;
-// The retail's rect-inside test uses a virtual (vtable slot 0x2d8) that the
-// headers do not model; the click fire is kept unconditionally.
 // Symbol: ?ButtonUp@COleControl@@IEAAXGIVCPoint@@@Z
 extern "C" void MS_ABI impl__ButtonUp_COleControl__IEAAXGIVCPoint___Z(
-    COleControl* pThis, unsigned short nButton, unsigned int nShiftState,
+    COleControl* pThis, unsigned short nButton, unsigned int /*nShiftState*/,
     unsigned long long pt)
 {
-    if (!pThis) return;
-    if (pThis->m_iButtonState == 0) return;
+    if (!pThis || pThis->m_iButtonState == 0) return;
     pThis->m_iButtonState &= ~(nButton & 7);
     if (pThis->m_iButtonState == 0) pThis->ReleaseCapture();
-    pThis->FireMouseUp((short)nButton, (short)nShiftState, PtX(pt), PtY(pt));
-    if ((pThis->m_iDblClkState & (nButton & 7)) == 0) {
-        pThis->FireClick();
+    const DWORD mask = CtlStockEvents(pThis);
+    if (mask & kCtlEventMouseUp)
+        pThis->FireMouseUp((short)nButton, GetShiftState(), PtX(pt), PtY(pt));
+    if ((mask & kCtlEventClick) && !(pThis->m_iDblClkState & nButton & 7)) {
+        RECT client{};
+        CtlVirt<void (MS_ABI*)(const COleControl*, RECT*)>(pThis, 0x2d8)(pThis, &client);
+        if (::PtInRect(&client, POINT{PtX(pt), PtY(pt)}))
+            CtlVirt<void (MS_ABI*)(COleControl*, unsigned short)>(pThis, 0x340)(pThis, nButton);
     }
     pThis->m_iDblClkState &= ~(nButton & 7);
 }
@@ -1003,21 +1242,30 @@ extern "C" LRESULT MS_ABI impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
     if (!pThis || !pThis->m_hWnd) return 0;
     return impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(pThis, message, wParam, lParam);
 }
-// COleControl::ForwardActivationMsg(MSG*) — retail (0x1e51f0):
-//     if (m_bInPlaceSiteWndless && message in 0x200..0x209)
-//         translate via the wndless site, then dispatch to a virtual (slot 0x498);
-//     else ::SendMessageW(m_hWnd, msg, wParam, lParam);
+// COleControl::ForwardActivationMsg replays the message that activated the
+// control. Mouse positions are taken from MSG::pt and made relative to the
+// window that receives them: the site's window for a windowless control
+// (OnWindowlessMessage moves them into the control), the control otherwise.
 // Symbol: ?ForwardActivationMsg@COleControl@@IEAAXPEAUtagMSG@@@Z
 extern "C" void MS_ABI impl__ForwardActivationMsg_COleControl__IEAAXPEAUtagMSG___Z(
     COleControl* pThis, MSG* pMsg)
 {
     if (!pThis || !pMsg) return;
-    // TODO(clean-room): transcribed partially. The windowless translation path
-    // (site GetWindow + OnDefWindowMessage + virtual dispatch) is not modeled;
-    // the windowed path forwards the raw message, which is what a non-windowless
-    // control observes in retail.
-    if (pThis->m_hWnd) {
-        ::SendMessageW(pThis->m_hWnd, pMsg->message, pMsg->wParam, pMsg->lParam);
+    const bool windowless = pThis->m_bInPlaceSiteWndless && pThis->m_pInPlaceSiteWndless;
+    LPARAM lParam = pMsg->lParam;
+    if (pMsg->message >= WM_MOUSEMOVE && pMsg->message <= WM_MBUTTONDBLCLK) {
+        HWND window = pThis->m_hWnd;
+        if (windowless) static_cast<IOleInPlaceSite*>(pThis->m_pInPlaceSiteWndless)->GetWindow(&window);
+        POINT point = pMsg->pt;
+        ::ScreenToClient(window, &point);
+        lParam = PackLParam(point.x, point.y);
+    }
+    if (windowless) {
+        LRESULT result = 0;
+        CtlVirt<BOOL (MS_ABI*)(COleControl*, UINT, WPARAM, LPARAM, LRESULT*)>(pThis, 0x498)(
+            pThis, pMsg->message, pMsg->wParam, lParam, &result);
+    } else if (pThis->m_hWnd) {
+        ::SendMessageW(pThis->m_hWnd, pMsg->message, pMsg->wParam, lParam);
     }
 }
 
@@ -1065,23 +1313,36 @@ extern "C" void MS_ABI impl__CreateWindowForSubclassedControl_COleControl__IEAAX
     CtlVirt<BOOL (MS_ABI*)(COleControl*, HWND, const CRect&, const RECT*)>(pThis, 0x4c0)(
         pThis, parent, rect, nullptr);
 }
-// COleControl::DoSuperclassPaint(CDC*, const CRect&) — retail (0x1dfd70):
-//     if (!m_hWnd) CreateWindowForSubclassedControl();
-//     if (!m_hWnd) return;
-//     ... compare control rect with window rect, then paint through the
-//     superclass WNDPROC via CallWindowProcW ...
+// COleControl::DoSuperclassPaint has the subclassed Windows control paint
+// itself into pDC at rcBounds, scaling when the bounds and the window differ
+// in size. The request goes straight to the superclass window procedure, so
+// it is safe to call from OnDraw.
 // Symbol: ?DoSuperclassPaint@COleControl@@QEAAXPEAVCDC@@AEBVCRect@@@Z
 extern "C" void MS_ABI impl__DoSuperclassPaint_COleControl__QEAAXPEAVCDC__AEBVCRect___Z(
-    COleControl* pThis, CDC* pDC, const CRect& /*rcBounds*/)
+    COleControl* pThis, CDC* pDC, const CRect& rcBounds)
 {
-    if (!pThis) return;
-    if (!pThis->m_hWnd) {
-        impl__CreateWindowForSubclassedControl_COleControl__IEAAXXZ(pThis);
+    if (!pThis || !pDC) return;
+    if (!pThis->m_hWnd) impl__CreateWindowForSubclassedControl_COleControl__IEAAXXZ(pThis);
+    if (!pThis->m_hWnd) return;
+
+    HDC hdc = pDC->GetSafeHdc();
+    RECT window{};
+    ::GetWindowRect(pThis->m_hWnd, &window);
+    const SIZE from{window.right - window.left, window.bottom - window.top};
+    const SIZE to{rcBounds.right - rcBounds.left, rcBounds.bottom - rcBounds.top};
+    if (from.cx != to.cx || from.cy != to.cy) {
+        ::SetMapMode(hdc, MM_ANISOTROPIC);
+        ::SetWindowExtEx(hdc, from.cx, from.cy, nullptr);
+        ::SetViewportExtEx(hdc, to.cx, to.cy, nullptr);
     }
-    // TODO(clean-room): transcribed partially. Painting through the superclass
-    // window proc (CallWindowProcW) is not reproducible without a registered
-    // superclass WNDPROC.
-    (void)pDC;
+    ::SetWindowOrgEx(hdc, 0, 0, nullptr);
+    ::SetViewportOrgEx(hdc, rcBounds.left, rcBounds.top, nullptr);
+
+    WNDPROC* slot = pThis->GetSuperWndProcAddr();
+    WNDPROC superclass = pThis->m_pfnSuper ? pThis->m_pfnSuper : (slot ? *slot : nullptr);
+    if (!superclass) superclass = ::DefWindowProcW;
+    ::CallWindowProcW(superclass, pThis->m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(hdc),
+                      PRF_CHILDREN | PRF_CLIENT);
 }
 // The private window class and its 0xf0-byte allocation live in CControlFrameWnd.cpp.
 CWnd* OpenMfcCreateControlFrame(COleControl* control);
@@ -1146,7 +1407,7 @@ extern "C" void MS_ABI impl__DrawContent_COleControl__IEAAXPEAVCDC__AEAVCRect___
 {
     if (!pThis || !pDC) return;
     pThis->m_rcBounds = rc;
-    pThis->OnDraw(pDC, rc, rc);
+    CtlDraw(pThis, pDC, rc, rc);
 }
 // COleControl::DrawMetafile(CDC*, CRect&) — retail (0x1e0550):
 //     SaveDC, draw border, OnDrawMetafile (slot 0x2f8), RestoreDC.
@@ -1373,49 +1634,35 @@ extern "C" void MS_ABI impl__CreateTracker_COleControl__IEAAXHH_Z(
     if (!pThis) return;
     impl__CreateTracker_COleControl__IEAAXHHPEBUtagRECT___Z(pThis, nSize, bEnableResize, nullptr);
 }
-// COleControl::CreateTracker(int, int, LPCRECT) — retail (0x1f5520):
-//     style  = (nSize ? 0x10 : 0x0) | (bEnableResize ? 0x4 : 0x0);
-//     rect   = m_rcPos (adjusted by an internal helper);
-//     m_pRectTracker = new CRectTracker(rect, style);   // 0x60-byte object
-//     if (lpRect) CopyRect(&tracker->tail, lpRect);
-//     OnSetObjectRects(&m_rcPos, lpRect ? lpRect : &m_rcPos);   // virtual slot 0x330
+// COleControl::CreateTracker draws the UI-active border: grab handles outside
+// the control and/or a hatched border. The control's clip rectangle is kept
+// next to the tracker so that DestroyTracker can restore it. Both change the
+// window's size, hence the OnSetObjectRects calls.
 // Symbol: ?CreateTracker@COleControl@@IEAAXHHPEBUtagRECT@@@Z
 extern "C" void MS_ABI impl__CreateTracker_COleControl__IEAAXHHPEBUtagRECT___Z(
-    COleControl* pThis, int nSize, int bEnableResize, const RECT* lpRect)
+    COleControl* pThis, int bHandles, int bHatching, const RECT* lpRect)
 {
     if (!pThis) return;
-    const unsigned int style = (nSize != 0 ? 0x10u : 0x0u) |
-                               (bEnableResize != 0 ? 0x4u : 0x0u);
-    void* pTracker = ::operator new(0x60);
-    if (pTracker) {
-        RECT rc = { pThis->m_rcPos.left, pThis->m_rcPos.top,
-                    pThis->m_rcPos.right, pThis->m_rcPos.bottom };
-        impl___0CRectTracker__QEAA_PEBUtagRECT__I_Z(pTracker, &rc, style);
-    }
-    pThis->m_pRectTracker = pTracker;
-    const RECT rcPos = { pThis->m_rcPos.left, pThis->m_rcPos.top,
-                         pThis->m_rcPos.right, pThis->m_rcPos.bottom };
-    const RECT* notifyRect = lpRect ? lpRect : &rcPos;
-    pThis->OnSetObjectRects(&rcPos, notifyRect);
+    CtlDeleteTracker(pThis);
+    const unsigned int style = (bHandles ? 0x10u : 0u) |   // resizeOutside
+                               (bHatching ? 0x4u : 0u);    // hatchedBorder
+    auto* tracker = static_cast<CtlControlTracker*>(impl___2_YAPEAX_K_Z(sizeof(CtlControlTracker)));
+    impl___0CRectTracker__QEAA_PEBUtagRECT__I_Z(tracker, &CtlRect(pThis->m_rcPos), style);
+    tracker->clip = lpRect ? *lpRect : RECT{};
+    pThis->m_pRectTracker = tracker;
+    CtlUpdateTrackerRect(pThis);
+    const RECT* position = &CtlRect(pThis->m_rcPos);
+    CtlVirt<BOOL (MS_ABI*)(COleControl*, const RECT*, const RECT*)>(pThis, 0x330)(
+        pThis, position, lpRect ? lpRect : position);
 }
-// COleControl::DestroyTracker() — retail (0x1f5620):
-//     if (m_pRectTracker) { delete m_pRectTracker; m_pRectTracker = NULL; }
-//     OnSetObjectRects(&m_rcPos, &tracker-tail-state);   // virtual slot 0x330
 // Symbol: ?DestroyTracker@COleControl@@IEAAXXZ
 extern "C" void MS_ABI impl__DestroyTracker_COleControl__IEAAXXZ(COleControl* pThis)
 {
-    if (!pThis) return;
-    void* pTracker = pThis->m_pRectTracker;
-    if (pTracker) {
-        impl___1CRectTracker__UEAA_XZ(pTracker);
-        ::operator delete(pTracker);
-    }
-    pThis->m_pRectTracker = nullptr;
-    // TODO(clean-room): retail forwards the tracker's tail rect state here;
-    // m_rcPos is the closest named equivalent.
-    const RECT rcPos = { pThis->m_rcPos.left, pThis->m_rcPos.top,
-                         pThis->m_rcPos.right, pThis->m_rcPos.bottom };
-    pThis->OnSetObjectRects(&rcPos, &rcPos);
+    if (!pThis || !pThis->m_pRectTracker) return;
+    const RECT clip = static_cast<CtlControlTracker*>(pThis->m_pRectTracker)->clip;
+    CtlDeleteTracker(pThis);
+    CtlVirt<BOOL (MS_ABI*)(COleControl*, const RECT*, const RECT*)>(pThis, 0x330)(
+        pThis, &CtlRect(pThis->m_rcPos), &clip);
 }
 
 // COleControl::GetConnectionMap() const — retail mfc140u 0x1deff0 is
@@ -1465,198 +1712,111 @@ impl__GetConnectionHook_COleControl__MEAAPEAUIConnectionPoint__AEBU_GUID___Z(
     }
     return nullptr;
 }
-// COleControl::KeyDown(USHORT*) — retail mfc140u 0x1e3a00 (disassembled at the
-// identical mfc140 0x1e1920):
-//     const AFX_EVENTMAP* pMap = GetEventMap();          // virtual slot 0x4d0
-//     if (*(const BYTE*)pMap->lpStockEventMask /* +0x10 */ & 0x04) {
-//         short nShiftState = GetShiftState();           // helper 0x1e1670
-//         FireEvent(DISPID_KEYDOWN /* -602 */, params, pnChar, nShiftState);
-//         if (*pnChar)
-//             OnKeyDownEvent(*pnChar, nShiftState);      // vtable slot 0x348,
-//                                                        // both args by VALUE
-//     }
-// Slot 0x348 is ?OnKeyDownEvent@COleControl@@UEAAXGG@Z (two USHORTs), NOT
-// ?OnKeyDown@COleControl@@IEAAXIII@Z -- the latter is the WM_KEYDOWN message
-// handler at mfc140 0x1e17b0, which takes three UINTs and is implemented
-// further down this file.  (An earlier revision of this comment named it
-// "OnKeyDown" and showed it taking the pointer; the binary passes the
-// dereferenced 16-bit value in EDX.)
-// The stock-event-mask gate cannot be evaluated here: GetEventMap in this
-// file returns the zeroed COleControl root map, while OpenMFC does not expose
-// the derived control's event-map override or stock-mask storage. The fire is
-// therefore unconditional, matching the DoClick precedent above.
+// COleControl::KeyDown and KeyUp fire the stock event when the control's event
+// map has it. The container may change or clear the character; whatever is left
+// is reported to OnKeyDownEvent / OnKeyUpEvent.
 // Symbol: ?KeyDown@COleControl@@IEAAXPEAG@Z
 extern "C" void MS_ABI impl__KeyDown_COleControl__IEAAXPEAG_Z(
     COleControl* pThis, unsigned short* pnChar)
 {
-    if (!pThis || !pnChar) return;
-    pThis->FireKeyDown(pnChar, GetShiftState());
-    // TODO(clean-room): retail also forwards to the virtual OnKeyDownEvent
-    // (vtable slot 0x348) when *pnChar != 0; not modeled in the header.
+    if (!pThis || !pnChar || !(CtlStockEvents(pThis) & kCtlEventKeyDown)) return;
+    const short shift = GetShiftState();
+    pThis->FireKeyDown(pnChar, shift);
+    if (*pnChar != 0)
+        CtlVirt<void (MS_ABI*)(COleControl*, unsigned short, unsigned short)>(pThis, 0x348)(
+            pThis, *pnChar, static_cast<unsigned short>(shift));
 }
-// COleControl::KeyUp(USHORT*) — retail mfc140u 0x1e3970 (disassembled at the
-// identical mfc140 0x1e1890): the mirror image of KeyDown, gated on stock-event
-// mask bit 0x10, firing DISPID_KEYUP (-604) and then forwarding to virtual slot
-// 0x350 = ?OnKeyUpEvent@COleControl@@UEAAXGG@Z with (*pnChar, nShiftState) by
-// value.  (Slot 0x350 is OnKeyUpEvent, not ?OnKeyUp@COleControl@@IEAAXIII@Z,
-// which is the WM_KEYUP message handler at mfc140 0x1e1820.)
 // Symbol: ?KeyUp@COleControl@@IEAAXPEAG@Z
 extern "C" void MS_ABI impl__KeyUp_COleControl__IEAAXPEAG_Z(
     COleControl* pThis, unsigned short* pnChar)
 {
-    if (!pThis || !pnChar) return;
-    pThis->FireKeyUp(pnChar, GetShiftState());
-    // TODO(clean-room): retail also forwards to the virtual OnKeyUpEvent
-    // (vtable slot 0x350) when *pnChar != 0; not modeled in the header.
+    if (!pThis || !pnChar || !(CtlStockEvents(pThis) & kCtlEventKeyUp)) return;
+    const short shift = GetShiftState();
+    pThis->FireKeyUp(pnChar, shift);
+    if (*pnChar != 0)
+        CtlVirt<void (MS_ABI*)(COleControl*, unsigned short, unsigned short)>(pThis, 0x350)(
+            pThis, *pnChar, static_cast<unsigned short>(shift));
 }
-// COleControl::OnChar(UINT, UINT, UINT) — retail mfc140u 0x1e3b70
-// (disassembled at the identical mfc140 0x1e1a90):
-//     BOOL bLead = IsDBCSLeadByte((BYTE)nChar);
-//     USHORT ch  = (USHORT)nChar;
-//     if (*(const BYTE*)GetEventMap()->lpStockEventMask & 0x08) { // slot 0x4d0
-//         HWND hWnd = m_hWnd;
-//         if (bLead && PeekMessage(&msg, m_hWnd, WM_CHAR, WM_CHAR, PM_NOYIELD))
-//             ch = (nChar << 8) | LOWORD(msg.wParam);      // merge the pair
-//         FireEvent(DISPID_KEYPRESS /* -603 */, params, &ch);
-//         if (ch) OnKeyPressEvent(ch);                     // vtable slot 0x358,
-//                                                          // the USHORT by VALUE
-//         if (m_hWnd != hWnd) return;
-//     }
-//     if (ch != 0) {
-//         ... DBCS re-split / lead-byte bookkeeping ...
-//         DefWindowProc(WM_CHAR, ch, MAKELONG(nRepCnt, nFlags)); // slot 0x248
-//     }
-//     ... trailing lead-byte cleanup when IsDBCSLeadByte was true ...
-// Two things this file does NOT reproduce and the comment above used to hide:
-// (1) the stock-event-mask gate -- this file's GetEventMap returns only the
-// zeroed COleControl root map, not a derived control's map, so the fire below
-// is unconditional, as for KeyDown; (2) everything after the fire,
-// i.e. the DefWindowProc(WM_CHAR, ...) forwarding and its DBCS bookkeeping.
-// Slot 0x358 is ?OnKeyPressEvent@COleControl@@UEAAXG@Z, not the WM_CHAR handler.
+// COleControl::OnChar fires KeyPress, reports the resulting character to
+// OnKeyPressEvent and passes it on to the default window procedure. A
+// character the container cleared goes no further.
 // Symbol: ?OnChar@COleControl@@IEAAXIII@Z
 extern "C" void MS_ABI impl__OnChar_COleControl__IEAAXIII_Z(
     COleControl* pThis, unsigned int nChar, unsigned int nRepCnt,
     unsigned int nFlags)
 {
     if (!pThis) return;
-    (void)nRepCnt;
-    (void)nFlags;
+    const HWND window = pThis->m_hWnd;
     unsigned short ch = static_cast<unsigned short>(nChar);
-    if (::IsDBCSLeadByte(static_cast<BYTE>(nChar)) && pThis->m_hWnd) {
-        MSG msg;
-        if (::PeekMessageW(&msg, pThis->m_hWnd, WM_CHAR, WM_CHAR, PM_NOYIELD)) {
-            ch = static_cast<unsigned short>((nChar << 8) |
-                                             (msg.wParam & 0xFFFF));
-        }
+    if (CtlStockEvents(pThis) & kCtlEventKeyPress) {
+        pThis->FireKeyPress(&ch);
+        if (ch != 0)
+            CtlVirt<void (MS_ABI*)(COleControl*, unsigned short)>(pThis, 0x358)(pThis, ch);
+        if (pThis->m_hWnd != window) return;
     }
-    pThis->FireKeyPress(&ch);
-    // TODO(clean-room): retail also forwards to the virtual OnKeyPressEvent
-    // (vtable slot 0x358, the USHORT by value) when ch != 0, and then falls
-    // through to DefWindowProc(WM_CHAR, ch, MAKELONG(nRepCnt, nFlags)); neither
-    // is reproduced here (the slot is not modeled and the WM_CHAR forwarding
-    // was never transcribed).
+    if (ch != 0)
+        CtlDefWindowProc(pThis, WM_CHAR, ch, PackLParam(static_cast<long>(nRepCnt), static_cast<long>(nFlags)));
 }
-// COleControl::OnClick(USHORT) — retail (0x1e43e0) fires DISPID_CLICK
-// (event-map gate omitted, as for DoClick).
+// COleControl::OnClick fires the Click event if the control has it.
 // Symbol: ?OnClick@COleControl@@UEAAXG@Z
 extern "C" void MS_ABI impl__OnClick_COleControl__UEAAXG_Z(
     COleControl* pThis, unsigned short /*nButton*/)
 {
-    if (!pThis) return;
-    pThis->FireClick();
+    if (pThis && (CtlStockEvents(pThis) & kCtlEventClick)) pThis->FireClick();
 }
-// COleControl::OnButtonDown(USHORT, UINT, CPoint) — retail (0x1e4280):
-//     if (nButton == MK_LBUTTON) SetFocus();   // windowless-aware
-//     ButtonDown(nButton, nShiftState, point);
-//     if (m_hWnd unchanged) <message-map notify>
+// Shared WM_xBUTTONDOWN handling: the left button takes the focus, the stock
+// events are fired, and the message continues to the default handler unless an
+// event handler destroyed or replaced the window.
 // Symbol: ?OnButtonDown@COleControl@@IEAAXGIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnButtonDown_COleControl__IEAAXGIVCPoint___Z(
     COleControl* pThis, unsigned short nButton, unsigned int nShiftState,
     unsigned long long pt)
 {
     if (!pThis) return;
-    if (nButton == 1 /* MK_LBUTTON */) {
-        if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) {
-            void* pSite = pThis->m_pInPlaceSite;
-            if (pSite) {
-                // IOleInPlaceSiteWindowless::SetFocus(TRUE) is slot 22.
-                void** vft = *static_cast<void***>(pSite);
-                auto* fn = reinterpret_cast<HRESULT (STDMETHODCALLTYPE*)(void*, BOOL)>(vft[22]);
-                fn(pSite, TRUE);
-            }
-        } else if (pThis->m_hWnd) {
-            ::SetFocus(pThis->m_hWnd);
-        }
-    }
-    impl__ButtonDown_COleControl__IEAAXGIVCPoint___Z(
-        pThis, nButton, nShiftState, pt);
-    // TODO(clean-room): retail notifies the message-map machinery when the
-    // window is unchanged; not modeled.
+    const HWND window = pThis->m_hWnd;
+    if (nButton == 1 /* left */)
+        impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(pThis);
+    impl__ButtonDown_COleControl__IEAAXGIVCPoint___Z(pThis, nButton, nShiftState, pt);
+    if (pThis->m_hWnd == window) (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
-// COleControl::OnButtonDblClk(USHORT, UINT, CPoint) — retail (0x1e4370):
-//     ButtonDblClk(nButton, nShiftState, point);
-//     if (m_hWnd unchanged) <message-map notify>
 // Symbol: ?OnButtonDblClk@COleControl@@IEAAXGIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnButtonDblClk_COleControl__IEAAXGIVCPoint___Z(
     COleControl* pThis, unsigned short nButton, unsigned int nShiftState,
     unsigned long long pt)
 {
     if (!pThis) return;
-    impl__ButtonDblClk_COleControl__IEAAXGIVCPoint___Z(
-        pThis, nButton, nShiftState, pt);
-    // TODO(clean-room): retail notifies the message-map machinery when the
-    // window is unchanged; not modeled.
+    const HWND window = pThis->m_hWnd;
+    impl__ButtonDblClk_COleControl__IEAAXGIVCPoint___Z(pThis, nButton, nShiftState, pt);
+    if (pThis->m_hWnd == window) (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
-// COleControl::OnButtonUp(USHORT, UINT, CPoint) — retail (0x1e42d0):
-//     ButtonUp(nButton, nShiftState, point);
-//     if (m_hWnd unchanged && (flags & 0x1c00) == 0x1400) {
-//         // m_bInPlaceActive && !m_bUIActive && m_bPendingUIActivation
-//         m_bPendingUIActivation = 0;
-//         if (GetFocus() != m_hWnd && !IsChild(m_hWnd, GetFocus()))
-//             <virtual SetFocus, vtable slot 0x508>;
-//     }
+// Shared WM_xBUTTONUP handling. The default handler runs first; the release
+// that ends a click on an inactive control then completes its UI activation,
+// provided the focus is still inside the control.
 // Symbol: ?OnButtonUp@COleControl@@IEAAXGIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnButtonUp_COleControl__IEAAXGIVCPoint___Z(
     COleControl* pThis, unsigned short nButton, unsigned int nShiftState,
     unsigned long long pt)
 {
     if (!pThis) return;
-    impl__ButtonUp_COleControl__IEAAXGIVCPoint___Z(
-        pThis, nButton, nShiftState, pt);
-    if (pThis->m_bInPlaceActive && !pThis->m_bUIActive &&
-        pThis->m_bPendingUIActivation) {
+    const HWND window = pThis->m_hWnd;
+    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (pThis->m_hWnd != window) return;
+    impl__ButtonUp_COleControl__IEAAXGIVCPoint___Z(pThis, nButton, nShiftState, pt);
+    if (pThis->m_hWnd != window) return;
+    if (pThis->m_bInPlaceActive && !pThis->m_bUIActive && pThis->m_bPendingUIActivation) {
         pThis->m_bPendingUIActivation = 0;
-        HWND hFocus = ::GetFocus();
-        if (hFocus != pThis->m_hWnd && !::IsChild(pThis->m_hWnd, hFocus)) {
-            // TODO(clean-room): retail dispatches the windowless SetFocus
-            // virtual (vtable slot 0x508); not modeled in the header.
-        }
+        const HWND focus = ::GetFocus();
+        if (window && (focus == window || ::IsChild(window, focus)))
+            CtlVirt<HRESULT (MS_ABI*)(COleControl*, BOOL, MSG*)>(pThis, 0x508)(pThis, TRUE, nullptr);
     }
 }
-// COleControl::OnCancelMode() — retail (0x1e43a0):
-//     <message-map notify>
-//     if (m_iButtonState || m_iDblClkState) {   // bits 4-9 of the 0x160 word
-//         ReleaseCapture();                     // windowless-aware
-//         m_iButtonState = 0;  m_iDblClkState = 0;
-//     }
 // Symbol: ?OnCancelMode@COleControl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnCancelMode_COleControl__IEAAXXZ(COleControl* pThis)
 {
     if (!pThis) return;
-    // TODO(clean-room): retail first forwards to the message-map machinery;
-    // not modeled.
+    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
     if (pThis->m_iButtonState != 0 || pThis->m_iDblClkState != 0) {
-        if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) {
-            void* pSite = pThis->m_pInPlaceSite;
-            if (pSite) {
-                // IOleInPlaceSiteWindowless::SetCapture(FALSE) is slot 20.
-                void** vft = *static_cast<void***>(pSite);
-                auto* fn = reinterpret_cast<HRESULT (STDMETHODCALLTYPE*)(void*, BOOL)>(vft[20]);
-                fn(pSite, FALSE);
-            }
-        } else {
-            ::ReleaseCapture();
-        }
+        pThis->ReleaseCapture();
         pThis->m_iButtonState = 0;
         pThis->m_iDblClkState = 0;
     }
@@ -1704,70 +1864,47 @@ extern "C" void MS_ABI impl__OnForeColorChanged_COleControl__UEAAXXZ(
     if (!pThis) return;
     pThis->InvalidateControl(nullptr, TRUE);
 }
-// COleControl::OnFontChanged() — retail (0x1ee280), when a window is
-// attached, pushes the font holder's HFONT to the window with WM_SETFONT and
-// remembers it in m_hFontPrev (resetting both when the holder has no font),
-// then invalidates. The event-map gate and the PreCreateWindow check are not
-// modeled.
+// COleControl::OnFontChanged. A subclassed control whose dispatch map has the
+// stock Font property is given the new font with WM_SETFONT. The control locks
+// the HFONT it hands out (m_hFontPrev) until it is replaced.
 // Symbol: ?OnFontChanged@COleControl@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFontChanged_COleControl__UEAAXXZ(
     COleControl* pThis)
 {
     if (!pThis) return;
-    if (pThis->m_hWnd) {
-        if (pThis->m_font.m_pFont != nullptr) {
-            HFONT hFont = impl__GetFontHandle_CFontHolder__QEAAPEAUHFONT____XZ(
-                &pThis->m_font);
-            ::SendMessageW(pThis->m_hWnd, WM_SETFONT,
-                           reinterpret_cast<WPARAM>(hFont), TRUE);
-            pThis->m_hFontPrev = hFont;
-        } else {
-            ::SendMessageW(pThis->m_hWnd, WM_SETFONT, 0, FALSE);
-            pThis->m_hFontPrev = nullptr;
-        }
+    if (pThis->m_hWnd && (CtlStockProperties(pThis) & 4 /* Font */) &&
+        CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis)) {
+        IFont* font = CtlFont(pThis);
+        HFONT handle = font ? CtlFontHandle(font) : nullptr;
+        if (handle) font->AddRefHfont(handle);
+        ::SendMessageW(pThis->m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(handle), 0);
+        if (pThis->m_hFontPrev && font) font->ReleaseHfont(pThis->m_hFontPrev);
+        pThis->m_hFontPrev = handle;
     }
-    pThis->InvalidateControl(nullptr, TRUE);
+    impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(pThis, nullptr, TRUE);
 }
-// COleControl::OnDoVerb(long, MSG*, HWND, const RECT*) — retail (0x1e7350)
-// tail-jumps to the OLE verb-map walker: the base control declares no verb
-// map and reports FALSE for every verb.
+// COleControl::OnDoVerb runs the ON_OLEVERB / ON_STDOLEVERB handlers in the
+// control's message map; FALSE leaves the verb to the standard handling.
 // Symbol: ?OnDoVerb@COleControl@@UEAAHJPEAUtagMSG@@PEAUHWND__@@PEBUtagRECT@@@Z
 extern "C" int MS_ABI impl__OnDoVerb_COleControl__UEAAHJPEAUtagMSG__PEAUHWND____PEBUtagRECT___Z(
-    COleControl* pThis, long /*iVerb*/, MSG* /*lpmsg*/, HWND /*hwndParent*/,
-    const RECT* /*lpRect*/)
+    COleControl* pThis, long iVerb, MSG* lpmsg, HWND hwndParent, const RECT* lpRect)
 {
-    if (!pThis) return FALSE;
-    // TODO(clean-room): transcribed partially. The verb-map walk and dispatch
-    // are not modeled; the base class returns FALSE (verb not handled).
-    return FALSE;
+    return pThis && pThis->DoOleVerb(iVerb, lpmsg, hwndParent, lpRect);
 }
-// COleControl::OnEnumVerbs(IEnumOLEVERB**) — retail (0x1e73d0) tail-jumps to
-// the OLE verb-map enumerator builder. The base control has no verb map, so
-// the out-pointer is set to NULL and FALSE is returned (no verbs to report).
 // Symbol: ?OnEnumVerbs@COleControl@@UEAAHPEAPEAUIEnumOLEVERB@@@Z
 extern "C" int MS_ABI impl__OnEnumVerbs_COleControl__UEAAHPEAPEAUIEnumOLEVERB___Z(
     COleControl* pThis, void** ppEnumOleVerb)
 {
-    if (!pThis || !ppEnumOleVerb) return FALSE;
-    *ppEnumOleVerb = nullptr;
-    // TODO(clean-room): transcribed partially. The verb-map enumeration is
-    // not modeled; the base class reports no enumerator.
-    return FALSE;
+    return pThis && pThis->EnumOleVerbs(reinterpret_cast<IEnumOLEVERB**>(ppEnumOleVerb));
 }
-// COleControl::OnEdit(MSG*, HWND, const RECT*) — retail (0x1e1290):
-//     CopyRect(&m_rcPos, lpRect);
-//     return SUCCEEDED(<virtual edit activator, vtable slot 0x508>(1, lpmsg));
-// The virtual is not modeled; the rect update is kept, the activation step
-// reported as unhandled.
+// COleControl::OnEdit UI-activates the control at lpRect.
 // Symbol: ?OnEdit@COleControl@@UEAAHPEAUtagMSG@@PEAUHWND__@@PEBUtagRECT@@@Z
 extern "C" int MS_ABI impl__OnEdit_COleControl__UEAAHPEAUtagMSG__PEAUHWND____PEBUtagRECT___Z(
-    COleControl* pThis, MSG* /*lpmsg*/, HWND /*hwndParent*/, const RECT* lpRect)
+    COleControl* pThis, MSG* lpmsg, HWND /*hwndParent*/, const RECT* lpRect)
 {
-    if (!pThis || !lpRect) return FALSE;
-    ::CopyRect(pThis->m_rcPos, lpRect);
-    // TODO(clean-room): retail dispatches the virtual in-place edit activator
-    // (vtable slot 0x508) and returns SUCCEEDED(hr); not modeled.
-    return FALSE;
+    if (!pThis) return FALSE;
+    if (lpRect) ::CopyRect(pThis->m_rcPos, lpRect);
+    return SUCCEEDED((CtlVirt<HRESULT (MS_ABI*)(COleControl*, BOOL, MSG*)>(pThis, 0x508)(pThis, TRUE, lpmsg)));
 }
 // COleControl::OnDrawMetafile(CDC*, const CRect&) — retail (0x1e0600) simply
 // forwards to OnDraw(pDC, rcBounds, rcBounds) through the vtable.
@@ -1776,7 +1913,7 @@ extern "C" void MS_ABI impl__OnDrawMetafile_COleControl__UEAAXPEAVCDC__AEBVCRect
     COleControl* pThis, CDC* pDC, const CRect& rcBounds)
 {
     if (!pThis || !pDC) return;
-    pThis->OnDraw(pDC, rcBounds, rcBounds);
+    CtlDraw(pThis, pDC, rcBounds, rcBounds);
 }
 // Symbol: ?OnEraseBkgnd@COleControl@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_COleControl__IEAAHPEAVCDC___Z(COleControl* pThis, CDC*)
@@ -1794,79 +1931,50 @@ extern "C" int MS_ABI impl__OnCreate_COleControl__IEAAHPEAUtagCREATESTRUCTW___Z(
         return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
     return 0;
 }
-// COleControl::OnDestroy() — retail (0x1e2800):
-//     if (m_hFontPrev) {
-//         SendMessageW(m_hWnd, WM_SETFONT, 0, 0);
-//         <release the old font through the CFontHolder>;
-//         m_hFontPrev = NULL;
-//     }
-//     <CWnd::OnDestroy>
-// The font-holder release and the base-class child destruction are not
-// modeled; the WM_SETFONT reset and the handle drop are kept.
+// COleControl::OnDestroy takes the stock font back from a subclassed control
+// and unlocks it, then lets CWnd finish.
 // Symbol: ?OnDestroy@COleControl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_COleControl__IEAAXXZ(COleControl* pThis)
 {
     if (!pThis) return;
     if (pThis->m_hFontPrev) {
-        if (pThis->m_hWnd) {
-            ::SendMessageW(pThis->m_hWnd, WM_SETFONT, 0, 0);
-        }
+        if (pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_SETFONT, 0, 0);
+        if (IFont* font = CtlFont(pThis)) font->ReleaseHfont(pThis->m_hFontPrev);
         pThis->m_hFontPrev = nullptr;
     }
-    // TODO(clean-room): retail also releases the old font via the CFontHolder
-    // and forwards to CWnd::OnDestroy; not modeled.
+    impl__OnDestroy_CWnd__IEAAXXZ(pThis);
 }
-// COleControl::OnFinalRelease() — retail (0x1dfbe0):
-//     if (m_bFinalReleaseCalled) return;
-//     m_bFinalReleaseCalled = 1;
-//     <in-place teardown>
-//     if (m_hWnd) DestroyWindow();
-//     <delete this>
-// The delete is deliberately omitted (OpenMFC objects may be owned by the
-// caller); the guard and window destruction are kept.
+// COleControl::OnFinalRelease destroys the window, drops every interface the
+// control still holds and deletes it. The flag stops the releases made here
+// from ending up in a second call.
 // Symbol: ?OnFinalRelease@COleControl@@MEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_COleControl__MEAAXXZ(COleControl* pThis)
 {
-    if (!pThis) return;
-    if (pThis->m_bFinalReleaseCalled) return;
+    if (!pThis || pThis->m_bFinalReleaseCalled) return;
     pThis->m_bFinalReleaseCalled = 1;
-    if (pThis->m_hWnd) {
-        pThis->DestroyWindow();
-    }
-    // TODO(clean-room): retail releases the in-place state and deletes the
-    // control; both are not modeled.
+    if (pThis->m_hWnd) pThis->DestroyWindow();
+    impl__ReleaseCaches_COleControl__IEAAXXZ(pThis);
+    delete pThis;
 }
-// COleControl::OnFrameClose() — retail (0x1e1010): hides, reparents and
-// destroys the open frame window (m_pReflect, else the control itself), then
-// clears m_bOpen/m_pWndOpenFrame, closes the OLE object and notifies the
-// advise holder. The notification steps are not modeled.
+// COleControl::OnFrameClose, called while the open (not in-place) frame window
+// closes. The control's window is hidden and taken out of the dying frame so
+// that it can be shown again later; the object is then closed, which saves it
+// if it is dirty, and the container is told.
 // Symbol: ?OnFrameClose@COleControl@@MEAAXXZ
 extern "C" void MS_ABI impl__OnFrameClose_COleControl__MEAAXXZ(COleControl* pThis)
 {
     if (!pThis) return;
-    CWnd* pFrame = pThis->m_pReflect;
-    if (pFrame == nullptr) {
-        pFrame = static_cast<CWnd*>(pThis);
+    CWnd* window = pThis->m_pReflect ? pThis->m_pReflect : static_cast<CWnd*>(pThis);
+    if (window->m_hWnd) {
+        ::SetWindowPos(window->m_hWnd, nullptr, 0, 0, 0, 0,
+                       SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_HIDEWINDOW);
+        ::SetParent(window->m_hWnd, nullptr);
     }
-    if (pFrame && pFrame->m_hWnd) {
-        // Retail flags: SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|
-        // SWP_HIDEWINDOW (0x97).
-        ::SetWindowPos(pFrame->m_hWnd, nullptr, 0, 0, 0, 0, 0x97);
-        ::SetParent(pFrame->m_hWnd, nullptr);
-        ::DestroyWindow(pFrame->m_hWnd);
-    }
-    pThis->m_bOpen = 0;   // btrl $0xd on the 0x160 word
+    pThis->m_bOpen = 0;
     pThis->m_pWndOpenFrame = nullptr;
-    if (pThis->m_xOleObject) {
-        // IOleObject::Close(OLECLOSE_SAVEIFDIRTY) is slot 6 of the object's
-        // vtable.
-        void* pObj = pThis->m_xOleObject;
-        void** vft = *static_cast<void***>(pObj);
-        auto* fn = reinterpret_cast<HRESULT (STDMETHODCALLTYPE*)(void*, DWORD)>(vft[6]);
-        fn(pObj, OLECLOSE_SAVEIFDIRTY);
-    }
-    // TODO(clean-room): retail also notifies the in-place active object and
-    // the OLE advise holder; not modeled.
+    impl__Close_XOleObject_COleControl__UEAAJK_Z(&pThis->m_xOleObject, OLECLOSE_SAVEIFDIRTY);
+    impl__SendAdvise_COleControl__IEAAXI_Z(pThis, 6);   // hidden
+    impl__SendAdvise_COleControl__IEAAXI_Z(pThis, 1);   // closed
 }
 // COleControl::OnEnterIdle(UINT, CWnd*) — retail (0x1e2640):
 //     if (nIdle != MSGF_DIALOGBOX) return;
@@ -1884,31 +1992,85 @@ extern "C" void MS_ABI impl__OnEnterIdle_COleControl__IEAAXIPEAVCWnd___Z(
                        static_cast<WPARAM>(pThis->m_nIDTracking), 0);
     }
 }
-// COleControl::OnActivateInPlace(int, MSG*) — retail (0x1e4c40) is the full
-// in-place activation handshake. Only the early paths are reproducible:
-// the m_bOpen fast path (activate the open frame window) and the null-site
-// E_UNEXPECTED result; the windowless negotiation is not modeled.
+// COleControl::OnActivateInPlace — the in-place activation handshake of the OLE
+// documentation, with the extended and windowless sites used when
+// GetControlFlags asks for them (noFlickerActivate / windowlessActivate) and
+// the container supports them.
 // Symbol: ?OnActivateInPlace@COleControl@@MEAAJHPEAUtagMSG@@@Z
 extern "C" long MS_ABI impl__OnActivateInPlace_COleControl__MEAAJHPEAUtagMSG___Z(
-    COleControl* pThis, int /*lVerb*/, MSG* /*lpmsg*/)
+    COleControl* pThis, int bUIActivate, MSG* pMsg)
 {
-    if (!pThis) return 0x8000ffff;   // E_UNEXPECTED
+    if (!pThis) return E_UNEXPECTED;
     if (pThis->m_bOpen) {
-        CWnd* pFrame = pThis->m_pWndOpenFrame;
-        if (pFrame && pFrame->m_hWnd) {
-            ::SetActiveWindow(pFrame->m_hWnd);
+        // Already open in its own frame: just bring that to the front.
+        if (pThis->m_pWndOpenFrame) ::SetActiveWindow(pThis->m_pWndOpenFrame->m_hWnd);
+        impl__SendAdvise_COleControl__IEAAXI_Z(pThis, 5);
+        return S_OK;
+    }
+    if (!pThis->m_pClientSite) return E_UNEXPECTED;
+
+    if (pThis->m_bInPlaceActive && (!bUIActivate || pThis->m_bUIActive)) {
+        // Nothing to activate; make sure the control is where it should be.
+        HWND parent = nullptr;
+        if (!pThis->m_bInPlaceSiteWndless) {
+            static_cast<IOleInPlaceSite*>(pThis->m_pInPlaceSite)->GetWindow(&parent);
+            CWnd* window = pThis->m_pReflect ? pThis->m_pReflect : static_cast<CWnd*>(pThis);
+            if (parent && window->m_hWnd && ::GetParent(window->m_hWnd) != parent)
+                CtlVirt<void (MS_ABI*)(COleControl*, HWND, HWND)>(pThis, 0x470)(pThis, window->m_hWnd, parent);
         }
-        // TODO(clean-room): retail also routes the message through the
-        // container's TranslateAccelerator; not modeled.
-        return 0;   // S_OK
+        CtlVirt<BOOL (MS_ABI*)(COleControl*, const RECT*, const RECT*)>(pThis, 0x330)(
+            pThis, &CtlRect(pThis->m_rcPos), nullptr);
+        return S_OK;
     }
-    if (!pThis->m_pInPlaceSite && !pThis->m_pClientSite) {
-        return 0x8000ffff;   // E_UNEXPECTED
+
+    if (!pThis->m_pInPlaceSite && !CtlQueryInPlaceSite(pThis)) return E_FAIL;
+    if (pThis->m_bInPlaceSiteWndless &&
+        static_cast<IOleInPlaceSiteWindowless*>(pThis->m_pInPlaceSite)->CanWindowlessActivate() != S_OK)
+        pThis->m_bInPlaceSiteWndless = 0;
+
+    auto* site = static_cast<IOleInPlaceSite*>(pThis->m_pInPlaceSite);
+    auto* siteEx = pThis->m_bInPlaceSiteEx ? static_cast<IOleInPlaceSiteEx*>(site) : nullptr;
+    if (site->CanInPlaceActivate() != S_OK)
+        return CtlVirt<HRESULT (MS_ABI*)(COleControl*, BOOL, MSG*)>(pThis, 0x4e0)(pThis, FALSE, pMsg);
+
+    if (!pThis->m_bInPlaceActive) {
+        if (siteEx) {
+            BOOL noRedraw = FALSE;
+            siteEx->OnInPlaceActivateEx(&noRedraw, pThis->m_bInPlaceSiteWndless ? ACTIVATE_WINDOWLESS : 0);
+            pThis->m_bNoRedraw = noRedraw != FALSE;
+        } else {
+            site->OnInPlaceActivate();
+        }
+        pThis->m_bInPlaceActive = 1;
     }
-    // TODO(clean-room): transcribed partially. The site negotiation,
-    // windowless activation and SetObjectRects handshake are not modeled;
-    // report success without side effects.
-    return 0;   // S_OK
+
+    HWND parent = nullptr;
+    site->GetWindow(&parent);
+    CtlRelease(pThis->m_pInPlaceFrame);
+    CtlRelease(pThis->m_pInPlaceDoc);
+    RECT clip{};
+    pThis->m_frameInfo.cb = sizeof(pThis->m_frameInfo);
+    site->GetWindowContext(reinterpret_cast<IOleInPlaceFrame**>(&pThis->m_pInPlaceFrame),
+                           reinterpret_cast<IOleInPlaceUIWindow**>(&pThis->m_pInPlaceDoc),
+                           &CtlRect(pThis->m_rcPos), &clip, &pThis->m_frameInfo);
+
+    if (!pThis->m_bInPlaceSiteWndless) {
+        RECT visible{};
+        ::IntersectRect(&visible, &CtlRect(pThis->m_rcPos), &clip);
+        const CRect position = pThis->m_rcPos;
+        if (!CtlVirt<BOOL (MS_ABI*)(COleControl*, HWND, const CRect&, const RECT*)>(pThis, 0x4c0)(
+                pThis, parent, position, &visible)) {
+            pThis->m_bInPlaceActive = 0;
+            CtlRelease(pThis->m_pInPlaceFrame);
+            CtlRelease(pThis->m_pInPlaceDoc);
+            return E_FAIL;
+        }
+    }
+
+    if (bUIActivate) CtlActivateUI(pThis, site, siteEx, clip);
+    if (pMsg) impl__ForwardActivationMsg_COleControl__IEAAXPEAUtagMSG___Z(pThis, pMsg);
+    impl__SendAdvise_COleControl__IEAAXI_Z(pThis, 7);   // ShowObject
+    return S_OK;
 }
 // COleControl::OnEventAdvise(int) — retail mfc140u RVA 0x27d0 is a bare `ret $0x0`;
 // the base body returns without reading either argument.
@@ -1925,22 +2087,25 @@ extern "C" void MS_ABI impl__OnFreezeEvents_COleControl__UEAAXH_Z(
 {
     // Documented stub: retail's base body is a bare return (mfc140u RVA 0x27d0).
 }
-// COleControl::Load(const wchar_t*, CDataPathProperty&) — retail (0x1ef410):
-//     prop.SetControl(this);                 ; store this at prop+0x60
-//     prop.Open(lpszPath, 0);                ; virtual, vtable slot 0xe0
-// CDataPathProperty is not declared in OpenMFC, so the parameter is carried
-// as void* and the two retail offsets are used directly.
+// CDataPathProperty as declared in afxctl.h: m_pControl is its first member.
+namespace {
+struct CtlDataPathProperty {
+    BYTE asyncMonikerFile[0x60];
+    COleControl* control;
+    CString path;
+};
+}
+// COleControl::Load resets a data path property to a new path and starts
+// loading it on behalf of this control.
 // Symbol: ?Load@COleControl@@QEAAXPEB_WAEAVCDataPathProperty@@@Z
 extern "C" void MS_ABI impl__Load_COleControl__QEAAXPEB_WAEAVCDataPathProperty___Z(
     COleControl* pThis, const wchar_t* lpszPath, void* pProp)
 {
     if (!pThis || !pProp) return;
-    // TODO(clean-room): CDataPathProperty is not declared in OpenMFC; the
-    // 0x60 member slot and vtable slot 0xe0 come from the retail disassembly.
-    *reinterpret_cast<void**>(static_cast<char*>(pProp) + 0x60) = pThis;
-    void** vft = *static_cast<void***>(pProp);
-    auto* fn = reinterpret_cast<void (STDMETHODCALLTYPE*)(void*, const wchar_t*, unsigned int)>(vft[0xe0 / 8]);
-    fn(pProp, lpszPath, 0);
+    static_cast<CtlDataPathProperty*>(pProp)->control = pThis;
+    // afxctl.h: virtual BOOL Open(LPCTSTR lpszPath, CFileException* pError).
+    CtlVirt<BOOL (MS_ABI*)(void*, const wchar_t*, CFileException*)>(pProp, 28 * sizeof(void*))(
+        pProp, lpszPath, nullptr);
 }
 
 namespace {
@@ -2310,6 +2475,7 @@ BOOL COleControl::CControlDataSource::OnSetData(FORMATETC* f, STGMEDIUM* medium,
 {
     return impl__OnSetData_CControlDataSource_COleControl__MEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(this, f, medium, release);
 }
+static void CtlInstallInterfaceParts(COleControl* control);
 COleControl::COleControl() {
     // Zero the whole retail member block, then set the members whose retail
     // initial values are not zero. Members live at fixed offsets now, so this
@@ -2323,7 +2489,7 @@ COleControl::COleControl() {
     m_cxExtent = ::MulDiv(2540, 100, data.cxPixelsPerInch);
     m_cyExtent = ::MulDiv(2540, 50, data.cyPixelsPerInch);
     m_bAutoMenuEnable = 1;
-    m_bAutoClip = 1;
+    m_bAutoClip = 1;                // left unset by the reference until a site is known
     m_bCountOnAmbients = 1;
     m_sAppearance = 0;
     m_bEnabled = TRUE;
@@ -2344,6 +2510,7 @@ COleControl::COleControl() {
     m_xPropConnPt.m_nOffset = offsetof(COleControl, m_xPropConnPt);
     ++impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ()->m_nCtrlRef; // Retail 0x1df782.
     GetOleControlState(this, true);
+    CtlInstallInterfaceParts(this);
 }
 COleControl::~COleControl() {
     if (m_pDataSource) {
@@ -2352,6 +2519,19 @@ COleControl::~COleControl() {
         delete source;
     }
     if (m_hWnd) impl__DestroyWindow_CWnd__UEAAHXZ(this);
+    if (CWnd* reflector = std::exchange(m_pReflect, nullptr)) {
+        // The reflector stays alive between two control windows and goes with the control.
+        impl__SetControl_CReflectorWnd__QEAAXPEAVCOleControl___Z(reflector, nullptr);
+        reflector->DestroyWindow();   // deletes it
+    }
+    impl__ReleaseCaches_COleControl__IEAAXXZ(this);
+    if (!m_bOpen) CtlDeleteTracker(this);
+    if (auto* info = static_cast<CtlUIActiveInfo*>(std::exchange(m_pUIActiveInfo, nullptr))) {
+        if (info->menu) ::DestroyMenu(info->menu);
+        if (info->descriptor) ::OleDestroyMenuDescriptor(info->descriptor);
+        impl___3_YAXPEAX_Z(info);
+    }
+    impl__ReleaseFont_CFontHolder__QEAAXXZ(&m_font);
     CtlReleaseParkingWindow();
     impl___1CConnectionPoint__UEAA_XZ(&m_xPropConnPt);
     impl___1CConnectionPoint__UEAA_XZ(&m_xEventConnPt);
@@ -2443,48 +2623,26 @@ void COleControl::FireEvent(DISPID dispId, BYTE* pbParams, ...) {
     FireEventV(dispId, pbParams, args);
     va_end(args);
 }
+// Fires an event at every sink connected to the control's event connection
+// point. pbParams uses the VTS_ codes of afxdisp.h.
 void COleControl::FireEventV(DISPID dispId, BYTE* pbParams, va_list argList) {
-    OleControlState* state = GetOleControlState(this, false);
-    if (!state || state->eventSinks.empty()) return;
+    CtlEventArguments arguments;
+    if (!arguments.Read(pbParams, argList)) return;
+    DISPPARAMS dp{};
+    dp.cArgs = static_cast<UINT>(arguments.values.size());
+    dp.rgvarg = dp.cArgs ? arguments.values.data() : nullptr;
 
-    // Build DISPPARAMS from the VT-encoded parameter list
-    int cParams = CountDispatchParams(pbParams);
-    std::vector<VARIANTARG> params(static_cast<size_t>(cParams));
-    va_list argCopy;
-    // We need a copy of argList per each sink invocation
-    // Build params once; they are read-only for each Invoke call
-    va_copy(argCopy, argList);
-    for (int i = 0; i < cParams; ++i) {
-        MakeDispatchVariant(static_cast<VARTYPE>(pbParams[i]), &argCopy, &params[static_cast<size_t>(i)]);
-    }
-    va_end(argCopy);
-
-    // Reverse for DISPPARAMS (COM convention: last arg first)
-    std::vector<VARIANTARG> revParams(static_cast<size_t>(cParams));
-    for (int i = 0; i < cParams; ++i) {
-        revParams[static_cast<size_t>(i)] = params[static_cast<size_t>(cParams - i - 1)];
-    }
-
-    DISPPARAMS dp = {};
-    dp.cArgs = static_cast<UINT>(cParams);
-    dp.rgvarg = cParams ? revParams.data() : nullptr;
-
-    // Fire to all registered sinks
-    for (auto& sink : state->eventSinks) {
-        if (!sink.sink) continue;
-        IDispatch* pDisp = nullptr;
-        if (SUCCEEDED(sink.sink->QueryInterface(IID_IDispatch, reinterpret_cast<void**>(&pDisp))) && pDisp) {
-            pDisp->Invoke(dispId, IID_NULL, LOCALE_USER_DEFAULT,
-                          DISPATCH_METHOD, &dp, nullptr, nullptr, nullptr);
-            pDisp->Release();
+    void* pos = impl__GetStartPosition_CConnectionPoint__QEBAPEAU__POSITION__XZ(&m_xEventConnPt);
+    while (pos) {
+        auto* sink = static_cast<IUnknown*>(
+            impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU__POSITION___Z(&m_xEventConnPt, &pos));
+        IDispatch* dispatch = nullptr;
+        if (sink && SUCCEEDED(sink->QueryInterface(IID_IDispatch, reinterpret_cast<void**>(&dispatch))) && dispatch) {
+            dispatch->Invoke(dispId, IID_NULL, LOCALE_NEUTRAL, DISPATCH_METHOD, &dp, nullptr, nullptr, nullptr);
+            dispatch->Release();
         }
     }
-
-    // Clean up variants (don't use VariantClear on the reversed view; clear originals)
-    for (int i = 0; i < cParams; ++i) {
-        params[static_cast<size_t>(i)].vt = VT_EMPTY;
-        VariantClear(&params[static_cast<size_t>(i)]);
-    }
+    arguments.CopyBack();
 }
 BOOL COleControl::IsOptimizedDraw() const {
     return m_bOptimizedDraw;
@@ -2624,16 +2782,15 @@ void COleControl::FireDblClick() {
     FireEvent(DISPID_DBLCLICK, noParams);
 }
 void COleControl::FireKeyDown(USHORT* pnChar, short nShiftState) {
-    // VT_PI2 (pointer to I2) = VT_BYREF|VT_I2 = 0x4002; MFC uses 0x4002 for USHORT*
-    BYTE params[3] = { static_cast<BYTE>(VT_BYREF | VT_I2), VT_I2, 0 };
+    BYTE params[] = { CTL_BYREF | VT_I2, VT_I2, 0 };
     FireEvent(DISPID_KEYDOWN, params, pnChar, nShiftState);
 }
 void COleControl::FireKeyPress(USHORT* pnChar) {
-    BYTE params[2] = { static_cast<BYTE>(VT_BYREF | VT_I2), 0 };
+    BYTE params[] = { CTL_BYREF | VT_I2, 0 };
     FireEvent(DISPID_KEYPRESS, params, pnChar);
 }
 void COleControl::FireKeyUp(USHORT* pnChar, short nShiftState) {
-    BYTE params[3] = { static_cast<BYTE>(VT_BYREF | VT_I2), VT_I2, 0 };
+    BYTE params[] = { CTL_BYREF | VT_I2, VT_I2, 0 };
     FireEvent(DISPID_KEYUP, params, pnChar, nShiftState);
 }
 void COleControl::FireMouseDown(short nButton, short nShiftState, long x, long y) {
@@ -2649,8 +2806,8 @@ void COleControl::FireMouseUp(short nButton, short nShiftState, long x, long y) 
     FireEvent(DISPID_MOUSEUP, params, nButton, nShiftState, x, y);
 }
 void COleControl::FireReadyStateChange() {
-    BYTE noParams[1] = { 0 };
-    FireEvent(DISPID_READYSTATECHANGE, noParams);
+    BYTE params[] = { VT_I4, 0 };
+    FireEvent(DISPID_READYSTATECHANGE, params, m_lReadyState);
 }
 COLORREF COleControl::GetBackColor() const {
     return static_cast<COLORREF>(m_clrBackColor);
@@ -2682,16 +2839,12 @@ void COleControl::SetEnabled(BOOL bEnabled) {
     // trigger to repaint in the grayed state.
     InvalidateControl();
 }
+// The stock Font property keeps its own copy of the font that is passed in.
 void COleControl::SetFont(LPFONTDISP pFontDisp) {
-    impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&m_font, pFontDisp);
-    SetModifiedFlag(TRUE);
-    InvalidateControl();
-
-    if (m_hWnd) {
-        ::SendMessageW(m_hWnd, WM_SETFONT,
-                       reinterpret_cast<WPARAM>(impl__GetFontHandle_CFontHolder__QEAAPEAUHFONT____XZ(&m_font)),
-                       TRUE);
-    }
+    impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(&m_font, nullptr, pFontDisp);
+    m_bModified = TRUE;
+    CtlVirt<void (MS_ABI*)(COleControl*)>(this, 0x388)(this);   // OnFontChanged
+    BoundPropertyChanged(DISPID_FONT);
 }
 void COleControl::SetFont(CFont* pFont) {
     impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&m_font,
@@ -2748,8 +2901,10 @@ void COleControl::GetText(CString& strText) const { strText = m_strText; }
 long COleControl::GetReadyState() const {
     return m_lReadyState;
 }
+// Controls that subclass a Windows control override this. The base answer is
+// TRUE only for a class that supplies its own superclass procedure slot.
 BOOL COleControl::IsSubclassedControl() {
-    return m_hWnd != nullptr && MfcSiteOf(this) == nullptr;
+    return IsSubclassedControlLocal(this);
 }
 void COleControl::SetModifiedFlag(BOOL bModified) {
     m_bModified = bModified;
@@ -2969,38 +3124,65 @@ LONG COleControl::OnPosRectChange(LPCRECT lprcPosRect) {
     }
     return OnSetObjectRects(lprcPosRect, &clipRect) ? S_OK : E_FAIL;
 }
+// Moves the control to lprcPosRect (container coordinates), leaving room for
+// the UI-active border, and records how far its origin lies outside the clip
+// rectangle in m_ptOffset.
 BOOL COleControl::OnSetObjectRects(LPCRECT lprcPosRect, LPCRECT lprcClipRect) {
     if (!lprcPosRect) return FALSE;
-    RECT clipRect = lprcClipRect ? *lprcClipRect : *lprcPosRect;
-    OleControlState* state = GetOleControlState(this, true);
-    if (state) {
-        state->posRect = *lprcPosRect;
-        state->clipRect = clipRect;
-        state->hasObjectRects = TRUE;
+    COleControlSite* hosting = MfcSiteOf(this);
+    if (hosting && hosting->m_lpInPlaceObject) {
+        // Created through CreateControl: the wrapped object owns the window.
+        const RECT& clip = lprcClipRect ? *lprcClipRect : *lprcPosRect;
+        if (OleControlState* state = GetOleControlState(this, true)) {
+            state->posRect = *lprcPosRect;
+            state->clipRect = clip;
+            state->hasObjectRects = TRUE;
+        }
+        return SUCCEEDED(hosting->m_lpInPlaceObject->SetObjectRects(lprcPosRect, &clip));
     }
-    COleControlSite* ipSite = MfcSiteOf(this);
-    if (ipSite && ipSite->m_lpInPlaceObject &&
-        SUCCEEDED(ipSite->m_lpInPlaceObject->SetObjectRects(lprcPosRect, &clipRect))) {
-        return TRUE;
+
+    RECT bounds = *lprcPosRect;
+    ::CopyRect(m_rcPos, &bounds);
+    if (m_bUIActive && !m_bOpen && m_pRectTracker) {
+        auto* tracker = static_cast<CtlControlTracker*>(m_pRectTracker);
+        CtlUpdateTrackerRect(this);
+        if (lprcClipRect) tracker->clip = *lprcClipRect;
+        const int border = tracker->view.handles - 1;
+        ::InflateRect(&bounds, border, border);
     }
-    IOleInPlaceObject* inPlace = QueryOleControlInterface<IOleInPlaceObject>(this, IID_IOleInPlaceObject);
-    if (!inPlace) return FALSE;
-    HRESULT hr = inPlace->SetObjectRects(lprcPosRect, &clipRect);
-    inPlace->Release();
-    return SUCCEEDED(hr) ? TRUE : FALSE;
+    m_ptOffset.x = lprcClipRect ? std::min(0L, bounds.left - lprcClipRect->left) : 0;
+    m_ptOffset.y = lprcClipRect ? std::min(0L, bounds.top - lprcClipRect->top) : 0;
+
+    if (m_hWnd) {
+        const int cx = bounds.right - bounds.left, cy = bounds.bottom - bounds.top;
+        CWnd* outer = m_pReflect && m_pReflect->m_hWnd ? m_pReflect : static_cast<CWnd*>(this);
+        ::SetWindowPos(outer->m_hWnd, nullptr, bounds.left, bounds.top, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (outer != this) ::SetWindowPos(m_hWnd, nullptr, 0, 0, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    return TRUE;
 }
+// Deactivates the control and, unless told not to, has the container save it
+// if it is dirty.
 void COleControl::OnClose(DWORD dwSaveOption) {
-    m_bOpen = FALSE;
-    m_bInPlaceActive = FALSE;
-    if (dwSaveOption == OLECLOSE_NOSAVE) {
-        SetModifiedFlag(FALSE);
+    if (m_bInPlaceActive) CtlDeactivate(this);
+    if (m_bModified && (dwSaveOption == OLECLOSE_SAVEIFDIRTY || dwSaveOption == OLECLOSE_PROMPTSAVE)) {
+        impl__SendAdvise_COleControl__IEAAXI_Z(this, 3);   // SaveObject
+        impl__SendAdvise_COleControl__IEAAXI_Z(this, 0);   // OnSave
     }
 }
 CWnd* COleControl::SetCapture() {
-    HWND previous = m_hWnd ? ::SetCapture(m_hWnd) : nullptr;
-    return previous ? CWnd::FromHandle(previous) : nullptr;
+    if (m_bInPlaceActive && m_bInPlaceSiteWndless) {
+        CWnd* previous = impl__GetCapture_COleControl__QEAAPEAVCWnd__XZ(this);
+        static_cast<IOleInPlaceSiteWindowless*>(m_pInPlaceSiteWndless)->SetCapture(TRUE);
+        return previous;
+    }
+    return impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::SetCapture(m_hWnd));
 }
-BOOL COleControl::ReleaseCapture() { return ::ReleaseCapture(); }
+BOOL COleControl::ReleaseCapture() {
+    if (m_bInPlaceActive && m_bInPlaceSiteWndless)
+        return static_cast<IOleInPlaceSiteWindowless*>(m_pInPlaceSiteWndless)->SetCapture(FALSE) == S_OK;
+    return ::ReleaseCapture();
+}
 void COleControl::BringWindowToTop() { if(m_hWnd) ::BringWindowToTop(m_hWnd); }
 void COleControl::MoveWindow(int X, int Y, int nWidth, int nHeight, BOOL bRepaint) { if(m_hWnd) ::MoveWindow(m_hWnd, X, Y, nWidth, nHeight, bRepaint); }
 void COleControl::MoveWindow(LPCRECT lpRect, BOOL bRepaint) { if(m_hWnd && lpRect) ::MoveWindow(m_hWnd, lpRect->left, lpRect->top, lpRect->right-lpRect->left, lpRect->bottom-lpRect->top, bRepaint); }
@@ -3113,38 +3295,28 @@ extern "C" void* MS_ABI impl__AmbientDisplayName_COleControl__QEAA_AV__CStringT_
 }
 
 
-// COleControl::GetDC(LPCRECT lprcRect, DWORD dwFlags) — retail mfc140u 0x1e6750:
-//     if ((m_bInPlaceActive && m_bInPlaceSiteWndless))     // (0x160 & 0x400400)
-//                                                          //   == 0x400400
-//     {
-//         POINT ptOffset = { 0, 0 };
-//         <virtual slot 0x4b8>(&m_rcPos, &ptOffset);
-//         if (lprcRect != NULL) {
-//             RECT rc = { 0,0,0,0 };
-//             ::CopyRect(&rc, lprcRect);
-//             ::OffsetRect(&rc, ptOffset.x, ptOffset.y);
-//             lprcRect = &rc;
-//         }
-//         if (FAILED(m_pInPlaceSiteWndless->GetDC(lprcRect, dwFlags, &hDC)))
-//             return NULL;                                 // site vtable slot 23
-//         return new CWindowlessDC(hDC, ptOffset);         // 0x28 bytes, ctor
-//                                                          // at mfc140 0x1e3e80
-//     }
-//     return CDC::FromHandle(::GetDC(m_hWnd));
+// COleControl::GetDC. A windowless control draws on a DC lent by its site; the
+// returned CWindowlessDC has its origin at the control's client area.
 // Symbol: ?GetDC@COleControl@@QEAAPEAVCDC@@PEBUtagRECT@@K@Z
 extern "C" CDC* MS_ABI impl__GetDC_COleControl__QEAAPEAVCDC__PEBUtagRECT__K_Z(
     COleControl* pThis, const RECT* lprcRect, unsigned long dwFlags)
 {
     if (!pThis) return nullptr;
-    if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) {
-        // TODO(clean-room): transcribed partially. OpenMFC has a partial
-        // CWindowlessDC wrapper that binds the host HDC, but it does not model
-        // the complete viewport-offset behavior; this branch is not reproduced.
-        (void)lprcRect;
-        (void)dwFlags;
-        return nullptr;
+    if (!(pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless))
+        return impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(::GetDC(pThis->m_hWnd));
+
+    POINT origin{};
+    CtlVirt<void (MS_ABI*)(const COleControl*, const RECT*, POINT*)>(pThis, 0x4b8)(
+        pThis, &CtlRect(pThis->m_rcPos), &origin);
+    RECT area{};
+    if (lprcRect) {
+        area = *lprcRect;
+        ::OffsetRect(&area, origin.x, origin.y);
     }
-    return impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(::GetDC(pThis->m_hWnd));
+    HDC hdc = nullptr;
+    auto* site = static_cast<IOleInPlaceSiteWindowless*>(pThis->m_pInPlaceSiteWndless);
+    if (FAILED(site->GetDC(lprcRect ? &area : nullptr, dwFlags, &hdc)) || !hdc) return nullptr;
+    return new CtlWindowlessDC(hdc, origin);
 }
 
 
@@ -3386,6 +3558,24 @@ extern "C" IUnknown* MS_ABI impl__GetInterfaceHook_COleControl__MEAAPEAUIUnknown
     // that sets the pointerInactive bit would get &m_xPointerInactive, which
     // OpenMFC never initialises -- handing that out would give the container a
     // vtable-less object to QueryInterface through, so NULL is returned instead.
+
+    // The interface parts installed by the constructor (CtlInstallInterfaceParts).
+    // The control's interface map has no entries for them.
+    struct Part { const IID* iid; size_t offset; };
+    static const Part parts[] = {
+        {&IID_IOleObject, offsetof(COleControl, m_xOleObject)},
+        {&IID_IOleInPlaceObject, offsetof(COleControl, m_xOleInPlaceObject)},
+        {&IID_IOleInPlaceObjectWindowless, offsetof(COleControl, m_xOleInPlaceObject)},
+        {&IID_IOleInPlaceActiveObject, offsetof(COleControl, m_xOleInPlaceActiveObject)},
+        {&IID_IDataObject, offsetof(COleControl, m_xDataObject)},
+        {&IID_IViewObject, offsetof(COleControl, m_xViewObject)},
+        {&IID_IViewObject2, offsetof(COleControl, m_xViewObject)},
+        {&IID_IViewObjectEx, offsetof(COleControl, m_xViewObject)},
+    };
+    for (const Part& part : parts)
+        if (::IsEqualGUID(iid, *part.iid))
+            return reinterpret_cast<IUnknown*>(reinterpret_cast<char*>(pThis) + part.offset);
+
     return nullptr;
 }
 
@@ -3823,7 +4013,7 @@ extern "C" const CString* MS_ABI impl__InternalGetText_COleControl__QEAAAEBV__CS
     // Deviation: retail dispatches both the predicate and DefWindowProc through
     // the control's vtable, so a derived override is honoured. OpenMFC has no
     // vtable slot for either, so the base implementations are called directly.
-    if (pThis->m_hWnd && pThis->IsSubclassedControl()) {
+    if (pThis->m_hWnd && CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis)) {
         LRESULT lLen = impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
             pThis, WM_GETTEXTLENGTH, 0, 0);
         int nLen = static_cast<int>(lLen) + 1;
@@ -3929,33 +4119,17 @@ extern "C" int MS_ABI impl__OnGetDisplayString_COleControl__UEAAHJAEAV__CStringT
 }
 
 
-// COleControl::OnGetDlgCode() — retail mfc140u 0x1e3b10 (disassembled at the
-// identical mfc140 0x1e1a30):
-//     UINT nCode = 0;
-//     if (<virtual slot 0x468>() /* IsSubclassedControl */)
-//         nCode = (UINT)CWnd::Default();          // mfc140 0x289090
-//     const AFX_EVENTMAP* pMap = GetEventMap();   // virtual slot 0x4d0
-//     return nCode | ((*pMap->lpStockEventMask /* +0x10 */ & 8) << 4);
-// The << 4 turns stock-event-mask bit 3 into DLGC_WANTCHARS (0x80): a control
-// that fires KeyPress asks the dialog manager for character messages.
+// COleControl::OnGetDlgCode asks for character messages when the control has
+// the stock KeyPress event, on top of what a subclassed control asks for.
 // Symbol: ?OnGetDlgCode@COleControl@@IEAAIXZ
 extern "C" unsigned int MS_ABI impl__OnGetDlgCode_COleControl__IEAAIXZ(
     COleControl* pThis)
 {
     if (!pThis) return 0;
     unsigned int nCode = 0;
-    // Deviation: retail reaches the predicate through vtable slot 0x468, so a
-    // derived override is honoured; OpenMFC has no such slot, so the base
-    // implementation is called directly.
-    if (pThis->IsSubclassedControl()) {
-        nCode = static_cast<unsigned int>(
-            impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis)));
-    }
-    // TODO(clean-room): the second half of retail's expression is omitted. It
-    // ORs in DLGC_WANTCHARS when the stock event mask has bit 3 set, and that
-    // mask lives in AFX_EVENTMAP, which OpenMFC does not model (see
-    // InitStockEventMask below). Omitting it matches a control that declares no
-    // stock KeyPress event, which is every OpenMFC control today.
+    if (CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis))
+        nCode = static_cast<unsigned int>(impl__Default_CWnd__IEAA_JXZ(pThis));
+    if (CtlStockEvents(pThis) & kCtlEventKeyPress) nCode |= DLGC_WANTCHARS;
     return nCode;
 }
 
@@ -4193,37 +4367,19 @@ extern "C" unsigned long MS_ABI impl__OnGetViewStatus_COleControl__UEAAKXZ(
 // file through impl__Default_CWnd__IEAA_JXZ.
 //=============================================================================
 
-// COleControl::OnHide() — retail mfc140 0x1decc0:
-//     CWnd* pWnd = m_bOpen ? m_pWndOpenFrame          // 0x118, bit 13 of 0x160
-//                          : (m_pReflect ? m_pReflect : this);   // 0x150
-//     if (pWnd != NULL && pWnd->m_hWnd != NULL)
-//         ShowWindow(pWnd->m_hWnd, SW_HIDE);
-//     RELEASE(&m_pInPlaceFrame);                      // 0x208
-//     RELEASE(&m_pInPlaceDoc);                        // 0x230
-//     if (m_bOpen) SendAdvise(6);
-//     return S_OK;                                    // xor eax,eax
+// COleControl::OnHide hides the open frame or the control's own window, drops
+// the container's in-place windows, and reports a closing open frame.
 // Symbol: ?OnHide@COleControl@@MEAAJXZ
 extern "C" long MS_ABI impl__OnHide_COleControl__MEAAJXZ(COleControl* pThis)
 {
-    if (!pThis) return 0;
-
-    CWnd* pWnd;
-    if (pThis->m_bOpen) {
-        pWnd = pThis->m_pWndOpenFrame;
-    } else {
-        pWnd = pThis->m_pReflect ? pThis->m_pReflect : static_cast<CWnd*>(pThis);
-    }
-    if (pWnd != nullptr && pWnd->m_hWnd != nullptr) {
-        ::ShowWindow(pWnd->m_hWnd, SW_HIDE);
-    }
+    if (!pThis) return S_OK;
+    CWnd* window = pThis->m_bOpen ? pThis->m_pWndOpenFrame
+                                  : pThis->m_pReflect ? pThis->m_pReflect : static_cast<CWnd*>(pThis);
+    if (window && window->m_hWnd) ::ShowWindow(window->m_hWnd, SW_HIDE);
     ReleaseIface(&pThis->m_pInPlaceFrame);
     ReleaseIface(&pThis->m_pInPlaceDoc);
-    // TODO(clean-room): retail closes with `if (m_bOpen) SendAdvise(6)`.
-    // OpenMFC's ?SendAdvise@COleControl@@IEAAXI@Z is still an auto-generated
-    // stub in this same translation unit whose prototype omits `this`, so it
-    // can be neither called ABI-correctly nor re-declared here. The advise is
-    // therefore not sent; everything above is transcribed.
-    return 0;   // S_OK
+    if (pThis->m_bOpen) impl__SendAdvise_COleControl__IEAAXI_Z(pThis, 6);
+    return S_OK;
 }
 
 // COleControl::OnHideToolBars() — no entry in mfc140_rva_symbols.json, but the
@@ -4364,8 +4520,7 @@ extern "C" void MS_ABI impl__OnKeyDown_COleControl__IEAAXIII_Z(
     HWND hWnd = pThis->m_hWnd;
     impl__KeyDown_COleControl__IEAAXPEAG_Z(pThis, &nChar16);
     if (pThis->m_hWnd == hWnd && nChar16 != 0) {
-        impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
-            pThis, WM_KEYDOWN, static_cast<WPARAM>(nChar16),
+        CtlDefWindowProc(pThis, WM_KEYDOWN, static_cast<WPARAM>(nChar16),
             PackLParam(static_cast<long>(nRepCnt), static_cast<long>(nFlags)));
     }
 }
@@ -4420,8 +4575,7 @@ extern "C" void MS_ABI impl__OnKeyUp_COleControl__IEAAXIII_Z(
     HWND hWnd = pThis->m_hWnd;
     impl__KeyUp_COleControl__IEAAXPEAG_Z(pThis, &nChar16);
     if (pThis->m_hWnd == hWnd && nChar16 != 0) {
-        impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
-            pThis, WM_KEYUP, static_cast<WPARAM>(nChar16),
+        CtlDefWindowProc(pThis, WM_KEYUP, static_cast<WPARAM>(nChar16),
             PackLParam(static_cast<long>(nRepCnt), static_cast<long>(nFlags)));
     }
 }
@@ -4627,58 +4781,32 @@ extern "C" void MS_ABI impl__OnMouseMove_COleControl__IEAAXIVCPoint___Z(
     // no stock MouseMove event will therefore see FireEvent called where retail
     // would have gone straight to Default().
     HWND hWnd = pThis->m_hWnd;
-    pThis->FireMouseMove(static_cast<short>(pThis->m_iButtonState),
+    if (CtlStockEvents(pThis) & kCtlEventMouseMove) pThis->FireMouseMove(static_cast<short>(pThis->m_iButtonState),
                          GetShiftState(), PtX(pt), PtY(pt));
     if (pThis->m_hWnd != hWnd) return;
     (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
 }
 
-// COleControl::OnMove(int, int) — this export has no entry in
-// mfc140_rva_symbols.json, so there is no retail body to disassemble and
-// nothing was established about what it does. Left a no-op rather than
-// guessing; the only change is the `this` pointer the generated prototype was
-// missing.
-// COleControl::OnMove(int, int) - retail mfc140u 0x1e2180:
-//     if (<virtual slot 0x468>())   // IsSubclassedControl
-//         CWnd::Default();          // 0x18028ac80
-//     (the x and y arguments are never read)
-// Slot 0x468 is IsSubclassedControl: afxctl.h declares IsSubclassedControl,
-// ReparentControlWindow and GetControlFlags consecutively, and the retail slots
-// 0x468 / 0x470 / 0x478 are consecutive too -- 0x478 being GetControlFlags is
-// independently pinned by GetInterfaceHook above.  CreateWindowForSubclassedControl
-// (this file) gates on the same slot.
-// Deviation: OpenMFC's COleControl does not declare IsSubclassedControl virtual,
-// so this calls the base implementation through its export thunk rather than
-// dispatching; a derived control that overrides it is not seen.
 // Symbol: ?OnMove@COleControl@@IEAAXHH@Z
 extern "C" void MS_ABI impl__OnMove_COleControl__IEAAXHH_Z(
     COleControl* pThis, int /*x*/, int /*y*/)
 {
-    if (!pThis) return;
-    if (impl__IsSubclassedControl_COleControl__UEAAHXZ(pThis))
-        (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
+    if (pThis && CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis))
+        (void)impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 
-// COleControl::OnNcCalcSize(BOOL, NCCALCSIZE_PARAMS*) — retail mfc140 0x1f3be0:
-//     Default();
-//     if (m_bOpen) return;                           // bit 13 of 0x160
-//     CRectTracker* pTracker = m_pRectTracker;       // 0x118
-//     if (pTracker == NULL) return;
-//     InflateRect(&lpncsp->rgrc[0], 1 - pTracker->+0x24, 1 - pTracker->+0x24);
-//     *(RECT*)(pTracker + 0x0c) = m_rcPos;           // 16-byte SSE copy
-//     <helper 0x1f37f8>(pTracker + 0x0c, this);      // border OffsetRect
+// COleControl::OnNcCalcSize leaves room for the UI-active border around the
+// client area.
 // Symbol: ?OnNcCalcSize@COleControl@@IEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
 extern "C" void MS_ABI impl__OnNcCalcSize_COleControl__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
-    COleControl* pThis, int /*bCalcValidRects*/, void* /*lpncsp*/)
+    COleControl* pThis, int /*bCalcValidRects*/, void* lpncsp)
 {
     if (!pThis) return;
-    (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-    // TODO(clean-room): transcribed partially. The remaining branch only runs
-    // when !m_bOpen and m_pRectTracker != NULL, and it reaches into the tracker
-    // at raw offsets 0x0c (its RECT) and 0x24 (its handle size). OpenMFC keeps
-    // m_pRectTracker as a void* allocated through the CRectTracker impl_ thunks
-    // and pins no such offsets, so writing through them would be inventing
-    // layout. The retail's unconditional Default() call above is transcribed.
+    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (pThis->m_bOpen || !pThis->m_pRectTracker || !lpncsp) return;
+    CtlUpdateTrackerRect(pThis);
+    const int border = 1 - static_cast<CtlControlTracker*>(pThis->m_pRectTracker)->view.handles;
+    ::InflateRect(&static_cast<NCCALCSIZE_PARAMS*>(lpncsp)->rgrc[0], border, border);
 }
 
 // COleControl::OnNcCreate(LPCREATESTRUCT) — retail mfc140 0x1dfaa0:
@@ -5072,7 +5200,7 @@ extern "C" void MS_ABI impl__OnPaint_COleControl__IEAAXPEAVCDC___Z(
 
     if (pDC != nullptr) {
         const int nSave = impl__SaveDC_CDC__QEAAHXZ(pDC);
-        pThis->OnDraw(pDC, rcClient, rcClient);
+        CtlDraw(pThis, pDC, rcClient, rcClient);
         (void)impl__RestoreDC_CDC__QEAAHH_Z(pDC, nSave);
     } else if (pThis->m_hWnd != nullptr) {
         PAINTSTRUCT ps;
@@ -5082,7 +5210,7 @@ extern "C" void MS_ABI impl__OnPaint_COleControl__IEAAXPEAVCDC___Z(
             CDC* pPaintDC = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(hDC);
             if (pPaintDC != nullptr) {
                 CRect rcInvalid(ps.rcPaint);
-                pThis->OnDraw(pPaintDC, rcClient, rcInvalid);
+                CtlDraw(pThis, pPaintDC, rcClient, rcInvalid);
             }
             ::EndPaint(pThis->m_hWnd, &ps);
         }
@@ -5321,7 +5449,7 @@ extern "C" void MS_ABI impl__OnShowWindow_COleControl__IEAAXHI_Z(
     COleControl* pThis, BOOL /*bShow*/, UINT /*nStatus*/)
 {
     if (!pThis) return;
-    if (IsSubclassedControlLocal(pThis))
+    if (CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis))
         (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
 }
 
@@ -5330,7 +5458,7 @@ extern "C" void MS_ABI impl__OnSize_COleControl__IEAAXIHH_Z(
     COleControl* pThis, UINT /*nType*/, int /*cx*/, int /*cy*/)
 {
     if (!pThis) return;
-    if (IsSubclassedControlLocal(pThis))
+    if (CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis))
         (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
 }
 
@@ -5346,8 +5474,7 @@ extern "C" void MS_ABI impl__OnSysKeyDown_COleControl__IEAAXIII_Z(
     HWND hWnd = pThis->m_hWnd;
     impl__KeyDown_COleControl__IEAAXPEAG_Z(pThis, &ch);
     if (pThis->m_hWnd == hWnd && ch != 0) {
-        impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
-            pThis, WM_SYSKEYDOWN, static_cast<WPARAM>(ch),
+        CtlDefWindowProc(pThis, WM_SYSKEYDOWN, static_cast<WPARAM>(ch),
             PackLParam(static_cast<long>(nRepCnt), static_cast<long>(nFlags)));
     }
 }
@@ -5363,8 +5490,7 @@ extern "C" void MS_ABI impl__OnSysKeyUp_COleControl__IEAAXIII_Z(
     HWND hWnd = pThis->m_hWnd;
     impl__KeyUp_COleControl__IEAAXPEAG_Z(pThis, &ch);
     if (pThis->m_hWnd == hWnd && ch != 0) {
-        impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
-            pThis, WM_SYSKEYUP, static_cast<WPARAM>(ch),
+        CtlDefWindowProc(pThis, WM_SYSKEYUP, static_cast<WPARAM>(ch),
             PackLParam(static_cast<long>(nRepCnt), static_cast<long>(nFlags)));
     }
 }
@@ -5544,17 +5670,18 @@ extern "C" void MS_ABI impl__ReleaseCaches_COleControl__IEAAXXZ(COleControl* pTh
     ::InterlockedDecrement(&pThis->m_dwRef);
 }
 
-// Retail's windowed path calls USER32 ReleaseDC(m_hWnd, pDC->m_hDC). Its
-// windowless path detaches/deletes CWindowlessDC and calls site ReleaseDC.
-// OpenMFC has a partial wrapper, but its detach path does not restore the host
-// viewport offset and its complete lifetime path is not represented, so this
-// implementation leaves that branch untouched and returns FALSE there.
+// COleControl::ReleaseDC gives a windowless DC back to the site with the
+// origin it arrived with and returns the site's result.
 // Symbol: ?ReleaseDC@COleControl@@QEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__ReleaseDC_COleControl__QEAAHPEAVCDC___Z(
     COleControl* pThis, CDC* pDC)
 {
     if (!pThis || !pDC) return FALSE;
-    if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) return FALSE;
+    if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) {
+        HDC hdc = static_cast<CtlWindowlessDC*>(pDC)->Restore();
+        delete pDC;
+        return static_cast<IOleInPlaceSiteWindowless*>(pThis->m_pInPlaceSiteWndless)->ReleaseDC(hdc);
+    }
     return ::ReleaseDC(pThis->m_hWnd, pDC->m_hDC);
 }
 
@@ -7646,3 +7773,214 @@ extern "C" long MS_ABI impl__Unfreeze_XViewObject_COleControl__UEAAJK_Z(void* /*
 extern "C" long MS_ABI impl__Update_XOleObject_COleControl__UEAAJXZ() {
     return 0;
 }
+
+// ---- interface parts of COleControl ----------------------------------------
+// The control embeds one vtable-only object per COM interface. These are the
+// ones other objects are handed (or that the control calls itself); each
+// method is the exported X...::method of the same name.
+namespace {
+template<class Interface, size_t Offset>
+struct CtlInterfacePart : Interface {
+    COleControl* Control() { return CtlFromIface(this, Offset); }
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override
+    {
+        return static_cast<HRESULT>(impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(Control(), &iid, object));
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(Control()); }
+    ULONG STDMETHODCALLTYPE Release() override { return impl__ExternalRelease_CCmdTarget__QEAAKXZ(Control()); }
+};
+
+struct CtlOleObjectPart final : CtlInterfacePart<IOleObject, offsetof(COleControl, m_xOleObject)> {
+    HRESULT STDMETHODCALLTYPE SetClientSite(IOleClientSite* site) override
+    { return impl__SetClientSite_XOleObject_COleControl__UEAAJPEAUIOleClientSite___Z(this, site); }
+    HRESULT STDMETHODCALLTYPE GetClientSite(IOleClientSite** site) override
+    { return impl__GetClientSite_XOleObject_COleControl__UEAAJPEAPEAUIOleClientSite___Z(this, site); }
+    HRESULT STDMETHODCALLTYPE SetHostNames(LPCOLESTR, LPCOLESTR) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE Close(DWORD option) override
+    { return impl__Close_XOleObject_COleControl__UEAAJK_Z(this, option); }
+    HRESULT STDMETHODCALLTYPE SetMoniker(DWORD, IMoniker*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE GetMoniker(DWORD, DWORD, IMoniker**) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE InitFromData(IDataObject*, BOOL, DWORD) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE GetClipboardData(DWORD, IDataObject**) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE DoVerb(LONG verb, MSG* message, IOleClientSite* site, LONG index, HWND parent, LPCRECT position) override
+    { return impl__DoVerb_XOleObject_COleControl__UEAAJJPEAUtagMSG__PEAUIOleClientSite__JPEAUHWND____PEBUtagRECT___Z(this, verb, message, site, index, parent, position); }
+    HRESULT STDMETHODCALLTYPE EnumVerbs(IEnumOLEVERB** verbs) override
+    { return impl__EnumVerbs_XOleObject_COleControl__UEAAJPEAPEAUIEnumOLEVERB___Z(this, verbs); }
+    HRESULT STDMETHODCALLTYPE Update() override { return impl__Update_XOleObject_COleControl__UEAAJXZ(); }
+    HRESULT STDMETHODCALLTYPE IsUpToDate() override { return impl__IsUpToDate_XOleObject_COleControl__UEAAJXZ(); }
+    HRESULT STDMETHODCALLTYPE GetUserClassID(CLSID* id) override
+    { return impl__GetUserClassID_XOleObject_COleControl__UEAAJPEAU_GUID___Z(this, id); }
+    HRESULT STDMETHODCALLTYPE GetUserType(DWORD form, LPOLESTR* type) override
+    { return impl__GetUserType_XOleObject_COleControl__UEAAJKPEAPEA_W_Z(this, form, type); }
+    HRESULT STDMETHODCALLTYPE SetExtent(DWORD aspect, SIZEL* size) override
+    { return impl__SetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE___Z(this, aspect, size); }
+    HRESULT STDMETHODCALLTYPE GetExtent(DWORD aspect, SIZEL* size) override
+    { return impl__GetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE___Z(this, aspect, size); }
+    HRESULT STDMETHODCALLTYPE Advise(IAdviseSink* sink, DWORD* cookie) override
+    { return impl__Advise_XOleObject_COleControl__UEAAJPEAUIAdviseSink__PEAK_Z(this, sink, cookie); }
+    HRESULT STDMETHODCALLTYPE Unadvise(DWORD cookie) override
+    { return impl__Unadvise_XOleObject_COleControl__UEAAJK_Z(this, cookie); }
+    HRESULT STDMETHODCALLTYPE EnumAdvise(IEnumSTATDATA** list) override
+    { return impl__EnumAdvise_XOleObject_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(this, list); }
+    HRESULT STDMETHODCALLTYPE GetMiscStatus(DWORD aspect, DWORD* status) override
+    { return impl__GetMiscStatus_XOleObject_COleControl__UEAAJKPEAK_Z(this, aspect, status); }
+    HRESULT STDMETHODCALLTYPE SetColorScheme(LOGPALETTE*) override { return E_NOTIMPL; }
+};
+
+struct CtlInPlaceObjectPart final : CtlInterfacePart<IOleInPlaceObjectWindowless, offsetof(COleControl, m_xOleInPlaceObject)> {
+    HRESULT STDMETHODCALLTYPE GetWindow(HWND* window) override
+    { return impl__GetWindow_XOleInPlaceObject_COleControl__UEAAJPEAPEAUHWND_____Z(this, window); }
+    HRESULT STDMETHODCALLTYPE ContextSensitiveHelp(BOOL) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE InPlaceDeactivate() override
+    { return impl__InPlaceDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ(this); }
+    HRESULT STDMETHODCALLTYPE UIDeactivate() override
+    { return impl__UIDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ(this); }
+    HRESULT STDMETHODCALLTYPE SetObjectRects(LPCRECT position, LPCRECT clip) override
+    { return impl__SetObjectRects_XOleInPlaceObject_COleControl__UEAAJPEBUtagRECT__0_Z(this, position, clip); }
+    HRESULT STDMETHODCALLTYPE ReactivateAndUndo() override
+    { return impl__ReactivateAndUndo_XOleInPlaceObject_COleControl__UEAAJXZ(this); }
+    HRESULT STDMETHODCALLTYPE OnWindowMessage(UINT message, WPARAM wParam, LPARAM lParam, LRESULT* result) override
+    { return impl__OnWindowMessage_XOleInPlaceObject_COleControl__UEAAJI_K_JPEA_J_Z(this, message, wParam, lParam, result); }
+    HRESULT STDMETHODCALLTYPE GetDropTarget(IDropTarget** target) override
+    { return impl__GetDropTarget_XOleInPlaceObject_COleControl__UEAAJPEAPEAUIDropTarget___Z(this, target); }
+};
+
+struct CtlInPlaceActiveObjectPart final : CtlInterfacePart<IOleInPlaceActiveObject, offsetof(COleControl, m_xOleInPlaceActiveObject)> {
+    HRESULT STDMETHODCALLTYPE GetWindow(HWND* window) override
+    { return impl__GetWindow_XOleInPlaceActiveObject_COleControl__UEAAJPEAPEAUHWND_____Z(this, window); }
+    HRESULT STDMETHODCALLTYPE ContextSensitiveHelp(BOOL) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG* message) override
+    { return impl__TranslateAcceleratorW_XOleInPlaceActiveObject_COleControl__UEAAJPEAUtagMSG___Z(this, message); }
+    HRESULT STDMETHODCALLTYPE OnFrameWindowActivate(BOOL) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE OnDocWindowActivate(BOOL active) override
+    { return impl__OnDocWindowActivate_XOleInPlaceActiveObject_COleControl__UEAAJH_Z(this, active); }
+    HRESULT STDMETHODCALLTYPE ResizeBorder(LPCRECT, IOleInPlaceUIWindow*, BOOL) override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE EnableModeless(BOOL) override { return S_OK; }
+};
+
+struct CtlDataObjectPart final : CtlInterfacePart<IDataObject, offsetof(COleControl, m_xDataObject)> {
+    HRESULT STDMETHODCALLTYPE GetData(FORMATETC* format, STGMEDIUM* medium) override
+    { return impl__GetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(this, format, medium); }
+    HRESULT STDMETHODCALLTYPE GetDataHere(FORMATETC* format, STGMEDIUM* medium) override
+    { return impl__GetDataHere_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM___Z(this, format, medium); }
+    HRESULT STDMETHODCALLTYPE QueryGetData(FORMATETC* format) override
+    { return impl__QueryGetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC___Z(this, format); }
+    HRESULT STDMETHODCALLTYPE GetCanonicalFormatEtc(FORMATETC* in, FORMATETC* out) override
+    { return impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__0_Z(this, in, out); }
+    HRESULT STDMETHODCALLTYPE SetData(FORMATETC* format, STGMEDIUM* medium, BOOL release) override
+    { return impl__SetData_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(this, format, medium, release); }
+    HRESULT STDMETHODCALLTYPE EnumFormatEtc(DWORD direction, IEnumFORMATETC** list) override
+    { return impl__EnumFormatEtc_XDataObject_COleControl__UEAAJKPEAPEAUIEnumFORMATETC___Z(this, direction, list); }
+    HRESULT STDMETHODCALLTYPE DAdvise(FORMATETC* format, DWORD flags, IAdviseSink* sink, DWORD* cookie) override
+    { return impl__DAdvise_XDataObject_COleControl__UEAAJPEAUtagFORMATETC__KPEAUIAdviseSink__PEAK_Z(this, format, flags, sink, cookie); }
+    HRESULT STDMETHODCALLTYPE DUnadvise(DWORD cookie) override
+    { return impl__DUnadvise_XDataObject_COleControl__UEAAJK_Z(this, cookie); }
+    HRESULT STDMETHODCALLTYPE EnumDAdvise(IEnumSTATDATA** list) override
+    { return impl__EnumDAdvise_XDataObject_COleControl__UEAAJPEAPEAUIEnumSTATDATA___Z(this, list); }
+};
+
+struct CtlViewObjectPart final : CtlInterfacePart<IViewObjectEx, offsetof(COleControl, m_xViewObject)> {
+    HRESULT STDMETHODCALLTYPE Draw(DWORD aspect, LONG index, void* info, DVTARGETDEVICE* device, HDC target, HDC dc,
+                                   LPCRECTL bounds, LPCRECTL window, BOOL (STDMETHODCALLTYPE* proceed)(ULONG_PTR),
+                                   ULONG_PTR context) override
+    { return impl__Draw_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVTARGETDEVICE__PEAUHDC____2PEBU_RECTL__3P6AH_K_Z4_Z(this, aspect, index, info, device, target, dc, bounds, window, proceed, context); }
+    HRESULT STDMETHODCALLTYPE GetColorSet(DWORD aspect, LONG index, void* info, DVTARGETDEVICE* device, HDC target, LOGPALETTE** colors) override
+    { return impl__GetColorSet_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVTARGETDEVICE__PEAUHDC____PEAPEAUtagLOGPALETTE___Z(this, aspect, index, info, device, target, colors); }
+    HRESULT STDMETHODCALLTYPE Freeze(DWORD, LONG, void*, DWORD*) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE Unfreeze(DWORD) override { return E_NOTIMPL; }
+    HRESULT STDMETHODCALLTYPE SetAdvise(DWORD aspects, DWORD flags, IAdviseSink* sink) override
+    { return impl__SetAdvise_XViewObject_COleControl__UEAAJKKPEAUIAdviseSink___Z(this, aspects, flags, sink); }
+    HRESULT STDMETHODCALLTYPE GetAdvise(DWORD* aspects, DWORD* flags, IAdviseSink** sink) override
+    { return impl__GetAdvise_XViewObject_COleControl__UEAAJPEAK0PEAPEAUIAdviseSink___Z(this, aspects, flags, sink); }
+    HRESULT STDMETHODCALLTYPE GetExtent(DWORD aspect, LONG index, DVTARGETDEVICE* device, SIZEL* size) override
+    { return impl__GetExtent_XViewObject_COleControl__UEAAJKJPEAUtagDVTARGETDEVICE__PEAUtagSIZE___Z(this, aspect, index, device, size); }
+    HRESULT STDMETHODCALLTYPE GetRect(DWORD aspect, RECTL* rect) override
+    { return impl__GetRect_XViewObject_COleControl__UEAAJKPEAU_RECTL___Z(this, aspect, rect); }
+    HRESULT STDMETHODCALLTYPE GetViewStatus(DWORD* status) override
+    { return impl__GetViewStatus_XViewObject_COleControl__UEAAJPEAK_Z(this, status); }
+    HRESULT STDMETHODCALLTYPE QueryHitPoint(DWORD aspect, LPCRECT bounds, POINT point, LONG close, DWORD* result) override
+    { return impl__QueryHitPoint_XViewObject_COleControl__UEAAJKPEBUtagRECT__UtagPOINT__JPEAK_Z(this, aspect, bounds, point, close, result); }
+    HRESULT STDMETHODCALLTYPE QueryHitRect(DWORD aspect, LPCRECT bounds, LPCRECT rect, LONG close, DWORD* result) override
+    { return impl__QueryHitRect_XViewObject_COleControl__UEAAJKPEBUtagRECT__0JPEAK_Z(this, aspect, bounds, rect, close, result); }
+    HRESULT STDMETHODCALLTYPE GetNaturalExtent(DWORD aspect, LONG index, DVTARGETDEVICE* device, HDC target, DVEXTENTINFO* info, SIZEL* size) override
+    { return impl__GetNaturalExtent_XViewObject_COleControl__UEAAJKJPEAUtagDVTARGETDEVICE__PEAUHDC____PEAUtagExtentInfo__PEAUtagSIZE___Z(this, aspect, index, device, target, info, size); }
+};
+
+template<class Part> void CtlInstallPart(void*& slot)
+{
+    static_assert(sizeof(Part) == sizeof(void*), "interface parts are a single vtable pointer");
+    new (&slot) Part;
+}
+}
+
+static void CtlInstallInterfaceParts(COleControl* control)
+{
+    CtlInstallPart<CtlOleObjectPart>(control->m_xOleObject);
+    CtlInstallPart<CtlViewObjectPart>(control->m_xViewObject);
+    CtlInstallPart<CtlDataObjectPart>(control->m_xDataObject);
+    CtlInstallPart<CtlInPlaceObjectPart>(control->m_xOleInPlaceObject);
+    CtlInstallPart<CtlInPlaceActiveObjectPart>(control->m_xOleInPlaceActiveObject);
+}
+
+// ---- message map ------------------------------------------------------------
+// The afx_msg members of afxctl.h. The dispatcher passes the control in the
+// first register, so each entry is the exported handler itself.
+#define CTL_HANDLER(message, signature, handler) \
+    {message, 0, 0, 0, signature, openmfc::detail::docview::ViewHandler(&handler)},
+extern const AFX_MSGMAP_ENTRY COleControlEntries[];
+const AFX_MSGMAP_ENTRY COleControlEntries[] = {
+    CTL_HANDLER(WM_KEYDOWN, AfxSig_v_u_uu, impl__OnKeyDown_COleControl__IEAAXIII_Z)
+    CTL_HANDLER(WM_KEYUP, AfxSig_v_u_uu, impl__OnKeyUp_COleControl__IEAAXIII_Z)
+    CTL_HANDLER(WM_CHAR, AfxSig_v_u_uu, impl__OnChar_COleControl__IEAAXIII_Z)
+    CTL_HANDLER(WM_SYSKEYDOWN, AfxSig_v_u_uu, impl__OnSysKeyDown_COleControl__IEAAXIII_Z)
+    CTL_HANDLER(WM_SYSKEYUP, AfxSig_v_u_uu, impl__OnSysKeyUp_COleControl__IEAAXIII_Z)
+    CTL_HANDLER(WM_MOUSEMOVE, AfxSig_v_u_p, impl__OnMouseMove_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_LBUTTONDOWN, AfxSig_v_u_p, impl__OnLButtonDown_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_LBUTTONUP, AfxSig_v_u_p, impl__OnLButtonUp_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_LBUTTONDBLCLK, AfxSig_v_u_p, impl__OnLButtonDblClk_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_MBUTTONDOWN, AfxSig_v_u_p, impl__OnMButtonDown_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_MBUTTONUP, AfxSig_v_u_p, impl__OnMButtonUp_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_MBUTTONDBLCLK, AfxSig_v_u_p, impl__OnMButtonDblClk_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_RBUTTONDOWN, AfxSig_v_u_p, impl__OnRButtonDown_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_RBUTTONUP, AfxSig_v_u_p, impl__OnRButtonUp_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_RBUTTONDBLCLK, AfxSig_v_u_p, impl__OnRButtonDblClk_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_INITMENUPOPUP, AfxSig_v_M_ub, impl__OnInitMenuPopup_COleControl__IEAAXPEAVCMenu__IH_Z)
+    CTL_HANDLER(WM_MENUSELECT, AfxSig_v_uu_M, impl__OnMenuSelect_COleControl__IEAAXIIPEAUHMENU_____Z)
+    CTL_HANDLER(0x0362 /* WM_SETMESSAGESTRING */, AfxSig_l_w_l, impl__OnSetMessageString_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(WM_ENTERIDLE, AfxSig_v_u_W, impl__OnEnterIdle_COleControl__IEAAXIPEAVCWnd___Z)
+    CTL_HANDLER(WM_CANCELMODE, AfxSig_v_v_v, impl__OnCancelMode_COleControl__IEAAXXZ)
+    // wParam is null for the system's WM_PAINT and names the DC of a windowless one.
+    CTL_HANDLER(WM_PAINT, AfxSig_v_D_v, impl__OnPaint_COleControl__IEAAXPEAVCDC___Z)
+    CTL_HANDLER(WM_ERASEBKGND, AfxSig_b_D_v, impl__OnEraseBkgnd_COleControl__IEAAHPEAVCDC___Z)
+    CTL_HANDLER(WM_MOUSEACTIVATE, AfxSig_i_W_uu, impl__OnMouseActivate_COleControl__IEAAHPEAVCWnd__II_Z)
+    CTL_HANDLER(WM_SETTEXT, AfxSig_i_v_s, impl__OnSetText_COleControl__IEAAHPEB_W_Z)
+    CTL_HANDLER(WM_NCCREATE, AfxSig_i_v_s, impl__OnNcCreate_COleControl__IEAAHPEAUtagCREATESTRUCTW___Z)
+    CTL_HANDLER(WM_CREATE, AfxSig_i_v_s, impl__OnCreate_COleControl__IEAAHPEAUtagCREATESTRUCTW___Z)
+    CTL_HANDLER(WM_DESTROY, AfxSig_v_v_v, impl__OnDestroy_COleControl__IEAAXXZ)
+    CTL_HANDLER(WM_KILLFOCUS, AfxSig_v_W_v, impl__OnKillFocus_COleControl__IEAAXPEAVCWnd___Z)
+    CTL_HANDLER(WM_SETFOCUS, AfxSig_v_W_v, impl__OnSetFocus_COleControl__IEAAXPEAVCWnd___Z)
+    CTL_HANDLER(WM_NCPAINT, AfxSig_v_v_v, impl__OnNcPaint_COleControl__IEAAXXZ)
+    CTL_HANDLER(WM_NCCALCSIZE, AfxSig_v_b_NCCALCSIZEPARAMS, impl__OnNcCalcSize_COleControl__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z)
+    CTL_HANDLER(WM_NCHITTEST, AfxSig_l_p, impl__OnNcHitTest_COleControl__IEAA_JVCPoint___Z)
+    CTL_HANDLER(WM_NCLBUTTONDOWN, AfxSig_v_u_p, impl__OnNcLButtonDown_COleControl__IEAAXIVCPoint___Z)
+    CTL_HANDLER(WM_SETCURSOR, AfxSig_b_W_uu, impl__OnSetCursor_COleControl__IEAAHPEAVCWnd__II_Z)
+    CTL_HANDLER(WM_GETDLGCODE, AfxSig_u_v_v, impl__OnGetDlgCode_COleControl__IEAAIXZ)
+    CTL_HANDLER(WM_SIZE, AfxSig_v_u_ii, impl__OnSize_COleControl__IEAAXIHH_Z)
+    CTL_HANDLER(WM_MOVE, AfxSig_v_v_ii, impl__OnMove_COleControl__IEAAXHH_Z)
+    CTL_HANDLER(WM_SHOWWINDOW, AfxSig_v_u_u, impl__OnShowWindow_COleControl__IEAAXHI_Z)
+    CTL_HANDLER(OCM_CTLCOLORBTN, AfxSig_l_w_l, impl__OnOcmCtlColorBtn_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(OCM_CTLCOLORDLG, AfxSig_l_w_l, impl__OnOcmCtlColorDlg_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(OCM_CTLCOLOREDIT, AfxSig_l_w_l, impl__OnOcmCtlColorEdit_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(OCM_CTLCOLORLISTBOX, AfxSig_l_w_l, impl__OnOcmCtlColorListBox_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(OCM_CTLCOLORMSGBOX, AfxSig_l_w_l, impl__OnOcmCtlColorMsgBox_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(OCM_CTLCOLORSCROLLBAR, AfxSig_l_w_l, impl__OnOcmCtlColorScrollBar_COleControl__IEAA_J_K_J_Z)
+    CTL_HANDLER(OCM_CTLCOLORSTATIC, AfxSig_l_w_l, impl__OnOcmCtlColorStatic_COleControl__IEAA_J_K_J_Z)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+#undef CTL_HANDLER
+
+const AFX_MSGMAP* AFXAPI COleControl::GetThisMessageMap() {
+    static const AFX_MSGMAP map = {&CWnd::GetThisMessageMap, COleControlEntries};
+    return &map;
+}
+const AFX_MSGMAP* COleControl::GetMessageMap() const { return GetThisMessageMap(); }

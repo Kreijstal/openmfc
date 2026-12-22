@@ -67,16 +67,17 @@ extern "C" int MS_ABI impl__GetItemText_CListCtrl__QEBAHHHPEA_WH_Z(
     item.cchTextMax = nLen;
     return (int)::SendMessageW(ListCtrlHwnd(pThis), LVM_GETITEMTEXTW, nItem, (LPARAM)&item);
 }
+// The object comes first and the result storage second.
 // Symbol: ?GetItemText@CListCtrl@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HH@Z
-extern "C" void MS_ABI impl__GetItemText_CListCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(
-    CString* pRet, const CListCtrl* pThis, int nItem, int nSubItem) {
+extern "C" CString* MS_ABI impl__GetItemText_CListCtrl__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HH_Z(
+    const CListCtrl* pThis, CString* pRet, int nItem, int nSubItem) {
     if (!pRet) {
-        return;
+        return pRet;
     }
     new (pRet) CString();
     HWND hWnd = ListCtrlHwnd(pThis);
     if (!hWnd) {
-        return;
+        return pRet;
     }
 
     int capacity = 128;
@@ -85,7 +86,7 @@ extern "C" void MS_ABI impl__GetItemText_CListCtrl__QEBA_AV__CStringT__WV__StrTr
         int copied = impl__GetItemText_CListCtrl__QEBAHHHPEA_WH_Z(pThis, nItem, nSubItem, buffer, capacity);
         pRet->ReleaseBuffer(copied > 0 ? copied : 0);
         if (copied < capacity - 1 || capacity >= 32768) {
-            return;
+            return pRet;
         }
         capacity *= 2;
     }
