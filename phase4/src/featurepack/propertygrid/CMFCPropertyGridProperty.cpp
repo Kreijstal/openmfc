@@ -5,6 +5,8 @@
 
 #include "detail/CtrlcoreSupport.h"
 #include "detail/MfccoreSupport.h"
+#include <algorithm>
+#include <vector>
 
 
 // Implementations this unit calls that are defined with their own class.
@@ -136,13 +138,50 @@ inline std::wstring PgTrimBoth(const wchar_t* p) {
 
 // Release the handles only after clearing the owning state. DestroyWindow
 // sends synchronous focus and command notifications back to the grid.
+// Losing the focus ends an edit. The control still uses its data after it has
+// told this to the grid, so its window stays until it has handled the message.
+using EditorWindow = decltype(PropertyGridPropertyState::edit);
+thread_local std::vector<HWND> t_busyEditors;
+thread_local std::vector<EditorWindow> t_closedEditors;
+
+bool IsBusyEditor(HWND hwnd) {
+    return std::find(t_busyEditors.begin(), t_busyEditors.end(), hwnd) != t_busyEditors.end();
+}
+
+LRESULT HandleEditorMessage(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    t_busyEditors.push_back(hwnd);
+    const LRESULT result = ::DefSubclassProc(hwnd, message, wParam, lParam);
+    t_busyEditors.pop_back();
+    if (!IsBusyEditor(hwnd)) {
+        const auto closed = std::find_if(t_closedEditors.begin(), t_closedEditors.end(),
+            [hwnd](const EditorWindow& editor) { return editor->m_hWnd == hwnd; });
+        if (closed != t_closedEditors.end()) {
+            const EditorWindow editor = std::move(*closed);
+            t_closedEditors.erase(closed);
+        }
+    }
+    return result;
+}
+
+LRESULT CALLBACK GridComboProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR) {
+    if (message != WM_NCDESTROY) return HandleEditorMessage(hwnd, message, wParam, lParam);
+    ::RemoveWindowSubclass(hwnd, GridComboProc, id);
+    return ::DefSubclassProc(hwnd, message, wParam, lParam);
+}
+
+void CloseEditor(EditorWindow editor) {
+    if (!editor || !IsBusyEditor(editor->m_hWnd)) return;
+    ::ShowWindow(editor->m_hWnd, SW_HIDE);
+    t_closedEditors.push_back(std::move(editor));
+}
+
 void CloseEditors(PropertyGridPropertyState& item) {
     auto combo = std::move(item.combo);
     auto edit = std::move(item.edit);
     auto spin = std::move(item.spin);
     item.buttonDown = false;
-    combo.reset();
-    edit.reset();
+    CloseEditor(std::move(combo));
+    CloseEditor(std::move(edit));
     spin.reset();
 }
 
@@ -162,7 +201,9 @@ LRESULT CALLBACK GridEditorProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
     const auto* item = FindPropertyGridPropertyState(prop);
     if (message == WM_NCDESTROY) {
         ::RemoveWindowSubclass(hwnd, GridEditorProc, id);
-    } else if (item && item->owner) {
+        return ::DefSubclassProc(hwnd, message, wParam, lParam);
+    }
+    if (item && item->owner) {
         if (message == WM_CHAR && wParam >= L' ' && !item->validChars.empty() &&
             item->validChars.find(static_cast<wchar_t>(wParam)) == std::wstring::npos) return 0;
         if (message == WM_SETTEXT && lParam && !item->validChars.empty()) {
@@ -175,7 +216,7 @@ LRESULT CALLBACK GridEditorProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
             if (item->owner->CMFCPropertyGridCtrl::PreTranslateMessage(&msg)) return 0;
         }
     }
-    return ::DefSubclassProc(hwnd, message, wParam, lParam);
+    return HandleEditorMessage(hwnd, message, wParam, lParam);
 }
 
 bool AssignText(CMFCPropertyGridProperty* prop, const CString& text) {
@@ -323,6 +364,7 @@ extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT__
             impl__CreateCombo_CMFCPropertyGridProperty__MEAAPEAVCComboBox__PEAVCWnd__VCRect___Z(pThis, owner, &comboRect)));
         if (!item->combo) { CloseEditors(*item); return FALSE; }
         HWND combo = item->combo->m_hWnd;
+        ::SetWindowSubclass(combo, GridComboProc, 1, 0);
         ::SendMessageW(combo, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if (pThis->GetValue().vt == VT_BOOL) item->options = {grid.boolTrue, grid.boolFalse};
         for (const auto& opt : item->options)

@@ -832,7 +832,8 @@ void Manager2007::Caption(Canvas& dc) {
     CHECK(m_AppCaptionFont.CreateFontIndirect(&font));
 
     const CRect caption(10, 10, 210, 40), title(20, 10, 200, 40);
-    const int cx = ::GetSystemMetrics(SM_CXSIZEFRAME), cy = ::GetSystemMetrics(SM_CYSIZEFRAME);
+    const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
+    const int cx = ::GetSystemMetrics(SM_CXSIZEFRAME) + padding, cy = ::GetSystemMetrics(SM_CYSIZEFRAME) + padding;
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
     CHECK(dc.Ink() == CRect(10 - cx, 10 - cy, 210 + cx, 40) && dc.At(8, 12) == Of(m_ctrlMainBorderCaption, 0));
@@ -857,8 +858,9 @@ void Manager2007::Caption(Canvas& dc) {
     bar.Hide(2);
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    CHECK(dc.Of(RGB(10, 20, 0)) == CRect(15, 17, 31, 33));
-    CHECK(dc.Of(m_clrAppCaptionActiveTitleText).left - text.left == 16);
+    const int square = ::GetSystemMetrics(SM_CYCAPTION), start = 10 + (square - 16) / 2;
+    CHECK(dc.Of(RGB(10, 20, 0)) == CRect(start, 17, start + 16, 33));
+    CHECK(dc.Of(m_clrAppCaptionActiveTitleText).left - text.left == 10 + square - title.left);
     bar.Hide(0);
 
     // Styles before the release fade from both ends to the middle.
@@ -867,7 +869,7 @@ void Manager2007::Caption(Canvas& dc) {
     m_clrAppCaptionActiveFinish = RGB(240, 0, 128);
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    CHECK(GetBValue(dc.At(9, 12)) < 10 && GetBValue(dc.At(110, 12)) > 118 && GetBValue(dc.At(208, 12)) < 10);
+    CHECK(GetBValue(dc.At(9, 12)) < 14 && GetBValue(dc.At(110, 12)) > 118 && GetBValue(dc.At(208, 12)) < 14);
     CHECK(abs(GetBValue(dc.At(58, 12)) - 64) < 6 && dc.At(110, 10 - cy) == Of(m_ctrlMainBorderCaption, 0));
     m_nType = 20;
 

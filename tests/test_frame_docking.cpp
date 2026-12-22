@@ -3,6 +3,7 @@
 // that draw their buttons and handle the mouse themselves.
 #include <afxwin.h>
 #include <afxcontrolbars.h>
+#include <afxglobalutils.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -273,6 +274,15 @@ void CheckClicks() {
     app.m_pMainWnd = nullptr;
 }
 
+void CheckBorders() {
+    CGlobalUtils utils;
+    const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
+    const CSize fixed(::GetSystemMetrics(SM_CXFIXEDFRAME), ::GetSystemMetrics(SM_CYFIXEDFRAME));
+    const CSize sizing(::GetSystemMetrics(SM_CXSIZEFRAME) + padding, ::GetSystemMetrics(SM_CYSIZEFRAME) + padding);
+    CHECK(utils.GetSystemBorders(WS_CHILD) == CSize(0, 0) && utils.GetSystemBorders(WS_OVERLAPPEDWINDOW) == sizing);
+    CHECK(utils.GetSystemBorders(WS_CAPTION) == fixed && utils.GetSystemBorders(WS_POPUP | WS_THICKFRAME) == fixed + CSize(padding, padding));
+}
+
 // Programs create these classes by their runtime class.
 void CheckCreation() {
     for (CRuntimeClass* type : {RUNTIME_CLASS(CFrameWndEx), RUNTIME_CLASS(CMDIFrameWndEx), RUNTIME_CLASS(CMDIChildWndEx),
@@ -295,6 +305,7 @@ int main() {
     CheckBars();
     CheckRibbon();
     CheckClicks();
+    CheckBorders();
     CheckCreation();
     CMFCVisualManager::DestroyInstance();
     std::puts("Frame docking tests passed");

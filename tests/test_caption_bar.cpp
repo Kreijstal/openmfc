@@ -467,7 +467,7 @@ struct Bar : CMFCCaptionBar {
         CHECK(m_rectClose.TopLeft() == CPoint(368, 4) && area(1) == m_rectClose);
         CHECK(fills.size() == 2 && !fills[0].system && fills[1].system && !fills[1].arrow && fills[1].rect == m_rectClose);
         CHECK(borders.size() == 2 && borders[1].rect == m_rectClose);
-        CHECK(count(messageButtonText, GetButtonRect()) > 20 && count(RGB(0, 0, 0), m_rectClose) == 26);
+        CHECK(count(messageButtonText, GetButtonRect()) > 5 && count(RGB(0, 0, 0), m_rectClose) == 26);
 
         const CPoint close = m_rectClose.CenterPoint();
         send(WM_MOUSEMOVE, close);

@@ -476,8 +476,10 @@ extern "C" CSize* MS_ABI impl__GetSystemBorders_CMFCVisualManagerWindows7__IEBA_
     const CMFCVisualManagerWindows7* /*pThis*/, CSize* pRet, int bAdjust)
 {
     if (!pRet) return pRet;
-    const int cxFrame = ::GetSystemMetrics(SM_CXSIZEFRAME);
-    const int cyFrame = ::GetSystemMetrics(SM_CYSIZEFRAME);
+    // Windows counts the padding of a frame that can be sized separately.
+    const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
+    const int cxFrame = ::GetSystemMetrics(SM_CXSIZEFRAME) + padding;
+    const int cyFrame = ::GetSystemMetrics(SM_CYSIZEFRAME) + padding;
     pRet->cy = cxFrame;
     pRet->cx = cyFrame;
     if (bAdjust) {

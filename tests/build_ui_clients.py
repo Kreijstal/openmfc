@@ -142,7 +142,11 @@ def main():
         try:
             subprocess.run(build_msvc.compile_command(source, obj, args.compiler, options),
                            cwd=out, env=env, check=True)
-            subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console',
+            # Tooltips of the feature pack need version 6 of the common controls.
+            manifest = ['/manifest:embed', "/manifestdependency:type='win32' name='Microsoft.Windows.Common-Controls' "
+                        "version='6.0.0.0' processorArchitecture='amd64' publicKeyToken='6595b64144ccf1df' language='*'",
+                        ] if client in ('caption_bar', 'featurepack_menus') else []
+            subprocess.run(['link' if os.name == 'nt' else 'lld-link', '/nologo', '/subsystem:console', *manifest,
                             '/opt:ref', '/out:' + str(exe), *['/libpath:' + str(p) for p in libraries],
                             str(obj), *libs], cwd=out, env=env, check=True)
         except subprocess.CalledProcessError:

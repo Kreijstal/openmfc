@@ -303,7 +303,14 @@ DWORD CGlobalUtils::GetOppositeAlignment(DWORD dwAlign) {
     default: return 0;
     }
 }
-CSize CGlobalUtils::GetSystemBorders(DWORD dwStyle) { (void)dwStyle; return CSize(::GetSystemMetrics(SM_CXFRAME), ::GetSystemMetrics(SM_CYFRAME)); }
+CSize CGlobalUtils::GetSystemBorders(DWORD dwStyle) {
+    if (!(dwStyle & (WS_CAPTION | WS_THICKFRAME))) return CSize(0, 0);
+    // Windows counts the padding of a frame that can be sized separately.
+    const int padding = dwStyle & WS_THICKFRAME ? ::GetSystemMetrics(SM_CXPADDEDBORDER) : 0;
+    if (!(dwStyle & WS_CAPTION) || !(dwStyle & WS_THICKFRAME))
+        return CSize(::GetSystemMetrics(SM_CXFIXEDFRAME) + padding, ::GetSystemMetrics(SM_CYFIXEDFRAME) + padding);
+    return CSize(::GetSystemMetrics(SM_CXSIZEFRAME) + padding, ::GetSystemMetrics(SM_CYSIZEFRAME) + padding);
+}
 CSize CGlobalUtils::GetSystemBorders(CWnd* pWnd) { return GetSystemBorders(pWnd ? static_cast<DWORD>(::GetWindowLongPtrW(pWnd->GetSafeHwnd(), GWL_STYLE)) : 0); }
 HICON CGlobalUtils::GetWndIcon(CWnd* pWnd) { return pWnd ? reinterpret_cast<HICON>(::SendMessageW(pWnd->GetSafeHwnd(), WM_GETICON, ICON_SMALL, 0)) : nullptr; }
 BOOL CGlobalUtils::CanBeAttached(CWnd* pWnd) const { return pWnd != nullptr; }

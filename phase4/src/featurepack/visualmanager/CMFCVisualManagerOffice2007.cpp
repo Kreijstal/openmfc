@@ -342,12 +342,13 @@ extern "C" void MS_ABI impl__OnDrawRibbonCaption_CMFCVisualManagerOffice2007__UE
     }
     if (hidden) {
         // There is no application button, so the caption shows the frame's icon.
-        const int edge = ::GetSystemMetrics(SM_CXSMICON);
-        CRect icon(rectCaption.left + 5, rectCaption.top + (rectCaption.Height() - edge) / 2, 0, 0);
+        // It is centered in a square as high as a caption.
+        const int edge = ::GetSystemMetrics(SM_CXSMICON), square = ::GetSystemMetrics(SM_CYCAPTION);
+        CRect icon(rectCaption.left + (square - edge) / 2, rectCaption.top + (rectCaption.Height() - edge) / 2, 0, 0);
         icon.right = icon.left + edge;
         icon.bottom = icon.top + edge;
         if (HICON image = FrameIcon(frame)) ::DrawIconEx(hdc, icon.left, icon.top, image, edge, edge, 0, nullptr, DI_NORMAL);
-        rectText.left = icon.right + 5;
+        rectText.left = rectCaption.left + square;
     }
 
     if (!frame || rectText.IsRectEmpty()) return;
@@ -1473,8 +1474,10 @@ extern "C" CSize* MS_ABI impl__GetSystemBorders_CMFCVisualManagerOffice2007__IEB
     const void* /*pThis*/, CSize* pRet, int bAdjust)
 {
     if (!pRet) return pRet;
-    const int cxFrame = ::GetSystemMetrics(SM_CXSIZEFRAME);
-    const int cyFrame = ::GetSystemMetrics(SM_CYSIZEFRAME);
+    // Windows counts the padding of a frame that can be sized separately.
+    const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
+    const int cxFrame = ::GetSystemMetrics(SM_CXSIZEFRAME) + padding;
+    const int cyFrame = ::GetSystemMetrics(SM_CYSIZEFRAME) + padding;
     pRet->cy = cxFrame;
     pRet->cx = cyFrame;
     if (bAdjust) {

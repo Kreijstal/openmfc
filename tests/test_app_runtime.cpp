@@ -256,16 +256,17 @@ CString Title(const wchar_t* path) {
 void checkRecentFiles(TestApp& app) {
     CRecentFileList files(8, L"Entries", L"Item%d", 4, 20);
     CHECK(files.GetSize() == 4 && files.m_nStart == 8 && files[0].IsEmpty());
-    files[0] = L"C:\\work\\parent\\doc\\note.txt";
-    files[1] = L"C:\\work\\A&B.txt";
-    files[2] = L"C:\\work\\z.txt";
+    // Without an extension, which Windows might hide. The length decides which folders are shown.
+    files[0] = L"C:\\work\\parent\\doc\\notetext";
+    files[1] = L"C:\\work\\A&Bee";
+    files[2] = L"C:\\work\\zed";
     CString name;
-    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"C:\\work\\...\\" + Title(L"note.txt"));
-    CHECK(files.GetDisplayName(name, 0, L"C:\\WORK\\parent\\doc\\", 19, TRUE) && name == Title(L"note.txt"));
+    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"C:\\work\\...\\notetext");
+    CHECK(files.GetDisplayName(name, 0, L"C:\\WORK\\parent\\doc\\", 19, TRUE) && name == L"notetext");
     files.m_nMaxDisplayLength = 6;
     CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, FALSE) && name.IsEmpty());
-    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == Title(L"note.txt"));
-    CHECK(!files.GetDisplayName(name, 3, L"", 0, TRUE) && name == Title(L"note.txt"));
+    CHECK(files.GetDisplayName(name, 0, L"C:\\", 3, TRUE) && name == L"notetext");
+    CHECK(!files.GetDisplayName(name, 3, L"", 0, TRUE) && name == L"notetext");
     files.m_nMaxDisplayLength = -1;
 
     CMenu menu;
@@ -280,9 +281,9 @@ void checkRecentFiles(TestApp& app) {
     files.UpdateMenu(&ui);
     CHECK(files.m_strOriginal == L"Recent" && ui.m_nIndex == 3 && ui.m_nIndexMax == 5 && ui.m_bEnableChanged);
     CHECK(menu.GetMenuItemID(4) == 2 && menu.GetMenuItemID(2) == ID_FILE_MRU_FILE2);
-    CHECK(menu.GetMenuString(1, name, MF_BYPOSITION) && name == L"&9 C:\\work\\parent\\doc\\" + Title(L"note.txt"));
-    CHECK(menu.GetMenuString(2, name, MF_BYPOSITION) && name == L"1&0 C:\\work\\A&&" + Title(L"B.txt"));
-    CHECK(menu.GetMenuString(3, name, MF_BYPOSITION) && name == L"11 C:\\work\\" + Title(L"z.txt"));
+    CHECK(menu.GetMenuString(1, name, MF_BYPOSITION) && name == L"&9 C:\\work\\parent\\doc\\notetext");
+    CHECK(menu.GetMenuString(2, name, MF_BYPOSITION) && name == L"1&0 C:\\work\\A&&Bee");
+    CHECK(menu.GetMenuString(3, name, MF_BYPOSITION) && name == L"11 C:\\work\\zed");
     files.WriteList();
     CRecentFileList copy(0, L"Entries", L"Item%d", 4);
     copy.ReadList();
@@ -290,8 +291,8 @@ void checkRecentFiles(TestApp& app) {
     files.Remove(1);
     files.WriteList();
     copy.ReadList();
-    CHECK(copy[1] == L"C:\\work\\z.txt" && copy[2].IsEmpty());
-    files.Add(L"C:\\WORK\\Z.txt");
+    CHECK(copy[1] == L"C:\\work\\zed" && copy[2].IsEmpty());
+    files.Add(L"C:\\WORK\\Zed");
     CHECK(files[0].CompareNoCase(copy[1]) == 0 && files[1] == copy[0] && files[2].IsEmpty());
 
     wchar_t current[MAX_PATH];
@@ -316,6 +317,7 @@ void checkRecentFiles(TestApp& app) {
 }
 
 int wmain(int argc, wchar_t** argv) {
+    CHECK(SUCCEEDED(::OleInitialize(nullptr)));   // the shell needs it for recent documents
     TestApp app;
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), SW_SHOW));
     wchar_t directory[MAX_PATH], file[MAX_PATH];

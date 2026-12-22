@@ -1,28 +1,26 @@
 #include "ole_test_control.h"
 #include <cstring>
 #include <initializer_list>
+#include <string>
 
 namespace {
 
-// Two classes without a server. The default handler of OLE works for them.
+// Two classes without a server. OLE is registered as their handler.
 const CLSID kObjectClass = {0x5b0a6c31, 0x7d42, 0x4e0c, {0x91, 0x5e, 0x2f, 0x60, 0x1b, 0x9d, 0x3a, 0x01}};
 const CLSID kOtherClass = {0x5b0a6c31, 0x7d42, 0x4e0c, {0x91, 0x5e, 0x2f, 0x60, 0x1b, 0x9d, 0x3a, 0x02}};
 
 struct RegisteredClass {
-    HKEY root = HKEY_CURRENT_USER;
+    HKEY root = HKEY_LOCAL_MACHINE;
     wchar_t key[80] = L"Software\\Classes\\CLSID\\";
     RegisteredClass(const CLSID& id, const wchar_t* name) {
         ::StringFromGUID2(id, key + wcslen(key), 40);
-        CHECK(::RegSetValueW(root, key, REG_SZ, name, 0) == ERROR_SUCCESS);
-        LPOLESTR type = nullptr;
-        if (SUCCEEDED(::OleRegGetUserType(id, USERCLASSTYPE_FULL, &type))) {
-            ::CoTaskMemFree(type);
-            return;
+        // COM ignores the classes of the user in a process with elevated rights, which can write the common ones.
+        if (::RegSetValueW(root, key, REG_SZ, name, 0) != ERROR_SUCCESS) {
+            root = HKEY_CURRENT_USER;
+            CHECK(::RegSetValueW(root, key, REG_SZ, name, 0) == ERROR_SUCCESS);
         }
-        // Not every system merges the classes of the user with the common ones.
-        ::RegDeleteTreeW(root, key);
-        root = HKEY_LOCAL_MACHINE;
-        CHECK(::RegSetValueW(root, key, REG_SZ, name, 0) == ERROR_SUCCESS);
+        const std::wstring handler = std::wstring(key) + L"\\InprocHandler32";
+        CHECK(::RegSetValueW(root, handler.c_str(), REG_SZ, L"ole32.dll", 0) == ERROR_SUCCESS);
     }
     ~RegisteredClass() { ::RegDeleteTreeW(root, key); }
 };
@@ -119,6 +117,8 @@ struct Item : COleClientItem {
         if (!persist) return;
         CHECK(SUCCEEDED(persist->InitNew(m_lpStorage)));
         CHECK(SUCCEEDED(OleSave(persist, m_lpStorage, TRUE)));
+        // The handler of OLE does not know which class it stands for.
+        CHECK(SUCCEEDED(WriteClassStg(m_lpStorage, kObjectClass)));
         CHECK(SUCCEEDED(persist->SaveCompleted(nullptr)));
         persist->Release();
         CHECK(FinishCreate(S_OK));
@@ -371,6 +371,7 @@ struct ObservedItem : Item {
         Serialize(output);
         output.Close();
         CHECK(written == 1);
+        CommitItem(TRUE);   // the object is not saved again before that
     }
 };
 
@@ -457,6 +458,7 @@ void roundTrip(bool compound, bool forceFlat) {
 }
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || FAILED(OleInitialize(nullptr)))
         return 2;
     registryIcon();

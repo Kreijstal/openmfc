@@ -596,6 +596,9 @@ extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wPar
     if (!id) return FALSE;
     int code = HIWORD(wParam);
     if (const auto control = reinterpret_cast<HWND>(lParam)) {
+        // UpdateData changes the controls of this window. Handlers must not read them back meanwhile.
+        const auto* thread = AfxGetThreadState();
+        if (thread && thread->m_hLockoutNotifyWindow == pThis->m_hWnd) return TRUE;
         // The control may handle its own notification (ON_CONTROL_REFLECT).
         if (CWnd::ReflectLastMsg(control, nullptr)) return TRUE;
     } else {
