@@ -8,36 +8,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Job 1: Build OpenMFC DLL with MinGW
+  # Job 1: Build the OpenMFC DLL
   build-openmfc:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install llvm-mingw (UCRT)
-        run: |
-          LLVM_MINGW_VER=20260407
-          curl -L -o /tmp/llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VER}/llvm-mingw-${LLVM_MINGW_VER}-ucrt-ubuntu-22.04-x86_64.tar.xz"
-          mkdir -p /opt/llvm-mingw
-          tar xf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1
-          echo "/opt/llvm-mingw/bin" >> "$GITHUB_PATH"
-          export PATH="/opt/llvm-mingw/bin:$PATH"
-          x86_64-w64-mingw32-clang++ --version
-
-      - name: Build OpenMFC (llvm-mingw UCRT)
-        run: |
-          export PATH="/opt/llvm-mingw/bin:$PATH"
-          CXX=x86_64-w64-mingw32-clang++ ./phase4/scripts/build_phase4.sh
-          ls -la build-phase4/
-
-      - name: Upload OpenMFC artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: openmfc-dll
-          path: |
-            build-phase4/openmfc.dll
-            build-phase4/openmfc.def
-          retention-days: 7
+    uses: ./.github/workflows/build_openmfc.yml
 
   # Job 2: Run tests against REAL MFC
   test-real-mfc:
@@ -124,11 +97,11 @@ jobs:
         run: |
           echo Building test_mfc_abi_compat against OpenMFC...
           cl /nologo /EHsc /MD /D_AFXDLL /DTEST_OPENMFC /DUNICODE /D_UNICODE ^
-             /I include ^
              /Fe:test_openmfc.exe ^
              phase4\tests\test_mfc_abi_compat.cpp ^
              openmfc.lib ^
-             user32.lib
+             user32.lib ^
+             /link /NODEFAULTLIB:mfc140u.lib
           if %ERRORLEVEL% neq 0 (
             echo Build failed
             exit /b 1

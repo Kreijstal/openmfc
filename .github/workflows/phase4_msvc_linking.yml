@@ -8,49 +8,19 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-phase4-mingw:
-    runs-on: ubuntu-latest
-    outputs:
-      dll-artifact: ${{ steps.upload.outputs.artifact-name }}
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Install llvm-mingw (UCRT)
-      run: |
-        LLVM_MINGW_VER=20260407
-        curl -L -o /tmp/llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VER}/llvm-mingw-${LLVM_MINGW_VER}-ucrt-ubuntu-22.04-x86_64.tar.xz"
-        mkdir -p /opt/llvm-mingw
-        tar xf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1
-        echo "/opt/llvm-mingw/bin" >> "$GITHUB_PATH"
-        export PATH="/opt/llvm-mingw/bin:$PATH"
-        x86_64-w64-mingw32-clang++ --version
-
-    - name: Build Phase 4 (llvm-mingw UCRT)
-      run: |
-        export PATH="/opt/llvm-mingw/bin:$PATH"
-        CXX=x86_64-w64-mingw32-clang++ ./phase4/scripts/build_phase4.sh
-        ls -la build-phase4/
-    - name: Upload Phase 4 artifacts
-      id: upload
-      uses: actions/upload-artifact@v7
-      with:
-        name: phase4-openmfc
-        path: |
-          build-phase4/openmfc.dll
-          build-phase4/openmfc.def
-          build-phase4/libopenmfc.a
-        retention-days: 7
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
 
   test-msvc-linking:
     runs-on: windows-latest
-    needs: build-phase4-mingw
+    needs: build
     timeout-minutes: 20
     steps:
     - uses: actions/checkout@v7
     - name: Download Phase 4 artifacts
       uses: actions/download-artifact@v8
       with:
-        name: phase4-openmfc
+        name: openmfc-dll
         path: phase4-artifacts
     - name: Setup MSVC
       uses: ilammy/msvc-dev-cmd@v1
@@ -80,7 +50,7 @@ jobs:
       shell: cmd
       run: |
         echo Building Hello World test application...
-        cl.exe /nologo /EHsc /std:c++17 /MD /D_AFXDLL /I include /Fe:test_hello_world.exe phase4\tests\test_hello_world.cpp openmfc.lib user32.lib
+        cl.exe /nologo /EHsc /std:c++17 /MD /D_AFXDLL /DUNICODE /D_UNICODE /Fe:test_hello_world.exe phase4\tests\test_hello_world.cpp openmfc.lib user32.lib /link /NODEFAULTLIB:mfc140u.lib
         if %ERRORLEVEL% neq 0 (
           echo Failed to build Hello World test app
           exit /b 1

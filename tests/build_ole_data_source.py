@@ -10,6 +10,8 @@ import subprocess
 import struct
 import sys
 
+import production_library
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -65,6 +67,9 @@ def verify_vtables(path):
     print('Production data-source vtables have all 26/12 entries in native order', flush=True)
 
 
+CHECKED = ['phase4/src/core/ole/COleDataSource.cpp', 'phase4/src/core/exceptions/OleExceptionProcess.cpp']
+
+
 def sources():
     from build_ole_format_enum import sources as enum_sources
     return [p for p in enum_sources() if p != 'tests/test_ole_format_enum.cpp'] + [
@@ -96,6 +101,7 @@ def main():
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--verify-existing', action='store_true',
                         help='Validate, relink and run the existing objects in --build')
+    production_library.add_argument(parser)
     args = parser.parse_args()
     out = args.build.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -129,13 +135,12 @@ def main():
         assert all(obj.is_file() for obj in objects), 'Compile the fixture before --verify-existing'
     else:
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            objects = list(pool.map(compile_one, sources()))
+            objects = list(pool.map(compile_one, production_library.select(args, sources(), CHECKED)))
     sys.path.insert(0, str(ROOT / 'phase4/scripts'))
     import build_msvc
     verify_vtables(out/'phase4_src_core_ole_COleDataSource.obj')
-    checked=['phase4/src/core/ole/COleDataSource.cpp','phase4/src/core/exceptions/OleExceptionProcess.cpp']
     defined,names=set(),set()
-    for source in checked:
+    for source in CHECKED:
         obj=out / (source.removesuffix('.cpp').replace('/','_')+'.obj')
         defined.update(build_msvc.defined_symbols(obj))
         names.update(re.findall(r'^// Symbol: (.+)$',(ROOT/source).read_text(encoding='utf-8',errors='replace'),re.M))
@@ -151,6 +156,7 @@ def main():
     assert all(len(paths)==1 for paths in owners.values()),owners
     print('All 30 data-source and exception-process exports have actual providers',flush=True)
     link.extend(str(obj) for obj in objects)
+    link.extend(production_library.link_arguments(args))
     link.extend(['crypt32.lib', 'odbc32.lib', 'comctl32.lib', 'kernel32.lib', 'user32.lib',
                  'gdi32.lib', 'ole32.lib', 'oleacc.lib', 'oleaut32.lib', 'uuid.lib',
                  'd2d1.lib', 'windowscodecs.lib', 'comdlg32.lib', 'shlwapi.lib'])

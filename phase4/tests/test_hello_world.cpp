@@ -16,7 +16,7 @@
 //   7. ExitInstance returns 0
 
 #include <cstdio>
-#include "openmfc/afxwin.h"
+#include <afxwin.h>
 
 // Test application class
 class CTestApp : public CWinApp {

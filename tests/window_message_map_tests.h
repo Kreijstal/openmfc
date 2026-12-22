@@ -222,6 +222,8 @@ static void colorAndDC() {
     HDC handle=CreateCompatibleDC(nullptr);HBITMAP bitmap=CreateBitmap(2,2,1,32,nullptr);HGDIOBJ previous=::SelectObject(handle,bitmap);
     auto* temporary=impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(handle);
     LRESULT result=0;
+    // The handler takes the kind of control from the current message.
+    AfxGetThreadState()->m_lastSentMsg.message=WM_CTLCOLORSTATIC;
     check(dispatch(window,WM_CTLCOLORSTATIC,reinterpret_cast<WPARAM>(handle),reinterpret_cast<LPARAM>(child),result) &&
         result==LRESULT(0x123456789) && window.a==CTLCOLOR_STATIC && window.colored==child && window.colorDC!=temporary,
         "ordinary Windows control-color messages reach ON_WM_CTLCOLOR with temporary native wrappers");

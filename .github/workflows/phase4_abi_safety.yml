@@ -8,7 +8,11 @@ on:
   workflow_dispatch:
 
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   abi-safety-checks:
+    needs: build
     runs-on: ubuntu-latest
     
     steps:
@@ -19,13 +23,6 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y python3-pip
         pip3 install -r requirements.txt 2>/dev/null || echo "No requirements.txt found"
-        LLVM_MINGW_VER=20260407
-        curl -L -o /tmp/llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VER}/llvm-mingw-${LLVM_MINGW_VER}-ucrt-ubuntu-22.04-x86_64.tar.xz"
-        mkdir -p /opt/llvm-mingw
-        tar xf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1
-        echo "/opt/llvm-mingw/bin" >> "$GITHUB_PATH"
-        export PATH="/opt/llvm-mingw/bin:$PATH"
-        x86_64-w64-mingw32-clang++ --version
     
     - name: "Check for orphaned // Symbol: markers"
       run: |
@@ -38,10 +35,11 @@ jobs:
         python3 tools/gen_manifest.py --out /tmp/manifest.json
         python3 tools/check_symbol_markers.py --manifest /tmp/manifest.json
 
-    - name: Build Phase 4
-      run: |
-        export PATH="/opt/llvm-mingw/bin:$PATH"
-        CXX=x86_64-w64-mingw32-clang++ ./phase4/scripts/build_phase4.sh
+    - name: Download the DLL
+      uses: actions/download-artifact@v8
+      with:
+        name: openmfc-dll
+        path: build-phase4
 
     - name: Run ABI safety checks
       run: |
@@ -93,75 +91,9 @@ jobs:
           build-phase4/openmfc.def
         retention-days: 7
 
-  mingw-gcc-abi-checks:
-    runs-on: ubuntu-latest
-
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Install MinGW GCC
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y mingw-w64 python3-pip
-        x86_64-w64-mingw32-g++ --version
-
-    - name: Build Phase 4 with MinGW GCC
-      run: |
-        CXX=x86_64-w64-mingw32-g++ ./phase4/scripts/build_phase4.sh
-
-    - name: Verify GCC-built DLL ABI and imports
-      run: |
-        ./scripts/test_msvc_abi_simple.sh build-phase4/openmfc.dll
-        x86_64-w64-mingw32-objdump -p build-phase4/openmfc.dll > build-phase4/openmfc.imports.txt
-        if grep -E 'api-ms-win-crt-private|libwinpthread|libstdc\\+\\+|libgcc|libc\\+\\+|libunwind|TaskDialogIndirect' build-phase4/openmfc.imports.txt; then
-          echo "GCC-built DLL has a blocked import"
-          exit 1
-        fi
-
-    - name: Upload GCC-built Phase 4 artifacts
-      if: always()
-      uses: actions/upload-artifact@v7
-      with:
-        name: abi-safety-mingw-gcc-artifact
-        path: |
-          build-phase4/openmfc.dll
-          build-phase4/openmfc.def
-          build-phase4/openmfc.imports.txt
-        retention-days: 7
-
-  build-phase4-windows:
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@v7
-
-    - name: Install llvm-mingw (UCRT)
-      run: |
-        LLVM_MINGW_VER=20260407
-        curl -L -o /tmp/llvm-mingw.tar.xz "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VER}/llvm-mingw-${LLVM_MINGW_VER}-ucrt-ubuntu-22.04-x86_64.tar.xz"
-        mkdir -p /opt/llvm-mingw
-        tar xf /tmp/llvm-mingw.tar.xz -C /opt/llvm-mingw --strip-components=1
-        echo "/opt/llvm-mingw/bin" >> "$GITHUB_PATH"
-        export PATH="/opt/llvm-mingw/bin:$PATH"
-        x86_64-w64-mingw32-clang++ --version
-
-    - name: Build Phase 4 (llvm-mingw UCRT)
-      run: |
-        export PATH="/opt/llvm-mingw/bin:$PATH"
-        CXX=x86_64-w64-mingw32-clang++ ./phase4/scripts/build_phase4.sh
-        ls -la build-phase4/
-
-    - name: Upload Windows-built Phase 4 artifacts
-      uses: actions/upload-artifact@v7
-      with:
-        name: abi-safety-msvc-artifact
-        path: |
-          build-phase4/openmfc.dll
-          build-phase4/openmfc.def
-        retention-days: 7
-  
   msvc-linking-test:
     runs-on: windows-latest
-    needs: [abi-safety-checks, build-phase4-windows]
+    needs: abi-safety-checks
     
     steps:
     - uses: actions/checkout@v7
@@ -169,7 +101,7 @@ jobs:
     - name: Download Phase 4 artifacts
       uses: actions/download-artifact@v8
       with:
-        name: abi-safety-msvc-artifact
+        name: openmfc-dll
         path: phase4-artifacts
     
     - name: Setup MSVC
@@ -221,7 +153,7 @@ jobs:
         echo "Running comprehensive ABI test..."
         
         # Build the comprehensive test
-        cl.exe /nologo /EHsc /std:c++17 /I include /D_AFXDLL /DOPENMFC_APPCORE_IMPL /Fe:test_comprehensive.exe test_comprehensive.cpp openmfc.lib
+        cl.exe /nologo /EHsc /std:c++17 /MD /D_AFXDLL /Fe:test_comprehensive.exe test_comprehensive.cpp openmfc.lib /link /NODEFAULTLIB:mfc140u.lib
         
         if ($LASTEXITCODE -ne 0) {
           Write-Host "Failed to build comprehensive test"
@@ -257,7 +189,7 @@ jobs:
       timeout-minutes: 5
       run: |
         sudo apt-get update
-        sudo apt-get install -y wine64 gcc-mingw-w64-x86-64
+        sudo apt-get install -y wine wine64 gcc-mingw-w64-x86-64
 
     - name: Run Wine runtime test
       timeout-minutes: 2

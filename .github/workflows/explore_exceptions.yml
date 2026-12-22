@@ -16,26 +16,9 @@ on:
       - '.github/workflows/explore_exceptions.yml'
 
 jobs:
-  # Job 1: Build DLL with MinGW on Linux
+  # Job 1: Build the DLL
   build-dll:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install MinGW
-        run: sudo apt-get update && sudo apt-get install -y mingw-w64
-
-      - name: Build Phase 4 DLL
-        run: ./phase4/scripts/build_phase4.sh
-
-      - name: Upload DLL
-        uses: actions/upload-artifact@v7
-        with:
-          name: openmfc-dll
-          path: |
-            build-phase4/openmfc.dll
-            build-phase4/openmfc.def
-          retention-days: 7
+    uses: ./.github/workflows/build_openmfc.yml
 
   # Job 2: Build and run tests on Windows
   test-exceptions:
@@ -83,6 +66,7 @@ jobs:
           } else {
             Write-Host "SIMPLE TEST FAILED: Exit code $LASTEXITCODE" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build typed exception test
@@ -111,15 +95,16 @@ jobs:
           } else {
             Write-Host "TYPED TEST FAILED or CRASHED" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build MFC headers exception test
         shell: cmd
         run: |
           REM Build with real MFC headers but link against our openmfc.lib
-          REM /D_AFXDLL tells MFC to use DLL version
+          REM /D_AFXDLL /DUNICODE /D_UNICODE tells MFC to use DLL version
           REM We explicitly link openmfc.lib and avoid linking real MFC
-          cl /nologo /EHsc /MD /D_AFXDLL /FA phase4\tests\test_exception_mfc.cpp openmfc.lib /Fe:test_exception_mfc.exe /link /NODEFAULTLIB:mfc140u.lib
+          cl /nologo /EHsc /MD /D_AFXDLL /DUNICODE /D_UNICODE /FA phase4\tests\test_exception_mfc.cpp openmfc.lib /Fe:test_exception_mfc.exe /link /NODEFAULTLIB:mfc140u.lib
           if %ERRORLEVEL% neq 0 exit /b 1
           echo Build successful
 
@@ -142,6 +127,7 @@ jobs:
           } else {
             Write-Host "MFC TEST FAILED or CRASHED" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build exception catch test
@@ -187,13 +173,14 @@ jobs:
           } else {
             Write-Host "FAILED or CRASHED" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build CObject RTTI test (REAL MFC)
         shell: cmd
         run: |
           REM First build against REAL MFC to validate test correctness
-          cl /nologo /EHsc /MD /D_AFXDLL phase4\tests\test_cobject_rtti.cpp /Fe:test_cobject_rtti_real_mfc.exe
+          cl /nologo /EHsc /MD /D_AFXDLL /DUNICODE /D_UNICODE phase4\tests\test_cobject_rtti.cpp /Fe:test_cobject_rtti_real_mfc.exe
           if %ERRORLEVEL% neq 0 exit /b 1
           echo Build with real MFC successful
 
@@ -213,13 +200,14 @@ jobs:
           } else {
             Write-Host "REAL MFC TEST FAILED - test may have issues" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build CObject RTTI test (OpenMFC)
         shell: cmd
         run: |
           REM Now build against OpenMFC - results should match real MFC
-          cl /nologo /EHsc /MD /D_AFXDLL phase4\tests\test_cobject_rtti.cpp openmfc.lib /Fe:test_cobject_rtti.exe /link /NODEFAULTLIB:mfc140u.lib
+          cl /nologo /EHsc /MD /D_AFXDLL /DUNICODE /D_UNICODE phase4\tests\test_cobject_rtti.cpp openmfc.lib /Fe:test_cobject_rtti.exe /link /NODEFAULTLIB:mfc140u.lib
           if %ERRORLEVEL% neq 0 exit /b 1
           echo Build with OpenMFC successful
 
@@ -239,12 +227,13 @@ jobs:
           } else {
             Write-Host "OPENMFC COBJECT RTTI TEST FAILED" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build comprehensive test suite
         shell: cmd
         run: |
-          cl /nologo /EHsc /MD /D_AFXDLL phase4\tests\test_openmfc_suite.cpp openmfc.lib /Fe:test_openmfc_suite.exe /link /NODEFAULTLIB:mfc140u.lib
+          cl /nologo /EHsc /MD /D_AFXDLL /DUNICODE /D_UNICODE phase4\tests\test_openmfc_suite.cpp openmfc.lib /Fe:test_openmfc_suite.exe /link /NODEFAULTLIB:mfc140u.lib
           if %ERRORLEVEL% neq 0 exit /b 1
           echo Build successful
 
@@ -264,6 +253,7 @@ jobs:
           } else {
             Write-Host "COMPREHENSIVE TEST SUITE FAILED" -ForegroundColor Red
             "result=failed" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            exit 1
           }
 
       - name: Build exploration test

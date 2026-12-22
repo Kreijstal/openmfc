@@ -54,7 +54,9 @@ def check_file(filepath: Path) -> Tuple[bool, List[str], int]:
         stripped = line.strip()
         if stripped.startswith('//') or stripped.startswith('/*') or stripped.startswith('#'):
             continue
-            
+        # A trailing comment may name the exported symbol.
+        line = line.split('//')[0]
+
         for pattern, message in UNSAFE_PATTERNS:
             if re.search(pattern, line):
                 errors.append(f"Line {i}: {message}")

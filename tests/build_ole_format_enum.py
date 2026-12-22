@@ -10,6 +10,8 @@ import subprocess
 import struct
 import sys
 
+import production_library
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -59,6 +61,10 @@ def verify_vtables(path,derived=False):
     print('Production enumerator vtables have all 26/7 entries in native order', flush=True)
 
 
+CHECKED = ['phase4/src/core/ole/CEnumArray.cpp', 'phase4/src/core/ole/CEnumArrayInterfaces.cpp',
+           'phase4/src/core/ole/CEnumFormatEtc.cpp']
+
+
 def sources():
     from build_window_handles import sources as window_sources
     return [s for s in window_sources() if s != 'tests/test_window_handles.cpp'] + [
@@ -75,6 +81,7 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--optimize', action='store_true')
     parser.add_argument('--jobs', type=int, default=4)
+    production_library.add_argument(parser)
     args = parser.parse_args()
     out = args.build.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -104,12 +111,11 @@ def main():
         return obj
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        objects = list(pool.map(compile_one, sources()))
+        objects = list(pool.map(compile_one, production_library.select(args, sources(), CHECKED)))
     sys.path.insert(0, str(ROOT / 'phase4/scripts'))
     import build_msvc
-    checked = ['phase4/src/core/ole/CEnumArray.cpp', 'phase4/src/core/ole/CEnumArrayInterfaces.cpp', 'phase4/src/core/ole/CEnumFormatEtc.cpp']
     defined, names = set(), set()
-    for source in checked:
+    for source in CHECKED:
         obj = out / (source.removesuffix('.cpp').replace('/', '_') + '.obj')
         defined.update(build_msvc.defined_symbols(obj))
         names.update(re.findall(r'^// Symbol: (.+)$', (ROOT / source).read_text(), re.M))
@@ -123,6 +129,7 @@ def main():
     assert not missing, missing
     print('All sixteen enumeration exports have actual native providers', flush=True)
     link.extend(str(obj) for obj in objects)
+    link.extend(production_library.link_arguments(args))
     link.extend(['crypt32.lib', 'odbc32.lib', 'comctl32.lib', 'kernel32.lib', 'user32.lib',
                  'gdi32.lib', 'ole32.lib', 'oleacc.lib', 'oleaut32.lib', 'uuid.lib',
                  'd2d1.lib', 'windowscodecs.lib'])

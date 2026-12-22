@@ -26,7 +26,11 @@ on:
       - '.github/workflows/window_handles.yml'
   workflow_dispatch:
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   windows:
+    needs: build
     name: Window lifetime (${{ matrix.name }})
     runs-on: windows-latest
     strategy:
@@ -42,9 +46,14 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Download the library of the production objects
+        uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: production
       - name: Build and verify window handles, callbacks and destruction
         shell: cmd
-        run: python tests/build_window_handles.py --build "%RUNNER_TEMP%/window-lifetime" ${{ matrix.flags }}
+        run: python tests/build_window_handles.py --build "%RUNNER_TEMP%/window-lifetime" --library production/openmfc_objects.lib ${{ matrix.flags }}
       - name: Verify frame lifetime, menu state, view activation and accelerators
         shell: cmd
-        run: python tests/build_frame_lifetime.py --build "%RUNNER_TEMP%/frame-lifetime" ${{ matrix.flags }}
+        run: python tests/build_frame_lifetime.py --build "%RUNNER_TEMP%/frame-lifetime" --library production/openmfc_objects.lib ${{ matrix.flags }}

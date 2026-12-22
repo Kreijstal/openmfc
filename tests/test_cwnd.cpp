@@ -78,8 +78,8 @@ TEST(cwnd_derived) {
 
 TEST(cwnd_methods) {
     CWnd wnd;
-    
-    // These are stubs but should not crash
+    ASSERT(wnd.CreateEx(0, L"STATIC", L"", WS_POPUP, 0, 0, 100, 100, nullptr, nullptr));
+
     wnd.ShowWindow(1);
     wnd.UpdateWindow();
     
@@ -89,7 +89,7 @@ TEST(cwnd_methods) {
     
     wnd.SetWindowTextW(L"Test");
     wchar_t buf[100];
-    wnd.GetWindowTextW(buf, 100);
+    ASSERT(wnd.GetWindowTextW(buf, 100) == 4 && std::wcscmp(buf, L"Test") == 0);
     
     wnd.Invalidate(TRUE);
     wnd.RedrawWindow();
@@ -97,7 +97,8 @@ TEST(cwnd_methods) {
 
 TEST(cwnd_destroy) {
     CWnd* pWnd = new CWnd();
-    pWnd->m_hWnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(0x12345678));
+    ASSERT(pWnd->DestroyWindow() == FALSE);   // there is no window yet
+    ASSERT(pWnd->CreateEx(0, L"STATIC", L"", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr));
     
     ASSERT(pWnd->DestroyWindow() == TRUE);
     ASSERT(pWnd->m_hWnd == nullptr);
@@ -113,8 +114,9 @@ TEST(cexception) {
     ASSERT(pEx->IsKindOf(RUNTIME_CLASS(CObject)));
     
     wchar_t buf[100];
-    ASSERT(pEx->GetErrorMessage(buf, 100) == TRUE);
-    ASSERT(buf[0] != L'\0');
+    // Only the exception that the framework throws has a message.
+    ASSERT(pEx->GetErrorMessage(buf, 100) == FALSE);
+    ASSERT(buf[0] == L'\0');
     
     delete pEx;
 }
@@ -147,6 +149,7 @@ TEST(cwinapp) {
 
 int main() {
     std::printf("Running CWnd tests...\n");
+    ASSERT(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), 0));
     
     test_sizeof_check();
     test_cwnd_construction();

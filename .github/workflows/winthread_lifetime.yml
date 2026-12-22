@@ -58,7 +58,11 @@ on:
       - '.github/workflows/winthread_lifetime.yml'
   workflow_dispatch:
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   windows:
+    needs: build
     name: Thread lifetime (${{ matrix.name }}, ${{ matrix.state == '--startup' && 'startup and termination' || matrix.state == '' && 'boundary state' || 'production TLS' }})
     runs-on: windows-latest
     strategy:
@@ -76,6 +80,11 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Download the library of the production objects
+        uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: production
       - name: Build and verify thread lifetime and message loop
         shell: cmd
-        run: python tests/build_winthread_lifetime.py --build "%RUNNER_TEMP%/thread-lifetime" ${{ matrix.flags }} ${{ matrix.state }}
+        run: python tests/build_winthread_lifetime.py --build "%RUNNER_TEMP%/thread-lifetime" --library production/openmfc_objects.lib ${{ matrix.flags }} ${{ matrix.state }}

@@ -10,7 +10,17 @@ import shutil
 import subprocess
 import sys
 
+import production_library
+
 ROOT = Path(__file__).resolve().parent.parent
+
+
+# The export aliases in these are compared with the DLL generator.
+CHECKED = ['phase4/src/core/window/CWndConstruction.cpp',
+           'phase4/src/core/window/CWndHandleMap.cpp',
+           'phase4/src/core/window/CWndLifetime.cpp',
+           'phase4/src/core/window/CWndD2D.cpp',
+           'phase4/src/core/app/ThreadQuit.cpp']
 
 
 def sources():
@@ -32,6 +42,7 @@ def main():
     parser.add_argument('--build', type=Path, required=True)
     parser.add_argument('--optimize', action='store_true')
     parser.add_argument('--jobs', type=int, default=4)
+    production_library.add_argument(parser)
     args = parser.parse_args()
     out = args.build.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -61,14 +72,11 @@ def main():
         return obj
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        objects = list(pool.map(compile_one, sources()))
+        objects = list(pool.map(compile_one, production_library.select(args, sources(), CHECKED)))
     sys.path.insert(0, str(ROOT / 'tools'))
     import gen_weak_stubs
     count = 0
-    for relative in ('core/window/CWndConstruction.cpp', 'core/window/CWndHandleMap.cpp',
-                     'core/window/CWndLifetime.cpp', 'core/window/CWndD2D.cpp',
-                     'core/app/ThreadQuit.cpp'):
-        source = 'phase4/src/' + relative
+    for source in CHECKED:
         obj = out / (source.removesuffix('.cpp').replace('/', '_') + '.obj')
         if os.name == 'nt':
             symbols = subprocess.check_output(['dumpbin', '/symbols', str(obj)], text=True, errors='replace')
@@ -83,6 +91,7 @@ def main():
     assert count == 24, count
     print('All 24 window/quit export aliases match the DLL generator', flush=True)
     link.extend(str(obj) for obj in objects)
+    link.extend(production_library.link_arguments(args))
     link.extend(['crypt32.lib', 'odbc32.lib', 'comctl32.lib', 'kernel32.lib', 'user32.lib',
                  'gdi32.lib', 'ole32.lib', 'oleacc.lib', 'oleaut32.lib', 'uuid.lib',
                  'd2d1.lib', 'windowscodecs.lib'])

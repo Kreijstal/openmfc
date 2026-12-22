@@ -36,7 +36,7 @@ TEST(afx_globals) {
 }
 
 TEST(afx_win_init) {
-    HINSTANCE hInst = (HINSTANCE)(uintptr_t)0x10000000;
+    HINSTANCE hInst = ::GetModuleHandleW(nullptr);
     
     // Initialize MFC
     ASSERT(AfxWinInit(hInst, nullptr, nullptr, 0) == TRUE);
@@ -50,12 +50,12 @@ TEST(afx_win_init) {
     AfxSetResourceHandle(hRes);
     ASSERT(AfxGetResourceHandle() == hRes);
     ASSERT(AfxGetInstanceHandle() == hInst); // Instance handle shouldn't change
+    AfxSetResourceHandle(hInst);
 }
 
 TEST(afx_main_wnd) {
     CTestApp app;
     CWnd wnd;
-    wnd.m_hWnd = (HWND)(uintptr_t)0x1234;
     
     // Set main window
     app.m_pMainWnd = &wnd;

@@ -28,7 +28,11 @@ on:
       - '.github/workflows/ole_drop_source.yml'
   workflow_dispatch:
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   windows:
+    needs: build
     name: OLE drag source ABI (${{ matrix.name }})
     runs-on: windows-latest
     strategy:
@@ -44,6 +48,11 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Download the library of the production objects
+        uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: production
       - name: Verify source layout, COM identity, capture and drag-start input
         shell: cmd
-        run: python tests/build_ole_drop_source.py --build "%RUNNER_TEMP%/ole-drop-source" ${{ matrix.flags }}
+        run: python tests/build_ole_drop_source.py --build "%RUNNER_TEMP%/ole-drop-source" --library production/openmfc_objects.lib ${{ matrix.flags }}

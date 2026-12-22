@@ -89,6 +89,22 @@ cp build-phase4/openmfc.dll .
 wine test_mfc_smoke.exe
 ```
 
+Most tests have a script that builds and runs them, on Windows and with Wine:
+
+```bash
+# The DLL, its import library and openmfc_objects.lib, a library of all objects
+python3 phase4/scripts/build_msvc.py --build build-phase4 --sdk /tmp/msvc
+
+# Application clients (--reference runs them on Microsoft's DLL)
+python3 tests/build_ui_clients.py --build build-phase4 --sdk /tmp/msvc
+
+# Tests of the inside of the library link its objects
+python3 tests/build_window_handles.py --sdk /tmp/msvc --build /tmp/window-handles \
+    --library build-phase4/openmfc_objects.lib
+```
+
+A test may define a library function itself to observe or replace it; its version wins.
+
 **Why MSVC is required for tests:**
 - Tests use `__declspec(dllimport)` which generates MSVC-mangled names
 - OpenMFC DLL exports MSVC-mangled symbols (e.g., `?AfxThrowMemoryException@@YAXXZ`)

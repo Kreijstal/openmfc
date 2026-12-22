@@ -7,7 +7,7 @@
 //   cl /nologo /EHsc /MD /D_AFXDLL /DTEST_REAL_MFC test_mfc_abi_compat.cpp /link mfc140u.lib
 //
 // Build for OpenMFC:
-//   cl /nologo /EHsc /MD /D_AFXDLL /DTEST_OPENMFC test_mfc_abi_compat.cpp openmfc.lib
+//   cl /nologo /EHsc /MD /D_AFXDLL /DTEST_OPENMFC test_mfc_abi_compat.cpp openmfc.lib /link /NODEFAULTLIB:mfc140u.lib
 //
 // Output: JSON-structured results for programmatic comparison
 //
@@ -19,53 +19,9 @@
 #define _AFXDLL
 #endif
 
-#ifdef TEST_OPENMFC
-// Use OpenMFC headers
-#include "openmfc/afx.h"
-#include "openmfc/afxwin.h"
-
-// Declarations missing from OpenMFC headers but exported by the DLL
-__declspec(dllimport) DWORD AFXAPI AfxGetDllVersion();
-
-// Exception classes not yet in OpenMFC headers (but may be in MFC)
-// Define placeholders if not defined
-#ifndef _AFX_NOTSUPPORTEDEXCEPTION
-class CNotSupportedException : public CException {
-public:
-    CNotSupportedException() : CException() {}
-};
-#endif
-
-#ifndef _AFX_INVALIDARGEXCEPTION
-class CInvalidArgException : public CException {
-public:
-    CInvalidArgException() : CException() {}
-};
-#endif
-
-#ifndef _AFX_RESOURCEEXCEPTION
-class CResourceException : public CException {
-public:
-    CResourceException() : CException() {}
-};
-#endif
-
-#ifndef _AFX_USEREXCEPTION
-class CUserException : public CException {
-public:
-    CUserException() : CException() {}
-};
-#endif
-
-// CRuntimeClass::FromName stub (may not be implemented in OpenMFC)
-#define FROMNAME_STUB
-inline CRuntimeClass* FromName_Stub(const char*) { return nullptr; }
-
-#else
-// Use real MFC headers (MSVC only)
+// The same program, built with the public headers, runs on both libraries.
 #include <afx.h>
 #include <afxwin.h>
-#endif
 
 #include <cstdio>
 #include <cstring>
@@ -210,11 +166,7 @@ void test_cruntimeclass() {
     if (pCObject) {
         TEST_EQ_STR("CObject::m_lpszClassName", "CObject", pCObject->m_lpszClassName);
         TEST_EQ_INT("CObject::m_nObjectSize", 8, pCObject->m_nObjectSize);
-#ifdef TEST_OPENMFC
-        TEST_NULL("CObject::base class (root)", pCObject->BaseClass());
-#else
         TEST_NULL("CObject::base class (root)", pCObject->m_pfnGetBaseClass);
-#endif
     }
     
     // CException class info
@@ -454,11 +406,7 @@ void test_rtti_consistency() {
     TEST_EQ_PTR("RUNTIME_CLASS(CObject) is stable", p1, p2);
     
     // CRuntimeClass::FromName (if implemented)
-#ifdef FROMNAME_STUB
-    CRuntimeClass* pFound = FromName_Stub("CObject");
-#else
     CRuntimeClass* pFound = CRuntimeClass::FromName("CObject");
-#endif
     if (pFound) {
         TEST_EQ_PTR("CRuntimeClass::FromName(\"CObject\")", RUNTIME_CLASS(CObject), pFound);
     } else {
@@ -513,7 +461,7 @@ void test_fileexception_properties() {
     TEST_EQ_INT("CFileException::fileNotFound", 2, CFileException::fileNotFound);
     TEST_EQ_INT("CFileException::badPath", 3, CFileException::badPath);
     TEST_EQ_INT("CFileException::accessDenied", 5, CFileException::accessDenied);
-    TEST_EQ_INT("CFileException::endOfFile", 13, CFileException::endOfFile);
+    TEST_EQ_INT("CFileException::endOfFile", 14, CFileException::endOfFile);
     
     // Throw and verify properties
     CFileException* pEx = nullptr;

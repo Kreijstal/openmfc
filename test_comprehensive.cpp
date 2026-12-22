@@ -10,7 +10,7 @@
 #define _UNICODE
 
 #include <stdio.h>
-#include "openmfc/afxwin.h"
+#include <afxwin.h>
 
 // Test 1: Verify we can call exception functions (compile-time linked)
 bool test_exception_functions() {

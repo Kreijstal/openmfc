@@ -12,11 +12,6 @@
 #include <vector>
 #include <exception>
 
-// This client exercises lifetime without linking the profile string APIs.
-namespace openmfc::detail::cwinapp {
-std::unordered_map<const CWinApp*, AppRuntimeState> g_appRuntimeStates;
-}
-
 extern "C" {
 CWinThread* MS_ABI impl___0CWinThread__QEAA_XZ(CWinThread*);
 CWinThread* MS_ABI impl___0CWinThread__QEAA_P6AIPEAX_Z0_Z(CWinThread*,UINT (AFXAPI*)(void*),void*);

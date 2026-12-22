@@ -34,7 +34,11 @@ on:
       - '.github/workflows/dynlink_library.yml'
   workflow_dispatch:
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   windows:
+    needs: build
     name: Extension library lifetime (${{ matrix.name }})
     runs-on: windows-latest
     strategy:
@@ -52,9 +56,14 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Download the library of the production objects
+        uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: production
       - name: Verify library registration, resource search, locking and base lifetime
         shell: cmd
-        run: python tests/build_dynlink_library.py --build "%RUNNER_TEMP%/dynlink-library" ${{ matrix.flags }}
+        run: python tests/build_dynlink_library.py --build "%RUNNER_TEMP%/dynlink-library" --library production/openmfc_objects.lib ${{ matrix.flags }}
       - name: Verify public intrusive lists and natural-method bridges
         shell: cmd
         working-directory: ${{ runner.temp }}

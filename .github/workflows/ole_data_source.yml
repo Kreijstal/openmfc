@@ -30,7 +30,11 @@ on:
       - '.github/workflows/ole_data_source.yml'
   workflow_dispatch:
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   windows:
+    needs: build
     name: OLE data source ABI (${{ matrix.name }})
     runs-on: windows-latest
     strategy:
@@ -46,6 +50,11 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      - name: Download the library of the production objects
+        uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: production
       - name: Verify cache ownership, delayed rendering, clipboard and drag/drop
         shell: cmd
-        run: python tests/build_ole_data_source.py --build "%RUNNER_TEMP%/ole-data-source" ${{ matrix.flags }}
+        run: python tests/build_ole_data_source.py --build "%RUNNER_TEMP%/ole-data-source" --library production/openmfc_objects.lib ${{ matrix.flags }}

@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+import production_library
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -55,6 +57,7 @@ def main():
     parser.add_argument('--real-state', action='store_true', help='Link production module/thread and TLS storage')
     parser.add_argument('--startup', action='store_true', help='Verify worker creation and termination with production TLS')
     parser.add_argument('--jobs', type=int, default=4)
+    production_library.add_argument(parser)
     args = parser.parse_args()
     args.real_state = args.real_state or args.startup
     out = args.build.resolve()
@@ -88,11 +91,6 @@ def main():
                        check=True, cwd=out, env=env)
         return obj
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        objects = list(pool.map(compile_one, sources(args.real_state,args.startup)))
-    sys.path.insert(0, str(ROOT / 'tools'))
-    import gen_weak_stubs
-    count = 0
     alias_owners = ['core/runtime/ModuleStateAccessors.cpp'] if args.real_state else []
     alias_owners += ['core/app/CWinThreadLifetime.cpp', 'core/app/CWinThreadMessageLoop.cpp',
                      'core/app/CurrentMessage.cpp', 'core/app/CWinAppLifetime.cpp',
@@ -100,6 +98,12 @@ def main():
     if args.startup:
         alias_owners += ['core/runtime/TemporaryHandleMaps.cpp','core/app/ThreadLifecycle.cpp',
                          'core/app/CWinThreadStartup.cpp','core/app/ThreadBegin.cpp','core/runtime/RuntimeClassFactory.cpp']
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        objects = list(pool.map(compile_one, production_library.select(
+            args, sources(args.real_state, args.startup), ['phase4/src/' + name for name in alias_owners])))
+    sys.path.insert(0, str(ROOT / 'tools'))
+    import gen_weak_stubs
+    count = 0
     for relative in alias_owners:
         source = 'phase4/src/' + relative
         obj = out / (source.removesuffix('.cpp').replace('/', '_') + '.obj')
@@ -116,6 +120,7 @@ def main():
     assert count == (31 if args.startup else 22 if args.real_state else 20), count
     print(f'All {count} thread/application lifetime export aliases match the DLL generator', flush=True)
     link.extend(str(obj) for obj in objects)
+    link.extend(production_library.link_arguments(args))
     link.extend(['kernel32.lib', 'user32.lib','ole32.lib'])
     response = out / 'link.rsp'
     response.write_text('\n'.join('"' + part + '"' for part in link))

@@ -340,6 +340,7 @@ int main() {
         AfxGetThreadState,impl__AfxGetModuleThreadState__YAPEAVAFX_MODULE_THREAD_STATE__XZ,impl___1CThreadLocalObject__QEAA_XZ,
         impl___0CWnd__QEAA_XZ,impl___1CWnd__UEAA_XZ,impl__Attach_CWnd__QEAAHPEAUHWND_____Z,impl__Detach_CWnd__QEAAPEAUHWND____XZ,
         impl__AfxLockGlobals__YAXH_Z,impl__AfxUnlockGlobals__YAXH_Z,&Access::Delay(),&Access::Distance(),nullptr};
+    openmfc::detail::oleDropSourceMetricsInitialized=false;   // a static drag source of the toolbars has read them
     run(source);
     if(const char* path=std::getenv("OPENMFC_NATIVE_DROP_DLL")) {
         auto image=LoadLibraryA(path);check(image!=nullptr,"load native drag source oracle");

@@ -136,6 +136,11 @@ static LRESULT printResult=0;
 static BOOL MS_ABI Print(void*,UINT,WPARAM,LPARAM,LRESULT* out) {
     printed=*CWnd::GetCurrentMessage();*out=printResult;return printHandled;
 }
+// The callback interface follows the native base object.
+static HRESULT PrintMessage(void* callback,HWND window,UINT message,WPARAM wparam,LPARAM lparam,LRESULT* result) {
+    auto* dialog=static_cast<CPrintDialogEx*>(static_cast<IPrintDialogCallback*>(callback));
+    return dialog->CPrintDialogEx::HandleMessage(window,message,wparam,lparam,result);
+}
 static void printDialogs() {
     WNDCLASSW cls{};cls.lpfnWndProc=DefWindowProcW;cls.cbWndExtra=sizeof(LONG_PTR);
     cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=L"OpenMfcMessageContextParent";
@@ -146,19 +151,19 @@ static void printDialogs() {
     void* vtable=table;memcpy(object,&vtable,sizeof(vtable));void* callback=object+0x130;
     MSG old=AfxGetThreadState()->m_lastSentMsg;LRESULT result=0;
     printResult=0x123456789;
-    check(child && impl__HandleMessage_CPrintDialogEx__UEAAJPEAUHWND____I_K_JPEA_J_Z(callback,child,WM_NOTIFY,43,-44,&result)==S_OK &&
+    check(child && PrintMessage(callback,child,WM_NOTIFY,43,-44,&result)==S_OK &&
         printed.hwnd==child && printed.message==WM_NOTIFY && printed.wParam==43 && printed.lParam==-44 &&
         GetWindowLongPtrW(parent,DWLP_MSGRESULT)==printResult &&
         AfxGetThreadState()->m_lastSentMsg.message==WM_NOTIFY,
         "PrintDlgEx attaches its native owner, invokes OnWndMsg, preserves sent-message state and writes the parent result");
     printResult=0;
-    check(impl__HandleMessage_CPrintDialogEx__UEAAJPEAUHWND____I_K_JPEA_J_Z(callback,child,WM_INITDIALOG,0,0,&result)==S_OK,
+    check(PrintMessage(callback,child,WM_INITDIALOG,0,0,&result)==S_OK,
         "handled print-dialog initialization with a zero result returns S_OK");
     printResult=0x100000001;
-    check(impl__HandleMessage_CPrintDialogEx__UEAAJPEAUHWND____I_K_JPEA_J_Z(callback,child,WM_INITDIALOG,0,0,&result)==S_FALSE,
+    check(PrintMessage(callback,child,WM_INITDIALOG,0,0,&result)==S_FALSE,
         "print initialization treats the low DWORD of a nonzero result as S_FALSE");
     printHandled=FALSE;
-    check(impl__HandleMessage_CPrintDialogEx__UEAAJPEAUHWND____I_K_JPEA_J_Z(callback,child,WM_APP,0,0,&result)==S_FALSE,
+    check(PrintMessage(callback,child,WM_APP,0,0,&result)==S_FALSE,
         "unhandled print-dialog callbacks return S_FALSE");
     printHandled=TRUE;AfxGetThreadState()->m_lastSentMsg=old;
     DestroyWindow(child);DestroyWindow(parent);UnregisterClassW(cls.lpszClassName,cls.hInstance);
