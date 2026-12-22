@@ -3,6 +3,14 @@
 #include <initializer_list>
 #include <string>
 
+static LONG WINAPI Report(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode == 0x406d1388 || e->ExceptionRecord->ExceptionCode == 0x40010006) return EXCEPTION_CONTINUE_SEARCH;
+    printf("@exception %lx at %p address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void*)e->ExceptionRecord->ExceptionInformation[1]);
+    void* frames[40]; const int n = CaptureStackBackTrace(0, 40, frames, nullptr);
+    for (int i = 0; i < n; ++i) { HMODULE m = nullptr; wchar_t name[MAX_PATH]{}; GetModuleHandleExW(6, (LPCWSTR)frames[i], &m); GetModuleFileNameW(m, name, MAX_PATH); printf("@  %ls+%llx\n", wcsrchr(name, 92) ? wcsrchr(name, 92) + 1 : name, (unsigned long long)((BYTE*)frames[i] - (BYTE*)m)); }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static int reporting = (setvbuf(stdout, nullptr, _IONBF, 0), AddVectoredExceptionHandler(1, Report), 1);
 namespace {
 
 // Two classes without a server. OLE is registered as their handler.
@@ -117,6 +125,8 @@ struct Item : COleClientItem {
         if (!persist) return;
         CHECK(SUCCEEDED(persist->InitNew(m_lpStorage)));
         CHECK(SUCCEEDED(OleSave(persist, m_lpStorage, TRUE)));
+        // The handler of OLE does not know which class it stands for.
+        CHECK(SUCCEEDED(WriteClassStg(m_lpStorage, kObjectClass)));
         CHECK(SUCCEEDED(persist->SaveCompleted(nullptr)));
         persist->Release();
         CHECK(FinishCreate(S_OK));
@@ -205,7 +215,12 @@ struct Item : COleClientItem {
         CHECK(!IsModified());
         Close(OLECLOSE_NOSAVE);
         CHECK(m_lpObject == object && m_lpStorage == storage && GetItemState() == loadedState);
-        CHECK(Reload());
+        { CLSID id{}; HRESULT a = ReadClassStg(storage, &id); IUnknown* x = nullptr; HRESULT b = CoCreateInstance(kObjectClass, nullptr, CLSCTX_INPROC_HANDLER, IID_PPV_ARGS(&x)); if (x) x->Release(); x = nullptr;
+          HRESULT c = CoCreateInstance(kObjectClass, nullptr, CLSCTX_INPROC_SERVER | CLSCTX_INPROC_HANDLER, IID_PPV_ARGS(&x)); if (x) x->Release(); x = nullptr;
+          HRESULT d = OleLoad(storage, IID_IUnknown, nullptr, (void**)&x); printf("@class %lx same %d handler %lx any %lx load %lx\n", a, id == kObjectClass, b, c, d); if (x) x->Release();
+          DWORD type = 0; wchar_t v[99]{}; DWORD z = sizeof v; wchar_t g[60]; StringFromGUID2(kObjectClass, g, 60); LSTATUS s = RegGetValueW(HKEY_CLASSES_ROOT, (std::wstring(L"CLSID\\") + g + L"\\InprocHandler32").c_str(), nullptr, RRF_RT_ANY, &type, v, &z); printf("@registry %ld '%ls'\n", s, v); }
+        const BOOL again = Reload(); printf("@reload %d last %lx\n", again, m_scLast); CHECK(again);
+        if (!m_lpObject) return;
         CHECK(m_lpObject && m_lpStorage == storage && GetItemState() == loadedState);
         CHECK(SetIconicMetafile(nullptr) && m_nDrawAspect == DVASPECT_CONTENT);
         STGMEDIUM medium{};

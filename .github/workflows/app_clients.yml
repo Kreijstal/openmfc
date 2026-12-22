@@ -17,6 +17,10 @@ on:
     paths: *paths
   workflow_dispatch:
 
+permissions:
+  actions: read
+  contents: read
+
 jobs:
   microsoft:
     name: Microsoft MFC
@@ -27,6 +31,15 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Build and run the clients
+      - name: Get the library of the last build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 51159995838 -n openmfc-dll -D ours -R Kreijstal/openmfc
+      - name: Ours
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference --client app_runtime --client plain_objects --client caption_bar --client ole_storage --client office_visuals
+        run: python tests/build_ui_clients.py --build ours --client propertygrid_stubs --client ribbon_stubs --client ole_storage --client app_runtime
+      - name: Microsoft
+        if: always()
+        shell: cmd
+        run: python tests/build_ui_clients.py --build clients --reference --client app_runtime --client caption_bar --client ole_storage --client office_visuals --client frame_docking

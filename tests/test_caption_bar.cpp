@@ -467,9 +467,7 @@ struct Bar : CMFCCaptionBar {
         CHECK(m_rectClose.TopLeft() == CPoint(368, 4) && area(1) == m_rectClose);
         CHECK(fills.size() == 2 && !fills[0].system && fills[1].system && !fills[1].arrow && fills[1].rect == m_rectClose);
         CHECK(borders.size() == 2 && borders[1].rect == m_rectClose);
-        { CClientDC dc(this); printf("@button %d black %d close %d,%d,%d,%d visible %d\n", count(messageButtonText, GetButtonRect()), count(0, m_rectClose), m_rectClose.left, m_rectClose.top, m_rectClose.right, m_rectClose.bottom, IsWindowVisible());
-          for (int y = m_rectClose.top; y < m_rectClose.bottom; ++y) { for (int x = m_rectClose.left; x < m_rectClose.right; ++x) printf("%06lx ", dc.GetPixel(x, y)); puts(""); }
-          const CRect b = GetButtonRect(); for (int y = b.top; y < b.bottom; y += 1) { for (int x = b.left; x < b.left + 30; ++x) printf("%06lx ", dc.GetPixel(x, y)); puts(""); } }
+        CHECK(count(messageButtonText, GetButtonRect()) > 5 && count(RGB(0, 0, 0), m_rectClose) == 26);
 
         const CPoint close = m_rectClose.CenterPoint();
         send(WM_MOUSEMOVE, close);

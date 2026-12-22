@@ -984,14 +984,14 @@ void CheckRecentFiles() {
     CHECK(recentList);
     auto add = method<void(void*, LPCWSTR)>("?Add@CRecentFileList@@UEAAXPEB_W@Z");
     add(recentList, LR"(C:\logs\File.txt)");
-    add(recentList, LR"(C:\work\Just&Me.txt)");
+    add(recentList, LR"(C:\work\Just&Me)");
     fill(list);
     CHECK(field<INT_PTR>(list, 0x190) == 3);
     auto** items = field<void**>(list, 0x188);
     CHECK(items && !wcscmp(field<LPCWSTR>(items[0], 0xa0), L"History"));
     CHECK(items[1] == find(list, 0xe110) && field<UINT>(items[1], 0x118) == 0xe110);
     CHECK(items[2] == find(list, 0xe111) && !find(list, 0xe112));
-    CHECK(!wcscmp(field<LPCWSTR>(items[1], 0xa0), LR"(&1 C:\work\Just&&Me.txt)"));
+    CHECK(!wcscmp(field<LPCWSTR>(items[1], 0xa0), LR"(&1 C:\work\Just&&Me)"));
     alignas(16) BYTE bar[8400]{};
     CHECK(method<void*(void*, int)>("??0CMFCRibbonBar@@QEAA@H@Z")(bar, FALSE) == bar);
     HWND owner = CreateWindowW(L"STATIC", L"", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, nullptr, nullptr);

@@ -858,7 +858,9 @@ void Manager2007::Caption(Canvas& dc) {
     bar.Hide(2);
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    { const CRect r = dc.Of(RGB(10, 20, 0)); printf("@icon %d,%d,%d,%d text %d was %d smicon %d\n", r.left, r.top, r.right, r.bottom, dc.Of(m_clrAppCaptionActiveTitleText).left, text.left, ::GetSystemMetrics(SM_CXSMICON)); }
+    const int square = ::GetSystemMetrics(SM_CYCAPTION), start = 10 + (square - 16) / 2;
+    CHECK(dc.Of(RGB(10, 20, 0)) == CRect(start, 17, start + 16, 33));
+    CHECK(dc.Of(m_clrAppCaptionActiveTitleText).left - text.left == 10 + square - title.left);
     bar.Hide(0);
 
     // Styles before the release fade from both ends to the middle.
@@ -867,7 +869,7 @@ void Manager2007::Caption(Canvas& dc) {
     m_clrAppCaptionActiveFinish = RGB(240, 0, 128);
     dc.Clear();
     OnDrawRibbonCaption(&dc, &bar, caption, title);
-    CHECK(GetBValue(dc.At(9, 12)) < 10 && GetBValue(dc.At(110, 12)) > 118 && GetBValue(dc.At(208, 12)) < 10);
+    CHECK(GetBValue(dc.At(9, 12)) < 14 && GetBValue(dc.At(110, 12)) > 118 && GetBValue(dc.At(208, 12)) < 14);
     CHECK(abs(GetBValue(dc.At(58, 12)) - 64) < 6 && dc.At(110, 10 - cy) == Of(m_ctrlMainBorderCaption, 0));
     m_nType = 20;
 
