@@ -10,8 +10,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAcc
     CMFCRibbonButton*, CWnd*, CAccessibilityData&);
 
 void CMFCRibbonLinkCtrl::LoadLinkIcon() {
-    if (!m_largeIcon)
-        m_largeIcon = static_cast<HICON>(::LoadImageW(AfxGetResourceHandle(), MAKEINTRESOURCEW(0x42cc),
+    if (!m_hIcon)
+        m_hIcon = static_cast<HICON>(::LoadImageW(AfxGetResourceHandle(), MAKEINTRESOURCEW(0x42cc),
                                                      IMAGE_ICON, 16, 16, LR_SHARED));
 }
 

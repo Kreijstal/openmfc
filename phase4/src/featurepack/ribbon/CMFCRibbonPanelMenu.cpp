@@ -96,18 +96,18 @@ void AddMenuItem(HMENU menu, CMFCRibbonBaseElement* item) {
     const auto& flags = rs::State(item);
     if (!flags.bIsVisible) return;
     if (rs::KindOf(item) == rs::OwnKind::Group) {
-        for (auto* child : flags.items) AddMenuItem(menu, child);
+        for (auto* child : rs::Items(item)) AddMenuItem(menu, child);
         return;
     }
     UINT type = (flags.bIsDisabled ? MF_GRAYED : 0) | (flags.bIsChecked ? MF_CHECKED : 0);
     const auto label = item->GetText();
-    if (flags.items.empty()) {
+    if (rs::Items(item).empty()) {
         ::AppendMenuW(menu, type, item->GetID(), label.GetString());
         return;
     }
     HMENU sub = ::CreatePopupMenu();
     if (!sub) return;
-    for (auto* child : flags.items) AddMenuItem(sub, child);
+    for (auto* child : rs::Items(item)) AddMenuItem(sub, child);
     if (!::AppendMenuW(menu, type | MF_POPUP, reinterpret_cast<UINT_PTR>(sub), label.GetString()))
         ::DestroyMenu(sub);
 }

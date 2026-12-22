@@ -6,7 +6,6 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonLinkCtrl__SAPEAUCR
 
 // Hyperlink targets are exposed via an inline SDK getter.
 struct CMFCRibbonLinkCtrl final : CMFCRibbonButton {
-    BYTE beforeLink[0x270 - sizeof(CMFCRibbonButton)]{};
     CString link;
 
     CMFCRibbonLinkCtrl() = default;
@@ -16,6 +15,20 @@ struct CMFCRibbonLinkCtrl final : CMFCRibbonButton {
         return impl__GetThisClass_CMFCRibbonLinkCtrl__SAPEAUCRuntimeClass__XZ();
     }
     void LoadLinkIcon();
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnSetIcon();
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CString GetToolTipText() const override;
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    BOOL OnDrawMenuImage(CDC *, CRect) override { return FALSE; }
+    void OnAccDefaultAction() override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDraw(CDC *) override;
+    void OnMouseMove(CPoint) override;
+    BOOL IsDrawTooltipImage() const override { return FALSE; }
 };
 static_assert(offsetof(CMFCRibbonLinkCtrl, link) == 0x270);
 static_assert(sizeof(CMFCRibbonLinkCtrl) == 0x278);

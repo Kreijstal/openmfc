@@ -718,7 +718,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanelMenuBar__UEAA_XZ(void* pThis) {
                 auto& state = rs::State(tab);
                 state.bIsDroppedDown = state.bIsHighlighted = FALSE;
                 RECT rect = state.rect;
-                auto qat = rs::Rect(pBar->m_QAToolbar);
+                auto qat = rs::Rect(rs::Element(pBar->m_QAToolbar));
                 rect.bottom = (std::max)(rect.bottom, qat.bottom);
                 if (pBar->m_hWnd) ::RedrawWindow(pBar->m_hWnd, &rect, nullptr, kRdwInvalidateEraseUpdate);
             }
@@ -1655,7 +1655,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCRibbonPanelMenuBar__IEAAXPEAVCWnd
     if (pThis == nullptr) return;
     if (CWnd* pParent = ParentPopupMenu(pThis)) {
         void* pParentElement = At<void*>(pParent, kOffPopupParentRibbonElement);
-        if (pParentElement && rs::State(pParentElement).bFloatyMode) return;
+        if (pParentElement && rs::State(rs::Element(pParentElement)).bFloatyMode) return;
     }
     if (At<int>(pThis, kOffAutoCommandTimer) != 0) {
         ::KillTimer(HWndOf(pThis), kTimerAutoCommand);

@@ -123,7 +123,7 @@ LRESULT CALLBACK MiniToolBar::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
             if (msg != WM_LBUTTONUP || !state.bIsPressed) continue;
             state.bIsPressed = FALSE;
             if (!hit) break;
-            if (!state.items.empty() && rs::IsKindOf(item, "CMFCRibbonButton")) {
+            if (!rs::Items(item).empty() && rs::IsKindOf(item, "CMFCRibbonButton")) {
                 impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(static_cast<CMFCRibbonButton*>(item));
             } else {
                 impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(item, TRUE);

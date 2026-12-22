@@ -399,7 +399,7 @@ extern "C" void MS_ABI impl__AddKeyEntry_CMFCRibbonKeyboardCustomizeDialog__IEAA
 // Symbol: ?DoDataExchange@CMFCRibbonKeyboardCustomizeDialog@@MEAAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DoDataExchange_CMFCRibbonKeyboardCustomizeDialog__MEAAXPEAVCDataExchange___Z(
     KeyboardDialog* self, CDataExchange* dx) {
-    if (self && dx) self->DoDataExchange(dx);
+    if (self && dx) self->KeyboardDialog::DoDataExchange(dx);
 }
 
 // Symbol: ?OnAssign@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ
@@ -411,7 +411,7 @@ extern "C" void MS_ABI impl__OnAssign_CMFCRibbonKeyboardCustomizeDialog__IEAAXXZ
 // Symbol: ?OnInitDialog@CMFCRibbonKeyboardCustomizeDialog@@MEAAHXZ
 extern "C" int MS_ABI impl__OnInitDialog_CMFCRibbonKeyboardCustomizeDialog__MEAAHXZ(
     KeyboardDialog* self) {
-    return self && self->OnInitDialog();
+    return self && self->KeyboardDialog::OnInitDialog();
 }
 
 // Symbol: ?OnRemove@CMFCRibbonKeyboardCustomizeDialog@@IEAAXXZ

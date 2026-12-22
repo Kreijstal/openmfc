@@ -7,15 +7,6 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonColorButton__SAPEA
 
 class CMFCRibbonGalleryIcon final : public CMFCRibbonButton {
 public:
-    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButton)]{};
-    RECT rect{};
-    BYTE beforeFlags[0x13c - 0xd8]{};
-    BOOL highlighted = FALSE;
-    BOOL focused = FALSE;
-    BOOL pressed = FALSE;
-    BOOL disabled = FALSE;
-    BOOL checked = FALSE;
-    BYTE beforeOwner[0x270 - 0x150]{};
     CMFCRibbonGallery* owner = nullptr;
     int index = 0;
     BOOL firstRow = FALSE, lastRow = FALSE, firstColumn = FALSE, lastColumn = FALSE;
@@ -27,6 +18,25 @@ public:
     void Draw(CDC* dc);
     void Click();
     CString Tooltip() const;
+
+public:
+    CWnd *GetParentWnd() const override;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CString GetToolTipText() const override;
+    CString GetDescription() const override;
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    BOOL CanBeAddedToQuickAccessToolBar() const override { return TRUE; }
+    BOOL IsAutoRepeatMode(int &) const override;
+    BOOL OnAutoRepeat() override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDraw(CDC *) override;
+    BOOL OnAddToQAToolbar(CMFCRibbonQuickAccessToolBar &) override;
+    UINT GetQuickAccessToolBarID() const override;
+    BOOL IsGalleryIcon() const override;
+    void OnLButtonDown(CPoint) override;
+    void OnHighlight(BOOL) override;
+    void OnClick(CPoint) override;
 };
 
 class CMFCRibbonColorButton final : public CMFCRibbonGallery {
@@ -58,10 +68,23 @@ public:
     CString ColorText(int index) const;
     void Choose(COLORREF value);
     void DrawCell(CDC* dc, CRect rect, int index, CMFCRibbonGalleryIcon* icon);
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsSimpleButtonLook() const;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    BOOL HasMenu() const override { return TRUE; }
+    void OnShowPopupMenu() override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void NotifyHighlightListItem(int) override;
+    void OnClickPaletteIcon(CMFCRibbonGalleryIcon *) override;
+    CString GetIconToolTip(const CMFCRibbonGalleryIcon *) const override;
+    BOOL OnClickPaletteSubItem(CMFCRibbonButton *, CMFCRibbonPanelMenuBar *) override;
+    int GetGroupOffset() const override { return 2; }
+    void OnDrawPaletteIcon(CDC *, CRect, int, CMFCRibbonGalleryIcon *, COLORREF) override;
 };
 
 static_assert(sizeof(CMFCRibbonGalleryIcon) == 0x290);
-static_assert(offsetof(CMFCRibbonGalleryIcon, checked) == 0x14c);
 static_assert(offsetof(CMFCRibbonGalleryIcon, owner) == 0x270);
 static_assert(offsetof(CMFCRibbonGalleryIcon, index) == 0x278);
 static_assert(sizeof(CMFCRibbonColorButton) == 0x5d8);

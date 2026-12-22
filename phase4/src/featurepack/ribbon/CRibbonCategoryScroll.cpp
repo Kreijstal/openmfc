@@ -22,7 +22,7 @@ extern "C" void MS_ABI impl__CopyFrom_CRibbonCategoryScroll__EEAAXAEBVCMFCRibbon
 extern "C" int MS_ABI impl__OnAutoRepeat_CRibbonCategoryScroll__EEAAHXZ(
     CMFCRibbonCategoryScroll* button) {
     if (::IsRectEmpty(&button->rect)) return FALSE;
-    return OpenMfcScrollRibbonCategory(button->category, button->left);
+    return OpenMfcScrollRibbonCategory(button->pParent, button->left);
 }
 
 // Symbol: ?OnDraw@CRibbonCategoryScroll@@EEAAXPEAVCDC@@@Z
@@ -41,7 +41,19 @@ extern "C" void MS_ABI impl__OnMouseMove_CRibbonCategoryScroll__EEAAXVCPoint___Z
         return;
     }
     const BOOL hot = ::PtInRect(&button->rect, {point.x, point.y});
-    if (button->highlighted == hot) return;
+    if (button->bIsHighlighted == hot) return;
     button->SetHot(hot);
-    OpenMfcRibbonScrollChanged(button->category, button->rect);
+    OpenMfcRibbonScrollChanged(button->pParent, button->rect);
 }
+
+// The caller's default delay applies.
+BOOL CMFCRibbonCategoryScroll::IsAutoRepeatMode(int&) const { return TRUE; }
+BOOL CMFCRibbonCategoryScroll::OnAutoRepeat() { return impl__OnAutoRepeat_CRibbonCategoryScroll__EEAAHXZ(this); }
+void CMFCRibbonCategoryScroll::CopyFrom(const CMFCRibbonBaseElement& source) {
+    impl__CopyFrom_CRibbonCategoryScroll__EEAAXAEBVCMFCRibbonBaseElement___Z(this, source);
+}
+void CMFCRibbonCategoryScroll::OnDraw(CDC* dc) { impl__OnDraw_CRibbonCategoryScroll__EEAAXPEAVCDC___Z(this, dc); }
+void CMFCRibbonCategoryScroll::OnMouseMove(CPoint point) {
+    impl__OnMouseMove_CRibbonCategoryScroll__EEAAXVCPoint___Z(this, point);
+}
+void CMFCRibbonCategoryScroll::OnClick(CPoint) { OnAutoRepeat(); }

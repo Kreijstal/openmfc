@@ -179,8 +179,7 @@ RibbonKeyTipArray& KeyTips(CMFCRibbonBar* bar) {
 }
 
 const CString& TipKeys(CMFCRibbonKeyTip* tip) {
-    auto& state = rs::State(tip->pElement);
-    return tip->bIsMenu ? state.menuKeys : state.keys;
+    return tip->bIsMenu ? tip->pElement->m_strMenuKeys : tip->pElement->m_strKeys;
 }
 
 BOOL InvokeKey(CMFCRibbonBaseElement* element, BOOL menu) {
@@ -439,7 +438,7 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
         bool hasCombo = false;
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox&, bool visible) { hasCombo |= visible; });
         if (hasCombo || bar.m_pMainButton || bar.GetCategoryCount() > 0 ||
-            !rs::State(bar.m_QAToolbar).items.empty() || !rs::State(TabElements(bar)).items.empty()) {
+            !rs::Items(rs::Element(bar.m_QAToolbar)).empty() || !rs::Items(TabElements(bar)).empty()) {
             LayoutRibbonCombos(bar);
             if (message == WM_PAINT) {
                 PAINTSTRUCT paint{};
@@ -776,7 +775,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonBar__UEA
     auto& state = RibbonBarStates()[pThis];
     CMFCRibbonComboBox* dropped = nullptr;
     VisitRibbonCombos(*pThis, [&](CMFCRibbonComboBox& combo, bool) {
-        if (combo.m_openList) dropped = &combo;
+        if (combo.pPopupMenu) dropped = &combo;
     });
     if (dropped) return dropped;
     if (pThis->m_pMainButton)
@@ -1068,7 +1067,7 @@ extern "C" void MS_ABI impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(
         if (rs::Find(pressed)) {
             rs::State(pressed).bIsPressed = FALSE;
             if (rs::IsKindOf(pressed, "CMFCRibbonSlider"))
-                static_cast<CMFCRibbonSlider*>(pressed)->fields.pressed = FALSE;
+                static_cast<CMFCRibbonSlider*>(pressed)->bIsPressed = FALSE;
         }
     }
     pThis->m_nHighlightedTab = -1;
@@ -1104,7 +1103,7 @@ AccessibleItems BarChildren(CMFCRibbonBar* bar, bool flatten = false, void* pare
     if (!bar || (bar->m_dwHideFlags & 2)) return result;
     if (parent) {
         if (parent == bar->m_QAToolbar) {
-            for (auto* item : rs::State(parent).items)
+            for (auto* item : rs::Items(rs::Element(parent)))
                 if (item && rs::State(item).bIsVisible) result.push_back(item);
         } else {
             VisitContexts(bar, [&](rb::ContextCaption* caption) {
@@ -1120,7 +1119,7 @@ AccessibleItems BarChildren(CMFCRibbonBar* bar, bool flatten = false, void* pare
     } else {
         if (bar->m_pMainButton && rs::State(bar->m_pMainButton).bIsVisible)
             result.push_back(bar->m_pMainButton);
-        if (rs::State(bar->m_QAToolbar).bIsVisible) result.push_back(bar->m_QAToolbar);
+        if (rs::State(rs::Element(bar->m_QAToolbar)).bIsVisible) result.push_back(bar->m_QAToolbar);
         result.push_back(bar->m_Tabs);
         VisitContexts(bar, [&](rb::ContextCaption* caption) { result.push_back(caption); });
         if (rb::Visible(bar->m_pActiveCategory) && !bar->IsMinimized()) result.push_back(bar->m_pActiveCategory);
@@ -2161,7 +2160,7 @@ void CMFCRibbonBar::AddToTabs(CMFCRibbonBaseElement* pElement) {
     }
     tabs.insert(tabs.end() - system, pElement);
     if (system) {
-        auto& items = rs::State(group).items;
+        const auto items = rs::Items(group);
         std::rotate(items.end() - 1 - system, items.end() - 1, items.end());
     }
 }
@@ -3115,7 +3114,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(
 
     if ((pThis->m_dwHideFlags & 0x2) != 0 || pThis->m_bWindows7Look) {
         RECT rcSysIcon = rcCaption;
-        const RECT qat = rs::Rect(pThis->m_QAToolbar);
+        const RECT qat = rs::Rect(rs::Element(pThis->m_QAToolbar));
         if (pThis->m_bQuickAccessToolbarOnTop && pThis->m_bReplaceFrameCaption &&
             !::IsRectEmpty(&qat)) {
             rcSysIcon.right = qat.left - 1;
@@ -3228,8 +3227,8 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(
     if ((window && !::IsWindow(window)) || !pressed || !rs::Find(pressed)) return;
     if (rs::IsKindOf(pressed, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(pressed);
-        if (slider->fields.pressed) {
-            slider->fields.pressed = FALSE;
+        if (slider->bIsPressed) {
+            slider->bIsPressed = FALSE;
             impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(slider, PackRibbonPoint(point));
         }
     }

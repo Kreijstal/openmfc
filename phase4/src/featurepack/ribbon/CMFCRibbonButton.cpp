@@ -44,18 +44,27 @@ extern "C" void MS_ABI impl__FillWindowList_CMFCRibbonButton__IEAAXXZ(CMFCRibbon
 extern "C" int MS_ABI impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ(const CMFCRibbonBaseElement*);
 
 namespace {
+// The popup that a button opened. The button's m_pPopupMenu refers to it.
+auto& ButtonPopups() {
+    static std::unordered_map<const CMFCRibbonButton*, std::unique_ptr<CMFCPopupMenu>> popups;
+    return popups;
+}
+
+// The menu settings of a button, under short names.
 struct ButtonState {
-    bool defaultCommand = false;
-    bool rightAlign = false;
-    bool windowList = false;
-    bool menuHot = false;
-    RECT command{}, menu{};
-    std::unique_ptr<CMFCPopupMenu> popup;
+    BOOL& defaultCommand;
+    BOOL& rightAlign;
+    BOOL& windowList;
+    BOOL& menuHot;
+    CRect& command;
+    CRect& menu;
+    std::unique_ptr<CMFCPopupMenu>& popup;
 };
 
-auto& ButtonStates() {
-    static std::unordered_map<const CMFCRibbonButton*, ButtonState> states;
-    return states;
+ButtonState Details(const CMFCRibbonButton* source) {
+    auto* button = const_cast<CMFCRibbonButton*>(source);
+    return {button->m_bIsDefaultCommand, button->m_bRightAlignMenu, button->m_bIsWindowsMenu,
+            button->m_bIsMenuHighlighted, button->m_rectCommand, button->m_rectMenu, ButtonPopups()[button]};
 }
 
 POINT ButtonPoint(long long value) {
@@ -66,13 +75,13 @@ POINT ButtonPoint(long long value) {
 
 void SplitButton(CMFCRibbonButton* button) {
     auto& flags = rs::State(button);
-    auto& state = ButtonStates()[button];
+    auto state = Details(button);
     state.command = flags.rect;
-    state.menu = {};
-    if (flags.items.empty() && !state.windowList) return;
+    state.menu.SetRectEmpty();
+    if (rs::Items(button).empty() && !state.windowList) return;
     state.menu = flags.rect;
     if (!state.defaultCommand) {
-        state.command = {};
+        state.command.SetRectEmpty();
         return;
     }
     const int width = impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ(button) + 6;
@@ -91,13 +100,13 @@ CSize ButtonSize(const CMFCRibbonButton* button, CDC* dc, bool compact, bool lar
     const auto& flags = rs::State(item);
     const auto icon = item->GetImageSize(large ? CMFCRibbonBaseElement::RibbonImageLarge :
                                                 CMFCRibbonBaseElement::RibbonImageSmall);
-    auto size = rs::MeasureElement(item, dc);
+    auto size = rs::MeasureContent(item, dc);
     if (compact && icon.cx) size = CSize(icon.cx + 6, icon.cy + 6);
     if (large && icon.cx) {
         size.cx = std::max(icon.cx + 8, size.cx);
         size.cy += icon.cy + 4;
     }
-    if (compact && icon.cx && !flags.items.empty())
+    if (compact && icon.cx && !rs::Items(item).empty())
         size.cx += impl__GetDropDownImageWidth_CMFCRibbonBaseElement__MEBAHXZ(item) + 6;
     return size;
 }
@@ -117,7 +126,7 @@ void AppendMenu(CMFCRibbonButton* button, HMENU menu) {
             child = std::make_unique<CMFCRibbonSeparator>();
         } else {
             if (info.wID >= 0xff00 && info.wID < 0xff10 && !info.hSubMenu) {
-                ButtonStates()[button].windowList = true;
+                button->m_bIsWindowsMenu = TRUE;
                 continue;
             }
             if (auto* tab = std::wcschr(text.data(), L'\t')) *tab = 0;
@@ -150,9 +159,8 @@ extern "C" void MS_ABI impl__SetText_CMFCRibbonButton__UEAAXPEB_W_Z(CMFCRibbonBu
 // Symbol: ?CanBeStretched@CMFCRibbonButton@@UEAAHXZ
 extern "C" int MS_ABI impl__CanBeStretched_CMFCRibbonButton__UEAAHXZ(CMFCRibbonButton* pThis) {
     if (!pThis) return FALSE;
-    auto& state = rs::State(pThis);
-    return !state.bCompactMode && !state.bQuickAccessMode && !pThis->GetText().IsEmpty() &&
-           pThis->GetImageSize(CMFCRibbonBaseElement::RibbonImageLarge).cx > 0;
+    const CSize large = pThis->GetImageSize(CMFCRibbonBaseElement::RibbonImageLarge);
+    return large.cx != 0 || large.cy != 0;
 }
 // Symbol: ?GetRegularSize@CMFCRibbonButton@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButton__UEAA_AVCSize__PEAVCDC___Z(
@@ -175,8 +183,11 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonButton__UEAA_AVCSiz
 CSize CMFCRibbonButton::MeasureButtonText(CDC* dc, bool bottom) {
     HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     auto font = hdc ? static_cast<HFONT>(::GetCurrentObject(hdc, OBJ_FONT)) : nullptr;
-    if (!m_sizeTextRight.cy || m_textFont != font) {
-        m_textFont = font;
+    // The font that the sizes were measured with, for elements drawn on several devices.
+    static std::unordered_map<const CMFCRibbonButton*, HFONT> fonts;
+    auto& measured = fonts[this];
+    if (!m_sizeTextRight.cy || measured != font) {
+        measured = font;
         m_sizeTextRight = m_sizeTextBottom = MeasureRibbonText(this, dc);
         if (m_bAlwaysShowDescription && !Description().IsEmpty()) {
             const auto& text = Description();
@@ -199,7 +210,7 @@ extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonButton__UEAAXPEAVCDC___Z(C
 // Symbol: ?OnDraw@CMFCRibbonButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButton__UEAAXPEAVCDC___Z(CMFCRibbonButton* pThis, CDC* pDC) {
     if (!pThis || !pDC || !pDC->GetSafeHdc()) return;
-    rs::DrawElement(pThis, pDC);
+    rs::DrawContent(pThis, pDC);
 }
 
 extern "C" COLORREF MS_ABI impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
@@ -242,9 +253,9 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(
     CMFCRibbonButton* pThis, long long point) {
     if (!pThis || rs::State(pThis).bIsDisabled) return;
     SplitButton(pThis);
-    auto& state = ButtonStates()[pThis];
+    auto state = Details(pThis);
     auto& flags = rs::State(pThis);
-    if (::PtInRect(&state.menu, ButtonPoint(point))) {
+    if (::PtInRect(state.menu, ButtonPoint(point))) {
         if (flags.bIsDroppedDown) rs::CallClosePopupMenu(pThis);
         else impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(pThis);
         return;
@@ -261,7 +272,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(
     if (!click) return;
     SplitButton(pThis);
     const auto pt = ButtonPoint(point);
-    if (!::PtInRect(&ButtonStates()[pThis].command, pt)) return;
+    if (!::PtInRect(pThis->m_rectCommand, pt)) return;
     if (flags.pParentMenu)
         impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFCRibbonButton__VCPoint___Z(flags.pParentMenu, pThis, point);
     else impl__OnClick_CMFCRibbonButton__UEAAXVCPoint___Z(pThis, pt);
@@ -272,10 +283,10 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonButton__MEAAXVCPoint___Z(
     if (!pThis) return;
     SplitButton(pThis);
     auto& flags = rs::State(pThis);
-    auto& state = ButtonStates()[pThis];
+    auto state = Details(pThis);
     const auto pt = ButtonPoint(point);
-    const bool hot = ::PtInRect(&state.menu, pt) != FALSE;
-    const bool highlighted = hot || ::PtInRect(&state.command, pt);
+    const bool hot = ::PtInRect(state.menu, pt) != FALSE;
+    const bool highlighted = hot || ::PtInRect(state.command, pt);
     if (flags.bIsHighlighted == highlighted && state.menuHot == hot) return;
     flags.bIsHighlighted = highlighted;
     state.menuHot = hot;
@@ -283,7 +294,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonButton__MEAAXVCPoint___Z(
 }
 void OpenMfcTrackButtonPopup(CMFCRibbonButton* button, CMFCPopupMenu* popup) {
     auto& flags = rs::State(button);
-    ButtonStates()[button].popup.reset(popup);
+    ButtonPopups()[button].reset(popup);
     flags.pPopupMenu = popup;
     flags.bIsDroppedDown = popup != nullptr;
     flags.bIsPressed = FALSE;
@@ -295,13 +306,13 @@ void OpenMfcTrackButtonPopup(CMFCRibbonButton* button, CMFCPopupMenu* popup) {
 extern "C" void MS_ABI impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(
     CMFCRibbonButton* pThis) {
     if (!pThis || rs::State(pThis).bIsDisabled) return;
-    auto& state = ButtonStates()[pThis];
+    auto state = Details(pThis);
     if (state.popup && ::IsWindow(state.popup->GetSafeHwnd())) return;
     impl__OnShowPopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pThis);
     if (state.windowList) impl__FillWindowList_CMFCRibbonButton__IEAAXXZ(pThis);
     RibbonElementArray items;
     auto& flags = rs::State(pThis);
-    for (auto* item : flags.items) items.Add(item);
+    for (auto* item : rs::Items(pThis)) items.Add(item);
     OpenMfcTrackButtonPopup(pThis, OpenMfcShowRibbonButtonPopup(pThis, items, state.rightAlign));
 }
 // Symbol: ?RemoveAllSubItems@CMFCRibbonButton@@QEAAXXZ
@@ -309,16 +320,14 @@ extern "C" void MS_ABI impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(
     CMFCRibbonButton* pThis)
 {
     if (!pThis || !rs::Find(pThis)) return;
-    std::vector<CMFCRibbonBaseElement*> items;
-    items.swap(rs::State(pThis).items);
-    for (auto* item : items) delete item;
+    for (auto* item : rs::Items(pThis).release()) delete item;
 }
 // Symbol: ?RemoveSubItem@CMFCRibbonButton@@QEAAHH@Z
 extern "C" int MS_ABI impl__RemoveSubItem_CMFCRibbonButton__QEAAHH_Z(
     CMFCRibbonButton* pThis, int nIndex)
 {
     if (!pThis || nIndex < 0) return FALSE;
-    auto& items = rs::State(pThis).items;
+    const auto items = rs::Items(pThis);
     if (static_cast<size_t>(nIndex) >= items.size()) return FALSE;
     auto* item = items[nIndex];
     items.erase(items.begin() + nIndex);
@@ -331,7 +340,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAcc
 {
     if (!impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pThis, pWndParent, data))
         return FALSE;
-    if (!rs::State(pThis).items.empty()) {
+    if (!rs::Items(pThis).empty()) {
         data.m_nAccRole = 0x38; // ROLE_SYSTEM_BUTTONDROPDOWN
         data.m_bAccState |= STATE_SYSTEM_HASPOPUP;
         data.m_strAccDefAction = L"Open";
@@ -358,7 +367,7 @@ extern "C" void MS_ABI impl__SetMenu_CMFCRibbonButton__QEAAXIHH_Z(
 extern "C" void MS_ABI impl__SetMenu_CMFCRibbonButton__QEAAXPEAUHMENU____HH_Z(
     CMFCRibbonButton* pThis, HMENU menu, int defaultCommand, int rightAlign) {
     if (!pThis) return;
-    auto& state = ButtonStates()[pThis];
+    auto state = Details(pThis);
     if (state.popup) rs::CallClosePopupMenu(pThis);
     impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(pThis);
     state.defaultCommand = defaultCommand && pThis->GetID() && pThis->GetID() != UINT(-1);
@@ -379,7 +388,7 @@ extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonButton__UEAAXPEAVCMFCRi
 {
     if (!button) return;
     button->CMFCRibbonBaseElement::SetParentCategory(category);
-    for (auto* item : rs::State(button).items) rs::CallSetParentCategory(item, category);
+    for (auto* item : rs::Items(button)) rs::CallSetParentCategory(item, category);
 }
 // Symbol: ?SetParentRibbonBar@CMFCRibbonButton@@MEAAXPEAVCMFCRibbonBar@@@Z
 extern "C" void MS_ABI impl__SetParentRibbonBar_CMFCRibbonButton__MEAAXPEAVCMFCRibbonBar___Z(
@@ -387,13 +396,15 @@ extern "C" void MS_ABI impl__SetParentRibbonBar_CMFCRibbonButton__MEAAXPEAVCMFCR
 {
     if (!button) return;
     button->CMFCRibbonBaseElement::SetParentRibbonBar(bar);
-    for (auto* item : rs::State(button).items) rs::CallSetParentRibbonBar(item, bar);
+    for (auto* item : rs::Items(button)) rs::CallSetParentRibbonBar(item, bar);
 }
 
 CMFCRibbonButton::CMFCRibbonButton() = default;
 
 CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, int smallImage, int large, BOOL description)
-    : m_smallImageIndex(smallImage), m_largeImageIndex(large) {
+    {
+    m_nSmallImageIndex = smallImage;
+    m_nLargeImageIndex = large;
     SetID(id);
     SetText(text);
     m_bAlwaysShowDescription = description;
@@ -401,43 +412,42 @@ CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, int smallImage,
 
 CMFCRibbonButton::CMFCRibbonButton(UINT id, const wchar_t* text, HICON large, BOOL description, HICON smallImage,
                                    BOOL autoDestroy, BOOL)
-    : m_largeIcon(large), m_smallIcon(smallImage), m_ownsRibbonIcons(autoDestroy) {
+    {
+    m_hIcon = large;
+    m_hIconSmall = smallImage;
+    m_bAutoDestroyIcon = autoDestroy;
     SetID(id);
     SetText(text);
     m_bAlwaysShowDescription = description;
 }
 
 CMFCRibbonButton::~CMFCRibbonButton() {
-    auto details = ButtonStates().extract(this);
-    if (!details.empty()) details.mapped().popup.reset();
+    ButtonPopups().erase(this);
     impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(this);
-    if (!m_ownsRibbonIcons) return;
-    if (m_largeIcon) ::DestroyIcon(m_largeIcon);
-    if (m_smallIcon && m_smallIcon != m_largeIcon) ::DestroyIcon(m_smallIcon);
+    if (!m_bAutoDestroyIcon) return;
+    if (m_hIcon) ::DestroyIcon(m_hIcon);
+    if (m_hIconSmall && m_hIconSmall != m_hIcon) ::DestroyIcon(m_hIconSmall);
 }
 
 void CMFCRibbonButton::SetImageIndex(int index, BOOL large) {
-    (large ? m_largeImageIndex : m_smallImageIndex) = index;
+    (large ? m_nLargeImageIndex : m_nSmallImageIndex) = index;
 }
 
 BOOL CMFCRibbonButton::IsLargeImage() const {
-    return m_alwaysLargeImage || (m_smallImageIndex < 0 && m_largeImageIndex >= 0);
+    return bIsAlwaysLarge || (m_nSmallImageIndex < 0 && m_nLargeImageIndex >= 0);
 }
 
 CSize CMFCRibbonButton::GetImageSize(RibbonImageType type) const {
     if (auto* original = GetOriginal(); original && original->IsKindOf(RUNTIME_CLASS(CMFCRibbonButton)))
         return original->GetImageSize(type);
     const BOOL large = type == RibbonImageLarge;
-    if (m_largeIcon || (!large && m_smallIcon)) {
+    if (m_hIcon || (!large && m_hIconSmall)) {
         const int size = large ? 32 : 16;
         return CSize(size, size);
     }
     const int index = GetImageIndex(large);
     if (!large && index >= 0) {
-        const auto* state = rs::Find(this);
-        const auto* group = state ? rs::Find(state->pParentGroup) : nullptr;
-        if (group && group->images && index < group->images->normal.GetCount())
-            return group->images->normal.GetImageSize();
+        if (pParentGroup && index < pParentGroup->m_Images.GetCount()) return pParentGroup->m_Images.GetImageSize();
     }
     const auto* category = GetParentCategory();
     return category && index >= 0 && index < category->GetImageCount(large)
@@ -452,7 +462,7 @@ void CMFCRibbonButton::DrawImage(CDC* dc, RibbonImageType type, CRect bounds) {
         return;
     }
     const BOOL large = type == RibbonImageLarge;
-    const HICON icon = !large && m_smallIcon ? m_smallIcon : m_largeIcon;
+    const HICON icon = !large && m_hIconSmall ? m_hIconSmall : m_hIcon;
     if (icon) {
         const CSize size = GetImageSize(type);
         ::DrawIconEx(hdc, bounds.left, bounds.top, icon,
@@ -460,13 +470,11 @@ void CMFCRibbonButton::DrawImage(CDC* dc, RibbonImageType type, CRect bounds) {
             0, nullptr, DI_NORMAL);
         return;
     }
-    if (!large && m_smallImageIndex >= 0) {
-        const auto* state = rs::Find(this);
-        const auto* group = state ? rs::Find(state->pParentGroup) : nullptr;
-        if (group && group->images && m_smallImageIndex < group->images->normal.GetCount()) {
+    if (!large && m_nSmallImageIndex >= 0) {
+        if (pParentGroup && m_nSmallImageIndex < pParentGroup->m_Images.GetCount()) {
             const RECT rect{bounds.left, bounds.top, bounds.right, bounds.bottom};
             impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__VCRect__PEAVCMFCRibbonBaseElement__H_Z(
-                state->pParentGroup, dc, &rect, this, m_smallImageIndex);
+                pParentGroup, dc, &rect, this, m_nSmallImageIndex);
             return;
         }
     }
@@ -480,7 +488,7 @@ extern "C" void MS_ABI impl__AddSubItem_CMFCRibbonButton__QEAAXPEAVCMFCRibbonBas
 {
     if (!pThis || !pSubItem || pSubItem == pThis) return;
     auto& state = rs::State(pThis);
-    auto& items = state.items;
+    const auto items = rs::Items(pThis);
     if (std::find(items.begin(), items.end(), pSubItem) != items.end()) return;
     rs::CallSetParentCategory(pSubItem, state.pParent);
     rs::CallSetParentRibbonBar(pSubItem, state.pRibbonBar);
@@ -495,7 +503,7 @@ extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonButton__MEAAHPEAVCMFCRibbonCo
     if (!pThis || !pWndListBox) return -1;
     int index = impl__AddToListBox_CMFCRibbonBaseElement__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z(
         pThis, pWndListBox, bDeep);
-    if (bDeep) for (auto* item : rs::State(pThis).items)
+    if (bDeep) for (auto* item : rs::Items(pThis))
         index = rs::CallAddToListBox(item, pWndListBox, bDeep);
     return index;
 }
@@ -504,17 +512,20 @@ extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonButton__MEAAHPEAVCMFCRibbonCo
 extern "C" void MS_ABI impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton* pThis)
 {
     if (!pThis) return;
-    for (auto* item : rs::State(pThis).items) rs::CallClosePopupMenu(item);
+    for (auto* item : rs::Items(pThis)) rs::CallClosePopupMenu(item);
     impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pThis);
-    auto it = ButtonStates().find(pThis);
-    if (it != ButtonStates().end()) it->second.popup.reset();
+    ButtonPopups().erase(pThis);
 }
 
 // Symbol: ?CommonInit@CMFCRibbonButton@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonButton__IEAAXXZ(CMFCRibbonButton* pThis) {
     if (!pThis) return;
     impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(pThis);
-    ButtonStates()[pThis] = ButtonState{};
+    ButtonPopups().erase(pThis);
+    pThis->m_bIsDefaultCommand = TRUE;
+    pThis->m_bRightAlignMenu = pThis->m_bIsWindowsMenu = pThis->m_bIsMenuHighlighted = FALSE;
+    pThis->m_rectCommand.SetRectEmpty();
+    pThis->m_rectMenu.SetRectEmpty();
     pThis->SetImageIndex(-1, FALSE);
     pThis->SetImageIndex(-1, TRUE);
     pThis->SetAlwaysLargeImage(FALSE);
@@ -532,17 +543,15 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseE
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
     if (rs::KindOf(&src) != rs::OwnKind::Button) return;
     const auto& button = static_cast<const CMFCRibbonButton&>(src);
-    const auto& menu = ButtonStates()[&button];
-    auto& target = ButtonStates()[pThis];
-    target.defaultCommand = menu.defaultCommand;
-    target.rightAlign = menu.rightAlign;
-    target.windowList = menu.windowList;
+    pThis->m_bIsDefaultCommand = button.m_bIsDefaultCommand;
+    pThis->m_bRightAlignMenu = button.m_bRightAlignMenu;
+    pThis->m_bIsWindowsMenu = button.m_bIsWindowsMenu;
     pThis->SetAlwaysShowDescription(button.ShowsDescription());
     pThis->SetImageIndex(button.GetImageIndex(TRUE), TRUE);
     pThis->SetImageIndex(button.GetImageIndex(FALSE), FALSE);
     impl__RemoveAllSubItems_CMFCRibbonButton__QEAAXXZ(pThis);
-    auto& items = rs::State(pThis).items;
-    const auto& source = rs::State(&src).items;
+    const auto items = rs::Items(pThis);
+    const auto source = rs::Items(&src);
     items.reserve(source.size());
     for (auto* child : source) {
         auto copy = rs::CloneElement(child);
@@ -608,7 +617,7 @@ extern "C" void MS_ABI impl__FillWindowList_CMFCRibbonButton__IEAAXXZ(CMFCRibbon
     if (!frame) return;
     const auto client = ::FindWindowExW(frame, nullptr, L"MDIClient", nullptr);
     if (!client) return;
-    auto& entries = rs::State(pThis).items;
+    const auto entries = rs::Items(pThis);
     for (auto it = entries.begin(); it != entries.end();) {
         auto* item = *it;
         if (item->GetID() >= 0xff00 && item->GetID() < 0xff10) {
@@ -638,7 +647,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonButton__MEAA
     if (!pThis) return nullptr;
     auto& state = rs::State(pThis);
     if (state.dwData == dwData) return pThis;
-    for (auto* item : state.items)
+    for (auto* item : rs::Items(pThis))
         if (auto* match = rs::CallFindByData(item, dwData)) return match;
     return nullptr;
 }
@@ -648,7 +657,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonButton__MEAAPE
     CMFCRibbonButton* pThis, unsigned int uiCmdID)
 {
     if (!pThis || pThis->GetID() == uiCmdID) return pThis;
-    for (auto* item : rs::State(pThis).items)
+    for (auto* item : rs::Items(pThis))
         if (auto* match = rs::CallFindByID(item, uiCmdID)) return match;
     return nullptr;
 }
@@ -657,10 +666,10 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonButton__MEAAPE
 extern "C" int MS_ABI impl__FindSubItemIndexByID_CMFCRibbonButton__QEBAHI_Z(
     const CMFCRibbonButton* pThis, unsigned int uiID)
 {
-    const auto* state = rs::Find(pThis);
-    if (!state) return -1;
-    for (size_t i = 0; i < state->items.size(); ++i)
-        if (state->items[i]->GetID() == uiID) return static_cast<int>(i);
+    if (!pThis) return -1;
+    const auto items = rs::Items(pThis);
+    for (size_t i = 0; i < items.size(); ++i)
+        if (items[i]->GetID() == uiID) return static_cast<int>(i);
     return -1;
 }
 
@@ -671,7 +680,7 @@ extern "C" void MS_ABI impl__GetElements_CMFCRibbonButton__MEAAXAEAV__CArray_PEA
 {
     if (!pThis) return;
     elements.Add(pThis);
-    for (auto* item : rs::State(pThis).items) {
+    for (auto* item : rs::Items(pThis)) {
         if (rs::KindOf(item) == rs::OwnKind::Button)
             impl__GetElements_CMFCRibbonButton__MEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
                 static_cast<CMFCRibbonButton*>(item), elements);
@@ -686,7 +695,7 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonButton__MEAAXIAEAV__CArra
 {
     if (!pThis) return;
     if (pThis->GetID() == uiCmdID) elements.Add(pThis);
-    for (auto* item : rs::State(pThis).items) rs::CallGetElementsByID(item, uiCmdID, elements);
+    for (auto* item : rs::Items(pThis)) rs::CallGetElementsByID(item, uiCmdID, elements);
 }
 
 // Symbol: ?GetGroupButtonExtraWidth@CMFCRibbonButton@@IEAAHXZ
@@ -694,7 +703,7 @@ extern "C" int MS_ABI impl__GetGroupButtonExtraWidth_CMFCRibbonButton__IEAAHXZ(C
     if (!pThis) return 0;
     auto& flags = rs::State(pThis);
     if (!flags.pParentGroup) return 0;
-    auto count = rs::State(flags.pParentGroup).items.size();
+    auto count = rs::Items(flags.pParentGroup).size();
     if (count == 1) return 2;
     if (count == 2 && flags.location != 2) return 0;
     return (flags.location == 2 || flags.location == 3) ? 1 : 2;
@@ -734,7 +743,7 @@ extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRi
 extern "C" void MS_ABI impl__OnAccDefaultAction_CMFCRibbonButton__UEAAXXZ(CMFCRibbonButton* button) {
     if (!button || impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(button, TRUE)) return;
     if (rs::IsOwnObject(button)) {
-        if (!rs::State(button).items.empty()) impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(button);
+        if (!rs::Items(button).empty()) impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(button);
     } else if (rs::VSlot<BOOL (*)(void*)>(button, 0x280)(button))
         rs::VSlot<void (*)(void*)>(button, 0x288)(button);
 }
@@ -771,7 +780,7 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(
     if (flags.bIsDisabled) return FALSE;
     if (rs::RectIsEmpty(flags.rect))
         return impl__OnKey_CMFCRibbonBaseElement__UEAAHH_Z(pThis, bIsMenuKey);
-    if (!flags.items.empty() && (bIsMenuKey || flags.menuKeys.IsEmpty())) {
+    if (!rs::Items(pThis).empty() && (bIsMenuKey || pThis->m_strMenuKeys.IsEmpty())) {
         impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(pThis);
         auto* popup = flags.pPopupMenu;
         if (popup && popup->GetSafeHwnd()) ::SendMessageW(popup->GetSafeHwnd(), WM_KEYDOWN, VK_DOWN, 0);
@@ -782,14 +791,12 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonButton__MEAAHH_Z(
 
 namespace openmfc::ribbon_info {
 void SetButtonFlags(CMFCRibbonButton& button, const RI_XElementButton& info) {
-    auto& flags = ButtonStates()[&button];
-    flags.defaultCommand = info.m_bIsDefaultCommand != FALSE;
+    button.m_bIsDefaultCommand = info.m_bIsDefaultCommand;
     button.SetAlwaysShowDescription(info.m_bIsAlwaysShowDescription);
 }
 
 void GetButtonFlags(const CMFCRibbonButton& button, RI_XElementButton& info) {
-    const auto it = ButtonStates().find(&button);
-    if (it != ButtonStates().end()) info.m_bIsDefaultCommand = it->second.defaultCommand;
+    info.m_bIsDefaultCommand = button.m_bIsDefaultCommand;
     info.m_bIsAlwaysShowDescription = button.ShowsDescription();
 }
 } // namespace openmfc::ribbon_info

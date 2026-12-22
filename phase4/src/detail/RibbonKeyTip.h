@@ -17,6 +17,9 @@ public:
     CMFCRibbonBaseElement* pElement;
     RECT rectScreen{};
     BOOL bIsMenu;
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 static_assert(offsetof(CMFCRibbonKeyTip, pElement) == 0xe8);
 static_assert(offsetof(CMFCRibbonKeyTip, rectScreen) == 0xf0);

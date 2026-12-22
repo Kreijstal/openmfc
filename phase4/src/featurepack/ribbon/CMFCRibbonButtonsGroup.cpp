@@ -37,15 +37,14 @@ using openmfc::ribbon_side::State;
 namespace rs = openmfc::ribbon_side;
 
 namespace {
-std::vector<CMFCRibbonBaseElement*>& Buttons(const void* pThis) {
-    return State(pThis).items;
+rs::ItemList Buttons(const void* pThis) {
+    return rs::ItemList(static_cast<CMFCRibbonButtonsGroup*>(const_cast<void*>(pThis))->m_arButtons);
 }
 } // namespace
 
 void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup* pThis);
-void OpenMfcSyncRecentFileButtons(CMFCRibbonButtonsGroup* group);
 
-CMFCRibbonButtonsGroup::CMFCRibbonButtonsGroup() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonButtonsGroup::CMFCRibbonButtonsGroup() {  }
 // Retail ~CMFCRibbonButtonsGroup (RVA 0xea0a0, mfc140u) calls RemoveAll
 // (0xea1c0) before destroying its images and array, so the buttons it owns are
 // deleted here as well; ~CMFCRibbonBaseElement then drops the side entry.
@@ -82,7 +81,6 @@ extern "C" void MS_ABI impl__AddButton_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCRibb
     rs::CallSetParentCategory(pButton, State(pThis).pParent);
     State(pButton).pParentGroup = pThis;
     Buttons(pThis).push_back(pButton);
-    OpenMfcSyncRecentFileButtons(pThis);
 }
 
 // Retail RVA 0xea180 (mfc140u) walks the CList from its head and calls
@@ -124,7 +122,7 @@ extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CAr
 extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonButtonsGroup__MEAAHPEAVCMFCRibbonCommandsListBox__H_Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonCommandsListBox* pWndListBox, int bDeep) {
     int nIndex = -1;
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         nIndex = rs::CallAddToListBox(buttons[i], pWndListBox, bDeep);
     }
@@ -135,7 +133,7 @@ extern "C" int MS_ABI impl__AddToListBox_CMFCRibbonButtonsGroup__MEAAHPEAVCMFCRi
 // button.
 // Symbol: ?CleanUpSizes@CMFCRibbonButtonsGroup@@MEAAXXZ
 extern "C" void MS_ABI impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallCleanUpSizes(buttons[i]);
     }
@@ -171,7 +169,7 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
     if (IsKindOf(source, "CMFCRibbonSlider")) {
         auto slider = std::make_unique<CMFCRibbonSlider>();
         impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseElement___Z(slider.get(), *source);
-        slider->fields.id = slider->GetID();
+        slider->m_nID = slider->GetID();
         return slider;
     }
     if (IsKindOf(source, "CMFCRibbonColorButton")) {
@@ -229,23 +227,17 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButtonsGroup__MEAAXAEBVCMFCRibbo
     if (!pThis || pThis == &src) return;
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
     OpenMfcRibbonGroupRemoveAll(pThis);
-    auto& target = State(pThis);
-    const auto& source = State(&src);
-    target.images.reset();
-    if (source.images) {
-        target.images = std::make_unique<rs::GroupImages>();
-        source.images->normal.CopyTo(target.images->normal);
-        source.images->hot.CopyTo(target.images->hot);
-        source.images->disabled.CopyTo(target.images->disabled);
-    }
-    target.items.reserve(source.items.size());
-    for (auto* item : source.items) {
+    if (rs::KindOf(&src) != rs::OwnKind::Group) return;
+    auto& source = const_cast<CMFCRibbonButtonsGroup&>(static_cast<const CMFCRibbonButtonsGroup&>(src));
+    source.m_Images.CopyTo(pThis->m_Images);
+    source.m_HotImages.CopyTo(pThis->m_HotImages);
+    source.m_DisabledImages.CopyTo(pThis->m_DisabledImages);
+    for (auto* item : Buttons(&source)) {
         auto copy = rs::CloneElement(item);
         if (!copy) continue;
         State(copy.get()).pParentGroup = pThis;
-        target.items.push_back(copy.release());
+        pThis->m_arButtons.Add(copy.release());
     }
-    OpenMfcSyncRecentFileButtons(pThis);
 }
 
 // Retail RVA 0xeaa40 (mfc140u): first non-NULL button->Find(pElement)
@@ -253,7 +245,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButtonsGroup__MEAAXAEBVCMFCRibbo
 // Symbol: ?Find@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@PEBV2@@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__Find_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__PEBV2__Z(
     CMFCRibbonButtonsGroup* pThis, const CMFCRibbonBaseElement* pElement) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallFind(buttons[i], pElement)) return p;
     }
@@ -265,7 +257,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__Find_CMFCRibbonButtonsGroup__MEAA
 // Symbol: ?FindByData@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@_K@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement___K_Z(
     CMFCRibbonButtonsGroup* pThis, unsigned long long dwData) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallFindByData(buttons[i], dwData)) return p;
     }
@@ -277,7 +269,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByData_CMFCRibbonButtonsGroup
 // Symbol: ?FindByID@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@I@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__I_Z(
     CMFCRibbonButtonsGroup* pThis, unsigned int uiCmdID) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallFindByID(buttons[i], uiCmdID)) return p;
     }
@@ -289,7 +281,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonButtonsGroup__
 // Symbol: ?FindByOriginal@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@PEAV2@@Z
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByOriginal_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__PEAV2__Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonBaseElement* pOriginal) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallFindByOriginal(buttons[i], pOriginal)) return p;
     }
@@ -302,10 +294,9 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByOriginal_CMFCRibbonButtonsG
 extern "C" int MS_ABI impl__GetButtonIndex_CMFCRibbonButtonsGroup__QEBAHPEBVCMFCRibbonBaseElement___Z(
     const CMFCRibbonButtonsGroup* pThis, const CMFCRibbonBaseElement* pButton) {
     if (pButton == nullptr) return -1;
-    const rs::ElementState* st = rs::Find(pThis);
-    if (st == nullptr) return -1;
-    for (size_t i = 0; i < st->items.size(); ++i) {
-        if (st->items[i] == pButton) return static_cast<int>(i);
+    if (pThis == nullptr) return -1;
+    for (INT_PTR i = 0; i < pThis->m_arButtons.GetCount(); ++i) {
+        if (pThis->m_arButtons[i] == pButton) return static_cast<int>(i);
     }
     return -1;
 }
@@ -315,7 +306,7 @@ extern "C" int MS_ABI impl__GetButtonIndex_CMFCRibbonButtonsGroup__QEBAHPEBVCMFC
 // Symbol: ?GetDroppedDown@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallGetDroppedDown(buttons[i])) return p;
     }
@@ -327,7 +318,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetDroppedDown_CMFCRibbonButtonsG
 // Symbol: ?GetElementsByID@CMFCRibbonButtonsGroup@@MEAAXIAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonButtonsGroup__MEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonButtonsGroup* pThis, unsigned int uiCmdID, RibbonElementArray& arElements) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallGetElementsByID(buttons[i], uiCmdID, arElements);
     }
@@ -338,7 +329,7 @@ extern "C" void MS_ABI impl__GetElementsByID_CMFCRibbonButtonsGroup__MEAAXIAEAV_
 // Symbol: ?GetFirstTabStop@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFirstTabStop_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallTabStop(buttons[i], true)) return p;
     }
@@ -350,7 +341,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFirstTabStop_CMFCRibbonButtons
 // Symbol: ?GetFocused@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFocused_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallGetFocused(buttons[i])) return p;
     }
@@ -362,7 +353,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetFocused_CMFCRibbonButtonsGroup
 // Symbol: ?GetHighlighted@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetHighlighted_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallGetHighlighted(buttons[i])) return p;
     }
@@ -374,9 +365,7 @@ extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonButtonsGroup__QEBA_BVCSize
     const CMFCRibbonButtonsGroup* pThis, CSize* pResult)
 {
     if (!pResult) return nullptr;
-    const auto* state = rs::Find(pThis);
-    *pResult = state && state->images && state->images->normal.IsValid()
-        ? state->images->normal.GetImageSize() : CSize();
+    *pResult = pThis && pThis->m_Images.IsValid() ? pThis->m_Images.GetImageSize() : CSize();
     return pResult;
 }
 // Retail RVA 0xeb400 (mfc140u): button->GetItemIDsList(lstItems) (vtable
@@ -384,11 +373,8 @@ extern "C" CSize* MS_ABI impl__GetImageSize_CMFCRibbonButtonsGroup__QEBA_BVCSize
 // Symbol: ?GetItemIDsList@CMFCRibbonButtonsGroup@@MEBAXAEAV?$CList@II@@@Z
 extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonButtonsGroup__MEBAXAEAV__CList_II___Z(
     const CMFCRibbonButtonsGroup* pThis, CList<unsigned int, unsigned int>& lstItems) {
-    const rs::ElementState* st = rs::Find(pThis);
-    if (st == nullptr) return;
-    for (size_t i = 0; i < st->items.size(); ++i) {
-        rs::CallGetItemIDsList(st->items[i], lstItems);
-    }
+    if (pThis == nullptr) return;
+    for (auto* button : Buttons(pThis)) rs::CallGetItemIDsList(button, lstItems);
 }
 
 // Retail RVA 0xeb960 (mfc140u): walks the buttons from the last one down and
@@ -396,7 +382,7 @@ extern "C" void MS_ABI impl__GetItemIDsList_CMFCRibbonButtonsGroup__MEBAXAEAV__C
 // Symbol: ?GetLastTabStop@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetLastTabStop_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (int i = static_cast<int>(buttons.size()) - 1; i >= 0; --i) {
         if (CMFCRibbonBaseElement* p = rs::CallTabStop(buttons[static_cast<size_t>(i)], false)) return p;
     }
@@ -408,7 +394,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetLastTabStop_CMFCRibbonButtonsG
 // Symbol: ?GetPressed@CMFCRibbonButtonsGroup@@MEAAPEAVCMFCRibbonBaseElement@@XZ
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__GetPressed_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(
     CMFCRibbonButtonsGroup* pThis) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         if (CMFCRibbonBaseElement* p = rs::CallGetPressed(buttons[i])) return p;
     }
@@ -434,7 +420,7 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSi
 // Symbol: ?GetVisibleElements@CMFCRibbonButtonsGroup@@MEAAXAEAV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@@Z
 extern "C" void MS_ABI impl__GetVisibleElements_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(
     CMFCRibbonButtonsGroup* pThis, RibbonElementArray& arElements) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallGetVisibleElements(buttons[i], arElements);
     }
@@ -448,7 +434,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonButtonsGroup__M
     CMFCRibbonButtonsGroup* pThis, long long point) {
     POINT pt;
     memcpy(&pt, &point, sizeof(pt));
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         const RECT rc = State(buttons[i]).rect;
         if (!::PtInRect(&rc, pt)) continue;
@@ -470,7 +456,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAV
     if (!pThis) return;
     const RECT bounds = rs::Rect(pThis);
     LONG x = bounds.left;
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         auto* item = buttons[i];
         rs::CallSetParentCategory(item, State(pThis).pParent);
@@ -494,7 +480,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
     auto& state = State(pThis);
     if (state.bShowGroupBorder)
         ::FrameRect(pDC->GetSafeHdc(), &bounds, ::GetSysColorBrush(COLOR_3DSHADOW));
-    for (auto* button : state.items) rs::DrawElement(button, pDC);
+    for (auto* button : Buttons(pThis)) rs::DrawElement(button, pDC);
 }
 
 // Symbol: ?OnDrawImage@CMFCRibbonButtonsGroup@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCRibbonBaseElement@@H@Z
@@ -503,20 +489,19 @@ extern "C" void MS_ABI impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__V
     CMFCRibbonBaseElement* pButton, int nImageIndex)
 {
     if (!pThis || !pDC || !pDC->GetSafeHdc() || !rectImage || rs::RectIsEmpty(*rectImage)) return;
-    auto& images = State(pThis).images;
-    if (!images || nImageIndex < 0) return;
+    if (nImageIndex < 0) return;
     const bool disabled = pButton && rs::ElementFlag(pButton, rs::kSlotIsDisabled, &rs::ElementState::bIsDisabled);
     const bool hot = pButton && rs::ElementFlag(pButton, rs::kSlotIsHighlighted, &rs::ElementState::bIsHighlighted);
-    CMFCToolBarImages* source = &images->normal;
-    if (disabled && nImageIndex < images->disabled.GetCount()) source = &images->disabled;
-    else if (!disabled && hot && nImageIndex < images->hot.GetCount()) source = &images->hot;
+    CMFCToolBarImages* source = &pThis->m_Images;
+    if (disabled && nImageIndex < pThis->m_DisabledImages.GetCount()) source = &pThis->m_DisabledImages;
+    else if (!disabled && hot && nImageIndex < pThis->m_HotImages.GetCount()) source = &pThis->m_HotImages;
     if (nImageIndex >= source->GetCount()) return;
     tagAFXDrawState draw{};
     if (!source->PrepareDrawImage(draw)) return;
     const auto size = source->GetImageSize();
     const int x = rectImage->left + (rectImage->right - rectImage->left - size.cx) / 2;
     const int y = rectImage->top + (rectImage->bottom - rectImage->top - size.cy) / 2;
-    source->Draw(pDC, x, y, nImageIndex, FALSE, disabled && source == &images->normal);
+    source->Draw(pDC, x, y, nImageIndex, FALSE, disabled && source == &pThis->m_Images);
     source->EndDrawImage(draw);
 }
 
@@ -525,7 +510,7 @@ extern "C" void MS_ABI impl__OnDrawImage_CMFCRibbonButtonsGroup__UEAAXPEAVCDC__V
 // Symbol: ?OnRTLChanged@CMFCRibbonButtonsGroup@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(
     CMFCRibbonButtonsGroup* pThis, int bIsRTL) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallOnRTLChanged(buttons[i], bIsRTL);
     }
@@ -536,7 +521,7 @@ extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(
 // Symbol: ?OnShow@CMFCRibbonButtonsGroup@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(
     CMFCRibbonButtonsGroup* pThis, int bShow) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallOnShow(buttons[i], bShow);
     }
@@ -547,7 +532,7 @@ extern "C" void MS_ABI impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(
 // Symbol: ?OnUpdateCmdUI@CMFCRibbonButtonsGroup@@MEAAXPEAVCMFCRibbonCmdUI@@PEAVCFrameWnd@@H@Z
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonCmdUI* pCmdUI, CFrameWnd* pTarget, int bDisableIfNoHndler) {
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallOnUpdateCmdUI(buttons[i], pCmdUI, pTarget, bDisableIfNoHndler);
     }
@@ -556,9 +541,7 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonButtonsGroup__MEAAXPEAVCMFC
 // Retail RVA 0xea1c0 (mfc140u) deletes every non-NULL button through its
 // scalar deleting destructor (vtable +0x8, flag 1) and SetSize(0)s the array.
 void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup* pThis) {
-    std::vector<CMFCRibbonBaseElement*> buttons;
-    buttons.swap(Buttons(pThis));
-    OpenMfcSyncRecentFileButtons(pThis);
+    const auto buttons = Buttons(pThis).release();
     for (CMFCRibbonBaseElement* pButton : buttons) {
         if (pButton != nullptr) delete static_cast<CObject*>(pButton);
     }
@@ -572,7 +555,7 @@ extern "C" void MS_ABI impl__RemoveAll_CMFCRibbonButtonsGroup__QEAAXXZ(CMFCRibbo
 extern "C" int MS_ABI impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonButtonsGroup* pThis, unsigned int uiCmdID, CMFCRibbonBaseElement* pElem) {
     if (!pThis || !pElem) return FALSE;
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         auto* item = buttons[i];
         if (item->GetID() != uiCmdID) {
@@ -586,7 +569,6 @@ extern "C" int MS_ABI impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRi
         rs::CallSetParentMenu(pElem, State(pThis).pParentMenu);
         State(pElem).pParentGroup = pThis;
         buttons[i] = pElem;
-        OpenMfcSyncRecentFileButtons(pThis);
         delete item;
         return TRUE;
     }
@@ -600,11 +582,9 @@ extern "C" void MS_ABI impl__SetImages_CMFCRibbonButtonsGroup__QEAAXPEAVCMFCTool
     CMFCToolBarImages* pHotImages, CMFCToolBarImages* pDisabledImages)
 {
     if (!pThis) return;
-    auto& images = State(pThis).images;
-    if (!images) images = std::make_unique<rs::GroupImages>();
-    if (pImages) pImages->CopyTo(images->normal);
-    if (pHotImages) pHotImages->CopyTo(images->hot);
-    if (pDisabledImages) pDisabledImages->CopyTo(images->disabled);
+    if (pImages) pImages->CopyTo(pThis->m_Images);
+    if (pHotImages) pHotImages->CopyTo(pThis->m_HotImages);
+    if (pDisabledImages) pDisabledImages->CopyTo(pThis->m_DisabledImages);
 }
 
 // Retail RVA 0xeb330 (mfc140u): m_pOriginal (+0xe8) = the last link of the
@@ -620,8 +600,8 @@ extern "C" void MS_ABI impl__SetOriginal_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRi
     }
     State(pThis).pOriginal = pRoot;
     if (pOriginal == nullptr || !rs::IsKindOf(pOriginal, "CMFCRibbonButtonsGroup")) return;
-    auto& mine = Buttons(pThis);
-    auto& theirs = Buttons(pOriginal);
+    const auto mine = Buttons(pThis);
+    const auto theirs = Buttons(pOriginal);
     if (mine.size() != theirs.size()) return;
     for (size_t i = 0; i < mine.size(); ++i) {
         rs::CallSetOriginal(mine[i], theirs[i]);
@@ -634,7 +614,7 @@ extern "C" void MS_ABI impl__SetOriginal_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRi
 extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonButtonsGroup__UEAAXPEAVCMFCRibbonCategory___Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonCategory* pCategory) {
     pThis->CMFCRibbonBaseElement::SetParentCategory(pCategory);
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallSetParentCategory(buttons[i], pCategory);
     }
@@ -646,7 +626,7 @@ extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonButtonsGroup__UEAAXPEAV
 extern "C" void MS_ABI impl__SetParentMenu_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonPanelMenuBar___Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonPanelMenuBar* pMenuBar) {
     State(pThis).pParentMenu = pMenuBar;
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallSetParentMenu(buttons[i], pMenuBar);
     }
@@ -658,7 +638,7 @@ extern "C" void MS_ABI impl__SetParentMenu_CMFCRibbonButtonsGroup__MEAAXPEAVCMFC
 extern "C" void MS_ABI impl__SetParentRibbonBar_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonBar___Z(
     CMFCRibbonButtonsGroup* pThis, CMFCRibbonBar* pRibbonBar) {
     pThis->CMFCRibbonBaseElement::SetParentRibbonBar(pRibbonBar);
-    auto& buttons = Buttons(pThis);
+    const auto buttons = Buttons(pThis);
     for (size_t i = 0; i < buttons.size(); ++i) {
         rs::CallSetParentRibbonBar(buttons[i], pRibbonBar);
     }
@@ -676,12 +656,14 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonEdit__UEAAXPEAVCDC___Z(
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(CMFCRibbonEdit*, CDC*);
 
 CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
+    if (!element || !element->bIsVisible) return CSize(0, 0);
+    if (!IsOwnObject(element) || KindOf(element) == OwnKind::Group) return element->GetRegularSize(dc);
+    return MeasureContent(element, dc);
+}
+
+CSize MeasureContent(CMFCRibbonBaseElement* element, CDC* dc) {
     CSize size;
-    if (!element || !State(element).bIsVisible) return size;
-    if (!IsOwnObject(element)) {
-        VSlot<CSize* (*)(void*, CSize*, CDC*)>(element, 0x1f8)(element, &size, dc);
-        return size;
-    }
+    if (!element || !element->bIsVisible) return size;
     if (KindOf(element) == OwnKind::Group) {
         impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(
             static_cast<CMFCRibbonButtonsGroup*>(element), &size, dc);
@@ -723,7 +705,7 @@ CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc) {
         ? static_cast<CMFCRibbonButton*>(element)->MeasureButtonText(dc)
         : MeasureRibbonText(element, dc);
     const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
-    const int arrow = KindOf(element) == OwnKind::Button && !State(element).items.empty() ? 14 : 0;
+    const int arrow = KindOf(element) == OwnKind::Button && !Items(element).empty() ? 14 : 0;
     if (image.cx > 0 && State(element).pParentGroup)
         return CSize(image.cx + 6 + arrow, image.cy + 6);
     return CSize(std::max(22, text.cx + image.cx + 8 + arrow), std::max(text.cy, image.cy) + 6);
@@ -735,16 +717,13 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
     if (RectIsEmpty(bounds)) {
         state.bIsFocused = state.bIsPressed = state.bIsHighlighted = FALSE;
     }
-    if (!IsOwnObject(element)) {
-        VSlot<void (*)(void*, CDC*)>(element, 0x258)(element, dc);
-    } else if (KindOf(element) == OwnKind::Group) {
-        impl__OnAfterChangeRect_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(
-            static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+    if (!IsOwnObject(element) || KindOf(element) == OwnKind::Group) {
+        element->OnAfterChangeRect(dc);
     } else if (IsKindOf(element, "CMFCRibbonProgressBar")) {
-        static_cast<CMFCRibbonProgressBar*>(element)->fields.rect = bounds;
+        static_cast<CMFCRibbonProgressBar*>(element)->rect = bounds;
     } else if (IsKindOf(element, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(element);
-        slider->fields.rect = bounds;
+        slider->rect = bounds;
         impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___Z(slider, dc);
     } else if (IsKindOf(element, "CMFCRibbonLabel")) {
         impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
@@ -770,10 +749,14 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     RECT rect = Rect(element);
     if (!hdc || RectIsEmpty(rect)) return;
-    if (!IsOwnObject(element)) {
-        VSlot<void (*)(void*, CDC*)>(element, 0x308)(element, dc);
-        return;
-    }
+    if (!IsOwnObject(element) || KindOf(element) == OwnKind::Group) element->OnDraw(dc);
+    else DrawContent(element, dc);
+}
+
+void DrawContent(CMFCRibbonBaseElement* element, CDC* dc) {
+    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
+    RECT rect = Rect(element);
+    if (!hdc || RectIsEmpty(rect)) return;
     if (KindOf(element) == OwnKind::Group) {
         impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(element), dc);
         return;
@@ -785,9 +768,9 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
     if (IsKindOf(element, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(element);
         auto& state = State(slider);
-        slider->fields.highlighted = state.bIsHighlighted;
-        slider->fields.pressed = state.bIsPressed;
-        slider->fields.disabled = state.bIsDisabled;
+        slider->bIsHighlighted = state.bIsHighlighted;
+        slider->bIsPressed = state.bIsPressed;
+        slider->bIsDisabled = state.bIsDisabled;
         impl__OnDraw_CMFCRibbonSlider__UEAAXPEAVCDC___Z(slider, dc);
         return;
     }
@@ -839,7 +822,7 @@ void DrawElement(CMFCRibbonBaseElement* element, CDC* dc) {
         ::FrameRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DSHADOW));
     }
     const CSize image = element->GetImageSize(CMFCRibbonBaseElement::RibbonImageSmall);
-    if (!state.items.empty() && KindOf(element) == OwnKind::Button) {
+    if (!Items(element).empty() && KindOf(element) == OwnKind::Button) {
         RECT arrow{std::max(rect.left, rect.right - 14), rect.top, rect.right, rect.bottom};
         ::DrawFrameControl(hdc, &arrow, DFC_SCROLL, DFCS_SCROLLDOWN | DFCS_FLAT |
                           (state.bIsDisabled ? DFCS_INACTIVE : 0));

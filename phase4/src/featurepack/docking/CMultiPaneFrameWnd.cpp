@@ -478,12 +478,12 @@ extern "C" void* MS_ABI impl___1CMultiPaneFrameWnd__UEAA_XZ(void* pThis) {
 }
 // Symbol: ?AddPane@CMultiPaneFrameWnd@@UEAAXPEAVCBasePane@@@Z
 extern "C" void MS_ABI impl__AddPane_CMultiPaneFrameWnd__UEAAXPEAVCBasePane___Z(void* pThis, void* pane) {
-    if (pThis) static_cast<CMultiPaneFrameWnd*>(pThis)->AddPane(static_cast<CBasePane*>(pane));
+    if (pThis) static_cast<CMultiPaneFrameWnd*>(pThis)->CMultiPaneFrameWnd::AddPane(static_cast<CBasePane*>(pane));
 }
 // Symbol: ?RemovePane@CMultiPaneFrameWnd@@UEAAXPEAVCBasePane@@HH@Z
 extern "C" void MS_ABI impl__RemovePane_CMultiPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z(
     void* pThis, void* pane, int destroy, int) {
-    if (pThis) static_cast<CMultiPaneFrameWnd*>(pThis)->RemovePane(static_cast<CBasePane*>(pane), destroy);
+    if (pThis) static_cast<CMultiPaneFrameWnd*>(pThis)->CMultiPaneFrameWnd::RemovePane(static_cast<CBasePane*>(pane), destroy);
 }
 
 // Symbol: ?GetPane@CMultiPaneFrameWnd@@UEBAPEAVCWnd@@XZ
@@ -496,7 +496,7 @@ extern "C" void MS_ABI impl__RemovePane_CMultiPaneFrameWnd__UEAAXPEAVCBasePane__
 // The first step is exactly the CPaneFrameWnd::GetPane export (0xaf900 is
 // `mov 0x148(%rcx),%rcx; jmp FromHandlePermanent`), so it is called for it.
 extern "C" void* MS_ABI impl__GetPane_CMultiPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis) {
-    return pThis ? static_cast<CMultiPaneFrameWnd*>(pThis)->GetPane() : nullptr;
+    return pThis ? static_cast<CMultiPaneFrameWnd*>(pThis)->CMultiPaneFrameWnd::GetPane() : nullptr;
 }
 // Symbol: ?GetCaptionText@CMultiPaneFrameWnd@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" void MS_ABI impl__GetCaptionText_CMultiPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(

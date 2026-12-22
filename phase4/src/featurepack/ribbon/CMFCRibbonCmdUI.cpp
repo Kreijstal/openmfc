@@ -76,7 +76,7 @@ extern "C" void MS_ABI impl__SetCheck_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int
 extern "C" void MS_ABI impl__SetRadio_CMFCRibbonCmdUI__UEAAXH_Z(void* pThis, int bOn) {
     auto* ui = static_cast<S_Cmfcribboncmdui*>(pThis);
     if (!ui || !ui->m_pUpdated) return;
-    if (rs::IsOwnObject(ui->m_pUpdated)) rs::State(ui->m_pUpdated).bIsRadio = !!bOn;
+    if (rs::IsOwnObject(ui->m_pUpdated)) rs::State(rs::Element(ui->m_pUpdated)).bIsRadio = !!bOn;
     else Write<BOOL>(ui->m_pUpdated, 0x150, bOn);
     Virtual<Notify>(ui, 1)(ui, !!bOn);
 }

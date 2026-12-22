@@ -9,7 +9,7 @@
 using openmfc::ribbon_bar::CaptionButton;
 
 
-CMFCRibbonCaptionButton::CMFCRibbonCaptionButton() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonCaptionButton::CMFCRibbonCaptionButton() {  }
 CMFCRibbonCaptionButton::~CMFCRibbonCaptionButton() {}
 // Symbol: ?CreateObject@CMFCRibbonCaptionButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCaptionButton__SAPEAVCObject__XZ() {

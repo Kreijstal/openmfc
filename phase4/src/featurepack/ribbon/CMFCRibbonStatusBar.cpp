@@ -42,22 +42,15 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonStatusBarCustomize
 
 namespace {
 struct StatusCustomizeButton final : CMFCRibbonButton {
-    BYTE beforeOriginal[0xe8 - sizeof(CMFCRibbonButton)]{};
-    CMFCRibbonBaseElement* pane = nullptr;
-    BYTE beforeCheck[0x14c - 0xf0]{};
-    BOOL checked = FALSE;
-    BYTE remaining[0x270 - 0x150]{};
-
     StatusCustomizeButton(CMFCRibbonBaseElement* item = nullptr, LPCWSTR label = nullptr, BOOL visible = FALSE)
-        : CMFCRibbonButton(0, label), pane(item), checked(visible) {
+        : CMFCRibbonButton(0, label) {
         SetOriginal(item);
-        rs::State(this).bIsChecked = checked;
+        bIsChecked = visible;
     }
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonStatusBarCustomizeButton__SAPEAUCRuntimeClass__XZ();
     }
 };
-static_assert(offsetof(StatusCustomizeButton, pane) == 0xe8);
 static_assert(sizeof(StatusCustomizeButton) == 0x270);
 } // namespace
 
@@ -81,11 +74,9 @@ bool IsStatusPane(const CMFCRibbonBaseElement* item) {
 
 void SetVisibility(CMFCRibbonBaseElement* item, BOOL visible) {
     rs::State(item).bIsVisible = visible;
-    if (IsStatusPane(item)) static_cast<CMFCRibbonStatusBarPane*>(item)->m_bIsVisible = visible;
 }
 
 BOOL IsElementVisible(CMFCRibbonBaseElement* item) {
-    if (IsStatusPane(item)) return static_cast<CMFCRibbonStatusBarPane*>(item)->m_bIsVisible;
     return rs::State(item).bIsVisible;
 }
 
@@ -750,7 +741,7 @@ extern "C" void MS_ABI impl__OnPaneContextMenu_CMFCRibbonStatusBar__MEAAXPEAVCWn
             auto button = std::make_unique<StatusCustomizeButton>(item, labels[i], IsElementVisible(item));
             button->SetParentRibbonBar(pThis);
             entries.push_back(item);
-            ::AppendMenuW(menu.get(), button->checked ? MF_CHECKED : MF_UNCHECKED,
+            ::AppendMenuW(menu.get(), button->bIsChecked ? MF_CHECKED : MF_UNCHECKED,
                           entries.size(), button->GetText());
             state.m_arCustomizeItems.Add(button.get());
             button.release();
@@ -942,7 +933,6 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCRibbonStatusBar__UEAAXXZ(
             }
         }
         rs::PlaceElement(item, &dc, bounds);
-        if (IsStatusPane(item)) static_cast<CMFCRibbonStatusBarPane*>(item)->m_rect = bounds;
     };
     for (auto i = st.m_arExElements.GetSize(); i > 0; --i) place(st.m_arExElements[i - 1], true);
     for (auto* item : Elements{st.m_arElements}) place(item, false);

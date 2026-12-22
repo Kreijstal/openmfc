@@ -248,7 +248,7 @@ extern "C" int MS_ABI impl__OnCommand_CMFCOutlookBarTabCtrl__MEAAH_K_J_Z(
     void* pThis, unsigned __int64 wParam, __int64 lParam)
 {
     auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
-    return tabs && tabs->OnCommand(wParam, lParam);
+    return tabs && tabs->OutlookBarTabCtrl::OnCommand(wParam, lParam);
 }
 // Symbol: ?OnCreate@CMFCOutlookBarTabCtrl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCOutlookBarTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
@@ -286,7 +286,7 @@ impl__OnDragEnter_CMFCOutlookBarTabCtrl__MEAAKPEAVCOleDataObject__KVCPoint___Z(
     void* pThis, void* data, unsigned long flags, CPoint point)
 {
     auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
-    return tabs ? tabs->OnDragEnter(static_cast<COleDataObject*>(data), flags, point) : DROPEFFECT_NONE;
+    return tabs ? tabs->OutlookBarTabCtrl::OnDragEnter(static_cast<COleDataObject*>(data), flags, point) : DROPEFFECT_NONE;
 }
 // Symbol: ?OnDragOver@CMFCOutlookBarTabCtrl@@MEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI
@@ -294,7 +294,7 @@ impl__OnDragOver_CMFCOutlookBarTabCtrl__MEAAKPEAVCOleDataObject__KVCPoint___Z(
     void* pThis, void* data, unsigned long flags, CPoint point)
 {
     auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
-    return tabs ? tabs->OnDragOver(static_cast<COleDataObject*>(data), flags, point) : DROPEFFECT_NONE;
+    return tabs ? tabs->OutlookBarTabCtrl::OnDragOver(static_cast<COleDataObject*>(data), flags, point) : DROPEFFECT_NONE;
 }
 // Retail (0x180003a60): `mov $0x1,%eax; ret` -- always returns TRUE.
 // Symbol: ?OnEraseBkgnd@CMFCOutlookBarTabCtrl@@IEAAHPEAVCDC@@@Z
@@ -516,7 +516,7 @@ extern "C" int MS_ABI impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(
     auto* next = tabs->GetTabInfo(nIndex);
     if (!next || !next->m_bVisible) return FALSE;
     const HWND control = tabs->m_hWnd;
-    tabs->SetActiveTab(nIndex);
+    tabs->OutlookBarTabCtrl::SetActiveTab(nIndex);
     if (!control || CWnd::FromHandlePermanent(control) != tabs) return TRUE;
     if (auto* page = tabs->GetTabWnd(nIndex)) {
         auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(control)));

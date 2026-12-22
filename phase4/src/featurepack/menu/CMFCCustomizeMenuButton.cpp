@@ -207,7 +207,7 @@ BOOL CZMenuButton::OnClickMenuItem() {
 extern "C" void MS_ABI impl__CopyFrom_CMFCCustomizeMenuButton__MEAAXAEBVCMFCToolBarButton___Z(
     void* pThis, const CMFCToolBarButton& src)
 {
-    if (pThis) static_cast<CZMenuButton*>(pThis)->CopyFrom(src);
+    if (pThis) static_cast<CZMenuButton*>(pThis)->CZMenuButton::CopyFrom(src);
 }
 // Symbol: ?CreateObject@CMFCCustomizeMenuButton@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomizeMenuButton__SAPEAVCObject__XZ(void)
@@ -218,7 +218,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomizeMenuButton__SAPEAVCOb
 extern "C" void MS_ABI impl__DrawCheckBox_CMFCCustomizeMenuButton__MEAAXPEAVCDC__AEBVCRect__H_Z(
     void* pThis, CDC* dc, const CRect* rect, int hot)
 {
-    if (pThis && rect) static_cast<CZMenuButton*>(pThis)->DrawCheckBox(dc, *rect, hot);
+    if (pThis && rect) static_cast<CZMenuButton*>(pThis)->CZMenuButton::DrawCheckBox(dc, *rect, hot);
 }
 // Symbol: ?IsCommandExist@CMFCCustomizeMenuButton@@SAHI@Z
 extern "C" int MS_ABI impl__IsCommandExist_CMFCCustomizeMenuButton__SAHI_Z(
@@ -230,7 +230,7 @@ extern "C" int MS_ABI impl__IsCommandExist_CMFCCustomizeMenuButton__SAHI_Z(
 extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCCustomizeMenuButton__MEAA_AUtagSIZE__PEAVCDC__AEBVCSize__H_Z(
     void* pThis, SIZE* pRet, CDC* dc, const CSize* size, int horizontal)
 {
-    if (pRet) *pRet = pThis && size ? static_cast<CZMenuButton*>(pThis)->OnCalculateSize(dc, *size, horizontal)
+    if (pRet) *pRet = pThis && size ? static_cast<CZMenuButton*>(pThis)->CZMenuButton::OnCalculateSize(dc, *size, horizontal)
                                      : SIZE{};
     return pRet;
 }
@@ -238,7 +238,7 @@ extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCCustomizeMenuButton__MEAA_AUta
 extern "C" int MS_ABI impl__OnClickMenuItem_CMFCCustomizeMenuButton__MEAAHXZ(
     void* pThis)
 {
-    return pThis && static_cast<CZMenuButton*>(pThis)->OnClickMenuItem();
+    return pThis && static_cast<CZMenuButton*>(pThis)->CZMenuButton::OnClickMenuItem();
 }
 // Symbol: ??0CMFCCustomizeMenuButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCCustomizeMenuButton__QEAA_XZ(void* pThis) {
@@ -260,7 +260,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCCustomizeMenuButton__MEAAXPEAVCDC__AEBVC
     void* pThis, void* pDC, const CRect* pRect, void* pImages,
     int bHorz, int bCustomizeMode, int bHighlight, int bDrawBorder, int bGrayDisabledButtons)
 {
-    if (pThis && pRect) static_cast<CZMenuButton*>(pThis)->OnDraw(
+    if (pThis && pRect) static_cast<CZMenuButton*>(pThis)->CZMenuButton::OnDraw(
         static_cast<CDC*>(pDC), *pRect, static_cast<CMFCToolBarImages*>(pImages),
         bHorz, bCustomizeMode, bHighlight, bDrawBorder, bGrayDisabledButtons);
 }

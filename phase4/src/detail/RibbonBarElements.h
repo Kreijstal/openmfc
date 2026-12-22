@@ -8,25 +8,17 @@ extern "C" int MS_ABI impl__ActivateContextCategory_CMFCRibbonBar__QEAAHI_Z(CMFC
 extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(CMFCRibbonBar*);
 
 namespace openmfc::ribbon_bar {
-struct CaptionButton final : CMFCRibbonButton {
-    BYTE padding[0x270 - sizeof(CMFCRibbonButton)]{};
-    HWND target = nullptr;
-
+struct CaptionButton final : CMFCRibbonCaptionButton {
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonCaptionButton__SAPEAUCRuntimeClass__XZ();
     }
     void Click();
 };
 
-struct ContextCaption final : CMFCRibbonButton {
-    CAccessibilityData accessibility;
-    BYTE padding[0x270 - sizeof(CMFCRibbonButton) - sizeof(CAccessibilityData)]{};
-    int color = 0;
-    UINT id = 0;
-    int rightEdge = -1;
-
-    ContextCaption(const wchar_t* name = nullptr, UINT context = 0, int categoryColor = 0)
-        : color(categoryColor), id(context) {
+struct ContextCaption final : CMFCRibbonContextCaption {
+    ContextCaption(const wchar_t* name = nullptr, UINT context = 0, int categoryColor = 0) {
+        color = categoryColor;
+        id = context;
         SetText(name ? name : L"");
     }
     CRuntimeClass* GetRuntimeClass() const override {

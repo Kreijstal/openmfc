@@ -25,6 +25,11 @@ public:
     BOOL m_bCommandsOnly;
     CMFCRibbonBar* m_pRibbonBar;
     CMFCRibbonSeparator* m_pSeparator;
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
+    void DrawItem(DRAWITEMSTRUCT*) override;
+    void MeasureItem(MEASUREITEMSTRUCT*) override;
 };
 static_assert(sizeof(CMFCRibbonCommandsListBox) == 0x108);
 static_assert(offsetof(CMFCRibbonCommandsListBox, m_nTextOffset) == 0xe8);

@@ -17,11 +17,11 @@ extern "C" unsigned int impl__AFX_WM_ON_HIGHLIGHT_RIBBON_LIST_ITEM__3IA;
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
 static_assert(sizeof(CMFCRibbonComboBox) == 0x330);
-static_assert(offsetof(CMFCRibbonComboBox, m_comboRect) == 0xc8);
-static_assert(offsetof(CMFCRibbonComboBox, m_openList) == 0x108);
-static_assert(offsetof(CMFCRibbonComboBox, m_sdkCommandId) == 0x118);
-static_assert(offsetof(CMFCRibbonComboBox, m_droppedDown) == 0x154);
-static_assert(offsetof(CMFCRibbonComboBox, m_comboArrow) == 0x198);
+static_assert(offsetof(CMFCRibbonComboBox, rect) == 0xc8);
+static_assert(offsetof(CMFCRibbonComboBox, pPopupMenu) == 0x108);
+static_assert(offsetof(CMFCRibbonComboBox, m_nID) == 0x118);
+static_assert(offsetof(CMFCRibbonComboBox, bIsDroppedDown) == 0x154);
+static_assert(offsetof(CMFCRibbonComboBox, m_rectMenu) == 0x198);
 static_assert(offsetof(CMFCRibbonComboBox, m_editWidth) == 0x270);
 static_assert(offsetof(CMFCRibbonComboBox, m_editText) == 0x298);
 static_assert(offsetof(CMFCRibbonComboBox, m_editWindow) == 0x2a0);
@@ -92,7 +92,7 @@ class RibbonComboList final : public openmfc::detail::mfccore::DropDownListBox {
 public:
     explicit RibbonComboList(CMFCRibbonComboBox& combo) : m_combo(combo) {}
     ~RibbonComboList() override { m_combo.OnListClosed(this); }
-    void OnChangeHot(int) override { if (m_combo.m_openList == this) m_combo.OnListHighlight(selection); }
+    void OnChangeHot(int) override { if (m_combo.pPopupMenu == this) m_combo.OnListHighlight(selection); }
     void OnChooseItem(UINT command) override { m_combo.OnSelectItem(ItemIndex(command)); }
     void OnDrawItem(CDC* dc, CMFCToolBarMenuButton* item, BOOL hot) override {
         if (!m_combo.OnDrawDropListItem(dc, ItemIndex(item->m_nID), item, hot)) {
@@ -114,7 +114,7 @@ LRESULT CALLBACK RibbonComboEditProc(HWND window, UINT message, WPARAM wp, LPARA
         ::RemoveWindowSubclass(window, RibbonComboEditProc, id);
         if (combo.m_editWindow && combo.m_editWindow->GetSafeHwnd() == window) combo.m_editWindow->Detach();
     } else if ((message == WM_KEYDOWN && wp == VK_F4) || (message == WM_SYSKEYDOWN && wp == VK_DOWN)) {
-        if (combo.m_openList) combo.CloseDropDown();
+        if (combo.pPopupMenu) combo.CloseDropDown();
         else combo.DropDownList();
         return 0;
     } else if (message == WM_KEYDOWN && wp == VK_RETURN) {
@@ -128,8 +128,10 @@ LRESULT CALLBACK RibbonComboEditProc(HWND window, UINT message, WPARAM wp, LPARA
 }
 
 CMFCRibbonComboBox::CMFCRibbonComboBox(UINT id, BOOL hasEditBox, int width, const wchar_t* label, int image)
-    : CMFCRibbonEdit(id, width, label, image), m_editWidth(width == -1 ? 108 : width), m_hasEditBox(hasEditBox) {
-    m_sdkCommandId = id;
+    : CMFCRibbonEdit(id, width == -1 ? 108 : width, label, image), m_hasEditBox(hasEditBox) {
+    m_bHasDropDownList = TRUE;
+    m_nMenuArrowMargin = 3;
+    m_nID = id;
     new (m_itemData) ItemDataList{nullptr, nullptr, nullptr, 0, nullptr, nullptr, 10};
 }
 
@@ -252,9 +254,14 @@ void CMFCRibbonComboBox::RemoveAllItems() {
     SetEditText(nullptr);
 }
 
-void CMFCRibbonComboBox::ReleaseItemValue(DWORD_PTR) {}
+void CMFCRibbonComboBox::ReleaseItemValue(DWORD_PTR value) {
+    if (IsKindOf(CMFCRibbonFontComboBox::GetThisClass()))
+        static_cast<CMFCRibbonFontComboBox*>(this)->CMFCRibbonFontComboBox::ReleaseItemValue(value);
+}
 
-DWORD_PTR CMFCRibbonComboBox::CopyItemValue(const CMFCRibbonComboBox&, DWORD_PTR value) const {
+DWORD_PTR CMFCRibbonComboBox::CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const {
+    if (IsKindOf(CMFCRibbonFontComboBox::GetThisClass()))
+        return static_cast<const CMFCRibbonFontComboBox*>(this)->CMFCRibbonFontComboBox::CopyItemValue(source, value);
     return value;
 }
 
@@ -279,7 +286,7 @@ void CMFCRibbonComboBox::SetEditText(const wchar_t* text) {
         ::SetWindowTextW(m_editWindow->GetSafeHwnd(), m_editText);
     }
     if (auto* bar = GetTopLevelRibbonBar(); bar && bar->GetSafeHwnd()) {
-        ::InvalidateRect(bar->GetSafeHwnd(), m_comboRect, FALSE);
+        ::InvalidateRect(bar->GetSafeHwnd(), &rect, FALSE);
     }
 }
 
@@ -293,10 +300,10 @@ void CMFCRibbonComboBox::SyncEditText() {
 
 void CMFCRibbonComboBox::SetID(UINT id) {
     CMFCRibbonBaseElement::SetID(id);
-    m_sdkCommandId = id;
+    m_nID = id;
 }
 
-CSize CMFCRibbonComboBox::GetIntermediateSize(CDC* dc) const {
+CSize CMFCRibbonComboBox::GetIntermediateSize(CDC* dc) {
     const CString label = GetText();
     RECT text{};
     if (dc && dc->GetSafeHdc()) {
@@ -306,17 +313,17 @@ CSize CMFCRibbonComboBox::GetIntermediateSize(CDC* dc) const {
                  ::GetSystemMetrics(SM_CXVSCROLL), (std::max)(24L, text.bottom + 8));
 }
 
-void CMFCRibbonComboBox::OnDraw(CDC* dc) const {
+void CMFCRibbonComboBox::OnDraw(CDC* dc) {
     const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || m_comboRect.IsRectEmpty()) return;
+    if (!hdc || ::IsRectEmpty(&rect)) return;
     const int saved = ::SaveDC(hdc);
-    CRect field = m_comboRect;
+    CRect field(rect);
     const CString label = GetText();
     if (!label.IsEmpty()) {
         CRect text(0, 0, 0, 0);
         ::DrawTextW(hdc, label, label.GetLength(), text, DT_CALCRECT | DT_SINGLELINE);
-        field.left = (std::min)(m_comboArrow.left, m_comboRect.left + text.Width() + 8);
-        CRect labelRect = m_comboRect;
+        field.left = (std::min)(m_rectMenu.left, field.left + text.Width() + 8);
+        CRect labelRect(rect);
         labelRect.right = field.left;
         ::SetBkMode(hdc, TRANSPARENT);
         ::SetTextColor(hdc, ::GetSysColor(COLOR_BTNTEXT));
@@ -325,24 +332,24 @@ void CMFCRibbonComboBox::OnDraw(CDC* dc) const {
     ::FillRect(hdc, field, ::GetSysColorBrush(COLOR_WINDOW));
     ::FrameRect(hdc, field, ::GetSysColorBrush(COLOR_BTNSHADOW));
     if (!m_editWindow || !m_editWindow->GetSafeHwnd()) {
-        CRect text(field.left + 3, field.top, m_comboArrow.left - 2, field.bottom);
+        CRect text(field.left + 3, field.top, m_rectMenu.left - 2, field.bottom);
         ::SetBkMode(hdc, TRANSPARENT);
         ::SetTextColor(hdc, ::GetSysColor(COLOR_WINDOWTEXT));
         ::DrawTextW(hdc, m_editText, m_editText.GetLength(), text,
                     DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     }
-    RECT arrow = *static_cast<const RECT*>(m_comboArrow);
-    ::DrawFrameControl(hdc, &arrow, DFC_SCROLL, DFCS_SCROLLCOMBOBOX | (m_openList ? DFCS_PUSHED : 0));
+    RECT arrow = *static_cast<const RECT*>(m_rectMenu);
+    ::DrawFrameControl(hdc, &arrow, DFC_SCROLL, DFCS_SCROLLCOMBOBOX | (pPopupMenu ? DFCS_PUSHED : 0));
     if (saved) ::RestoreDC(hdc, saved);
 }
 
-void CMFCRibbonComboBox::SetRect(CRect rect) {
-    CRect arrow = rect;
-    arrow.left = (std::max)(rect.left, rect.right - ::GetSystemMetrics(SM_CXVSCROLL));
-    if (rect == m_comboRect && arrow == m_comboArrow && m_editWindow && m_editWindow->GetSafeHwnd()) return;
-    if (rect.IsRectEmpty() && m_openList) CloseDropDown();
-    m_comboRect = rect;
-    m_comboArrow = arrow;
+void CMFCRibbonComboBox::SetRect(CRect bounds) {
+    CRect arrow = bounds;
+    arrow.left = (std::max)(bounds.left, bounds.right - ::GetSystemMetrics(SM_CXVSCROLL));
+    if (bounds == CRect(rect) && arrow == m_rectMenu && m_editWindow && m_editWindow->GetSafeHwnd()) return;
+    if (bounds.IsRectEmpty() && pPopupMenu) CloseDropDown();
+    rect = {bounds.left, bounds.top, bounds.right, bounds.bottom};
+    m_rectMenu = arrow;
     UpdateEditWindow();
 }
 
@@ -350,7 +357,7 @@ void CMFCRibbonComboBox::UpdateEditWindow() {
     const auto* bar = GetTopLevelRibbonBar();
     const HWND parent = bar ? bar->GetSafeHwnd() : nullptr;
     HWND edit = m_editWindow ? m_editWindow->GetSafeHwnd() : nullptr;
-    if (!m_hasEditBox || m_comboRect.IsRectEmpty() || !parent) {
+    if (!m_hasEditBox || ::IsRectEmpty(&rect) || !parent) {
         if (edit) ::ShowWindow(edit, SW_HIDE);
         return;
     }
@@ -368,7 +375,7 @@ void CMFCRibbonComboBox::UpdateEditWindow() {
         ::SendMessageW(edit, WM_SETFONT, reinterpret_cast<WPARAM>(::GetStockObject(DEFAULT_GUI_FONT)), FALSE);
         ::SetWindowSubclass(edit, RibbonComboEditProc, reinterpret_cast<UINT_PTR>(this), reinterpret_cast<DWORD_PTR>(this));
     }
-    CRect editRect = m_comboRect;
+    CRect editRect = rect;
     const CString label = GetText();
     if (!label.IsEmpty()) {
         if (const HDC dc = ::GetDC(parent)) {
@@ -380,7 +387,7 @@ void CMFCRibbonComboBox::UpdateEditWindow() {
             ::ReleaseDC(parent, dc);
         }
     }
-    editRect.right = m_comboArrow.left;
+    editRect.right = m_rectMenu.left;
     editRect.DeflateRect(2, 2);
     if (editRect.IsRectEmpty()) {
         ::ShowWindow(edit, SW_HIDE);
@@ -401,8 +408,8 @@ void CMFCRibbonComboBox::DestroyEditWindow() {
 }
 
 void CMFCRibbonComboBox::OnLButtonDown(CPoint point) {
-    if (!(m_hasEditBox ? m_comboArrow : m_comboRect).PtInRect(point)) return;
-    if (m_openList) CloseDropDown();
+    if (!(m_hasEditBox ? m_rectMenu : rect).PtInRect(point)) return;
+    if (pPopupMenu) CloseDropDown();
     else DropDownList();
 }
 
@@ -427,43 +434,44 @@ void CMFCRibbonComboBox::OnListHighlight(int index) {
 
 void CMFCRibbonComboBox::DropDownList() {
     auto* bar = GetTopLevelRibbonBar();
-    if (!bar || !bar->GetSafeHwnd() || m_comboRect.IsRectEmpty() || m_openList || !GetCount()) return;
+    if (!bar || !bar->GetSafeHwnd() || ::IsRectEmpty(&rect) || pPopupMenu || !GetCount()) return;
     auto list = std::make_unique<RibbonComboList>(*this);
     list->edit = m_editWindow;
     list->m_nMaxHeight = m_dropDownHeight;
-    list->minWidth = m_comboRect.Width();
+    list->minWidth = rect.right - rect.left;
     for (auto pos = m_itemStrings.GetHeadPosition(); pos != CStringList::POSITION(nullptr);) list->AddString(m_itemStrings.GetNext(pos));
     list->SetCurSel(m_selectedIndex);
     if (m_resizeDropDownList) list->EnableVertResize(2 * ::GetSystemMetrics(SM_CYMENU));
-    POINT anchor{m_comboRect.left, m_comboRect.bottom};
+    POINT anchor{rect.left, rect.bottom};
     ::ClientToScreen(bar->GetSafeHwnd(), &anchor);
     list->Track(CPoint(anchor), bar);
     if (list->GetSafeHwnd()) {
-        m_openList = list.release();
-        m_droppedDown = TRUE;
-        auto& state = openmfc::detail::mfccore::g_popupMenuStates.at(m_openList);
-        state.anchor = *static_cast<const RECT*>(m_comboRect);
+        pPopupMenu = list.release();
+        bIsDroppedDown = TRUE;
+        auto& state = openmfc::detail::mfccore::g_popupMenuStates.at(pPopupMenu);
+        state.anchor = rect;
         ::MapWindowPoints(bar->GetSafeHwnd(), nullptr, reinterpret_cast<POINT*>(&state.anchor), 2);
         state.awaitingButtonRelease = true;
-        ::InvalidateRect(bar->GetSafeHwnd(), m_comboRect, FALSE);
+        ::InvalidateRect(bar->GetSafeHwnd(), &rect, FALSE);
     }
 }
 
 void CMFCRibbonComboBox::CloseDropDown() {
-    if (m_openList) m_openList->CloseMenu(TRUE);
+    if (pPopupMenu) pPopupMenu->CloseMenu(TRUE);
 }
 
 void CMFCRibbonComboBox::OnListClosed(const CMFCPopupMenu* popup) {
-    if (m_openList != popup) return;
-    m_openList = nullptr;
-    m_droppedDown = FALSE;
+    if (pPopupMenu != popup) return;
+    pPopupMenu = nullptr;
+    bIsDroppedDown = FALSE;
     if (auto* bar = GetTopLevelRibbonBar(); bar && bar->GetSafeHwnd()) {
-        ::InvalidateRect(bar->GetSafeHwnd(), m_comboRect, FALSE);
+        ::InvalidateRect(bar->GetSafeHwnd(), &rect, FALSE);
     }
 }
 
-void CMFCRibbonComboBox::CopyFrom(const CMFCRibbonComboBox& source) {
-    if (this == &source) return;
+void CMFCRibbonComboBox::CopyFrom(const CMFCRibbonBaseElement& element) {
+    if (this == &element || !element.IsKindOf(GetThisClass())) return;
+    const auto& source = static_cast<const CMFCRibbonComboBox&>(element);
     RemoveAllItems();
     DestroyEditWindow();
     SetID(source.GetID());
@@ -644,7 +652,7 @@ extern "C" BOOL MS_ABI impl__SetACCData_CMFCRibbonComboBox__MEAAHPEAVCWnd__AEAVC
     data->m_strAccName = combo->GetText();
     data->m_strAccValue = combo->GetEditText();
     data->m_nAccRole = ROLE_SYSTEM_COMBOBOX;
-    data->m_bAccState = combo->m_openList ? STATE_SYSTEM_EXPANDED : STATE_SYSTEM_COLLAPSED;
+    data->m_bAccState = combo->pPopupMenu ? STATE_SYSTEM_EXPANDED : STATE_SYSTEM_COLLAPSED;
     if (!combo->m_hasEditBox) data->m_bAccState |= STATE_SYSTEM_READONLY;
     data->m_rectAccLocation = combo->GetRect();
     if (parent && parent->GetSafeHwnd()) {

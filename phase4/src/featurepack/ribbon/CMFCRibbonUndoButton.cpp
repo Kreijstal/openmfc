@@ -23,7 +23,7 @@ struct UndoButton final : CMFCRibbonGallery {
 
     UndoButton(UINT id = 0, LPCWSTR text = nullptr, int smallIndex = -1, int largeIndex = -1, HICON image = nullptr)
         : CMFCRibbonGallery(id, text, smallIndex, largeIndex, 0, 0) {
-        m_largeIcon = icon = image;
+        m_hIcon = image;
         Init();
     }
 
@@ -34,7 +34,8 @@ struct UndoButton final : CMFCRibbonGallery {
     void Init() {
         actions = -1;
         iconsPerRow = 1;
-        buttonMode = defaultCommand = TRUE;
+        buttonMode = m_bIsDefaultCommand = ownerDraw = TRUE;
+        defaultButtonStyle = FALSE;
         maxText = CSize(0, 0);
         if (!cancel.LoadString(0x42cd)) cancel = L"Cancel";
         if (!undoOne.LoadString(0x42cf)) undoOne = L"Undo 1 action";
@@ -82,10 +83,17 @@ struct UndoButton final : CMFCRibbonGallery {
         if (parent && GetID() && !rs::State(this).bIsDisabled)
             ::SendMessageW(parent, WM_COMMAND, MAKEWPARAM(GetID(), 0), 0);
     }
+
+    // The virtual functions that this class overrides.
+    BOOL HasMenu() const override { return TRUE; }
+    void CopyFrom(const CMFCRibbonBaseElement& source) override;
+    void OnDrawPaletteIcon(CDC* dc, CRect area, int index, CMFCRibbonGalleryIcon* icon, COLORREF textColor) override;
+    void OnShowPopupMenu() override;
+    void NotifyHighlightListItem(int index) override;
+    void OnClick(CPoint point) override;
+    CSize GetIconSize() const override;
+    BOOL OnClickPaletteSubItem(CMFCRibbonButton* button, CMFCRibbonPanelMenuBar* menu) override;
 };
-static_assert(offsetof(UndoButton, smallImage) == 0x1b8);
-static_assert(offsetof(UndoButton, icon) == 0x1d8);
-static_assert(offsetof(UndoButton, defaultCommand) == 0x1ec);
 static_assert(offsetof(UndoButton, selected) == 0x4c0);
 static_assert(offsetof(UndoButton, icons) == 0x4c8);
 static_assert(offsetof(UndoButton, actions) == 0x4f8);
@@ -97,10 +105,7 @@ static_assert(offsetof(UndoButton, labels) == 0x520);
 static_assert(sizeof(UndoButton) == 0x548);
 
 struct UndoLabel final : CMFCRibbonButton {
-    BYTE beforeMargin[0x190 - sizeof(CMFCRibbonButton)]{};
-    CSize margin{0, 0};
-    BYTE remaining[0x270 - 0x198]{};
-
+    UndoLabel() { m_szMargin = CSize(0, 0); }
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CRibbonUndoLabel__SAPEAUCRuntimeClass__XZ();
     }
@@ -181,9 +186,9 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonUndoButton__MEAAXAEBVCMFCRibbonB
     if (!pThis || pThis == source || !rs::IsKindOf(source, "CMFCRibbonUndoButton")) return;
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, *source);
     pThis->labels.Copy(source->labels);
-    pThis->smallImage = source->smallImage;
-    pThis->largeImage = source->largeImage;
-    pThis->icon = source->icon;
+    pThis->m_nSmallImageIndex = source->m_nSmallImageIndex;
+    pThis->m_nLargeImageIndex = source->m_nLargeImageIndex;
+    pThis->m_hIcon = source->m_hIcon;
     pThis->icons = source->icons;
     pThis->actions = source->actions;
     pThis->selected = source->selected;
@@ -283,3 +288,36 @@ CMFCRibbonGallery* CreateUndo(const RI_XElementButton& info) {
     return new UndoButton(info.m_ID.m_Value, info.m_strText, info.m_nSmallImageIndex, info.m_nLargeImageIndex);
 }
 } // namespace openmfc::ribbon_info
+
+namespace {
+void UndoButton::OnShowPopupMenu() {
+    impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(this);
+}
+
+void UndoButton::NotifyHighlightListItem(int index) {
+    impl__NotifyHighlightListItem_CMFCRibbonUndoButton__MEAAXH_Z(this, index);
+}
+
+void UndoButton::OnClick(CPoint point) {
+    impl__OnClick_CMFCRibbonUndoButton__MEAAXVCPoint___Z(this, point);
+}
+
+CSize UndoButton::GetIconSize() const {
+    CSize result;
+    impl__GetIconSize_CMFCRibbonUndoButton__MEBA_AVCSize__XZ(this, &result);
+    return result;
+}
+
+BOOL UndoButton::OnClickPaletteSubItem(CMFCRibbonButton* button, CMFCRibbonPanelMenuBar* menu) {
+    return impl__OnClickPaletteSubItem_CMFCRibbonUndoButton__MEAAHPEAVCMFCRibbonButton__PEAVCMFCRibbonPanelMenuBar___Z(this, button, menu);
+}
+
+void UndoButton::CopyFrom(const CMFCRibbonBaseElement& source) {
+    impl__CopyFrom_CMFCRibbonUndoButton__MEAAXAEBVCMFCRibbonBaseElement___Z(this, static_cast<const UndoButton*>(&source));
+}
+
+void UndoButton::OnDrawPaletteIcon(CDC* dc, CRect area, int index, CMFCRibbonGalleryIcon* icon, COLORREF textColor) {
+    impl__OnDrawPaletteIcon_CMFCRibbonUndoButton__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z(
+        this, dc, RECT{area.left, area.top, area.right, area.bottom}, index, icon, textColor);
+}
+}

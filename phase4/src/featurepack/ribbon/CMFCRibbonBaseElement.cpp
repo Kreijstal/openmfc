@@ -52,7 +52,7 @@ extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibb
 
 // Symbol: ?SetToolTipText@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* lpszText) {
-    if (pThis) pThis->SetToolTipText(lpszText);
+    if (pThis) pThis->CMFCRibbonBaseElement::SetToolTipText(lpszText);
 }
 extern "C" int MS_ABI impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(
     UINT, CString*, CFrameWnd*, int);
@@ -93,7 +93,7 @@ extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__
 }
 // Symbol: ?SetDescription@CMFCRibbonBaseElement@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(CMFCRibbonBaseElement* pThis, const wchar_t* lpszText) {
-    if (pThis) pThis->SetDescription(lpszText);
+    if (pThis) pThis->CMFCRibbonBaseElement::SetDescription(lpszText);
 }
 // Symbol: ?GetDescription@CMFCRibbonBaseElement@@UEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
@@ -109,9 +109,8 @@ extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArr
     CMFCRibbonBaseElement* pThis, CArray<CMFCRibbonKeyTip*, CMFCRibbonKeyTip*>& lstKeyTips)
 {
     if (!pThis) return;
-    const auto* state = rs::Find(pThis);
-    const bool menu = state && !state->menuKeys.IsEmpty() &&
-        (rs::IsOwnObject(pThis) ? !state->items.empty() : rs::VSlot<BOOL (*)(void*)>(pThis, 0x280)(pThis));
+    const bool menu = !pThis->m_strMenuKeys.IsEmpty() &&
+        (rs::IsOwnObject(pThis) ? !rs::Items(pThis).empty() : rs::VSlot<BOOL (*)(void*)>(pThis, 0x280)(pThis));
     for (int i = 0; i <= static_cast<int>(menu); ++i) {
         auto* tip = openmfc::ribbon_side::NewKeyTip(pThis, i);
         try {
@@ -177,8 +176,8 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     dst.bIsOnPaletteTop = from.bIsOnPaletteTop;
     dst.bEnableUpdateTooltipInfo = from.bEnableUpdateTooltipInfo;
     dst.bEnableTooltipInfoShortcut = from.bEnableTooltipInfoShortcut;
-    dst.keys = from.keys;
-    dst.menuKeys = from.menuKeys;
+    pThis->m_strKeys = src.m_strKeys;
+    pThis->m_strMenuKeys = src.m_strMenuKeys;
 }
 // Symbol: ?EnableTooltipInfoShortcut@CMFCRibbonBaseElement@@QEAAXH@Z
 extern "C" void MS_ABI impl__EnableTooltipInfoShortcut_CMFCRibbonBaseElement__QEAAXH_Z(
@@ -300,9 +299,8 @@ extern "C" void MS_ABI impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(
     CMFCRibbonBaseElement* pThis, const wchar_t* lpszKeys, const wchar_t* lpszKeysExt)
 {
     if (!pThis) return;
-    auto& state = rs::State(pThis);
-    state.keys = lpszKeys ? lpszKeys : L"";
-    state.menuKeys = lpszKeysExt ? lpszKeysExt : L"";
+    pThis->m_strKeys = lpszKeys ? lpszKeys : L"";
+    pThis->m_strMenuKeys = lpszKeysExt ? lpszKeysExt : L"";
 }
 // Symbol: ?SetOriginal@CMFCRibbonBaseElement@@UEAAXPEAV1@@Z
 extern "C" void MS_ABI impl__SetOriginal_CMFCRibbonBaseElement__UEAAXPEAV1__Z(
@@ -443,7 +441,7 @@ extern "C" long MS_ABI impl__get_accParent_CMFCRibbonBaseElement__UEAAJPEAPEAUID
         : static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(bar));
     return *ppdispParent ? S_OK : S_FALSE;
 }
-CMFCRibbonBaseElement::CMFCRibbonBaseElement() : m_nID(0) {}
+CMFCRibbonBaseElement::CMFCRibbonBaseElement() = default;
 namespace {
 auto& RibbonOriginals() {
     static std::unordered_map<const CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> originals;
@@ -452,7 +450,7 @@ auto& RibbonOriginals() {
 }
 
 CMFCRibbonBaseElement::~CMFCRibbonBaseElement() {
-    rs::Drop(this);
+
     auto& originals = RibbonOriginals();
     originals.erase(this);
     for (auto it = originals.begin(); it != originals.end();) {
@@ -477,20 +475,19 @@ CMFCRibbonBaseElement* CMFCRibbonBaseElement::GetOriginal() const {
 }
 
 void CMFCRibbonBaseElement::SetParentCategory(CMFCRibbonCategory* category) {
-    m_ribbonCategory = category;
+    pParent = category;
     rs::State(this).pParent = category;
 }
 
 void CMFCRibbonBaseElement::SetParentRibbonBar(CMFCRibbonBar* bar) {
-    m_ribbonBar = bar;
-    rs::State(this).pRibbonBar = bar;
+    pRibbonBar = bar;
 }
 
 CMFCRibbonCategory* CMFCRibbonBaseElement::GetParentCategory() const {
     using namespace openmfc::ribbon_state;
     std::lock_guard<std::mutex> guard(RibbonMutex());
-    if (m_ribbonCategory && RibbonCategoryStates().find(m_ribbonCategory) != RibbonCategoryStates().end())
-        return m_ribbonCategory;
+    if (pParent && RibbonCategoryStates().find(pParent) != RibbonCategoryStates().end())
+        return pParent;
 
     // Panel membership is kept in the ribbon state. Looking it up also
     // covers elements reached through Insert and Replace.
@@ -505,7 +502,7 @@ CMFCRibbonCategory* CMFCRibbonBaseElement::GetParentCategory() const {
 }
 
 CMFCRibbonBar* CMFCRibbonBaseElement::GetTopLevelRibbonBar() const {
-    if (m_ribbonBar) return m_ribbonBar;
+    if (pRibbonBar) return pRibbonBar;
     const auto* category = GetParentCategory();
     return category ? category->GetParentRibbonBar() : nullptr;
 }
@@ -676,7 +673,7 @@ extern "C" void MS_ABI impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__A
     HDC hdc = pDC ? pDC->GetSafeHdc() : nullptr;
     const auto* state = rs::Find(pThis);
     if (!hdc || !state || rect.IsRectEmpty()) return;
-    const CString& keys = bIsMenu ? state->menuKeys : state->keys;
+    const CString& keys = bIsMenu ? pThis->m_strMenuKeys : pThis->m_strKeys;
     if (keys.IsEmpty()) return;
     RECT bounds{rect.left, rect.top, rect.right, rect.bottom};
     ::FillRect(hdc, &bounds, ::GetSysColorBrush(COLOR_INFOBK));
@@ -704,7 +701,7 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonBaseElement__UEAAHH_Z(
     if (rs::RectIsEmpty(rs::Rect(pThis))) {
         auto* panel = impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ(pThis);
         if (!panel || !impl__IsCollapsed_CMFCRibbonPanel__QEBAHXZ(panel)) return FALSE;
-        if (!rs::State(pThis).items.empty()) {
+        if (!rs::Items(pThis).empty()) {
             impl__ShowPopup_CMFCRibbonPanel__QEAAPEAVCMFCRibbonPanelMenu__PEAVCMFCRibbonDefaultPanelButton___Z(
                 panel, nullptr);
             return FALSE;
@@ -797,7 +794,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEA
     auto& state = rs::State(pThis);
     data = CAccessibilityData();
     data.m_strAccName = pThis->GetText();
-    data.m_strAccKeys = state.keys;
+    data.m_strAccKeys = pThis->m_strKeys;
     data.m_strAccDefAction = L"Press";
     data.m_nAccRole = 0x2b; // ROLE_SYSTEM_PUSHBUTTON
     data.m_bAccState = STATE_SYSTEM_FOCUSABLE;
@@ -863,8 +860,7 @@ void Focus(CMFCRibbonBaseElement* element, BOOL focused) {
 bool HasMenu(CMFCRibbonBaseElement* element) {
     if (!element) return false;
     if (!IsOwnObject(element)) return VSlot<BOOL (*)(void*)>(element, 0x280)(element) != FALSE;
-    const auto* flags = Find(element);
-    return (flags && !flags->items.empty()) || IsKindOf(element, "CMFCRibbonGallery") ||
+    return !Items(element).empty() || IsKindOf(element, "CMFCRibbonGallery") ||
            IsKindOf(element, "CMFCRibbonComboBox") || IsKindOf(element, "CMFCRibbonApplicationButton");
 }
 
@@ -963,3 +959,8 @@ bool ToolTipText(CMFCRibbonBaseElement* element, CMFCRibbonBar* bar, CToolTipCtr
     return true;
 }
 } // namespace openmfc::ribbon_side
+
+// Pure virtual in the public headers. A plain element is only a placeholder
+// here, for example when an unknown element is copied.
+CSize CMFCRibbonBaseElement::GetRegularSize(CDC* dc) { return rs::MeasureContent(this, dc); }
+void CMFCRibbonBaseElement::OnDraw(CDC* dc) { rs::DrawContent(this, dc); }

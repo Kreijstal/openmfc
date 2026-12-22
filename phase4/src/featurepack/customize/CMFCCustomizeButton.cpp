@@ -232,7 +232,7 @@ extern "C" void MS_ABI impl__CommonInit_CMFCCustomizeButton__IEAAXXZ(CZButton* s
 // Symbol: ?CopyFrom@CMFCCustomizeButton@@UEAAXAEBVCMFCToolBarButton@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCCustomizeButton__UEAAXAEBVCMFCToolBarButton___Z(
     CZButton* self, const CMFCToolBarButton& src) {
-    if (self) self->CopyFrom(src);
+    if (self) self->CZButton::CopyFrom(src);
 }
 
 // Symbol: ?CreateObject@CMFCCustomizeButton@@SAPEAVCObject@@XZ
@@ -242,38 +242,38 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCCustomizeButton__SAPEAVCObject
 
 // Symbol: ?CreatePopupMenu@CMFCCustomizeButton@@UEAAPEAVCMFCPopupMenu@@XZ
 extern "C" CMFCPopupMenu* MS_ABI impl__CreatePopupMenu_CMFCCustomizeButton__UEAAPEAVCMFCPopupMenu__XZ(CZButton* self) {
-    return self ? self->CreatePopupMenu() : nullptr;
+    return self ? self->CZButton::CreatePopupMenu() : nullptr;
 }
 
 // Symbol: ?InvokeCommand@CMFCCustomizeButton@@UEAAHPEAVCMFCPopupMenuBar@@PEBVCMFCToolBarButton@@@Z
 extern "C" BOOL MS_ABI impl__InvokeCommand_CMFCCustomizeButton__UEAAHPEAVCMFCPopupMenuBar__PEBVCMFCToolBarButton___Z(
     CZButton* self, CMFCPopupMenuBar* menu, const CMFCToolBarButton* item) {
-    return self && self->InvokeCommand(menu, item);
+    return self && self->CZButton::InvokeCommand(menu, item);
 }
 
 // Symbol: ?OnCalculateSize@CMFCCustomizeButton@@UEAA?AUtagSIZE@@PEAVCDC@@AEBVCSize@@H@Z
 extern "C" SIZE* MS_ABI impl__OnCalculateSize_CMFCCustomizeButton__UEAA_AUtagSIZE__PEAVCDC__AEBVCSize__H_Z(
     CZButton* self, SIZE* result, CDC* dc, const CSize* size, BOOL horizontal) {
-    if (result) *result = self && size ? self->OnCalculateSize(dc, *size, horizontal) : SIZE{};
+    if (result) *result = self && size ? self->CZButton::OnCalculateSize(dc, *size, horizontal) : SIZE{};
     return result;
 }
 
 // Symbol: ?OnCancelMode@CMFCCustomizeButton@@UEAAXXZ
 extern "C" void MS_ABI impl__OnCancelMode_CMFCCustomizeButton__UEAAXXZ(CZButton* self) {
-    if (self) self->OnCancelMode();
+    if (self) self->CZButton::OnCancelMode();
 }
 
 // Symbol: ?OnChangeParentWnd@CMFCCustomizeButton@@UEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCCustomizeButton__UEAAXPEAVCWnd___Z(
     CZButton* self, CWnd* parent) {
-    if (self) self->OnChangeParentWnd(parent);
+    if (self) self->CZButton::OnChangeParentWnd(parent);
 }
 
 // Symbol: ?OnDraw@CMFCCustomizeButton@@UEAAXPEAVCDC@@AEBVCRect@@PEAVCMFCToolBarImages@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCCustomizeButton__UEAAXPEAVCDC__AEBVCRect__PEAVCMFCToolBarImages__HHHHH_Z(
     CZButton* self, CDC* dc, const CRect* bounds, CMFCToolBarImages* images, BOOL horizontal,
     BOOL customize, BOOL hot, BOOL border, BOOL gray) {
-    if (self && bounds) self->OnDraw(dc, *bounds, images, horizontal, customize, hot, border, gray);
+    if (self && bounds) self->CZButton::OnDraw(dc, *bounds, images, horizontal, customize, hot, border, gray);
 }
 
 // Symbol: ??1CMFCCustomizeButton@@UEAA@XZ

@@ -220,7 +220,7 @@ CRect QuickAccessCommands(const CMFCRibbonBar* bar) {
     if (!toolbar) return CRect(0, 0, 0, 0);
     CRect rect(toolbar->rect);
     rect.right = rect.left;
-    for (const auto* item : toolbar->items) {
+    for (const auto* item : rs::Items(it->second.quickAccessToolbar)) {
         const auto* state = rs::Find(item);
         if (state && state->bIsVisible && !rs::RectIsEmpty(state->rect) &&
             !rs::IsKindOf(item, "CMFCRibbonQuickAccessCustomizeButton"))
@@ -463,7 +463,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManagerOffice2
     }
     const auto look = openmfc::office_visual::Look(pScroll);
     const CRect rect = look.rect.IsRectEmpty() ? CRect(pScroll->rect) : look.rect;
-    const bool hot = look.hot || pScroll->highlighted;
+    const bool hot = look.hot || pScroll->bIsHighlighted;
     const UINT image = hot && look.pressed ? 2 : hot || look.pressed ? 1 : 0;
     StyleMembers::Of(pThis).renderers[pScroll->left ? PartScrollPage : PartScrollPage + 1].Draw(pDC, rect, image);
     DrawMenuArrow(pDC, pScroll->left ? openmfc::office_visual::ArrowLeftLarge : openmfc::office_visual::ArrowRightLarge, rect);

@@ -13,7 +13,6 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFC
 
 namespace {
 struct LaunchButton final : CMFCRibbonButton {
-    BYTE inherited[0x270 - sizeof(CMFCRibbonButton)]{};
     CMFCRibbonPanel* panel;
     explicit LaunchButton(CMFCRibbonPanel* parent = nullptr) : panel(parent) {}
     CRuntimeClass* GetRuntimeClass() const override {
@@ -45,6 +44,13 @@ struct LaunchButton final : CMFCRibbonButton {
         ::LineTo(hdc, mid.x + 4, mid.y);
         if (saved) ::RestoreDC(hdc, saved);
     }
+
+    // The virtual functions that this class overrides.
+    BOOL SetACCData(CWnd* parent, CAccessibilityData& data) override;
+    CSize GetRegularSize(CDC* dc) override;
+    void OnDraw(CDC* dc) override;
+    CRect GetKeyTipRect(CDC* dc, BOOL menu) override;
+    void OnClick(CPoint point) override;
 };
 static_assert(offsetof(LaunchButton, panel) == 0x270);
 static_assert(sizeof(LaunchButton) == 0x278);
@@ -83,7 +89,7 @@ extern "C" void* MS_ABI impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSiz
     void* pThis, void* pResult, CDC* pDC) {
     if (!pResult) return nullptr;
     auto* button = static_cast<LaunchButton*>(pThis);
-    *static_cast<CSize*>(pResult) = button && !button->panel ? rs::MeasureElement(button, pDC) : CSize(0, 0);
+    *static_cast<CSize*>(pResult) = button && !button->panel ? rs::MeasureContent(button, pDC) : CSize(0, 0);
     return pResult;
 }
 
@@ -104,7 +110,7 @@ extern "C" void MS_ABI impl__OnClick_CMFCRibbonLaunchButton__UEAAXVCPoint___Z(
 // Symbol: ?OnDraw@CMFCRibbonLaunchButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonLaunchButton__UEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC) {
-    if (pThis) rs::DrawElement(static_cast<LaunchButton*>(pThis), pDC);
+    if (pThis) rs::DrawContent(static_cast<LaunchButton*>(pThis), pDC);
 }
 
 // Symbol: ?SetACCData@CMFCRibbonLaunchButton@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
@@ -119,3 +125,28 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonLaunchButton__UEAAHPEAVCWnd__AE
     return TRUE;
 }
 
+namespace {
+BOOL LaunchButton::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCRibbonLaunchButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, &data);
+}
+
+CSize LaunchButton::GetRegularSize(CDC* dc) {
+    CSize result;
+    impl__GetRegularSize_CMFCRibbonLaunchButton__UEAA_AVCSize__PEAVCDC___Z(this, &result, dc);
+    return result;
+}
+
+void LaunchButton::OnDraw(CDC* dc) {
+    impl__OnDraw_CMFCRibbonLaunchButton__UEAAXPEAVCDC___Z(this, dc);
+}
+
+CRect LaunchButton::GetKeyTipRect(CDC* dc, BOOL menu) {
+    CRect result;
+    impl__GetKeyTipRect_CMFCRibbonLaunchButton__UEAA_AVCRect__PEAVCDC__H_Z(this, &result, dc, menu);
+    return result;
+}
+
+void LaunchButton::OnClick(CPoint point) {
+    impl__OnClick_CMFCRibbonLaunchButton__UEAAXVCPoint___Z(this, rs::PackPoint(point));
+}
+}

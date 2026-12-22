@@ -43,7 +43,7 @@ CString CMFCRibbonGalleryIcon::Tooltip() const {
 }
 
 void CMFCRibbonGalleryIcon::Click() {
-    if (!owner || disabled || rs::State(this).bIsDisabled) return;
+    if (!owner || bIsDisabled || rs::State(this).bIsDisabled) return;
     auto* entry = this;
     if (auto* original = GetOriginal(); rs::IsKindOf(original, "CMFCRibbonGalleryIcon"))
         entry = static_cast<CMFCRibbonGalleryIcon*>(original);
@@ -61,18 +61,18 @@ void CMFCRibbonGalleryIcon::Draw(CDC* dc) {
     if (::IsRectEmpty(&bounds)) return;
     auto& flags = rs::State(this);
     const auto hdc = dc->GetSafeHdc();
-    const bool hot = highlighted || flags.bIsHighlighted || flags.bIsFocused;
+    const bool hot = bIsHighlighted || flags.bIsHighlighted || flags.bIsFocused;
     if (index < 0) {
         UINT style = index == -1 ? DFCS_SCROLLUP : DFCS_SCROLLDOWN;
         if (index == -3) style = DFCS_SCROLLCOMBOBOX;
         if (flags.bIsPressed) style |= DFCS_PUSHED;
-        if (disabled) style |= DFCS_INACTIVE;
+        if (bIsDisabled) style |= DFCS_INACTIVE;
         ::DrawFrameControl(hdc, &bounds, DFC_SCROLL, style);
         return;
     }
     if (owner->defaultButtonStyle) {
-        if (hot || checked) ::FillRect(hdc, &bounds, ::GetSysColorBrush(hot ? COLOR_HIGHLIGHT : COLOR_3DLIGHT));
-        if (checked || flags.bIsPressed) ::FrameRect(hdc, &bounds, ::GetSysColorBrush(COLOR_3DSHADOW));
+        if (hot || bIsChecked) ::FillRect(hdc, &bounds, ::GetSysColorBrush(hot ? COLOR_HIGHLIGHT : COLOR_3DLIGHT));
+        if (bIsChecked || flags.bIsPressed) ::FrameRect(hdc, &bounds, ::GetSysColorBrush(COLOR_3DSHADOW));
     }
     const auto color = ::GetSysColor(hot ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT);
     if (rs::IsOwnObject(owner))
@@ -97,7 +97,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbon
         const auto* icon = static_cast<const CMFCRibbonGalleryIcon*>(source);
         self->owner = icon->owner;
         self->index = icon->index;
-        self->checked = rs::State(self).bIsChecked = icon->checked;
+        self->bIsChecked = rs::State(self).bIsChecked = icon->bIsChecked;
     }
 }
 
@@ -170,7 +170,7 @@ extern "C" int MS_ABI impl__OnAddToQAToolbar_CMFCRibbonGalleryIcon__MEAAHAEAVCMF
 // Symbol: ?OnAutoRepeat@CMFCRibbonGalleryIcon@@MEAAHXZ
 extern "C" int MS_ABI impl__OnAutoRepeat_CMFCRibbonGalleryIcon__MEAAHXZ(
     CMFCRibbonGalleryIcon* self) {
-    if (!self || !self->owner || self->disabled) return FALSE;
+    if (!self || !self->owner || self->bIsDisabled) return FALSE;
     impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z(self->owner, self);
     return TRUE;
 }
@@ -191,7 +191,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonGalleryIcon__MEAAXPEAVCDC___Z(
 extern "C" void MS_ABI impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(
     CMFCRibbonGalleryIcon* self, int highlight) {
     if (!self || !self->owner) return;
-    self->highlighted = rs::State(self).bIsHighlighted = highlight;
+    self->bIsHighlighted = rs::State(self).bIsHighlighted = highlight;
     const int item = highlight ? self->index : -1;
     if (rs::IsKindOf(self->owner, "CMFCRibbonColorButton"))
         impl__NotifyHighlightListItem_CMFCRibbonColorButton__MEAAXH_Z(self->owner, item);
@@ -201,11 +201,11 @@ extern "C" void MS_ABI impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(
 // Symbol: ?OnLButtonDown@CMFCRibbonGalleryIcon@@MEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonGalleryIcon__MEAAXVCPoint___Z(
     CMFCRibbonGalleryIcon* self, CPoint /*point*/) {
-    if (!self || !self->owner || self->disabled) return;
+    if (!self || !self->owner || self->bIsDisabled) return;
     auto& flags = rs::State(self);
-    self->pressed = flags.bIsPressed = self->index != -3;
+    self->bIsPressed = flags.bIsPressed = self->index != -3;
     if (self->index == -3) {
-        self->highlighted = flags.bIsHighlighted = FALSE;
+        self->bIsHighlighted = flags.bIsHighlighted = FALSE;
         self->owner->ShowPalette();
     }
     rs::CallRedraw(self);
@@ -218,8 +218,8 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonGalleryIcon__UEAAHPEAVCWnd__AEA
         self, parent, data)) return FALSE;
     data.m_strAccName = self->Tooltip();
     data.m_nAccRole = self->index >= 0 ? ROLE_SYSTEM_LISTITEM : ROLE_SYSTEM_PUSHBUTTON;
-    if (self->checked) data.m_bAccState |= STATE_SYSTEM_SELECTED;
-    if (self->disabled) data.m_bAccState |= STATE_SYSTEM_UNAVAILABLE;
+    if (self->bIsChecked) data.m_bAccState |= STATE_SYSTEM_SELECTED;
+    if (self->bIsDisabled) data.m_bAccState |= STATE_SYSTEM_UNAVAILABLE;
     data.m_strAccDefAction = self->index >= 0 ? L"Select" : L"Press";
     return TRUE;
 }

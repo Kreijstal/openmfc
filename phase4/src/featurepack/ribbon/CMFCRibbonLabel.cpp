@@ -26,8 +26,8 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize
     if (!pThis || !pRet) return nullptr;
     impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(pThis, pDC);
     const bool menu = rs::State(pThis).pParentMenu != nullptr;
-    *pRet = CSize(pThis->m_labelSize.cx + (menu ? 6 : 4),
-                  pThis->m_labelSize.cy + (menu ? 6 : 8));
+    *pRet = CSize(pThis->m_sizeTextRight.cx + (menu ? 6 : 4),
+                  pThis->m_sizeTextRight.cy + (menu ? 6 : 8));
     return pRet;
 }
 
@@ -41,7 +41,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(
     CMFCRibbonLabel* pThis, CDC* pDC) {
     if (!pThis) return;
-    auto& size = pThis->m_labelSize;
+    auto& size = pThis->m_sizeTextRight;
     size = rs::ControlTextSize(pThis, pDC);
     const auto& state = rs::State(pThis);
     HDC dc = pDC ? pDC->GetSafeHdc() : nullptr;

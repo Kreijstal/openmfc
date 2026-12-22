@@ -212,7 +212,7 @@ double OpenMfcRibbonImageScale() { return RibbonImageScale(); }
 
 CMFCRibbonSlider::CMFCRibbonSlider() = default;
 CMFCRibbonSlider::CMFCRibbonSlider(UINT id, int width) {
-    fields.id = id;
+    m_nID = id;
     SetID(id);
     slider.m_nWidth = width;
 }

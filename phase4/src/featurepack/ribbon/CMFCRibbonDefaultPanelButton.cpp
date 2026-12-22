@@ -12,7 +12,6 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseE
 
 namespace {
 struct DefaultPanelButton final : CMFCRibbonButton {
-    BYTE inherited[0x270 - sizeof(CMFCRibbonButton)]{};
     HICON icon;
     CMFCRibbonPanel* panel;
 
@@ -39,6 +38,19 @@ struct DefaultPanelButton final : CMFCRibbonButton {
         impl__ShowPopup_CMFCRibbonPanel__QEAAPEAVCMFCRibbonPanelMenu__PEAVCMFCRibbonDefaultPanelButton___Z(
             panel, reinterpret_cast<CMFCRibbonDefaultPanelButton*>(this));
     }
+
+    // The virtual functions that this class overrides.
+    CString GetToolTipText() const override { return rs::RectIsEmpty(rect) ? CString() : m_strText; }
+    CMFCRibbonPanel* GetParentPanel() const override { return panel; }
+    BOOL CanBeAddedToQuickAccessToolBar() const override { return TRUE; }
+    BOOL IsDefaultPanelButton() const override { return TRUE; }
+    void OnClick(CPoint) override { OnShowPopupMenu(); }
+    BOOL SetACCData(CWnd* parent, CAccessibilityData& data) override;
+    void OnShowPopupMenu() override;
+    void CopyFrom(const CMFCRibbonBaseElement& source) override;
+    void OnDraw(CDC* dc) override;
+    BOOL OnKey(BOOL menu) override;
+    void OnLButtonDown(CPoint point) override;
 };
 static_assert(offsetof(DefaultPanelButton, panel) == 0x278);
 static_assert(sizeof(DefaultPanelButton) == 0x280);
@@ -74,14 +86,14 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonDefaultPanelButton__SAPE
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonDefaultPanelButton__UEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
     void* pThis, CDC* pDC, int type, const CRect* rectImage) {
     if (!pThis || !rectImage) return;
-    static_cast<DefaultPanelButton*>(pThis)->DrawImage(pDC,
+    static_cast<DefaultPanelButton*>(pThis)->DefaultPanelButton::DrawImage(pDC,
         static_cast<CMFCRibbonBaseElement::RibbonImageType>(type), *rectImage);
 }
 
 // Symbol: ?OnDraw@CMFCRibbonDefaultPanelButton@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonDefaultPanelButton__UEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC) {
-    if (pThis) rs::DrawElement(static_cast<DefaultPanelButton*>(pThis), pDC);
+    if (pThis) rs::DrawContent(static_cast<DefaultPanelButton*>(pThis), pDC);
 }
 
 // Symbol: ?OnDrawOnList@CMFCRibbonDefaultPanelButton@@UEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
@@ -134,3 +146,28 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonDefaultPanelButton__UEAAHPEAVCW
     return TRUE;
 }
 
+namespace {
+BOOL DefaultPanelButton::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCRibbonDefaultPanelButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, data);
+}
+
+void DefaultPanelButton::OnShowPopupMenu() {
+    impl__OnShowPopupMenu_CMFCRibbonDefaultPanelButton__UEAAXXZ(this);
+}
+
+void DefaultPanelButton::CopyFrom(const CMFCRibbonBaseElement& source) {
+    impl__CopyFrom_CMFCRibbonDefaultPanelButton__UEAAXAEBVCMFCRibbonBaseElement___Z(this, source);
+}
+
+void DefaultPanelButton::OnDraw(CDC* dc) {
+    impl__OnDraw_CMFCRibbonDefaultPanelButton__UEAAXPEAVCDC___Z(this, dc);
+}
+
+BOOL DefaultPanelButton::OnKey(BOOL menu) {
+    return impl__OnKey_CMFCRibbonDefaultPanelButton__UEAAHH_Z(this, menu);
+}
+
+void DefaultPanelButton::OnLButtonDown(CPoint point) {
+    impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(this, rs::PackPoint(point));
+}
+}

@@ -86,9 +86,8 @@ CMFCRibbonKeyTip* NewKeyTip(CMFCRibbonBaseElement* element, BOOL menu) {
 }
 
 CSize MeasureKeys(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu) {
-    const auto* state = Find(element);
-    if (!state) return CSize();
-    const CString& keys = menu ? state->menuKeys : state->keys;
+    if (!element) return CSize();
+    const CString& keys = menu ? element->m_strMenuKeys : element->m_strKeys;
     if (keys.IsEmpty()) return CSize();
     SIZE size{keys.GetLength() * 7, 16};
     if (dc && dc->GetSafeHdc())

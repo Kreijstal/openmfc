@@ -39,11 +39,11 @@ bool LoadPalette(CMFCToolBarImages& images, UINT resource, int width) {
 }
 
 void Enable(CMFCRibbonGalleryIcon* icon, bool enable) {
-    icon->disabled = rs::State(icon).bIsDisabled = !enable;
+    icon->bIsDisabled = rs::State(icon).bIsDisabled = !enable;
 }
 
 void Check(CMFCRibbonGalleryIcon* icon, bool checked) {
-    icon->checked = rs::State(icon).bIsChecked = checked;
+    icon->bIsChecked = rs::State(icon).bIsChecked = checked;
 }
 
 void AddEntry(CMFCRibbonGallery& gallery, std::unique_ptr<CMFCRibbonBaseElement> entry) {
@@ -54,10 +54,11 @@ void AddEntry(CMFCRibbonGallery& gallery, std::unique_ptr<CMFCRibbonBaseElement>
 }
 } // namespace
 
-CMFCRibbonGallery::CMFCRibbonGallery() = default;
+CMFCRibbonGallery::CMFCRibbonGallery() { m_bIsDefaultCommand = FALSE; }
 CMFCRibbonGallery::CMFCRibbonGallery(UINT id, const wchar_t* text, int smallIndex, int largeIndex,
                                    UINT palette, int width)
-    : CMFCRibbonButton(id, text, smallIndex, largeIndex), smallImage(smallIndex), largeImage(largeIndex) {
+    : CMFCRibbonButton(id, text, smallIndex, largeIndex) {
+    m_bIsDefaultCommand = FALSE;
     if (palette) impl__SetPalette_CMFCRibbonGallery__QEAAXIH_Z(this, palette, width);
 }
 
@@ -175,10 +176,10 @@ void CMFCRibbonGallery::CopyGallery(const CMFCRibbonGallery& from) {
     if (&from == this) return;
     impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(this, from);
     RemoveIcons();
-    smallImage = from.smallImage;
-    largeImage = from.largeImage;
-    icon = from.icon;
-    defaultCommand = from.defaultCommand;
+    m_nSmallImageIndex = from.m_nSmallImageIndex;
+    m_nLargeImageIndex = from.m_nLargeImageIndex;
+    m_hIcon = from.m_hIcon;
+    m_bIsDefaultCommand = from.m_bIsDefaultCommand;
     groupNames.Copy(from.groupNames);
     groupStarts.Copy(from.groupStarts);
     tooltips.Copy(from.tooltips);
@@ -329,10 +330,10 @@ extern "C" void MS_ABI impl__SetPalette_CMFCRibbonGallery__QEAAXIH_Z(
 extern "C" void MS_ABI impl__SetParentCategory_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonCategory___Z(
     CMFCRibbonGallery* pThis, CMFCRibbonCategory* pCategory) {
     if (!pThis) return;
-    pThis->SetParentCategory(pCategory);
+    pThis->CMFCRibbonButton::SetParentCategory(pCategory);
     for (INT_PTR i = 0; i < pThis->entries.GetCount(); ++i)
         rs::CallSetParentCategory(pThis->entries[i], pCategory);
-    for (auto* item : rs::State(pThis).items) rs::CallSetParentCategory(item, pCategory);
+    for (auto* item : rs::Items(pThis)) rs::CallSetParentCategory(item, pCategory);
 }
 
 // Symbol: ?AddGroup@CMFCRibbonGallery@@QEAAXPEB_WAEAVCMFCToolBarImages@@@Z
@@ -398,7 +399,7 @@ extern "C" void MS_ABI impl__Clear_CMFCRibbonGallery__UEAAXXZ(CMFCRibbonGallery*
 // Symbol: ?CommonInit@CMFCRibbonGallery@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonGallery__IEAAXXZ(CMFCRibbonGallery* pThis) {
     if (!pThis) return;
-    pThis->defaultCommand = pThis->buttonMode = pThis->notifyPaletteID = pThis->smallIcons = FALSE;
+    pThis->m_bIsDefaultCommand = pThis->buttonMode = pThis->notifyPaletteID = pThis->smallIcons = FALSE;
     pThis->paletteID = pThis->imagesInRow = pThis->imagesInColumn = pThis->icons = 0;
     pThis->panelColumns = 6;
     pThis->iconsPerRow = -1;
@@ -490,7 +491,7 @@ extern "C" void MS_ABI impl__GetMenuItems_CMFCRibbonGallery__IEAAXAEAV__CArray_P
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& arButtons) {
     if (!pThis) return;
     if (pThis->entries.IsEmpty()) pThis->BuildIcons();
-    for (auto* item : rs::State(pThis).items) arButtons.Add(item);
+    for (auto* item : rs::Items(pThis)) arButtons.Add(item);
     for (INT_PTR i = 0; i + 3 < pThis->entries.GetCount(); ++i) arButtons.Add(pThis->entries[i]);
 }
 
@@ -527,7 +528,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonGallery__UEAAXPEAVCDC__
 // Symbol: ?OnClickPaletteIcon@CMFCRibbonGallery@@MEAAXPEAVCMFCRibbonGalleryIcon@@@Z
 extern "C" void MS_ABI impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z(
     CMFCRibbonGallery* pThis, CMFCRibbonGalleryIcon* pIcon) {
-    if (!pThis || !pIcon || pIcon->disabled) return;
+    if (!pThis || !pIcon || pIcon->bIsDisabled) return;
     switch (pIcon->index) {
     case -1: if (pThis->scrollOffset > 0) --pThis->scrollOffset; break;
     case -2: if (pThis->scrollOffset < pThis->scrollTotal) ++pThis->scrollOffset; break;
@@ -561,7 +562,7 @@ extern "C" void MS_ABI impl__OnDrawPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCDC__
 extern "C" int MS_ABI impl__OnKey_CMFCRibbonGallery__MEAAHH_Z(
     CMFCRibbonGallery* pThis, int bIsMenuKey) {
     if (!pThis || rs::State(pThis).bIsDisabled) return FALSE;
-    if (pThis->defaultCommand && !bIsMenuKey) return impl__OnKey_CMFCRibbonButton__MEAAHH_Z(pThis, FALSE);
+    if (pThis->m_bIsDefaultCommand && !bIsMenuKey) return impl__OnKey_CMFCRibbonButton__MEAAHH_Z(pThis, FALSE);
     if (rs::IsKindOf(pThis, "CMFCRibbonColorButton")) impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(pThis);
     else if (rs::IsKindOf(pThis, "CMFCRibbonUndoButton")) impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(pThis);
     else pThis->ShowPalette();
@@ -573,7 +574,7 @@ extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonGallery__UEAAXH_Z(
     CMFCRibbonGallery* pThis, int bIsRTL) {
     if (!pThis) return;
     if (pThis->paletteImages.IsValid()) pThis->paletteImages.Mirror();
-    for (auto* item : rs::State(pThis).items) rs::CallOnRTLChanged(item, bIsRTL);
+    for (auto* item : rs::Items(pThis)) rs::CallOnRTLChanged(item, bIsRTL);
 }
 
 // Symbol: ?OnSetFocus@CMFCRibbonGallery@@UEAAXH@Z
@@ -584,7 +585,7 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonGallery__UEAAXH_Z(
     for (INT_PTR i = 0; i < pThis->entries.GetCount(); ++i) {
         if (!rs::IsKindOf(pThis->entries[i], "CMFCRibbonGalleryIcon")) continue;
         auto* icon = static_cast<CMFCRibbonGalleryIcon*>(pThis->entries[i]);
-        icon->focused = rs::State(icon).bIsFocused = bSet && icon->index == pThis->selected;
+        icon->bIsFocused = rs::State(icon).bIsFocused = bSet && icon->index == pThis->selected;
     }
     rs::CallRedraw(pThis);
 }

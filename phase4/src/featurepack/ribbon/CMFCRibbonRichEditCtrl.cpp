@@ -94,6 +94,9 @@ public:
     }
 
     static LRESULT CALLBACK Subclass(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
+
+public:
+    const AFX_MSGMAP *GetMessageMap() const override;
 };
 static_assert(offsetof(CMFCRibbonRichEditCtrl, owner) == 0xe8);
 static_assert(offsetof(CMFCRibbonRichEditCtrl, oldText) == 0x100);
@@ -177,7 +180,7 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd___
 // Symbol: ?PreTranslateMessage@CMFCRibbonRichEditCtrl@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCRibbonRichEditCtrl__UEAAHPEAUtagMSG___Z(
     CMFCRibbonRichEditCtrl* edit, MSG* message) {
-    return edit && edit->PreTranslateMessage(message);
+    return edit && edit->CMFCRibbonRichEditCtrl::PreTranslateMessage(message);
 }
 
 LRESULT CALLBACK CMFCRibbonRichEditCtrl::Subclass(

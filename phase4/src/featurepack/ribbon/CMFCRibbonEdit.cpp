@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include <utility>
 #include "detail/CbarcoreSupport.h"
 #include "detail/RibbonSerialization.h"
 #include "detail/MfccoreSupport.h"
@@ -17,61 +18,33 @@ extern "C" CWnd* MS_ABI impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__
     const CMFCRibbonBaseElement*);
 
 namespace {
-// The exported constructors reserve the edit fields used by the SDK inline
-// accessors. Combo boxes provide their own subclass and manage their own HWND.
-struct RibbonEdit final : CMFCRibbonEdit {
-    BYTE beforeWidth[0x270 - sizeof(CMFCRibbonEdit)]{};
-    int width;
-    int floatWidth;
-    int minimum = 0;
-    int maximum = 0;
-    int align = ES_LEFT;
-    BYTE beforeSpin[8]{};
-    BOOL hasSpin = FALSE;
-    BOOL focused = FALSE;
-    BOOL notify = TRUE;
-    CString text;
-    CRichEditCtrl* control = nullptr;
-    CWnd* spin = nullptr;
-
-    RibbonEdit(UINT id, int editWidth, LPCWSTR label, int image)
-        : CMFCRibbonEdit(id, editWidth, label, image), width(editWidth), floatWidth(editWidth) {}
-    ~RibbonEdit() override { Destroy(); }
-    void Destroy() {
-        delete spin;
-        spin = nullptr;
-        delete control;
-        control = nullptr;
-    }
-    HWND Window() const { return control ? control->GetSafeHwnd() : nullptr; }
-};
-static_assert(offsetof(RibbonEdit, width) == 0x270);
-static_assert(offsetof(RibbonEdit, focused) == 0x290);
-static_assert(offsetof(RibbonEdit, text) == 0x298);
-static_assert(offsetof(RibbonEdit, control) == 0x2a0);
-static_assert(sizeof(RibbonEdit) == 0x2b0);
-
-RibbonEdit* Edit(void* element) {
-    if (!element || !rs::IsOwnObject(element)) return nullptr;
-    return dynamic_cast<RibbonEdit*>(static_cast<CMFCRibbonEdit*>(element));
+// Combo boxes are edits too, but they manage their own window.
+CMFCRibbonEdit* Edit(void* element) {
+    auto* edit = static_cast<CMFCRibbonEdit*>(element);
+    return edit && !rs::IsKindOf(edit, "CMFCRibbonComboBox") ? edit : nullptr;
+}
+HWND Window(const CMFCRibbonEdit* edit) { return edit->m_editWindow ? edit->m_editWindow->GetSafeHwnd() : nullptr; }
+void Destroy(CMFCRibbonEdit* edit) {
+    delete std::exchange(edit->m_spinWindow, nullptr);
+    delete std::exchange(edit->m_editWindow, nullptr);
 }
 } // namespace
 
 CMFCRibbonEdit* OpenMfcMakeRibbonEdit(void* storage, UINT id, int width, LPCWSTR label, int image) {
-    return storage ? new (storage) RibbonEdit(id, width, label, image)
-                   : new (std::nothrow) RibbonEdit(id, width, label, image);
+    return storage ? new (storage) CMFCRibbonEdit(id, width, label, image)
+                   : new (std::nothrow) CMFCRibbonEdit(id, width, label, image);
 }
 
 void OpenMfcRibbonEditChanged(CMFCRibbonEdit* owner, const CString& value) {
-    if (auto* edit = Edit(owner)) edit->text = value;
+    if (auto* edit = Edit(owner)) edit->m_editText = value;
     else if (rs::IsKindOf(owner, "CMFCRibbonComboBox"))
         static_cast<CMFCRibbonComboBox*>(owner)->m_editText = value;
 }
 
 void OpenMfcRibbonEditNotify(CMFCRibbonEdit* owner, bool accept) {
     if (auto* edit = Edit(owner)) {
-        const bool send = accept && edit->notify;
-        edit->notify = TRUE;
+        const bool send = accept && edit->m_bNotifyCommand;
+        edit->m_bNotifyCommand = TRUE;
         if (!send) return;
     } else if (!accept) return;
     auto* bar = owner ? owner->GetTopLevelRibbonBar() : nullptr;
@@ -88,7 +61,7 @@ extern "C" CSize* MS_ABI impl__GetCompactSize_CMFCRibbonEdit__UEAA_AVCSize__PEAV
 {
     auto* edit = Edit(pThis);
     const auto text = MeasureRibbonText(pThis, pDC);
-    if (pRet) *pRet = CSize((edit && edit->width > 0 ? edit->width : 80) + text.cx, std::max(22, text.cy + 6));
+    if (pRet) *pRet = CSize((edit && edit->m_editWidth > 0 ? edit->m_editWidth : 80) + text.cx, std::max(22, text.cy + 6));
     return pRet;
 }
 // Symbol: ?GetIntermediateSize@CMFCRibbonEdit@@UEAA?AVCSize@@PEAVCDC@@@Z
@@ -97,7 +70,7 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize_
 {
     auto* edit = Edit(pThis);
     const auto text = MeasureRibbonText(pThis, pDC);
-    if (pRet) *pRet = CSize((edit && edit->width > 0 ? edit->width : 120) + text.cx, std::max(22, text.cy + 6));
+    if (pRet) *pRet = CSize((edit && edit->m_editWidth > 0 ? edit->m_editWidth : 120) + text.cx, std::max(22, text.cy + 6));
     return pRet;
 }
 // Symbol: ?OnDraw@CMFCRibbonEdit@@UEAAXPEAVCDC@@@Z
@@ -110,35 +83,40 @@ extern "C" void MS_ABI impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(CMFCRibbonE
     HDC dc = pDC->GetSafeHdc();
     const auto label = pThis->GetText();
     RECT box = bounds;
-    box.left = (std::max)(box.left, box.right - (edit->width > 0 ? edit->width : 120));
+    box.left = (std::max)(box.left, box.right - (edit->m_editWidth > 0 ? edit->m_editWidth : 120));
     bounds.right = box.left;
     ::DrawTextW(dc, label.GetString(), label.GetLength(), &bounds, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    ::FrameRect(dc, &box, ::GetSysColorBrush(edit->focused ? COLOR_HIGHLIGHT : COLOR_BTNSHADOW));
-    if (!edit->Window()) {
+    ::FrameRect(dc, &box, ::GetSysColorBrush(edit->m_bIsEditFocused ? COLOR_HIGHLIGHT : COLOR_BTNSHADOW));
+    if (!Window(edit)) {
         ::InflateRect(&box, -2, -2);
-        ::DrawTextW(dc, edit->text.GetString(), edit->text.GetLength(), &box, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        ::DrawTextW(dc, edit->m_editText.GetString(), edit->m_editText.GetLength(), &box, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     }
 }
 // Symbol: ?OnEnable@CMFCRibbonEdit@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnEnable_CMFCRibbonEdit__UEAAXH_Z(CMFCRibbonEdit* pThis, int bEnable)
 {
     if (!pThis) return;
-    rs::State(pThis).bIsDisabled = !bEnable;
+    rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsDisabled = !bEnable;
     if (auto* edit = Edit(pThis)) {
-        if (edit->Window()) ::EnableWindow(edit->Window(), bEnable);
-        if (edit->spin) ::EnableWindow(edit->spin->GetSafeHwnd(), bEnable);
+        if (Window(edit)) ::EnableWindow(Window(edit), bEnable);
+        if (edit->m_spinWindow) ::EnableWindow(edit->m_spinWindow->GetSafeHwnd(), bEnable);
     }
 }
-CMFCRibbonEdit::CMFCRibbonEdit() = default;
-CMFCRibbonEdit::~CMFCRibbonEdit() = default;
+CMFCRibbonEdit::CMFCRibbonEdit() : CMFCRibbonEdit(0, 0, nullptr, -1) {}
+CMFCRibbonEdit::CMFCRibbonEdit(UINT id, int width, const wchar_t* text, int image)
+    : CMFCRibbonButton(id, text, image, -1), m_editWidth(width), m_nWidthFloaty(width) {
+    m_szMargin = CSize(2, 3);
+    m_bForceDrawBorder = TRUE;
+}
+CMFCRibbonEdit::~CMFCRibbonEdit() { Destroy(this); }
 // Symbol: ?CommonInit@CMFCRibbonEdit@@IEAAXXZ
 extern "C" void MS_ABI impl__CommonInit_CMFCRibbonEdit__IEAAXXZ(void* pThis)
 {
     if (auto* edit = Edit(pThis)) {
-        edit->hasSpin = edit->focused = FALSE;
-        edit->notify = TRUE;
-        edit->minimum = edit->maximum = 0;
-        edit->align = ES_LEFT;
+        edit->m_bHasSpinButtons = edit->m_bIsEditFocused = FALSE;
+        edit->m_bNotifyCommand = TRUE;
+        edit->m_nMin = edit->m_nMax = INT_MAX;
+        edit->m_nAlign = ES_LEFT;
     }
 }
 
@@ -149,15 +127,15 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonEdit__UEAAXAEBVCMFCRibbonBaseEle
     auto* edit = Edit(pThis);
     auto* source = Edit(const_cast<CMFCRibbonBaseElement*>(pSource));
     if (!edit || !source || edit == source) return;
-    edit->Destroy();
+    Destroy(edit);
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(edit, *source);
-    edit->width = source->width;
-    edit->floatWidth = source->floatWidth;
-    edit->minimum = source->minimum;
-    edit->maximum = source->maximum;
-    edit->align = source->align;
-    edit->hasSpin = source->hasSpin;
-    edit->text = source->text;
+    edit->m_editWidth = source->m_editWidth;
+    edit->m_nWidthFloaty = source->m_nWidthFloaty;
+    edit->m_nMin = source->m_nMin;
+    edit->m_nMax = source->m_nMax;
+    edit->m_nAlign = source->m_nAlign;
+    edit->m_bHasSpinButtons = source->m_bHasSpinButtons;
+    edit->m_editText = source->m_editText;
 }
 
 // Symbol: ?CreateEdit@CMFCRibbonEdit@@UEAAPEAVCMFCRibbonRichEditCtrl@@PEAVCWnd@@K@Z
@@ -166,11 +144,11 @@ extern "C" void* MS_ABI impl__CreateEdit_CMFCRibbonEdit__UEAAPEAVCMFCRibbonRichE
 {
     auto* edit = Edit(pThis);
     if (!edit || !pWndParent || !pWndParent->GetSafeHwnd()) return nullptr;
-    if (edit->Window()) return edit->control;
-    edit->Destroy();
-    edit->control = OpenMfcCreateRibbonEditControl(edit, pWndParent, dwEditStyle | edit->align);
-    if (edit->Window()) ::SetWindowTextW(edit->Window(), edit->text);
-    return edit->control;
+    if (Window(edit)) return edit->m_editWindow;
+    Destroy(edit);
+    edit->m_editWindow = OpenMfcCreateRibbonEditControl(edit, pWndParent, dwEditStyle | edit->m_nAlign);
+    if (Window(edit)) ::SetWindowTextW(Window(edit), edit->m_editText);
+    return edit->m_editWindow;
 }
 
 CWnd* OpenMfcCreateRibbonSpinButton(CMFCRibbonEdit*, CWnd*, CWnd*, int, int);
@@ -179,18 +157,18 @@ CWnd* OpenMfcCreateRibbonSpinButton(CMFCRibbonEdit*, CWnd*, CWnd*, int, int);
 extern "C" int MS_ABI impl__CreateSpinButton_CMFCRibbonEdit__IEAAHPEAVCMFCRibbonRichEditCtrl__PEAVCWnd___Z(
     void* pThis, void* pWndEdit, CWnd* pWndParent) {
     auto* edit = Edit(pThis);
-    if (!edit || !edit->hasSpin) return FALSE;
-    if (edit->spin && edit->spin->GetSafeHwnd()) return TRUE;
-    delete edit->spin;
-    edit->spin = OpenMfcCreateRibbonSpinButton(
-        edit, static_cast<CWnd*>(pWndEdit), pWndParent, edit->minimum, edit->maximum);
-    return edit->spin != nullptr;
+    if (!edit || !edit->m_bHasSpinButtons) return FALSE;
+    if (edit->m_spinWindow && edit->m_spinWindow->GetSafeHwnd()) return TRUE;
+    delete edit->m_spinWindow;
+    edit->m_spinWindow = OpenMfcCreateRibbonSpinButton(
+        edit, static_cast<CWnd*>(pWndEdit), pWndParent, edit->m_nMin, edit->m_nMax);
+    return edit->m_spinWindow != nullptr;
 }
 
 // Symbol: ?DestroyCtrl@CMFCRibbonEdit@@UEAAXXZ
 extern "C" void MS_ABI impl__DestroyCtrl_CMFCRibbonEdit__UEAAXXZ(void* pThis)
 {
-    if (auto* edit = Edit(pThis)) edit->Destroy();
+    if (auto* edit = Edit(pThis)) Destroy(edit);
 }
 
 // Symbol: ?EnableSpinButtons@CMFCRibbonEdit@@QEAAXHH@Z
@@ -198,10 +176,10 @@ extern "C" void MS_ABI impl__EnableSpinButtons_CMFCRibbonEdit__QEAAXHH_Z(
     void* pThis, int nMin, int nMax)
 {
     if (auto* edit = Edit(pThis)) {
-        edit->hasSpin = TRUE;
-        edit->minimum = nMin;
-        edit->maximum = nMax;
-        if (edit->spin) ::SendMessageW(edit->spin->GetSafeHwnd(), UDM_SETRANGE32, nMin, nMax);
+        edit->m_bHasSpinButtons = TRUE;
+        edit->m_nMin = nMin;
+        edit->m_nMax = nMax;
+        if (edit->m_spinWindow) ::SendMessageW(edit->m_spinWindow->GetSafeHwnd(), UDM_SETRANGE32, nMin, nMax);
     }
 }
 
@@ -240,17 +218,17 @@ extern "C" void MS_ABI impl__OnHighlight_CMFCRibbonEdit__UEAAXH_Z(
     void* pThis, int bHighlight)
 {
     if (!pThis) return;
-    rs::State(pThis).bIsHighlighted = bHighlight;
-    if (auto* edit = Edit(pThis); edit && edit->Window()) ::InvalidateRect(edit->Window(), nullptr, TRUE);
+    rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsHighlighted = bHighlight;
+    if (auto* edit = Edit(pThis); edit && Window(edit)) ::InvalidateRect(Window(edit), nullptr, TRUE);
 }
 
 // Symbol: ?OnKey@CMFCRibbonEdit@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnKey_CMFCRibbonEdit__UEAAHH_Z(void* pThis, int bIsMenuKey)
 {
     auto* edit = Edit(pThis);
-    if (!edit || !edit->Window() || rs::State(edit).bIsDisabled) return FALSE;
-    ::SetFocus(edit->Window());
-    ::SendMessageW(edit->Window(), EM_SETSEL, 0, -1);
+    if (!edit || !Window(edit) || rs::State(edit).bIsDisabled) return FALSE;
+    ::SetFocus(Window(edit));
+    ::SendMessageW(Window(edit), EM_SETSEL, 0, -1);
     return TRUE;
 }
 
@@ -258,25 +236,25 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonEdit__UEAAHH_Z(void* pThis, int bIsM
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonEdit__UEAAXVCPoint___Z(
     void* pThis, long long point)
 {
-    if (!pThis || rs::State(pThis).bIsDisabled) return;
-    rs::State(pThis).bIsPressed = TRUE;
-    if (auto* edit = Edit(pThis); edit && edit->Window()) ::SetFocus(edit->Window());
+    if (!pThis || rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsDisabled) return;
+    rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsPressed = TRUE;
+    if (auto* edit = Edit(pThis); edit && Window(edit)) ::SetFocus(Window(edit));
 }
 
 // Symbol: ?OnLButtonUp@CMFCRibbonEdit@@UEAAXVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonEdit__UEAAXVCPoint___Z(
     void* pThis, long long point)
 {
-    if (pThis) rs::State(pThis).bIsPressed = FALSE;
+    if (pThis) rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsPressed = FALSE;
 }
 
 // Symbol: ?OnRTLChanged@CMFCRibbonEdit@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnRTLChanged_CMFCRibbonEdit__UEAAXH_Z(
     void* pThis, int bIsRTL)
 {
-    if (auto* edit = Edit(pThis); edit && edit->Window()) {
-        auto style = ::GetWindowLongPtrW(edit->Window(), GWL_EXSTYLE);
-        ::SetWindowLongPtrW(edit->Window(), GWL_EXSTYLE, bIsRTL ? style | WS_EX_RTLREADING : style & ~WS_EX_RTLREADING);
+    if (auto* edit = Edit(pThis); edit && Window(edit)) {
+        auto style = ::GetWindowLongPtrW(Window(edit), GWL_EXSTYLE);
+        ::SetWindowLongPtrW(Window(edit), GWL_EXSTYLE, bIsRTL ? style | WS_EX_RTLREADING : style & ~WS_EX_RTLREADING);
         impl__RepositionRibbonEditCtrl_CMFCRibbonEdit__IEAAXXZ(edit);
     }
 }
@@ -286,10 +264,10 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(
     void* pThis, int bSet)
 {
     if (!pThis) return;
-    rs::State(pThis).bIsFocused = bSet;
+    rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsFocused = bSet;
     if (auto* edit = Edit(pThis)) {
-        edit->focused = bSet;
-        if (bSet) edit->notify = TRUE;
+        edit->m_bIsEditFocused = bSet;
+        if (bSet) edit->m_bNotifyCommand = TRUE;
     }
 }
 
@@ -298,11 +276,11 @@ extern "C" void MS_ABI impl__OnShow_CMFCRibbonEdit__UEAAXH_Z(
     void* pThis, int bShow)
 {
     if (!pThis) return;
-    rs::State(pThis).bIsVisible = bShow;
+    rs::State(static_cast<CMFCRibbonEdit*>(pThis)).bIsVisible = bShow;
     if (auto* edit = Edit(pThis)) {
         const int show = bShow ? SW_SHOWNOACTIVATE : SW_HIDE;
-        if (edit->Window()) ::ShowWindow(edit->Window(), show);
-        if (edit->spin) ::ShowWindow(edit->spin->GetSafeHwnd(), show);
+        if (Window(edit)) ::ShowWindow(Window(edit), show);
+        if (edit->m_spinWindow) ::ShowWindow(edit->m_spinWindow->GetSafeHwnd(), show);
     }
 }
 
@@ -311,9 +289,9 @@ extern "C" int MS_ABI impl__PreLMouseDown_CMFCRibbonEdit__UEAAHVCPoint___Z(
     void* pThis, long long point)
 {
     auto* edit = Edit(pThis);
-    if (!edit || !edit->Window() || rs::State(edit).bIsDisabled) return FALSE;
-    ::SetFocus(edit->Window());
-    return ::GetFocus() == edit->Window();
+    if (!edit || !Window(edit) || rs::State(edit).bIsDisabled) return FALSE;
+    ::SetFocus(Window(edit));
+    return ::GetFocus() == Window(edit);
 }
 
 // Symbol: ?Redraw@CMFCRibbonEdit@@UEAAXXZ
@@ -322,8 +300,8 @@ extern "C" void MS_ABI impl__Redraw_CMFCRibbonEdit__UEAAXXZ(void* pThis)
     if (!pThis) return;
     impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(static_cast<CMFCRibbonBaseElement*>(pThis));
     if (auto* edit = Edit(pThis)) {
-        if (edit->Window()) ::InvalidateRect(edit->Window(), nullptr, TRUE);
-        if (edit->spin) ::InvalidateRect(edit->spin->GetSafeHwnd(), nullptr, TRUE);
+        if (Window(edit)) ::InvalidateRect(Window(edit), nullptr, TRUE);
+        if (edit->m_spinWindow) ::InvalidateRect(edit->m_spinWindow->GetSafeHwnd(), nullptr, TRUE);
     }
 }
 
@@ -335,21 +313,21 @@ extern "C" void MS_ABI impl__RepositionRibbonEditCtrl_CMFCRibbonEdit__IEAAXXZ(
     if (!edit) return;
     const RECT bounds = rs::Rect(edit);
     if (::IsRectEmpty(&bounds)) {
-        if (edit->Window()) ::ShowWindow(edit->Window(), SW_HIDE);
-        if (edit->spin) ::ShowWindow(edit->spin->GetSafeHwnd(), SW_HIDE);
+        if (Window(edit)) ::ShowWindow(Window(edit), SW_HIDE);
+        if (edit->m_spinWindow) ::ShowWindow(edit->m_spinWindow->GetSafeHwnd(), SW_HIDE);
         return;
     }
     auto* parent = impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(edit);
     if (!parent || !parent->GetSafeHwnd()) return;
-    if (!edit->Window()) impl__CreateEdit_CMFCRibbonEdit__UEAAPEAVCMFCRibbonRichEditCtrl__PEAVCWnd__K_Z(
+    if (!Window(edit)) impl__CreateEdit_CMFCRibbonEdit__UEAAPEAVCMFCRibbonRichEditCtrl__PEAVCWnd__K_Z(
         edit, parent, WS_TABSTOP | ES_AUTOHSCROLL);
-    if (!edit->Window()) return;
-    const auto left = (std::max)(bounds.left, bounds.right - (edit->width > 0 ? edit->width : 120));
-    ::SetWindowPos(edit->Window(), nullptr, left + 2, bounds.top + 2,
+    if (!Window(edit)) return;
+    const auto left = (std::max)(bounds.left, bounds.right - (edit->m_editWidth > 0 ? edit->m_editWidth : 120));
+    ::SetWindowPos(Window(edit), nullptr, left + 2, bounds.top + 2,
                    (std::max)(0L, bounds.right - left - 4), (std::max)(0L, bounds.bottom - bounds.top - 4),
                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    if (edit->hasSpin) impl__CreateSpinButton_CMFCRibbonEdit__IEAAHPEAVCMFCRibbonRichEditCtrl__PEAVCWnd___Z(
-        edit, edit->control, parent);
+    if (edit->m_bHasSpinButtons) impl__CreateSpinButton_CMFCRibbonEdit__IEAAHPEAVCMFCRibbonRichEditCtrl__PEAVCWnd___Z(
+        edit, edit->m_editWindow, parent);
 }
 
 // Symbol: ?SetACCData@CMFCRibbonEdit@@UEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
@@ -360,7 +338,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonEdit__UEAAHPEAVCWnd__AEAVCAcces
     if (!element || !pData || !impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
         element, pParent, *pData)) return FALSE;
     pData->m_nAccRole = 0x2a; // ROLE_SYSTEM_TEXT
-    if (auto* edit = Edit(element)) pData->m_strAccValue = edit->text;
+    if (auto* edit = Edit(element)) pData->m_strAccValue = edit->m_editText;
     else if (rs::IsKindOf(element, "CMFCRibbonComboBox"))
         pData->m_strAccValue = static_cast<CMFCRibbonComboBox*>(element)->GetEditText();
     return TRUE;
@@ -372,8 +350,8 @@ extern "C" void MS_ABI impl__SetEditText_CMFCRibbonEdit__QEAAXV__CStringT__WV__S
 {
     auto* element = static_cast<CMFCRibbonEdit*>(pThis);
     if (auto* edit = Edit(pThis)) {
-        edit->text = strText ? strText->GetString() : L"";
-        if (edit->Window()) ::SetWindowTextW(edit->Window(), edit->text);
+        edit->m_editText = strText ? strText->GetString() : L"";
+        if (Window(edit)) ::SetWindowTextW(Window(edit), edit->m_editText);
     } else if (rs::IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->SetEditText(strText ? strText->GetString() : nullptr);
     }
@@ -383,40 +361,36 @@ extern "C" void MS_ABI impl__SetEditText_CMFCRibbonEdit__QEAAXV__CStringT__WV__S
 extern "C" void MS_ABI impl__SetTextAlign_CMFCRibbonEdit__QEAAXH_Z(
     void* pThis, int nAlign)
 {
-    if (auto* edit = Edit(pThis)) edit->align = nAlign;
+    if (auto* edit = Edit(pThis)) edit->m_nAlign = nAlign;
 }
 
 // Symbol: ?SetWidth@CMFCRibbonEdit@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetWidth_CMFCRibbonEdit__QEAAXHH_Z(
     void* pThis, int nWidth, int bInFloatyMode)
 {
-    if (auto* edit = Edit(pThis); edit && !edit->Window()) {
-        if (bInFloatyMode) edit->floatWidth = nWidth;
-        else edit->width = nWidth;
+    if (auto* edit = Edit(pThis); edit && !Window(edit)) {
+        if (bInFloatyMode) edit->m_nWidthFloaty = nWidth;
+        else edit->m_editWidth = nWidth;
     }
 }
 
 namespace openmfc::ribbon_info {
 void SetEdit(CMFCRibbonEdit& edit, const RI_XElementEdit& info) {
-    if (auto* control = dynamic_cast<RibbonEdit*>(&edit)) {
-        control->width = info.m_nWidth;
-        control->floatWidth = info.m_nWidthFloaty;
-        control->hasSpin = info.m_bHasSpinButtons;
-        control->minimum = info.m_nMin;
-        control->maximum = info.m_nMax;
-        control->text = info.m_strValue;
-        if (control->Window()) ::SetWindowTextW(control->Window(), control->text);
-    }
+    edit.m_editWidth = info.m_nWidth;
+    edit.m_nWidthFloaty = info.m_nWidthFloaty;
+    edit.m_bHasSpinButtons = info.m_bHasSpinButtons;
+    edit.m_nMin = info.m_nMin;
+    edit.m_nMax = info.m_nMax;
+    edit.m_editText = info.m_strValue;
+    if (Window(&edit)) ::SetWindowTextW(Window(&edit), edit.m_editText);
 }
 
 void GetEdit(const CMFCRibbonEdit& edit, RI_XElementEdit& info) {
-    if (const auto* control = dynamic_cast<const RibbonEdit*>(&edit)) {
-        info.m_nWidth = control->width;
-        info.m_nWidthFloaty = control->floatWidth;
-        info.m_bHasSpinButtons = control->hasSpin;
-        info.m_nMin = control->minimum;
-        info.m_nMax = control->maximum;
-        info.m_strValue = control->text;
-    }
+    info.m_nWidth = edit.m_editWidth;
+    info.m_nWidthFloaty = edit.m_nWidthFloaty;
+    info.m_bHasSpinButtons = edit.m_bHasSpinButtons;
+    info.m_nMin = edit.m_nMin;
+    info.m_nMax = edit.m_nMax;
+    info.m_strValue = edit.m_editText;
 }
 } // namespace openmfc::ribbon_info

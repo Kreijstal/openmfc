@@ -21,7 +21,7 @@ static_assert(offsetof(CMFCRibbonProgressBar, m_bInfiniteMode) == 0x194);
 CMFCRibbonProgressBar::CMFCRibbonProgressBar() = default;
 CMFCRibbonProgressBar::CMFCRibbonProgressBar(UINT id, int width, int height)
     : m_nWidth(width), m_nHeight(height) {
-    fields.id = id;
+    m_nID = id;
     SetID(id);
 }
 CMFCRibbonProgressBar::~CMFCRibbonProgressBar() = default;
@@ -33,7 +33,7 @@ void CMFCRibbonProgressBar::CommonInit() {
     m_bInfiniteMode = FALSE;
 }
 
-CSize CMFCRibbonProgressBar::GetRegularSize(CDC*) const {
+CSize CMFCRibbonProgressBar::GetRegularSize(CDC*) {
     const auto scaled = static_cast<int>(m_nHeight * OpenMfcRibbonImageScale() + 0.5);
     return CSize(m_nWidth, scaled - (scaled - m_nHeight) / 2);
 }
@@ -56,7 +56,7 @@ void CMFCRibbonProgressBar::CopyFrom(const CMFCRibbonBaseElement& source) {
     if (&source == this || !openmfc::ribbon_side::IsKindOf(&source, "CMFCRibbonProgressBar")) return;
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(this, source);
     const auto& src = static_cast<const CMFCRibbonProgressBar&>(source);
-    fields.id = GetID();
+    m_nID = GetID();
     m_nMin = src.m_nMin;
     m_nMax = src.m_nMax;
     m_nPos = src.m_nPos;
@@ -78,12 +78,12 @@ void DrawProgress(CDC* dc, CMFCRibbonProgressBar* bar, CRect rect) {
 }
 
 void CMFCRibbonProgressBar::OnDraw(CDC* dc) {
-    CRect rect = fields.rect;
+    CRect rect = rect;
     rect.DeflateRect(5, 5);
     DrawProgress(dc, this, rect);
 }
 
-void CMFCRibbonProgressBar::OnDrawOnList(CDC* dc, const CString& text, int textOffset,
+void CMFCRibbonProgressBar::OnDrawOnList(CDC* dc, CString text, int textOffset,
                                          CRect rect, int highlighted, int disabled) {
     HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     if (!hdc || rect.IsRectEmpty()) return;
@@ -115,13 +115,13 @@ int CMFCRibbonProgressBar::SetACCData(CWnd* parent, CAccessibilityData& data) {
 
 // Symbol: ?GetRegularSize@CMFCRibbonProgressBar@@UEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonProgressBar__UEAA_AVCSize__PEAVCDC___Z(
-    const CMFCRibbonProgressBar* pThis, CSize* result, CDC* dc) {
-    if (pThis && result) *result = pThis->GetRegularSize(dc);
+    CMFCRibbonProgressBar* pThis, CSize* result, CDC* dc) {
+    if (pThis && result) *result = pThis->CMFCRibbonProgressBar::GetRegularSize(dc);
     return result;
 }
 // Symbol: ?OnDraw@CMFCRibbonProgressBar@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCRibbonProgressBar__UEAAXPEAVCDC___Z(CMFCRibbonProgressBar* pThis, CDC* pDC) {
-    if (pThis) pThis->OnDraw(pDC);
+    if (pThis) pThis->CMFCRibbonProgressBar::OnDraw(pDC);
 }
 // Symbol: ?SetRange@CMFCRibbonProgressBar@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetRange_CMFCRibbonProgressBar__QEAAXHH_Z(CMFCRibbonProgressBar* pThis, int nMin, int nMax) {

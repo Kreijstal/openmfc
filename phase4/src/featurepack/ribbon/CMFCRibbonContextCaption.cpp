@@ -42,7 +42,7 @@ void ContextCaption::Draw(CDC* dc) {
     ::SetBkMode(dc->m_hDC, oldMode);
 }
 
-CMFCRibbonContextCaption::CMFCRibbonContextCaption() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonContextCaption::CMFCRibbonContextCaption() {  }
 CMFCRibbonContextCaption::~CMFCRibbonContextCaption() {}
 // Symbol: ??0CMFCRibbonContextCaption@@IEAA@PEB_WIW4AFX_RibbonCategoryColor@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_RibbonCategoryColor___Z(
@@ -105,10 +105,10 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonContextCaption__MEAAXVCPoint_
 extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonContextCaption__MEAAHJ_Z(
     ContextCaption* self, long child) {
     if (!self) return FALSE;
-    self->accessibility = CAccessibilityData();
+    self->m_AccData = CAccessibilityData();
     auto* tab = Tab(self->Child(child));
     return tab && impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        tab, self->GetTopLevelRibbonBar(), self->accessibility);
+        tab, self->GetTopLevelRibbonBar(), self->m_AccData);
 }
 
 // Symbol: ?SetACCData@CMFCRibbonContextCaption@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
@@ -117,7 +117,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonContextCaption__MEAAHPEAVCWnd__
     if (!self || !impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
         self, parent ? parent : self->GetTopLevelRibbonBar(), data)) return FALSE;
     data.m_nAccRole = ROLE_SYSTEM_PAGETABLIST;
-    self->accessibility = data;
+    self->m_AccData = data;
     return TRUE;
 }
 

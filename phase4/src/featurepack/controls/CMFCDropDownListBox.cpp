@@ -373,18 +373,18 @@ extern "C" void MS_ABI impl__HighlightItem_CMFCDropDownListBox__IEAAXH_Z(DropDow
 
 // Symbol: ?OnChangeHot@CMFCDropDownListBox@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnChangeHot_CMFCDropDownListBox__UEAAXH_Z(DropDownListBox* list, int index) {
-    if (list) list->OnChangeHot(index);
+    if (list) list->DropDownListBox::OnChangeHot(index);
 }
 
 // Symbol: ?OnChooseItem@CMFCDropDownListBox@@UEAAXI@Z
 extern "C" void MS_ABI impl__OnChooseItem_CMFCDropDownListBox__UEAAXI_Z(DropDownListBox* list, UINT command) {
-    if (list) list->OnChooseItem(command);
+    if (list) list->DropDownListBox::OnChooseItem(command);
 }
 
 // Symbol: ?OnDrawItem@CMFCDropDownListBox@@UEAAXPEAVCDC@@PEAVCMFCToolBarMenuButton@@H@Z
 extern "C" void MS_ABI impl__OnDrawItem_CMFCDropDownListBox__UEAAXPEAVCDC__PEAVCMFCToolBarMenuButton__H_Z(
     DropDownListBox* list, CDC* dc, CMFCToolBarMenuButton* item, BOOL hot) {
-    if (list) list->OnDrawItem(dc, item, hot);
+    if (list) list->DropDownListBox::OnDrawItem(dc, item, hot);
 }
 
 // Symbol: ?OnGetItemSize@CMFCDropDownListBox@@UEAA?AVCSize@@PEAVCDC@@PEAVCMFCToolBarMenuButton@@V2@@Z
@@ -392,7 +392,7 @@ extern "C" CSize* MS_ABI impl__OnGetItemSize_CMFCDropDownListBox__UEAA_AVCSize__
     DropDownListBox* list, CSize* result, CDC* dc, CMFCToolBarMenuButton* item, long long sizeDefault) {
     if (!result) return nullptr;
     const CSize fallback(static_cast<LONG>(sizeDefault), static_cast<LONG>(static_cast<std::uint64_t>(sizeDefault) >> 32));
-    *result = list ? list->OnGetItemSize(dc, item, fallback) : fallback;
+    *result = list ? list->DropDownListBox::OnGetItemSize(dc, item, fallback) : fallback;
     return result;
 }
 

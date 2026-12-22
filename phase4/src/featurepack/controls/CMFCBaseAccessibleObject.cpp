@@ -1238,3 +1238,17 @@ void* const g_XAccessible_vtbl[kXAccVtblSlots] = {
 };
 #undef VT
 }  // namespace
+
+// The C++ class that ribbon elements, panels and categories derive from. An
+// exported constructor call builds the same object with the table above.
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCBaseAccessibleObject__SAPEAUCRuntimeClass__XZ();
+CMFCBaseAccessibleObject::CMFCBaseAccessibleObject() {
+    static_assert(offsetof(CMFCBaseAccessibleObject, m_AccData) == kOff_m_AccData);
+    static_assert(offsetof(CMFCBaseAccessibleObject, m_xAccessible) == kOff_m_xAccessible);
+    m_xAccessible = const_cast<void**>(&g_XAccessible_vtbl[0]);
+    impl__EnableAutomation_CCmdTarget__QEAAXXZ(this);
+}
+CMFCBaseAccessibleObject::~CMFCBaseAccessibleObject() { impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(this); }
+CRuntimeClass* CMFCBaseAccessibleObject::GetRuntimeClass() const {
+    return impl__GetThisClass_CMFCBaseAccessibleObject__SAPEAUCRuntimeClass__XZ();
+}

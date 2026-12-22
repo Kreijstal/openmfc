@@ -135,8 +135,8 @@ CMFCRibbonButton* DefaultButton(const CMFCRibbonPanel* panel, bool create = fals
     if (create && !button) {
         button.reset(OpenMfcNewDefaultPanelButton(const_cast<CMFCRibbonPanel*>(panel), PanelAccess::Icon(panel)));
         auto& state = PanelExtras()[panel];
-        rs::State(button.get()).keys = state.strDefaultButtonKeys;
-        rs::State(button.get()).menuKeys = state.strDefaultButtonMenuKeys;
+        button.get()->m_strKeys = state.strDefaultButtonKeys;
+        button.get()->m_strMenuKeys = state.strDefaultButtonMenuKeys;
         rs::CallSetParentMenu(button.get(), state.parentMenu);
     }
     return button.get();
@@ -267,11 +267,11 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
 // Symbol: ?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
     CMFCRibbonPanel* pThis, CMFCRibbonBaseElement* pElement) {
-    if (pThis && pElement) pThis->Add(pElement);
+    if (pThis && pElement) pThis->CMFCRibbonPanel::Add(pElement);
 }
 // Symbol: ?AddSeparator@CMFCRibbonPanel@@UEAAXXZ
 extern "C" void MS_ABI impl__AddSeparator_CMFCRibbonPanel__UEAAXXZ(CMFCRibbonPanel* pThis) {
-    if (pThis) pThis->AddSeparator();
+    if (pThis) pThis->CMFCRibbonPanel::AddSeparator();
 }
 // Symbol: ?GetCount@CMFCRibbonPanel@@QEBAHXZ
 extern "C" int MS_ABI impl__GetCount_CMFCRibbonPanel__QEBAHXZ(const CMFCRibbonPanel* pThis) {
@@ -344,15 +344,13 @@ extern "C" CMFCRibbonButtonsGroup* MS_ABI impl__AddToolBar_CMFCRibbonPanel__QEAA
         ::SizeofResource(instance, res) < (4u + data[3]) * sizeof(WORD)) return nullptr;
 
     auto group = std::make_unique<CMFCRibbonButtonsGroup>();
-    auto& images = rs::State(group.get()).images;
-    images = std::make_unique<rs::GroupImages>();
     const SIZE size{data[1], data[2]};
-    images->normal.SetImageSize(size);
-    images->hot.SetImageSize(size);
-    images->disabled.SetImageSize(size);
-    if (!images->normal.Load(cold ? cold : toolbar, instance) ||
-        (hot && !images->hot.Load(hot, instance)) ||
-        (disabled && !images->disabled.Load(disabled, instance))) return nullptr;
+    group->m_Images.SetImageSize(size);
+    group->m_HotImages.SetImageSize(size);
+    group->m_DisabledImages.SetImageSize(size);
+    if (!group->m_Images.Load(cold ? cold : toolbar, instance) ||
+        (hot && !group->m_HotImages.Load(hot, instance)) ||
+        (disabled && !group->m_DisabledImages.Load(disabled, instance))) return nullptr;
 
     int imageIndex = 0;
     for (unsigned i = 0; i < data[3]; ++i) {
@@ -455,16 +453,15 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonPanel__MEAAXAEAV1__Z(
     target.palette = source.palette;
     target.strDefaultButtonKeys = source.strDefaultButtonKeys;
     target.strDefaultButtonMenuKeys = source.strDefaultButtonMenuKeys;
-    auto& defaults = rs::State(target.defaultButton.get());
-    defaults.keys = source.strDefaultButtonKeys;
-    defaults.menuKeys = source.strDefaultButtonMenuKeys;
+    target.defaultButton->m_strKeys = source.strDefaultButtonKeys;
+    target.defaultButton->m_strMenuKeys = source.strDefaultButtonMenuKeys;
     if (auto* original = source.launchButton.get()) {
         auto* button = OpenMfcNewLaunchButton(pThis);
         target.launchButton.reset(button);
         button->SetID(original->GetID());
         button->SetImageIndex(original->GetImageIndex(FALSE), FALSE);
         button->SetOriginal(original);
-        rs::State(button).keys = rs::State(original).keys;
+        button->m_strKeys = original->m_strKeys;
     }
     for (auto& item : items) {
         if (item) pThis->Add(item.release());
@@ -513,7 +510,7 @@ extern "C" void MS_ABI impl__EnableLaunchButton_CMFCRibbonPanel__QEAAXIHPEB_W_Z(
     if (!launch) launch.reset(OpenMfcNewLaunchButton(pThis));
     launch->SetID(uiCmdID);
     launch->SetImageIndex(imageIndex, FALSE);
-    rs::State(launch.get()).keys = keys ? keys : L"";
+    launch.get()->m_strKeys = keys ? keys : L"";
     rs::CallSetParentMenu(launch.get(), state.parentMenu);
     for (const auto& entry : openmfc::ribbon_state::RibbonCategoryStates()) {
         const auto& panels = entry.second.panels;
@@ -1259,7 +1256,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__MouseButtonDown_CMFCRibbonPanel__
         rs::VSlot<void (*)(void*, long long)>(item, 0x430)(item, point);
     else if (rs::IsKindOf(item, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(item);
-        slider->fields.pressed = TRUE;
+        slider->bIsPressed = TRUE;
         impl__OnLButtonDown_CMFCRibbonSlider__MEAAXVCPoint___Z(slider, point);
     } else if (rs::IsKindOf(item, "CMFCRibbonDefaultPanelButton"))
         impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(item, point);
@@ -1293,12 +1290,12 @@ extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
         rs::VSlot<void (*)(void*, long long)>(item, 0x438)(item, point);
     else if (rs::IsKindOf(item, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(item);
-        slider->fields.pressed = FALSE;
+        slider->bIsPressed = FALSE;
         impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(slider, point);
     } else if (rs::IsKindOf(item, "CMFCRibbonGalleryIcon")) {
         auto* icon = static_cast<CMFCRibbonGalleryIcon*>(item);
-        if (icon->pressed && ::PtInRect(&rs::State(icon).rect, UnpackPoint(point))) {
-            icon->pressed = FALSE;
+        if (icon->bIsPressed && ::PtInRect(&rs::State(icon).rect, UnpackPoint(point))) {
+            icon->bIsPressed = FALSE;
             icon->Click();
         }
     } else if (rs::IsKindOf(item, "CMFCRibbonLinkCtrl")) {
@@ -1856,8 +1853,8 @@ extern "C" void MS_ABI impl__ShowDefaultButton_CMFCRibbonPanel__IEAAXPEAVCDC___Z
     auto& state = PanelExtras()[pThis];
     auto* button = DefaultButton(pThis, true);
     auto& base = rs::State(button);
-    base.keys = state.strDefaultButtonKeys;
-    base.menuKeys = state.strDefaultButtonMenuKeys;
+    button->m_strKeys = state.strDefaultButtonKeys;
+    button->m_strMenuKeys = state.strDefaultButtonMenuKeys;
     state.pHighlighted = nullptr;
     state.caption = {};
     for (auto* item : PanelElements(pThis)) rs::PlaceElement(item, pDC, {});

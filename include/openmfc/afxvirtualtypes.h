@@ -33,6 +33,8 @@ class CMFCRibbonLinkCtrl;
 class CMFCRibbonPanelMenu;
 class CMFCRibbonPanelMenuBar;
 class CMFCRibbonRichEditCtrl;
+class CMFCRibbonQuickAccessToolBar;
+class CMFCRibbonKeyTip;
 class CMFCStatusBarPaneInfo;
 class CMFCToolTipCtrl;
 class CMFCToolBarComboBoxEdit;

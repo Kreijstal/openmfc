@@ -18,43 +18,46 @@ using openmfc::ribbon_state::RibbonCategoryStates;
 
 namespace {
 struct TabsGroup final : CMFCRibbonButtonsGroup {
-    CAccessibilityData data;
-    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButtonsGroup) - sizeof(CAccessibilityData)]{};
-    RECT rect{};
-    CMFCRibbonBar* bar = nullptr;
-    BYTE beforeButtons[0x180 - 0xe0]{};
-    CArray<CMFCRibbonTab*, CMFCRibbonTab*> tabs;
-    BYTE tail[0x670 - 0x1a8]{};
+    // The tabs belong to their categories, so this group must not delete them.
+    ~TabsGroup() override { m_arButtons.RemoveAll(); }
 
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonTabsGroup__SAPEAUCRuntimeClass__XZ();
     }
 
     void Clear() {
-        tabs.RemoveAll();
+        m_arButtons.RemoveAll();
         rect = {};
     }
 
     void Append(CMFCRibbonTab* tab) {
         if (!tab) return;
         const RECT bounds = rs::Rect(tab);
-        tabs.Add(tab);
+        m_arButtons.Add(tab);
         ::UnionRect(&rect, &rect, &bounds);
     }
 
     CMFCRibbonTab* Child(long child) const {
-        return child > 0 && child <= tabs.GetCount() ? tabs[child - 1] : nullptr;
+        return child > 0 && child <= m_arButtons.GetCount() ? static_cast<CMFCRibbonTab*>(m_arButtons[child - 1]) : nullptr;
     }
 
     CMFCRibbonBar* Parent() const {
-        auto* parent = bar ? bar : GetTopLevelRibbonBar();
+        auto* parent = GetTopLevelRibbonBar();
         const auto& bars = openmfc::ribbon_state::RibbonBarStates();
         return parent && bars.count(parent) && parent->GetSafeHwnd() ? parent : nullptr;
     }
+
+    // The virtual functions that this class overrides.
+    HRESULT get_accParent(IDispatch** parent) override;
+    HRESULT get_accChildCount(long* count) override;
+    HRESULT get_accDefaultAction(VARIANT child, BSTR* action) override;
+    HRESULT accNavigate(long direction, VARIANT start, VARIANT* end) override;
+    HRESULT accHitTest(long x, long y, VARIANT* child) override;
+    HRESULT accDoDefaultAction(VARIANT child) override;
+    BOOL OnSetAccData(long child) override;
+    BOOL SetACCData(CWnd* parent, CAccessibilityData& data) override;
 };
 static_assert(offsetof(TabsGroup, rect) == 0xc8);
-static_assert(offsetof(TabsGroup, bar) == 0xd8);
-static_assert(offsetof(TabsGroup, tabs) == 0x180);
 static_assert(sizeof(TabsGroup) == 0x670);
 
 void AppendVisible(TabsGroup& group, CMFCRibbonCategory* category) {
@@ -63,7 +66,7 @@ void AppendVisible(TabsGroup& group, CMFCRibbonCategory* category) {
     auto* tab = entry->second.tab.get();
     const auto* state = rs::Find(tab);
     if (!tab || !state || !state->bIsVisible || rs::RectIsEmpty(state->rect)) return;
-    if (!group.bar) group.bar = category->GetParentRibbonBar();
+    if (!group.pRibbonBar) group.pRibbonBar = category->GetParentRibbonBar();
     group.Append(tab);
 }
 } // namespace
@@ -71,7 +74,7 @@ void AppendVisible(TabsGroup& group, CMFCRibbonCategory* category) {
 // Called after layout and removal, before releasing the owning category.
 void OpenMfcUpdateTabs(CMFCRibbonBar& bar) {
     auto& group = *reinterpret_cast<TabsGroup*>(bar.m_Tabs);
-    group.bar = &bar;
+    group.pRibbonBar = &bar;
     group.Clear();
     for (int i = 0; i < bar.GetCategoryCount(); ++i) AppendVisible(group, bar.GetCategory(i));
 }
@@ -82,7 +85,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_PEAVCMFCRibbonBaseElem
     if (!pThis) return nullptr;
     auto* group = new (pThis) TabsGroup;
     if (rs::IsKindOf(element, "CMFCRibbonTab")) {
-        group->bar = element->GetTopLevelRibbonBar();
+        group->pRibbonBar = element->GetTopLevelRibbonBar();
         group->Append(static_cast<CMFCRibbonTab*>(element));
     }
     return group;
@@ -106,11 +109,11 @@ extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void* pThis) {
 // Symbol: ?OnSetAccData@CMFCRibbonTabsGroup@@MEAAHJ@Z
 extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(TabsGroup* group, long child) {
     if (!group) return FALSE;
-    group->data = CAccessibilityData();
+    group->m_AccData = CAccessibilityData();
     auto* tab = group->Child(child);
     auto* parent = group->Parent();
     return tab && parent && impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        tab, parent, group->data);
+        tab, parent, group->m_AccData);
 }
 
 // Symbol: ?SetACCData@CMFCRibbonTabsGroup@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
@@ -124,7 +127,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVC
     if (auto* parent = group->Parent())
         ::MapWindowPoints(parent->GetSafeHwnd(), nullptr, reinterpret_cast<POINT*>(&rect), 2);
     data.m_rectAccLocation = CRect(rect);
-    group->data = data;
+    group->m_AccData = data;
     return TRUE;
 }
 
@@ -139,7 +142,7 @@ extern "C" void MS_ABI impl__UpdateTabs_CMFCRibbonTabsGroup__QEAAXAEAV__CArray_P
 // Symbol: ?accDoDefaultAction@CMFCRibbonTabsGroup@@MEAAJUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVARIANT___Z(
     TabsGroup* group, VARIANT child) {
-    if (!group || child.vt != VT_I4 || child.lVal < 0 || child.lVal > group->tabs.GetCount()) return E_INVALIDARG;
+    if (!group || child.vt != VT_I4 || child.lVal < 0 || child.lVal > group->m_arButtons.GetCount()) return E_INVALIDARG;
     auto* tab = group->Child(child.lVal);
     if (!tab || !group->Parent()) return S_FALSE;
     impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ(tab);
@@ -156,8 +159,8 @@ extern "C" long MS_ABI impl__accHitTest_CMFCRibbonTabsGroup__MEAAJJJPEAUtagVARIA
     child->lVal = CHILDID_SELF;
     POINT point{x, y};
     ::ScreenToClient(bar->GetSafeHwnd(), &point);
-    for (long i = 0; i < group->tabs.GetCount(); ++i) {
-        const RECT rect = rs::Rect(group->tabs[i]);
+    for (long i = 0; i < group->m_arButtons.GetCount(); ++i) {
+        const RECT rect = rs::Rect(group->m_arButtons[i]);
         if (::PtInRect(&rect, point)) {
             child->lVal = i + 1;
             impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(group, i + 1);
@@ -173,9 +176,9 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonTabsGroup__MEAAJJUtagVARIANT_
     if (!group || !end) return E_INVALIDARG;
     end->vt = VT_EMPTY;
     if (start.vt != VT_I4) return E_INVALIDARG;
-    if (!group->Parent() || group->tabs.IsEmpty()) return S_FALSE;
+    if (!group->Parent() || group->m_arButtons.IsEmpty()) return S_FALSE;
     long child = start.lVal;
-    const auto count = static_cast<long>(group->tabs.GetCount());
+    const auto count = static_cast<long>(group->m_arButtons.GetCount());
     switch (direction) {
     case NAVDIR_RIGHT:
     case NAVDIR_NEXT:
@@ -204,7 +207,7 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonTabsGroup__MEAAJJUtagVARIANT_
 extern "C" long MS_ABI impl__get_accChildCount_CMFCRibbonTabsGroup__MEAAJPEAJ_Z(
     TabsGroup* group, long* count) {
     if (!group || !count) return E_INVALIDARG;
-    *count = static_cast<long>(group->tabs.GetCount());
+    *count = static_cast<long>(group->m_arButtons.GetCount());
     return S_OK;
 }
 
@@ -225,4 +228,38 @@ extern "C" long MS_ABI impl__get_accParent_CMFCRibbonTabsGroup__MEAAJPEAPEAUIDis
     if (!group || !parent) return E_INVALIDARG;
     *parent = static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(group->Parent()));
     return *parent ? S_OK : S_FALSE;
+}
+
+namespace {
+HRESULT TabsGroup::get_accParent(IDispatch** parent) {
+    return impl__get_accParent_CMFCRibbonTabsGroup__MEAAJPEAPEAUIDispatch___Z(this, parent);
+}
+
+HRESULT TabsGroup::get_accChildCount(long* count) {
+    return impl__get_accChildCount_CMFCRibbonTabsGroup__MEAAJPEAJ_Z(this, count);
+}
+
+HRESULT TabsGroup::get_accDefaultAction(VARIANT child, BSTR* action) {
+    return impl__get_accDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVARIANT__PEAPEA_W_Z(this, child, action);
+}
+
+HRESULT TabsGroup::accNavigate(long direction, VARIANT start, VARIANT* end) {
+    return impl__accNavigate_CMFCRibbonTabsGroup__MEAAJJUtagVARIANT__PEAU2__Z(this, direction, start, end);
+}
+
+HRESULT TabsGroup::accHitTest(long x, long y, VARIANT* child) {
+    return impl__accHitTest_CMFCRibbonTabsGroup__MEAAJJJPEAUtagVARIANT___Z(this, x, y, child);
+}
+
+HRESULT TabsGroup::accDoDefaultAction(VARIANT child) {
+    return impl__accDoDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVARIANT___Z(this, child);
+}
+
+BOOL TabsGroup::OnSetAccData(long child) {
+    return impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(this, child);
+}
+
+BOOL TabsGroup::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, data);
+}
 }

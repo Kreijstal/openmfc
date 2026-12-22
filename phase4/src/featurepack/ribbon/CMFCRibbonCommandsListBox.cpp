@@ -55,7 +55,7 @@ int OpenMfcAddRibbonCommand(void* list, CMFCRibbonBaseElement* item) {
     if (id) {
         const int index = impl__GetCommandIndex_CMFCRibbonCommandsListBox__QEBAHI_Z(list, id);
         auto* existing = RibbonCommandsListBoxItemData(list, index);
-        if (existing && (box->m_bCommandsOnly || rs::State(existing).items.empty())) return LB_ERR;
+        if (existing && (box->m_bCommandsOnly || rs::Items(existing).empty())) return LB_ERR;
     }
     const auto label = ItemLabel(item);
     const int index = static_cast<int>(::SendMessageW(box->m_hWnd, LB_ADDSTRING, 0,

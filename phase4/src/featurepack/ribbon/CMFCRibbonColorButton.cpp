@@ -27,16 +27,12 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonColorMenuButton__S
 namespace {
 struct ColorMenuButton final : CMFCRibbonButton {
     enum Action { None, Automatic, Other };
-    BYTE beforeCheck[0x14c - sizeof(CMFCRibbonButton)]{};
-    BOOL checked = FALSE;
-    BYTE beforeOwner[0x270 - 0x150]{};
     ColorButton* owner;
     Action action;
 
     ColorMenuButton(ColorButton* parent = nullptr, Action command = None, LPCWSTR label = nullptr)
         : CMFCRibbonButton(parent ? parent->GetID() : 0, label), owner(parent), action(command) {
-        checked = parent && action == Automatic && parent->color == CLR_INVALID;
-        rs::State(this).bIsChecked = checked;
+        bIsChecked = parent && action == Automatic && parent->color == CLR_INVALID;
     }
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonColorMenuButton__SAPEAUCRuntimeClass__XZ();
@@ -62,7 +58,8 @@ void Fill(HDC dc, RECT bounds, COLORREF color) {
 void Init(ColorButton& self) {
     self.automatic = RGB(0, 0, 0);
     self.highlighted = CLR_INVALID;
-    self.defaultCommand = self.ownerDraw = self.buttonMode = self.smallIcons = TRUE;
+    self.m_bIsDefaultCommand = self.ownerDraw = self.buttonMode = self.smallIcons = TRUE;
+    self.defaultButtonStyle = FALSE;
     self.automaticOnTop = TRUE;
     self.automaticBorder = self.hasAutomatic = self.hasOther = self.grouped = self.simple = FALSE;
     self.iconsPerRow = 5;
@@ -144,7 +141,7 @@ void CMFCRibbonColorButton::DrawCell(CDC* dc, CRect rect, int index, CMFCRibbonG
     const int vertical = contiguous ? 0 : 2;
     RECT bounds{rect.left + 2, rect.top + vertical, rect.right - 2, rect.bottom - vertical};
     Fill(dc->GetSafeHdc(), bounds, value);
-    const bool hot = entry && (entry->highlighted || rs::State(entry).bIsHighlighted);
+    const bool hot = entry && entry->bIsHighlighted;
     const int frame = value == color || hot ? COLOR_HIGHLIGHT : COLOR_3DSHADOW;
     ::FrameRect(dc->GetSafeHdc(), &bounds, ::GetSysColorBrush(frame));
     if (value == color) {
@@ -224,7 +221,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonColorButton__SAPEAVCObje
 // Symbol: ?DrawImage@CMFCRibbonColorButton@@MEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonColorButton__MEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
     ColorButton* self, CDC* dc, CMFCRibbonBaseElement::RibbonImageType type, CRect rect) {
-    if (self) self->DrawImage(dc, type, rect);
+    if (self) self->ColorButton::DrawImage(dc, type, rect);
 }
 
 // Symbol: ?EnableAutomaticButton@CMFCRibbonColorButton@@QEAAXPEB_WKH0HH@Z

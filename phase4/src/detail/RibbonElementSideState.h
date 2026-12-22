@@ -1,19 +1,7 @@
 #pragma once
-// Side-table model of the retail CMFCRibbonBaseElement / CMFCRibbonButton /
-// CMFCRibbonButtonsGroup members that OpenMFC's compact declarations in
-// include/openmfc/afxmfc.h do not carry.
-//
-// Why a side table and not the retail offsets: every constructor of these
-// classes (featurepack/ribbon/Thunks.cpp) placement-constructs the compact
-// OpenMFC object, so the retail members (afxbaseribbonelement.h: m_rect at
-// +0xc8, m_pRibbonBar +0xd8, m_pParent +0xe0, m_pOriginal +0xe8, m_pParentGroup
-// +0xf0, m_pParentMenu +0xf8, m_pPopupMenu +0x108, m_dwData +0x110, the BOOL
-// flags +0x124..+0x17c; afxribbonbutton.h m_arSubItems; afxribbonbuttonsgroup.h
-// m_arButtons at +0x180) are never initialised there, and objects created inside
-// this DLL are not even retail-sized.  The retail field each entry stands for is
-// named next to it; bodies that use this table cite the retail RVA they follow.
-//
-// Entries are created on first use and dropped by ~CMFCRibbonBaseElement.
+// Access to the state of ribbon elements, and dispatch to their functions.
+// The members are declared in openmfc/afxmfc.h at the offsets of the public
+// headers, so this works for library objects and for application classes.
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
@@ -40,77 +28,22 @@ class CMFCPopupMenu;
 
 namespace openmfc { namespace ribbon_side {
 
-struct GroupImages {
-    CMFCToolBarImages normal, hot, disabled;
-};
-
-struct ElementState {
-    CString keys, menuKeys;
-    RECT rect = {0, 0, 0, 0};                      // m_rect              +0xc8
-    CMFCRibbonBar* pRibbonBar = nullptr;           // m_pRibbonBar        +0xd8
-    CMFCRibbonCategory* pParent = nullptr;         // m_pParent           +0xe0
-    CMFCRibbonBaseElement* pOriginal = nullptr;    // m_pOriginal         +0xe8
-    CMFCRibbonButtonsGroup* pParentGroup = nullptr;// m_pParentGroup      +0xf0
-    CMFCRibbonPanelMenuBar* pParentMenu = nullptr; // m_pParentMenu       +0xf8
-    int location = 0;                              // m_Location          +0x100
-    CMFCPopupMenu* pPopupMenu = nullptr;           // m_pPopupMenu        +0x108
-    DWORD_PTR dwData = 0;                          // m_dwData            +0x110
-    BOOL bTextAlwaysOnRight = FALSE;               // +0x124
-    BOOL bDontNotify = FALSE;                      // +0x128
-    BOOL bCompactMode = FALSE;                     // +0x12c
-    BOOL bIntermediateMode = FALSE;                // +0x130
-    BOOL bFloatyMode = FALSE;                      // +0x134
-    BOOL bQuickAccessMode = FALSE;                 // +0x138
-    BOOL bIsHighlighted = FALSE;                   // +0x13c
-    BOOL bIsFocused = FALSE;                       // +0x140
-    BOOL bIsPressed = FALSE;                       // +0x144
-    BOOL bIsDisabled = FALSE;                      // +0x148
-    BOOL bIsChecked = FALSE;                       // +0x14c
-    BOOL bIsRadio = FALSE;                         // +0x150
-    BOOL bIsDroppedDown = FALSE;                   // +0x154
-    BOOL bShowGroupBorder = FALSE;                 // +0x158
-    BOOL bIsVisible = TRUE;                        // +0x15c (ctor stores 1)
-    BOOL bIsDefaultMenuLook = FALSE;               // +0x160
-    BOOL bIsAlwaysLarge = FALSE;                   // +0x164
-    BOOL bDrawDefaultIcon = TRUE;                  // +0x168 (ctor stores 1)
-    BOOL bIsOnPaletteTop = FALSE;                  // +0x16c
-    BOOL bOnBeforeShowItemMenuIsSent = FALSE;      // +0x170
-    BOOL bEnableUpdateTooltipInfo = TRUE;          // +0x174 (ctor stores 1)
-    BOOL bEnableTooltipInfoShortcut = TRUE;        // +0x178 (ctor stores 1)
-    BOOL bIsTabElement = FALSE;                    // +0x17c
-    // CMFCRibbonButton::m_arSubItems (+0x248) or
-    // CMFCRibbonButtonsGroup::m_arButtons (+0x180), depending on the class.
-    std::vector<CMFCRibbonBaseElement*> items;
-    std::unique_ptr<GroupImages> images;
-    bool tabTruncated = false;
-    int tabFullWidth = 0;
-};
+using ElementState = CMFCRibbonElementState;
 
 inline std::recursive_mutex& Mutex() {
     static std::recursive_mutex m;
     return m;
 }
 
-inline std::unordered_map<const void*, ElementState>& Table() {
-    static std::unordered_map<const void*, ElementState> t;
-    return t;
+inline ElementState& State(const CMFCRibbonBaseElement* element) {
+    return *const_cast<CMFCRibbonBaseElement*>(element);
 }
+inline const ElementState* Find(const CMFCRibbonBaseElement* element) { return element; }
 
-// unordered_map nodes are stable, so the reference stays valid until Drop().
-inline ElementState& State(const void* pElement) {
-    std::lock_guard<std::recursive_mutex> lock(Mutex());
-    return Table()[pElement];
-}
-
-inline const ElementState* Find(const void* pElement) {
-    std::lock_guard<std::recursive_mutex> lock(Mutex());
-    auto it = Table().find(pElement);
-    return it == Table().end() ? nullptr : &it->second;
-}
-
-inline void Drop(const void* pElement) {
-    std::lock_guard<std::recursive_mutex> lock(Mutex());
-    Table().erase(pElement);
+// Callers that hold an element behind an opaque pointer or in the storage of a
+// ribbon bar name it here. The element is always the first part of the object.
+inline CMFCRibbonBaseElement* Element(const void* object) {
+    return static_cast<CMFCRibbonBaseElement*>(const_cast<void*>(object));
 }
 
 // OpenMFC has two CRuntimeClass descriptors per ribbon class (see the comment
@@ -137,9 +70,59 @@ inline bool RectIsEmpty(const RECT& rc) {
     return rc.right <= rc.left || rc.bottom <= rc.top;
 }
 
-inline RECT Rect(const void* element) {
+// A point as the exported functions receive it: both coordinates in one register.
+inline long long PackPoint(CPoint point) {
+    long long packed;
+    static_assert(sizeof point == sizeof packed);
+    std::memcpy(&packed, &point, sizeof packed);
+    return packed;
+}
+
+inline RECT Rect(const CMFCRibbonBaseElement* element) {
     const auto* state = Find(element);
     return state ? state->rect : RECT{};
+}
+
+// The elements inside a button (its menu) or a button group.
+class ItemList {
+public:
+    explicit ItemList(CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements) : m_elements(&elements) {}
+    CMFCRibbonBaseElement** begin() const { return m_elements->GetData(); }
+    CMFCRibbonBaseElement** end() const { return begin() + size(); }
+    size_t size() const { return static_cast<size_t>(m_elements->GetSize()); }
+    bool empty() const { return m_elements->GetSize() == 0; }
+    CMFCRibbonBaseElement*& operator[](size_t index) const { return begin()[index]; }
+    CMFCRibbonBaseElement* front() const { return begin()[0]; }
+    CMFCRibbonBaseElement* back() const { return end()[-1]; }
+    void push_back(CMFCRibbonBaseElement* element) const { m_elements->Add(element); }
+    CMFCRibbonBaseElement** insert(CMFCRibbonBaseElement** position, CMFCRibbonBaseElement* element) const {
+        const auto index = position - begin();
+        m_elements->InsertAt(index, element);
+        return begin() + index;
+    }
+    CMFCRibbonBaseElement** erase(CMFCRibbonBaseElement** position) const {
+        const auto index = position - begin();
+        m_elements->RemoveAt(index);
+        return begin() + index;
+    }
+    void reserve(size_t) const {}
+    void clear() const { m_elements->RemoveAll(); }
+    std::vector<CMFCRibbonBaseElement*> release() const {
+        std::vector<CMFCRibbonBaseElement*> elements(begin(), end());
+        clear();
+        return elements;
+    }
+
+private:
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>* m_elements;
+};
+
+inline ItemList Items(const CMFCRibbonBaseElement* element) {
+    auto* owner = const_cast<CMFCRibbonBaseElement*>(element);
+    if (IsKindOf(owner, "CMFCRibbonButtonsGroup")) return ItemList(static_cast<CMFCRibbonButtonsGroup*>(owner)->m_arButtons);
+    if (IsKindOf(owner, "CMFCRibbonButton")) return ItemList(static_cast<CMFCRibbonButton*>(owner)->m_arSubItems);
+    static CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> none;
+    return ItemList(none);
 }
 
 // The panel and button group use the same measurement and layout rules.
@@ -147,6 +130,10 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
 CSize MeasureElement(CMFCRibbonBaseElement* element, CDC* dc);
 void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds);
 void DrawElement(CMFCRibbonBaseElement* element, CDC* dc);
+// What the library's own functions do. The exported bodies of the virtual
+// functions use these, because the functions above call those virtuals.
+CSize MeasureContent(CMFCRibbonBaseElement* element, CDC* dc);
+void DrawContent(CMFCRibbonBaseElement* element, CDC* dc);
 CSize MeasureKeys(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu);
 CRect KeyTipRect(CMFCRibbonBaseElement* element, CDC* dc, BOOL menu);
 void LayoutTabs(CMFCRibbonBar& bar, CDC& dc, const RECT& client);
@@ -154,15 +141,8 @@ CMFCRibbonTab* HitTab(CMFCRibbonBar& bar, CPoint point);
 void DrawTabs(CMFCRibbonBar& bar, CDC& dc);
 
 
-// ---------------------------------------------------------------------------
-// Virtual dispatch.  Retail calls the element virtuals through the object's own
-// vftable.  An object a CLIENT built (class compiled against the real MFC
-// headers) has a retail-shaped vftable, so the retail slot is used; an object
-// this DLL built carries OpenMFC's compact vftable, where those slots do not
-// exist, so the retail BASE behaviour is applied to the side state instead (a
-// DEVIATION: an OpenMFC-side override is not reached).  The vptr's home image
-// tells the two apart (same test as core/frame/CFrameImpl.cpp IsOwnObject).
-// ---------------------------------------------------------------------------
+// True for objects whose virtual functions this DLL supplied, false for classes
+// that an application derived.
 }} // namespace openmfc::ribbon_side
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace openmfc { namespace ribbon_side {
@@ -215,7 +195,7 @@ enum ElementSlot : unsigned {
 
 using BoolGetterFn = BOOL (*)(const void*);
 
-inline BOOL ElementFlag(const void* pElement, unsigned slot, BOOL ElementState::*member) {
+inline BOOL ElementFlag(const CMFCRibbonBaseElement* pElement, unsigned slot, BOOL ElementState::*member) {
     if (!IsOwnObject(pElement)) return VSlot<BoolGetterFn>(pElement, slot)(pElement);
     const ElementState* st = Find(pElement);
     return st ? st->*member : ElementState().*member;
@@ -315,170 +295,32 @@ int MS_ABI impl__AddToListBox_CMFCRibbonButtonsGroup__MEAAHPEAVCMFCRibbonCommand
 
 namespace openmfc { namespace ribbon_side {
 
-#define OPENMFC_RS_GROUP(p) reinterpret_cast<CMFCRibbonButtonsGroup*>(p)
-#define OPENMFC_RS_BUTTON(p) reinterpret_cast<CMFCRibbonButton*>(p)
-
-// Each Call* helper performs the retail virtual call on `e` (vftable slot
-// named after it) with the dispatch rule described above.
-inline CMFCRibbonBaseElement* CallFind(CMFCRibbonBaseElement* e, const CMFCRibbonBaseElement* p) {
-    if (!IsOwnObject(e)) return VSlot<CMFCRibbonBaseElement* (*)(void*, const void*)>(e, kSlotFind)(e, p);
-    if (KindOf(e) == OwnKind::Group) return impl__Find_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__PEBV2__Z(OPENMFC_RS_GROUP(e), p);
-    return impl__Find_CMFCRibbonBaseElement__UEAAPEAV1_PEBV1__Z(e, p);
-}
-inline CMFCRibbonBaseElement* CallFindByID(CMFCRibbonBaseElement* e, unsigned int id) {
-    if (!IsOwnObject(e)) return VSlot<CMFCRibbonBaseElement* (*)(void*, unsigned int)>(e, kSlotFindByID)(e, id);
-    switch (KindOf(e)) {
-    case OwnKind::Group: return impl__FindByID_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__I_Z(OPENMFC_RS_GROUP(e), id);
-    case OwnKind::Button: return impl__FindByID_CMFCRibbonButton__MEAAPEAVCMFCRibbonBaseElement__I_Z(OPENMFC_RS_BUTTON(e), id);
-    default: return impl__FindByID_CMFCRibbonBaseElement__UEAAPEAV1_I_Z(e, id);
-    }
-}
-inline CMFCRibbonBaseElement* CallFindByData(CMFCRibbonBaseElement* e, unsigned long long d) {
-    if (!IsOwnObject(e)) return VSlot<CMFCRibbonBaseElement* (*)(void*, unsigned long long)>(e, kSlotFindByData)(e, d);
-    switch (KindOf(e)) {
-    case OwnKind::Group: return impl__FindByData_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement___K_Z(OPENMFC_RS_GROUP(e), d);
-    case OwnKind::Button: return impl__FindByData_CMFCRibbonButton__MEAAPEAVCMFCRibbonBaseElement___K_Z(OPENMFC_RS_BUTTON(e), d);
-    default: return impl__FindByData_CMFCRibbonBaseElement__UEAAPEAV1__K_Z(e, d);
-    }
-}
-inline CMFCRibbonBaseElement* CallFindByOriginal(CMFCRibbonBaseElement* e, CMFCRibbonBaseElement* o) {
-    if (!IsOwnObject(e)) return VSlot<CMFCRibbonBaseElement* (*)(void*, void*)>(e, kSlotFindByOriginal)(e, o);
-    if (KindOf(e) == OwnKind::Group) return impl__FindByOriginal_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__PEAV2__Z(OPENMFC_RS_GROUP(e), o);
-    return impl__FindByOriginal_CMFCRibbonBaseElement__UEAAPEAV1_PEAV1__Z(e, o);
-}
-inline void CallGetElementsByID(CMFCRibbonBaseElement* e, unsigned int id, RibbonElementArray& ar) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, unsigned int, RibbonElementArray&)>(e, kSlotGetElementsByID)(e, id, ar); return; }
-    switch (KindOf(e)) {
-    case OwnKind::Group: impl__GetElementsByID_CMFCRibbonButtonsGroup__MEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(OPENMFC_RS_GROUP(e), id, ar); return;
-    case OwnKind::Button: impl__GetElementsByID_CMFCRibbonButton__MEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(OPENMFC_RS_BUTTON(e), id, ar); return;
-    default: impl__GetElementsByID_CMFCRibbonBaseElement__UEAAXIAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(e, id, ar); return;
-    }
-}
-inline void CallGetItemIDsList(CMFCRibbonBaseElement* e, CList<unsigned int, unsigned int>& lst) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, CList<unsigned int, unsigned int>&)>(e, 0x478)(e, lst); return; }
-    if (KindOf(e) == OwnKind::Group) { impl__GetItemIDsList_CMFCRibbonButtonsGroup__MEBAXAEAV__CList_II___Z(OPENMFC_RS_GROUP(e), lst); return; }
-    impl__GetItemIDsList_CMFCRibbonBaseElement__MEBAXAEAV__CList_II___Z(e, lst);
-}
-inline void CallGetVisibleElements(CMFCRibbonBaseElement* e, RibbonElementArray& ar) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, RibbonElementArray&)>(e, kSlotGetVisibleElements)(e, ar); return; }
-    if (KindOf(e) == OwnKind::Group) { impl__GetVisibleElements_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(OPENMFC_RS_GROUP(e), ar); return; }
-    impl__GetVisibleElements_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(e, ar);
-}
-#define OPENMFC_RS_STATE_GETTER(Name, Slot) \
-inline CMFCRibbonBaseElement* Call##Name(CMFCRibbonBaseElement* e) { \
-    if (!IsOwnObject(e)) return VSlot<CMFCRibbonBaseElement* (*)(void*)>(e, Slot)(e); \
-    if (KindOf(e) == OwnKind::Group) return impl__##Name##_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(OPENMFC_RS_GROUP(e)); \
-    return impl__##Name##_CMFCRibbonBaseElement__UEAAPEAV1_XZ(e); \
-}
-OPENMFC_RS_STATE_GETTER(GetPressed, kSlotGetPressed)
-OPENMFC_RS_STATE_GETTER(GetDroppedDown, kSlotGetDroppedDown)
-OPENMFC_RS_STATE_GETTER(GetHighlighted, kSlotGetHighlighted)
-OPENMFC_RS_STATE_GETTER(GetFocused, kSlotGetFocused)
-#undef OPENMFC_RS_STATE_GETTER
-
-// Base GetFirstTabStop / GetLastTabStop (slots +0x420 / +0x428) are the
-// inline afxbaseribbonelement.h body at mfc140u 0xe250: IsTabStop() (+0x248,
-// base 0x3a60 `mov $1,%eax`) && !m_rect.IsRectEmpty() ? this : NULL.
-inline CMFCRibbonBaseElement* CallTabStop(CMFCRibbonBaseElement* e, bool bFirst) {
-    if (!IsOwnObject(e)) return VSlot<CMFCRibbonBaseElement* (*)(void*)>(e, bFirst ? 0x420u : 0x428u)(e);
-    if (KindOf(e) == OwnKind::Group) {
-        return bFirst ? impl__GetFirstTabStop_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(OPENMFC_RS_GROUP(e))
-                      : impl__GetLastTabStop_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__XZ(OPENMFC_RS_GROUP(e));
-    }
-    const ElementState* st = Find(e);
-    if (!st || RectIsEmpty(st->rect) || !st->bIsVisible || st->bIsDisabled ||
-        IsKindOf(e, "CMFCRibbonSeparator") || IsKindOf(e, "CMFCRibbonLabel")) return nullptr;
-    return e;
-}
-inline void CallSetParentCategory(CMFCRibbonBaseElement* e, CMFCRibbonCategory* c) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, void*)>(e, kSlotSetParentCategory)(e, c); return; }
-    switch (KindOf(e)) {
-    case OwnKind::Group: impl__SetParentCategory_CMFCRibbonButtonsGroup__UEAAXPEAVCMFCRibbonCategory___Z(OPENMFC_RS_GROUP(e), c); return;
-    case OwnKind::Button: impl__SetParentCategory_CMFCRibbonButton__UEAAXPEAVCMFCRibbonCategory___Z(OPENMFC_RS_BUTTON(e), c); return;
-    default: impl__SetParentCategory_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonCategory___Z(e, c); return;
-    }
-}
-// Base SetParentRibbonBar is the inline body at mfc140u 0xe180
-// (`mov %rdx,0xd8(%rcx)`).
-inline void CallSetParentRibbonBar(CMFCRibbonBaseElement* e, CMFCRibbonBar* b) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, void*)>(e, kSlotSetParentRibbonBar)(e, b); return; }
-    switch (KindOf(e)) {
-    case OwnKind::Group: impl__SetParentRibbonBar_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonBar___Z(OPENMFC_RS_GROUP(e), b); return;
-    case OwnKind::Button: impl__SetParentRibbonBar_CMFCRibbonButton__MEAAXPEAVCMFCRibbonBar___Z(OPENMFC_RS_BUTTON(e), b); return;
-    default: e->CMFCRibbonBaseElement::SetParentRibbonBar(b); return;
-    }
-}
-inline void CallSetParentMenu(CMFCRibbonBaseElement* e, CMFCRibbonPanelMenuBar* m) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, void*)>(e, kSlotSetParentMenu)(e, m); return; }
-    if (KindOf(e) == OwnKind::Group) { impl__SetParentMenu_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonPanelMenuBar___Z(OPENMFC_RS_GROUP(e), m); return; }
-    impl__SetParentMenu_CMFCRibbonBaseElement__UEAAXPEAVCMFCRibbonPanelMenuBar___Z(e, m);
-}
-inline void CallSetOriginal(CMFCRibbonBaseElement* e, CMFCRibbonBaseElement* o) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, void*)>(e, kSlotSetOriginal)(e, o); return; }
-    switch (KindOf(e)) {
-    case OwnKind::Group: impl__SetOriginal_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonBaseElement___Z(OPENMFC_RS_GROUP(e), o); return;
-    case OwnKind::Button: impl__SetOriginal_CMFCRibbonButton__MEAAXPEAVCMFCRibbonBaseElement___Z(OPENMFC_RS_BUTTON(e), o); return;
-    default: impl__SetOriginal_CMFCRibbonBaseElement__UEAAXPEAV1__Z(e, o); return;
-    }
-}
-inline void CallCopyFrom(CMFCRibbonBaseElement* e, const CMFCRibbonBaseElement& src) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, const void*)>(e, kSlotCopyFrom)(e, &src); return; }
-    switch (KindOf(e)) {
-    case OwnKind::Group: impl__CopyFrom_CMFCRibbonButtonsGroup__MEAAXAEBVCMFCRibbonBaseElement___Z(OPENMFC_RS_GROUP(e), src); return;
-    case OwnKind::Button: impl__CopyFrom_CMFCRibbonButton__MEAAXAEBVCMFCRibbonBaseElement___Z(OPENMFC_RS_BUTTON(e), src); return;
-    default: impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(e, src); return;
-    }
-}
-inline void CallClosePopupMenu(CMFCRibbonBaseElement* e) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*)>(e, kSlotClosePopupMenu)(e); return; }
-    if (KindOf(e) == OwnKind::Button) { impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(OPENMFC_RS_BUTTON(e)); return; }
-    impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(e);
-}
-inline void CallRedraw(CMFCRibbonBaseElement* e) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*)>(e, kSlotRedraw)(e); return; }
-    impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(e);
-}
-inline void CallOnUpdateCmdUI(CMFCRibbonBaseElement* e, CMFCRibbonCmdUI* ui, CFrameWnd* f, int b) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, void*, void*, int)>(e, 0x460)(e, ui, f, b); return; }
-    if (KindOf(e) == OwnKind::Group) { impl__OnUpdateCmdUI_CMFCRibbonButtonsGroup__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(OPENMFC_RS_GROUP(e), ui, f, b); return; }
-    impl__OnUpdateCmdUI_CMFCRibbonBaseElement__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(e, ui, f, b);
-}
-// Base ReplaceByID (slot +0x470) is mfc140u 0x71e0 `xor %eax,%eax`.
-inline BOOL CallReplaceByID(CMFCRibbonBaseElement* e, unsigned int id, CMFCRibbonBaseElement* n) {
-    if (!IsOwnObject(e)) return VSlot<BOOL (*)(void*, unsigned int, void*)>(e, 0x470)(e, id, n);
-    if (KindOf(e) == OwnKind::Group) return impl__ReplaceByID_CMFCRibbonButtonsGroup__MEAAHIPEAVCMFCRibbonBaseElement___Z(OPENMFC_RS_GROUP(e), id, n);
-    return FALSE;
-}
-// Base OnShow (+0x260), OnRTLChanged (+0x3f8) and CleanUpSizes (+0x318) are
-// the empty `ret` at mfc140u 0x27d0.
-inline void CallOnShow(CMFCRibbonBaseElement* e, int b) {
-    if (!e) return;
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, int)>(e, 0x260)(e, b); return; }
-    if (KindOf(e) == OwnKind::Group) impl__OnShow_CMFCRibbonButtonsGroup__MEAAXH_Z(OPENMFC_RS_GROUP(e), b);
-    else if (IsKindOf(e, "CMFCRibbonEdit")) impl__OnShow_CMFCRibbonEdit__UEAAXH_Z(e, b);
-}
-inline void CallOnRTLChanged(CMFCRibbonBaseElement* e, int b) {
-    if (!e) return;
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*, int)>(e, 0x3f8)(e, b); return; }
-    if (KindOf(e) == OwnKind::Group) impl__OnRTLChanged_CMFCRibbonButtonsGroup__MEAAXH_Z(OPENMFC_RS_GROUP(e), b);
-    else if (IsKindOf(e, "CMFCRibbonEdit")) impl__OnRTLChanged_CMFCRibbonEdit__UEAAXH_Z(e, b);
-    else if (IsKindOf(e, "CMFCRibbonGallery"))
-        impl__OnRTLChanged_CMFCRibbonGallery__UEAAXH_Z(static_cast<CMFCRibbonGallery*>(e), b);
-}
-inline void CallCleanUpSizes(CMFCRibbonBaseElement* e) {
-    if (!IsOwnObject(e)) { VSlot<void (*)(void*)>(e, 0x318)(e); return; }
-    if (KindOf(e) == OwnKind::Group) impl__CleanUpSizes_CMFCRibbonButtonsGroup__MEAAXXZ(OPENMFC_RS_GROUP(e));
-    else if (KindOf(e) == OwnKind::Button) OPENMFC_RS_BUTTON(e)->CleanUpSizes();
-}
-inline int CallAddToListBox(CMFCRibbonBaseElement* e, CMFCRibbonCommandsListBox* lb, int bDeep) {
-    if (!IsOwnObject(e)) return VSlot<int (*)(void*, void*, int)>(e, kSlotAddToListBox)(e, lb, bDeep);
-    switch (KindOf(e)) {
-    case OwnKind::Group: return impl__AddToListBox_CMFCRibbonButtonsGroup__MEAAHPEAVCMFCRibbonCommandsListBox__H_Z(OPENMFC_RS_GROUP(e), lb, bDeep);
-    case OwnKind::Button: return impl__AddToListBox_CMFCRibbonButton__MEAAHPEAVCMFCRibbonCommandsListBox__H_Z(OPENMFC_RS_BUTTON(e), lb, bDeep);
-    default: return impl__AddToListBox_CMFCRibbonBaseElement__UEAAHPEAVCMFCRibbonCommandsListBox__H_Z(e, lb, bDeep);
-    }
-}
-#undef OPENMFC_RS_GROUP
-#undef OPENMFC_RS_BUTTON
+// Short names for the virtual calls that the ribbon code makes on its elements.
+using IDList = CList<unsigned int, unsigned int>;
+inline CMFCRibbonBaseElement* CallFind(CMFCRibbonBaseElement* e, const CMFCRibbonBaseElement* p) { return e->Find(p); }
+inline CMFCRibbonBaseElement* CallFindByID(CMFCRibbonBaseElement* e, unsigned int id) { return e->FindByID(id); }
+inline CMFCRibbonBaseElement* CallFindByData(CMFCRibbonBaseElement* e, unsigned long long data) { return e->FindByData(data); }
+inline CMFCRibbonBaseElement* CallFindByOriginal(CMFCRibbonBaseElement* e, CMFCRibbonBaseElement* original) { return e->FindByOriginal(original); }
+inline void CallGetElementsByID(CMFCRibbonBaseElement* e, unsigned int id, RibbonElementArray& out) { e->GetElementsByID(id, out); }
+inline void CallGetItemIDsList(CMFCRibbonBaseElement* e, IDList& out) { e->GetItemIDsList(out); }
+inline void CallGetVisibleElements(CMFCRibbonBaseElement* e, RibbonElementArray& out) { e->GetVisibleElements(out); }
+inline CMFCRibbonBaseElement* CallGetPressed(CMFCRibbonBaseElement* e) { return e->GetPressed(); }
+inline CMFCRibbonBaseElement* CallGetDroppedDown(CMFCRibbonBaseElement* e) { return e->GetDroppedDown(); }
+inline CMFCRibbonBaseElement* CallGetHighlighted(CMFCRibbonBaseElement* e) { return e->GetHighlighted(); }
+inline CMFCRibbonBaseElement* CallGetFocused(CMFCRibbonBaseElement* e) { return e->GetFocused(); }
+inline CMFCRibbonBaseElement* CallTabStop(CMFCRibbonBaseElement* e, bool first) { return first ? e->GetFirstTabStop() : e->GetLastTabStop(); }
+inline void CallSetParentCategory(CMFCRibbonBaseElement* e, CMFCRibbonCategory* category) { e->SetParentCategory(category); }
+inline void CallSetParentRibbonBar(CMFCRibbonBaseElement* e, CMFCRibbonBar* bar) { e->SetParentRibbonBar(bar); }
+inline void CallSetParentMenu(CMFCRibbonBaseElement* e, CMFCRibbonPanelMenuBar* menu) { e->SetParentMenu(menu); }
+inline void CallSetOriginal(CMFCRibbonBaseElement* e, CMFCRibbonBaseElement* original) { e->SetOriginal(original); }
+inline void CallCopyFrom(CMFCRibbonBaseElement* e, const CMFCRibbonBaseElement& source) { e->CopyFrom(source); }
+inline void CallClosePopupMenu(CMFCRibbonBaseElement* e) { e->ClosePopupMenu(); }
+inline void CallRedraw(CMFCRibbonBaseElement* e) { e->Redraw(); }
+inline void CallOnUpdateCmdUI(CMFCRibbonBaseElement* e, CMFCRibbonCmdUI* ui, CFrameWnd* frame, int disable) { e->OnUpdateCmdUI(ui, frame, disable); }
+inline BOOL CallReplaceByID(CMFCRibbonBaseElement* e, unsigned int id, CMFCRibbonBaseElement* element) { return e->ReplaceByID(id, element); }
+inline void CallOnShow(CMFCRibbonBaseElement* e, int show) { if (e) e->OnShow(show); }
+inline void CallOnRTLChanged(CMFCRibbonBaseElement* e, int rtl) { if (e) e->OnRTLChanged(rtl); }
+inline void CallCleanUpSizes(CMFCRibbonBaseElement* e) { e->CleanUpSizes(); }
+inline int CallAddToListBox(CMFCRibbonBaseElement* e, CMFCRibbonCommandsListBox* list, int deep) { return e->AddToListBox(list, deep); }
 
 }} // namespace openmfc::ribbon_side

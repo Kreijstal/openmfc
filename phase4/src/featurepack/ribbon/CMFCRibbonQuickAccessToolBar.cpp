@@ -19,7 +19,6 @@ void OpenMfcRibbonGroupRemoveAll(CMFCRibbonButtonsGroup*);
 
 namespace {
 struct CustomizeButton final : CMFCRibbonButton {
-    BYTE beforeHidden[0x270 - sizeof(CMFCRibbonButton)]{};
     RibbonElementArray hidden;
     BYTE tail[8]{};
 
@@ -32,13 +31,6 @@ static_assert(offsetof(CustomizeButton, hidden) == 0x270);
 static_assert(sizeof(CustomizeButton) == 0x2a0);
 
 struct QuickAccess final : CMFCRibbonButtonsGroup {
-    CAccessibilityData data;
-    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButtonsGroup) - sizeof(CAccessibilityData)]{};
-    RECT rect{};
-    CMFCRibbonBar* bar = nullptr;
-    BYTE beforeItems[0x180 - 0xe0]{};
-    RibbonElementArray items;
-    BYTE beforeDefaults[0x670 - 0x1a8]{};
     CArray<UINT, UINT> commands;
     CArray<BOOL, BOOL> visible;
     RECT commandsRect{};
@@ -47,22 +39,20 @@ struct QuickAccess final : CMFCRibbonButtonsGroup {
         return impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ();
     }
 
-    auto& Children() { return rs::State(this).items; }
+    auto Children() { return rs::Items(this); }
 
     CMFCRibbonBaseElement* Customize() {
-        auto& children = Children();
+        const auto children = Children();
         if (children.empty() || !rs::IsKindOf(children.back(), "CMFCRibbonQuickAccessCustomizeButton"))
             return nullptr;
         return children.back();
     }
 
     void Rebuild() {
-        auto& elements = Children();
-        items.SetSize(static_cast<INT_PTR>(elements.size()));
-        for (INT_PTR i = 0; i < items.GetCount(); ++i) {
+        const auto elements = Children();
+        for (size_t i = 0; i < elements.size(); ++i) {
             auto* element = elements[i];
-            items[i] = element;
-            if (i == items.GetCount() - 1 && Customize()) continue;
+            if (i == elements.size() - 1 && Customize()) continue;
             CString keys;
             if (i < 9) keys.Format(L"%d", int(i + 1));
             else if (i < 18) keys.Format(L"0%d", int(18 - i));
@@ -70,7 +60,7 @@ struct QuickAccess final : CMFCRibbonButtonsGroup {
                 const wchar_t value[] = {L'0', wchar_t(L'a' + (i - 18)), 0};
                 keys = value;
             }
-            rs::State(element).keys = keys;
+            element->m_strKeys = keys;
         }
     }
 
@@ -87,11 +77,11 @@ struct QuickAccess final : CMFCRibbonButtonsGroup {
 
     void Insert(std::unique_ptr<CMFCRibbonBaseElement> copy) {
         if (!copy) return;
-        rs::CallSetParentRibbonBar(copy.get(), bar);
+        rs::CallSetParentRibbonBar(copy.get(), pRibbonBar);
         auto& state = rs::State(copy.get());
         state.pParentGroup = this;
         state.bQuickAccessMode = TRUE;
-        auto& elements = Children();
+        const auto elements = Children();
         elements.insert(elements.end() - (Customize() ? 1 : 0), copy.get());
         copy.release();
     }
@@ -106,12 +96,11 @@ struct QuickAccess final : CMFCRibbonButtonsGroup {
     }
 
     void SetCommands(CMFCRibbonBar* parent, const CUIntList& ids, CMFCRibbonBaseElement* customize) {
-        bar = parent;
         CMFCRibbonBaseElement::SetParentRibbonBar(parent);
         auto* previous = Customize();
         if (previous && (!customize || previous == customize)) {
             customize = previous;
-            Children().pop_back();
+            m_arButtons.SetSize(m_arButtons.GetSize() - 1);
         }
         std::unique_ptr<CMFCRibbonBaseElement> last(customize ? customize : new CustomizeButton);
         OpenMfcRibbonGroupRemoveAll(this);
@@ -139,7 +128,6 @@ struct QuickAccess final : CMFCRibbonButtonsGroup {
     }
 
     void Layout(CDC* dc) {
-        rs::State(this).rect = rect;
         auto* customize = Customize();
         const int right = customize ? rs::MeasureElement(customize, dc).cx : 0;
         LONG left = rect.left;
@@ -160,15 +148,26 @@ struct QuickAccess final : CMFCRibbonButtonsGroup {
         RebuildHidden();
     }
 
-    HWND Window() const { return bar ? bar->GetSafeHwnd() : nullptr; }
+    HWND Window() const { return pRibbonBar ? pRibbonBar->GetSafeHwnd() : nullptr; }
 
     void Visible(RibbonElementArray& result) {
         for (auto* element : Children()) rs::CallGetVisibleElements(element, result);
     }
+
+    // The virtual functions that this class overrides.
+    BOOL IsQuickAccessToolBar() const override { return TRUE; }
+    HRESULT get_accParent(IDispatch** parent) override;
+    HRESULT get_accChildCount(long* count) override;
+    HRESULT accLocation(long* x, long* y, long* width, long* height, VARIANT child) override;
+    HRESULT accNavigate(long direction, VARIANT start, VARIANT* end) override;
+    HRESULT accHitTest(long x, long y, VARIANT* child) override;
+    HRESULT accDoDefaultAction(VARIANT child) override;
+    BOOL OnSetAccData(long child) override;
+    BOOL SetACCData(CWnd* parent, CAccessibilityData& data) override;
+    CSize GetRegularSize(CDC* dc) override;
+    void OnAfterChangeRect(CDC* dc) override;
 };
 static_assert(offsetof(QuickAccess, rect) == 0xc8);
-static_assert(offsetof(QuickAccess, bar) == 0xd8);
-static_assert(offsetof(QuickAccess, items) == 0x180);
 static_assert(offsetof(QuickAccess, commands) == 0x670);
 static_assert(offsetof(QuickAccess, visible) == 0x698);
 static_assert(offsetof(QuickAccess, commandsRect) == 0x6c0);
@@ -177,7 +176,6 @@ static_assert(sizeof(QuickAccess) == 0x6d0);
 
 CMFCRibbonButtonsGroup* OpenMfcCreateQuickAccess(CMFCRibbonBar& bar) {
     auto* group = new (bar.m_QAToolbar) QuickAccess;
-    group->bar = &bar;
     group->CMFCRibbonBaseElement::SetParentRibbonBar(&bar);
     return group;
 }
@@ -199,9 +197,9 @@ void OpenMfcLayoutQuickAccess(CMFCRibbonBar& bar, CDC& dc, RECT& available) {
 }
 
 CMFCRibbonBaseElement* OpenMfcHitQuickAccess(CMFCRibbonBar& bar, CPoint point) {
-    const auto* state = rs::Find(bar.m_QAToolbar);
+    const auto* state = rs::Find(rs::Element(bar.m_QAToolbar));
     if (!state || !::PtInRect(&state->rect, point)) return nullptr;
-    for (auto* element : state->items) {
+    for (auto* element : rs::Items(rs::Element(bar.m_QAToolbar))) {
         const RECT bounds = rs::Rect(element);
         if (::PtInRect(&bounds, point)) return element;
     }
@@ -240,7 +238,7 @@ extern "C" void MS_ABI impl__Add_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibb
 extern "C" void MS_ABI impl__Remove_CMFCRibbonQuickAccessToolBar__IEAAXPEAVCMFCRibbonBaseElement___Z(
     QuickAccess* qat, CMFCRibbonBaseElement* source) {
     if (!qat || !source) return;
-    auto& elements = qat->Children();
+    const auto elements = qat->Children();
     auto it = std::find_if(elements.begin(), elements.end(), [&](auto* element) {
         return element != qat->Customize() && source->GetID() == element->GetID();
     });
@@ -290,7 +288,7 @@ extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAV
 // Symbol: ?ReplaceCommands@CMFCRibbonQuickAccessToolBar@@IEAAXAEBV?$CList@II@@@Z
 extern "C" void MS_ABI impl__ReplaceCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEBV__CList_II___Z(
     QuickAccess* qat, const CUIntList& commands) {
-    if (qat) qat->SetCommands(qat->bar, commands, nullptr);
+    if (qat) qat->SetCommands(qat->pRibbonBar, commands, nullptr);
 }
 
 // Symbol: ?ResetCommands@CMFCRibbonQuickAccessToolBar@@IEAAXXZ
@@ -298,7 +296,7 @@ extern "C" void MS_ABI impl__ResetCommands_CMFCRibbonQuickAccessToolBar__IEAAXXZ
     if (!qat) return;
     CUIntList commands;
     impl__GetDefaultCommands_CMFCRibbonQuickAccessToolBar__IEAAXAEAV__CList_II___Z(qat, commands);
-    qat->SetCommands(qat->bar, commands, nullptr);
+    qat->SetCommands(qat->pRibbonBar, commands, nullptr);
 }
 
 // Symbol: ?RebuildKeys@CMFCRibbonQuickAccessToolBar@@IEAAXXZ
@@ -321,16 +319,14 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonQuickAccessToolBar__MEAA
 // Symbol: ?GetActualWidth@CMFCRibbonQuickAccessToolBar@@IEBAHXZ
 extern "C" int MS_ABI impl__GetActualWidth_CMFCRibbonQuickAccessToolBar__IEBAHXZ(
     const QuickAccess* qat) {
-    if (!qat || qat->items.IsEmpty()) return 0;
-    return rs::Rect(qat->items[qat->items.GetUpperBound()]).right - qat->rect.left;
+    if (!qat || qat->m_arButtons.IsEmpty()) return 0;
+    return rs::Rect(qat->m_arButtons[qat->m_arButtons.GetUpperBound()]).right - qat->rect.left;
 }
 
 // Symbol: ?OnAfterChangeRect@CMFCRibbonQuickAccessToolBar@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonQuickAccessToolBar__MEAAXPEAVCDC___Z(
     QuickAccess* qat, CDC* dc) {
     if (!qat) return;
-    const auto bounds = rs::Rect(qat);
-    if (!rs::RectIsEmpty(bounds)) qat->rect = bounds;
     qat->Layout(dc);
 }
 
@@ -342,7 +338,7 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(
     qat->Visible(elements);
     if (child > elements.GetCount()) return FALSE;
     return impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        elements[child - 1], qat->bar, qat->data);
+        elements[child - 1], qat->pRibbonBar, qat->m_AccData);
 }
 
 // Symbol: ?SetACCData@CMFCRibbonQuickAccessToolBar@@MEAAHPEAVCWnd@@AEAVCAccessibilityData@@@Z
@@ -371,7 +367,7 @@ extern "C" long MS_ABI impl__get_accChildCount_CMFCRibbonQuickAccessToolBar__MEA
 extern "C" long MS_ABI impl__get_accParent_CMFCRibbonQuickAccessToolBar__MEAAJPEAPEAUIDispatch___Z(
     QuickAccess* qat, IDispatch** result) {
     if (!qat || !result) return E_INVALIDARG;
-    *result = static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(qat->bar));
+    *result = static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(qat->pRibbonBar));
     return *result ? S_OK : S_FALSE;
 }
 
@@ -423,7 +419,7 @@ extern "C" long MS_ABI impl__accLocation_CMFCRibbonQuickAccessToolBar__MEAAJPEAJ
         rect = CRect(bounds);
     } else {
         if (!impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(qat, child.lVal)) return S_FALSE;
-        rect = qat->data.m_rectAccLocation;
+        rect = qat->m_AccData.m_rectAccLocation;
     }
     *x = rect.left;
     *y = rect.top;
@@ -456,4 +452,48 @@ void OpenMfcRibbonQuickAccessChoices(CMFCRibbonBar& bar, CUIntList& ids) {
     auto& qat = *reinterpret_cast<QuickAccess*>(bar.m_QAToolbar);
     for (INT_PTR i = 0; i < qat.commands.GetCount(); ++i)
         if (qat.commands[i]) ids.AddTail(qat.commands[i]);
+}
+
+namespace {
+HRESULT QuickAccess::get_accParent(IDispatch** parent) {
+    return impl__get_accParent_CMFCRibbonQuickAccessToolBar__MEAAJPEAPEAUIDispatch___Z(this, parent);
+}
+
+HRESULT QuickAccess::get_accChildCount(long* count) {
+    return impl__get_accChildCount_CMFCRibbonQuickAccessToolBar__MEAAJPEAJ_Z(this, count);
+}
+
+HRESULT QuickAccess::accLocation(long* x, long* y, long* width, long* height, VARIANT child) {
+    return impl__accLocation_CMFCRibbonQuickAccessToolBar__MEAAJPEAJ000UtagVARIANT___Z(this, x, y, width, height, child);
+}
+
+HRESULT QuickAccess::accNavigate(long direction, VARIANT start, VARIANT* end) {
+    return impl__accNavigate_CMFCRibbonQuickAccessToolBar__MEAAJJUtagVARIANT__PEAU2__Z(this, direction, start, end);
+}
+
+HRESULT QuickAccess::accHitTest(long x, long y, VARIANT* child) {
+    return impl__accHitTest_CMFCRibbonQuickAccessToolBar__MEAAJJJPEAUtagVARIANT___Z(this, x, y, child);
+}
+
+HRESULT QuickAccess::accDoDefaultAction(VARIANT child) {
+    return impl__accDoDefaultAction_CMFCRibbonQuickAccessToolBar__MEAAJUtagVARIANT___Z(this, child);
+}
+
+BOOL QuickAccess::OnSetAccData(long child) {
+    return impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(this, child);
+}
+
+BOOL QuickAccess::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCRibbonQuickAccessToolBar__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, data);
+}
+
+CSize QuickAccess::GetRegularSize(CDC* dc) {
+    CSize result;
+    impl__GetRegularSize_CMFCRibbonQuickAccessToolBar__MEAA_AVCSize__PEAVCDC___Z(this, &result, dc);
+    return result;
+}
+
+void QuickAccess::OnAfterChangeRect(CDC* dc) {
+    impl__OnAfterChangeRect_CMFCRibbonQuickAccessToolBar__MEAAXPEAVCDC___Z(this, dc);
+}
 }

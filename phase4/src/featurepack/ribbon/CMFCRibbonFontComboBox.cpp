@@ -152,7 +152,7 @@ DWORD_PTR CMFCRibbonFontComboBox::CopyItemValue(const CMFCRibbonComboBox& source
     return reinterpret_cast<DWORD_PTR>(new CMFCFontInfo(*reinterpret_cast<const CMFCFontInfo*>(value)));
 }
 
-void CMFCRibbonFontComboBox::CopyFrom(const CMFCRibbonComboBox& source) {
+void CMFCRibbonFontComboBox::CopyFrom(const CMFCRibbonBaseElement& source) {
     if (this == &source || !source.IsKindOf(GetThisClass())) return;
     const auto& fontSource = static_cast<const CMFCRibbonFontComboBox&>(source);
     CMFCRibbonComboBox::CopyFrom(source);

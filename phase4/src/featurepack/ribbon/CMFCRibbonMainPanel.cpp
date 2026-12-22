@@ -76,7 +76,7 @@ void MainPanel::Layout(CDC* dc, CRect bounds) {
     }
 }
 
-CMFCRibbonMainPanel::CMFCRibbonMainPanel() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonMainPanel::CMFCRibbonMainPanel() {  }
 CMFCRibbonMainPanel::~CMFCRibbonMainPanel() {}
 
 // Symbol: ?Add@CMFCRibbonMainPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z

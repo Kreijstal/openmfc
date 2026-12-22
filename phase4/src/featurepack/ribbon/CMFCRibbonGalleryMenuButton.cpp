@@ -83,7 +83,7 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonGalleryMenuButton__IEAAXXZ(voi
 // Symbol: ?CopyFrom@CMFCRibbonGalleryMenuButton@@UEAAXAEBVCMFCToolBarButton@@@Z
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonGalleryMenuButton__UEAAXAEBVCMFCToolBarButton___Z(
     GalleryMenuButton* self, const CMFCToolBarButton* source) {
-    if (self && source) self->CopyFrom(*source);
+    if (self && source) self->GalleryMenuButton::CopyFrom(*source);
 }
 
 // Symbol: ?CreateObject@CMFCRibbonGalleryMenuButton@@SAPEAVCObject@@XZ

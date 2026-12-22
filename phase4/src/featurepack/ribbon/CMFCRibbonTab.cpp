@@ -74,10 +74,10 @@ void LayoutTabs(CMFCRibbonBar& bar, CDC& dc, const RECT& client) {
         SIZE text{};
         ::GetTextExtentPoint32W(dc.m_hDC, title.GetString(), title.GetLength(), &text);
         auto& state = State(tab);
-        state.tabFullWidth = text.cx + 20;
+        tab->m_nFullWidth = text.cx + 20;
         const int room = (client.right - left) / visible--;
-        const int width = (std::min)(room, state.tabFullWidth);
-        state.tabTruncated = width < state.tabFullWidth;
+        const int width = (std::min)(room, tab->m_nFullWidth);
+        tab->m_bIsTruncated = width < tab->m_nFullWidth;
         state.rect = {left, top, left + width, bar.m_nTabsHeight};
         const auto id = OpenMfcCategoryContext(bar.GetCategory(i)).id;
         if (auto* caption = rb::Caption(&bar, id)) {
@@ -107,7 +107,7 @@ void DrawTabs(CMFCRibbonBar& bar, CDC& dc) {
 }
 } // namespace openmfc::ribbon_side
 
-CMFCRibbonTab::CMFCRibbonTab() { memset(_pad, 0, sizeof(_pad)); }
+CMFCRibbonTab::CMFCRibbonTab() {  }
 CMFCRibbonTab::~CMFCRibbonTab() {}
 
 // Retail mfc140u RVA 0xeca40 checks the output pointer, then writes VT_I4 / 0.
@@ -305,7 +305,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonTab__UEAAXAEBVCMFCRibbonBaseElem
 {
     if (!pThis || pThis == &src) return;
     impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(pThis, src);
-    if (const auto* from = rs::Find(&src)) rs::State(pThis).tabFullWidth = from->tabFullWidth;
+    if (rs::IsKindOf(&src, "CMFCRibbonTab")) pThis->m_nFullWidth = static_cast<const CMFCRibbonTab&>(src).m_nFullWidth;
 }
 
 // Retail RVA 0xecbc0 (mfc140u) accepts only VT_I4/CHILDID_SELF (otherwise
@@ -365,8 +365,7 @@ extern "C" CString* MS_ABI impl__GetToolTipText_CMFCRibbonTab__UEBA_AV__CStringT
     const CMFCRibbonTab* pThis, CString* pRet)
 {
     if (!pRet) return nullptr;
-    const auto* state = rs::Find(pThis);
-    return new (pRet) CString(state && state->tabTruncated ? pThis->GetText() : CString());
+    return new (pRet) CString(pThis && pThis->m_bIsTruncated ? pThis->GetText() : CString());
 }
 
 // Symbol: ?IsSelected@CMFCRibbonTab@@QEBAHXZ

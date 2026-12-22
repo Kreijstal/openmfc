@@ -74,9 +74,9 @@ static_assert(sizeof(RibbonConstructor) == 0x10);
 
 struct ButtonImages : CMFCRibbonButton {
     static void Adopt(CMFCRibbonButton& button, bool large, HICON icon) {
-        auto& current = button.*(large ? &ButtonImages::m_largeIcon : &ButtonImages::m_smallIcon);
-        auto& other = button.*(large ? &ButtonImages::m_smallIcon : &ButtonImages::m_largeIcon);
-        auto& owned = button.*&ButtonImages::m_ownsRibbonIcons;
+        auto& current = button.*(large ? &ButtonImages::m_hIcon : &ButtonImages::m_hIconSmall);
+        auto& other = button.*(large ? &ButtonImages::m_hIconSmall : &ButtonImages::m_hIcon);
+        auto& owned = button.*&ButtonImages::m_bAutoDestroyIcon;
         if (!owned && other) other = ::CopyIcon(other);
         if (owned && current && current != other) ::DestroyIcon(current);
         current = icon;
@@ -108,9 +108,9 @@ void RibbonConstructor::ConstructBaseElement(CMFCRibbonBaseElement& element,
 }
 
 void ApplyGallery(CMFCRibbonGallery& gallery, const ri::RI_XElementButtonGallery& source) {
-    gallery.smallImage = source.m_nSmallImageIndex;
-    gallery.largeImage = source.m_nLargeImageIndex;
-    gallery.defaultCommand = source.m_bIsDefaultCommand;
+    gallery.m_nSmallImageIndex = source.m_nSmallImageIndex;
+    gallery.m_nLargeImageIndex = source.m_nLargeImageIndex;
+    gallery.m_bIsDefaultCommand = source.m_bIsDefaultCommand;
     gallery.buttonMode = source.m_bIsButtonMode;
     gallery.enableMenuResize = source.m_bEnableMenuResize;
     gallery.menuResizeVertical = source.m_bMenuResizeVertical;
@@ -156,11 +156,7 @@ void RibbonConstructor::ConstructElement(CMFCRibbonBaseElement& element, const r
     if (source.m_ElementType == ri::Group) {
         auto& group = static_cast<CMFCRibbonButtonsGroup&>(element);
         const auto& model = static_cast<const ri::RI_XElementGroup&>(source);
-        if (ri::Images(model.m_Images).GetCount()) {
-            auto& images = rs::State(&group).images;
-            images = std::make_unique<rs::GroupImages>();
-            ri::Images(model.m_Images).CopyTo(images->normal);
-        }
+        if (ri::Images(model.m_Images).GetCount()) ri::Images(model.m_Images).CopyTo(group.m_Images);
         for (long long i = 0; i < model.m_arButtons.m_nSize; ++i) {
             const auto* child = ri::At<ri::RI_XElement>(model.m_arButtons, i);
             if (child) if (auto* item = CreateElement(*child))

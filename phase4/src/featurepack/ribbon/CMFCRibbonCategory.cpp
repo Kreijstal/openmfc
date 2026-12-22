@@ -117,9 +117,7 @@ extern "C" void MS_ABI impl__CleanUpSizes_CMFCRibbonPanel__IEAAXXZ(
 
 namespace {
 struct CategoryLayout {
-    RibbonCategoryContext context;
     UINT imageID[2]{};
-    RibbonCategoryContext* embedded = nullptr;
     CRect rect{0, 0, 0, 0};
     std::vector<std::unique_ptr<CMFCRibbonBaseElement>> hidden;
     using PanelIcon = std::unique_ptr<std::remove_pointer_t<HICON>, decltype(&::DestroyIcon)>;
@@ -204,23 +202,11 @@ struct CategoryImageAccess : CMFCRibbonCategory {
 };
 }
 
-namespace {
-// The SDK's inline IsVisible, GetContextID and SetData access these fields
-// directly. Keep them in the native storage for exported category instances.
-// Classes supplied by OpenMFC clients can still use the compact base layout.
-struct NativeCategory final : CMFCRibbonCategory {
-    BYTE padding[0xa8 - sizeof(CMFCRibbonCategory)]{};
-    RibbonCategoryContext context;
-    BYTE tail[0xb30 - 0xa8 - sizeof(RibbonCategoryContext)]{};
-    NativeCategory() { Layout(this).embedded = &context; }
-};
-static_assert(offsetof(NativeCategory, context) == 0xa8);
+static_assert(offsetof(CMFCRibbonCategory, m_context) == 0xa8);
 static_assert(offsetof(RibbonCategoryContext, data) == 0x10);
-static_assert(sizeof(NativeCategory) == 0xb30);
-}
 
 CMFCRibbonCategory* OpenMfcNewRibbonCategory() {
-    return new (std::nothrow) NativeCategory;
+    return new (std::nothrow) CMFCRibbonCategory;
 }
 
 CMFCRibbonPanel* OpenMfcAddPanelWithIcon(CMFCRibbonCategory& category, LPCWSTR caption, int index) {
@@ -233,13 +219,12 @@ CMFCRibbonPanel* OpenMfcAddPanelWithIcon(CMFCRibbonCategory& category, LPCWSTR c
 }
 
 RibbonCategoryContext& OpenMfcCategoryContext(const CMFCRibbonCategory* category) {
-    auto& layout = Layout(category);
-    return layout.embedded ? *layout.embedded : layout.context;
+    return const_cast<CMFCRibbonCategory*>(category)->m_context;
 }
 
 void OpenMfcLayoutRibbonCategory(CMFCRibbonCategory* category, CDC* dc, CRect rect) {
     if (!category) return;
-    Layout(category).rect = rect;
+    Layout(category).rect = category->m_rect = rect;
     impl__RecalcLayout_CMFCRibbonCategory__UEAAXPEAVCDC___Z(category, dc);
 }
 
@@ -258,7 +243,7 @@ extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis);
 extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_XZ(void* pThis) {
     if (!pThis) return nullptr;
     std::lock_guard<std::mutex> lock(g_ribbonMutex);
-    return new(pThis) NativeCategory();
+    return new(pThis) CMFCRibbonCategory();
 }
 // Symbol: ??1CMFCRibbonCategory@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCategory__UEAA_XZ(void* pThis) {
@@ -385,7 +370,7 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonCategory__UEAAXAEAV1__Z(
     const auto& original = RibbonCategoryStates()[&src].tab;
     if (original) {
         contents.tab->SetOriginal(original.get());
-        rs::State(contents.tab.get()).keys = rs::State(original.get()).keys;
+        contents.tab.get()->m_strKeys = original.get()->m_strKeys;
     }
     for (auto* panel : Panels(&src)) {
         auto copy = std::make_unique<CMFCRibbonPanel>();
@@ -716,7 +701,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCategory__IEAA_PEAVCMFCRibbonBar__PEB_
     void* storage, CMFCRibbonBar* bar, const wchar_t* name, UINT smallResource, UINT large,
     CSize smallSize, CSize largeSize) {
     if (!storage) return nullptr;
-    auto* category = new (storage) NativeCategory();
+    auto* category = new (storage) CMFCRibbonCategory();
     category->CommonInit(bar, name, smallResource, large, smallSize, largeSize);
     return category;
 }
@@ -1297,7 +1282,7 @@ extern "C" void MS_ABI impl__SetKeys_CMFCRibbonCategory__QEAAXPEB_W_Z(
     CMFCRibbonCategory* pThis, const wchar_t* lpszKeys) {
     if (!pThis) return;
     if (auto* tab = RibbonCategoryStates()[pThis].tab.get())
-        rs::State(tab).keys = lpszKeys ? lpszKeys : L"";
+        tab->m_strKeys = lpszKeys ? lpszKeys : L"";
 }
 
 // Symbol: ?SetName@CMFCRibbonCategory@@QEAAXPEB_W@Z
@@ -1320,7 +1305,7 @@ extern "C" void MS_ABI impl__SetName_CMFCRibbonCategory__QEAAXPEB_W_Z(
 
     if (auto* tab = g_ribbonCategoryStates[pThis].tab.get()) {
         tab->SetText(strName.GetString());
-        openmfc::ribbon_side::State(tab).keys = strKeys;
+        tab->m_strKeys = strKeys;
     }
     RibbonCategoryNameAccess::Set(pThis, strName);
 }

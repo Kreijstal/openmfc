@@ -109,13 +109,13 @@ void RibbonCollector::CollectBaseElement(const CMFCRibbonBaseElement& element,
     description->~CString();
     const auto* state = rs::Find(&element);
     if (!state) return;
-    target.m_strKeys = state->keys;
-    target.m_strMenuKeys = state->menuKeys;
+    target.m_strKeys = element.m_strKeys;
+    target.m_strMenuKeys = element.m_strMenuKeys;
     target.m_bIsAlwaysLarge = state->bIsAlwaysLarge;
     target.m_bIsOnPaletteTop = state->bIsOnPaletteTop;
     if (subItems && target.m_ElementType >= ri::Button && target.m_ElementType <= ri::FontCombo) {
         auto& children = static_cast<ri::RI_XElementButton&>(target).m_arSubItems;
-        for (auto* child : state->items) {
+        for (auto* child : rs::Items(&element)) {
             if (child && child != &element) ri::Append(children, CollectElement(*child));
         }
     }
@@ -228,8 +228,7 @@ void RibbonCollector::CollectElementFields(const CMFCRibbonBaseElement& element,
         break;
     case ri::Group: {
         auto& group = static_cast<ri::RI_XElementGroup&>(target);
-        if (auto* state = rs::Find(&element))
-            for (auto* child : state->items) if (child) ri::Append(group.m_arButtons, CollectElement(*child));
+        for (auto* child : rs::Items(&element)) if (child) ri::Append(group.m_arButtons, CollectElement(*child));
         GetElementImages(element, group.m_Images);
         break;
     }
@@ -258,7 +257,7 @@ void RibbonCollector::CollectPanel(const CMFCRibbonPanel& panel, ri::RI_XPanel& 
 void RibbonCollector::CollectCategory(const CMFCRibbonCategory& category, ri::RI_XCategory& target) {
     target.m_strName = category.GetName();
     if (auto* tab = rb::Tab(&category))
-        if (auto* state = rs::Find(tab)) target.m_strKeys = state->keys;
+        target.m_strKeys = tab->m_strKeys;
     for (int i = 0; i < category.GetPanelCount(); ++i) {
         if (auto* panel = category.GetPanel(i))
             CollectPanel(*panel, NewChild<ri::RI_XPanel>(target.m_arPanels, ri::Panel));
@@ -346,14 +345,13 @@ void RibbonCollector::CollectImageInfo(CMFCToolBarImages& images, ri::RI_XImage&
 }
 
 void RibbonCollector::GetElementImages(const CMFCRibbonBaseElement& element, ri::RI_XImage& target) {
-    const auto* state = rs::Find(&element);
     auto* item = const_cast<CMFCRibbonBaseElement*>(&element);
     if (auto* button = dynamic_cast<rb::ApplicationButton*>(item))
         CollectImageInfo(button->image, target, flags & CollectImageIDs);
     else if (auto* gallery = dynamic_cast<CMFCRibbonGallery*>(item))
         CollectImageInfo(gallery->paletteImages, target, flags & CollectImageIDs);
-    else if (state && state->images)
-        CollectImageInfo(state->images->normal, target, flags & CollectImageIDs);
+    else if (auto* group = dynamic_cast<CMFCRibbonButtonsGroup*>(item); group && group->m_Images.GetCount() > 0)
+        CollectImageInfo(group->m_Images, target, flags & CollectImageIDs);
 }
 
 void RibbonCollector::GetCategoryImagePair(const CMFCRibbonCategory& category,

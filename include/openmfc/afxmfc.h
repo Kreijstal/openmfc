@@ -2241,7 +2241,99 @@ protected:
 //=============================================================================
 // CMFCRibbonBaseElement - Ribbon element base
 //=============================================================================
-class CMFCRibbonBaseElement : public CObject {
+// Ribbon elements, panels and categories expose themselves to accessibility
+// clients through this class.
+class CMFCBaseAccessibleObject : public CCmdTarget {
+public:
+    CMFCBaseAccessibleObject();
+    ~CMFCBaseAccessibleObject() override;
+    CRuntimeClass* GetRuntimeClass() const override;
+
+    CAccessibilityData m_AccData;
+    void* m_xAccessible = nullptr;   // IAccessible interface part
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual HRESULT get_accParent(IDispatch **);
+    virtual HRESULT get_accChildCount(long *);
+    virtual HRESULT get_accChild(VARIANT, IDispatch **);
+    virtual HRESULT get_accName(VARIANT, BSTR *);
+    virtual HRESULT get_accValue(VARIANT, BSTR *);
+    virtual HRESULT get_accDescription(VARIANT, BSTR *);
+    virtual HRESULT get_accRole(VARIANT, VARIANT *);
+    virtual HRESULT get_accState(VARIANT, VARIANT *);
+    virtual HRESULT get_accHelp(VARIANT, BSTR *);
+    virtual HRESULT get_accHelpTopic(BSTR *, VARIANT, long *);
+    virtual HRESULT get_accKeyboardShortcut(VARIANT, BSTR *);
+    virtual HRESULT get_accFocus(VARIANT *);
+    virtual HRESULT get_accSelection(VARIANT *);
+    virtual HRESULT get_accDefaultAction(VARIANT, BSTR *);
+    virtual HRESULT accSelect(long, VARIANT);
+    virtual HRESULT accLocation(long *, long *, long *, long *, VARIANT);
+    virtual HRESULT accNavigate(long, VARIANT, VARIANT *);
+    virtual HRESULT accHitTest(long, long, VARIANT *);
+    virtual HRESULT accDoDefaultAction(VARIANT);
+    virtual HRESULT put_accName(VARIANT, BSTR);
+    virtual HRESULT put_accValue(VARIANT, BSTR);
+    virtual CWnd *GetParentWnd() const { return nullptr; }
+    virtual BOOL OnSetAccData(long);
+    virtual BOOL SetACCData(CWnd *, CAccessibilityData &);
+    const AFX_INTERFACEMAP*GetInterfaceMap() const override;
+};
+static_assert(sizeof(CMFCBaseAccessibleObject) == 0xa0);
+
+class CMFCRibbonPanelMenuBar;
+
+// The members of CMFCRibbonBaseElement. They are two plain bases, so that code
+// that handles only the state of an element can name its type.
+struct CMFCRibbonElementTexts {
+    CString m_strText;                              // 0x0a0
+    CString m_strKeys;
+    CString m_strMenuKeys;
+    CString m_strToolTip;
+    CString m_strDescription;
+};
+struct CMFCRibbonElementState {
+    RECT rect{};                                    // 0x0c8 m_rect
+    CMFCRibbonBar* pRibbonBar = nullptr;            // 0x0d8 m_pRibbonBar
+    CMFCRibbonCategory* pParent = nullptr;          // 0x0e0 m_pParent
+    CMFCRibbonBaseElement* pOriginal = nullptr;     // 0x0e8 m_pOriginal
+    CMFCRibbonButtonsGroup* pParentGroup = nullptr; // 0x0f0 m_pParentGroup
+    CMFCRibbonPanelMenuBar* pParentMenu = nullptr;  // 0x0f8 m_pParentMenu
+    int location = 0;                               // 0x100 m_Location
+    CMFCPopupMenu* pPopupMenu = nullptr;            // 0x108 m_pPopupMenu
+    DWORD_PTR dwData = 0;                           // 0x110 m_dwData
+    UINT m_nID = 0;                                 // 0x118
+    int m_nRow = -1;                                // 0x11c
+    int m_nImageOffset = 0;                         // 0x120
+    BOOL bTextAlwaysOnRight = FALSE;                // 0x124 m_bTextAlwaysOnRight, and so on
+    BOOL bDontNotify = FALSE;                       // 0x128
+    BOOL bCompactMode = FALSE;                      // 0x12c
+    BOOL bIntermediateMode = FALSE;                 // 0x130
+    BOOL bFloatyMode = FALSE;                       // 0x134
+    BOOL bQuickAccessMode = FALSE;                  // 0x138
+    BOOL bIsHighlighted = FALSE;                    // 0x13c
+    BOOL bIsFocused = FALSE;                        // 0x140
+    BOOL bIsPressed = FALSE;                        // 0x144
+    BOOL bIsDisabled = FALSE;                       // 0x148
+    BOOL bIsChecked = FALSE;                        // 0x14c
+    BOOL bIsRadio = FALSE;                          // 0x150
+    BOOL bIsDroppedDown = FALSE;                    // 0x154
+    BOOL bShowGroupBorder = FALSE;                  // 0x158
+    BOOL bIsVisible = TRUE;                         // 0x15c
+    BOOL bIsDefaultMenuLook = FALSE;                // 0x160
+    BOOL bIsAlwaysLarge = FALSE;                    // 0x164
+    BOOL bDrawDefaultIcon = TRUE;                   // 0x168
+    BOOL bIsOnPaletteTop = FALSE;                   // 0x16c
+    BOOL bOnBeforeShowItemMenuIsSent = FALSE;       // 0x170
+    BOOL bEnableUpdateTooltipInfo = TRUE;           // 0x174
+    BOOL bEnableTooltipInfoShortcut = TRUE;         // 0x178
+    BOOL bIsTabElement = FALSE;                     // 0x17c
+};
+static_assert(sizeof(CMFCRibbonElementTexts) == 0x28 && sizeof(CMFCRibbonElementState) == 0xb8);
+
+class CMFCRibbonBaseElement : public CMFCBaseAccessibleObject, public CMFCRibbonElementTexts,
+                              public CMFCRibbonElementState {
     DECLARE_DYNAMIC(CMFCRibbonBaseElement)
 public:
     enum RibbonImageType { RibbonImageLarge = 0, RibbonImageSmall = 1 };
@@ -2249,32 +2341,129 @@ public:
     CMFCRibbonBaseElement();
     virtual ~CMFCRibbonBaseElement();
 
-    virtual void SetParentCategory(CMFCRibbonCategory* category);
-    virtual void SetParentRibbonBar(CMFCRibbonBar* bar);
-    virtual void SetOriginal(CMFCRibbonBaseElement* original);
-    virtual CSize GetImageSize(RibbonImageType type) const;
-    virtual void DrawImage(CDC* dc, RibbonImageType type, CRect bounds);
     CMFCRibbonCategory* GetParentCategory() const;
     CMFCRibbonBar* GetTopLevelRibbonBar() const;
     CMFCRibbonBaseElement* GetOriginal() const;
 
     UINT GetID() const;
-    void SetID(UINT nID);
     CString GetText() const;
-    void SetText(const wchar_t* lpszText);
     const CString& ToolTip() const { return m_strToolTip; }
     const CString& Description() const { return m_strDescription; }
-    void SetToolTipText(LPCWSTR text) { m_strToolTip = text ? text : L""; }
-    void SetDescription(LPCWSTR text) { m_strDescription = text ? text : L""; }
 
-protected:
-    UINT m_nID;
-    CString m_strText;
-    CMFCRibbonCategory* m_ribbonCategory = nullptr;
-    CMFCRibbonBar* m_ribbonBar = nullptr;
-    CString m_strToolTip;
-    CString m_strDescription;
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void SetID(UINT nID);
+    virtual void SetText(const wchar_t* lpszText);
+    virtual void SetKeys(LPCTSTR, LPCTSTR);
+    virtual void SetTextAlwaysOnRight(BOOL);
+    virtual CString GetToolTipText() const;
+    virtual CString GetDescription() const;
+    virtual void SetToolTipText(LPCWSTR text) { m_strToolTip = text ? text : L""; }
+    virtual void SetDescription(LPCWSTR text) { m_strDescription = text ? text : L""; }
+    virtual BOOL IsHighlighted() const;
+    virtual BOOL IsFocused() const;
+    virtual BOOL IsPressed() const;
+    virtual BOOL IsDisabled() const;
+    virtual BOOL IsChecked() const;
+    virtual BOOL IsDroppedDown() const;
+    virtual BOOL IsAlwaysLargeImage() const;
+    virtual void SetCompactMode(BOOL);
+    virtual BOOL CanBeCompacted() const;
+    virtual CSize GetSize(CDC *);
+    virtual CSize GetRegularSize(CDC *);
+    virtual CSize GetCompactSize(CDC *);
+    virtual CSize GetIntermediateSize(CDC *);
+    virtual BOOL HasLargeMode() const { return FALSE; }
+    virtual BOOL HasIntermediateMode() const { return TRUE; }
+    virtual BOOL HasCompactMode() const { return FALSE; }
+    virtual void SetInitialMode(BOOL);
+    virtual CSize GetImageSize(RibbonImageType type) const;
+    virtual BOOL IsSeparator() const { return FALSE; }
+    virtual BOOL IsTabStop() const { return TRUE; }
+    virtual void DrawImage(CDC* dc, RibbonImageType type, CRect bounds);
+    virtual void OnAfterChangeRect(CDC *);
+    virtual void OnShow(BOOL) { }
+    virtual CMFCRibbonBaseElement *HitTest(CPoint);
+    virtual CMFCRibbonPanel *GetParentPanel() const;
+    virtual void SetParentRibbonBar(CMFCRibbonBar* bar);
+    virtual BOOL HasMenu() const { return FALSE; }
+    virtual void OnShowPopupMenu();
+    virtual BOOL CanBeAddedToQuickAccessToolBar() const;
+    virtual BOOL IsWholeRowHeight() const { return FALSE; }
+    virtual UINT GetNotifyID();
+    virtual BOOL IsAutoRepeatMode(int &) const { return FALSE; }
+    virtual BOOL OnAutoRepeat() { return FALSE; }
+    virtual BOOL StretchToWholeRow(CDC *, int);
+    virtual BOOL OnDrawMenuImage(CDC *, CRect);
+    virtual void OnAccDefaultAction();
+    virtual BOOL HasFocus() const { return FALSE; }
+    virtual void SetParentCategory(CMFCRibbonCategory* category);
+    virtual void CopyFrom(const CMFCRibbonBaseElement &);
+    virtual void SetParentMenu(CMFCRibbonPanelMenuBar *);
+    virtual void SetOriginal(CMFCRibbonBaseElement* original);
+    virtual int AddToListBox(CMFCRibbonCommandsListBox *, BOOL);
+    virtual void OnDrawOnList(CDC *, CString, int, CRect, BOOL, BOOL);
+    virtual void OnDraw(CDC *);
+    virtual void OnCalcTextSize(CDC *) { }
+    virtual void CleanUpSizes() { }
+    virtual BOOL CanBeStretched() { return TRUE; }
+    virtual BOOL CanBeStretchedHorizontally() { return FALSE; }
+    virtual void StretchHorizontally() { }
+    virtual BOOL IsAlignByColumn() const { return TRUE; }
+    virtual void ClosePopupMenu();
+    virtual CMFCRibbonBaseElement *Find(const CMFCRibbonBaseElement *);
+    virtual CMFCRibbonBaseElement *FindByID(UINT);
+    virtual CMFCRibbonBaseElement *FindByData(DWORD_PTR);
+    virtual CMFCRibbonBaseElement *FindByOriginal(CMFCRibbonBaseElement *);
+    virtual void UpdateTooltipInfo();
+    virtual BOOL OnAddToQAToolbar(CMFCRibbonQuickAccessToolBar &);
+    virtual UINT GetQuickAccessToolBarID() const;
+    virtual void Redraw();
+    virtual void DestroyCtrl() { }
+    virtual CMFCRibbonBaseElement *GetPressed();
+    virtual CMFCRibbonBaseElement *GetDroppedDown();
+    virtual CMFCRibbonBaseElement *GetHighlighted();
+    virtual CMFCRibbonBaseElement *GetFocused();
+    virtual void OnDrawKeyTip(CDC *, const CRect &, BOOL);
+    virtual CSize GetKeyTipSize(CDC *);
+    virtual CRect GetKeyTipRect(CDC *, BOOL);
+    virtual BOOL OnKey(BOOL);
+    virtual void AddToKeyList(CArray<CMFCRibbonKeyTip *, CMFCRibbonKeyTip *> &);
+    virtual BOOL OnMenuKey(UINT) { return FALSE; }
+    virtual void GetElementsByID(UINT, CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &);
+    virtual void GetElements(CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &);
+    virtual void GetVisibleElements(CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &);
+    virtual void OnRTLChanged(BOOL) { }
+    virtual BOOL IsShowTooltipOnBottom() const;
+    virtual void OnChangeMenuHighlight(CMFCRibbonPanelMenuBar *, CMFCRibbonBaseElement *) { }
+    virtual void NotifyHighlightListItem(int);
+    virtual BOOL IsGalleryIcon() const { return FALSE; }
+    virtual CMFCRibbonBaseElement *GetFirstTabStop();
+    virtual CMFCRibbonBaseElement *GetLastTabStop();
+    virtual void OnLButtonDown(CPoint);
+    virtual void OnLButtonUp(CPoint) { }
+    virtual void OnMouseMove(CPoint) { }
+    virtual void OnLButtonDblClk(CPoint) { }
+    virtual void OnHighlight(BOOL) { }
+    virtual void OnSetFocus(BOOL) { }
+    virtual void OnUpdateCmdUI(CMFCRibbonCmdUI *, CFrameWnd *, BOOL);
+    virtual BOOL NotifyControlCommand(BOOL, int, WPARAM, LPARAM);
+    virtual BOOL ReplaceByID(UINT, CMFCRibbonBaseElement *);
+    virtual void GetItemIDsList(CList<UINT, UINT> &) const;
+    virtual void OnEnable(BOOL) { }
+    virtual void OnCheck(BOOL) { }
+    virtual int GetDropDownImageWidth() const;
+    virtual BOOL OnProcessKey(UINT) { return FALSE; }
+    virtual BOOL IsCaptionButton() const { return FALSE; }
+    HRESULT get_accParent(IDispatch **) override;
+    HRESULT accLocation(long *, long *, long *, long *, VARIANT) override;
+    HRESULT accNavigate(long, VARIANT, VARIANT *) override;
+    HRESULT accHitTest(long, long, VARIANT *) override;
+    HRESULT accDoDefaultAction(VARIANT) override;
+    CWnd *GetParentWnd() const override;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
 };
+static_assert(sizeof(CMFCRibbonBaseElement) == 0x180);
 
 //=============================================================================
 // CMFCRibbonButton - Ribbon button
@@ -2287,12 +2476,11 @@ public:
     CMFCRibbonButton(UINT nID, const wchar_t* lpszText, HICON hIcon, BOOL bAlwaysShowDescription = FALSE, HICON hIconSmall = nullptr, BOOL bAutoDestroyIcon = FALSE, BOOL bAlphaBlendIcon = FALSE);
     virtual ~CMFCRibbonButton();
 
-    int GetImageIndex(BOOL large) const { return large ? m_largeImageIndex : m_smallImageIndex; }
+    int GetImageIndex(BOOL large) const { return large ? m_nLargeImageIndex : m_nSmallImageIndex; }
     void SetImageIndex(int index, BOOL large);
-    HICON GetIcon(BOOL large = TRUE) const { return large ? m_largeIcon : m_smallIcon; }
+    HICON GetIcon(BOOL large = TRUE) const { return large ? m_hIcon : m_hIconSmall; }
     BOOL IsLargeImage() const;
-    void SetAlwaysLargeImage(BOOL large = TRUE) { m_alwaysLargeImage = large; }
-    virtual BOOL IsDrawTooltipImage() const { return TRUE; }
+    void SetAlwaysLargeImage(BOOL large = TRUE) { bIsAlwaysLarge = large; }
     BOOL ShowsDescription() const { return m_bAlwaysShowDescription; }
     void SetAlwaysShowDescription(BOOL show) { m_bAlwaysShowDescription = show; CleanUpSizes(); }
     void CleanUpSizes() { m_sizeTextRight = m_sizeTextBottom = CSize(0, 0); }
@@ -2300,42 +2488,151 @@ public:
     CSize GetImageSize(RibbonImageType type) const override;
     void DrawImage(CDC* dc, RibbonImageType type, CRect bounds) override;
 
-protected:
-    int m_smallImageIndex = -1;
-    int m_largeImageIndex = -1;
-    HICON m_largeIcon = nullptr;
-    HICON m_smallIcon = nullptr;
-    BOOL m_ownsRibbonIcons = FALSE;
-    BOOL m_alwaysLargeImage = FALSE;
-    CSize m_sizeTextRight{};
-    CSize m_sizeTextBottom{};
-    BOOL m_bAlwaysShowDescription = FALSE;
-    HFONT m_textFont = nullptr;
+    CSize m_sizeTextRight{0, 0};                    // 0x180
+    CSize m_sizeTextBottom{0, 0};
+    CSize m_szMargin{3, 3};                         // 0x190
+    CRect m_rectMenu{0, 0, 0, 0};
+    CRect m_rectCommand{0, 0, 0, 0};
+    int m_nSmallImageIndex = -1;                    // 0x1b8
+    int m_nLargeImageIndex = -1;
+    int m_nMenuArrowMargin = 2;
+    int m_nWindowsMenuItems = 0;
+    int m_nWrapIndex = -1;
+    HMENU m_hMenu = nullptr;                        // 0x1d0
+    HICON m_hIcon = nullptr;
+    HICON m_hIconSmall = nullptr;
+    BOOL m_bRightAlignMenu = FALSE;                 // 0x1e8
+    BOOL m_bIsDefaultCommand = TRUE;
+    BOOL m_bAutodestroyMenu = FALSE;
+    BOOL m_bMenuOnBottom = FALSE;
+    BOOL m_bIsMenuHighlighted = FALSE;
+    BOOL m_bIsCommandHighlighted = FALSE;
+    BOOL m_bAutoDestroyIcon = FALSE;                // 0x200
+    BOOL m_bAlphaBlendIcon = FALSE;
+    BOOL m_bForceDrawBorder = FALSE;
+    BOOL m_bToBeClosed = FALSE;
+    BOOL m_bAlwaysShowDescription = FALSE;          // 0x210
+    BOOL m_bIsLargeImage = FALSE;
+    BOOL m_bCreatedFromMenu = FALSE;
+    BOOL m_bIsWindowsMenu = FALSE;
+    CArray<int, int> m_arWordIndexes;               // 0x220
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arSubItems;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL IsDefaultPanelButton() const { return FALSE; }
+    virtual BOOL IsApplicationButton() const { return FALSE; }
+    virtual BOOL IsCommandAreaHighlighted() const;
+    virtual BOOL IsMenuAreaHighlighted() const;
+    virtual BOOL IsAlwaysDrawBorder() const;
+    virtual int DrawRibbonText(CDC *, const CString &, CRect, UINT, COLORREF);
+    virtual void OnClick(CPoint);
+    virtual BOOL IsDrawTooltipImage() const { return TRUE; }
+    virtual BOOL IsPopupDefaultMenuLook() const { return TRUE; }
+    virtual COLORREF OnFillBackground(CDC *);
+    virtual void OnDrawBorder(CDC *);
+    virtual int GetTextOffset() const;
+    virtual void SetMargin(const CSize &);
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    void SetText(const wchar_t*) override;
+    CString GetToolTipText() const override;
+    void SetDescription(LPCWSTR) override;
+    BOOL IsAlwaysLargeImage() const override;
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    CSize GetIntermediateSize(CDC *) override;
+    BOOL HasLargeMode() const override;
+    BOOL HasIntermediateMode() const override;
+    BOOL HasCompactMode() const override;
+    void OnAfterChangeRect(CDC *) override;
+    void SetParentRibbonBar(CMFCRibbonBar*) override;
+    BOOL HasMenu() const override;
+    void OnShowPopupMenu() override;
+    void OnAccDefaultAction() override;
+    void SetParentCategory(CMFCRibbonCategory*) override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void SetOriginal(CMFCRibbonBaseElement*) override;
+    int AddToListBox(CMFCRibbonCommandsListBox *, BOOL) override;
+    void OnDrawOnList(CDC *, CString, int, CRect, BOOL, BOOL) override;
+    void OnDraw(CDC *) override;
+    void OnCalcTextSize(CDC *) override;
+    BOOL CanBeStretched() override;
+    void ClosePopupMenu() override;
+    CMFCRibbonBaseElement *FindByID(UINT) override;
+    CMFCRibbonBaseElement *FindByData(DWORD_PTR) override;
+    CRect GetKeyTipRect(CDC *, BOOL) override;
+    BOOL OnKey(BOOL) override;
+    void GetElementsByID(UINT, CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &) override;
+    void GetElements(CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &) override;
+    void OnLButtonDown(CPoint) override;
+    void OnLButtonUp(CPoint) override;
+    void OnMouseMove(CPoint) override;
 };
+static_assert(sizeof(CMFCRibbonButton) == 0x270);
+static_assert(offsetof(CMFCRibbonButton, m_nSmallImageIndex) == 0x1b8);
+static_assert(offsetof(CMFCRibbonButton, m_arSubItems) == 0x248);
 
 //=============================================================================
 // CMFCRibbonPanel - Ribbon panel
 //=============================================================================
-class CMFCRibbonPanel : public CObject {
+class CMFCRibbonPanel : public CMFCBaseAccessibleObject {
     DECLARE_DYNAMIC(CMFCRibbonPanel)
 public:
     CMFCRibbonPanel(const wchar_t* lpszName = nullptr, HICON hIcon = nullptr);
     virtual ~CMFCRibbonPanel();
 
-    void Add(CMFCRibbonBaseElement* pElem);
-    void AddSeparator();
     int GetCount() const;
     CMFCRibbonBaseElement* GetElement(int nIndex) const;
     CString GetName() const;
 
 protected:
-    BYTE m_beforePanelName[0x140 - sizeof(CObject)]{};
+    BYTE m_beforePanelName[0x140 - sizeof(CMFCBaseAccessibleObject)]{};
     CString m_strName;
     BYTE m_beforeDefaultButtonIcon[0x660 - 0x148]{};
     HICON m_hIcon;
     BYTE m_beforePanelElements[0x6d0 - 0x668]{};
 public:
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arElements;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void CopyFrom(CMFCRibbonPanel &);
+    virtual BOOL IsMainPanel() const { return FALSE; }
+    virtual CMFCRibbonBaseElement *HitTest(CPoint, BOOL);
+    virtual int HitTestEx(CPoint) const;
+    virtual int GetIndex(CMFCRibbonBaseElement *) const;
+    virtual BOOL GetPreferedMenuLocation(CRect &) { return FALSE; }
+    virtual void RecalcWidths(CDC *, int);
+    virtual void Add(CMFCRibbonBaseElement* pElem);
+    virtual void AddSeparator();
+    virtual BOOL Insert(CMFCRibbonBaseElement *, int);
+    virtual BOOL InsertSeparator(int);
+    virtual BOOL OnKey(UINT);
+    virtual int GetHeight(CDC *) const;
+    virtual BOOL IsFixedSize() const { return FALSE; }
+    virtual void DoPaint(CDC *);
+    virtual void Reposition(CDC *, const CRect &);
+    virtual void RepositionMenu(CDC *, const CRect &);
+    virtual void ReposPalette(CDC *, const CRect &);
+    virtual void OnUpdateCmdUI(CMFCRibbonCmdUI *, CFrameWnd *, BOOL);
+    virtual BOOL NotifyControlCommand(BOOL, int, WPARAM, LPARAM);
+    virtual void OnAfterChangeRect(CDC *);
+    virtual void OnShow(BOOL);
+    virtual void RedrawElement(CMFCRibbonBaseElement *);
+    virtual void OnDrawMenuBorder(CDC *, CMFCRibbonPanelMenuBar *) { }
+    virtual void OnRTLChanged(BOOL);
+    virtual void Highlight(BOOL, CPoint);
+    virtual CMFCRibbonBaseElement *MouseButtonDown(CPoint);
+    virtual void MouseButtonUp(CPoint);
+    HRESULT get_accParent(IDispatch **) override;
+    HRESULT get_accChildCount(long *) override;
+    HRESULT accLocation(long *, long *, long *, long *, VARIANT) override;
+    HRESULT accNavigate(long, VARIANT, VARIANT *) override;
+    HRESULT accHitTest(long, long, VARIANT *) override;
+    HRESULT accDoDefaultAction(VARIANT) override;
+    CWnd *GetParentWnd() const override;
+    BOOL OnSetAccData(long) override;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
 };
 static_assert(sizeof(CMFCRibbonPanel) == 0x6f8);
 static_assert(offsetof(CMFCRibbonPanel, m_arElements) == 0x6d0);
@@ -2343,7 +2640,15 @@ static_assert(offsetof(CMFCRibbonPanel, m_arElements) == 0x6d0);
 //=============================================================================
 // CMFCRibbonCategory - Ribbon category (tab)
 //=============================================================================
-class CMFCRibbonCategory : public CObject {
+// Read by the inline IsVisible, GetContextID and GetData of the public header.
+struct RibbonCategoryContext {
+    BOOL visible = TRUE;                            // 0x0a8 m_bIsVisible
+    UINT id = 0;                                    // 0x0ac m_uiContextID
+    int color = 0;
+    BOOL qatOnly = FALSE;
+    DWORD_PTR data = 0;                             // 0x0b8 m_dwData
+};
+class CMFCRibbonCategory : public CMFCBaseAccessibleObject {
     DECLARE_DYNAMIC(CMFCRibbonCategory)
 public:
     CMFCRibbonCategory(const wchar_t* lpszName = nullptr, UINT uiSmallImageResID = 0, UINT uiLargeImageResID = 0);
@@ -2353,7 +2658,6 @@ public:
     void SetImageResources(UINT smallResource, UINT large, CSize smallSize, CSize largeSize);
     CSize GetImageSize(BOOL large) const;
     int GetImageCount(BOOL large) const;
-    virtual BOOL OnDrawImage(CDC* dc, CRect rect, CMFCRibbonBaseElement* element, BOOL large, int index, BOOL center);
     void SetParentRibbonBar(CMFCRibbonBar* bar) { m_parentRibbonBar = bar; }
     CMFCRibbonBar* GetParentRibbonBar() const;
 
@@ -2363,15 +2667,54 @@ public:
     CMFCRibbonPanel* GetPanel(int nIndex) const;
     CString GetName() const;
 
-protected:
-    CString m_strName;
+public:
+    BOOL m_bMouseIsPressed = FALSE;
+    BOOL m_bIsActive = FALSE;
+    RibbonCategoryContext m_context;                // 0x0a8
+    CRect m_rect{0, 0, 0, 0};                       // 0x0c0
+    CString m_strName;                              // 0x0d0
+    BYTE m_beforeParent[0x760 - 0xd8]{};
+    CMFCRibbonBar* m_parentRibbonBar = nullptr;     // 0x760 m_pParentRibbonBar
+    BYTE m_beforePanels[0x7a0 - 0x768]{};
+    CArray<CMFCRibbonPanel*, CMFCRibbonPanel*> m_arPanels;
+    BYTE m_beforeImages[0x7d0 - 0x7c8]{};
+    // The image lists take the place of m_SmallImages and m_LargeImages.
     HIMAGELIST m_smallRibbonImages = nullptr;
     HIMAGELIST m_largeRibbonImages = nullptr;
     CSize m_smallRibbonImageSize{16, 16};
     CSize m_largeRibbonImageSize{32, 32};
-    CMFCRibbonBar* m_parentRibbonBar = nullptr;
-    char _ribboncategory_padding[24]{};
+    BYTE m_afterImages[0xb30 - 0x7f0]{};
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void RecalcLayout(CDC *);
+    virtual void OnDraw(CDC *);
+    virtual void OnCancelMode();
+    virtual CMFCRibbonBaseElement *OnLButtonDown(CPoint);
+    virtual void OnLButtonUp(CPoint);
+    virtual void OnMouseMove(CPoint);
+    virtual void OnUpdateCmdUI(CMFCRibbonCmdUI *, CFrameWnd *, BOOL);
+    virtual BOOL NotifyControlCommand(BOOL, int, WPARAM, LPARAM);
+    virtual BOOL OnDrawImage(CDC* dc, CRect rect, CMFCRibbonBaseElement* element, BOOL large, int index, BOOL center);
+    virtual void CopyFrom(CMFCRibbonCategory &);
+    virtual void OnDrawMenuBorder(CDC *, CMFCRibbonPanelMenuBar *) { }
+    virtual void OnRTLChanged(BOOL);
+    virtual BOOL OnScrollHorz(BOOL, int);
+    virtual void ReposPanels(CDC *);
+    virtual BOOL OnKey(UINT);
+    HRESULT get_accParent(IDispatch **) override;
+    HRESULT get_accChildCount(long *) override;
+    HRESULT get_accChild(VARIANT, IDispatch **) override;
+    HRESULT accLocation(long *, long *, long *, long *, VARIANT) override;
+    HRESULT accNavigate(long, VARIANT, VARIANT *) override;
+    HRESULT accHitTest(long, long, VARIANT *) override;
+    CWnd *GetParentWnd() const override;
+    BOOL OnSetAccData(long) override;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
 };
+static_assert(sizeof(CMFCRibbonCategory) == 0xb30);
+static_assert(offsetof(CMFCRibbonCategory, m_strName) == 0xd0);
+static_assert(offsetof(CMFCRibbonCategory, m_arPanels) == 0x7a0);
 
 //=============================================================================
 // CMFCRibbonBar - Ribbon bar control
@@ -4954,8 +5297,71 @@ public:
     BOOL IsAutoHideMode() const override;
 };
 
-class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonButtonsGroup) public: CMFCRibbonButtonsGroup(); virtual ~CMFCRibbonButtonsGroup(); char _pad[32]; };
-class CMFCRibbonCaptionButton : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonCaptionButton) public: CMFCRibbonCaptionButton(); virtual ~CMFCRibbonCaptionButton(); char _pad[32]; };
+class CMFCRibbonButtonsGroup : public CMFCRibbonBaseElement {
+    DECLARE_DYNAMIC(CMFCRibbonButtonsGroup)
+public:
+    CMFCRibbonButtonsGroup();
+    ~CMFCRibbonButtonsGroup() override;
+
+    CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> m_arButtons;   // 0x180
+    CMFCToolBarImages m_Images;
+    CMFCToolBarImages m_HotImages;
+    CMFCToolBarImages m_DisabledImages;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnDrawImage(CDC *, CRect, CMFCRibbonBaseElement *, int);
+    virtual BOOL IsQuickAccessToolBar() const { return FALSE; }
+    CSize GetRegularSize(CDC *) override;
+    void OnAfterChangeRect(CDC *) override;
+    void OnShow(BOOL) override;
+    CMFCRibbonBaseElement *HitTest(CPoint) override;
+    void SetParentRibbonBar(CMFCRibbonBar*) override;
+    void SetParentCategory(CMFCRibbonCategory*) override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void SetParentMenu(CMFCRibbonPanelMenuBar *) override;
+    void SetOriginal(CMFCRibbonBaseElement*) override;
+    int AddToListBox(CMFCRibbonCommandsListBox *, BOOL) override;
+    void OnDraw(CDC *) override;
+    void CleanUpSizes() override;
+    BOOL CanBeStretched() override { return FALSE; }
+    BOOL IsAlignByColumn() const override { return FALSE; }
+    CMFCRibbonBaseElement *Find(const CMFCRibbonBaseElement *) override;
+    CMFCRibbonBaseElement *FindByID(UINT) override;
+    CMFCRibbonBaseElement *FindByData(DWORD_PTR) override;
+    CMFCRibbonBaseElement *FindByOriginal(CMFCRibbonBaseElement *) override;
+    CMFCRibbonBaseElement *GetPressed() override;
+    CMFCRibbonBaseElement *GetDroppedDown() override;
+    CMFCRibbonBaseElement *GetHighlighted() override;
+    CMFCRibbonBaseElement *GetFocused() override;
+    void AddToKeyList(CArray<CMFCRibbonKeyTip *, CMFCRibbonKeyTip *> &) override;
+    void GetElementsByID(UINT, CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &) override;
+    void GetVisibleElements(CArray<CMFCRibbonBaseElement *, CMFCRibbonBaseElement *> &) override;
+    void OnRTLChanged(BOOL) override;
+    CMFCRibbonBaseElement *GetFirstTabStop() override;
+    CMFCRibbonBaseElement *GetLastTabStop() override;
+    void OnUpdateCmdUI(CMFCRibbonCmdUI *, CFrameWnd *, BOOL) override;
+    BOOL ReplaceByID(UINT, CMFCRibbonBaseElement *) override;
+    void GetItemIDsList(CList<UINT, UINT> &) const override;
+};
+static_assert(sizeof(CMFCRibbonButtonsGroup) == 0x670);
+class CMFCRibbonCaptionButton : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonCaptionButton)
+public:
+    CMFCRibbonCaptionButton();
+    ~CMFCRibbonCaptionButton() override;
+
+    HWND target = nullptr;                          // 0x270 m_hwndMDIChild
+
+public:
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    int AddToListBox(CMFCRibbonCommandsListBox *, BOOL) override { return -1; }
+    void OnDraw(CDC *) override;
+    BOOL IsShowTooltipOnBottom() const override { return FALSE; }
+    void OnLButtonUp(CPoint) override;
+    BOOL IsCaptionButton() const override { return TRUE; }
+};
 class CMFCRibbonCategoryScroll : public CMFCRibbonButton {
     DECLARE_DYNAMIC(CMFCRibbonCategoryScroll)
 public:
@@ -4964,37 +5370,65 @@ public:
     void SetParentCategory(CMFCRibbonCategory* category) override;
     void SetBounds(RECT bounds);
     void SetHot(BOOL hot);
+    BOOL IsAutoRepeatMode(int& delay) const override;
+    BOOL OnAutoRepeat() override;
+    void CopyFrom(const CMFCRibbonBaseElement& source) override;
+    void OnDraw(CDC* dc) override;
+    void OnMouseMove(CPoint point) override;
+    void OnClick(CPoint point) override;
 
-    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButton)]{};
-    RECT rect{};
-    CMFCRibbonBar* ribbon = nullptr;
-    CMFCRibbonCategory* category = nullptr;
-    BYTE beforeRow[0x11c - 0xe8]{};
-    int row = -1;
-    BYTE beforeHighlight[0x13c - 0x120]{};
-    BOOL highlighted = FALSE;
-    BYTE beforeVisibility[0x15c - 0x140]{};
-    BOOL visible = TRUE;
-    BYTE beforeDefaultIcon[0x168 - 0x160]{};
-    BOOL drawDefaultIcon = TRUE;
-    BYTE beforeTooltips[0x174 - 0x16c]{};
-    BOOL updateTooltip = TRUE;
-    BOOL showShortcut = TRUE;
-    BYTE beforeMargin[0x190 - 0x17c]{};
-    CSize margin{3, 3};
-    BYTE beforeImages[0x1b8 - 0x198]{};
-    int smallImage = -1;
-    int largeImage = -1;
-    int arrowMargin = 2;
-    int textOffset = 0;
-    int wrapIndex = -1;
-    BYTE beforeDefaultCommand[0x1ec - 0x1cc]{};
-    BOOL defaultCommand = TRUE;
-    BYTE beforeDirection[0x270 - 0x1f0]{};
     BOOL left = FALSE;
 };
-class CMFCRibbonTab : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonTab) public: CMFCRibbonTab(); virtual ~CMFCRibbonTab(); char _pad[32]; };
-class CMFCRibbonContextCaption : public CObject { DECLARE_DYNAMIC(CMFCRibbonContextCaption) public: CMFCRibbonContextCaption(); virtual ~CMFCRibbonContextCaption(); char _pad[32]; };
+class CMFCRibbonTab : public CMFCRibbonBaseElement {
+    DECLARE_DYNAMIC(CMFCRibbonTab)
+public:
+    CMFCRibbonTab();
+    ~CMFCRibbonTab() override;
+
+    int m_Color = 0;                                // 0x180
+    BOOL m_bIsTruncated = FALSE;
+    int m_nFullWidth = 0;
+
+public:
+    HRESULT get_accParent(IDispatch **) override;
+    HRESULT get_accDefaultAction(VARIANT, BSTR *) override;
+    HRESULT accLocation(long *, long *, long *, long *, VARIANT) override;
+    HRESULT accNavigate(long, VARIANT, VARIANT *) override;
+    HRESULT accHitTest(long, long, VARIANT *) override;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CString GetToolTipText() const override;
+    CSize GetRegularSize(CDC *) override;
+    void OnAccDefaultAction() override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDraw(CDC *) override;
+    void Redraw() override;
+    CRect GetKeyTipRect(CDC *, BOOL) override;
+    BOOL OnKey(BOOL) override;
+    BOOL IsShowTooltipOnBottom() const override { return FALSE; }
+    void OnLButtonDown(CPoint) override;
+    void OnLButtonDblClk(CPoint) override;
+};
+static_assert(sizeof(CMFCRibbonTab) == 0x190);
+class CMFCRibbonContextCaption : public CMFCRibbonButton {
+    DECLARE_DYNAMIC(CMFCRibbonContextCaption)
+public:
+    CMFCRibbonContextCaption();
+    ~CMFCRibbonContextCaption() override;
+
+    int color = 0;                                  // 0x270 m_Color
+    UINT id = 0;                                    // m_uiID
+    int rightEdge = -1;                             // m_nRightTabX
+
+public:
+    HRESULT get_accParent(IDispatch **) override;
+    HRESULT get_accChildCount(long *) override;
+    HRESULT accNavigate(long, VARIANT, VARIANT *) override;
+    HRESULT accDoDefaultAction(VARIANT) override;
+    BOOL OnSetAccData(long) override;
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    void OnDraw(CDC *) override;
+    void OnLButtonUp(CPoint) override;
+};
 class CMFCAutoHideBar : public CPane {
     DECLARE_DYNCREATE(CMFCAutoHideBar)
 public:
@@ -5047,14 +5481,69 @@ public:
     CMFCRibbonCheckBox();
     CMFCRibbonCheckBox(UINT id, const wchar_t* text) : CMFCRibbonButton(id, text) {}
     ~CMFCRibbonCheckBox() override;
+
+public:
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    CSize GetIntermediateSize(CDC *) override;
+    BOOL OnDrawMenuImage(CDC *, CRect) override { return FALSE; }
+    void OnDrawOnList(CDC *, CString, int, CRect, BOOL, BOOL) override;
+    void OnDraw(CDC *) override;
+    BOOL IsDrawTooltipImage() const override { return FALSE; }
 };
 class CMFCRibbonEdit : public CMFCRibbonButton {
     DECLARE_DYNAMIC(CMFCRibbonEdit)
 public:
     CMFCRibbonEdit();
-    CMFCRibbonEdit(UINT id, int, const wchar_t* text, int image)
-        : CMFCRibbonButton(id, text, image, -1) {}
+    CMFCRibbonEdit(UINT id, int width, const wchar_t* text, int image);
     ~CMFCRibbonEdit() override;
+
+    int m_editWidth = 0;                            // 0x270 m_nWidth
+    int m_nWidthFloaty = 0;
+    int m_nMin = INT_MAX;
+    int m_nMax = INT_MAX;
+    int m_nAlign = 0;
+    int m_nLabelImageWidth = 0;
+    BOOL m_bHasDropDownList = FALSE;
+    BOOL m_bHasSpinButtons = FALSE;
+    BOOL m_bIsEditFocused = FALSE;
+    BOOL m_bNotifyCommand = TRUE;
+    CString m_editText;                             // 0x298 m_strEdit
+    CWnd* m_editWindow = nullptr;                   // m_pWndEdit
+    CWnd* m_spinWindow = nullptr;                   // m_pWndSpin
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual BOOL PreLMouseDown(CPoint);
+    virtual BOOL HasSpinButtons() const;
+    virtual int GetRangeMin() const;
+    virtual int GetRangeMax() const;
+    virtual void OnDrawLabelAndImage(CDC *);
+    virtual CMFCRibbonRichEditCtrl *CreateEdit(CWnd *, DWORD);
+    virtual void DropDownList() { }
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    BOOL IsHighlighted() const override;
+    CSize GetCompactSize(CDC *) override;
+    CSize GetIntermediateSize(CDC *) override;
+    BOOL HasLargeMode() const override { return FALSE; }
+    BOOL HasCompactMode() const override { return TRUE; }
+    void OnAfterChangeRect(CDC *) override;
+    void OnShow(BOOL) override;
+    BOOL HasFocus() const override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDrawOnList(CDC *, CString, int, CRect, BOOL, BOOL) override;
+    void OnDraw(CDC *) override;
+    BOOL CanBeStretched() override { return FALSE; }
+    void Redraw() override;
+    void DestroyCtrl() override;
+    BOOL OnKey(BOOL) override;
+    void OnRTLChanged(BOOL) override;
+    void OnLButtonDown(CPoint) override;
+    void OnLButtonUp(CPoint) override;
+    void OnHighlight(BOOL) override;
+    void OnSetFocus(BOOL) override;
+    void OnEnable(BOOL) override;
 };
 class CMFCRibbonComboBox : public CMFCRibbonEdit {
 public:
@@ -5064,7 +5553,6 @@ public:
     static CRuntimeClass* PASCAL GetThisClass();
     CRuntimeClass* GetRuntimeClass() const override;
 
-    INT_PTR AddItem(const wchar_t* text, DWORD_PTR data = 0);
     INT_PTR GetCount() const;
     const wchar_t* GetItem(int index = -1) const;
     DWORD_PTR GetItemData(int index = -1) const;
@@ -5078,40 +5566,20 @@ public:
     CString GetEditText() const { return m_editText; }
     void SetEditText(const wchar_t* text);
     void SyncEditText();
-    void SetID(UINT id);
+    void SetID(UINT id) override;
     void SetDropDownHeight(int height) { m_dropDownHeight = height; }
 
     void SetRect(CRect rect);
-    CRect GetRect() const { return m_comboRect; }
-    CSize GetIntermediateSize(CDC* dc) const;
-    void OnDraw(CDC* dc) const;
-    void OnLButtonDown(CPoint point);
+    CRect GetRect() const { return rect; }
+    CSize GetIntermediateSize(CDC* dc) override;
+    void OnDraw(CDC* dc) override;
+    void OnLButtonDown(CPoint point) override;
     virtual void DropDownList();
     void CloseDropDown();
     void OnListClosed(const CMFCPopupMenu* popup);
-    void OnSelectItem(int index);
     void OnListHighlight(int index);
-    virtual void CopyFrom(const CMFCRibbonComboBox& source);
-    virtual BOOL OnDrawDropListItem(CDC* dc, int index, CMFCToolBarMenuButton* item, BOOL hot);
-    virtual CSize OnGetDropListItemSize(CDC* dc, int index, CMFCToolBarMenuButton* item, CSize sizeDefault);
+    void CopyFrom(const CMFCRibbonBaseElement& source) override;
 
-    // Keep the slots used by SDK inline accessors in the ribbon combo layout.
-    unsigned char m_beforeRect[0xc8 - sizeof(CMFCRibbonEdit)]{};
-    CRect m_comboRect{0, 0, 0, 0};
-    unsigned char m_beforePopup[0x108 - 0xd8]{};
-    CMFCPopupMenu* m_openList = nullptr;
-    unsigned char m_beforeCommandId[0x118 - 0x110]{};
-    UINT m_sdkCommandId = 0;
-    unsigned char m_beforeDropDownFlag[0x154 - 0x11c]{};
-    BOOL m_droppedDown = FALSE;
-    unsigned char m_beforeArrow[0x198 - 0x158]{};
-    CRect m_comboArrow{0, 0, 0, 0};
-    unsigned char m_beforeWidth[0x270 - 0x1a8]{};
-    int m_editWidth = 108;
-    unsigned char m_beforeEditText[0x298 - 0x274]{};
-    CString m_editText;
-    CWnd* m_editWindow = nullptr;
-    unsigned char m_spinSlot[8]{};
     CStringList m_itemStrings;
     alignas(8) unsigned char m_itemData[0x38]{};
     int m_selectedIndex = -1;
@@ -5120,8 +5588,9 @@ public:
     BOOL m_resizeDropDownList = TRUE;
 
 protected:
-    virtual void ReleaseItemValue(DWORD_PTR value);
-    virtual DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
+    // CMFCRibbonFontComboBox owns the font descriptions that its items refer to.
+    void ReleaseItemValue(DWORD_PTR value);
+    DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
     void ClearItemValues();
 
 private:
@@ -5129,6 +5598,19 @@ private:
     void UpdateEditWindow();
     void DestroyEditWindow();
     HWND CommandWindow() const;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual INT_PTR AddItem(const wchar_t* text, DWORD_PTR data = 0);
+    virtual void OnSelectItem(int index);
+    virtual void ClearData();
+    virtual BOOL OnDrawDropListItem(CDC* dc, int index, CMFCToolBarMenuButton* item, BOOL hot);
+    virtual CSize OnGetDropListItemSize(CDC* dc, int index, CMFCToolBarMenuButton* item, CSize sizeDefault);
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    void OnAfterChangeRect(CDC *) override;
+    BOOL HasMenu() const override { return TRUE; }
+    BOOL CanBeStretched() override { return FALSE; }
+    void OnLButtonUp(CPoint) override;
 };
 
 class CMFCFontInfo;
@@ -5148,7 +5630,7 @@ public:
     BOOL SetFont(const wchar_t* name, BYTE charSet = DEFAULT_CHARSET, BOOL exact = FALSE);
     CMFCFontInfo* GetFontDesc(int index = -1) const;
     void ClearFontData();
-    void CopyFrom(const CMFCRibbonComboBox& source) override;
+    void CopyFrom(const CMFCRibbonBaseElement& source) override;
     void DropDownList() override;
     BOOL OnDrawDropListItem(CDC* dc, int index, CMFCToolBarMenuButton* item, BOOL hot) override;
     CSize OnGetDropListItemSize(CDC* dc, int index, CMFCToolBarMenuButton* item, CSize sizeDefault) override;
@@ -5160,8 +5642,12 @@ public:
     CImageList m_fontImages;
 
 protected:
-    void ReleaseItemValue(DWORD_PTR value) override;
-    DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const override;
+    friend class CMFCRibbonComboBox;
+    void ReleaseItemValue(DWORD_PTR value);
+    DWORD_PTR CopyItemValue(const CMFCRibbonComboBox& source, DWORD_PTR value) const;
+
+public:
+    void ClearData() override;
 };
 
 class CMFCRibbonGallery : public CMFCRibbonButton {
@@ -5173,14 +5659,6 @@ public:
 
     // MSVC x64 layout. SDK inline accessors address the gallery directly,
     // including the palette ID, selected item and number of columns.
-    BYTE beforeImageIndexes[0x1b8 - sizeof(CMFCRibbonButton)]{};
-    int smallImage = -1;
-    int largeImage = -1;
-    BYTE beforeIcon[0x1d8 - 0x1c0]{};
-    HICON icon = nullptr;
-    BYTE beforeDefault[0x1ec - 0x1e0]{};
-    BOOL defaultCommand = FALSE;
-    BYTE beforeGallery[0x270 - 0x1f0]{};
     CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*> entries;
     CArray<CString> groupNames;
     CArray<int, int> groupStarts;
@@ -5192,7 +5670,7 @@ public:
     int imagesInColumn = 0;
     int scrollOffset = 0;
     int scrollTotal = 0;
-    int selected = -1;
+    int selected = 0;
     int iconsPerRow = -1;
     int icons = 0;
     BOOL buttonMode = FALSE;
@@ -5216,6 +5694,42 @@ public:
     bool IsButtonLook() const;
     CSize IconSize() const;
     CSize Measure(CDC* dc, bool compact) const;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void Clear();
+    virtual BOOL PreClickPaletteIcon(CMFCRibbonGalleryIcon *, const CPoint &) { return TRUE; }
+    virtual void OnClickPaletteIcon(CMFCRibbonGalleryIcon *);
+    virtual CSize GetIconSize() const;
+    virtual CString GetIconToolTip(const CMFCRibbonGalleryIcon *) const;
+    virtual CString GetIconDescription(const CMFCRibbonGalleryIcon *) const;
+    virtual BOOL OnClickPaletteSubItem(CMFCRibbonButton *, CMFCRibbonPanelMenuBar *) { return FALSE; }
+    virtual BOOL IsItemMenuLook() const { return FALSE; }
+    virtual int GetGroupOffset() const { return 0; }
+    virtual void OnDrawPaletteIcon(CDC *, CRect, int, CMFCRibbonGalleryIcon *, COLORREF);
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    BOOL HasLargeMode() const override;
+    void SetInitialMode(BOOL) override;
+    void OnAfterChangeRect(CDC *) override;
+    CMFCRibbonBaseElement *HitTest(CPoint) override;
+    BOOL HasMenu() const override;
+    void OnShowPopupMenu() override;
+    UINT GetNotifyID() override;
+    void SetParentCategory(CMFCRibbonCategory*) override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDraw(CDC *) override;
+    BOOL CanBeStretchedHorizontally() override;
+    void StretchHorizontally() override;
+    CMFCRibbonBaseElement *GetPressed() override;
+    CMFCRibbonBaseElement *GetDroppedDown() override;
+    CMFCRibbonBaseElement *GetHighlighted() override;
+    CRect GetKeyTipRect(CDC *, BOOL) override;
+    BOOL OnKey(BOOL) override;
+    void OnRTLChanged(BOOL) override;
+    void OnSetFocus(BOOL) override;
+    void OnEnable(BOOL) override;
 };
 static_assert(sizeof(CMFCRibbonGallery) == 0x4f8);
 static_assert(offsetof(CMFCRibbonGallery, paletteImages) == 0x2e8);
@@ -5229,36 +5743,44 @@ public:
     CMFCRibbonLabel(const wchar_t* text, BOOL multiline);
     ~CMFCRibbonLabel() override;
 
-    CSize m_labelSize{};
+public:
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CSize GetRegularSize(CDC *) override;
+    CSize GetCompactSize(CDC *) override;
+    CSize GetIntermediateSize(CDC *) override;
+    BOOL IsTabStop() const override { return FALSE; }
+    void OnAfterChangeRect(CDC *) override;
+    BOOL CanBeAddedToQuickAccessToolBar() const override { return FALSE; }
+    int AddToListBox(CMFCRibbonCommandsListBox *, BOOL) override { return -1; }
+    void OnDraw(CDC *) override;
+    void OnCalcTextSize(CDC *) override;
+    void OnLButtonUp(CPoint) override { }
 };
-class CMFCRibbonMainPanel : public CMFCRibbonBaseElement { DECLARE_DYNAMIC(CMFCRibbonMainPanel) public: CMFCRibbonMainPanel(); virtual ~CMFCRibbonMainPanel(); char _pad[32]; };
-// Both range controls expose their numeric fields to the SDK's inline
-// accessors. Keep the corresponding base-element fields at native offsets
-// for instances created by the run-time class factories as well.
-struct CMFCRibbonRangeFields {
-    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonBaseElement)]{};
-    CRect rect{0, 0, 0, 0};
-    BYTE beforeID[0x118 - 0xd8]{};
-    UINT id = 0;
-    int row = -1;
-    BYTE beforeHighlight[0x13c - 0x120]{};
-    BOOL highlighted = FALSE;
-    BOOL focused = FALSE;
-    BOOL pressed = FALSE;
-    BOOL disabled = FALSE;
-    BYTE beforeVisible[0x15c - 0x14c]{};
-    BOOL visible = TRUE;
-    BOOL defaultMenuLook = FALSE;
-    BOOL alwaysLarge = FALSE;
-    BOOL drawDefaultIcon = TRUE;
-    BOOL onPaletteTop = FALSE;
-    BOOL beforeTooltip = FALSE;
-    BOOL updateTooltip = TRUE;
-    BOOL enableShortcut = TRUE;
-    BOOL tabElement = FALSE;
-};
-static_assert(sizeof(CMFCRibbonRangeFields) + sizeof(CMFCRibbonBaseElement) == 0x180);
+class CMFCRibbonMainPanel : public CMFCRibbonPanel {
+    DECLARE_DYNAMIC(CMFCRibbonMainPanel)
+public:
+    CMFCRibbonMainPanel();
+    ~CMFCRibbonMainPanel() override;
 
+    int bottomCount = 0;                            // 0x6f8 m_nBottomElementsNum
+    int topMargin = 0;
+    int rightWidth = 0;
+    CRect commands{0, 0, 0, 0};
+    CMFCRibbonButton* application = nullptr;        // 0x718 m_pMainButton
+    CMFCRibbonBaseElement* right = nullptr;         // m_pElemOnRight
+
+public:
+    void CopyFrom(CMFCRibbonPanel &) override;
+    BOOL IsMainPanel() const override { return TRUE; }
+    BOOL GetPreferedMenuLocation(CRect &) override;
+    void RecalcWidths(CDC *, int) override;
+    void Add(CMFCRibbonBaseElement*) override;
+    BOOL IsFixedSize() const override { return TRUE; }
+    void DoPaint(CDC *) override;
+    void Reposition(CDC *, const CRect &) override;
+    void OnDrawMenuBorder(CDC *, CMFCRibbonPanelMenuBar *) override;
+    CMFCRibbonBaseElement *MouseButtonDown(CPoint) override;
+};
 class CMFCRibbonProgressBar : public CMFCRibbonBaseElement {
     DECLARE_DYNAMIC(CMFCRibbonProgressBar)
 public:
@@ -5268,21 +5790,23 @@ public:
     void SetRange(int nMin, int nMax);
     void SetPos(int nPos, int bRedraw);
     void SetInfiniteMode(int bSet);
-    virtual void OnDraw(CDC* pDC);
-    virtual CSize GetRegularSize(CDC* pDC) const;
-    virtual void CopyFrom(const CMFCRibbonBaseElement& src);
-    virtual void OnDrawOnList(CDC* pDC, const CString& strText, int nTextOffset, CRect rect,
-                              int bIsHighlighted, int bIsDisabled);
-    virtual int SetACCData(CWnd* pParentWnd, CAccessibilityData& data);
+    void OnDraw(CDC* pDC) override;
+    CSize GetRegularSize(CDC* pDC) override;
+    void CopyFrom(const CMFCRibbonBaseElement& src) override;
+    void OnDrawOnList(CDC* pDC, CString strText, int nTextOffset, CRect rect,
+                      BOOL bIsHighlighted, BOOL bIsDisabled) override;
+    BOOL SetACCData(CWnd* pParentWnd, CAccessibilityData& data) override;
     void CommonInit();
 
-    CMFCRibbonRangeFields fields;
     int m_nMin = 0;
     int m_nMax = 100;
     int m_nPos = 0;
     int m_nWidth = 100;
     int m_nHeight = 22;
     BOOL m_bInfiniteMode = FALSE;
+
+public:
+    BOOL CanBeStretched() override { return FALSE; }
 };
 static_assert(sizeof(CMFCRibbonProgressBar) == 0x198);
 class CMFCRibbonSeparator : public CMFCRibbonBaseElement {
@@ -5290,8 +5814,16 @@ class CMFCRibbonSeparator : public CMFCRibbonBaseElement {
 public:
     explicit CMFCRibbonSeparator(BOOL horizontal = FALSE);
     ~CMFCRibbonSeparator() override;
-    BYTE beforeOrientation[0x180 - sizeof(CMFCRibbonBaseElement)]{};
     BOOL m_bIsHoriz;
+
+public:
+    CSize GetRegularSize(CDC *) override;
+    BOOL IsSeparator() const override { return TRUE; }
+    BOOL IsTabStop() const override { return FALSE; }
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    int AddToListBox(CMFCRibbonCommandsListBox *, BOOL) override;
+    void OnDrawOnList(CDC *, CString, int, CRect, BOOL, BOOL) override;
+    void OnDraw(CDC *) override;
 };
 static_assert(sizeof(CMFCRibbonSeparator) == 0x188);
 class CMFCRibbonSlider : public CMFCRibbonBaseElement {
@@ -5301,7 +5833,6 @@ public:
     CMFCRibbonSlider(UINT id, int width);
     ~CMFCRibbonSlider() override;
 
-    CMFCRibbonRangeFields fields;
     struct Members {
         int m_nMin = 0;
         int m_nMax = 100;
@@ -5316,6 +5847,19 @@ public:
         RECT m_rectSlider{};
         RECT m_rectThumb{};
     } slider;
+
+public:
+    BOOL SetACCData(CWnd *, CAccessibilityData &) override;
+    CSize GetRegularSize(CDC *) override;
+    void OnAfterChangeRect(CDC *) override;
+    BOOL IsAutoRepeatMode(int &) const override;
+    BOOL OnAutoRepeat() override;
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDrawOnList(CDC *, CString, int, CRect, BOOL, BOOL) override;
+    void OnDraw(CDC *) override;
+    void OnLButtonDown(CPoint) override;
+    void OnLButtonUp(CPoint) override;
+    void OnMouseMove(CPoint) override;
 };
 static_assert(sizeof(CMFCRibbonSlider) == 0x1e0);
 class CMFCRibbonStatusBar : public CMFCRibbonBar {
@@ -5366,26 +5910,6 @@ public:
     void SetParentRibbonBar(CMFCRibbonBar* bar) override;
     BOOL IsDrawTooltipImage() const override { return m_AnimImages.GetCount() <= 0; }
 
-    BYTE beforeRect[0xc8 - sizeof(CMFCRibbonButton)]{};
-    RECT m_rect{};
-    CMFCRibbonBar* m_pRibbonBar = nullptr;
-    BYTE beforeID[0x118 - 0xe0]{};
-    UINT m_uiID = 0;
-    int m_nRow = -1;
-    BOOL m_bCompactMode = FALSE;
-    BOOL m_bTextAlwaysOnRight = TRUE;
-    BYTE beforeVisible[0x15c - 0x128]{};
-    BOOL m_bIsVisible = TRUE;
-    BYTE beforeText[0x180 - 0x160]{};
-    CSize m_sizeStatusText{};
-    CSize m_sizeStatusTextBottom{};
-    CSize m_szMargin{9, 0};
-    BYTE beforeIcon[0x1d8 - 0x198]{};
-    HICON m_hIcon = nullptr;
-    HICON m_hIconSmall = nullptr;
-    BYTE beforeAlpha[0x204 - 0x1e8]{};
-    BOOL m_bAlphaBlendIcon = FALSE;
-    BYTE beforeStatic[0x270 - 0x208]{};
     BOOL m_bIsStatic = TRUE;
     BOOL m_bIsExtended = FALSE;
     BOOL m_bIsTextTruncated = FALSE;
@@ -5396,6 +5920,25 @@ public:
     DWORD m_dwAnimationStartTime = 0;
     CString m_strAlmostLargeText;
     CMFCToolBarImages m_AnimImages;
+
+public:
+    // Virtual functions in the order of the public headers.
+    virtual void OnFinishAnimation() { }
+    CString GetToolTipText() const override;
+    CSize GetIntermediateSize(CDC *) override;
+    BOOL HasLargeMode() const override { return FALSE; }
+    BOOL HasIntermediateMode() const override { return TRUE; }
+    BOOL HasCompactMode() const override { return FALSE; }
+    void CopyFrom(const CMFCRibbonBaseElement &) override;
+    void OnDraw(CDC *) override;
+    void OnCalcTextSize(CDC *) override;
+    BOOL CanBeStretched() override { return TRUE; }
+    void OnRTLChanged(BOOL) override;
+    int DrawRibbonText(CDC *, const CString &, CRect, UINT, COLORREF) override;
+    COLORREF OnFillBackground(CDC *) override;
+    void OnDrawBorder(CDC *) override { }
+    int GetTextOffset() const override;
+    void SetMargin(const CSize &) override;
 };
 class CMFCTasksPaneTaskGroup : public CObject { DECLARE_DYNAMIC(CMFCTasksPaneTaskGroup) public: CMFCTasksPaneTaskGroup(); virtual ~CMFCTasksPaneTaskGroup(); char _pad[32];
 

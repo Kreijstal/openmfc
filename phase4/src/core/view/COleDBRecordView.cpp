@@ -13,13 +13,13 @@ extern "C" void MS_ABI impl__Enable_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int enable);
 // Symbol: ?OnInitialUpdate@COleDBRecordView@@UEAAXXZ
 extern "C" void MS_ABI impl__OnInitialUpdate_COleDBRecordView__UEAAXXZ(void* pThis) {
     if (auto* pView = static_cast<CRecordView*>(pThis)) {
-        pView->OnInitialUpdate();
+        pView->CRecordView::OnInitialUpdate();
     }
 }
 // Symbol: ?OnMove@COleDBRecordView@@UEAAHI@Z
 extern "C" int MS_ABI impl__OnMove_COleDBRecordView__UEAAHI_Z(void* pThis, unsigned int nIDMoveCommand) {
     if (auto* pView = static_cast<CRecordView*>(pThis)) {
-        return static_cast<int>(pView->OnMove(nIDMoveCommand));
+        return static_cast<int>(pView->CRecordView::OnMove(nIDMoveCommand));
     }
     return 0;
 }

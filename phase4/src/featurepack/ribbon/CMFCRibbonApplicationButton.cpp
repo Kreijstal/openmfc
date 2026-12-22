@@ -62,7 +62,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonApplicationButton__SAPEA
 // Symbol: ?DrawImage@CMFCRibbonApplicationButton@@MEAAXPEAVCDC@@W4RibbonImageType@CMFCRibbonBaseElement@@VCRect@@@Z
 extern "C" void MS_ABI impl__DrawImage_CMFCRibbonApplicationButton__MEAAXPEAVCDC__W4RibbonImageType_CMFCRibbonBaseElement__VCRect___Z(
     ApplicationButton* pThis, CDC* pDC, CMFCRibbonBaseElement::RibbonImageType type, CRect rect) {
-    if (pThis) pThis->DrawImage(pDC, type, rect);
+    if (pThis) pThis->ApplicationButton::DrawImage(pDC, type, rect);
 }
 
 // Symbol: ?OnKey@CMFCRibbonApplicationButton@@MEAAHH@Z
@@ -164,4 +164,30 @@ extern "C" long MS_ABI impl__get_accParent_CMFCRibbonApplicationButton__MEAAJPEA
     auto* bar = static_cast<ApplicationButton*>(pThis)->GetTopLevelRibbonBar();
     *ppdispParent = static_cast<IDispatch*>(impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(bar));
     return *ppdispParent ? S_OK : S_FALSE;
+}
+
+namespace openmfc::ribbon_bar {
+HRESULT ApplicationButton::get_accParent(IDispatch** parent) {
+    return impl__get_accParent_CMFCRibbonApplicationButton__MEAAJPEAPEAUIDispatch___Z(this, parent);
+}
+
+HRESULT ApplicationButton::accNavigate(long direction, VARIANT start, VARIANT* end) {
+    return impl__accNavigate_CMFCRibbonApplicationButton__MEAAJJUtagVARIANT__PEAU2__Z(this, direction, start, end);
+}
+
+BOOL ApplicationButton::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    return impl__SetACCData_CMFCRibbonApplicationButton__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(this, parent, data);
+}
+
+BOOL ApplicationButton::OnKey(BOOL menu) {
+    return impl__OnKey_CMFCRibbonApplicationButton__MEAAHH_Z(this, menu);
+}
+
+void ApplicationButton::OnLButtonDown(CPoint point) {
+    impl__OnLButtonDown_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(this, rs::PackPoint(point));
+}
+
+void ApplicationButton::OnLButtonDblClk(CPoint point) {
+    impl__OnLButtonDblClk_CMFCRibbonApplicationButton__MEAAXVCPoint___Z(this, rs::PackPoint(point));
+}
 }

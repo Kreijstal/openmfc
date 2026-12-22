@@ -282,7 +282,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonCustomizePropertyPage__S
 // Symbol: ?DoDataExchange@CMFCRibbonCustomizePropertyPage@@MEAAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DoDataExchange_CMFCRibbonCustomizePropertyPage__MEAAXPEAVCDataExchange___Z(
     CustomizePage* self, CDataExchange* dx) {
-    if (self && dx) self->DoDataExchange(dx);
+    if (self && dx) self->CustomizePage::DoDataExchange(dx);
 }
 
 // Symbol: ?MoveItem@CMFCRibbonCustomizePropertyPage@@IEAAXH@Z
@@ -312,13 +312,13 @@ extern "C" void MS_ABI impl__OnDown_CMFCRibbonCustomizePropertyPage__IEAAXXZ(
 // Symbol: ?OnInitDialog@CMFCRibbonCustomizePropertyPage@@MEAAHXZ
 extern "C" int MS_ABI impl__OnInitDialog_CMFCRibbonCustomizePropertyPage__MEAAHXZ(
     CustomizePage* self) {
-    return self && self->OnInitDialog();
+    return self && self->CustomizePage::OnInitDialog();
 }
 
 // Symbol: ?OnOK@CMFCRibbonCustomizePropertyPage@@UEAAXXZ
 extern "C" void MS_ABI impl__OnOK_CMFCRibbonCustomizePropertyPage__UEAAXXZ(
     CustomizePage* self) {
-    if (self) self->OnOK();
+    if (self) self->CustomizePage::OnOK();
 }
 
 // Symbol: ?OnRemove@CMFCRibbonCustomizePropertyPage@@IEAAXXZ

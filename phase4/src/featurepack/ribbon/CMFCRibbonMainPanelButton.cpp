@@ -80,3 +80,13 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_XZ(void* pThis) {
     return pThis ? new (pThis) MainPanelButton : nullptr;
 }
+
+namespace openmfc::ribbon_bar {
+COLORREF MainPanelButton::OnFillBackground(CDC* dc) {
+    return impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(this, dc);
+}
+
+void MainPanelButton::OnDrawBorder(CDC* dc) {
+    impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(this, dc);
+}
+}

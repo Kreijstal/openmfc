@@ -615,7 +615,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPE
     CMFCVisualManager* pThis, CDC* pDC, void* pButton, CMFCRibbonPanel* pPanel) {
     if (!pThis || !pDC || !pButton) return;
     using namespace openmfc::detail::visual;
-    const CRect rect(openmfc::ribbon_side::Rect(pButton));
+    const CRect rect(openmfc::ribbon_side::Rect(openmfc::ribbon_side::Element(pButton)));
     if (rect.IsRectEmpty()) return;
     const COLORREF color = DrawRibbon(pDC, pButton, RibbonPart::Fill);
     const CSize size{};
@@ -2397,7 +2397,7 @@ COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect* 
     if (part == RibbonPart::Scroll) {
         const auto* scroll = static_cast<const CMFCRibbonCategoryScroll*>(element);
         rect = scroll->rect;
-        highlighted = scroll->highlighted != FALSE;
+        highlighted = scroll->bIsHighlighted != FALSE;
         left = scroll->left != FALSE;
         if (const auto* state = openmfc::ribbon_side::Find(scroll)) {
             pressed = state->bIsPressed != FALSE;
@@ -2405,7 +2405,7 @@ COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect* 
         }
     } else {
         std::lock_guard<std::recursive_mutex> lock(openmfc::ribbon_side::Mutex());
-        const auto* state = openmfc::ribbon_side::Find(element);
+        const auto* state = openmfc::ribbon_side::Find(openmfc::ribbon_side::Element(element));
         if (!state) return CLR_INVALID;
         rect = bounds ? *bounds : CRect(state->rect);
         pressed = state->bIsPressed || state->bIsDroppedDown;
@@ -2414,7 +2414,8 @@ COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect* 
         disabled = state->bIsDisabled != FALSE;
         menu = state->pParentMenu != nullptr;
         if (part == RibbonPart::Group) {
-            auto* first = state->items.empty() ? nullptr : openmfc::ribbon_side::Find(state->items.front());
+            const auto items = openmfc::ribbon_side::Items(openmfc::ribbon_side::Element(element));
+            const auto* first = items.empty() ? nullptr : openmfc::ribbon_side::Find(items.front());
             if (!first || !first->bShowGroupBorder) return CLR_INVALID;
         }
     }

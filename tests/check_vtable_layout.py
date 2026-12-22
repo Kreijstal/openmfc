@@ -23,12 +23,7 @@ sys.path.insert(0, str(ROOT / 'phase4/scripts'))
 import build_msvc
 
 KNOWN_GAPS = set('''
-CDHtmlDialog CDHtmlEventSink CMFCHeaderCtrl CMFCRibbonBaseElement CMFCRibbonButton
-CMFCRibbonButtonsGroup CMFCRibbonCaptionButton CMFCRibbonCategory CMFCRibbonCheckBox
-CMFCRibbonColorButton CMFCRibbonComboBox CMFCRibbonContextCaption CMFCRibbonEdit
-CMFCRibbonFontComboBox CMFCRibbonGallery CMFCRibbonGalleryIcon CMFCRibbonLabel CMFCRibbonLinkCtrl
-CMFCRibbonMainPanel CMFCRibbonPanel CMFCRibbonProgressBar CMFCRibbonSeparator CMFCRibbonSlider
-CMFCRibbonStatusBarPane CMFCRibbonTab CMFCStatusBar CMFCToolBarImages CMultiPageDHtmlDialog
+CDHtmlDialog CDHtmlEventSink CMFCHeaderCtrl CMFCStatusBar CMFCToolBarImages CMultiPageDHtmlDialog
 CVSListBoxEditCtrl
 '''.split())
 

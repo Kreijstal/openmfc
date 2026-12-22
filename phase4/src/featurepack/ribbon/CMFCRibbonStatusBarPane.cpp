@@ -29,10 +29,10 @@ extern "C" void MS_ABI impl__SetAnimationList_CMFCRibbonStatusBarPane__QEAAXPEAU
 extern "C" void MS_ABI impl__AnimTimerProc_CMFCRibbonStatusBarPane__KAXPEAUHWND____I_KK_Z(
     HWND, UINT, UINT_PTR, DWORD);
 
-static_assert(offsetof(CMFCRibbonStatusBarPane, m_rect) == 0xc8);
-static_assert(offsetof(CMFCRibbonStatusBarPane, m_pRibbonBar) == 0xd8);
-static_assert(offsetof(CMFCRibbonStatusBarPane, m_bTextAlwaysOnRight) == 0x124);
-static_assert(offsetof(CMFCRibbonStatusBarPane, m_sizeStatusText) == 0x180);
+static_assert(offsetof(CMFCRibbonStatusBarPane, rect) == 0xc8);
+static_assert(offsetof(CMFCRibbonStatusBarPane, pRibbonBar) == 0xd8);
+static_assert(offsetof(CMFCRibbonStatusBarPane, bTextAlwaysOnRight) == 0x124);
+static_assert(offsetof(CMFCRibbonStatusBarPane, m_sizeTextRight) == 0x180);
 static_assert(offsetof(CMFCRibbonStatusBarPane, m_szMargin) == 0x190);
 static_assert(offsetof(CMFCRibbonStatusBarPane, m_hIcon) == 0x1d8);
 static_assert(offsetof(CMFCRibbonStatusBarPane, m_bIsStatic) == 0x270);
@@ -51,7 +51,6 @@ CMFCRibbonStatusBarPane* ConstructPane(void* storage, UINT id, LPCWSTR text, BOO
     pane->SetID(id);
     pane->SetText(text);
     auto& fields = *pane;
-    fields.m_uiID = id;
     fields.m_hIcon = icon;
     fields.m_bAlphaBlendIcon = alphaBlend;
     fields.m_bIsStatic = isStatic;
@@ -119,7 +118,7 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA
         return size;
     }
     impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(pane, dc);
-    const auto text = pane->m_sizeStatusText;
+    const auto text = pane->m_sizeTextRight;
     const CSize icon = pane->m_hIcon
         ? CSize(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON)) : CSize();
     size->cx = text.cx + margin.cx + icon.cx + (icon.cx && text.cx ? 4 : 0);
@@ -129,9 +128,11 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA
 // Symbol: ?OnCalcTextSize@CMFCRibbonStatusBarPane@@MEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(CMFCRibbonStatusBarPane* pThis, CDC* pDC) {
     if (!pThis) return;
-    auto& text = pThis->m_sizeStatusText;
-    text = pThis->MeasureButtonText(pDC);
-    pThis->m_sizeStatusTextBottom = pThis->MeasureButtonText(pDC, true);
+    const CSize right = pThis->MeasureButtonText(pDC);
+    const CSize bottom = pThis->MeasureButtonText(pDC, true);
+    auto& text = pThis->m_sizeTextRight;
+    text = right;
+    pThis->m_sizeTextBottom = bottom;
     const auto& sample = pThis->m_strAlmostLargeText;
     if (sample.IsEmpty()) return;
     SIZE measured{sample.GetLength() * 7, text.cy};
@@ -243,12 +244,13 @@ extern "C" void MS_ABI impl__StopAnimation_CMFCRibbonStatusBarPane__QEAAXXZ(CMFC
     fields.m_dwAnimationStartTime = fields.m_nAnimationDuration = 0;
     RedrawPane(pThis);
 }
-CMFCRibbonStatusBarPane::CMFCRibbonStatusBarPane() = default;
+CMFCRibbonStatusBarPane::CMFCRibbonStatusBarPane() {
+    bTextAlwaysOnRight = TRUE;
+    m_szMargin = CSize(9, 0);
+}
 
 void CMFCRibbonStatusBarPane::SetParentRibbonBar(CMFCRibbonBar* bar) {
     CMFCRibbonButton::SetParentRibbonBar(bar);
-    m_pRibbonBar = bar;
-    m_uiID = GetID();
 }
 
 CMFCRibbonStatusBarPane::~CMFCRibbonStatusBarPane() {
@@ -281,7 +283,7 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonStatusBarPane__IEAAXXZ(CMFCRib
     if (!pThis) return;
     pThis->m_bIsStatic = TRUE;
     pThis->m_bIsExtended = FALSE;
-    pThis->m_bTextAlwaysOnRight = TRUE;
+    pThis->bTextAlwaysOnRight = TRUE;
     pThis->m_szMargin = CSize(9, 0);
     pThis->m_bIsTextTruncated = FALSE;
     pThis->m_nTextAlign = TA_LEFT;
@@ -314,7 +316,6 @@ extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonStatusBarPane__MEAAXAEBVCMFCRibb
     if (&d == &s) return;
     d.m_hIcon = s.m_hIcon;
     d.m_bAlphaBlendIcon = s.m_bAlphaBlendIcon;
-    d.m_uiID = s.GetID();
     d.m_szMargin = s.m_szMargin;
     d.m_bIsStatic = s.m_bIsStatic;
     d.m_bIsExtended = s.m_bIsExtended;

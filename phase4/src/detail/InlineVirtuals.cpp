@@ -11,6 +11,8 @@
 #include "detail/CMFCOutlookBarPaneSupport.h"
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/PaneContainerLayout.h"
+#include "detail/RibbonGallery.h"
+#include "detail/RibbonTextControls.h"
 
 namespace {
 
@@ -235,3 +237,139 @@ DWORD CMFCOutlookBarPane::GetCurrentAlignment() const { return m_dwStyle & CBRS_
 BOOL CMFCOutlookBarPane::CanBeRestored() const { return !m_OrigButtons.IsEmpty(); }
 
 BOOL CMFCVisualManagerVS2005::HasOverlappedAutoHideButtons() const { return impl__m_bRoundedAutohideButtons_CMFCVisualManagerVS2005__2HA; }
+
+
+// ---- ribbon elements ---------------------------------------------------------
+BOOL CMFCRibbonBaseElement::IsHighlighted() const { return bIsHighlighted; }
+BOOL CMFCRibbonBaseElement::IsFocused() const { return bIsFocused; }
+BOOL CMFCRibbonBaseElement::IsPressed() const { return bIsPressed; }
+BOOL CMFCRibbonBaseElement::IsDisabled() const { return bIsDisabled; }
+BOOL CMFCRibbonBaseElement::IsChecked() const { return bIsChecked; }
+BOOL CMFCRibbonBaseElement::IsDroppedDown() const { return bIsDroppedDown; }
+BOOL CMFCRibbonBaseElement::IsAlwaysLargeImage() const { return bIsAlwaysLarge; }
+UINT CMFCRibbonBaseElement::GetNotifyID() { return m_nID; }
+UINT CMFCRibbonBaseElement::GetQuickAccessToolBarID() const { return m_nID; }
+BOOL CMFCRibbonBaseElement::IsShowTooltipOnBottom() const { return pRibbonBar == nullptr; }
+
+// An element is regular, intermediate or compact; each call moves one step.
+void CMFCRibbonBaseElement::SetCompactMode(BOOL compact) {
+    if (!compact) {
+        if (!bCompactMode) return;
+        bIntermediateMode = HasIntermediateMode() != FALSE;
+        bCompactMode = FALSE;
+    } else if (!bCompactMode) {
+        if (bIntermediateMode) {
+            if (HasCompactMode()) {
+                bCompactMode = TRUE;
+                bIntermediateMode = FALSE;
+            }
+        } else if (HasIntermediateMode()) {
+            bIntermediateMode = TRUE;
+        }
+    }
+}
+BOOL CMFCRibbonBaseElement::CanBeCompacted() const {
+    if (IsAlwaysLargeImage() || bCompactMode) return FALSE;
+    return bIntermediateMode ? HasCompactMode() : HasIntermediateMode();
+}
+void CMFCRibbonBaseElement::SetInitialMode(BOOL oneRow) {
+    bIntermediateMode = bCompactMode = FALSE;
+    if (pParentGroup || oneRow) {
+        if (HasCompactMode()) bCompactMode = TRUE;
+        else if (HasIntermediateMode()) bIntermediateMode = TRUE;
+    } else if (!HasLargeMode() && HasIntermediateMode()) {
+        bIntermediateMode = TRUE;
+    }
+}
+CSize CMFCRibbonBaseElement::GetSize(CDC* dc) {
+    return bIntermediateMode ? GetIntermediateSize(dc) : bCompactMode ? GetCompactSize(dc) : GetRegularSize(dc);
+}
+CSize CMFCRibbonBaseElement::GetCompactSize(CDC* dc) { return GetRegularSize(dc); }
+CSize CMFCRibbonBaseElement::GetIntermediateSize(CDC* dc) { return GetRegularSize(dc); }
+BOOL CMFCRibbonBaseElement::OnDrawMenuImage(CDC* dc, CRect bounds) {
+    DrawImage(dc, RibbonImageSmall, bounds);
+    return TRUE;
+}
+CRect CMFCRibbonBaseElement::GetKeyTipRect(CDC*, BOOL) { return CRect(0, 0, 0, 0); }
+void CMFCRibbonBaseElement::GetElements(CArray<CMFCRibbonBaseElement*, CMFCRibbonBaseElement*>& elements) {
+    elements.Add(this);
+}
+CMFCRibbonBaseElement* CMFCRibbonBaseElement::GetFirstTabStop() {
+    return IsTabStop() && !::IsRectEmpty(&rect) ? this : nullptr;
+}
+CMFCRibbonBaseElement* CMFCRibbonBaseElement::GetLastTabStop() {
+    return IsTabStop() && !::IsRectEmpty(&rect) ? this : nullptr;
+}
+
+BOOL CMFCRibbonButton::IsAlwaysLargeImage() const {
+    return bIsAlwaysLarge || (m_nLargeImageIndex >= 0 && m_nSmallImageIndex < 0);
+}
+BOOL CMFCRibbonButton::HasLargeMode() const {
+    const CSize size = GetImageSize(RibbonImageLarge);
+    return size.cx != 0 || size.cy != 0;
+}
+BOOL CMFCRibbonButton::HasIntermediateMode() const { return !m_strText.IsEmpty(); }
+BOOL CMFCRibbonButton::HasCompactMode() const {
+    const CSize size = GetImageSize(RibbonImageSmall);
+    return size.cx != 0 || size.cy != 0;
+}
+BOOL CMFCRibbonButton::HasMenu() const { return m_hMenu != nullptr || m_arSubItems.GetSize() > 0; }
+BOOL CMFCRibbonButton::IsCommandAreaHighlighted() const { return m_bIsCommandHighlighted && IsHighlighted(); }
+BOOL CMFCRibbonButton::IsMenuAreaHighlighted() const { return m_bIsMenuHighlighted && IsHighlighted(); }
+BOOL CMFCRibbonButton::IsAlwaysDrawBorder() const { return m_bForceDrawBorder; }
+int CMFCRibbonButton::GetTextOffset() const { return m_szMargin.cx; }
+void CMFCRibbonButton::SetMargin(const CSize& margin) { m_szMargin = margin; }
+
+CSize CMFCRibbonCaptionButton::GetCompactSize(CDC* dc) { return GetRegularSize(dc); }
+CWnd* CMFCRibbonCategory::GetParentWnd() const { return m_parentRibbonBar; }
+
+BOOL CMFCRibbonCheckBox::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    CMFCRibbonButton::SetACCData(parent, data);
+    data.m_strAccDefAction = IsChecked() ? L"Uncheck" : L"Check";
+    data.m_nAccRole = ROLE_SYSTEM_CHECKBUTTON;
+    return TRUE;
+}
+CSize CMFCRibbonCheckBox::GetRegularSize(CDC* dc) { return GetIntermediateSize(dc); }
+CSize CMFCRibbonCheckBox::GetCompactSize(CDC* dc) { return GetIntermediateSize(dc); }
+CSize CMFCRibbonLabel::GetRegularSize(CDC* dc) { return GetIntermediateSize(dc); }
+CSize CMFCRibbonLabel::GetCompactSize(CDC* dc) { return GetIntermediateSize(dc); }
+
+BOOL CMFCRibbonEdit::IsHighlighted() const { return bIsHighlighted || m_bIsEditFocused; }
+BOOL CMFCRibbonEdit::HasFocus() const { return m_bIsEditFocused; }
+BOOL CMFCRibbonEdit::HasSpinButtons() const { return m_bHasSpinButtons; }
+int CMFCRibbonEdit::GetRangeMin() const { return m_nMin; }
+int CMFCRibbonEdit::GetRangeMax() const { return m_nMax; }
+
+BOOL CMFCRibbonGallery::SetACCData(CWnd* parent, CAccessibilityData& data) {
+    CMFCRibbonButton::SetACCData(parent, data);
+    data.m_nAccRole = ROLE_SYSTEM_BUTTONDROPDOWNGRID;
+    return TRUE;
+}
+BOOL CMFCRibbonGallery::HasLargeMode() const { return !buttonMode || CMFCRibbonButton::HasLargeMode(); }
+void CMFCRibbonGallery::SetInitialMode(BOOL oneRow) {
+    CMFCRibbonButton::SetInitialMode(oneRow);
+    resetColumns = TRUE;
+    collapsed = FALSE;
+}
+BOOL CMFCRibbonGallery::HasMenu() const { return icons > 0; }
+UINT CMFCRibbonGallery::GetNotifyID() {
+    if (!notifyPaletteID) return m_nID;
+    notifyPaletteID = FALSE;
+    return paletteID;
+}
+BOOL CMFCRibbonGallery::CanBeStretchedHorizontally() { return !buttonMode && !collapsed; }
+void CMFCRibbonGallery::StretchHorizontally() {
+    if (smallIcons || panelColumns <= 3) collapsed = TRUE;
+    else --panelColumns;
+}
+CWnd* CMFCRibbonGalleryIcon::GetParentWnd() const {
+    return owner ? owner->GetParentWnd() : CMFCRibbonButton::GetParentWnd();
+}
+UINT CMFCRibbonGalleryIcon::GetQuickAccessToolBarID() const { return owner ? owner->GetID() : m_nID; }
+BOOL CMFCRibbonGalleryIcon::IsGalleryIcon() const { return !owner || !owner->IsItemMenuLook(); }
+BOOL CMFCRibbonColorButton::IsSimpleButtonLook() const { return simple; }
+
+CString CMFCRibbonLinkCtrl::GetToolTipText() const { return link; }
+
+int CMFCRibbonStatusBarPane::GetTextOffset() const { return m_szMargin.cx / 2; }
+void CMFCRibbonStatusBarPane::SetMargin(const CSize&) { m_szMargin = CSize(9, 0); }

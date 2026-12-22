@@ -761,7 +761,7 @@ extern "C" int MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarButton__UEAAHPEAVCD
     void* self, CDC* dc, const CRect* bounds, BOOL selected)
 {
     return self && bounds ?
-        static_cast<CMFCToolBarButton*>(self)->OnDrawOnCustomizeList(dc, *bounds, selected) : 0;
+        static_cast<CMFCToolBarButton*>(self)->CMFCToolBarButton::OnDrawOnCustomizeList(dc, *bounds, selected) : 0;
 }
 
 // Retail mfc140u RVA 0x15e070, transcribed:
