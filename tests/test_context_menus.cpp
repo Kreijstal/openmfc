@@ -20,6 +20,14 @@ extern __declspec(dllimport) CMenuHash afxMenuHash;
     std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); std::exit(1); \
 } } while (0)
 
+static LONG WINAPI Report(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode == 0x406d1388 || e->ExceptionRecord->ExceptionCode == 0x40010006) return EXCEPTION_CONTINUE_SEARCH;
+    printf("@exception %lx at %p address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void*)e->ExceptionRecord->ExceptionInformation[1]);
+    void* frames[40]; const int n = CaptureStackBackTrace(0, 40, frames, nullptr);
+    for (int i = 0; i < n; ++i) { HMODULE m = nullptr; wchar_t name[MAX_PATH]{}; GetModuleHandleExW(6, (LPCWSTR)frames[i], &m); GetModuleFileNameW(m, name, MAX_PATH); printf("@  %ls+%llx\n", wcsrchr(name, 92) ? wcsrchr(name, 92) + 1 : name, (unsigned long long)((BYTE*)frames[i] - (BYTE*)m)); }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+static int reporting = (setvbuf(stdout, nullptr, _IONBF, 0), AddVectoredExceptionHandler(1, Report), 1);
 namespace {
 class TestApp : public CWinAppEx {
 public:
@@ -301,12 +309,6 @@ void checkTracking(Manager& manager, HMENU menu) {
     HWND owner = ::CreateWindowExW(0, L"STATIC", L"Owner", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
         20, 20, 400, 300, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
     CHECK(owner);
-    // A menu closes when the program loses the activation, which can still change now.
-    ::SetForegroundWindow(owner);
-    for (const DWORD start = ::GetTickCount(); ::GetTickCount() - start < 400; ::Sleep(5)) {
-        MSG message{};
-        while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) ::DispatchMessageW(&message);
-    }
     LogoFrame window;
     CHECK(window.Attach(owner));
     CHECK(CMFCPopupMenu::GetAnimationSpeed() == 15 && CMFCPopupMenu::GetForceShadow());

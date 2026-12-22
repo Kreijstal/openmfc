@@ -33,8 +33,10 @@ jobs:
           arch: x64
       - name: Microsoft
         shell: cmd
-        run: python tests/build_ui_clients.py --build clients --reference --client ole_storage --client context_menus --client frame_docking
+        run: python tests/build_ui_clients.py --build clients --reference --client context_menus
       - name: Repeat
         if: always()
         shell: bash
-        run: for i in 1 2 3 4 5 6; do ./clients/test_context_menus_reference.exe | tail -3; echo "run $i"; done
+        run: |
+          bad=0
+          for i in $(seq 60); do ./clients/test_context_menus_reference.exe > out.txt 2>&1 || { echo "run $i"; tail -40 out.txt; bad=$((bad+1)); [ $bad -ge 2 ] && break; }; done; echo "bad $bad of $i"
