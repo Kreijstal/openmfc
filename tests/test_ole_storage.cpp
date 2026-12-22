@@ -2,15 +2,8 @@
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
-static LONG WINAPI Report(EXCEPTION_POINTERS* e) {
-    if (e->ExceptionRecord->ExceptionCode == 0x406d1388 || e->ExceptionRecord->ExceptionCode == 0x40010006) return EXCEPTION_CONTINUE_SEARCH;
-    printf("@exception %lx at %p address %p\n", e->ExceptionRecord->ExceptionCode, e->ExceptionRecord->ExceptionAddress, (void*)e->ExceptionRecord->ExceptionInformation[1]);
-    void* frames[40]; const int n = CaptureStackBackTrace(0, 40, frames, nullptr);
-    for (int i = 0; i < n; ++i) { HMODULE m = nullptr; wchar_t name[MAX_PATH]{}; GetModuleHandleExW(6, (LPCWSTR)frames[i], &m); GetModuleFileNameW(m, name, MAX_PATH); printf("@  %ls+%llx\n", wcsrchr(name, 92) ? wcsrchr(name, 92) + 1 : name, (unsigned long long)((BYTE*)frames[i] - (BYTE*)m)); }
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-static int reporting = (setvbuf(stdout, nullptr, _IONBF, 0), AddVectoredExceptionHandler(1, Report), 1);
 namespace {
 
 // Two classes without a server. OLE is registered as their handler.
@@ -49,9 +42,15 @@ struct Document : COleDocument {
         }
     }
 
+    std::vector<IStorage*> previousRoots;
+    ~Document() override {
+        for (IStorage* root : previousRoots) root->Release();
+    }
+
     void startSaveAs() {
         m_bSameAsLoad = FALSE;
-        m_lpRootStg->Release();
+        // The objects still belong to storages in the previous file.
+        previousRoots.push_back(m_lpRootStg);
         m_lpRootStg = nullptr;
         CHECK(SUCCEEDED(StgCreateDocfile(nullptr, STGM_DELETEONRELEASE | STGM_CREATE |
                 STGM_SHARE_EXCLUSIVE | STGM_READWRITE, 0, &m_lpRootStg)));
@@ -337,9 +336,7 @@ struct ObservedItem : Item {
     }
     void WriteItem(CArchive& archive) override {
         ++written;
-        printf("@write %d same %d new %p storage %p commit %d\n", written, GetDocument() ? 1 : 0, m_lpNewStorage, m_lpStorage, m_bNeedCommit);
-        try { COleClientItem::WriteItem(archive); } catch (COleException* e) { printf("@sc %lx\n", e->m_sc);
-            IPersistStorage* p = nullptr; m_lpObject->QueryInterface(IID_PPV_ARGS(&p)); CLSID c{}; printf("@class %lx dirty %lx\n", p->GetClassID(&c), p->IsDirty()); printf("@save %lx\n", OleSave(p, m_lpNewStorage ? m_lpNewStorage : m_lpStorage, m_lpNewStorage == nullptr)); p->Release(); throw; }
+        COleClientItem::WriteItem(archive);
     }
     void CommitItem(BOOL success) override {
         ++committed;
@@ -499,11 +496,11 @@ int main() {
                 ObservedItem item(&doc);
                 item.create(true);
                 CHECK(item.storageCalls == 1);
-                printf("@item.checkNotifications()\n"); item.checkNotifications();
-                printf("@doc.printDevice(item)\n"); doc.printDevice(item);
-                printf("@item.clipboard()\n"); item.clipboard();
-                printf("@item.saveAs(doc, FALSE)\n"); item.saveAs(doc, FALSE);
-                printf("@item.saveAs(doc, TRUE)\n"); item.saveAs(doc, TRUE);
+                item.checkNotifications();
+                doc.printDevice(item);
+                item.clipboard();
+                item.saveAs(doc, FALSE);
+                item.saveAs(doc, TRUE);
             } else {
                 roundTrip(i != 0, i == 2);
             }
