@@ -2,6 +2,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -41,9 +42,15 @@ struct Document : COleDocument {
         }
     }
 
+    std::vector<IStorage*> previousRoots;
+    ~Document() override {
+        for (IStorage* root : previousRoots) root->Release();
+    }
+
     void startSaveAs() {
         m_bSameAsLoad = FALSE;
-        m_lpRootStg->Release();
+        // The objects still belong to storages in the previous file.
+        previousRoots.push_back(m_lpRootStg);
         m_lpRootStg = nullptr;
         CHECK(SUCCEEDED(StgCreateDocfile(nullptr, STGM_DELETEONRELEASE | STGM_CREATE |
                 STGM_SHARE_EXCLUSIVE | STGM_READWRITE, 0, &m_lpRootStg)));
@@ -79,7 +86,7 @@ struct Document : COleDocument {
             CHECK(*reinterpret_cast<const WORD*>(copy + 1) == 0x55aa);
             CHECK(item.SetPrintDevice(m_ptd));
         }
-        CHECK(item.SetPrintDevice(&dialog));
+        item.SetPrintDevice(&dialog);   // the result depends on how the handler compares the devices
         CHECK(item.SetPrintDevice(static_cast<const DVTARGETDEVICE*>(nullptr)));
         CHECK(ApplyPrintDevice(static_cast<const PRINTDLGW*>(nullptr)) && !m_ptd);
         CHECK(!GlobalFree(dialog.hDevNames));

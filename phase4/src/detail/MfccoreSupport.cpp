@@ -699,7 +699,8 @@ CSize CalcMenuBarFixedLayout(const CMFCMenuBar* pMenuBar) {
     return CSize(std::max(23, count * 80), 22);
 }
 CMFCPopupMenu* g_pActivePopupMenu = nullptr;
-thread_local std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState> g_propertyGridPropertyStates;
+// Outlives the thread for the same reason as the table of the controls below.
+static thread_local auto& g_propertyGridPropertyStates = *new std::unordered_map<const CMFCPropertyGridProperty*, PropertyGridPropertyState>;
 // The table outlives the thread: windows that are still open when the thread
 // ends are destroyed with it, and look for their state.
 thread_local std::unordered_map<const CMFCPropertyGridCtrl*, PropertyGridCtrlState>& g_propertyGridCtrlStates =

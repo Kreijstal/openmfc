@@ -483,10 +483,10 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
     CRect glyph = text;
     if (rtl) {
         glyph.left = (std::max)(glyph.left, glyph.right - cell.cx);
-        text.right = glyph.left - 5;
+        text.right = glyph.left - 9;
     } else {
         glyph.right = (std::min)(glyph.right, glyph.left + cell.cx);
-        text.left = glyph.right + 5;
+        text.left = glyph.right + 9;
     }
 
     const int index = GetImage();
@@ -519,11 +519,13 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
             const int length = static_cast<int>(std::wcslen(accelerator + 1));
             ::GetTextExtentPoint32W(hdc, accelerator + 1, length, &extent);
             CRect shortcut = text;
+            // The keys end before the column for the arrows of submenus.
+            if (arrow.IsRectEmpty()) (rtl ? shortcut.left : shortcut.right) += rtl ? 8 : -8;
             if (rtl) {
-                shortcut.right = (std::min)(text.right, text.left + static_cast<int>(extent.cx));
+                shortcut.right = (std::min)(shortcut.right, shortcut.left + static_cast<int>(extent.cx));
                 text.left = shortcut.right + 9;
             } else {
-                shortcut.left = (std::max)(text.left, text.right - static_cast<int>(extent.cx));
+                shortcut.left = (std::max)(shortcut.left, shortcut.right - static_cast<int>(extent.cx));
                 text.right = shortcut.left - 9;
             }
             const UINT edge = rtl ? DT_LEFT | DT_RTLREADING : DT_RIGHT;

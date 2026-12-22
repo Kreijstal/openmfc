@@ -227,7 +227,7 @@ int main() {
     CHECK(edit(grid, color, nullptr) && valueOf(grid, 4) == L"123456");
     editor = ::FindWindowExW(hwnd, nullptr, L"Edit", nullptr);
     CHECK(editor && ::GetWindowTextW(editor, text, 64) == 6 && !std::wcscmp(text, L"123456"));
-    CHECK(!::SetWindowTextW(editor, L"nothex"));
+    CHECK(!::SendMessageW(editor, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"nothex")));
     CHECK(::GetWindowTextW(editor, text, 64) == 6 && !std::wcscmp(text, L"123456"));
     ::SetWindowTextW(editor, L"ffa022");
     CHECK(end(grid, TRUE) && valueOf(grid, 4) == L"ffa022" && lastChange == color);

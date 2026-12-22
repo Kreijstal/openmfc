@@ -8,6 +8,7 @@
 
 #include "detail/FeaturePackDockSite.h"
 #include "detail/CMFCPopupMenuSupport.h"
+#include "detail/CMFCToolBarImagesSupport.h"
 #include "detail/CMFCCustomizeMenuButtonSupport.h"
 #include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/CMFCDropDownListBoxSupport.h"
@@ -201,6 +202,12 @@ extern "C" void MS_ABI impl___1CPaintDC__UEAA_XZ(CPaintDC* pThis);
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd* pWnd);
+extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
+extern "C" CMFCToolBarImages impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" CMFCToolBarImages impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A;
+extern "C" openmfc::detail::ButtonIndexMap impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A;
+extern "C" BOOL MS_ABI impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z(
+    UINT, CString*, CFrameWnd*, BOOL);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ();
@@ -757,17 +764,50 @@ void SetActivePopup(CMFCPopupMenu* popup) {
     g_pActivePopupMenu = popup;
 }
 
+CMFCToolBarImages* PopupImages() {
+    auto& menu = impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A;
+    auto& toolbar = impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
+    return menu.GetCount() > 0 ? &menu : toolbar.GetCount() > 0 ? &toolbar : nullptr;
+}
+
 bool CanSelectMenuRow(const CMFCToolBarMenuButton* item) {
     return item && item->m_bVisible && !item->m_bIsHidden &&
         !(item->m_nStyle & (TBSTYLE_SEP | kDisabledMenuItem));
 }
 
+// Menus show the keys of the accelerator table, whatever the menu resource says
+// after a tab, and the images that toolbars have for the commands.
+void UpdateCommandLooks(PopupMenuState& state) {
+    if (state.dropDownList) return;
+    auto* top = static_cast<CFrameWnd*>(impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA);
+    if (!top && state.parent) top = state.parent->GetTopLevelFrame();
+    for (auto* item : state.items) {
+        const UINT command = item->m_nID;
+        if ((item->m_nStyle & TBSTYLE_SEP) || !command || command == UINT(-1)) continue;
+        if (item->GetImage() < 0) {
+            const int image = impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A.Lookup(command);
+            if (image >= 0) item->SetImage(image);
+        }
+        if (!top) continue;
+        const int tab = item->m_strText.Find(L'\t');
+        if (tab >= 0) item->m_strText = item->m_strText.Left(tab);
+        CString keys;
+        auto find = &impl__FindDefaultAccelerator_CKeyboardManager__SAHIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCFrameWnd__H_Z;
+        if (find(command, &keys, top, TRUE) || find(command, &keys, top->GetActiveFrame(), FALSE))
+            item->m_strText += L"\t" + keys;
+    }
+}
+
 SIZE LayoutPopupRows(PopupMenuState& state) {
     const HDC hdc = ::GetDC(nullptr);
-    const HGDIOBJ font = hdc ? ::SelectObject(hdc, ::GetStockObject(DEFAULT_GUI_FONT)) : nullptr;
-    const int rowHeight = (std::max)(20, ::GetSystemMetrics(SM_CYMENU));
-    int width = state.dropDownList ? (std::max)(64, state.dropDownList->minWidth) : 64;
-    int y = 0;
+    const auto menuFont = GlobalMenuFont(TRUE).GetSafeHandle();
+    const HGDIOBJ font = hdc ? ::SelectObject(hdc, menuFont ? menuFont : ::GetStockObject(DEFAULT_GUI_FONT)) : nullptr;
+    const auto* images = PopupImages();
+    const int rowHeight = state.dropDownList ? (std::max)(20, ::GetSystemMetrics(SM_CYMENU)) :
+        (std::max)(16, images ? int(images->GetImageSize().cy) : 0) + 6;
+    int width = state.dropDownList ? (std::max)(64, state.dropDownList->minWidth) : 0;
+    const int margin = state.dropDownList ? 0 : 1;
+    int y = margin;
     CDC dc;
     dc.m_hDC = hdc;
     state.rows.clear();
@@ -777,7 +817,7 @@ SIZE LayoutPopupRows(PopupMenuState& state) {
             continue;
         }
         const bool separator = (item->m_nStyle & TBSTYLE_SEP) != 0;
-        int height = separator ? (std::max)(5, rowHeight / 3) : rowHeight;
+        int height = separator ? (state.dropDownList ? (std::max)(5, rowHeight / 3) : 8) : rowHeight;
         const wchar_t* label = item->m_strText;
         RECT text{};
         if (hdc && !separator) {
@@ -787,13 +827,23 @@ SIZE LayoutPopupRows(PopupMenuState& state) {
                 width = (std::max)(width, static_cast<int>(itemSize.cx));
                 height = (std::max)(1, static_cast<int>(itemSize.cy));
             } else {
-                width = (std::max)(width, static_cast<int>(text.right) + 2 * ::GetSystemMetrics(SM_CXMENUCHECK) + 24);
+                // The image, the label, the keys and the arrow of a submenu.
+                const wchar_t* tab = std::wcschr(label, L'\t');
+                RECT keys{};
+                if (tab) {
+                    text = {};
+                    ::DrawTextW(hdc, label, static_cast<int>(tab - label), &text, DT_CALCRECT | DT_SINGLELINE);
+                    ::DrawTextW(hdc, tab + 1, -1, &keys, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+                    keys.right += 21;
+                }
+                width = (std::max)(width, static_cast<int>(text.right + keys.right) + 51);
             }
         }
         state.rows.emplace_back(0, y, 0, y + height);
         y += height;
     }
     for (auto& row : state.rows) row.right = width;
+    y += margin;
     dc.m_hDC = nullptr;
     if (font) ::SelectObject(hdc, font);
     if (hdc) ::ReleaseDC(nullptr, hdc);
@@ -1177,6 +1227,9 @@ void PaintPopup(CMFCPopupMenu& popup, const PopupMenuState& state, HDC hdc, cons
     ::IntersectClipRect(hdc, state.viewport.left, state.viewport.top, state.viewport.right, state.viewport.bottom);
     const auto font = GlobalMenuFont(TRUE).GetSafeHandle();
     ::SelectObject(hdc, font ? font : ::GetStockObject(DEFAULT_GUI_FONT));
+    auto* images = state.dropDownList ? nullptr : PopupImages();
+    tagAFXDrawState drawState{};
+    if (images && !images->PrepareDrawImage(drawState)) images = nullptr;
     const auto first = std::partition_point(state.rows.begin(), state.rows.end(),
         [&state](const CRect& row) { return row.bottom <= state.scrollOffset; });
     for (int i = static_cast<int>(first - state.rows.begin()); i < static_cast<int>(state.rows.size()); ++i) {
@@ -1189,9 +1242,10 @@ void PaintPopup(CMFCPopupMenu& popup, const PopupMenuState& state, HDC hdc, cons
             item->m_rect = row;
             state.dropDownList->OnDrawItem(&dc, item, hot);
         } else {
-            item->DrawMenuItem(&dc, row, nullptr, FALSE, i == state.selected, TRUE, FALSE);
+            item->DrawMenuItem(&dc, row, images, FALSE, i == state.selected, TRUE, FALSE);
         }
     }
+    if (images) images->EndDrawImage(drawState);
     dc.m_hDC = nullptr;
     ::RestoreDC(hdc, saved);
 }
@@ -2170,6 +2224,7 @@ LRESULT CALLBACK PopupWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp
 bool CreatePopupWindow(CMFCPopupMenu* popup, const RECT& anchor, bool toSide) {
     auto& state = g_popupMenuStates.at(popup);
     if (state.items.empty()) return false;
+    UpdateCommandLooks(state);
     const HINSTANCE instance = ::GetModuleHandleW(nullptr);
     WNDCLASSW cls{};
     cls.lpfnWndProc = PopupWindowProc;

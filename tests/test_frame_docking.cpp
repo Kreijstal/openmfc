@@ -59,6 +59,7 @@ struct Pane : CDockablePane {};
 struct Frame : CFrameWndEx {
     DECLARE_MESSAGE_MAP()
 public:
+    using CFrameWnd::m_hAccelTable;
     CWnd view;
     CRect client;
     void PostNcDestroy() override {}
@@ -274,6 +275,30 @@ void CheckClicks() {
     app.m_pMainWnd = nullptr;
 }
 
+// A menu shows the keys of the accelerator table instead of those in its text.
+void CheckMenuKeys() {
+    Frame frame;
+    app.m_pMainWnd = &frame;
+    frame.Open();
+    ACCEL keys[] = {{FVIRTKEY | FCONTROL, 'O', kFirst}, {FVIRTKEY, VK_F5, kCheck}};
+    frame.m_hAccelTable = ::CreateAcceleratorTable(keys, 2);
+    HMENU menu = ::CreatePopupMenu();
+    ::AppendMenu(menu, MF_STRING, kFirst, L"&Open\tCtrl+X");
+    ::AppendMenu(menu, MF_SEPARATOR, 0, nullptr);
+    ::AppendMenu(menu, MF_STRING, kCheck, L"Reload");
+    ::AppendMenu(menu, MF_STRING, kDisabled, L"A longer label\tHint");
+    CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::NO_ANIMATION);
+    auto* popup = new CMFCPopupMenu;
+    CHECK(popup->Create(&frame, 50, 50, menu, FALSE, TRUE) && popup->GetMenuItemCount() == 4);
+    const auto text = [&](int index) { return popup->GetMenuItem(index)->m_strText; };
+    CHECK(text(0).Left(6) == L"&Open\t" && text(0).GetLength() > 7 && text(0).Find(L'X') < 0);
+    CHECK(text(2).Left(7) == L"Reload\t" && text(2).Right(1) == L"5");
+    CHECK(text(3) == L"A longer label");
+    popup->SendMessage(WM_CLOSE);
+    CHECK(frame.DestroyWindow());
+    app.m_pMainWnd = nullptr;
+}
+
 void CheckBorders() {
     CGlobalUtils utils;
     const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
@@ -301,10 +326,13 @@ int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) && AfxOleInit());
     app.SetRegistryKey(L"OpenMFC docking tests");
+    app.InitKeyboardManager();
+    app.InitContextMenuManager();
     CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerWindows));
     CheckBars();
     CheckRibbon();
     CheckClicks();
+    CheckMenuKeys();
     CheckBorders();
     CheckCreation();
     CMFCVisualManager::DestroyInstance();

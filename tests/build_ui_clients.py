@@ -22,6 +22,11 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
+# Microsoft's CContextMenuManager::LoadState sometimes reads beyond a button and
+# crashes. The reference run repeats this client. Runs with OpenMFC never repeat.
+UNSTABLE_REFERENCE = ('context_menus',)
+ACCESS_VIOLATION = 'exit code 0xc0000005'
+
 
 def open_windows(process_id):
     """The texts of the visible windows of a program, to tell what it waits for."""
@@ -153,6 +158,11 @@ def main():
             reason = 'does not build'
         else:
             reason = run_client([*runner, str(exe)], out, env)
+            for _ in range(3):
+                if not (args.reference and client in UNSTABLE_REFERENCE and reason == ACCESS_VIOLATION):
+                    break
+                print(f'{name}: {reason} in the Microsoft DLL, running it again', flush=True)
+                reason = run_client([*runner, str(exe)], out, env)
         if reason:
             failures.append(f'FAILED {name}: {reason}')
             print(failures[-1], flush=True)
