@@ -8,6 +8,7 @@
 #include <shobjidl.h>
 #include <propsys.h>
 #include <utility>
+#include "detail/MessageMapEntries.h"
 
 extern "C" ULONG MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
     CCmdTarget* target, const void* id, void** out);
@@ -194,12 +195,25 @@ extern "C" int MS_ABI impl__OnSaveDocument_CDocument__UEAAHPEB_W_Z(
 // Symbol: ?OnCloseDocument@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__OnCloseDocument_CDocument__UEAAXXZ(CDocument* pThis) {
     if (!pThis) return;
+    // Closing the last view would delete the document too early.
+    const BOOL autoDelete = std::exchange(pThis->m_bAutoDelete, FALSE);
     while (!pThis->m_viewList.IsEmpty()) {
-        auto* view = static_cast<CView*>(pThis->m_viewList.RemoveHead());
-        view->m_pDocument = nullptr;
-        if (view->m_hWnd) ::DestroyWindow(view->m_hWnd);
+        auto* view = static_cast<CView*>(pThis->m_viewList.GetHead());
+        const auto count = pThis->m_viewList.GetCount();
+        if (auto* frame = view->GetParentFrame()) {
+            pThis->PreCloseFrame(frame);
+            frame->DestroyWindow();
+        } else if (view->m_hWnd) {
+            view->DestroyWindow();
+        }
+        if (pThis->m_viewList.GetCount() == count && pThis->m_viewList.GetHead() == view) {
+            pThis->m_viewList.RemoveHead();   // the view had no window
+            view->m_pDocument = nullptr;
+        }
     }
-    if (pThis->m_bAutoDelete) delete pThis;
+    pThis->m_bAutoDelete = autoDelete;
+    pThis->DeleteContents();
+    if (autoDelete) delete pThis;
 }
 // DeleteContents
 // Symbol: ?DeleteContents@CDocument@@UEAAXXZ
@@ -259,10 +273,16 @@ extern "C" int MS_ABI impl__DoFileSave_CDocument__UEAAHXZ(CDocument* pThis) {
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocument__UEBAPEAUCRuntimeClass__XZ(const CDocument*) { return &CDocument::classCDocument; }
 // Symbol: ?GetThisClass@CDocument@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocument__SAPEAUCRuntimeClass__XZ() { return &CDocument::classCDocument; }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CCmdTarget__KAPEBUAFX_MSGMAP__XZ();
+namespace {
+const AFX_MSGMAP messageMapCDocument = {
+    impl__GetThisMessageMap_CCmdTarget__KAPEBUAFX_MSGMAP__XZ, openmfc::message_maps::Entries(openmfc::message_maps::CDocument)
+};
+}
 // Symbol: ?GetMessageMap@CDocument@@MEBAPEBUAFX_MSGMAP@@XZ
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CDocument__MEBAPEBUAFX_MSGMAP__XZ(const CDocument*) { return &g_docviewEmptyMap; }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CDocument__MEBAPEBUAFX_MSGMAP__XZ(const CDocument*) { return &messageMapCDocument; }
 // Symbol: ?GetThisMessageMap@CDocument@@KAPEBUAFX_MSGMAP@@XZ
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CDocument__KAPEBUAFX_MSGMAP__XZ() { return &g_docviewEmptyMap; }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CDocument__KAPEBUAFX_MSGMAP__XZ() { return &messageMapCDocument; }
 // Symbol: ?GetInterfaceMap@CDocument@@MEBAPEBUAFX_INTERFACEMAP@@XZ
 extern "C" const AFX_INTERFACEMAP* MS_ABI impl__GetInterfaceMap_CDocument__MEBAPEBUAFX_INTERFACEMAP__XZ(const CDocument*) { return &documentMap; }
 // Symbol: ?GetThisInterfaceMap@CDocument@@KAPEBUAFX_INTERFACEMAP@@XZ
@@ -286,9 +306,18 @@ extern "C" void MS_ABI impl__ReleaseFile_CDocument__UEAAXPEAVCFile__H_Z(CDocumen
 // Symbol: ?ClearPathName@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__ClearPathName_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->m_strPathName.Empty(); }
 // Symbol: ?CanCloseFrame@CDocument@@UEAAHPEAVCFrameWnd@@@Z
-extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd*) { return pThis ? pThis->SaveModified() : TRUE; }
+extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd* frame) {
+    if (!pThis) return TRUE;
+    // The document stays open while another frame window shows it.
+    for (auto position = pThis->GetFirstViewPosition(); position;) {
+        auto* view = pThis->GetNextView(position);
+        auto* other = view ? view->GetParentFrame() : nullptr;
+        if (other && other != frame) return TRUE;
+    }
+    return pThis->SaveModified();
+}
 // Symbol: ?PreCloseFrame@CDocument@@UEAAXPEAVCFrameWnd@@@Z
-extern "C" void MS_ABI impl__PreCloseFrame_CDocument__UEAAXPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd*) { if (pThis) pThis->UpdateAllViews(nullptr, 0, nullptr); }
+extern "C" void MS_ABI impl__PreCloseFrame_CDocument__UEAAXPEAVCFrameWnd___Z(CDocument*, CFrameWnd*) {}
 // Symbol: ?DisconnectViews@CDocument@@QEAAXXZ
 extern "C" void MS_ABI impl__DisconnectViews_CDocument__QEAAXXZ(CDocument* pThis) {
     if (!pThis) return;

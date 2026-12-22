@@ -13,13 +13,60 @@
 #include <algorithm>
 #include <cstring>
 #include <dde.h>
+#include "detail/MessageMapEntries.h"
 
 extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void*);
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void*);
 
+extern "C" BOOL MS_ABI impl__AfxIsDescendant__YAHPEAUHWND____0_Z(HWND ancestor, HWND window);
+extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int);
+extern "C" int MS_ABI impl__AfxOleCanExitApp__YAHXZ();
+extern "C" void MS_ABI impl__HideApplication_CWinApp__QEAAXXZ(CWinApp*);
+extern "C" void MS_ABI impl__AfxPostQuitMessage__YAXH_Z(int);
+extern "C" void MS_ABI impl__CloseAllDocuments_CWinApp__QEAAXH_Z(CWinApp*, int);
+
+namespace {
+// Names from the public headers: private messages, FS_* and WF_* flags.
+constexpr UINT messageSetMessageString = 0x362, messageDisableModal = 0x36c, messageFloatStatus = 0x36d;
+constexpr UINT floatActivate = 0x04, floatDeactivate = 0x08, floatEnable = 0x10, floatDisable = 0x20, floatSyncActive = 0x40;
+constexpr UINT stayDisabled = 0x04, stayActive = 0x20, ignorePopMessage = 0x40, modalDisable = 0x80;
+}
+
 using openmfc::detail::frame::ControlBars;
 
-BEGIN_MESSAGE_MAP(CFrameWnd, CWnd)
+extern "C" void impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z();
+extern "C" void impl__OnPopMessageString_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void impl__OnHelpPromptAddr_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void impl__OnEnterIdle_CFrameWnd__IEAAXIPEAVCWnd___Z();
+extern "C" void impl__OnHScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z();
+extern "C" void impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z();
+extern "C" void impl__OnSetFocus_CFrameWnd__IEAAXPEAVCWnd___Z();
+extern "C" void impl__OnCreate_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z();
+extern "C" void impl__OnDestroy_CFrameWnd__IEAAXXZ();
+extern "C" void impl__OnEraseBkgnd_CFrameWnd__IEAAHPEAVCDC___Z();
+extern "C" void impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z();
+extern "C" void impl__OnNcActivate_CFrameWnd__IEAAHH_Z();
+extern "C" void impl__OnSysCommand_CFrameWnd__IEAAXI_J_Z();
+extern "C" void impl__OnDropFiles_CFrameWnd__IEAAXPEAUHDROP_____Z();
+extern "C" void impl__OnQueryEndSession_CFrameWnd__IEAAHXZ();
+extern "C" void impl__OnEndSession_CFrameWnd__IEAAXH_Z();
+extern "C" void impl__OnSetCursor_CFrameWnd__IEAAHPEAVCWnd__II_Z();
+extern "C" void impl__OnEnable_CFrameWnd__IEAAXH_Z();
+extern "C" void impl__OnQueryNewPalette_CFrameWnd__IEAAHXZ();
+extern "C" void impl__OnPaletteChanged_CFrameWnd__IEAAXPEAVCWnd___Z();
+extern "C" void impl__OnCommandHelp_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void impl__OnHelpHitTest_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void impl__OnActivateTopLevel_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void impl__OnUpdateControlBarMenu_CFrameWnd__QEAAXPEAVCCmdUI___Z();
+extern "C" void impl__OnBarCheck_CFrameWnd__QEAAHI_Z();
+extern "C" void impl__OnUpdateKeyIndicator_CFrameWnd__IEAAXPEAVCCmdUI___Z();
+extern "C" void impl__OnUpdateContextHelp_CFrameWnd__IEAAXPEAVCCmdUI___Z();
+extern "C" void impl__OnToolTipText_CFrameWnd__IEAAHIPEAUtagNMHDR__PEA_J_Z();
+extern "C" void impl__OnChevronPushed_CFrameWnd__IEAAHIPEAUtagNMHDR__PEA_J_Z();
+extern "C" void impl__OnDDEInitiate_CFrameWnd__IEAAXPEAVCWnd__II_Z();
+extern "C" void impl__OnDDEExecute_CFrameWnd__IEAAXPEAVCWnd__PEAX_Z();
+extern "C" void impl__OnDDETerminate_CFrameWnd__IEAAXPEAVCWnd___Z();
+OPENMFC_BEGIN_MESSAGE_MAP(CFrameWnd, CWnd)
     ON_WM_SIZE()
     ON_WM_CLOSE()
     OPENMFC_MAP_ENTRY(WM_INITMENU, 0, 0, 0, AfxSig_v_M_v, &ThisClass::OnInitMenu)
@@ -27,6 +74,46 @@ BEGIN_MESSAGE_MAP(CFrameWnd, CWnd)
     OPENMFC_MAP_ENTRY(WM_MENUSELECT, 0, 0, 0, AfxSig_v_uu_M, &ThisClass::OnMenuSelect)
     ON_MESSAGE(0x0363, &ThisClass::OnIdleUpdateCmdUIMessage)
     ON_MESSAGE(0x0362, &ThisClass::OnSetMessageString)
+    OPENMFC_EXPORTED_HANDLER(WM_MENUCHAR, 0, 0, 0, AfxSig_l_uu_M, impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z)
+    OPENMFC_EXPORTED_HANDLER(0x375, 0, 0, 0, AfxSig_l_w_l, impl__OnPopMessageString_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x376, 0, 0, 0, AfxSig_l_w_l, impl__OnHelpPromptAddr_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_ENTERIDLE, 0, 0, 0, AfxSig_v_u_W, impl__OnEnterIdle_CFrameWnd__IEAAXIPEAVCWnd___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_HSCROLL, 0, 0, 0, AfxSig_SCROLL, impl__OnHScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_VSCROLL, 0, 0, 0, AfxSig_SCROLL, impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SETFOCUS, 0, 0, 0, AfxSig_v_W_v, impl__OnSetFocus_CFrameWnd__IEAAXPEAVCWnd___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnCreate_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CFrameWnd__IEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CFrameWnd__IEAAHPEAVCDC___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_ACTIVATE, 0, 0, 0, AfxSig_ACTIVATE, impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NCACTIVATE, 0, 0, 0, AfxSig_b_b_v, impl__OnNcActivate_CFrameWnd__IEAAHH_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SYSCOMMAND, 0, 0, 0, AfxSig_v_w_l, impl__OnSysCommand_CFrameWnd__IEAAXI_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_DROPFILES, 0, 0, 0, AfxSig_v_h_v, impl__OnDropFiles_CFrameWnd__IEAAXPEAUHDROP_____Z)
+    OPENMFC_EXPORTED_HANDLER(WM_QUERYENDSESSION, 0, 0, 0, AfxSig_b_v_v, impl__OnQueryEndSession_CFrameWnd__IEAAHXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_ENDSESSION, 0, 0, 0, AfxSig_v_u_v, impl__OnEndSession_CFrameWnd__IEAAXH_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SETCURSOR, 0, 0, 0, AfxSig_b_W_uu, impl__OnSetCursor_CFrameWnd__IEAAHPEAVCWnd__II_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_ENABLE, 0, 0, 0, AfxSig_v_u_v, impl__OnEnable_CFrameWnd__IEAAXH_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_QUERYNEWPALETTE, 0, 0, 0, AfxSig_b_v_v, impl__OnQueryNewPalette_CFrameWnd__IEAAHXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_PALETTECHANGED, 0, 0, 0, AfxSig_v_W_v, impl__OnPaletteChanged_CFrameWnd__IEAAXPEAVCWnd___Z)
+    OPENMFC_EXPORTED_HANDLER(0x365, 0, 0, 0, AfxSig_l_w_l, impl__OnCommandHelp_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x366, 0, 0, 0, AfxSig_l_w_l, impl__OnHelpHitTest_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x36e, 0, 0, 0, AfxSig_l_w_l, impl__OnActivateTopLevel_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe801, 0xe801, AfxSigCmdUI, impl__OnUpdateControlBarMenu_CFrameWnd__QEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, 0, 0xe801, 0xe801, AfxSigCmd_EX, impl__OnBarCheck_CFrameWnd__QEAAHI_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe800, 0xe800, AfxSigCmdUI, impl__OnUpdateControlBarMenu_CFrameWnd__QEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, 0, 0xe800, 0xe800, AfxSigCmd_EX, impl__OnBarCheck_CFrameWnd__QEAAHI_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe804, 0xe804, AfxSigCmdUI, impl__OnUpdateControlBarMenu_CFrameWnd__QEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, 0, 0xe804, 0xe804, AfxSigCmd_EX, impl__OnBarCheck_CFrameWnd__QEAAHI_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe701, 0xe701, AfxSigCmdUI, impl__OnUpdateKeyIndicator_CFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe702, 0xe702, AfxSigCmdUI, impl__OnUpdateKeyIndicator_CFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe703, 0xe703, AfxSigCmdUI, impl__OnUpdateKeyIndicator_CFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe706, 0xe706, AfxSigCmdUI, impl__OnUpdateKeyIndicator_CFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe145, 0xe145, AfxSigCmdUI, impl__OnUpdateContextHelp_CFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NOTIFY, 0xfdee, 0, 0xffff, AfxSigNotify_EX, impl__OnToolTipText_CFrameWnd__IEAAHIPEAUtagNMHDR__PEA_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NOTIFY, 0xfdf8, 0, 0xffff, AfxSigNotify_EX, impl__OnToolTipText_CFrameWnd__IEAAHIPEAUtagNMHDR__PEA_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NOTIFY, 0xfcb7, 0, 0xffff, AfxSigNotify_EX, impl__OnChevronPushed_CFrameWnd__IEAAHIPEAUtagNMHDR__PEA_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x3e0, 0, 0, 0, AfxSig_v_W_uu, impl__OnDDEInitiate_CFrameWnd__IEAAXPEAVCWnd__II_Z)
+    OPENMFC_EXPORTED_HANDLER(0x3e8, 0, 0, 0, AfxSig_v_W_h, impl__OnDDEExecute_CFrameWnd__IEAAXPEAVCWnd__PEAX_Z)
+    OPENMFC_EXPORTED_HANDLER(0x3e1, 0, 0, 0, AfxSig_v_W_v, impl__OnDDETerminate_CFrameWnd__IEAAXPEAVCWnd___Z)
 END_MESSAGE_MAP()
 
 // Symbol: ?CreateObject@CFrameWnd@@SAPEAVCObject@@XZ
@@ -300,20 +387,22 @@ int CFrameWnd::OnCreate(CREATESTRUCTW* lpcs) {
 }
 const CRect CFrameWnd::rectDefault = {};
 
+// While a dialog is modal, the enabled top-level windows of this frame stay
+// disabled. A window that answers WM_DISABLEMODAL is left alone.
 void CFrameWnd::BeginModalState() {
-    auto& state = GetFrameRuntimeState(this);
-    CWnd* owner=GetTopLevelOwner();
-    HWND hOwner=owner ? owner->GetSafeHwnd() : nullptr;
-    if (!hOwner || hOwner == m_hWnd) {
-        ++state.modalDepth;
-        return;
+    if (++m_retailTail.m_cModalStack > 1) return;
+    CWnd* parent = GetTopLevelParent();
+    std::vector<HWND> disabled;
+    for (HWND window = ::GetWindow(::GetDesktopWindow(), GW_CHILD); window && parent; window = ::GetWindow(window, GW_HWNDNEXT)) {
+        if (::IsWindowEnabled(window) && CWnd::FromHandlePermanent(window) &&
+            impl__AfxIsDescendant__YAHPEAUHWND____0_Z(parent->m_hWnd, window) &&
+            !::SendMessageW(window, messageDisableModal, 0, 0)) disabled.push_back(window);
     }
-
-    if (state.modalDepth == 0) {
-        state.modalOwner = hOwner;
-        ::EnableWindow(hOwner, FALSE);
-    }
-    ++state.modalDepth;
+    for (HWND window : disabled) ::EnableWindow(window, FALSE);
+    if (disabled.empty()) return;
+    m_retailTail.m_phWndDisable = new HWND[disabled.size() + 1];
+    std::copy(disabled.begin(), disabled.end(), m_retailTail.m_phWndDisable);
+    m_retailTail.m_phWndDisable[disabled.size()] = nullptr;
 }
 void CFrameWnd::BringToTop(int nCmdShow) {
     if (!m_hWnd) {
@@ -352,24 +441,15 @@ CWnd* CFrameWnd::CreateView(CCreateContext* pContext, unsigned int nID) {
 
 
 void CFrameWnd::EndModalState() {
-    auto& state = GetFrameRuntimeState(this);
-    if (state.modalDepth == 0) {
-        return;
-    }
-    --state.modalDepth;
-    if (state.modalDepth == 0 && state.modalOwner) {
-        if (::IsWindow(state.modalOwner)) {
-            ::EnableWindow(state.modalOwner, TRUE);
-        }
-        state.modalOwner = nullptr;
-    }
+    if (!m_retailTail.m_cModalStack || --m_retailTail.m_cModalStack || !m_retailTail.m_phWndDisable) return;
+    const std::unique_ptr<HWND[]> disabled(std::exchange(m_retailTail.m_phWndDisable, nullptr));
+    for (HWND* window = disabled.get(); *window; ++window)
+        if (::IsWindow(*window)) ::EnableWindow(*window, TRUE);
 }
 void CFrameWnd::ExitHelpMode() {
-    // End SHIFT+F1 context-help mode: drop any mouse capture taken for the help
-    // cursor and restore the normal arrow pointer.
-    if (m_hWnd && ::GetCapture() == m_hWnd) {
-        ::ReleaseCapture();
-    }
+    if (!m_retailMiddle.m_bHelpMode) return;
+    m_retailMiddle.m_bHelpMode = FALSE;
+    if (m_hWnd && ::GetCapture() == m_hWnd) ::ReleaseCapture();
     ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_ARROW)));
 }
 
@@ -413,35 +493,28 @@ void CFrameWnd::GetMessageString(unsigned int nID, CString& rMessage) const {
     }
 }
 void CFrameWnd::InitialUpdateFrame(CDocument* pDoc, int bMakeVisible) {
-    CView* pFirstView = nullptr;
-    if (pDoc) {
-        void* pos = pDoc->GetFirstViewPosition();
-        while (pos) {
-            CView* pView = pDoc->GetNextView(pos);
-            if (!pView) {
-                continue;
-            }
-            if (!pFirstView) {
-                pFirstView = pView;
-            }
-            pView->OnInitialUpdate();
-        }
-
-        const wchar_t* docTitle = pDoc->GetTitle();
-        if (docTitle && *docTitle) {
-            UpdateFrameTitleForDocument(docTitle);
+    // The first view becomes active unless the frame has chosen one.
+    CView* view = nullptr;
+    if (!GetActiveView()) {
+        CWnd* pane = static_cast<CWnd*>(GetDescendantWindow(m_hWnd, AFX_IDW_PANE_FIRST, TRUE));
+        if (pane && pane->IsKindOf(RUNTIME_CLASS(CView))) {
+            view = static_cast<CView*>(pane);
+            SetActiveView(view, FALSE);
         }
     }
-
-    if (pFirstView && !m_pViewActive) {
-        SetActiveView(pFirstView, TRUE);
-    }
-    if (m_hWnd) {
-        RecalcLayout(TRUE);
-        if (bMakeVisible) {
-            ActivateFrame(SW_SHOW);
+    if (bMakeVisible) {
+        SendMessageToDescendants(m_hWnd, 0x364, 0, 0, TRUE, TRUE);   // WM_INITIALUPDATE
+        if (view) view->OnActivateFrame(WA_INACTIVE, this);
+        int show = -1;
+        if (auto* app = AfxGetApp(); app && app->m_pMainWnd == this) {
+            show = app->m_nCmdShow;
+            app->m_nCmdShow = -1;
         }
+        ActivateFrame(show);
+        if (view) view->OnActivateView(TRUE, view, view);
     }
+    if (pDoc) pDoc->UpdateFrameCounts();
+    OnUpdateFrameTitle(TRUE);
 }
 
 BOOL CFrameWnd::LoadAccelTable(const wchar_t* lpszAccelTable) {
@@ -466,28 +539,55 @@ int CFrameWnd::NegotiateBorderSpace(unsigned int nBorderCmd, RECT* lpRectBorder)
     }
     return TRUE;
 }
-void CFrameWnd::NotifyFloatingWindows(DWORD dwFlags) {
-    ShowOwnedWindows(dwFlags ? TRUE : FALSE);
+// Tells the frame and the tool windows that it owns about a new state. The
+// frame draws its caption as active for as long as WF_STAYACTIVE is set.
+void CFrameWnd::NotifyFloatingWindows(DWORD flags) {
+    CWnd* parent = (GetStyle() & WS_CHILD) ? this : GetTopLevelParent();
+    if (!parent) return;
+    if (flags & (floatActivate | floatDeactivate)) {
+        if (flags & floatActivate) m_nFlags |= stayActive;
+        else m_nFlags &= ~stayActive;
+        parent->SendMessage(WM_NCACTIVATE, FALSE);
+    }
+    std::vector<HWND> windows;
+    for (HWND window = ::GetWindow(::GetDesktopWindow(), GW_CHILD); window; window = ::GetWindow(window, GW_HWNDNEXT))
+        if (impl__AfxIsDescendant__YAHPEAUHWND____0_Z(parent->m_hWnd, window)) windows.push_back(window);
+    for (HWND window : windows)
+        if (::IsWindow(window)) ::SendMessageW(window, messageFloatStatus, flags, 0);
 }
 void CFrameWnd::OnActivate(unsigned int nState, CWnd* pWndOther, int bMinimized) {
-    (void)bMinimized;
-    if (!m_pViewActive) {
-        return;
+    Default();
+    auto* view = static_cast<CView*>(GetActiveView());
+    if (!view) {
+        if (auto* frame = GetActiveFrame()) view = static_cast<CView*>(frame->GetActiveView());
     }
-    CView* pActiveView = dynamic_cast<CView*>(m_pViewActive);
-    if (!pActiveView) {
-        return;
-    }
-    int bActivate = (nState == WA_ACTIVE || nState == WA_CLICKACTIVE) ? TRUE : FALSE;
-    pActiveView->OnActivateView(bActivate, pActiveView, pWndOther ? dynamic_cast<CView*>(pWndOther) : nullptr);
+    // The frame stays active while one of its own tool windows is.
+    CWnd* top = GetTopLevelParent();
+    CWnd* active = nState == WA_INACTIVE ? pWndOther : this;
+    const bool stay = top && active && (top == active ||
+        (top == active->GetTopLevelParent() &&
+         (active->m_hWnd == ::GetDesktopWindow() || active->SendMessage(messageFloatStatus, floatSyncActive) != 0)));
+    NotifyFloatingWindows(stay ? floatActivate : floatDeactivate);
+    if (view && nState != WA_INACTIVE && !bMinimized) view->OnActivateView(TRUE, view, view);
 }
 __int64 CFrameWnd::OnActivateTopLevel(unsigned __int64 wParam, __int64 lParam) {
-    OnActivate(static_cast<unsigned int>(wParam), lParam ? CWnd::FromHandle(reinterpret_cast<HWND>(lParam)) : nullptr, 0);
+    CWnd::OnActivateTopLevel(wParam, lParam);
+    ExitHelpMode();
+    if (AfxGetMainWnd() == this) {
+        auto* view = static_cast<CView*>(GetActiveView());
+        if (!view) {
+            if (auto* frame = GetActiveFrame()) view = static_cast<CView*>(frame->GetActiveView());
+        }
+        if (view) view->OnActivateView(FALSE, view, view);
+    }
     return 0;
 }
+// Shows a hidden control bar and hides a visible one.
 int CFrameWnd::OnBarCheck(unsigned int nID) {
     CControlBar* pBar = GetControlBar(nID);
-    return pBar && pBar->IsVisible();
+    if (!pBar) return FALSE;
+    ShowControlBar(pBar, !pBar->IsVisible(), FALSE);
+    return TRUE;
 }
 BOOL CFrameWnd::OnChevronPushed(unsigned int nIndex, NMHDR* pNMHDR, __int64* lResult) {
     (void)nIndex;
@@ -499,12 +599,51 @@ BOOL CFrameWnd::OnChevronPushed(unsigned int nIndex, NMHDR* pNMHDR, __int64* lRe
     }
     return FALSE;
 }
+namespace {
+// Whether another frame window shows the document.
+bool HasOtherFrame(CDocument* document, const CFrameWnd* frame) {
+    for (auto position = document->GetFirstViewPosition(); position;) {
+        auto* view = document->GetNextView(position);
+        auto* other = view ? view->GetParentFrame() : nullptr;
+        if (other && other != frame) return true;
+    }
+    return false;
+}
+}
+
 void CFrameWnd::OnClose() {
-    const HWND hwnd = m_hWnd;
-    if (!hwnd) return;
-    if (auto* impl = openmfc::detail::FindTearOffFrameImpl(this))
+    const HWND window = m_hWnd;
+    if (!window) return;
+    if (auto* impl = openmfc::detail::FindTearOffFrameImpl(this)) {
         impl__OnCloseFrame_CFrameImpl__IEAAXXZ(impl);
-    if (::IsWindow(hwnd)) DestroyWindow();
+        if (!::IsWindow(window)) return;
+    }
+    // Only the active document is asked here; it may refuse.
+    CDocument* document = GetActiveDocument();
+    if (document && !document->CanCloseFrame(this)) return;
+    auto* app = AfxGetApp();
+    if (app && app->m_pMainWnd == this) {
+        if (!document && !app->SaveAllModified()) return;
+        impl__HideApplication_CWinApp__QEAAXXZ(app);
+        impl__CloseAllDocuments_CWinApp__QEAAXH_Z(app, FALSE);
+        if (!impl__AfxOleCanExitApp__YAHXZ()) {
+            impl__AfxOleSetUserCtrl__YAXH_Z(FALSE);
+            return;
+        }
+        if (!app->m_pMainWnd) {   // closing the documents closed this frame
+            impl__AfxPostQuitMessage__YAXH_Z(0);
+            return;
+        }
+        document = GetActiveDocument();
+    }
+    if (document && document->m_bAutoDelete) {
+        if (!HasOtherFrame(document, this)) {
+            document->OnCloseDocument();
+            return;
+        }
+        document->PreCloseFrame(this);
+    }
+    DestroyWindow();
 }
 int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
     (void)lParam;
@@ -523,7 +662,7 @@ __int64 CFrameWnd::OnCommandHelp(unsigned __int64, __int64 context) {
         context = IsTracking() ? 0x10000u + GetTrackingID() : 0x20000u + m_nIDHelp;
     if (!context) return FALSE;
     if (auto* app = AfxGetApp())
-        impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(app, static_cast<ULONG_PTR>(context), HELP_CONTEXT);
+        app->WinHelpInternal(static_cast<ULONG_PTR>(context), HELP_CONTEXT);
     return TRUE;
 }
 void CFrameWnd::OnContextHelp() {
@@ -547,49 +686,29 @@ int CFrameWnd::OnCreateHelper(CREATESTRUCTW* lpcs, CCreateContext* pContext) {
     return OnCreateClient(lpcs, pContext);
 }
 void CFrameWnd::OnDDEExecute(CWnd* pWnd, void* pData) {
-    // Real MFC unpacks the WM_DDE_EXECUTE command block and routes it through
-    // CWinApp::OnDDECommand. This clean-room CWinApp exposes no DDE command
-    // dispatch yet, so acknowledge negatively rather than fabricate a status
-    // string: post WM_DDE_ACK with a zero (refused) status back to the partner.
-    (void)pData;
-    if (pWnd && pWnd->m_hWnd && m_hWnd) {
-        ::PostMessageW(pWnd->m_hWnd, WM_DDE_ACK,
-                       reinterpret_cast<WPARAM>(m_hWnd), 0);
+    CString command;
+    if (const auto* text = static_cast<const wchar_t*>(::GlobalLock(pData))) {
+        command = text;
+        ::GlobalUnlock(pData);
     }
+    // The acknowledgement comes first, because the command may take a while.
+    if (pWnd && pWnd->m_hWnd) {
+        const LPARAM data = ::ReuseDDElParam(::PackDDElParam(WM_DDE_EXECUTE, 0, reinterpret_cast<UINT_PTR>(pData)),
+                                             WM_DDE_EXECUTE, WM_DDE_ACK, 0x8000, reinterpret_cast<UINT_PTR>(pData));
+        ::PostMessageW(pWnd->m_hWnd, WM_DDE_ACK, reinterpret_cast<WPARAM>(m_hWnd), data);
+    }
+    if (!IsWindowEnabled()) return;
+    if (auto* app = AfxGetApp()) app->OnDDECommand(command.GetBuffer());
 }
 void CFrameWnd::OnDDEInitiate(CWnd* pWnd, unsigned int nAtomApp, unsigned int nAtomTopic) {
-    wchar_t appName[128] = {};
-    wchar_t topicName[128] = {};
-    if (nAtomApp) {
-        if (::GlobalGetAtomNameW(nAtomApp, appName, static_cast<int>(std::size(appName))) <= 0) {
-            appName[0] = L'\0';
-        }
-    }
-    if (nAtomTopic) {
-        if (::GlobalGetAtomNameW(nAtomTopic, topicName, static_cast<int>(std::size(topicName))) <= 0) {
-            topicName[0] = L'\0';
-        }
-    }
-
-    std::wstring message = L"DDE initiate";
-    if (appName[0] || topicName[0]) {
-        message += L": ";
-        if (appName[0]) {
-            message += appName;
-        }
-        if (topicName[0]) {
-            if (appName[0]) {
-                message += L"/";
-            }
-            message += topicName;
-        }
-    }
-    SetMessageText(message.c_str());
-
-    if (pWnd && pWnd->m_hWnd) {
-        ::PostMessageW(pWnd->m_hWnd, WM_DDE_ACK,
-                       reinterpret_cast<WPARAM>(m_hWnd), 0);
-    }
+    const auto* app = AfxGetApp();
+    if (!app || !pWnd || !nAtomApp || !nAtomTopic || nAtomApp != app->m_atomApp || nAtomTopic != app->m_atomSystemTopic) return;
+    wchar_t name[MAX_PATH];
+    ::GlobalGetAtomNameW(app->m_atomApp, name, static_cast<int>(std::size(name)));
+    ::GlobalAddAtomW(name);
+    ::GlobalGetAtomNameW(app->m_atomSystemTopic, name, static_cast<int>(std::size(name)));
+    ::GlobalAddAtomW(name);
+    pWnd->SendMessage(WM_DDE_ACK, reinterpret_cast<WPARAM>(m_hWnd), MAKELPARAM(app->m_atomApp, app->m_atomSystemTopic));
 }
 void CFrameWnd::OnDDETerminate(CWnd* pWnd) {
     // Complete the DDE conversation teardown by echoing WM_DDE_TERMINATE back to
@@ -605,86 +724,51 @@ void CFrameWnd::OnDestroy() {
         pApp->m_pMainWnd = nullptr;
     }
     RemoveFrameWnd();
-    ShowOwnedWindows(FALSE);
+    CWnd::OnDestroy();
 }
 void CFrameWnd::OnDropFiles(HDROP hDropInfo) {
-    if (!hDropInfo) {
-        return;
-    }
-
-    // Real MFC activates the frame then hands each dropped path to
-    // CWinApp::OpenDocumentFile. This clean-room CWinApp has no document manager,
-    // so we perform the frame-level part faithfully (activate + notify each file
-    // via WM_COPYDATA to the active view for app-level handling) and always
-    // DragFinish to release the drop buffer.
     ::SetActiveWindow(m_hWnd);
-    UINT count = ::DragQueryFileW(hDropInfo, 0xFFFFFFFF, nullptr, 0);
-    CWnd* pView = GetActiveView();
+    const UINT count = ::DragQueryFileW(hDropInfo, static_cast<UINT>(-1), nullptr, 0);
+    auto* app = AfxGetApp();
     for (UINT i = 0; i < count; ++i) {
-        wchar_t filePath[MAX_PATH] = {};
-        UINT len = ::DragQueryFileW(hDropInfo, i, filePath, MAX_PATH);
-        if (len == 0 || !pView || !pView->m_hWnd) {
-            continue;
-        }
-        COPYDATASTRUCT cds = {};
-        cds.dwData = static_cast<ULONG_PTR>(WM_DROPFILES);
-        cds.cbData = static_cast<DWORD>((len + 1) * sizeof(wchar_t));
-        cds.lpData = filePath;
-        ::SendMessageW(pView->m_hWnd, WM_COPYDATA,
-                       reinterpret_cast<WPARAM>(m_hWnd),
-                       reinterpret_cast<LPARAM>(&cds));
+        wchar_t path[MAX_PATH] = {};
+        if (::DragQueryFileW(hDropInfo, i, path, MAX_PATH) && app) app->OpenDocumentFile(path);
     }
     ::DragFinish(hDropInfo);
 }
+// A frame that is disabled for another window disables its tool windows too.
 void CFrameWnd::OnEnable(int bEnable) {
-    if (!m_hWnd) {
+    if (bEnable && (m_nFlags & stayDisabled)) {
+        EnableWindow(FALSE);
+        ::SetFocus(nullptr);
         return;
     }
-    SetMessageText(bEnable ? L"Frame enabled" : L"Frame disabled");
-    if (::IsWindowEnabled(m_hWnd) != (bEnable != 0)) {
-        ::EnableWindow(m_hWnd, bEnable ? TRUE : FALSE);
+    if (GetParent()) return;
+    if (!bEnable && !m_retailTail.m_cModalStack) {
+        m_nFlags |= modalDisable;
+        BeginModalState();
+    } else if (bEnable && (m_nFlags & modalDisable)) {
+        m_nFlags &= ~modalDisable;
+        EndModalState();
+        if (::GetActiveWindow() == m_hWnd) SendMessage(WM_ACTIVATE, WA_ACTIVE);
     }
+    if (bEnable && (m_nFlags & stayActive)) SendMessage(WM_NCACTIVATE, TRUE);
+    NotifyFloatingWindows(bEnable ? floatEnable : floatDisable);
 }
 void CFrameWnd::OnEndSession(int bEnding) {
-    if (!m_hWnd) {
-        return;
-    }
-    SetMessageText(bEnding ? L"Session ending" : L"Session continues");
+    auto* app = AfxGetApp();
+    if (!bEnding || !app || app->m_pMainWnd != this) return;
+    impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
+    impl__CloseAllDocuments_CWinApp__QEAAXH_Z(app, TRUE);
+    if (!impl__AfxOleCanExitApp__YAHXZ()) impl__AfxOleSetUserCtrl__YAXH_Z(FALSE);
 }
+// Shows the help text of the menu item under the cursor.
 void CFrameWnd::OnEnterIdle(unsigned int nWhy, CWnd* pWho) {
-    if (!m_hWnd) {
-        return;
-    }
-    if (nWhy == MSGF_MENU || nWhy == MSGF_DIALOGBOX || nWhy == MSGF_MESSAGEBOX) {
-        CMenu* pMenu = GetMenu();
-        if (auto* pFrame = pWho ? dynamic_cast<CFrameWnd*>(pWho) : nullptr) {
-            CMenu* pCandidate = pFrame->GetMenu();
-            if (pCandidate) {
-                pMenu = pCandidate;
-            }
-        }
-        HMENU hMenu = pMenu ? pMenu->m_hMenu : nullptr;
-        OnUpdateFrameMenu(hMenu);
-        SetMessageText(pWho ? L"Idle in command mode" : L"Idle");
-    } else if (pWho && pWho->m_hWnd == m_hWnd) {
-        SetMessageText(L"Idle");
-    }
+    CWnd::OnEnterIdle(nWhy, pWho);
+    if (nWhy != MSGF_MENU || m_nIDTracking == m_nIDLastMessage) return;
+    SetMessageText(m_nIDTracking);
 }
-int CFrameWnd::OnEraseBkgnd(CDC* pDC) {
-    if (!pDC || !pDC->m_hDC) {
-        return FALSE;
-    }
-
-    RECT clientRect = {};
-    if (m_hWnd) {
-        ::GetClientRect(m_hWnd, &clientRect);
-        HBRUSH bgBrush = ::GetSysColorBrush(COLOR_3DFACE);
-        ::FillRect(pDC->m_hDC, &clientRect, bgBrush);
-        return TRUE;
-    }
-
-    return FALSE;
-}
+int CFrameWnd::OnEraseBkgnd(CDC*) { return static_cast<int>(Default()); }
 void CFrameWnd::OnHelp() {
     SetMessageText(L"Help requested");
     if (m_nIDHelp) {
@@ -693,33 +777,16 @@ void CFrameWnd::OnHelp() {
         SetMessageText(message.GetString());
     }
 }
-__int64 CFrameWnd::OnHelpHitTest(unsigned __int64 wParam, __int64 lParam) {
-    (void)wParam;
-    auto* pHelp = reinterpret_cast<HELPINFO*>(static_cast<LPARAM>(lParam));
-    if (!pHelp) {
-        return 0;
-    }
-    return static_cast<__int64>(pHelp->dwContextId);
+__int64 CFrameWnd::OnHelpHitTest(unsigned __int64, __int64) {
+    return m_nIDHelp ? 0x20000 + m_nIDHelp : 0;   // HID_BASE_RESOURCE
 }
-__int64 CFrameWnd::OnHelpPromptAddr(unsigned __int64 wParam, __int64 lParam) {
-    (void)wParam;
-    auto* pHelp = reinterpret_cast<HELPINFO*>(static_cast<LPARAM>(lParam));
-    if (pHelp && pHelp->dwContextId) {
-        CString message;
-        GetMessageString(static_cast<unsigned int>(pHelp->dwContextId), message);
-        SetMessageText(message.GetString());
-        return 1;
-    }
-    return 0;
+__int64 CFrameWnd::OnHelpPromptAddr(unsigned __int64, __int64) {
+    return reinterpret_cast<__int64>(&m_retailMiddle.m_dwPromptContext);
 }
 
-void CFrameWnd::OnHScroll(unsigned int nSBCode, unsigned int nPos, CScrollBar* pScrollBar) {
-    if (pScrollBar && pScrollBar->m_hWnd) {
-        ::SendMessageW(pScrollBar->m_hWnd, WM_HSCROLL, MAKELONG(nPos, nSBCode), 0);
-    }
-    if (m_pViewActive) {
-        m_pViewActive->OnHScroll(nSBCode, nPos, pScrollBar);
-    }
+void CFrameWnd::OnHScroll(unsigned int, unsigned int, CScrollBar*) {
+    const MSG* message = GetCurrentMessage();
+    if (auto* view = GetActiveView(); view && message) view->SendMessage(WM_HSCROLL, message->wParam, message->lParam);
 }
 void CFrameWnd::OnIdleUpdateCmdUI() {
     using namespace openmfc::detail::dock;
@@ -802,56 +869,30 @@ void CFrameWnd::OnMenuSelect(unsigned int nItemID, unsigned int nFlags, HMENU hS
     SetMessageText(text.GetString());
 }
 int CFrameWnd::OnNcActivate(int bActive) {
-    return m_hWnd ? static_cast<int>(::DefWindowProcW(m_hWnd, WM_NCACTIVATE, static_cast<WPARAM>(bActive), 0)) : FALSE;
+    if (m_nFlags & stayActive) bActive = TRUE;
+    if (!IsWindowEnabled()) bActive = FALSE;
+    return static_cast<int>(DefWindowProcW(WM_NCACTIVATE, bActive, 0));
 }
-void CFrameWnd::OnPaletteChanged(CWnd* pFocusWnd) {
-    if (!m_hWnd || !pFocusWnd) {
-        return;
-    }
-
-    CFrameWnd* pFocusFrame = pFocusWnd->GetTopLevelFrame();
-    if (pFocusFrame == this && OnQueryNewPalette()) {
-        ::InvalidateRect(m_hWnd, nullptr, TRUE);
-    }
-}
+void CFrameWnd::OnPaletteChanged(CWnd*) { Default(); }
 __int64 CFrameWnd::OnPopMessageString(unsigned __int64 wParam, __int64 lParam) {
-    // Restore the previously pushed message-line string. Real MFC delegates the
-    // restore to OnSetMessageString with the saved id/text, which is exactly the
-    // parameters forwarded here.
-    return OnSetMessageString(wParam, lParam);
+    if (m_nFlags & ignorePopMessage) return 0;
+    return SendMessage(messageSetMessageString, wParam, lParam);
 }
 int CFrameWnd::OnQueryEndSession() {
-    // Allow the session to end. Documents veto shutdown from their own
-    // SaveModified path, not from the frame; the frame answers TRUE.
-    return TRUE;
+    auto* app = AfxGetApp();
+    return !app || app->m_pMainWnd != this || app->SaveAllModified();
 }
-int CFrameWnd::OnQueryNewPalette() {
-    return m_hWnd ? TRUE : FALSE;
-}
-int CFrameWnd::OnSetCursor(CWnd* pWnd, unsigned int nHitTest, unsigned int message) {
-    (void)pWnd;
-    (void)message;
-
-    if (!m_hWnd) {
-        return FALSE;
-    }
-
-    if (nHitTest == HTCLIENT) {
-        HCURSOR hCursor = ::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_ARROW));
-        ::SetCursor(hCursor);
+int CFrameWnd::OnQueryNewPalette() { return static_cast<int>(Default()); }
+int CFrameWnd::OnSetCursor(CWnd*, unsigned int, unsigned int) {
+    if (m_retailMiddle.m_bHelpMode) {
+        ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_HELP)));
         return TRUE;
     }
-    return FALSE;
+    return static_cast<int>(Default());
 }
 void CFrameWnd::OnSetFocus(CWnd* pOldWnd) {
-    (void)pOldWnd;
-    if (!m_hWnd) {
-        return;
-    }
-
-    if (m_pViewActive && m_pViewActive->m_hWnd) {
-        ::SetFocus(m_pViewActive->m_hWnd);
-    }
+    if (m_pViewActive) m_pViewActive->SetFocus();
+    else CWnd::OnSetFocus(pOldWnd);
 }
 __int64 CFrameWnd::OnSetMessageString(unsigned __int64 wParam, __int64 lParam) {
     const UINT previous = m_nIDLastMessage;
@@ -897,78 +938,33 @@ void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
     Default();
     if (nType != SIZE_MINIMIZED) RecalcLayout(TRUE);
 }
-void CFrameWnd::OnSysCommand(unsigned int nID, __int64 lParam) {
-    (void)lParam;
-    if (!m_hWnd) {
-        return;
+void CFrameWnd::OnSysCommand(unsigned int, __int64) { Default(); }
+// The text of a tooltip follows the line break in the string of the command.
+BOOL CFrameWnd::OnToolTipText(unsigned int, NMHDR* pNMHDR, __int64* lResult) {
+    auto* wide = reinterpret_cast<TOOLTIPTEXTW*>(pNMHDR);
+    auto* narrow = reinterpret_cast<TOOLTIPTEXTA*>(pNMHDR);
+    UINT_PTR id = pNMHDR->idFrom;
+    const bool ansi = pNMHDR->code == TTN_NEEDTEXTA;
+    if ((ansi ? narrow->uFlags : wide->uFlags) & TTF_IDISHWND)
+        id = static_cast<UINT>(::GetDlgCtrlID(reinterpret_cast<HWND>(id)));
+    CString tip;
+    if (id) {
+        CString full;
+        if (!full.LoadString(static_cast<UINT>(id))) return FALSE;
+        const int separator = full.Find(L'\n');
+        if (separator >= 0) tip = full.Mid(separator + 1).SpanExcluding(L"\n");
     }
-
-    const unsigned int command = nID & 0xFFF0;
-    if (command == SC_CLOSE) {
-        ::SendMessageW(m_hWnd, WM_CLOSE, 0, 0);
-        return;
-    }
-
-    ::DefWindowProcW(m_hWnd, WM_SYSCOMMAND, nID, lParam);
+    if (ansi) ::WideCharToMultiByte(CP_ACP, 0, tip.GetString(), -1, narrow->szText, static_cast<int>(std::size(narrow->szText)), nullptr, nullptr);
+    else lstrcpynW(wide->szText, tip.GetString(), static_cast<int>(std::size(wide->szText)));
+    if (lResult) *lResult = 0;
+    // The tooltip must appear above the other popups of this application.
+    ::SetWindowPos(pNMHDR->hwndFrom, HWND_TOP, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE | SWP_NOMOVE | SWP_NOOWNERZORDER);
+    return TRUE;
 }
-BOOL CFrameWnd::OnToolTipText(unsigned int nID, NMHDR* pNMHDR, __int64* lResult) {
-    (void)nID;
-    if (!pNMHDR || !lResult) {
-        return FALSE;
-    }
-
-    TOOLTIPTEXTW* pTTT = reinterpret_cast<TOOLTIPTEXTW*>(pNMHDR);
-    if (pNMHDR->code != TTN_NEEDTEXTW && pNMHDR->code != TTN_NEEDTEXTA) {
-        *lResult = 0;
-        return FALSE;
-    }
-
-    BOOL handled = FALSE;
-    if (pTTT->lpszText && pTTT->lpszText != LPSTR_TEXTCALLBACKW) {
-        UINT toolId = 0;
-        if (pTTT->uFlags & TTF_IDISHWND) {
-            CWnd* pWnd = CWnd::FromHandle(reinterpret_cast<HWND>(static_cast<INT_PTR>(pNMHDR->idFrom))); 
-            if (pWnd && pWnd->GetDlgCtrlID()) {
-                toolId = static_cast<UINT>(pWnd->GetDlgCtrlID());
-            }
-        } else {
-            toolId = static_cast<UINT>(pNMHDR->idFrom);
-        }
-
-        CString text;
-        if (toolId) {
-            GetMessageString(toolId, text);
-            if (!text.IsEmpty()) {
-                lstrcpynW(pTTT->lpszText, text.GetString(), 80);
-                handled = TRUE;
-            }
-        }
-    }
-
-    *lResult = 0;
-    return handled;
-}
-void CFrameWnd::OnUpdateContextHelp(CCmdUI* pCmdUI) {
-    if (!pCmdUI) {
-        return;
-    }
-
-    pCmdUI->Enable(TRUE);
-    pCmdUI->SetCheck(1);
-}
+void CFrameWnd::OnUpdateContextHelp(CCmdUI* pCmdUI) { pCmdUI->SetCheck(m_retailMiddle.m_bHelpMode ? 1 : 0); }
 void CFrameWnd::OnUpdateControlBarMenu(CCmdUI* pCmdUI) {
-    if (!pCmdUI) {
-        return;
-    }
-
-    if (pCmdUI->m_nID) {
-        CControlBar* pBar = GetControlBar(pCmdUI->m_nID);
-        pCmdUI->Enable(pBar != nullptr);
-        pCmdUI->SetCheck(pBar ? 1 : 0);
-    } else {
-        pCmdUI->Enable(TRUE);
-        pCmdUI->SetCheck(0);
-    }
+    if (auto* pBar = GetControlBar(pCmdUI->m_nID)) pCmdUI->SetCheck(pBar->IsVisible() ? 1 : 0);
+    else pCmdUI->ContinueRouting();
 }
 void CFrameWnd::OnUpdateFrameMenu(HMENU hMenuAlt) {
     // Install the frame's menu (MDI passes the active child's menu as hMenuAlt;
@@ -991,30 +987,25 @@ void CFrameWnd::OnUpdateFrameTitle(int bAddToTitle) {
     UpdateFrameTitleForDocument(pDoc ? pDoc->GetTitle() : nullptr);
 }
 void CFrameWnd::OnUpdateKeyIndicator(CCmdUI* pCmdUI) {
-    if (!pCmdUI) {
+    int key;
+    switch (pCmdUI->m_nID) {
+    case 0xe701: key = VK_CAPITAL; break;
+    case 0xe702: key = VK_NUMLOCK; break;
+    case 0xe703: key = VK_SCROLL; break;
+    case 0xe706: key = VK_KANA; break;
+    default:
+        pCmdUI->ContinueRouting();
         return;
     }
-
-    pCmdUI->Enable(TRUE);
-    WCHAR capsState[16] = L"";
-    if ((::GetKeyState(VK_CAPITAL) & 0x0001) != 0) {
-        lstrcpynW(capsState, L"CAP", 4);
-    }
-    if ((::GetKeyState(VK_NUMLOCK) & 0x0001) != 0) {
-        lstrcpynW(capsState, L"CAP NUM", 8);
-    }
-    pCmdUI->SetText(capsState);
+    pCmdUI->Enable(::GetKeyState(key) & 1);
 }
-void CFrameWnd::OnVScroll(unsigned int nSBCode, unsigned int nPos, CScrollBar* pScrollBar) {
-    if (pScrollBar && pScrollBar->m_hWnd) {
-        ::SendMessageW(pScrollBar->m_hWnd, WM_VSCROLL, MAKELONG(nPos, nSBCode), 0);
-    }
-    if (m_pViewActive) {
-        m_pViewActive->OnVScroll(nSBCode, nPos, pScrollBar);
-    }
+void CFrameWnd::OnVScroll(unsigned int, unsigned int, CScrollBar*) {
+    const MSG* message = GetCurrentMessage();
+    if (auto* view = GetActiveView(); view && message) view->SendMessage(WM_VSCROLL, message->wParam, message->lParam);
 }
+// Frame windows are created with new and end with their window.
 void CFrameWnd::PostNcDestroy() {
-    RemoveFrameWnd();
+    if (!m_hWnd) delete this;
 }
 int CFrameWnd::ProcessHelpMsg(MSG& msg, DWORD* pContext) {
     (void)pContext;
@@ -1053,23 +1044,9 @@ int CFrameWnd::SetMenu(CMenu* pMenu) {
     return TRUE;
 }
 
-void CFrameWnd::SetMessageText(unsigned int nStringID) {
-    CString message;
-    GetMessageString(nStringID, message);
-    SetMessageText(message.GetString());
-}
+void CFrameWnd::SetMessageText(unsigned int nStringID) { SendMessage(messageSetMessageString, nStringID); }
 void CFrameWnd::SetMessageText(const wchar_t* lpszText) {
-    const wchar_t* text = lpszText ? lpszText : L"";
-    if (!m_hWnd) {
-        return;
-    }
-
-    CWnd* pMessageBar = GetMessageBar();
-    if (pMessageBar && pMessageBar->m_hWnd) {
-        ::SendMessageW(pMessageBar->m_hWnd, SB_SETTEXTW, 0, (LPARAM)text);
-    } else {
-        ::SendMessageW(m_hWnd, WM_SETTEXT, 0, (LPARAM)text);
-    }
+    SendMessage(messageSetMessageString, 0, reinterpret_cast<LPARAM>(lpszText));
 }
 void CFrameWnd::SetProgressBarPosition(int nPos) {
     if (!m_hWnd) {

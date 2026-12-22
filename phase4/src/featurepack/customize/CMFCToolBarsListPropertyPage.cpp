@@ -3,6 +3,7 @@
 #include "detail/CMFCToolBarNameDialog.h"
 #include "detail/FeatureDialogTemplate.h"
 #include "detail/SdkVirtual.h"
+#include "detail/MessageMapEntries.h"
 
 #define MS_ABI AFXAPI
 
@@ -91,7 +92,7 @@ void Restore(CMFCToolBar* toolbar) {
 }
 }
 
-BEGIN_MESSAGE_MAP(CMFCToolBarsListPropertyPage, CPropertyPage)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarsListPropertyPage, CPropertyPage)
     ON_CONTROL(LBN_SELCHANGE, ToolbarList, &CMFCToolBarsListPropertyPage::OnSelchangeToolbarList)
     ON_CONTROL(LBN_DBLCLK, ToolbarList, &CMFCToolBarsListPropertyPage::OnDblClkToolBarList)
     ON_COMMAND(TextLabels, &CMFCToolBarsListPropertyPage::OnTextLabels)

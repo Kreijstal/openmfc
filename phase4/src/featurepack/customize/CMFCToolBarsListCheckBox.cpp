@@ -1,10 +1,11 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCToolBarsListCheckBox.h"
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 #define MS_ABI AFXAPI
 
-BEGIN_MESSAGE_MAP(CMFCToolBarsListCheckBox, CCheckListBox)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarsListCheckBox, CCheckListBox)
     ON_WM_LBUTTONDOWN()
     ON_WM_LBUTTONDBLCLK()
     ON_WM_KEYDOWN()

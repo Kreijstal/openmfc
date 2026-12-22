@@ -1,5 +1,6 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCDropDownSupport.h"
+#include "detail/MessageMapEntries.h"
 
 extern "C" BOOL impl__m_bCustomizeMode_CMFCToolBar__1HA;
 extern "C" void MS_ABI impl__OnChangeHot_CMFCToolBar__UEAAXH_Z(CMFCToolBar*, int);
@@ -14,7 +15,7 @@ CMFCDropDownFrame* Popup(CMFCDropDownToolBar& bar) {
 }
 }
 
-BEGIN_MESSAGE_MAP(CMFCDropDownToolBar, CMFCToolBar)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCDropDownToolBar, CMFCToolBar)
     ON_WM_LBUTTONUP()
     ON_WM_MOUSEMOVE()
 END_MESSAGE_MAP()

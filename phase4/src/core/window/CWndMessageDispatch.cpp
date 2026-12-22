@@ -57,6 +57,11 @@ extern "C" int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(
         if(!openmfc::detail::WindowSlot<Notify>(pThis,64)(pThis,wParam,lParam,&result))return FALSE;
         if(pResult)*pResult=result;return TRUE;
     }
+    if(message==WM_ACTIVATE) {
+        openmfc::detail::HandleActivate(pThis,wParam,CWnd::FromHandle(reinterpret_cast<HWND>(lParam)));
+    } else if(message==WM_SETCURSOR && openmfc::detail::HandleSetCursor(pThis,static_cast<short>(LOWORD(lParam)),HIWORD(lParam))) {
+        if(pResult)*pResult=TRUE;return TRUE;
+    }
     if(message==WM_CREATE && pThis->m_pDynamicLayout) {
         if(pThis->m_hWnd) {
             pThis->m_pDynamicLayout->Create(pThis);pThis->InitDynamicLayout();
@@ -71,10 +76,6 @@ extern "C" int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(
         if(pResult)*pResult=TRUE;return TRUE;
     }
     if(openmfc::detail::DispatchWindowMessageMap(pThis,message,wParam,lParam,pResult))return TRUE;
-    if(message>=WM_CTLCOLORMSGBOX && message<=WM_CTLCOLORSTATIC) {
-        struct Color { HWND window;HDC dc;UINT type; } color{reinterpret_cast<HWND>(lParam),reinterpret_cast<HDC>(wParam),message-WM_CTLCOLORMSGBOX};
-        return openmfc::detail::DispatchWindowMessageMap(pThis,0x19,0,reinterpret_cast<LPARAM>(&color),pResult);
-    }
     switch (message) {
     case WM_TOUCH:
         if(pResult)*pResult=impl__OnTouchMessage_CWnd__IEAA_J_K_J_Z(pThis,wParam,lParam);

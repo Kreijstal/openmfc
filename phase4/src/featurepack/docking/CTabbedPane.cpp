@@ -84,10 +84,14 @@ int CTabbedPane::OnCreate(CREATESTRUCTW* create) {
     m_pTabWnd = tabs.release();
     return 0;
 }
+extern "C" void MS_ABI impl__OnDestroy_CDockablePane__IEAAXXZ(CDockablePane* pThis);
 // Symbol: ?OnDestroy@CTabbedPane@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CTabbedPane__IEAAXXZ(void* pThis) {
-    std::lock_guard<std::mutex> lock(g_tabbedPaneMutex);
-    g_tabbedPanes.erase(pThis);
+    {
+        std::lock_guard<std::mutex> lock(g_tabbedPaneMutex);
+        g_tabbedPanes.erase(pThis);
+    }
+    impl__OnDestroy_CDockablePane__IEAAXXZ(static_cast<CDockablePane*>(pThis));
 }
 // Symbol: ?OnPressCloseButton@CTabbedPane@@MEAAXXZ
 extern "C" void MS_ABI impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(CTabbedPane* pane) {

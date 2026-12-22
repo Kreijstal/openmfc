@@ -1,5 +1,7 @@
 #include "Mfc02MsgmapSupport.h"
+#include "detail/MessageMapEntries.h"
 #include "openmfc/afxmfc.h"
+extern "C" void impl__OnNcDestroy_CMFCAutoHideBar__IEAAXXZ();
 
 extern const AFX_MSGMAP_ENTRY CMFCAcceleratorKeyAssignCtrlEntries[];   // featurepack/customize/CMFCAcceleratorKeyAssignCtrl.cpp
 
@@ -24,6 +26,7 @@ const AFX_MSGMAP_ENTRY autoHideBarEntries[] = {
     ON_WM_LBUTTONDOWN()
     ON_WM_TIMER()
     OPENMFC_MAP_ENTRY(WM_MOUSELEAVE, 0, 0, 0, AfxSig_v_v_v, &ThisClass::OnMouseLeave)
+    OPENMFC_EXPORTED_HANDLER(WM_NCDESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnNcDestroy_CMFCAutoHideBar__IEAAXXZ)
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
 }

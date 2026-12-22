@@ -378,20 +378,9 @@ void PaintRibbonCombos(CMFCRibbonBar& bar, HDC hdc) {
 
 LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
     auto& bar = *reinterpret_cast<CMFCRibbonBar*>(data);
-    if (message == WM_DESTROY) {
-        impl__OnDestroy_CMFCRibbonBar__IEAAXXZ(&bar);
-    } else if (message == WM_NCDESTROY) {
+    if (message == WM_NCDESTROY) {
         ::RemoveWindowSubclass(window, RibbonWindowSubclass, id);
         VisitRibbonCombos(bar, [](CMFCRibbonComboBox& combo, bool) { combo.CloseDropDown(); });
-        bar.m_hWnd = nullptr;
-    } else if (message == WM_SETFOCUS) {
-        impl__OnSetFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
-            &bar, wp ? CWnd::FromHandle(reinterpret_cast<HWND>(wp)) : nullptr);
-    } else if (message == WM_SHOWWINDOW) {
-        impl__OnShowWindow_CMFCRibbonBar__IEAAXHI_Z(&bar, static_cast<int>(wp), static_cast<UINT>(lp));
-    } else if (message == WM_KILLFOCUS) {
-        impl__OnKillFocus_CMFCRibbonBar__IEAAXPEAVCWnd___Z(
-            &bar, wp ? CWnd::FromHandle(reinterpret_cast<HWND>(wp)) : nullptr);
     } else if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN || message == WM_SYSKEYUP) {
         MSG key{window, message, wp, lp};
         if (impl__PreTranslateMessage_CMFCRibbonBar__UEAAHPEAUtagMSG___Z(&bar, &key)) return 0;
@@ -399,41 +388,8 @@ LRESULT CALLBACK RibbonWindowSubclass(HWND window, UINT message, WPARAM wp, LPAR
         const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
         impl__OnPaneContextMenu_CMFCRibbonBar__MEAAXPEAVCWnd__VCPoint___Z(&bar, &bar, point);
         return 0;
-    } else if (message == WM_MOUSEWHEEL) {
-        const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
-        if (impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(
-                &bar, LOWORD(wp), static_cast<short>(HIWORD(wp)), point)) return 0;
-    } else if (message == WM_SIZE) {
-        impl__OnSize_CMFCRibbonBar__IEAAXIHH_Z(&bar, static_cast<UINT>(wp), LOWORD(lp), HIWORD(lp));
-    } else if (message == WM_SYSCOLORCHANGE) {
-        impl__OnSysColorChange_CMFCRibbonBar__IEAAXXZ(&bar);
-    } else if (message == WM_CANCELMODE) {
-        impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(&bar);
-    } else if (message == WM_TIMER && (wp == 0xec19 || wp == 0xec1a)) {
-        impl__OnTimer_CMFCRibbonBar__IEAAX_K_Z(&bar, wp);
-        return 0;
-    } else if (message == WM_NOTIFY && lp) {
-        auto* header = reinterpret_cast<NMHDR*>(lp);
-        LRESULT reply = 0;
-        if ((header->code == TTN_GETDISPINFOW || header->code == TTN_GETDISPINFOA) &&
-            impl__OnNeedTipText_CMFCRibbonBar__IEAAHIPEAUtagNMHDR__PEA_J_Z(
-                &bar, static_cast<UINT>(wp), header, &reply)) return reply;
     } else if (message == WM_COMMAND) {
         if (impl__OnCommand_CMFCRibbonBar__MEAAH_K_J_Z(&bar, wp, lp)) return 0;
-    } else if (message == WM_MOUSELEAVE) {
-        impl__OnMouseLeave_CMFCRibbonBar__IEAAXXZ(&bar);
-    } else if (message == WM_LBUTTONDOWN || message == WM_LBUTTONDBLCLK ||
-               message == WM_LBUTTONUP || message == WM_MOUSEMOVE) {
-        const CPoint point(static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)));
-        if (message == WM_LBUTTONDOWN)
-            impl__OnLButtonDown_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
-        else if (message == WM_LBUTTONDBLCLK)
-            impl__OnLButtonDblClk_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
-        else if (message == WM_LBUTTONUP)
-            impl__OnLButtonUp_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
-        else
-            impl__OnMouseMove_CMFCRibbonBar__IEAAXIVCPoint___Z(&bar, static_cast<UINT>(wp), point);
-        return 0;
     } else if (message == WM_PAINT || message == WM_PRINTCLIENT) {
         bool hasCombo = false;
         VisitRibbonCombos(bar, [&](CMFCRibbonComboBox&, bool visible) { hasCombo |= visible; });
@@ -2051,22 +2007,18 @@ CMFCRibbonBar::~CMFCRibbonBar() {
 BOOL CMFCRibbonBar::Create(CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
     if (!pParentWnd) return FALSE;
     g_ribbonBarStates[this].parent = pParentWnd;
-    m_hWnd = ::CreateWindowExW(0, L"STATIC", nullptr,
-                                dwStyle, 0, 0, 0, 0,
-                                pParentWnd->GetSafeHwnd(), (HMENU)(UINT_PTR)nID,
-                                AfxGetInstanceHandle(), nullptr);
-    if (!m_hWnd) {
+    // OnCreate initializes the window.
+    const CString className = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:RibbonBar");
+    if (!CWnd::Create(className.GetString(), nullptr, dwStyle | WS_CLIPCHILDREN, RECT{}, pParentWnd, nID)) {
         ClearRibbonBarState(this);
         return FALSE;
     }
     if (!::SetWindowSubclass(m_hWnd, RibbonWindowSubclass, reinterpret_cast<UINT_PTR>(this),
                              reinterpret_cast<DWORD_PTR>(this))) {
-        ::DestroyWindow(m_hWnd);
-        m_hWnd = nullptr;
+        DestroyWindow();
         ClearRibbonBarState(this);
         return FALSE;
     }
-    InitializeRibbonWindow(this);
     return TRUE;
 }
 CMFCRibbonCategory* CMFCRibbonBar::AddCategory(const wchar_t* lpszName, unsigned int uiSmallImage,
@@ -2629,7 +2581,6 @@ extern "C" int MS_ABI impl__CreateEx_CMFCRibbonBar__QEAAHPEAVCWnd__KKI_Z(
         return FALSE;
     }
     g_ribbonBarStates[pThis].parent = pParentWnd;
-    InitializeRibbonWindow(pThis);
 
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pParentWnd, impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
@@ -3339,7 +3290,7 @@ extern "C" int MS_ABI impl__OnMouseWheel_CMFCRibbonBar__IEAAHIFVCPoint___Z(
 
 // Symbol: ?OnNeedTipText@CMFCRibbonBar@@IEAAHIPEAUtagNMHDR@@PEA_J@Z
 extern "C" int MS_ABI impl__OnNeedTipText_CMFCRibbonBar__IEAAHIPEAUtagNMHDR__PEA_J_Z(
-    CMFCRibbonBar* pThis, unsigned int id, NMHDR* pNMH, __int64* pResult) {
+    CMFCRibbonBar* pThis, unsigned int, NMHDR* pNMH, __int64* pResult) {
     if (!pThis) return FALSE;
     if (!pThis->m_bToolTip) return TRUE;
     auto* tip = static_cast<CToolTipCtrl*>(pThis->m_pToolTip);
@@ -3350,7 +3301,7 @@ extern "C" int MS_ABI impl__OnNeedTipText_CMFCRibbonBar__IEAAHIPEAUtagNMHDR__PEA
     auto* item = impl__HitTest_CMFCRibbonBar__UEAAPEAVCMFCRibbonBaseElement__VCPoint__HH_Z(
         pThis, CPoint(pt.x, pt.y), TRUE, FALSE);
     if (!item) return TRUE;
-    return rs::ToolTipText(item, pThis, tip, pThis->m_hWnd, pNMH, pResult, id == 1);
+    return rs::ToolTipText(item, pThis, tip, pThis->m_hWnd, pNMH, pResult, pNMH->idFrom == 1);
 }
 
 // Symbol: ?OnPaint@CMFCRibbonBar@@IEAAXXZ

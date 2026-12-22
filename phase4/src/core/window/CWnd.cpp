@@ -1375,20 +1375,8 @@ int CWnd::MessageBoxW(const WCHAR* p0, const WCHAR* p1, UINT p2)
 {
     return static_cast<int>(::MessageBoxW(m_hWnd, p0, p1, p2));
 }
-LONGLONG CWnd::OnActivateTopLevel(ULONGLONG p0, LONGLONG p1)
-{
-    if (!m_hWnd) {
-        return 0;
-    }
-
-    // Keep the frame visually responsive when activated from shell-driven flows.
-    if (p0) {
-        ::ShowWindow(m_hWnd, SW_SHOWNA);
-        ::BringWindowToTop(m_hWnd);
-        if (p1 != 0) {
-            ::UpdateWindow(m_hWnd);
-        }
-    }
+LONGLONG CWnd::OnActivateTopLevel(ULONGLONG, LONGLONG) {
+    CancelToolTips(FALSE);
     return 0;
 }
 int CWnd::OnCharToItem(UINT, CListBox* list, UINT) {
@@ -1419,37 +1407,12 @@ int CWnd::OnCompareItem(int, COMPAREITEMSTRUCT* item) {
     if (item && ReflectLastMsg(item->hwndItem, &result)) return static_cast<int>(result);
     return static_cast<int>(Default());
 }
-HBRUSH CWnd::OnCtlColor(CDC* p0, void* p1, UINT p2)
-{
-    if (!p0 || !p0->m_hDC) {
-        return nullptr;
-    }
-
-    auto* pWnd = reinterpret_cast<CWnd*>(p1);
-    UINT style = pWnd && pWnd->m_hWnd ? static_cast<UINT>(::GetWindowLongPtrW(pWnd->m_hWnd, GWL_STYLE)) : 0;
-
-    switch (p2) {
-        case CTLCOLOR_STATIC:
-            if ((style & SS_BLACKFRAME) == 0) {
-                ::SetTextColor(p0->m_hDC, GetSysColor(COLOR_WINDOWTEXT));
-                ::SetBkColor(p0->m_hDC, GetSysColor(COLOR_BTNFACE));
-            }
-            return ::GetSysColorBrush(COLOR_BTNFACE);
-        case CTLCOLOR_LISTBOX:
-            ::SetTextColor(p0->m_hDC, GetSysColor(COLOR_WINDOWTEXT));
-            ::SetBkColor(p0->m_hDC, GetSysColor(COLOR_WINDOW));
-            return ::GetSysColorBrush(COLOR_WINDOW);
-        case CTLCOLOR_EDIT:
-            ::SetTextColor(p0->m_hDC, GetSysColor(COLOR_WINDOWTEXT));
-            ::SetBkColor(p0->m_hDC, GetSysColor(COLOR_WINDOW));
-            return ::GetSysColorBrush(COLOR_WINDOW);
-        case CTLCOLOR_BTN:
-            ::SetTextColor(p0->m_hDC, GetSysColor(COLOR_BTNTEXT));
-            ::SetBkColor(p0->m_hDC, GetSysColor(COLOR_BTNFACE));
-            return ::GetSysColorBrush(COLOR_BTNFACE);
-        default:
-            return ::GetSysColorBrush(COLOR_WINDOW);
-    }
+// The control may choose its colors itself (ON_WM_CTLCOLOR_REFLECT).
+HBRUSH CWnd::OnCtlColor(CDC*, void* control, UINT) {
+    LRESULT result = 0;
+    if (auto* window = static_cast<CWnd*>(control); window && window->SendChildNotifyLastMsg(&result))
+        return reinterpret_cast<HBRUSH>(result);
+    return reinterpret_cast<HBRUSH>(Default());
 }
 void CWnd::OnDeleteItem(int, DELETEITEMSTRUCT* item) {
     if (!item || !ReflectLastMsg(item->hwndItem, nullptr)) Default();
@@ -1475,60 +1438,10 @@ void CWnd::OnDisplayChange(UINT, int, int) {
     ForwardSettingsMessage(this);
     Default();
 }
-LONGLONG CWnd::OnDragList(ULONGLONG p0, LONGLONG p1)
-{
-    if (!m_hWnd) {
-        return 0;
-    }
-
-    const DRAGLISTINFO* pInfo = reinterpret_cast<const DRAGLISTINFO*>(static_cast<INT_PTR>(p1));
-    HWND hList = (pInfo && pInfo->hWnd) ? pInfo->hWnd : reinterpret_cast<HWND>(static_cast<INT_PTR>(p0));
-    if (!hList || !::IsWindow(hList)) {
-        return 0;
-    }
-
-    UINT notification = pInfo ? pInfo->uNotification : static_cast<UINT>(p0);
-    CPoint localPt{};
-    if (pInfo) {
-        localPt = CPoint(pInfo->ptCursor.x, pInfo->ptCursor.y);
-    } else {
-        POINT ptCursor{};
-        ::GetCursorPos(&ptCursor);
-        if (hList) {
-            ::ScreenToClient(hList, &ptCursor);
-            localPt = CPoint(ptCursor.x, ptCursor.y);
-        }
-    }
-
-    int item = static_cast<int>(::SendMessageW(hList, LB_ITEMFROMPOINT, 0, MAKELPARAM(localPt.x, localPt.y)));
-    if (item == LB_ERR) {
-        return 0;
-    }
-    item = LOWORD(item);
-
-    if (item >= 0) {
-        item = LOWORD(item);
-    }
-
-    switch (notification) {
-    case DL_BEGINDRAG:
-        ::SendMessageW(hList, LB_SETTOPINDEX, static_cast<WPARAM>(item), 0);
-        break;
-    case DL_DRAGGING:
-        ::SendMessageW(hList, LB_SETTOPINDEX, static_cast<WPARAM>(item), 0);
-        break;
-    case DL_DROPPED:
-        ::SendMessageW(hList, LB_SETCURSEL, static_cast<WPARAM>(item), 0);
-        break;
-    case DL_CANCELDRAG:
-        ::SendMessageW(hList, LB_SETCURSEL, static_cast<WPARAM>(-1), 0);
-        break;
-    default:
-        break;
-    }
-
-    ::InvalidateRect(hList, nullptr, TRUE);
-    return 1;
+LONGLONG CWnd::OnDragList(ULONGLONG, LONGLONG info) {
+    LRESULT result = 0;
+    const auto* drag = reinterpret_cast<const DRAGLISTINFO*>(info);
+    return drag && ReflectLastMsg(drag->hWnd, &result) ? result : Default();
 }
 void CWnd::OnDrawItem(int, DRAWITEMSTRUCT* item) {
     if (item && item->CtlType == ODT_MENU) {
@@ -1541,40 +1454,7 @@ void CWnd::OnDrawItem(int, DRAWITEMSTRUCT* item) {
     }
     Default();
 }
-void CWnd::OnEnterIdle(UINT p0, void* p1)
-{
-    if (!m_hWnd) {
-        return;
-    }
-
-    CWnd* pWho = static_cast<CWnd*>(p1);
-    CString statusText;
-    switch (p0) {
-    case MSGF_MENU:
-    case MSGF_DIALOGBOX:
-    case MSGF_MESSAGEBOX:
-        statusText = L"Message loop idle";
-        break;
-    default:
-        statusText = L"Idle";
-        break;
-    }
-
-    if (pWho && pWho->m_hWnd && pWho != this) {
-        int titleLen = pWho->GetWindowTextLengthW();
-        if (titleLen > 0) {
-            CString titleText;
-            wchar_t* pBuf = titleText.GetBuffer(titleLen + 1);
-            int copied = pWho->GetWindowTextW(pBuf, titleLen + 1);
-            titleText.ReleaseBuffer(copied);
-            statusText = titleText.GetString();
-        } else {
-            statusText = L"Idle";
-        }
-    }
-
-    CWnd_SetMessageText(this, statusText.GetString());
-}
+void CWnd::OnEnterIdle(UINT, void*) { Default(); }
 int CWnd::OnGesturePan(void* p0, CPoint p1)
 {
     if (!m_hWnd) {
@@ -1723,22 +1603,15 @@ void CWnd::OnHelpIndex()
 {
     OnHelp();
 }
-BOOL CWnd::OnHelpInfo(HELPINFO* p0)
-{
-    if (!p0) {
-        return FALSE;
+// F1 in a top-level window runs the application's help command.
+BOOL CWnd::OnHelpInfo(HELPINFO*) {
+    if (!(GetStyle() & WS_CHILD)) {
+        if (CWnd* main = AfxGetMainWnd()) {
+            main->SendMessage(WM_COMMAND, 0xe146);   // ID_HELP
+            return TRUE;
+        }
     }
-    HELPINFO info = *p0;
-    if (!info.dwContextId) {
-        return FALSE;
-    }
-    CString help;
-    help.Format(L"Help requested (context: %lu)", static_cast<unsigned long>(info.dwContextId));
-    if (m_hWnd) {
-        MessageBoxW(help.GetString(), L"Help", MB_OK | MB_ICONINFORMATION);
-        return TRUE;
-    }
-    return FALSE;
+    return static_cast<BOOL>(Default());
 }
 void CWnd::OnHelpUsing()
 {
@@ -1777,18 +1650,14 @@ void CWnd::OnMeasureItem(int id, MEASUREITEMSTRUCT* item) {
     }
     Default();
 }
-LONGLONG CWnd::OnNTCtlColor(ULONGLONG p0, LONGLONG p1)
-{
-    if (!m_hWnd) {
-        return 0;
-    }
-
-    (void)p0;
-    if (p1 >= 0 && p1 <= 0x0F) {
-        return static_cast<LONGLONG>(reinterpret_cast<LONG_PTR>(::GetSysColorBrush(static_cast<int>(p1))));
-    }
-
-    return static_cast<LONGLONG>(reinterpret_cast<LONG_PTR>(::GetSysColorBrush(COLOR_WINDOW)));
+// Each WM_CTLCOLOR* message becomes the single WM_CTLCOLOR of the message maps.
+LONGLONG CWnd::OnNTCtlColor(ULONGLONG dc, LONGLONG window) {
+    const MSG* message = GetCurrentMessage();
+    struct { HWND window; HDC dc; UINT type; } color{
+        reinterpret_cast<HWND>(window), reinterpret_cast<HDC>(dc), message->message - WM_CTLCOLORMSGBOX};
+    LRESULT result = 0;
+    if (openmfc::detail::DispatchWindowMessageMap(this, 0x19, 0, reinterpret_cast<LPARAM>(&color), &result) && result) return result;
+    return Default();
 }
 void CWnd::OnParentNotify(UINT message, LONGLONG child) {
     if (LOWORD(message) != WM_CREATE || !ReflectLastMsg(reinterpret_cast<HWND>(child), nullptr))

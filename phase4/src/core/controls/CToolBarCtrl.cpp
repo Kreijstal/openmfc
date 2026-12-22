@@ -57,9 +57,9 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CToolBarCtrl__SAPEAUCRuntime
 }
 // Symbol: ?OnCreate@CToolBarCtrl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CToolBarCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(CWnd* pThis, CREATESTRUCTW* lpCreateStruct) {
-    if (!pThis || !pThis->GetSafeHwnd() || !lpCreateStruct) return -1;
-    return ::SendMessageW(pThis->GetSafeHwnd(), TB_BUTTONSTRUCTSIZE,
-                          sizeof(TBBUTTON), 0) ? 0 : -1;
+    if (!pThis || pThis->Default() == -1) return -1;
+    ::SendMessageW(pThis->GetSafeHwnd(), TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+    return 0;
 }
 // Symbol: ?RestoreState@CToolBarCtrl@@QEAAXPEAUHKEY__@@PEB_W1@Z
 extern "C" void MS_ABI impl__RestoreState_CToolBarCtrl__QEAAXPEAUHKEY____PEB_W1_Z(CWnd* pThis, HKEY hKeyRoot, const wchar_t* lpszSubKey, const wchar_t* lpszValueName) {

@@ -1,4 +1,5 @@
 #include "Mfc06MsgmapSupport.h"
+#include "detail/MessageMapEntries.h"
 
 namespace openmfc { namespace detail { namespace mfc06msgmap {
 const AFX_MSGMAP_ENTRY g_emptyMsgEntries_Mfc06Msgmap[] = { {0,0,0,0, AfxSig_end, (AFX_PMSG)0} };
@@ -10,12 +11,12 @@ const AFX_MSGMAP* AFXAPI gbm_CMFCPopupMenuBar() { return impl__GetThisMessageMap
 const AFX_MSGMAP* AFXAPI gbm_CMFCPreviewCtrlImpl() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCPrintPreviewToolBar() { return impl__GetThisMessageMap_CMFCToolBar__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCReBar() { return impl__GetThisMessageMap_CPane__KAPEBUAFX_MSGMAP__XZ(); }
-const AFX_MSGMAP classCMFCOutlookBarPaneAdapter_msgmap = { gbm_CMFCOutlookBarPaneAdapter, g_emptyMsgEntries_Mfc06Msgmap };
-const AFX_MSGMAP classCMFCOutlookBarTabCtrl_msgmap = { gbm_CMFCOutlookBarTabCtrl, g_emptyMsgEntries_Mfc06Msgmap };
-const AFX_MSGMAP classCMFCOutlookBarToolBar_msgmap = { gbm_CMFCOutlookBarToolBar, g_emptyMsgEntries_Mfc06Msgmap };
+const AFX_MSGMAP classCMFCOutlookBarPaneAdapter_msgmap = { gbm_CMFCOutlookBarPaneAdapter, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarPaneAdapter) };
+const AFX_MSGMAP classCMFCOutlookBarTabCtrl_msgmap = { gbm_CMFCOutlookBarTabCtrl, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarTabCtrl) };
+const AFX_MSGMAP classCMFCOutlookBarToolBar_msgmap = { gbm_CMFCOutlookBarToolBar, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarToolBar) };
 const AFX_MSGMAP classCMFCPopupMenu_msgmap = { gbm_CMFCPopupMenu, g_emptyMsgEntries_Mfc06Msgmap };
 const AFX_MSGMAP classCMFCPopupMenuBar_msgmap = { gbm_CMFCPopupMenuBar, g_emptyMsgEntries_Mfc06Msgmap };
-const AFX_MSGMAP classCMFCPreviewCtrlImpl_msgmap = { gbm_CMFCPreviewCtrlImpl, g_emptyMsgEntries_Mfc06Msgmap };
-const AFX_MSGMAP classCMFCPrintPreviewToolBar_msgmap = { gbm_CMFCPrintPreviewToolBar, g_emptyMsgEntries_Mfc06Msgmap };
-const AFX_MSGMAP classCMFCReBar_msgmap = { gbm_CMFCReBar, g_emptyMsgEntries_Mfc06Msgmap };
+const AFX_MSGMAP classCMFCPreviewCtrlImpl_msgmap = { gbm_CMFCPreviewCtrlImpl, openmfc::message_maps::Entries(openmfc::message_maps::CMFCPreviewCtrlImpl) };
+const AFX_MSGMAP classCMFCPrintPreviewToolBar_msgmap = { gbm_CMFCPrintPreviewToolBar, openmfc::message_maps::Entries(openmfc::message_maps::CMFCPrintPreviewToolBar) };
+const AFX_MSGMAP classCMFCReBar_msgmap = { gbm_CMFCReBar, openmfc::message_maps::Entries(openmfc::message_maps::CMFCReBar) };
 } } }  // namespace openmfc::detail::mfc06msgmap

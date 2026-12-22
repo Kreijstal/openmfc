@@ -530,8 +530,9 @@ void CoverClientArea(CMDIChildWndEx& child) {
     target.top -= client.top - bounds.top;
     target.right += bounds.right - client.right;
     target.bottom += bounds.bottom - client.bottom;
+    // Without WM_WINDOWPOSCHANGING, which would give the client its edge back.
     ::SetWindowPos(window, nullptr, target.left, target.top, target.right - target.left,
-        target.bottom - target.top, SWP_NOZORDER | SWP_NOACTIVATE);
+        target.bottom - target.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
 }
 
 void SetClientEdge(HWND window, bool edge) {
@@ -1908,17 +1909,6 @@ extern "C" void MS_ABI impl__OnDestroy_CMDIChildWndEx__IEAAXXZ(CMDIChildWndEx* p
     *reinterpret_cast<void**>(reinterpret_cast<unsigned char*>(pThis) + kRelatedTabGroupOffset) = nullptr;
     impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, nullptr);
     impl__OnDestroy_CFrameWnd__IEAAXXZ(pThis);
-}
-
-void CMDIChildWndEx::AutoDestroyWithWindow() {
-    AttachExtra(this)->autoDelete = true;
-}
-
-void CMDIChildWndEx::PostNcDestroy() {
-    const auto* extra = FindExtra(this);
-    const bool autoDelete = extra && extra->autoDelete;
-    CFrameWnd::PostNcDestroy();
-    if (autoDelete) delete this;
 }
 
 const AFX_MSGMAP* CMDIChildWndEx::GetThisMessageMap() {

@@ -134,21 +134,6 @@ LRESULT CALLBACK StatusWindowProc(HWND hwnd, UINT message, WPARAM wp, LPARAM lp,
     auto* bar = reinterpret_cast<CMFCRibbonStatusBar*>(user);
     if (message == WM_NCDESTROY) {
         ::RemoveWindowSubclass(hwnd, StatusWindowProc, id);
-    } else if (message == WM_PAINT) {
-        impl__OnPaint_CMFCRibbonStatusBar__IEAAXXZ(bar);
-        return 0;
-    } else if (message == WM_SIZE) {
-        impl__OnSize_CMFCRibbonStatusBar__IEAAXIHH_Z(bar, static_cast<UINT>(wp), LOWORD(lp), HIWORD(lp));
-    } else if (message == WM_SHOWWINDOW) {
-        impl__OnShowWindow_CMFCRibbonStatusBar__IEAAXHI_Z(bar, static_cast<BOOL>(wp), static_cast<UINT>(lp));
-    } else if (message == WM_CANCELMODE) {
-        impl__OnCancelMode_CMFCRibbonBar__IEAAXXZ(bar);
-    } else if (message == WM_NCHITTEST) {
-        const POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
-        long long point;
-        std::memcpy(&point, &pt, sizeof point);
-        const auto result = impl__OnNcHitTest_CMFCRibbonStatusBar__IEAA_JVCPoint___Z(bar, point);
-        if (result == HTBOTTOM || result == HTBOTTOMLEFT || result == HTBOTTOMRIGHT) return result;
     } else if (message == WM_CONTEXTMENU || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) {
         const POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
         long long point;

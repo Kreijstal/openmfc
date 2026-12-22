@@ -1,4 +1,5 @@
 #include "Frame01MsgmapSupport.h"
+#include "detail/MessageMapEntries.h"
 #include "detail/ViewMessageMap.h"
 #include "openmfc/afxmfc.h"
 
@@ -56,7 +57,7 @@ const AFX_MSGMAP* AFXAPI gbm_CMDIClientAreaWnd() { return impl__GetThisMessageMa
 const AFX_MSGMAP* AFXAPI gbm_CMDIFrameWndEx() { return impl__GetThisMessageMap_CMDIFrameWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMDITabProxyWnd() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP classCControlFrameWnd_msgmap = { gbm_CControlFrameWnd, controlFrameEntries };
-const AFX_MSGMAP classCFrameWndEx_msgmap = { gbm_CFrameWndEx, g_emptyMsgEntries_Frame01Msgmap };
+const AFX_MSGMAP classCFrameWndEx_msgmap = { gbm_CFrameWndEx, openmfc::message_maps::Entries(openmfc::message_maps::CFrameWndEx) };
 namespace {
 // The dispatcher passes the window in the first register, so an exported
 // handler serves as the entry.
@@ -103,6 +104,6 @@ const AFX_MSGMAP_ENTRY clientAreaEntries[] = {
 }
 const AFX_MSGMAP classCMDIChildWndEx_msgmap = { gbm_CMDIChildWndEx, mdiChildEntries };
 const AFX_MSGMAP classCMDIClientAreaWnd_msgmap = { gbm_CMDIClientAreaWnd, clientAreaEntries };
-const AFX_MSGMAP classCMDIFrameWndEx_msgmap = { gbm_CMDIFrameWndEx, g_emptyMsgEntries_Frame01Msgmap };
+const AFX_MSGMAP classCMDIFrameWndEx_msgmap = { gbm_CMDIFrameWndEx, openmfc::message_maps::Entries(openmfc::message_maps::CMDIFrameWndEx) };
 const AFX_MSGMAP classCMDITabProxyWnd_msgmap = { gbm_CMDITabProxyWnd, g_emptyMsgEntries_Frame01Msgmap };
 } } }  // namespace openmfc::detail::frame01msgmap

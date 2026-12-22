@@ -3,6 +3,7 @@
 #include <memory>
 #include <uxtheme.h>
 #include <vssym32.h>
+#include "detail/MessageMapEntries.h"
 
 namespace colors = openmfc::detail::colors;
 
@@ -16,7 +17,7 @@ extern "C" int MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void*,
 extern "C" int MS_ABI impl__ReadInt_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(
     void*, const CString*, int*);
 
-BEGIN_MESSAGE_MAP(CMFCColorButton, CMFCButton)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCColorButton, CMFCButton)
     ON_MESSAGE(0x37c, &CMFCColorButton::OnInitControl)
     ON_MESSAGE(WM_GETDLGCODE, &CMFCColorButton::OnGetDlgCode)
     OPENMFC_MAP_ENTRY(WM_SYSCOLORCHANGE, 0, 0, 0, AfxSig_v_v_v, &CMFCColorButton::OnSysColorChange)

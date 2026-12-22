@@ -27,6 +27,7 @@ public:
     explicit ModuleScope(AFX_MODULE_STATE* module):thread_(AfxGetThreadState()),previous_(thread_->m_pModuleState) {thread_->m_pModuleState=module;}
     ~ModuleScope(){thread_->m_pModuleState=previous_;}
 };
+}
 void HandleActivate(CWnd* self,WPARAM state,CWnd* other) {
     if(self->GetStyle()&WS_CHILD)return;
     CWnd* top=self->GetTopLevelParent();
@@ -43,7 +44,6 @@ BOOL HandleSetCursor(CWnd* self,int hit,UINT message) {
     if(!popup || popup==Window(::GetForegroundWindow()) || !popup->IsWindowEnabled())return FALSE;
     ::SetForegroundWindow(popup->m_hWnd);
     return TRUE;
-}
 }
 LRESULT CALLBACK ActivationWindowProcedure(HWND hwnd,UINT message,WPARAM wparam,LPARAM lparam) {
     // Native property lookup precedes the framework exception boundary.

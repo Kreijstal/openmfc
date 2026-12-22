@@ -8,6 +8,7 @@
 
 #include "detail/RegcoreSupport.h"
 #include "openmfc/afxole.h"
+#include "detail/MessageMapEntries.h"
 extern "C" BOOL MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd*, LONGLONG*);
 extern "C" LONGLONG MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
 
@@ -27,7 +28,10 @@ UINT CALLBACK PageCallback(HWND, UINT message, PROPSHEETPAGEW* page) {
 }
 }
 
-BEGIN_MESSAGE_MAP(CPropertyPage, CDialog)
+extern "C" HBRUSH MS_ABI impl__OnCtlColor_CPropertyPage__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(
+    CPropertyPage* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor);
+OPENMFC_BEGIN_MESSAGE_MAP(CPropertyPage, CDialog)
+    OPENMFC_EXPORTED_HANDLER(0x19, 0, 0, 0, AfxSig_CTLCOLOR, impl__OnCtlColor_CPropertyPage__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z)
 END_MESSAGE_MAP()
 
 CPropertyPage::CPropertyPage() : CPropertyPage(static_cast<LPCWSTR>(nullptr), 0) {}

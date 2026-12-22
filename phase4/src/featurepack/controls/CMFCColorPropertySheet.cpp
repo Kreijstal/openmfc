@@ -1,11 +1,12 @@
 #include "detail/CMFCColorDialogSupport.h"
 #include "detail/FeatureDialogTemplate.h"
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 extern CRuntimeClass classCMFCColorPropertySheet;
 extern "C" BOOL MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG___Z(CPropertySheet*, MSG*);
 
-BEGIN_MESSAGE_MAP(CMFCColorPropertySheet, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCColorPropertySheet, CPropertySheet)
     ON_WM_SIZE()
 END_MESSAGE_MAP()
 

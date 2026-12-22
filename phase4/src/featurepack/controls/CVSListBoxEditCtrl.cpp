@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "detail/MessageMapEntries.h"
 
 extern "C" void MS_ABI impl__OnNcCalcSize_CMFCEditBrowseCtrl__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
     void* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp);
@@ -21,7 +22,7 @@ struct BrowseMap {
 };
 }
 
-BEGIN_MESSAGE_MAP(CVSListBoxEditCtrl, BrowseMap)
+OPENMFC_BEGIN_MESSAGE_MAP(CVSListBoxEditCtrl, CMFCEditBrowseCtrl)
     ON_WM_KEYDOWN()
     ON_WM_NCCALCSIZE()
     ON_WM_WINDOWPOSCHANGING()

@@ -69,6 +69,7 @@
 #include <new>
 #include <cstddef>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base thunks, declared with the signature their mangled name
@@ -515,7 +516,7 @@ void CMiniDockFrameWnd::OnNcLButtonDblClk(UINT hitTest, CPoint point) {
     impl__OnNcLButtonDblClk_CMiniDockFrameWnd__QEAAXIVCPoint___Z(this, hitTest, PackPoint(point));
 }
 
-BEGIN_MESSAGE_MAP(CMiniDockFrameWnd, CMiniFrameWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMiniDockFrameWnd, CMiniFrameWnd)
     ON_WM_CLOSE()
     OPENMFC_MAP_ENTRY(WM_MOUSEACTIVATE, 0, 0, 0, AfxSig_i_W_uu, &ThisClass::OnMouseActivate)
     OPENMFC_MAP_ENTRY(WM_NCLBUTTONDOWN, 0, 0, 0, AfxSig_v_u_p, &ThisClass::OnNcLButtonDown)

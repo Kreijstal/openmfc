@@ -5,6 +5,9 @@
 
 #include "detail/CListCtrlSupport.h"
 #include "detail/CtrlcoreSupport.h"
+#include "detail/MessageMapEntries.h"
+extern "C" CImageList* MS_ABI impl__FromHandlePermanent_CImageList__SAPEAV1_PEAU_IMAGELIST___Z(HIMAGELIST);
+extern "C" void MS_ABI impl__OnNcDestroy_CWnd__IEAAXXZ(CWnd*);
 
 // Symbol: ?CreateEx@CListCtrl@@QEAAHKKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__CreateEx_CListCtrl__QEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
@@ -91,10 +94,18 @@ extern "C" CString* MS_ABI impl__GetItemText_CListCtrl__QEBA_AV__CStringT__WV__S
         capacity *= 2;
     }
 }
+extern "C" void MS_ABI impl__OnNcDestroy_CListCtrl__IEAAXXZ(CListCtrl* pThis);
+namespace {
+const AFX_MSGMAP_ENTRY messageEntries[] = {
+    OPENMFC_EXPORTED_HANDLER(WM_NCDESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnNcDestroy_CListCtrl__IEAAXXZ)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+const AFX_MSGMAP messageMap = {&CWnd::GetThisMessageMap, messageEntries};
+}
 // Symbol: ?GetMessageMap@CListCtrl@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CListCtrl__MEBAPEBUAFX_MSGMAP__XZ(const CListCtrl* pThis) {
     (void)pThis;
-    return CWnd::GetThisMessageMap();
+    return &messageMap;
 }
 // Symbol: ?GetRuntimeClass@CListCtrl@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CListCtrl__UEBAPEAUCRuntimeClass__XZ(const CListCtrl* pThis) {
@@ -115,7 +126,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CListCtrl__SAPEAUCRuntimeCla
 }
 // Symbol: ?GetThisMessageMap@CListCtrl@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CListCtrl__KAPEBUAFX_MSGMAP__XZ() {
-    return CWnd::GetThisMessageMap();
+    return &messageMap;
 }
 // Symbol: ?HitTest@CListCtrl@@QEBAHVCPoint@@PEAI@Z
 extern "C" int MS_ABI impl__HitTest_CListCtrl__QEBAHVCPoint__PEAI_Z(
@@ -160,7 +171,14 @@ extern "C" int MS_ABI impl__OnChildNotify_CListCtrl__MEAAHI_K_JPEA_J_Z(
 }
 // Symbol: ?OnNcDestroy@CListCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnNcDestroy_CListCtrl__IEAAXXZ(CListCtrl* pThis) {
-    if (pThis) pThis->m_hWnd = nullptr;
+    if (!pThis) return;
+    // Image lists with an owner of their own must survive the control.
+    for (const int list : {LVSIL_NORMAL, LVSIL_SMALL, LVSIL_STATE}) {
+        const auto images = reinterpret_cast<HIMAGELIST>(::SendMessageW(pThis->m_hWnd, LVM_GETIMAGELIST, list, 0));
+        if (images && impl__FromHandlePermanent_CImageList__SAPEAV1_PEAU_IMAGELIST___Z(images))
+            ::SendMessageW(pThis->m_hWnd, LVM_SETIMAGELIST, list, 0);
+    }
+    impl__OnNcDestroy_CWnd__IEAAXXZ(pThis);
 }
 // Symbol: ?RemoveImageList@CListCtrl@@IEAAXH@Z
 extern "C" void MS_ABI impl__RemoveImageList_CListCtrl__IEAAXH_Z(CListCtrl* pThis, int nImageList) {

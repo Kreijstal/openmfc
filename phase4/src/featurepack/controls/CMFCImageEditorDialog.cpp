@@ -4,6 +4,7 @@
 #include "detail/CMFCImageEditorSupport.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/FeatureDialogTemplate.h"
+#include "detail/MessageMapEntries.h"
 
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void*, int, void*);
 extern "C" void MS_ABI impl__OnDestroy_CDialogEx__IEAAXXZ(CDialogEx*);
@@ -103,7 +104,7 @@ bool CreatePaletteImages(CMFCToolBarImages& images) {
 }
 } // namespace
 
-BEGIN_MESSAGE_MAP(CMFCImageEditorDialog, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCImageEditorDialog, CDialogEx)
     ON_WM_DESTROY()
     ON_WM_PAINT()
     ON_MESSAGE(WM_DRAWITEM, &CMFCImageEditorDialog::OnDrawArea)

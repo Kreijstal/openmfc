@@ -4038,7 +4038,6 @@ public:
     void OnUpdateForward(CCmdUI* pCmdUI);
 
 protected:
-    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override;
     // The exported task, page, scroll and navigation handlers share the
     // in-place x64 members described by CMFCTasksPaneSupport.h.
     alignas(8) char _taskspane_padding[0x1b18 - sizeof(CDockablePane)];
@@ -4416,13 +4415,11 @@ public:
     CDockablePane* GetTabbedPane() const;
     BOOL AttachTabbedPane(CDockablePane& pane);
     BOOL RestoreTabbedPane(BOOL restoreDocking);
-    void AutoDestroyWithWindow();
     int OnCreate(CREATESTRUCTW* create);
     void OnDestroy();
     void OnSize(UINT type, int width, int height);
 
 protected:
-    void PostNcDestroy() override;
     DECLARE_MESSAGE_MAP()
     char _mdichildwndex_padding[64];
 

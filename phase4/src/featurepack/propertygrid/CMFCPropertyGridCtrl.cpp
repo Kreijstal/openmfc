@@ -934,10 +934,12 @@ void CMFCPropertyGridCtrl::SetCurSel(CMFCPropertyGridProperty* pProp, BOOL bRedr
     if (FindPropertyGridCtrlState(this) != &state) return;
     const auto* item = FindPropertyGridPropertyState(pProp);
     if (pProp && (!item || item->owner != this)) return;
+    auto* previous = state.current;
     state.current = pProp;
     if (bRedraw) {
         TouchPropertyGridCtrl(this, FALSE);
     }
+    if (previous != pProp) OnChangeSelection(pProp, previous);
 }
 void CMFCPropertyGridCtrl::ResetOriginalValues(BOOL bRedraw) {
     const PropertyGridCtrlState* state = FindPropertyGridCtrlState(this);
@@ -2662,120 +2664,19 @@ BOOL CMFCPropertyGridCtrl::PreTranslateMessage(MSG* msg) {
 
 // The exported handlers and the CWnd dispatch path share a single state.
 // Child controls use the same ID, so route WM_COMMAND by HWND as well.
+// The message map handles the messages; this only follows the mouse for the tooltip.
 LRESULT CMFCPropertyGridCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-    const CPoint pt(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
-    auto* grid = FindMutablePropertyGridCtrlState(this);
-    if (!grid) return CWnd::WindowProc(message, wParam, lParam);
-    switch (message) {
-    case WM_CREATE:
-        return impl__OnCreate_CMFCPropertyGridCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(this, reinterpret_cast<CREATESTRUCTW*>(lParam));
-    case WM_DESTROY:
-        impl__OnDestroy_CMFCPropertyGridCtrl__IEAAXXZ(this);
-        return 0;
-    case WM_SIZE:
-        impl__OnSize_CMFCPropertyGridCtrl__IEAAXIHH_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return 0;
-    case WM_SETFONT:
-        grid->hFont = reinterpret_cast<HFONT>(wParam);
-        impl__CreateBoldFont_CMFCPropertyGridCtrl__IEAAXXZ(this);
-        AdjustLayout();
-        return 0;
-    case WM_GETFONT: return reinterpret_cast<LRESULT>(grid->hFont);
-    case WM_GETDLGCODE: return impl__OnGetDlgCode_CMFCPropertyGridCtrl__IEAAIXZ(this);
-    case WM_PAINT: impl__OnPaint_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
-    case WM_ERASEBKGND: return TRUE;
-    case WM_PRINTCLIENT:
-        return impl__OnPrintClient_CMFCPropertyGridCtrl__IEAA_JPEAVCDC__I_Z(this,
-            impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(reinterpret_cast<HDC>(wParam)), static_cast<UINT>(lParam));
-    case WM_SETFOCUS:
-        impl__OnSetFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z(this,
-            impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(reinterpret_cast<HWND>(wParam)));
-        return 0;
-    case WM_KILLFOCUS:
-        impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z(this,
-            impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(reinterpret_cast<HWND>(wParam)));
-        return 0;
-    case WM_KEYDOWN:
-        impl__OnKeyDown_CMFCPropertyGridCtrl__IEAAXIII_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return 0;
-    case WM_CHAR:
-        impl__OnChar_CMFCPropertyGridCtrl__IEAAXIII_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam));
-        return 0;
-    case WM_SETCURSOR:
-        if (impl__OnSetCursor_CMFCPropertyGridCtrl__IEAAHPEAVCWnd__II_Z(
-                this, this, LOWORD(lParam), HIWORD(lParam))) return TRUE;
-        break;
-    case WM_CANCELMODE:
-        impl__OnCancelMode_CMFCPropertyGridCtrl__IEAAXXZ(this);
-        return 0;
-    case WM_RBUTTONDOWN:
-        HideTrackedTip(this);
-        impl__OnRButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
-        return 0;
-    case WM_LBUTTONDOWN:
-        HideTrackedTip(this);
-        impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
-        return 0;
-    case WM_LBUTTONDBLCLK:
-        impl__OnLButtonDblClk_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
-        return 0;
-    case WM_LBUTTONUP:
-        impl__OnLButtonUp_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
-        return 0;
-    case WM_MOUSEMOVE: {
-        impl__OnMouseMove_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt);
-        if (!wParam) {
-            TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, m_hWnd, 0};
-            ::TrackMouseEvent(&track);
-            impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z(this, pt);
-        }
-        return 0;
+    if (!FindMutablePropertyGridCtrlState(this)) return CWnd::WindowProc(message, wParam, lParam);
+    if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_MOUSELEAVE) HideTrackedTip(this);
+    const HWND window = m_hWnd;
+    const LRESULT result = CWnd::WindowProc(message, wParam, lParam);
+    if (message == WM_MOUSEMOVE && !wParam && CWnd::FromHandlePermanent(window) == this) {
+        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, window, 0};
+        ::TrackMouseEvent(&track);
+        impl__TrackToolTip_CMFCPropertyGridCtrl__IEAAXVCPoint___Z(
+            this, CPoint(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))));
     }
-    case WM_MOUSELEAVE: HideTrackedTip(this); break;
-    case WM_MOUSEWHEEL:
-        return impl__OnMouseWheel_CMFCPropertyGridCtrl__IEAAHIFVCPoint___Z(this, LOWORD(wParam), GET_WHEEL_DELTA_WPARAM(wParam), pt);
-    case WM_VSCROLL:
-        if (!lParam || (grid->scrollBar && reinterpret_cast<HWND>(lParam) == grid->scrollBar->m_hWnd))
-            impl__OnVScroll_CMFCPropertyGridCtrl__IEAAXIIPEAVCScrollBar___Z(this, LOWORD(wParam), HIWORD(wParam), grid->scrollBar.get());
-        return 0;
-    case WM_COMMAND: {
-        const auto* item = FindPropertyGridPropertyState(grid->current);
-        HWND child = reinterpret_cast<HWND>(lParam);
-        if (!item || !child) break;
-        if (item->edit && child == item->edit->m_hWnd && HIWORD(wParam) == EN_KILLFOCUS) {
-            impl__OnEditKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(this);
-            return 0;
-        }
-        if (item->combo && child == item->combo->m_hWnd) {
-            switch (HIWORD(wParam)) {
-            case CBN_SELENDOK: impl__OnSelectCombo_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
-            case CBN_CLOSEUP: impl__OnCloseCombo_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
-            case CBN_KILLFOCUS: impl__OnComboKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(this); return 0;
-            }
-        }
-        break;
-    }
-    case WM_NOTIFY: {
-        auto* hdr = reinterpret_cast<NMHDR*>(lParam);
-        LRESULT result = 0;
-        if (hdr && hdr->code == UDN_DELTAPOS)
-            impl__OnSpinDeltaPos_CMFCPropertyGridCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z(this, hdr, &result);
-        else
-            impl__OnNotify_CMFCPropertyGridCtrl__MEAAH_K_JPEA_J_Z(this, wParam, lParam, &result);
-        return result;
-    }
-    case WM_CTLCOLOREDIT: case WM_CTLCOLORSTATIC: {
-        const auto* item = FindPropertyGridPropertyState(grid->current);
-        if (item && item->edit && item->edit->m_hWnd == reinterpret_cast<HWND>(lParam)) {
-            auto* dc = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(reinterpret_cast<HDC>(wParam));
-            if (auto brush = impl__OnCtlColor_CMFCPropertyGridProperty__MEAAPEAUHBRUSH____PEAVCDC__I_Z(
-                    grid->current, dc, message - WM_CTLCOLORMSGBOX)) return reinterpret_cast<LRESULT>(brush);
-        }
-        break;
-    }
-    case WM_USER + 101: return impl__OnUpdateSpin_CMFCPropertyGridCtrl__IEAA_J_K_J_Z(this, wParam, lParam);
-    }
-    return CWnd::WindowProc(message, wParam, lParam);
+    return result;
 }
 
 // This grid draws no header window, so callers get one that has no window.

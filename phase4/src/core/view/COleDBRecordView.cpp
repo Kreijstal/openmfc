@@ -7,8 +7,12 @@
 #include "detail/OlecoreSupport.h"
 
 
-// Implementations this unit calls that are defined with their own class.
-extern "C" void MS_ABI impl__Enable_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int enable);
+namespace {
+// m_bOnFirstRecord and m_bOnLastRecord, the members that follow CFormView.
+const BOOL* RecordEnds(const void* view) {
+    return reinterpret_cast<const BOOL*>(static_cast<const BYTE*>(view) + sizeof(CFormView));
+}
+}
 
 // Symbol: ?OnInitialUpdate@COleDBRecordView@@UEAAXXZ
 extern "C" void MS_ABI impl__OnInitialUpdate_COleDBRecordView__UEAAXXZ(void* pThis) {
@@ -24,18 +28,18 @@ extern "C" int MS_ABI impl__OnMove_COleDBRecordView__UEAAHI_Z(void* pThis, unsig
     return 0;
 }
 // Symbol: ?OnUpdateRecordFirst@COleDBRecordView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateRecordFirst_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
+extern "C" void MS_ABI impl__OnUpdateRecordFirst_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void* view, CCmdUI* ui) {
+    if (view && ui) ui->Enable(!RecordEnds(view)[0]);
 }
 // Symbol: ?OnUpdateRecordLast@COleDBRecordView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateRecordLast_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
+extern "C" void MS_ABI impl__OnUpdateRecordLast_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void* view, CCmdUI* ui) {
+    if (view && ui) ui->Enable(!RecordEnds(view)[1]);
 }
 // Symbol: ?OnUpdateRecordNext@COleDBRecordView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateRecordNext_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
+extern "C" void MS_ABI impl__OnUpdateRecordNext_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void* view, CCmdUI* ui) {
+    if (view && ui) ui->Enable(!RecordEnds(view)[1]);
 }
 // Symbol: ?OnUpdateRecordPrev@COleDBRecordView@@IEAAXPEAVCCmdUI@@@Z
-extern "C" void MS_ABI impl__OnUpdateRecordPrev_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
+extern "C" void MS_ABI impl__OnUpdateRecordPrev_COleDBRecordView__IEAAXPEAVCCmdUI___Z(void* view, CCmdUI* ui) {
+    if (view && ui) ui->Enable(!RecordEnds(view)[0]);
 }

@@ -5,6 +5,7 @@
 #include "detail/FeatureDialogTemplate.h"
 #include <algorithm>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void*, int, void*);
 extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void*, int, void*);
@@ -60,7 +61,7 @@ struct ImageAccess : CMFCToolBarImages {
 };
 }
 
-BEGIN_MESSAGE_MAP(CMFCToolBarButtonCustomizeDialog, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarButtonCustomizeDialog, CDialog)
     ON_WM_PAINT()
     ON_MESSAGE(WM_DRAWITEM, &CMFCToolBarButtonCustomizeDialog::OnDrawImages)
     ON_COMMAND(Image, &CMFCToolBarButtonCustomizeDialog::OnImage)

@@ -1305,6 +1305,7 @@ inline void UIntListAssignFrom(UIntList* lst, const void* pSrcList)
 // generated stubs for these ordinals.
 
 #include "openmfc/afxmfc.h"
+#include "detail/MessageMapEntries.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -1968,7 +1969,7 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCToolBar__IEAAXPEAVCWnd___Z(CMFCToolB
 extern "C" void MS_ABI impl__OnSettingChange_CMFCToolBar__IEAAXIPEB_W_Z(CMFCToolBar*, unsigned int, const wchar_t*);
 extern "C" void MS_ABI impl__OnShowWindow_CMFCToolBar__IEAAXHI_Z(CMFCToolBar*, int, unsigned int);
 
-BEGIN_MESSAGE_MAP(CMFCToolBar, CMFCBaseToolBar)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBar, CMFCBaseToolBar)
     TOOLBAR_HANDLER(0x19 /* any WM_CTLCOLOR message */, AfxSig_CTLCOLOR, impl__OnCtlColor_CMFCToolBar__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z)
     TOOLBAR_HANDLER(WM_SETFOCUS, AfxSig_v_W_v, impl__OnSetFocus_CMFCToolBar__IEAAXPEAVCWnd___Z)
     TOOLBAR_HANDLER(WM_SETTINGCHANGE, AfxSig_v_u_cs, impl__OnSettingChange_CMFCToolBar__IEAAXIPEB_W_Z)

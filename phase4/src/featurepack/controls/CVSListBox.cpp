@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 extern "C" int MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     const char*, CString*, int);
@@ -11,7 +12,7 @@ extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void*, const wchar_t*);
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void*);
 extern "C" int MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void*, const wchar_t*, int*);
 
-BEGIN_MESSAGE_MAP(CVSListBox, CVSListBoxBase)
+OPENMFC_BEGIN_MESSAGE_MAP(CVSListBox, CVSListBoxBase)
     ON_NOTIFY(LVN_KEYDOWN, 1, &CVSListBox::OnKeyDown)
     ON_NOTIFY(NM_DBLCLK, 1, &CVSListBox::OnDblclkList)
     ON_NOTIFY(LVN_ENDLABELEDITW, 1, &CVSListBox::OnEndLabelEdit)

@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CRecordsetSupport.h"
 #include "detail/WindowMessageSupport.h"
+#include "detail/MessageMapEntries.h"
 extern "C" void MS_ABI impl__OnInitialUpdate_CFormView__UEAAXXZ(CFormView*);
 namespace {
 // CWaitCursor calls the application's virtual DoWaitCursor (SDK slot 48),
@@ -64,7 +65,7 @@ void CRecordView::OnUpdateRecordLast(CCmdUI* ui) {
     enable(ui,set->IsOpen() && set->CanScroll() && !(set->IsEOF() && set->IsBOF()) && !IsOnLastRecord());
 }
 // The eight command entries are separate, matching native handler discovery.
-BEGIN_MESSAGE_MAP(CRecordView,CFormView)
+OPENMFC_BEGIN_MESSAGE_MAP(CRecordView, CFormView)
     ON_COMMAND_EX(0xe900,&CRecordView::OnMove)
     ON_UPDATE_COMMAND_UI(0xe900,&CRecordView::OnUpdateRecordFirst)
     ON_COMMAND_EX(0xe903,&CRecordView::OnMove)

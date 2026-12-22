@@ -2,6 +2,7 @@
 #include "openmfc/afxfontcombobox.h"
 #include "detail/WindowMessageSupport.h"
 #include <new>
+#include "detail/MessageMapEntries.h"
 #pragma comment(linker,"/alternatename:?m_bDrawUsingFont@CMFCFontComboBox@@2HA=impl__m_bDrawUsingFont_CMFCFontComboBox__2HA")
 extern "C" {
 BOOL MS_ABI impl__Setup_CMFCFontComboBox__QEAAHHEE_Z(void*,int,BYTE,BYTE);
@@ -37,7 +38,7 @@ void CMFCFontComboBox::CleanUp(){impl__CleanUp_CMFCFontComboBox__IEAAXXZ(this);}
 int CMFCFontComboBox::OnCreate(CREATESTRUCTW* create){return impl__OnCreate_CMFCFontComboBox__IEAAHPEAUtagCREATESTRUCTW___Z(this,create);}
 void CMFCFontComboBox::OnDestroy(){impl__OnDestroy_CMFCFontComboBox__IEAAXXZ(this);}
 LRESULT CMFCFontComboBox::OnInitControl(WPARAM size,LPARAM data){return impl__OnInitControl_CMFCFontComboBox__IEAA_J_K_J_Z(this,size,data);}
-BEGIN_MESSAGE_MAP(CMFCFontComboBox,CComboBox)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCFontComboBox, CWnd)
     ON_WM_CREATE()
     ON_WM_DESTROY()
     ON_MESSAGE(0x37c,&CMFCFontComboBox::OnInitControl)

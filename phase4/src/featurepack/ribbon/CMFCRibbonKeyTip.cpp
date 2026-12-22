@@ -126,24 +126,6 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(void* pThis)
 }
 
 namespace {
-LRESULT CALLBACK KeyTipSubclass(HWND hwnd, UINT message, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data) {
-    auto* tip = reinterpret_cast<CMFCRibbonKeyTip*>(data);
-    switch (message) {
-    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
-    case WM_ERASEBKGND: return TRUE;
-    case WM_PAINT:
-        impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(tip);
-        return 0;
-    case WM_DESTROY:
-        impl__OnDestroy_CMFCRibbonKeyTip__IEAAXXZ(tip);
-        break;
-    case WM_NCDESTROY:
-        ::RemoveWindowSubclass(hwnd, KeyTipSubclass, id);
-        tip->m_hWnd = nullptr;
-        break;
-    }
-    return ::DefSubclassProc(hwnd, message, wp, lp);
-}
 } // namespace
 
 // Symbol: ?Show@CMFCRibbonKeyTip@@QEAAHH@Z
@@ -174,15 +156,8 @@ extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRe
     if (!tip->m_hWnd) {
         auto& className = impl__m_strClassName_CMFCRibbonKeyTip__1V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__A;
         className = L"STATIC";
-        tip->m_hWnd = ::CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-            className.GetString(), nullptr, WS_POPUP, 0, 0, 0, 0,
-            parent->GetSafeHwnd(), nullptr, ::GetModuleHandleW(nullptr), nullptr);
-        if (!tip->m_hWnd) return FALSE;
-        if (!::SetWindowSubclass(tip->m_hWnd, KeyTipSubclass, 1, reinterpret_cast<DWORD_PTR>(tip))) {
-            ::DestroyWindow(tip->m_hWnd);
-            tip->m_hWnd = nullptr;
-            return FALSE;
-        }
+        if (!tip->CreateEx(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, className.GetString(), nullptr, WS_POPUP,
+                RECT{}, parent, 0)) return FALSE;
     }
     const RECT& rect = tip->rectScreen;
     ::InvalidateRect(tip->m_hWnd, nullptr, TRUE);

@@ -7,6 +7,8 @@
 #include "detail/WincoreSupport.h"
 
 #include <cstddef>
+#include "detail/MessageMapEntries.h"
+extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
 
 // ---------------------------------------------------------------------------
 // Retail layout used by the bodies transcribed below (mfc140u.dll; the
@@ -216,12 +218,8 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMDIChildWnd__SAPEAUCRuntime
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CFrameWnd__KAPEBUAFX_MSGMAP__XZ();
 
 const AFX_MSGMAP* CMDIChildWnd::GetThisMessageMap() {
-    using ThisClass = CMDIChildWnd;
-    static const AFX_MSGMAP_ENTRY entries[] = {
-        ON_WM_CREATE()
-        {0, 0, 0, 0, AfxSig_end, nullptr}
-    };
-    static const AFX_MSGMAP map = {impl__GetThisMessageMap_CFrameWnd__KAPEBUAFX_MSGMAP__XZ, entries};
+    static const AFX_MSGMAP map = {impl__GetThisMessageMap_CFrameWnd__KAPEBUAFX_MSGMAP__XZ,
+        openmfc::message_maps::Entries(openmfc::message_maps::CMDIChildWnd)};
     return &map;
 }
 
@@ -272,7 +270,9 @@ int CMDIChildWnd::OnCreate(CREATESTRUCTW* create) {
 
 // Symbol: ?OnDestroy@CMDIChildWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMDIChildWnd__IEAAXXZ(CMDIChildWnd* pThis) {
-    if (pThis) pThis->m_hWnd = nullptr;
+    if (!pThis) return;
+    impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, nullptr);
+    impl__OnDestroy_CFrameWnd__IEAAXXZ(pThis);
 }
 // Symbol: ?OnMDIActivate@CMDIChildWnd@@IEAAXHPEAVCWnd@@0@Z
 // Transcribed from RVA 0x2a7a40 (mfc140u; the same bytes are at 0x2a5960 in
@@ -423,12 +423,20 @@ extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(CMDIChild
 // Symbol: ?OnWindowPosChanging@CMDIChildWnd@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanging_CMDIChildWnd__IEAAXPEAUtagWINDOWPOS___Z(
     CMDIChildWnd* pThis, WINDOWPOS* lpWndPos) {
-    if (pThis && lpWndPos) {
-        if (lpWndPos->x < 0) lpWndPos->x = 0;
-        if (lpWndPos->y < 0) lpWndPos->y = 0;
-        if (lpWndPos->cx < 0) lpWndPos->cx = 0;
-        if (lpWndPos->cy < 0) lpWndPos->cy = 0;
+    if (!pThis || !lpWndPos) return;
+    if (!(lpWndPos->flags & SWP_NOSIZE)) {
+        // A maximized child follows the client area when its edge changes.
+        RECT client{};
+        if (impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, &client) &&
+            (pThis->GetStyle() & WS_MAXIMIZE)) {
+            ::AdjustWindowRectEx(&client, pThis->GetStyle(), FALSE, pThis->GetExStyle());
+            lpWndPos->x = client.left;
+            lpWndPos->y = client.top;
+            lpWndPos->cx = client.right - client.left;
+            lpWndPos->cy = client.bottom - client.top;
+        }
     }
+    impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 // Symbol: ?PreCreateWindow@CMDIChildWnd@@UEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRUCTW___Z(

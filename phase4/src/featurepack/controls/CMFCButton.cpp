@@ -5,6 +5,8 @@
 #include <memory>
 #include <uxtheme.h>
 #include <vssym32.h>
+#include "detail/MessageMapEntries.h"
+extern "C" UINT impl__AFX_WM_UPDATETOOLTIPS__3IA;
 
 extern "C" int impl__m_bWinXPTheme_CMFCButton__1HA;
 extern "C" int impl__m_bWinXPThemeWasChecked_CMFCButton__1HA;
@@ -24,7 +26,8 @@ extern "C" int MS_ABI impl__ExcludeTag_CTagManager__QEAAHPEB_WAEAV__CStringT__WV
 
 using namespace openmfc::detail::button;
 
-BEGIN_MESSAGE_MAP(CMFCButton, CWnd)
+extern "C" LRESULT MS_ABI impl__OnUpdateToolTips_CMFCButton__IEAA_J_K_J_Z(CMFCButton* self, WPARAM, LPARAM);
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCButton, CWnd)
     ON_MESSAGE(BM_SETIMAGE, &CMFCButton::OnSetImage)
     ON_MESSAGE(BM_GETIMAGE, &CMFCButton::OnGetImage)
     ON_MESSAGE(BM_SETCHECK, &CMFCButton::OnSetCheck)
@@ -44,6 +47,7 @@ BEGIN_MESSAGE_MAP(CMFCButton, CWnd)
     ON_WM_LBUTTONUP()
     ON_WM_LBUTTONDBLCLK()
     ON_WM_MOUSEMOVE()
+    OPENMFC_EXPORTED_HANDLER(0xc000, 0, 0, 0, reinterpret_cast<UINT_PTR>(&impl__AFX_WM_UPDATETOOLTIPS__3IA), impl__OnUpdateToolTips_CMFCButton__IEAA_J_K_J_Z)
 END_MESSAGE_MAP()
 
 namespace {

@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 extern "C" void MS_ABI impl__PreProcessPageTemplate_CPropertyPage__IEAAXAEAU_PROPSHEETPAGEW__H_Z(
     CPropertyPage* pThis, PROPSHEETPAGEW& psp, int bWizard);
@@ -199,13 +200,10 @@ extern "C" LRESULT MS_ABI impl__OnCommandHelp_CPropertySheet__IEAA_J_K_J_Z(
 // Symbol: ?OnCtlColor@CPropertySheet@@IEAAPEAUHBRUSH__@@PEAVCDC@@PEAVCWnd@@I@Z
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CPropertySheet__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(
     CPropertySheet* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor) {
-    (void)pThis;
-    (void)pWnd;
-    int colorIndex = nCtlColor == CTLCOLOR_EDIT ? COLOR_WINDOW : COLOR_BTNFACE;
-    if (pDC && pDC->GetSafeHdc()) {
-        ::SetBkColor(pDC->GetSafeHdc(), ::GetSysColor(colorIndex));
-    }
-    return ::GetSysColorBrush(colorIndex);
+    LRESULT result = 0;
+    if (pWnd &&
+        pWnd->SendChildNotifyLastMsg(&result)) return reinterpret_cast<HBRUSH>(result);
+    return pThis ? reinterpret_cast<HBRUSH>(pThis->Default()) : nullptr;
 }
 // Symbol: ?OnGetMinMaxInfo@CPropertySheet@@IEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CPropertySheet__IEAAXPEAUtagMINMAXINFO___Z(
@@ -254,7 +252,16 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG_
     return FALSE;
 }
 
-BEGIN_MESSAGE_MAP(CPropertySheet, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CPropertySheet, CWnd)
+    OPENMFC_EXPORTED_HANDLER(0x19, 0, 0, 0, AfxSig_CTLCOLOR, impl__OnCtlColor_CPropertySheet__IEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NCCREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnNcCreate_CPropertySheet__IEAAHPEAUtagCREATESTRUCTW___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_INITDIALOG, 0, 0, 0, AfxSig_l_w_l, impl__HandleInitDialog_CPropertySheet__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x365, 0, 0, 0, AfxSig_l_w_l, impl__OnCommandHelp_CPropertySheet__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_CLOSE, 0, 0, 0, AfxSig_v_v_v, impl__OnClose_CPropertySheet__IEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_SYSCOMMAND, 0, 0, 0, AfxSig_v_w_l, impl__OnSysCommand_CPropertySheet__IEAAXI_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x401, 0, 0, 0, AfxSig_l_w_l, impl__OnSetDefID_CPropertySheet__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x36a, 0, 0, 0, AfxSig_l_w_l, impl__OnKickIdle_CPropertySheet__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_GETMINMAXINFO, 0, 0, 0, AfxSig_v_v_s, impl__OnGetMinMaxInfo_CPropertySheet__IEAAXPEAUtagMINMAXINFO___Z)
 END_MESSAGE_MAP()
 
 CPropertySheet::CPropertySheet() { CommonConstruct(nullptr, 0); }

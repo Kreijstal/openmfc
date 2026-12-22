@@ -86,7 +86,6 @@ void CMFCColorPopupMenu::Close() {
 }
 
 LRESULT CMFCColorPopupMenu::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
-    if (message == WM_CREATE) return OnCreate(reinterpret_cast<CREATESTRUCTW*>(lp));
     if (message == WM_CLOSE || message == WM_CANCELMODE) {
         Close();
         return 0;

@@ -5,6 +5,7 @@
 
 #include "detail/DlgcommonSupport.h"
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 extern "C" HWND MS_ABI impl__GetSafeOwner__CWnd__SAPEAUHWND____PEAU2_PEAPEAU2__Z(HWND, HWND*);
 
@@ -122,11 +123,17 @@ CString CPrintDialog::GetPortName() const {
     GlobalUnlock(m_pd.hDevNames);
     return result;
 }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CCommonDialog__KAPEBUAFX_MSGMAP__XZ();
+namespace {
+const AFX_MSGMAP messageMapCPrintDialog = {
+    impl__GetThisMessageMap_CCommonDialog__KAPEBUAFX_MSGMAP__XZ, openmfc::message_maps::Entries(openmfc::message_maps::CPrintDialog)
+};
+}
 // Symbol: ?GetMessageMap@CPrintDialog@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CPrintDialog__MEBAPEBUAFX_MSGMAP__XZ(
     const CPrintDialog* pThis) {
     (void)pThis;
-    return CDialog::GetThisMessageMap();
+    return &messageMapCPrintDialog;
 }
 // Symbol: ?GetRuntimeClass@CPrintDialog@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CPrintDialog__UEBAPEAUCRuntimeClass__XZ(
@@ -139,7 +146,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPrintDialog__SAPEAUCRuntime
 }
 // Symbol: ?GetThisMessageMap@CPrintDialog@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CPrintDialog__KAPEBUAFX_MSGMAP__XZ() {
-    return CDialog::GetThisMessageMap();
+    return &messageMapCPrintDialog;
 }
 CPrintDialog::CPrintDialog(int setup, DWORD flags, CWnd* parent)
     : m_pd(m_pdActual) {
@@ -219,4 +226,10 @@ void* CPrintDialog::GetPrinterDC() const {
 
 void* CPrintDialog::GetDevMode() const {
     return m_pd.hDevMode ? ::GlobalLock(m_pd.hDevMode) : nullptr;
+}
+
+// The message map stores plain functions; the exported OnPrintSetup is a member function.
+extern "C" void PrintSetup(CPrintDialog* dialog) {
+    struct Access : CPrintDialog { using CPrintDialog::OnPrintSetup; };
+    (dialog->*static_cast<void (CPrintDialog::*)()>(&Access::OnPrintSetup))();
 }

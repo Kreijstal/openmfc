@@ -1,6 +1,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCButtonSupport.h"
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 extern CRuntimeClass classCMFCMenuButton;
 extern "C" int impl__m_bWinXPTheme_CMFCButton__1HA;
@@ -14,7 +15,7 @@ extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void*, const wchar_t*);
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void*);
 extern "C" int MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void*, const wchar_t*, int*);
 
-BEGIN_MESSAGE_MAP(CMFCMenuButton, CMFCButton)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCMenuButton, CMFCButton)
     ON_MESSAGE(0x37c, &CMFCMenuButton::OnInitControl)
     ON_WM_GETDLGCODE()
     ON_WM_KEYDOWN()

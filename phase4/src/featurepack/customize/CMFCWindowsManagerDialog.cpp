@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCWindowsManagerDialog__KAPEBUAFX_MSGMAP__XZ();
 
 // ===========================================================================
 // CMFCWindowsManagerDialog -- the feature-pack "Window > Windows..." dialog
@@ -172,13 +173,13 @@ struct S_WndMgrDlg final : CDialog {
     ~S_WndMgrDlg() override;
     void DoDataExchange(CDataExchange* exchange) override;
     BOOL OnInitDialog() override;
-    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override;
     CListBox m_wndList;                         // +0x130 IDC_AFXBARRES_LIST
     CMDIFrameWndEx* m_pMDIFrame;                // +0x218
     int             m_bHelpButton;              // +0x220 (const BOOL)
     int             m_bMDIActions;              // +0x224
     HwndList        m_lstCloseDisabled;         // +0x228
     HwndList        m_lstSaveDisabled;          // +0x260
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCWindowsManagerDialog__KAPEBUAFX_MSGMAP__XZ(); }
 };
 static_assert(offsetof(S_WndMgrDlg, m_wndList) == 0x130, "ctor: lea 0x130(%r14),%rbx; CWnd ctor");
 static_assert(offsetof(S_WndMgrDlg, m_pMDIFrame) == 0x218, "ctor: mov %rdi,0x218(%r14)");
@@ -959,40 +960,4 @@ void S_WndMgrDlg::DoDataExchange(CDataExchange* exchange) {
 
 BOOL S_WndMgrDlg::OnInitDialog() {
     return impl__OnInitDialog_CMFCWindowsManagerDialog__MEAAHXZ(this);
-}
-
-LRESULT S_WndMgrDlg::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
-    if (message == WM_DRAWITEM && wp == kIdcList) {
-        impl__OnDrawItem_CMFCWindowsManagerDialog__IEAAXHPEAUtagDRAWITEMSTRUCT___Z(
-            this, kIdcList, reinterpret_cast<DRAWITEMSTRUCT*>(lp));
-        return TRUE;
-    }
-    if (message == WM_HELP)
-        return impl__OnHelpInfo_CMFCWindowsManagerDialog__IEAAHPEAUtagHELPINFO___Z(
-            this, reinterpret_cast<HELPINFO*>(lp));
-    if (message == WM_COMMAND) {
-        const auto id = LOWORD(wp);
-        const auto code = HIWORD(wp);
-        if (id == kIdcList && code == LBN_SELCHANGE) {
-            impl__OnSelchangeList_CMFCWindowsManagerDialog__IEAAXXZ(this);
-            return 0;
-        }
-        if (id == kIdcList && code == LBN_DBLCLK) {
-            impl__OnActivate_CMFCWindowsManagerDialog__IEAAXXZ(this);
-            return 0;
-        }
-        if (code == BN_CLICKED) {
-            switch (id) {
-            case kIdcActivate: impl__OnActivate_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdcSave: impl__OnSave_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdcClose: impl__OnClose_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdcCascade: impl__OnCascade_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdcTileHorz: impl__OnTilehorz_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdcTileVert: impl__OnTilevert_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdcMinimize: impl__OnMinimize_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            case kIdHelp: impl__OnWindowHelp_CMFCWindowsManagerDialog__IEAAXXZ(this); return 0;
-            }
-        }
-    }
-    return CDialog::WindowProc(message, wp, lp);
 }

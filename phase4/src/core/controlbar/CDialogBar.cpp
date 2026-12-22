@@ -7,6 +7,7 @@
 #include "detail/WindowMessageSupport.h"
 #include "openmfc/afxole.h"
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 extern "C" BOOL MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(CWnd*, DWORD, DWORD, UINT);
 
@@ -111,7 +112,7 @@ BOOL CDialogBar::SetOccDialogInfo(_AFX_OCC_DIALOG_INFO* info) {
     return TRUE;
 }
 
-BEGIN_MESSAGE_MAP(CDialogBar, CControlBar)
+OPENMFC_BEGIN_MESSAGE_MAP(CDialogBar, CControlBar)
     ON_MESSAGE(WM_INITDIALOG, &ThisClass::HandleInitDialog)
 END_MESSAGE_MAP()
 

@@ -30,6 +30,7 @@
 
 #include <cstddef>
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base-class thunks (defined elsewhere; signatures from the mangled
@@ -486,7 +487,7 @@ void CMiniFrameWnd::OnGetMinMaxInfo(MINMAXINFO* info) {
     impl__OnGetMinMaxInfo_CMiniFrameWnd__QEAAXPEAUtagMINMAXINFO___Z(this, info);
 }
 
-BEGIN_MESSAGE_MAP(CMiniFrameWnd, CFrameWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMiniFrameWnd, CFrameWnd)
     ON_MESSAGE(WM_NCCREATE, &ThisClass::OnNcCreateMessage)
     ON_MESSAGE(WM_NCACTIVATE, &ThisClass::OnNcActivateMessage)
     ON_MESSAGE(WM_SYSCOMMAND, &ThisClass::OnSysCommandMessage)

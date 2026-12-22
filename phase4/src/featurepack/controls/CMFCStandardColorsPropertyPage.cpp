@@ -1,9 +1,10 @@
 #include "detail/CMFCColorDialogSupport.h"
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 extern CRuntimeClass classCMFCStandardColorsPropertyPage;
 
-BEGIN_MESSAGE_MAP(CMFCStandardColorsPropertyPage, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCStandardColorsPropertyPage, CPropertyPage)
     ON_WM_SIZE()
     ON_CONTROL(BN_CLICKED, 0x424e, &CMFCStandardColorsPropertyPage::OnHexColor)
     ON_CONTROL(BN_CLICKED, 0x424c, &CMFCStandardColorsPropertyPage::OnGreyscale)

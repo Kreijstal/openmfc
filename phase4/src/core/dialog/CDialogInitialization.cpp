@@ -2,6 +2,7 @@
 #include "detail/RegcoreSupport.h"
 #include "detail/WindowMessageSupport.h"
 #include "detail/WindowModalSupport.h"
+#include "detail/MessageMapEntries.h"
 
 extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
 
@@ -143,7 +144,7 @@ struct DialogMessageHandlers : CDialog {
 };
 }
 
-BEGIN_MESSAGE_MAP(CDialog, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CDialog, CWnd)
     ON_COMMAND(IDOK, &CDialog::OnOK)
     ON_COMMAND(IDCANCEL, &CDialog::OnCancel)
     ON_MESSAGE(0x365, &DialogMessageHandlers::OnCommandHelp)

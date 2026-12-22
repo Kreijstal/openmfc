@@ -45,11 +45,9 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAV
         }
 
         if (!pThis->m_pOnlyDoc->GetFirstViewPosition()) {
-            CFrameWnd* pFrame = impl__CreateNewFrame_CDocTemplate__UEAAPEAVCFrameWnd__PEAVCDocument__PEAV2__Z(
-                pThis, pThis->m_pOnlyDoc, nullptr);
+            CFrameWnd* pFrame = pThis->CreateNewFrame(pThis->m_pOnlyDoc, nullptr);
             if (pFrame) {
-                impl__InitialUpdateFrame_CDocTemplate__UEAAXPEAVCFrameWnd__PEAVCDocument__H_Z(
-                    pThis, pFrame, pThis->m_pOnlyDoc, bMakeVisible);
+                pThis->InitialUpdateFrame(pFrame, pThis->m_pOnlyDoc, bMakeVisible);
             }
         }
 

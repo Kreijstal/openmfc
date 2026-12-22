@@ -3,6 +3,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCommandList.h"
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCRibbonCustomizePropertyPage__KAPEBUAFX_MSGMAP__XZ();
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCustomizePropertyPage__SAPEAUCRuntimeClass__XZ();
 extern "C" void* MS_ABI impl___0CDialogImpl__IEAA_AEAVCWnd___Z(void*, void*);
@@ -57,6 +58,7 @@ struct CustomizePage final : CPropertyPage {
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonCustomizePropertyPage__SAPEAUCRuntimeClass__XZ();
     }
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCRibbonCustomizePropertyPage__KAPEBUAFX_MSGMAP__XZ(); }
     void DoDataExchange(CDataExchange* dx) override;
     BOOL OnInitDialog() override;
     void OnOK() override;

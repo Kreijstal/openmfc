@@ -106,6 +106,7 @@
 #include <cstddef>
 #include <cstring>
 #include <utility>
+#include "detail/MessageMapEntries.h"
 
 // ---- sibling impl__ exports called by the bodies in this file ----
 // (C++ methods of other classes exist in this DLL only as impl__ thunks.  The
@@ -307,9 +308,28 @@ COleIPFrameWnd::~COleIPFrameWnd() {
     DestroySharedMenu();
 }
 
-BEGIN_MESSAGE_MAP(COleIPFrameWnd, CFrameWnd)
+extern "C" void MS_ABI impl__OnSize_COleIPFrameWnd__IEAAXIHH_Z(
+    COleIPFrameWnd* pThis, UINT nType, int cx, int cy);
+extern "C" LRESULT MS_ABI impl__OnRecalcParent_COleIPFrameWnd__IEAA_J_K_J_Z(
+    COleIPFrameWnd* pThis, WPARAM wParam, LPARAM lParam);
+extern "C" void MS_ABI impl__OnWindowPosChanging_COleIPFrameWnd__IEAAXPEAUtagWINDOWPOS___Z(
+    COleIPFrameWnd* pThis, WINDOWPOS* lpWndPos);
+extern "C" void MS_ABI impl__OnDestroy_COleIPFrameWnd__IEAAXXZ(COleIPFrameWnd* pThis);
+extern "C" LRESULT MS_ABI impl__OnResizeChild_COleIPFrameWnd__IEAA_J_K_J_Z(
+    COleIPFrameWnd* pThis, WPARAM wParam, LPARAM lParam);
+extern "C" int MS_ABI impl__OnBarCheck_COleIPFrameWnd__IEAAHI_Z(COleIPFrameWnd* pThis, UINT nID);
+OPENMFC_BEGIN_MESSAGE_MAP(COleIPFrameWnd, CFrameWnd)
     ON_WM_CREATE()
     ON_MESSAGE(0x0363, &ThisClass::OnInPlaceIdleUpdate)
+    OPENMFC_EXPORTED_HANDLER(WM_SIZE, 0, 0, 0, AfxSig_v_u_ii, impl__OnSize_COleIPFrameWnd__IEAAXIHH_Z)
+    OPENMFC_EXPORTED_HANDLER(0x368, 0, 0, 0, AfxSig_l_w_l, impl__OnRecalcParent_COleIPFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_WINDOWPOSCHANGING, 0, 0, 0, AfxSig_v_v_WINDOWPOS, impl__OnWindowPosChanging_COleIPFrameWnd__IEAAXPEAUtagWINDOWPOS___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_COleIPFrameWnd__IEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(0x369, 0, 0, 0, AfxSig_l_w_l, impl__OnResizeChild_COleIPFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe801, 0xe801, AfxSigCmdUI, impl__OnUpdateControlBarMenu_COleIPFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, 0, 0xe801, 0xe801, AfxSigCmd_EX, impl__OnBarCheck_COleIPFrameWnd__IEAAHI_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, static_cast<UINT>(CN_UPDATE_COMMAND_UI), 0xe800, 0xe800, AfxSigCmdUI, impl__OnUpdateControlBarMenu_COleIPFrameWnd__IEAAXPEAVCCmdUI___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_COMMAND, 0, 0xe800, 0xe800, AfxSigCmd_EX, impl__OnBarCheck_COleIPFrameWnd__IEAAHI_Z)
 END_MESSAGE_MAP()
 
 void COleIPFrameWnd::SetInPlaceControlBarFrames(COleCntrFrameWnd* main, COleCntrFrameWnd* document,

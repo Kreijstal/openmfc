@@ -399,7 +399,7 @@ extern "C" CSize* MS_ABI impl__OnGetItemSize_CMFCDropDownListBox__UEAA_AVCSize__
 // Symbol: ?OnKeyDown@CMFCDropDownListBox@@IEAAXIII@Z
 extern "C" void MS_ABI impl__OnKeyDown_CMFCDropDownListBox__IEAAXIII_Z(
     DropDownListBox* list, UINT key, UINT repeat, UINT flags) {
-    if (list && list->GetSafeHwnd()) ::SendMessageW(list->GetSafeHwnd(), WM_KEYDOWN, key, MAKELPARAM(repeat, flags));
+    if (list) list->Default();
 }
 
 // Symbol: ?ResetContent@CMFCDropDownListBox@@QEAAXXZ

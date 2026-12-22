@@ -812,44 +812,14 @@ BOOL OutlookBarTabCtrl::OnCommand(WPARAM wp, LPARAM lp) {
 }
 
 LRESULT OutlookBarTabCtrl::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
-    const CPoint point(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
-    switch (message) {
-    case WM_CREATE:
-        return impl__OnCreate_CMFCOutlookBarTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(
-            this, reinterpret_cast<CREATESTRUCTW*>(lp));
-    case WM_ERASEBKGND:
-        return TRUE;
-    case WM_PAINT:
-        impl__OnPaint_CMFCOutlookBarTabCtrl__IEAAXXZ(this);
-        return 0;
-    case WM_PRINTCLIENT:
+    if (message == WM_PRINTCLIENT) {
         if (wp) Paint(reinterpret_cast<HDC>(wp));
         return 0;
-    case WM_SIZE:
-        impl__OnSize_CMFCOutlookBarTabCtrl__IEAAXIHH_Z(this, static_cast<UINT>(wp), LOWORD(lp), HIWORD(lp));
-        return 0;
-    case WM_CANCELMODE:
-        impl__OnCancelMode_CMFCOutlookBarTabCtrl__IEAAXXZ(this);
-        return 0;
-    case WM_SETCURSOR:
-        return impl__OnSetCursor_CMFCOutlookBarTabCtrl__IEAAHPEAVCWnd__II_Z(
-            this, reinterpret_cast<void*>(wp), LOWORD(lp), HIWORD(lp));
-    case WM_LBUTTONDOWN:
-        impl__OnLButtonDown_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wp), point);
-        return 0;
-    case WM_LBUTTONUP:
-        impl__OnLButtonUp_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wp), point);
-        return 0;
-    case WM_MOUSEMOVE:
-        impl__OnMouseMove_CMFCOutlookBarTabCtrl__IEAAXIVCPoint___Z(this, static_cast<UINT>(wp), point);
-        return 0;
-    case WM_MOUSELEAVE:
+    }
+    if (message == WM_MOUSELEAVE) {
         m_iHighlighted = -1;
         ::InvalidateRect(m_hWnd, nullptr, FALSE);
         return 0;
-    case WM_COMMAND:
-        if (OnCommand(wp, lp)) return TRUE;
-        return Default();
     }
     return CMFCBaseTabCtrl::WindowProc(message, wp, lp);
 }

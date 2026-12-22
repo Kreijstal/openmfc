@@ -4,6 +4,7 @@
 #include "detail/MfccoreSupport.h"
 #include <algorithm>
 #include <cmath>
+#include "detail/MessageMapEntries.h"
 
 extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
 extern "C" void MS_ABI impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(CMFCPropertyGridCtrl*, COLORREF);
@@ -11,7 +12,13 @@ extern "C" void MS_ABI impl__UpdateColor_CMFCRibbonColorButton__QEAAXK_Z(CMFCRib
 
 namespace colors = openmfc::detail::colors;
 
-BEGIN_MESSAGE_MAP(CMFCColorBar, CWnd)
+extern "C" BOOL MS_ABI impl__OnQueryNewPalette_CMFCColorBar__IEAAHXZ(CMFCColorBar* self);
+extern "C" void MS_ABI impl__OnPaletteChanged_CMFCColorBar__IEAAXPEAVCWnd___Z(
+    CMFCColorBar* self, CWnd* changed);
+extern "C" void MS_ABI impl__OnNcCalcSize_CMFCColorBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
+    CMFCColorBar* self, BOOL valid, NCCALCSIZE_PARAMS* params);
+extern "C" void MS_ABI impl__OnNcPaint_CMFCColorBar__IEAAXXZ(CMFCColorBar* self);
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCColorBar, CMFCPopupMenuBar)
     ON_WM_PAINT()
     ON_WM_CREATE()
     ON_WM_DESTROY()
@@ -20,6 +27,10 @@ BEGIN_MESSAGE_MAP(CMFCColorBar, CWnd)
     ON_WM_LBUTTONDBLCLK()
     ON_WM_MOUSEMOVE()
     ON_MESSAGE(WM_MOUSELEAVE, &CMFCColorBar::OnMouseLeave)
+    OPENMFC_EXPORTED_HANDLER(WM_QUERYNEWPALETTE, 0, 0, 0, AfxSig_b_v_v, impl__OnQueryNewPalette_CMFCColorBar__IEAAHXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_PALETTECHANGED, 0, 0, 0, AfxSig_v_W_v, impl__OnPaletteChanged_CMFCColorBar__IEAAXPEAVCWnd___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NCCALCSIZE, 0, 0, 0, AfxSig_v_b_NCCALCSIZEPARAMS, impl__OnNcCalcSize_CMFCColorBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NCPAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnNcPaint_CMFCColorBar__IEAAXXZ)
 END_MESSAGE_MAP()
 
 namespace {

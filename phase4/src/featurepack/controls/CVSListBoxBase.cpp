@@ -4,6 +4,7 @@
 #include "detail/DlgcommonSupport.h"
 #include <algorithm>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 extern "C" _AFX_THREAD_STATE* MS_ABI impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
 extern "C" HINSTANCE MS_ABI impl__AfxGetResourceHandle__YAPEAUHINSTANCE____XZ();
@@ -35,7 +36,7 @@ public:
 };
 } // namespace
 
-BEGIN_MESSAGE_MAP(CVSListBoxBase, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CVSListBoxBase, CWnd)
     ON_WM_CREATE()
     ON_WM_PAINT()
     ON_WM_SIZE()

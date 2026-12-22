@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 extern "C" void  MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void* pDX, int nIDC, void* pv);   // core/runtime/DdxExchange.cpp
 extern "C" void  MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void* pDX, int nIDC, void* pv);       // core/runtime/DdxExchange.cpp
@@ -219,7 +220,7 @@ CMFCToolBarsMenuPropertyPage::~CMFCToolBarsMenuPropertyPage() {
     if (m_pMenuBar && m_pMenuBar->m_pMenuPage == this) m_pMenuBar->m_pMenuPage = nullptr;
 }
 
-BEGIN_MESSAGE_MAP(CMFCToolBarsMenuPropertyPage, CPropertyPage)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarsMenuPropertyPage, CPropertyPage)
     ON_WM_DESTROY()
     ON_CONTROL(CBN_SELCHANGE, kIdcMenuList, &CMFCToolBarsMenuPropertyPage::OnSelchangeMenuList)
     ON_CONTROL(CBN_SELCHANGE, kIdcContextMenuList, &CMFCToolBarsMenuPropertyPage::OnSelchangeContextMenuList)

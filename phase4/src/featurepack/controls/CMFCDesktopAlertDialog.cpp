@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cwchar>
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 using namespace openmfc::detail;
 extern "C" BOOL MS_ABI impl__OnCommand_CDialogEx__MEAAH_K_J_Z(CDialogEx*, WPARAM, LPARAM);
@@ -13,7 +14,7 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CDialogEx__IEAAPEAUHBRUSH____PEAVCDC__
 extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
     CMFCVisualManager*, CDC*, CRect);
 
-BEGIN_MESSAGE_MAP(CMFCDesktopAlertDialog, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCDesktopAlertDialog, CDialogEx)
     ON_WM_CREATE()
     ON_WM_PAINT()
     ON_WM_ERASEBKGND()

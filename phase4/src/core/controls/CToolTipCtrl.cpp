@@ -4,6 +4,7 @@
 #include "detail/CToolTipCtrlSupport.h"
 
 #include <cstring>
+#include "detail/MessageMapEntries.h"
 
 using namespace openmfc::detail::ctooltipctrl;
 static_assert(offsetof(CToolTipCtrl, m_mapString) == 0xe8);
@@ -39,7 +40,7 @@ HWND AfxChildWindowFromPointImpl(HWND hWnd, POINT pt) {
 
 } // namespace
 
-BEGIN_MESSAGE_MAP(CToolTipCtrl, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CToolTipCtrl, CWnd)
     ON_MESSAGE(TTM_ADDTOOLW, &CToolTipCtrl::OnAddTool)
     ON_MESSAGE(TTM_WINDOWFROMPOINT, &CToolTipCtrl::OnWindowFromPoint)
     ON_MESSAGE(0x036c, &CToolTipCtrl::OnDisableModal) // WM_DISABLEMODAL

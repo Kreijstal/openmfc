@@ -2067,8 +2067,7 @@ extern "C" long MS_ABI impl__DoVerb_XOleObject_COleServerDoc__UEAAJJPEAUtagMSG__
 //     } END_TRY
 //     return sc;
 // OpenMFC's CFrameWnd keeps the modal depth retail holds in m_cModalStack in
-// its runtime state (CFrameWndRuntimeState::modalDepth, which its
-// Begin/EndModalState maintain), so InModalState is read there.  Deviation: a
+// CFrameWnd::m_cModalStack, which Begin/EndModalState maintain.  Deviation: a
 // NULL m_pInPlaceFrame returns E_UNEXPECTED where retail would fault.
 // Symbol: ?EnableModeless@XOleInPlaceActiveObject@COleServerDoc@@UEAAJH@Z
 extern "C" long MS_ABI impl__EnableModeless_XOleInPlaceActiveObject_COleServerDoc__UEAAJH_Z(void* pThisItf, int fEnable) {
@@ -2077,7 +2076,7 @@ extern "C" long MS_ABI impl__EnableModeless_XOleInPlaceActiveObject_COleServerDo
     try {
         COleIPFrameWnd* pFrame = pThis->m_retailTail.m_pInPlaceFrame;
         if (!pFrame) return E_UNEXPECTED;
-        const bool modal = openmfc::detail::wincore::GetFrameRuntimeState(pFrame).modalDepth != 0;
+        const bool modal = *reinterpret_cast<const UINT*>(reinterpret_cast<const BYTE*>(pFrame) + 0x180) != 0;
         if (!fEnable) {
             if (!modal) {
                 CWnd* pTop = impl__GetTopLevelParent_CWnd__QEBAPEAV1_XZ(pFrame);

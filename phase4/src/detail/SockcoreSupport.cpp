@@ -1,5 +1,6 @@
 #include "SockcoreSupport.h"
 #include "openmfc/afxmsg_.h"
+#include "detail/MessageMapEntries.h"
 
 namespace {
 std::mutex startupMutex;
@@ -41,7 +42,7 @@ void AfxSocketTerm() {
 
 IMPLEMENT_DYNAMIC(CAsyncSocket, CObject)
 IMPLEMENT_DYNAMIC(CSocket, CAsyncSocket)
-BEGIN_MESSAGE_MAP(CSocketWnd, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CSocketWnd, CWnd)
     ON_MESSAGE(kSocketNotifyMessage, &CSocketWnd::OnSocketNotify)
     ON_MESSAGE(kSocketDeadMessage, &CSocketWnd::OnSocketDead)
 END_MESSAGE_MAP()

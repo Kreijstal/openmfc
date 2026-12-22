@@ -5,6 +5,7 @@
 
 #include "detail/CtrlOwnerdrawSupport.h"
 #include "detail/CtrlcoreSupport.h"
+#include "detail/MessageMapEntries.h"
 
 extern "C" CImageList* MS_ABI impl__FromHandlePermanent_CImageList__SAPEAV1_PEAU_IMAGELIST___Z(
     HIMAGELIST hImageList);
@@ -122,11 +123,19 @@ extern "C" UINT MS_ABI impl__GetItemStateEx_CTreeCtrl__QEBAIPEAU_TREEITEM___Z(
     TVITEMEXW item = {};
     return TreeCtrlGetItemEx(TreeCtrlHwnd(pThis), hItem, TVIF_STATEEX, &item) ? item.uStateEx : 0;
 }
+extern "C" void MS_ABI impl__OnDestroy_CTreeCtrl__QEAAXXZ(CTreeCtrl* pThis);
+namespace {
+const AFX_MSGMAP_ENTRY messageEntries[] = {
+    OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CTreeCtrl__QEAAXXZ)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+const AFX_MSGMAP messageMap = {&CWnd::GetThisMessageMap, messageEntries};
+}
 // Symbol: ?GetMessageMap@CTreeCtrl@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CTreeCtrl__MEBAPEBUAFX_MSGMAP__XZ(
     const CTreeCtrl* pThis) {
     (void)pThis;
-    return CWnd::GetThisMessageMap();
+    return &messageMap;
 }
 // Symbol: ?GetRuntimeClass@CTreeCtrl@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CTreeCtrl__UEBAPEAUCRuntimeClass__XZ(
@@ -139,7 +148,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CTreeCtrl__SAPEAUCRuntimeCla
 }
 // Symbol: ?GetThisMessageMap@CTreeCtrl@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CTreeCtrl__KAPEBUAFX_MSGMAP__XZ() {
-    return CWnd::GetThisMessageMap();
+    return &messageMap;
 }
 // Symbol: ?HitTest@CTreeCtrl@@QEBAPEAU_TREEITEM@@VCPoint@@PEAI@Z
 extern "C" HTREEITEM MS_ABI impl__HitTest_CTreeCtrl__QEBAPEAU_TREEITEM__VCPoint__PEAI_Z(

@@ -1,6 +1,9 @@
 #include "DocviewSupport.h"
+#include <utility>
 
 // Implementations this unit calls that are defined with their own class.
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
 extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(CDocument*, CDC* dc, RECT* rect);
 
 IMPLEMENT_DYNCREATE(CDocument, CCmdTarget)
@@ -280,33 +283,38 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocum
 {
     if (!pThis) return nullptr;
 
-    CDocument* pDoc = impl__CreateNewDocument_CDocTemplate__UEAAPEAVCDocument__XZ(pThis);
+    CDocument* pDoc = pThis->CreateNewDocument();
     if (!pDoc) return nullptr;
 
-    if (lpszPathName) {
-        if (!pDoc->OnOpenDocument(lpszPathName)) {
-            pDoc->OnCloseDocument();
-            return nullptr;
-        }
-        pDoc->SetPathName(lpszPathName);
-    } else {
-        if (!pDoc->OnNewDocument()) {
-            pDoc->OnCloseDocument();
-            return nullptr;
-        }
-        pThis->SetDefaultTitle(pDoc);
-    }
-
-    CFrameWnd* pFrame = impl__CreateNewFrame_CDocTemplate__UEAAPEAVCFrameWnd__PEAVCDocument__PEAV2__Z(
-        pThis, pDoc, nullptr);
+    // Destroying a frame that could not be created must not delete the document.
+    const BOOL autoDelete = std::exchange(pDoc->m_bAutoDelete, FALSE);
+    CFrameWnd* pFrame = pThis->CreateNewFrame(pDoc, nullptr);
+    pDoc->m_bAutoDelete = autoDelete;
     if (!pFrame) {
-        pDoc->OnCloseDocument();
+        delete pDoc;
         return nullptr;
     }
 
-    impl__InitialUpdateFrame_CDocTemplate__UEAAXPEAVCFrameWnd__PEAVCDocument__H_Z(
-        pThis, pFrame, pDoc, bMakeVisible);
+    // Closing the frame of a document that did not open deletes the document.
+    if (!lpszPathName) {
+        pThis->SetDefaultTitle(pDoc);
+        if (!bMakeVisible) pDoc->m_bEmbedded = TRUE;
+        if (!pDoc->OnNewDocument()) {
+            pFrame->DestroyWindow();
+            return nullptr;
+        }
+    } else {
+        impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pThis);
+        const BOOL opened = pDoc->OnOpenDocument(lpszPathName);
+        impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pThis);
+        if (!opened) {
+            pFrame->DestroyWindow();
+            return nullptr;
+        }
+        pDoc->SetPathName(lpszPathName);
+    }
 
+    pThis->InitialUpdateFrame(pFrame, pDoc, bMakeVisible);
     return pDoc;
 }
 extern "C" void* MS_ABI impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(

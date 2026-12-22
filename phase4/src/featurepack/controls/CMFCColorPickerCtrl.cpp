@@ -3,6 +3,7 @@
 
 #include "detail/CMFCColorDialogSupport.h"
 #include <cmath>
+#include "detail/MessageMapEntries.h"
 
 using namespace openmfc::detail::cmfccolorpickerctrl;
 
@@ -30,7 +31,11 @@ bool MoveToPicker(CMFCColorPickerCtrl& target, INT_PTR index) {
 }
 }
 
-BEGIN_MESSAGE_MAP(CMFCColorPickerCtrl, CWnd)
+extern "C" int MS_ABI impl__OnQueryNewPalette_CMFCColorPickerCtrl__IEAAHXZ(
+    void* pThis);
+extern "C" void MS_ABI impl__OnPaletteChanged_CMFCColorPickerCtrl__IEAAXPEAVCWnd___Z(
+    void* pThis, CWnd* pFocusWnd);
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCColorPickerCtrl, CWnd)
     ON_WM_LBUTTONDOWN()
     ON_WM_LBUTTONUP()
     ON_WM_LBUTTONDBLCLK()
@@ -42,6 +47,8 @@ BEGIN_MESSAGE_MAP(CMFCColorPickerCtrl, CWnd)
     ON_WM_GETDLGCODE()
     ON_WM_ERASEBKGND()
     OPENMFC_MAP_ENTRY(WM_CANCELMODE, 0, 0, 0, AfxSig_v_v_v, &CMFCColorPickerCtrl::OnCancelMode)
+    OPENMFC_EXPORTED_HANDLER(WM_QUERYNEWPALETTE, 0, 0, 0, AfxSig_b_v_v, impl__OnQueryNewPalette_CMFCColorPickerCtrl__IEAAHXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_PALETTECHANGED, 0, 0, 0, AfxSig_v_W_v, impl__OnPaletteChanged_CMFCColorPickerCtrl__IEAAXPEAVCWnd___Z)
 END_MESSAGE_MAP()
 
 CMFCColorPickerCtrl::~CMFCColorPickerCtrl() { ClearCells(); }

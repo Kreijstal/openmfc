@@ -3,12 +3,13 @@
 #include "detail/CMFCToolBarButtonCustomizeSupport.h"
 #include <openmfc/afxole.h>
 #include <algorithm>
+#include "detail/MessageMapEntries.h"
 
 extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
 extern "C" LRESULT MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
 extern "C" BOOL MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd*, LRESULT*);
 
-BEGIN_MESSAGE_MAP(CMFCToolBarButtonsListButton, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarButtonsListButton, CWnd)
     ON_WM_SIZE()
     ON_WM_ENABLE()
     OPENMFC_MAP_ENTRY(WM_SYSCOLORCHANGE, 0, 0, 0, AfxSig_v_v_v, &CMFCToolBarButtonsListButton::OnSysColorChange)

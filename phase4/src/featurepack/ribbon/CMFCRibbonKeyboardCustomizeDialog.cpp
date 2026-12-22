@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCommandList.h"
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCRibbonKeyboardCustomizeDialog__KAPEBUAFX_MSGMAP__XZ();
 
 extern "C" void* MS_ABI impl___0CMFCAcceleratorKeyAssignCtrl__QEAA_XZ(void*);
 extern "C" void MS_ABI impl___1CMFCAcceleratorKeyAssignCtrl__UEAA_XZ(void*);
@@ -101,6 +102,7 @@ struct KeyboardDialog final : CDialog {
             if (entries[i].key == key.key && !((entries[i].fVirt ^ key.fVirt) & mask)) return i;
         return -1;
     }
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCRibbonKeyboardCustomizeDialog__KAPEBUAFX_MSGMAP__XZ(); }
 };
 static_assert(offsetof(KeyboardDialog, description) == 0x170);
 static_assert(offsetof(KeyboardDialog, keys) == 0x520);

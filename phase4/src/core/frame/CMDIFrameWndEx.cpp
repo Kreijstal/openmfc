@@ -848,7 +848,8 @@ CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) 
     CString title;
     ::GetWindowTextW(pane->m_hWnd, title.GetBuffer(capacity), capacity);
     title.ReleaseBuffer();
-    auto document = std::make_unique<CMDIChildWndEx>();
+    // The document window deletes itself with its window, also when creating it fails.
+    auto* document = new CMDIChildWndEx;
     constexpr DWORD style = WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS;
     if (!document->Create(nullptr, title, style, RECT{}, this, nullptr)) return nullptr;
     if (!document->AttachTabbedPane(*pane)) {
@@ -859,8 +860,7 @@ CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) 
         const LRESULT icon = ::SendMessageW(pane->m_hWnd, WM_GETICON, size, 0);
         if (icon) ::SendMessageW(document->m_hWnd, WM_SETICON, size, icon);
     }
-    document->AutoDestroyWithWindow();
-    return document.release();
+    return document;
 }
 
 // Symbol: ?ControlBarToTabbedDocument@CMDIFrameWndEx@@UEAAPEAVCMDIChildWndEx@@PEAVCDockablePane@@@Z

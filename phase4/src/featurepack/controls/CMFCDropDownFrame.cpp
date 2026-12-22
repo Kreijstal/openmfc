@@ -3,6 +3,7 @@
 #include "detail/CMFCDropDownSupport.h"
 #include <algorithm>
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
     UINT, HCURSOR, HBRUSH, HICON);
@@ -25,7 +26,7 @@ CMFCToolBar* ParentToolbar(const CMFCDropDownFrame& frame) {
 }
 }
 
-BEGIN_MESSAGE_MAP(CMFCDropDownFrame, CMiniFrameWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCDropDownFrame, CMiniFrameWnd)
     ON_WM_CREATE()
     ON_WM_DESTROY()
     ON_WM_PAINT()

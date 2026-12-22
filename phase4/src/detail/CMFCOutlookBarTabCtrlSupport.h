@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <new>
+extern "C" const AFX_MSGMAP* impl__GetThisMessageMap_CMFCOutlookBarTabCtrl__KAPEBUAFX_MSGMAP__XZ();
 
 #ifndef MS_ABI
 #define MS_ABI
@@ -61,6 +62,7 @@ static_assert(sizeof(ScrollButton) == 0xb20);
 struct OutlookBarTabCtrl final : CMFCBaseTabCtrl {
     OutlookBarTabCtrl();
     CRuntimeClass* GetRuntimeClass() const override;
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCOutlookBarTabCtrl__KAPEBUAFX_MSGMAP__XZ(); }
     LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override;
     BOOL OnCommand(WPARAM wp, LPARAM lp) override;
     DROPEFFECT OnDragEnter(COleDataObject*, DWORD, CPoint) override;

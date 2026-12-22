@@ -13,6 +13,7 @@
 #include "detail/RegcoreSupport.h"
 #include <cstdlib>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 namespace recovery = openmfc::detail::recovery;
 using openmfc::detail::sdk::Callback;
@@ -271,13 +272,19 @@ extern "C" void MS_ABI impl__OnUpdateRecentFileMenu_CWinApp__IEAAXPEAVCCmdUI___Z
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWinApp__UEBAPEAUCRuntimeClass__XZ(const CWinApp*) {
     return &CWinApp::classCWinApp;
 }
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CCmdTarget__KAPEBUAFX_MSGMAP__XZ();
+namespace {
+const AFX_MSGMAP messageMapCWinApp = {
+    impl__GetThisMessageMap_CCmdTarget__KAPEBUAFX_MSGMAP__XZ, openmfc::message_maps::Entries(openmfc::message_maps::CWinApp)
+};
+}
 // Symbol: ?GetThisMessageMap@CWinApp@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CWinApp__KAPEBUAFX_MSGMAP__XZ() {
-    return &g_emptyAppMessageMap;
+    return &messageMapCWinApp;
 }
 // Symbol: ?GetMessageMap@CWinApp@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CWinApp__MEBAPEBUAFX_MSGMAP__XZ(const CWinApp*) {
-    return &g_emptyAppMessageMap;
+    return &messageMapCWinApp;
 }
 // Symbol: ?AddDocTemplate@CWinApp@@QEAAXPEAVCDocTemplate@@@Z
 extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__QEAAXPEAVCDocTemplate___Z(CWinApp* pThis, CDocTemplate* pTemplate) {
@@ -483,8 +490,8 @@ extern "C" int MS_ABI impl__LoadSysPolicies_CWinApp__UEAAHXZ(CWinApp* pThis) {
 }
 // Symbol: ?OnAppExit@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__OnAppExit_CWinApp__IEAAXXZ(CWinApp* pThis) {
-    impl__CloseAllDocuments_CWinApp__QEAAXH_Z(pThis, FALSE);
-    ::PostQuitMessage(0);
+    // The same as closing the main window, so documents can be saved first.
+    if (pThis && pThis->m_pMainWnd) pThis->m_pMainWnd->SendMessage(WM_CLOSE);
 }
 // Symbol: ?OnContextHelp@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__OnContextHelp_CWinApp__IEAAXXZ(CWinApp* pThis) {

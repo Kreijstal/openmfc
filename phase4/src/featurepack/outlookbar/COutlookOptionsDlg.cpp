@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <new>
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_COutlookOptionsDlg__KAPEBUAFX_MSGMAP__XZ();
 
 // COutlookOptionsDlg is private to the Outlook bar. Its controls and parent
 // reference have fixed locations in caller-supplied storage in mfc140u.
@@ -72,13 +73,13 @@ struct S_OutlookOptionsDlg final : CDialog {
     void DoDataExchange(CDataExchange* exchange) override;
     BOOL OnInitDialog() override;
     void OnOK() override;
-    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override;
 
     CButton m_btnMoveUp;
     CButton m_btnMoveDown;
     CButton m_btnReset;
     CMFCToolBarsListCheckBox m_wndList;
     CMFCBaseTabCtrl* m_pParent;
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_COutlookOptionsDlg__KAPEBUAFX_MSGMAP__XZ(); }
 };
 static_assert(offsetof(S_OutlookOptionsDlg, m_btnMoveUp) == 0x130, "ctor: lea 0x130(%rsi),%rbx; CWnd ctor");
 static_assert(offsetof(S_OutlookOptionsDlg, m_btnMoveDown) == 0x218, "ctor: lea 0x218(%rsi),%rbx; CWnd ctor");
@@ -391,29 +392,6 @@ BOOL S_OutlookOptionsDlg::OnInitDialog() {
 
 void S_OutlookOptionsDlg::OnOK() {
     impl__OnOK_COutlookOptionsDlg__MEAAXXZ(this);
-}
-
-LRESULT S_OutlookOptionsDlg::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
-    if (message == WM_COMMAND) {
-        const auto id = LOWORD(wp);
-        const auto code = HIWORD(wp);
-        if (id == kIdcList && code == LBN_SELCHANGE) {
-            impl__OnSelchange_COutlookOptionsDlg__IEAAXXZ(this);
-            return 0;
-        }
-        if (id == kIdcList && code == LBN_DBLCLK) {
-            impl__OnDblclkList_COutlookOptionsDlg__IEAAXXZ(this);
-            return 0;
-        }
-        if (code == BN_CLICKED) {
-            switch (id) {
-            case kIdcMoveUp: impl__OnMoveUp_COutlookOptionsDlg__IEAAXXZ(this); return 0;
-            case kIdcMoveDown: impl__OnMoveDown_COutlookOptionsDlg__IEAAXXZ(this); return 0;
-            case kIdcReset: impl__OnReset_COutlookOptionsDlg__IEAAXXZ(this); return 0;
-            }
-        }
-    }
-    return CDialog::WindowProc(message, wp, lp);
 }
 
 INT_PTR OpenMfcShowOutlookOptions(CMFCBaseTabCtrl* parent) {

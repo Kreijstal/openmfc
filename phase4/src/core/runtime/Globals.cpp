@@ -76,7 +76,7 @@ extern "C" unsigned int impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA =
     RegisterAfxMessage(L"AFX_WM_AFTER_TASKBAR_ACTIVATE");
 // Symbol: ?AFX_WM_CHANGE_ACTIVE_TAB@@3IA
 extern "C" unsigned int impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA =
-    RegisterAfxMessage(L"AFX_WM_CHANGE_ACTIVE_TAB");
+    RegisterAfxMessage(L"AFX_WM_ONCHANGE_ACTIVE_TAB");
 // Symbol: ?AFX_WM_CHANGE_CURRENT_FOLDER@@3IA
 extern "C" unsigned int impl__AFX_WM_CHANGE_CURRENT_FOLDER__3IA =
     RegisterAfxMessage(L"AFX_WM_CHANGE_CURRENT_FOLDER");
@@ -85,25 +85,25 @@ extern "C" unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA =
     RegisterAfxMessage(L"AFX_WM_CHANGEVISUALMANAGER");
 // Symbol: ?AFX_WM_CHANGING_ACTIVE_TAB@@3IA
 extern "C" unsigned int impl__AFX_WM_CHANGING_ACTIVE_TAB__3IA =
-    RegisterAfxMessage(L"AFX_WM_CHANGING_ACTIVE_TAB");
+    RegisterAfxMessage(L"AFX_WM_ON_CHANGING_ACTIVE_TAB");
 // Symbol: ?AFX_WM_CHECKEMPTYMINIFRAME@@3IA
 extern "C" unsigned int impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA =
-    RegisterAfxMessage(L"AFX_WM_CHECKEMPTYMINIFRAME");
+    RegisterAfxMessage(L"MSG_CHECKEMPTYMINIFRAME");
 // Symbol: ?AFX_WM_CREATETOOLBAR@@3IA
 extern "C" unsigned int impl__AFX_WM_CREATETOOLBAR__3IA =
-    RegisterAfxMessage(L"AFX_WM_CREATETOOLBAR");
+    RegisterAfxMessage(L"TOOLBAR_CREATE");
 // Symbol: ?AFX_WM_CUSTOMIZEHELP@@3IA
 extern "C" unsigned int impl__AFX_WM_CUSTOMIZEHELP__3IA =
-    RegisterAfxMessage(L"AFX_WM_CUSTOMIZEHELP");
+    RegisterAfxMessage(L"TOOLBAR_CUSTOMIZEHELP");
 // Symbol: ?AFX_WM_CUSTOMIZETOOLBAR@@3IA
 extern "C" unsigned int impl__AFX_WM_CUSTOMIZETOOLBAR__3IA =
-    RegisterAfxMessage(L"AFX_WM_CUSTOMIZETOOLBAR");
+    RegisterAfxMessage(L"TOOLBAR_CUSTOMIZE");
 // Symbol: ?AFX_WM_DELETETOOLBAR@@3IA
 extern "C" unsigned int impl__AFX_WM_DELETETOOLBAR__3IA =
-    RegisterAfxMessage(L"AFX_WM_DELETETOOLBAR");
+    RegisterAfxMessage(L"TOOLBAR_DELETE");
 // Symbol: ?AFX_WM_GETDOCUMENTCOLORS@@3IA
 extern "C" unsigned int impl__AFX_WM_GETDOCUMENTCOLORS__3IA =
-    RegisterAfxMessage(L"AFX_WM_GETDOCUMENTCOLORS");
+    RegisterAfxMessage(L"TOOLBAR__GETDOCUMENTCOLORS");
 // Symbol: ?AFX_WM_GETDRAGBOUNDS@@3IA
 extern "C" unsigned int impl__AFX_WM_GETDRAGBOUNDS__3IA =
     RegisterAfxMessage(L"AFX_WM_GETDRAGBOUNDS");
@@ -163,34 +163,34 @@ extern "C" unsigned int impl__AFX_WM_POSTSETPREVIEWFRAME__3IA =
     RegisterAfxMessage(L"AFX_WM_POSTSETPREVIEWFRAME");
 // Symbol: ?AFX_WM_PROPERTY_CHANGED@@3IA
 extern "C" unsigned int impl__AFX_WM_PROPERTY_CHANGED__3IA =
-    RegisterAfxMessage(L"AFX_WM_PROPERTY_CHANGED");
+    RegisterAfxMessage(L"AFX_WM_PROPERTYCHANGED");
 // Symbol: ?AFX_WM_RESETCONTEXTMENU@@3IA
 extern "C" unsigned int impl__AFX_WM_RESETCONTEXTMENU__3IA =
-    RegisterAfxMessage(L"AFX_WM_RESETCONTEXTMENU");
+    RegisterAfxMessage(L"TOOLBAR_RESETCONTEXTMENU");
 // Symbol: ?AFX_WM_RESETKEYBOARD@@3IA
 extern "C" unsigned int impl__AFX_WM_RESETKEYBOARD__3IA =
-    RegisterAfxMessage(L"AFX_WM_RESETKEYBOARD");
+    RegisterAfxMessage(L"TOOLBAR_RESETKEYBAORD");
 // Symbol: ?AFX_WM_RESETMENU@@3IA
 extern "C" unsigned int impl__AFX_WM_RESETMENU__3IA =
-    RegisterAfxMessage(L"AFX_WM_RESETMENU");
+    RegisterAfxMessage(L"TOOLBAR_RESETMENU");
 // Symbol: ?AFX_WM_RESETRPROMPT@@3IA
 extern "C" unsigned int impl__AFX_WM_RESETRPROMPT__3IA =
-    RegisterAfxMessage(L"AFX_WM_RESETRPROMPT");
+    RegisterAfxMessage(L"TOOLBAR_RESETRPROMPT");
 // Symbol: ?AFX_WM_RESETTOOLBAR@@3IA
 extern "C" unsigned int impl__AFX_WM_RESETTOOLBAR__3IA =
-    RegisterAfxMessage(L"AFX_WM_RESETTOOLBAR");
+    RegisterAfxMessage(L"TOOLBAR_RESETTOOLBAR");
 // Symbol: ?AFX_WM_SHOWREGULARMENU@@3IA
 extern "C" unsigned int impl__AFX_WM_SHOWREGULARMENU__3IA =
-    RegisterAfxMessage(L"AFX_WM_SHOWREGULARMENU");
+    RegisterAfxMessage(L"TOOLBAR_SHOWREGULARMENU");
 // Symbol: ?AFX_WM_TOOLBARMENU@@3IA
 extern "C" unsigned int impl__AFX_WM_TOOLBARMENU__3IA =
-    RegisterAfxMessage(L"AFX_WM_TOOLBARMENU");
+    RegisterAfxMessage(L"TOOLBAR_POPUPMENU");
 // Symbol: ?AFX_WM_UPDATETOOLTIPS@@3IA
 extern "C" unsigned int impl__AFX_WM_UPDATETOOLTIPS__3IA =
     RegisterAfxMessage(L"AFX_WM_UPDATETOOLTIPS");
 // Symbol: ?AFX_WM_WINDOW_HELP@@3IA
 extern "C" unsigned int impl__AFX_WM_WINDOW_HELP__3IA =
-    RegisterAfxMessage(L"AFX_WM_WINDOW_HELP");
+    RegisterAfxMessage(L"WINDOW_HELP");
 // Native CNoTrackObject allocation lives in _AFX_THREAD_STATE.cpp.
 // Array allocation/deletion exports live in NativeMemoryOperators.cpp.
 // Symbol: ??$HashKey@PEB_W@@YAIPEB_W@Z

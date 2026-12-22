@@ -5,6 +5,7 @@
 
 #include "detail/CtrlOwnerdrawSupport.h"
 #include "detail/CtrlcoreSupport.h"
+#include "detail/MessageMapEntries.h"
 
 extern "C" CImageList* MS_ABI impl__FromHandlePermanent_CImageList__SAPEAV1_PEAU_IMAGELIST___Z(
     HIMAGELIST hImageList);
@@ -25,11 +26,19 @@ extern "C" DWORD MS_ABI impl__GetItemState_CTabCtrl__QEBAKHK_Z(
     item.dwStateMask = dwMask;
     return ::SendMessageW(pThis->m_hWnd, TCM_GETITEMW, nItem, (LPARAM)&item) ? item.dwState : 0;
 }
+extern "C" void MS_ABI impl__OnDestroy_CTabCtrl__IEAAXXZ(CTabCtrl* pThis);
+namespace {
+const AFX_MSGMAP_ENTRY messageEntries[] = {
+    OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CTabCtrl__IEAAXXZ)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+const AFX_MSGMAP messageMap = {&CWnd::GetThisMessageMap, messageEntries};
+}
 // Symbol: ?GetMessageMap@CTabCtrl@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CTabCtrl__MEBAPEBUAFX_MSGMAP__XZ(
     const CTabCtrl* pThis) {
     (void)pThis;
-    return CWnd::GetThisMessageMap();
+    return &messageMap;
 }
 // Symbol: ?GetRuntimeClass@CTabCtrl@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CTabCtrl__UEBAPEAUCRuntimeClass__XZ(
@@ -42,7 +51,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CTabCtrl__SAPEAUCRuntimeClas
 }
 // Symbol: ?GetThisMessageMap@CTabCtrl@@KAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CTabCtrl__KAPEBUAFX_MSGMAP__XZ() {
-    return CWnd::GetThisMessageMap();
+    return &messageMap;
 }
 // Symbol: ?InsertItem@CTabCtrl@@QEAAJIHPEB_WH_J@Z
 extern "C" __int64 MS_ABI impl__InsertItem_CTabCtrl__QEAAJIHPEB_WH_J_Z(

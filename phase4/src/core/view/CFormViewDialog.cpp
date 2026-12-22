@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/WindowMessageSupport.h"
 #include <cstddef>
+#include "detail/MessageMapEntries.h"
 extern "C" {
 HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t*,const wchar_t*);
 void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
@@ -105,7 +106,7 @@ int CFormView::OnCreate(CREATESTRUCTW* create) {
 }
 LRESULT CFormView::OnPrintClient(CDC* dc,UINT flags) { return impl__OnPrintClient_CView__IEAA_JPEAVCDC__I_Z(this,dc,flags); }
 // The inherited creation/printing handlers retain their own implementations.
-BEGIN_MESSAGE_MAP(CFormView,CScrollView)
+OPENMFC_BEGIN_MESSAGE_MAP(CFormView, CScrollView)
     ON_WM_SETFOCUS()
     ON_WM_CREATE()
     OPENMFC_MAP_ENTRY(WM_PRINTCLIENT,0,0,0,AfxSig_l_D_u,&CFormView::OnPrintClient)

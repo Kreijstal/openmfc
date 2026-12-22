@@ -2,12 +2,13 @@
 #include "detail/DlgcoreSupport.h"
 #include <cwchar>
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 extern "C" BOOL MS_ABI impl__PreTranslateMessage_CDialogEx__UEAAHPEAUtagMSG___Z(CDialogEx*, MSG*);
 extern "C" void MS_ABI impl__OnDestroy_CDialogEx__IEAAXXZ(CDialogEx*);
 extern "C" void MS_ABI impl__OnSysColorChange_CDialogEx__IEAAXXZ(CDialogEx*);
 
-BEGIN_MESSAGE_MAP(CMFCColorDialog, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCColorDialog, CDialogEx)
     ON_WM_DESTROY()
     ON_WM_LBUTTONDOWN()
     ON_WM_MOUSEMOVE()

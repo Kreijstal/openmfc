@@ -29,6 +29,8 @@
 #include <uxtheme.h>
 #include <cstddef>
 #include <cstring>
+#include "detail/MessageMapEntries.h"
+extern "C" void HandleByDefault();
 
 // ---------------------------------------------------------------------------
 // Sibling thunks (declared with the signature their mangled name describes;
@@ -258,7 +260,7 @@ extern "C" CFrameWnd* MS_ABI impl__GetDockingFrame_CControlBar__QEBAPEAVCFrameWn
     return static_cast<CFrameWnd*>(pThis->m_pDockSite);
 }
 // Symbol: ?SetBorders@CControlBar@@QEAAXHHHH@Z
-extern "C" void MS_ABI impl__SetBorders_CControlBar__QEAAXHHHH_Z(CControlBar* pThis, int cxLeft, int cxRight, int cyTop, int cyBottom) {
+extern "C" void MS_ABI impl__SetBorders_CControlBar__QEAAXHHHH_Z(CControlBar* pThis, int cxLeft, int cyTop, int cxRight, int cyBottom) {
     pThis->m_cxLeftBorder = cxLeft;
     pThis->m_cxRightBorder = cxRight;
     pThis->m_cyTopBorder = cyTop;
@@ -1537,11 +1539,24 @@ LRESULT CControlBar::OnIdleUpdateCmdUI(WPARAM wParam, LPARAM lParam) {
     return impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(this, wParam, lParam);
 }
 
-BEGIN_MESSAGE_MAP(CControlBar, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CControlBar, CWnd)
     ON_WM_CREATE()
     ON_WM_DESTROY()
     ON_MESSAGE(openmfc::detail::dock::sizeParentMessage, &ThisClass::OnSizeParent)
     ON_MESSAGE(0x0363, &ThisClass::OnIdleUpdateCmdUI)
+    OPENMFC_EXPORTED_HANDLER(WM_TIMER, 0, 0, 0, AfxSig_v_up_v, impl__OnTimer_CControlBar__QEAAX_K_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_PAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnPaint_CControlBar__QEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(0x19, 0, 0, 0, AfxSig_CTLCOLOR, impl__OnCtlColor_CControlBar__QEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_WINDOWPOSCHANGING, 0, 0, 0, AfxSig_v_v_WINDOWPOS, impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SHOWWINDOW, 0, 0, 0, AfxSig_v_u_u, HandleByDefault)
+    OPENMFC_EXPORTED_HANDLER(WM_LBUTTONDOWN, 0, 0, 0, AfxSig_v_u_p, impl__OnLButtonDown_CControlBar__QEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_LBUTTONDBLCLK, 0, 0, 0, AfxSig_v_u_p, impl__OnLButtonDblClk_CControlBar__QEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_MOUSEACTIVATE, 0, 0, 0, AfxSig_i_W_uu, impl__OnMouseActivate_CControlBar__QEAAHPEAVCWnd__II_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_CANCELMODE, 0, 0, 0, AfxSig_v_v_v, HandleByDefault)
+    OPENMFC_EXPORTED_HANDLER(WM_THEMECHANGED, 0, 0, 0, AfxSig_l, impl__OnThemeChanged_CControlBar__QEAA_JXZ)
+    OPENMFC_EXPORTED_HANDLER(0x364, 0, 0, 0, AfxSig_v_v_v, impl__OnInitialUpdate_CControlBar__QEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(0x366, 0, 0, 0, AfxSig_l_w_l, impl__OnHelpHitTest_CControlBar__QEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, HandleByDefault)
 END_MESSAGE_MAP()
 
 // Symbol: ?GetMessageMap@CControlBar@@MEBAPEBUAFX_MSGMAP@@XZ

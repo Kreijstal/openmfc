@@ -1,10 +1,11 @@
 #include "detail/CMFCColorDialogSupport.h"
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 using namespace openmfc::detail::cmfccustomcolorspropertypage;
 extern CRuntimeClass classCMFCCustomColorsPropertyPage;
 
-BEGIN_MESSAGE_MAP(CMFCCustomColorsPropertyPage, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCCustomColorsPropertyPage, CPropertyPage)
     ON_CONTROL(BN_CLICKED, 0x4116, &CMFCCustomColorsPropertyPage::OnColour)
     ON_CONTROL(BN_CLICKED, 0x424d, &CMFCCustomColorsPropertyPage::OnLuminance)
     ON_CONTROL(BN_DOUBLECLICKED, 0x424d, &CMFCCustomColorsPropertyPage::OnDoubleClickedColor)

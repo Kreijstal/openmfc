@@ -1,6 +1,7 @@
 #include "detail/CMFCDesktopAlertWndButtonSupport.h"
 #include <algorithm>
 #include <memory>
+#include "detail/MessageMapEntries.h"
 
 using namespace openmfc::detail;
 extern "C" UINT impl__AFX_WM_ON_CLOSEPOPUPWINDOW__3IA;
@@ -8,7 +9,7 @@ extern "C" SIZE* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(SIZE*);
 extern "C" int MS_ABI impl__Load_CDialogTemplate__QEAAHPEB_W_Z(void*, const wchar_t*);
 extern "C" void MS_ABI impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(const void*, SIZE*);
 
-BEGIN_MESSAGE_MAP(CMFCDesktopAlertWnd, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCDesktopAlertWnd, CWnd)
     ON_WM_TIMER()
     ON_WM_NCDESTROY()
     ON_WM_ERASEBKGND()

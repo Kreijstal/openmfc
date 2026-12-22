@@ -8,6 +8,7 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/MessageMapEntries.h"
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls (definitions named on each line).
@@ -117,7 +118,7 @@ struct WaitCursorScope {
 
 extern CRuntimeClass classCMFCLinkCtrl;
 
-BEGIN_MESSAGE_MAP(CMFCLinkCtrl, CMFCButton)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCLinkCtrl, CMFCButton)
     ON_CONTROL_REFLECT_EX(BN_CLICKED, &CMFCLinkCtrl::OnClicked)
     ON_MESSAGE(0x37c, &CMFCLinkCtrl::OnInitControl)
 END_MESSAGE_MAP()

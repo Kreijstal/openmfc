@@ -1,4 +1,6 @@
 #include "Other12MsgmapSupport.h"
+#include "detail/MessageMapEntries.h"
+extern "C" void HandleByDefault();
 
 extern const AFX_MSGMAP_ENTRY CHtmlViewEntries[];
 extern const AFX_MSGMAP_ENTRY CPreviewViewEntries[];
@@ -14,15 +16,15 @@ const AFX_MSGMAP* AFXAPI gbm_CReBar() { return impl__GetThisMessageMap_CControlB
 const AFX_MSGMAP* AFXAPI gbm_CRichEditView() { return impl__GetThisMessageMap_CCtrlView__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CScreenWnd() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP classCHtmlView_msgmap = { gbm_CHtmlView, CHtmlViewEntries };
-const AFX_MSGMAP classCOutlookOptionsDlg_msgmap = { gbm_COutlookOptionsDlg, g_emptyMsgEntries_Other12Msgmap };
+const AFX_MSGMAP classCOutlookOptionsDlg_msgmap = { gbm_COutlookOptionsDlg, openmfc::message_maps::Entries(openmfc::message_maps::COutlookOptionsDlg) };
 const AFX_MSGMAP classCPreviewView_msgmap = { gbm_CPreviewView, CPreviewViewEntries };
-const AFX_MSGMAP classCPreviewViewEx_msgmap = { gbm_CPreviewViewEx, g_emptyMsgEntries_Other12Msgmap };
+const AFX_MSGMAP classCPreviewViewEx_msgmap = { gbm_CPreviewViewEx, openmfc::message_maps::Entries(openmfc::message_maps::CPreviewViewEx) };
 static const AFX_MSGMAP_ENTRY printEntries[] = {
     ON_MESSAGE(WM_INITDIALOG, static_cast<LRESULT (CDialog::*)(WPARAM, LPARAM)>(&CPrintDialogEx::HandleInitDialog))
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
 const AFX_MSGMAP classCPrintDialogEx_msgmap = { gbm_CPrintDialogEx, printEntries };
-const AFX_MSGMAP classCReBar_msgmap = { gbm_CReBar, g_emptyMsgEntries_Other12Msgmap };
+const AFX_MSGMAP classCReBar_msgmap = { gbm_CReBar, openmfc::message_maps::Entries(openmfc::message_maps::CReBar) };
 namespace {
 using ThisClass = CRichEditView;
 UINT richFindReplaceMessage = CFindReplaceDialog::GetFindReplaceMessage();
@@ -60,9 +62,10 @@ const AFX_MSGMAP_ENTRY richEditEntries[] = {
     ON_COMMAND(0xe200, &ThisClass::OnInsertObject)
     ON_COMMAND(0xe204, &ThisClass::OnEditProperties)
     ON_UPDATE_COMMAND_UI(0xe204, &ThisClass::OnUpdateEditProperties)
+    OPENMFC_EXPORTED_HANDLER(WM_SIZE, 0, 0, 0, AfxSig_v_u_ii, HandleByDefault)
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
 }
 const AFX_MSGMAP classCRichEditView_msgmap = { gbm_CRichEditView, richEditEntries };
-const AFX_MSGMAP classCScreenWnd_msgmap = { gbm_CScreenWnd, g_emptyMsgEntries_Other12Msgmap };
+const AFX_MSGMAP classCScreenWnd_msgmap = { gbm_CScreenWnd, openmfc::message_maps::Entries(openmfc::message_maps::CScreenWnd) };
 } } }  // namespace openmfc::detail::other12msgmap

@@ -1,6 +1,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCToolBarNameDialog.h"
 #include "detail/FeatureDialogTemplate.h"
+#include "detail/MessageMapEntries.h"
 
 #define MS_ABI AFXAPI
 
@@ -25,7 +26,7 @@ const openmfc::detail::FeatureDialogTemplate& NameTemplate() {
 }
 }
 
-BEGIN_MESSAGE_MAP(CMFCToolBarNameDialog, CDialog)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarNameDialog, CDialog)
     ON_CONTROL(EN_UPDATE, ToolbarName, &CMFCToolBarNameDialog::OnUpdateToolbarName)
 END_MESSAGE_MAP()
 

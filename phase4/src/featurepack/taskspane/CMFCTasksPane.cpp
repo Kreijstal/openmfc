@@ -22,6 +22,7 @@
 #include <cwchar>
 #include <new>   // placement new only
 #include <commctrl.h>   // ImageList_* (comctl32 is on the phase4 link line)
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCTasksPaneToolBar__KAPEBUAFX_MSGMAP__XZ();
 
 // ---------------------------------------------------------------------------
 // Retail object model used by the bodies below (all offsets read from the
@@ -321,6 +322,7 @@ public:
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCTasksPaneToolBar__SAPEAUCRuntimeClass__XZ();
     }
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCTasksPaneToolBar__KAPEBUAFX_MSGMAP__XZ(); }
     CMFCToolBarButton* back = nullptr;
     CMFCToolBarButton* forward = nullptr;
 };
@@ -4199,50 +4201,4 @@ extern "C" void MS_ABI impl__UpdateCaption_CMFCTasksPane__IEAAXXZ(CMFCTasksPane*
         impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(static_cast<CWnd*>(pMini), nullptr, -1, -1, -1, -1, 0x37);
     else
         impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(pThis, nullptr, -1, -1, -1, -1, 0x37, nullptr);
-}
-
-LRESULT CMFCTasksPane::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-    const CPoint pt(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
-    switch (message) {
-    case WM_CREATE:
-        return impl__OnCreate_CMFCTasksPane__IEAAHPEAUtagCREATESTRUCTW___Z(this, reinterpret_cast<void*>(lParam));
-    case WM_DESTROY: impl__OnDestroy_CMFCTasksPane__IEAAXXZ(this); return 0;
-    case WM_ERASEBKGND: return TRUE;
-    case WM_SETTEXT: return impl__OnSetText_CMFCTasksPane__IEAAHPEB_W_Z(this, reinterpret_cast<LPCWSTR>(lParam));
-    case WM_NOTIFY: {
-        auto* header = reinterpret_cast<NMHDR*>(lParam);
-        LRESULT result{};
-        if (header && header->code == TTN_NEEDTEXTW &&
-            impl__OnNeedTipText_CMFCTasksPane__IEAAHIPEAUtagNMHDR__PEA_J_Z(this, static_cast<UINT>(wParam), header, &result))
-            return result;
-        break;
-    }
-    case WM_PAINT: impl__OnPaint_CMFCTasksPane__IEAAXXZ(this); return 0;
-    case WM_SIZE: impl__OnSize_CMFCTasksPane__IEAAXIHH_Z(this, static_cast<UINT>(wParam), LOWORD(lParam), HIWORD(lParam)); return 0;
-    case WM_GETFONT: return reinterpret_cast<LRESULT>(impl__OnGetFont_CMFCTasksPane__IEAAPEAUHFONT____XZ(this));
-    case WM_SETFONT:
-        View(this)->m_hFont = reinterpret_cast<HFONT>(wParam);
-        impl__CreateFonts_CMFCTasksPane__IEAAXXZ(this);
-        RetailRefresh(this, lParam ? RDW_INVALIDATE : 0);
-        return 0;
-    case WM_CANCELMODE: impl__OnCancelMode_CMFCTasksPane__IEAAXXZ(this); return 0;
-    case WM_MOUSEMOVE: impl__OnMouseMove_CMFCTasksPane__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt); return 0;
-    case WM_LBUTTONDOWN: impl__OnLButtonDown_CMFCTasksPane__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt); return 0;
-    case WM_LBUTTONUP: impl__OnLButtonUp_CMFCTasksPane__IEAAXIVCPoint___Z(this, static_cast<UINT>(wParam), pt); return 0;
-    case WM_MOUSEWHEEL: return impl__OnMouseWheel_CMFCTasksPane__IEAAHIFVCPoint___Z(this, LOWORD(wParam), GET_WHEEL_DELTA_WPARAM(wParam), pt);
-    case WM_VSCROLL: impl__OnVScroll_CMFCTasksPane__IEAAXIIPEAVCScrollBar___Z(this, LOWORD(wParam), HIWORD(wParam), &ScrollBar(View(this))); return 0;
-    case WM_TIMER: impl__OnTimer_CMFCTasksPane__IEAAX_K_Z(this, wParam); return 0;
-    case WM_SETCURSOR:
-        return impl__OnSetCursor_CMFCTasksPane__IEAAHPEAVCWnd__II_Z(this, this, LOWORD(lParam), HIWORD(lParam));
-    case WM_COMMAND:
-        switch (LOWORD(wParam)) {
-        case 0x427c: impl__OnBack_CMFCTasksPane__IEAAXXZ(this); return 0;
-        case 0x427d: impl__OnForward_CMFCTasksPane__IEAAXXZ(this); return 0;
-        case 0x427e: impl__OnHome_CMFCTasksPane__IEAAXXZ(this); return 0;
-        case 0x427f: impl__OnClose_CMFCTasksPane__IEAAXXZ(this); return 0;
-        case 0x4280: impl__OnOther_CMFCTasksPane__IEAAXXZ(this); return 0;
-        }
-        break;
-    }
-    return CDockablePane::WindowProc(message, wParam, lParam);
 }

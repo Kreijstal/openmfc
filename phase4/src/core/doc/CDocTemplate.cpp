@@ -76,12 +76,10 @@ extern "C" CFrameWnd* MS_ABI impl__CreateNewFrame_CDocTemplate__UEAAPEAVCFrameWn
         const wchar_t* title = pDoc ? pDoc->GetTitle() : nullptr;
         if (!child->Create(nullptr, title, WS_CHILD | WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS,
                 RECT{}, MDIParent(pOther), &context)) {
-            delete child;
-            return nullptr;
+            return nullptr;   // the frame has deleted itself
         }
         auto* view = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetDlgItem(child->m_hWnd, AFX_IDW_PANE_FIRST)));
         if (view && view->IsKindOf(RUNTIME_CLASS(CView))) child->SetActiveView(static_cast<CView*>(view), FALSE);
-        if (child->IsKindOf(RUNTIME_CLASS(CMDIChildWndEx))) static_cast<CMDIChildWndEx*>(child)->AutoDestroyWithWindow();
         return child;
     }
 
@@ -175,28 +173,9 @@ void CDocTemplate::RemoveDocument(CDocument* document) {
 // InitialUpdateFrame
 // Symbol: ?InitialUpdateFrame@CDocTemplate@@UEAAXPEAVCFrameWnd@@PEAVCDocument@@H@Z
 extern "C" void MS_ABI impl__InitialUpdateFrame_CDocTemplate__UEAAXPEAVCFrameWnd__PEAVCDocument__H_Z(
-    CDocTemplate* pThis, CFrameWnd* pFrame, CDocument* pDoc, int bMakeVisible)
+    CDocTemplate*, CFrameWnd* pFrame, CDocument* pDoc, int bMakeVisible)
 {
-    (void)pThis;
-    const bool mdi = pFrame && pFrame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd));
-
-    if (pDoc) {
-        void* pos = impl__GetFirstViewPosition_CDocument__UEBAPEAXXZ(pDoc);
-        while (pos) {
-            CView* pView = impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAX_Z(pDoc, pos);
-            if (pView && (!mdi || pView->GetParentFrame() == pFrame)) {
-                pView->OnInitialUpdate();
-            }
-        }
-    }
-
-    if (pFrame && pFrame->m_hWnd) {
-        pFrame->CFrameWnd::RecalcLayout(TRUE);
-        if (bMakeVisible) {
-            if (mdi) static_cast<CMDIChildWnd*>(pFrame)->ActivateFrame(SW_SHOW);
-            else pFrame->CFrameWnd::ActivateFrame(SW_SHOW);
-        }
-    }
+    if (pFrame) pFrame->InitialUpdateFrame(pDoc, bMakeVisible);
 }
 // Symbol: ?GetDocString@CDocTemplate@@UEBAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@W4DocStringIndex@1@@Z
 extern "C" int MS_ABI impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(

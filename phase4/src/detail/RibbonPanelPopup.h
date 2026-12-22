@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstring>
+extern "C" const AFX_MSGMAP* impl__GetThisMessageMap_CMFCRibbonPanelMenu__KAPEBUAFX_MSGMAP__XZ();
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(void*);
@@ -16,6 +17,7 @@ struct PanelPopup : CMFCPopupMenu {
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
     }
+    const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCRibbonPanelMenu__KAPEBUAFX_MSGMAP__XZ(); }
     CMFCRibbonPanel* Panel() const {
         CMFCRibbonPanel* panel;
         std::memcpy(&panel, bar + 0x1560, sizeof(panel));

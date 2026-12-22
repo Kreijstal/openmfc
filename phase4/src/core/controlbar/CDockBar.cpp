@@ -52,6 +52,7 @@
 #include <cstring>
 #include <uxtheme.h>
 #include <vssym32.h>
+#include "detail/MessageMapEntries.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base thunks, declared with the signature their mangled name
@@ -1509,7 +1510,7 @@ LRESULT CDockBar::OnSizeParent(WPARAM wParam, LPARAM lParam) {
     return impl__OnSizeParent_CDockBar__IEAA_J_K_J_Z(this, wParam, lParam);
 }
 
-BEGIN_MESSAGE_MAP(CDockBar, CControlBar)
+OPENMFC_BEGIN_MESSAGE_MAP(CDockBar, CControlBar)
     ON_WM_PAINT()
     OPENMFC_MAP_ENTRY(WM_NCPAINT, 0, 0, 0, AfxSig_v_v_v, &ThisClass::OnNcPaint)
     ON_WM_NCCALCSIZE()

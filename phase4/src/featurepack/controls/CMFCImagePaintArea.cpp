@@ -2,8 +2,9 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCImageEditorSupport.h"
 #include <cstring>
+#include "detail/MessageMapEntries.h"
 
-BEGIN_MESSAGE_MAP(CMFCImagePaintArea, CWnd)
+OPENMFC_BEGIN_MESSAGE_MAP(CMFCImagePaintArea, CWnd)
     ON_WM_LBUTTONDOWN()
     ON_WM_LBUTTONUP()
     ON_WM_MOUSEMOVE()

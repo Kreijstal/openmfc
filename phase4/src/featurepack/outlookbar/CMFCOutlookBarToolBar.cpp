@@ -187,15 +187,9 @@ extern "C" void* MS_ABI impl___0CMFCOutlookBarToolBar__QEAA_PEAVCMFCOutlookBarTa
 
 LRESULT OutlookToolbar::WindowProc(UINT message, WPARAM wp, LPARAM lp) {
     switch (message) {
-    case WM_NCCALCSIZE:
-    case WM_NCPAINT:
-        return 0;
     case WM_SIZE:
         AdjustLayout();
         break;
-    case WM_SETCURSOR:
-        return impl__OnSetCursor_CMFCOutlookBarToolBar__QEAAHPEAVCWnd__II_Z(
-            this, CWnd::FromHandle(reinterpret_cast<HWND>(wp)), LOWORD(lp), HIWORD(lp));
     }
     return CMFCToolBar::WindowProc(message, wp, lp);
 }

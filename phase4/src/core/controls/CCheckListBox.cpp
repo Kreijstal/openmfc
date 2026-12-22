@@ -4,10 +4,11 @@
 #include <uxtheme.h>
 #include <vssym32.h>
 #include <vector>
+#include "detail/MessageMapEntries.h"
 
 namespace checklist = openmfc::detail::checklist;
 
-BEGIN_MESSAGE_MAP(CCheckListBox, CListBox)
+OPENMFC_BEGIN_MESSAGE_MAP(CCheckListBox, CWnd)
     ON_WM_CREATE()
     ON_WM_DESTROY()
     ON_WM_KEYDOWN()

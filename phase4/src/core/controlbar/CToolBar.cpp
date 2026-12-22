@@ -7,6 +7,7 @@
 #include "detail/ClassicDockingSupport.h"
 #include <cstddef>
 #include <cstring>
+#include "detail/MessageMapEntries.h"
 
 // ---------------------------------------------------------------------------
 // Bodies marked "transcribed from retail" were decoded from the retail export
@@ -638,18 +639,20 @@ extern "C" void MS_ABI impl__OnBarStyleChange_CToolBar__UEAAXKK_Z(
 }
 // Symbol: ?OnEraseBkgnd@CToolBar@@IEAAHPEAVCDC@@@Z
 extern "C" int MS_ABI impl__OnEraseBkgnd_CToolBar__IEAAHPEAVCDC___Z(CToolBar* pThis, CDC* pDC) {
-    if (!pThis || !pThis->GetSafeHwnd() || !pDC || !pDC->GetSafeHdc()) return FALSE;
-    return static_cast<int>(::DefWindowProcW(
-        pThis->GetSafeHwnd(), WM_ERASEBKGND,
-        reinterpret_cast<WPARAM>(pDC->GetSafeHdc()), 0));
+    return pThis ? static_cast<int>(pThis->Default()) : FALSE;
 }
+extern "C" void MS_ABI impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(const CControlBar*, CRect&, int);
 // Symbol: ?OnNcCalcSize@CToolBar@@IEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
 extern "C" void MS_ABI impl__OnNcCalcSize_CToolBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
     CToolBar* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp) {
-    if (!pThis || !pThis->GetSafeHwnd() || !lpncsp) return;
-    ::DefWindowProcW(pThis->GetSafeHwnd(), WM_NCCALCSIZE,
-                     static_cast<WPARAM>(bCalcValidRects != FALSE),
-                     reinterpret_cast<LPARAM>(lpncsp));
+    // The borders of a control bar are drawn outside the client area.
+    if (!pThis || !lpncsp) return;
+    CRect inside(0, 0, 0, 0);
+    impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(pThis, inside, (pThis->GetBarStyle() & CBRS_ORIENT_HORZ) != 0);
+    lpncsp->rgrc[0].left += inside.left;
+    lpncsp->rgrc[0].top += inside.top;
+    lpncsp->rgrc[0].right += inside.right;
+    lpncsp->rgrc[0].bottom += inside.bottom;
 }
 // Symbol: ?OnNcCreate@CToolBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnNcCreate_CToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(CToolBar* pThis, CREATESTRUCTW* lpCreateStruct) {
@@ -662,7 +665,7 @@ extern "C" int MS_ABI impl__OnNcCreate_CToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(C
 }
 // Symbol: ?OnNcHitTest@CToolBar@@IEAA_JVCPoint@@@Z
 extern "C" __int64 MS_ABI impl__OnNcHitTest_CToolBar__IEAA_JVCPoint___Z(CToolBar* pThis, CPoint point) {
-    return pThis && pThis->GetSafeHwnd() ? ::DefWindowProcW(pThis->GetSafeHwnd(), WM_NCHITTEST, 0, MAKELPARAM(point.x, point.y)) : HTCLIENT;
+    return HTCLIENT;
 }
 // Symbol: ?OnPreserveSizingPolicyHelper@CToolBar@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64, __int64) {
@@ -821,11 +824,15 @@ void CToolBar::OnUpdateCmdUI(CFrameWnd* target, BOOL disableIfNoHandler) {
     impl__OnUpdateCmdUI_CToolBar__UEAAXPEAVCFrameWnd__H_Z(this, target, disableIfNoHandler);
 }
 
+extern "C" void MS_ABI impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(CControlBar*, WINDOWPOS*);
 // Symbol: ?OnWindowPosChanging@CToolBar@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanging_CToolBar__IEAAXPEAUtagWINDOWPOS___Z(CToolBar* pThis, WINDOWPOS* lpWndPos) {
-    if (!pThis || !pThis->GetSafeHwnd() || !lpWndPos) return;
-    ::DefWindowProcW(pThis->GetSafeHwnd(), WM_WINDOWPOSCHANGING, 0,
-                     reinterpret_cast<LPARAM>(lpWndPos));
+    // The borders are redrawn with the bar, so the base class need not invalidate them.
+    if (!pThis || !lpWndPos) return;
+    const DWORD style = pThis->m_dwStyle;
+    pThis->m_dwStyle &= ~CBRS_BORDER_ANY;
+    impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(pThis, lpWndPos);
+    pThis->m_dwStyle = style;
 }
 // Symbol: ?SetOwner@CToolBar@@QEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__SetOwner_CToolBar__QEAAXPEAVCWnd___Z(CToolBar* pThis, CWnd* pOwner) {
@@ -1187,13 +1194,22 @@ void CToolBar::OnSysColorChange() {
     impl__OnSysColorChange_CToolBar__IEAAXXZ(this);
 }
 
-BEGIN_MESSAGE_MAP(CToolBar, CControlBar)
+OPENMFC_BEGIN_MESSAGE_MAP(CToolBar, CControlBar)
     ON_MESSAGE(WM_NCCREATE, &ThisClass::OnNcCreateMessage)
     ON_MESSAGE(TB_SETBUTTONSIZE, &ThisClass::OnSetButtonSize)
     ON_MESSAGE(TB_SETBITMAPSIZE, &ThisClass::OnSetBitmapSize)
     ON_WM_PAINT()
     OPENMFC_MAP_ENTRY(WM_SYSCOLORCHANGE, 0, 0, 0, AfxSig_v_v_v, &ThisClass::OnSysColorChange)
     OPENMFC_MAP_ENTRY(WM_NCPAINT, 0, 0, 0, AfxSig_v_v_v, &ThisClass::OnNcPaint)
+    OPENMFC_EXPORTED_HANDLER(WM_NCHITTEST, 0, 0, 0, AfxSig_l_p, impl__OnNcHitTest_CToolBar__IEAA_JVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CToolBar__IEAAHPEAVCDC___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NCCALCSIZE, 0, 0, 0, AfxSig_v_b_NCCALCSIZEPARAMS, impl__OnNcCalcSize_CToolBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_WINDOWPOSCHANGING, 0, 0, 0, AfxSig_v_v_WINDOWPOS, impl__OnWindowPosChanging_CToolBar__IEAAXPEAUtagWINDOWPOS___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SETTINGCHANGE, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SETFONT, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x436, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x434, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x430, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
 END_MESSAGE_MAP()
 
 // Symbol: ?GetMessageMap@CToolBar@@MEBAPEBUAFX_MSGMAP@@XZ
