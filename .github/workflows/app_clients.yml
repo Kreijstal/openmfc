@@ -33,6 +33,10 @@ jobs:
         run: |
           python tests/build_ui_clients.py --build clients --reference --client ole_binding
           cd clients
-          dir /s /b test_ole_binding_reference.*
-          for /f "delims=" %%x in ('dir /s /b test_ole_binding_reference.exe') do for /L %%i in (1,1,60) do "%%x" & if errorlevel 1 echo touch run %%i failed
+          for /f "delims=" %%x in ('dir /s /b test_ole_binding_reference.exe') do for /L %%i in (1,1,90) do "%%x" & if errorlevel 1 echo touch run %%i failed
           exit /b 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: binding
+          path: clients/test_ole_binding_reference.*
