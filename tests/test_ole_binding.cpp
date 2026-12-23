@@ -448,17 +448,7 @@ void testLegacy(Host& host, SourceWindow& wrapper) {
 }
 }
 
-static LONG CALLBACK Fault(EXCEPTION_POINTERS* e) {
-    static LONG once;
-    if (e->ExceptionRecord->ExceptionCode != 0xc0000005 || InterlockedExchange(&once, 1)) return 0;
-    CONTEXT* c = e->ContextRecord; char out[2000]; int n = 0;
-    DWORD64 mfc = (DWORD64)GetModuleHandleA("mfc140u.dll"), exe = (DWORD64)GetModuleHandleA(0);
-    n += wsprintfA(out + n, "touch fault %I64x mfc+%I64x exe+%I64x rcx %I64x rdx %I64x r8 %I64x stack", (DWORD64)e->ExceptionRecord->ExceptionInformation[1], c->Rip - mfc, c->Rip - exe, c->Rcx, c->Rdx, c->R8);
-    DWORD64* s = (DWORD64*)c->Rsp;
-    for (int i = 0, k = 0; i < 400 && k < 24; ++i) { if (s[i] - mfc < 0x600000) { n += wsprintfA(out + n, " m%I64x", s[i] - mfc); ++k; } else if (s[i] - exe < 0x40000) { n += wsprintfA(out + n, " E%I64x", s[i] - exe); ++k; } }
-    out[n++] = 10; DWORD w; WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), out, n, &w, 0); TerminateProcess(GetCurrentProcess(), 7); return 0;
-}
-int main() { AddVectoredExceptionHandler(1, Fault);
+int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || !AfxOleInit())
         return 2;

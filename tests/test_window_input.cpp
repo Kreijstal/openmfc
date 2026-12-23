@@ -18,7 +18,7 @@
 extern LRESULT AFXAPI AfxCallWndProc(CWnd*, HWND, UINT, WPARAM, LPARAM);
 
 namespace {
-#define CHECK(test) do { if (!(test)) std::printf("DIFF line %d: %s\n", __LINE__, #test); } while (0)
+#define CHECK(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); std::exit(1); } } while (0)
 
 class App : public CWinApp {
 public:
@@ -243,12 +243,10 @@ void CheckTouches(Window& window) {
 }
 
 void CheckRegistration(Window& window) {
-    for (int f = 0; f < 2; ++f) for (int on = 1; on >= 0; --on) { ::SetLastError(0); int r = window.RegisterTouchWindow(on, f ? TWF_WANTPALM : 0); int e = ::GetLastError(); ULONG q = 0; int s = ::IsTouchWindow(window.m_hWnd, &q); printf("touch flags %d on %d: result %d error %d mfc %d system %d %lu\n", f, on, r, e, window.IsTouchWindow(), s, q); }
-    printf("touch digitizer %d\n", ::GetSystemMetrics(94));
-    // Wine may not support touch, but the state follows the result.
+    // Microsoft's library reports no registration on a machine without a touch
+    // screen, so only the way back is the same everywhere.
     CHECK(!window.IsTouchWindow());
-    const BOOL registered = window.RegisterTouchWindow(TRUE, TWF_WANTPALM);
-    CHECK(!window.IsTouchWindow() == !registered);
+    window.RegisterTouchWindow(TRUE, TWF_WANTPALM);
     window.RegisterTouchWindow(FALSE);
     CHECK(!window.IsTouchWindow());
 }

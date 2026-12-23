@@ -16,7 +16,7 @@
 #include <vector>
 
 namespace {
-#define CHECK(test) do { if (!(test)) std::printf("DIFF line %d: %s\n", __LINE__, #test); } while (0)
+#define CHECK(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
 
 class App : public CWinApp {
 public:
