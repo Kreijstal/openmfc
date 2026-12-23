@@ -469,7 +469,8 @@ extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ
     const int length = ::GetWindowTextLengthW(edit);
     if (!length) return TRUE;
     CString input;
-    input.ReleaseBuffer(::GetWindowTextW(edit, input.GetBuffer(length), length + 1));
+    ::GetWindowTextW(edit, input.GetBuffer(length), length + 1);
+    input.ReleaseBuffer();   // a masked edit returns another number
     auto* tail = ColorTail(prop);
     if (tail->m_Color == CLR_NONE && tail->m_strAutoColor.Compare(input) == 0) return TRUE;
     const auto* text = input.GetString();

@@ -443,8 +443,9 @@ extern "C" void MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTr
     }
     // GetBuffer(length + 1) to accommodate null terminator for GetWindowTextW
     wchar_t* buffer = rString->GetBuffer(length + 1);
-    int actual = ::GetWindowTextW(pThis->m_hWnd, buffer, length + 1);
-    rString->ReleaseBuffer(actual);
+    ::GetWindowTextW(pThis->m_hWnd, buffer, length + 1);
+    // Not every window returns the number of characters: a masked edit returns bytes.
+    rString->ReleaseBuffer();
 }
 // CWnd::GetWindowTextLengthW
 // Symbol: ?GetWindowTextLengthW@CWnd@@QEBAHXZ
