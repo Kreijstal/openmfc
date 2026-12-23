@@ -1,89 +1,45 @@
-// CArchive — OpenMFC implementation.
-// Sources: filecore.cpp, global_ctordtor_param.cpp
+// Archive operators for objects of the feature pack, pointers, times and OLE values.
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
 
-// Real parameterized-constructor export thunks for header-defined, publicly
-// constructible MFC classes. Each viewed-as MS_ABI thunk placement-constructs
-// the object with the real ctor body (defined in filecore/olecore/dlgcommon/
-// inetcore or inline in headers) -- NOT a stub. Completes classes that were one
-// export short of full coverage.
 #include "openmfc/afx.h"
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
-#include "openmfc/afxmfc.h"
-#include "openmfc/afxole.h"
-#include "openmfc/afxdisp.h"
-#include "openmfc/afxdb.h"
-#include "openmfc/afxinet.h"
-#include <new>
+#include <oleauto.h>
+
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
 #else
   #define MS_ABI
 #endif
 
-// BSTR + SysReAllocStringLen/SysFreeString, used by the CComBSTR loader below.
-#include <oleauto.h>
-
-// AfxThrowArchiveException lives in another translation unit and exists only as
-// its extern "C" thunk (definition: phase4/src/detail/MfcExceptionsSupport.cpp).
-extern "C" void MS_ABI impl__AfxThrowArchiveException__YAXHPEB_W_Z(
-    int cause, const wchar_t* lpszArchiveName);
-// Definition: phase4/src/detail/MfcExceptionsSupport.cpp.
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
 namespace {
-
-// Retail (client-header) layouts of the value types the free operators at the
-// bottom of this file serialize.  They are local on purpose: OpenMFC's own
-// COleDateTime in include/openmfc/afxole.h carries extra padding
-// fields, and CTime/CTimeSpan/COleDateTimeSpan are not declared in this tree
-// at all.  The offsets are the ones the retail operator bodies address
-// (+0x0/+0x4/+0x8 for COleCurrency, +0x0/+0x8 for COleDateTime and
-// COleDateTimeSpan), which are also those of the real ATL/MFC headers:
-// COleCurrency = { CURRENCY m_cur; CurrencyStatus m_status; } (CURRENCY being
-// { ULONG Lo; LONG Hi; } on little-endian), COleDateTime = { DATE m_dt;
-// DateTimeStatus m_status; }, COleDateTimeSpan = { double m_span;
-// DateTimeSpanStatus m_status; }.
-
-struct S_ArchOleDate {      // COleDateTime and COleDateTimeSpan
-    double m_value;         // +0x0  m_dt / m_span
-    long   m_status;        // +0x8
+// COleDateTime and COleDateTimeSpan have the same members.
+struct OleTime {
+    double value;
+    long status;
 };
-static_assert(offsetof(S_ArchOleDate, m_value) == 0x0, "COleDateTime m_dt");
-static_assert(offsetof(S_ArchOleDate, m_status) == 0x8, "COleDateTime m_status");
-static_assert(sizeof(S_ArchOleDate) == 0x10, "COleDateTime size");
+static_assert(sizeof(OleTime) == 16, "COleDateTime has 16 bytes");
 
-template<class T>T ArGet(CArchive* ar) {
-    T value;
-    *ar>>value;
-    return value;
-}
-template<class T>void ArPut(CArchive* ar,T value) {
-    *ar<<value;
+CArchive* Load(CArchive* archive, OleTime& time) {
+    *archive >> time.status;
+    *archive >> time.value;
+    return archive;
 }
 
+CArchive* Store(CArchive* archive, const OleTime& time) {
+    *archive << time.status;
+    *archive << time.value;
+    return archive;
+}
+
+// Precedes a CTime of 64 bits. Archives of old programs have 32 bits and no mark.
+constexpr DWORD kLongTime = 0x8000000a;
 } // namespace
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 CArchive& CArchive::operator>>(void*& p) {
     uintptr_t value = 0;
@@ -96,51 +52,6 @@ CArchive& CArchive::operator<<(const void* p) {
     Write(&value, sizeof(value));
     return *this;
 }
-// ---------------------------------------------------------------------------
-// IMPLEMENT_SERIAL extraction operators:  CArchive& operator>>(CArchive&, T*&)
-//
-// All 42 retail bodies below were disassembled and are instruction-identical
-// apart from the one data address they load.  Taking CDocItem (RVA 0x254730)
-// as the worked example:
-//
-//     mov  %rdx,%rbx                    ; rbx = &pOb   (2nd arg)
-//     mov  %rcx,%rdi                    ; rdi = &ar    (1st arg)
-//     lea  0x1562d1(%rip),%rdx          ; 2nd arg to the call below
-//     call 0x1801d06e0                  ; ?ReadObject@CArchive@@QEAAPEAVCObject@@PEBUCRuntimeClass@@@Z
-//     mov  %rax,(%rbx)                  ; pOb = returned CObject*
-//     mov  %rdi,%rax                    ; return ar
-//
-// The %rdx operand is the callee's `const CRuntimeClass*` parameter and is a
-// distinct data address per class, i.e. the class's own runtime-class
-// descriptor -- the IMPLEMENT_SERIAL expansion
-//     pOb = (T*)ar.ReadObject(RUNTIME_CLASS(T));  return ar;
-//
-// No CRuntimeClass descriptor carries a name in this host's RVA map, so the
-// per-class identity was established from the data rather than from a symbol
-// lookup: the first qword of a descriptor is CRuntimeClass::m_lpszClassName,
-// and the ASCII string it points at was read out of the retail image for each
-// of the 42 lea targets.  Every one spells its own class ("CDocItem" via
-// 0x1803aaa18 for the worked example above), so no operator below hands
-// ReadObject a sibling's descriptor.  The 42 cited RVAs were likewise checked
-// against the export map, and once addresses and rip displacements are
-// blanked all 42 bodies collapse to the single 13-instruction shape shown,
-// whose only call target is ?ReadObject@CArchive@@QEAAPEAVCObject@@... .
-//
-// The descriptor is reached here through each class's
-// impl__GetThisClass_*__SAPEAUCRuntimeClass__XZ thunk rather than through
-// RUNTIME_CLASS(T).  The reason was checked per class, not assumed: 27 of the
-// 42 (CDockState, CMouseManager, CMFCColorBar, CPaneDialog, ...) are only
-// forward-declared in include/openmfc, so RUNTIME_CLASS(T) would not compile
-// here at all; and for several of those the descriptor the DLL really defines
-// is a file-scope object in a RuntimeClasses.cpp (e.g. `CRuntimeClass
-// classCMouseManager` in featurepack/customize/RuntimeClasses.cpp), not the
-// T::classT static that RUNTIME_CLASS names.  The thunk is the one route valid
-// for all 42.  It is NOT true that these statics are never linkable from
-// inside the DLL -- CDocItem's, for one, is defined by IMPLEMENT_DYNAMIC at
-// phase4/src/detail/OlecoreSupport.cpp:4 -- so do not generalise that from
-// BRIEFING2 s1, which is about methods.
-// Every thunk named below was checked to have a definition under phase4/src.
-//
 #define OPENMFC_ARCHIVE_EXTRACT_OBJ(fn_name, getthisclass_fn)                  \
     extern "C" CRuntimeClass* MS_ABI getthisclass_fn();                        \
     extern "C" CArchive* MS_ABI fn_name(CArchive* ar, CObject** ppOb) {        \
@@ -150,451 +61,281 @@ CArchive& CArchive::operator<<(const void* p) {
     }
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCDocItem@@@Z
-// retail RVA 0x254730
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCDocItem___Z,
                             impl__GetThisClass_CDocItem__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCDockablePane@@@Z
-// retail RVA 0x3fc80
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCDockablePane___Z,
                             impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCDockablePaneAdapter@@@Z
-// retail RVA 0x466c0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCDockablePaneAdapter___Z,
                             impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCHelpComboBoxButton@@@Z
-// retail RVA 0x8b290
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCHelpComboBoxButton___Z,
                             impl__GetThisClass_CHelpComboBoxButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCColorBar@@@Z
-// retail RVA 0x245e0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCColorBar___Z,
                             impl__GetThisClass_CMFCColorBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCColorMenuButton@@@Z
-// retail RVA 0x2a5f0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCColorMenuButton___Z,
                             impl__GetThisClass_CMFCColorMenuButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCCustomizeButton@@@Z
-// retail RVA 0x34eb0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCCustomizeButton___Z,
                             impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCDropDownFrame@@@Z
-// retail RVA 0x5d0c0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCDropDownFrame___Z,
                             impl__GetThisClass_CMFCDropDownFrame__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCDropDownToolBar@@@Z
-// retail RVA 0x5cb90
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCDropDownToolBar___Z,
                             impl__GetThisClass_CMFCDropDownToolBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCDropDownToolbarButton@@@Z
-// retail RVA 0x5dd40
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCDropDownToolbarButton___Z,
                             impl__GetThisClass_CMFCDropDownToolbarButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCMenuBar@@@Z
-// retail RVA 0x8b300
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCMenuBar___Z,
                             impl__GetThisClass_CMFCMenuBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCOutlookBar@@@Z
-// retail RVA 0x97120
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCOutlookBar___Z,
                             impl__GetThisClass_CMFCOutlookBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCOutlookBarPane@@@Z
-// retail RVA 0x98670
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCOutlookBarPane___Z,
                             impl__GetThisClass_CMFCOutlookBarPane__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCOutlookBarPaneAdapter@@@Z
-// retail RVA 0x9ab70
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCOutlookBarPaneAdapter___Z,
                             impl__GetThisClass_CMFCOutlookBarPaneAdapter__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCOutlookBarPaneButton@@@Z
-// retail RVA 0x9ac50
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCOutlookBarPaneButton___Z,
                             impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCPopupMenu@@@Z
-// retail RVA 0xb5240
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCPopupMenu___Z,
                             impl__GetThisClass_CMFCPopupMenu__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCPopupMenuBar@@@Z
-// retail RVA 0xbc4f0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCPopupMenuBar___Z,
                             impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCTasksPane@@@Z
-// retail RVA 0x142680
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCTasksPane___Z,
                             impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCTasksPaneFrameWnd@@@Z
-// retail RVA 0x14a6a0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCTasksPaneFrameWnd___Z,
                             impl__GetThisClass_CMFCTasksPaneFrameWnd__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCTasksPaneToolBar@@@Z
-// retail RVA 0x142160
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCTasksPaneToolBar___Z,
                             impl__GetThisClass_CMFCTasksPaneToolBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBar@@@Z
-// retail RVA 0x14b8f0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBar___Z,
                             impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarButton@@@Z
-// retail RVA 0x15a4f0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarButton___Z,
                             impl__GetThisClass_CMFCToolBarButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarColorButton@@@Z
-// retail RVA 0x23e90
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarColorButton___Z,
                             impl__GetThisClass_CMFCToolBarColorButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarComboBoxButton@@@Z
-// retail RVA 0x15faf0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarComboBoxButton___Z,
                             impl__GetThisClass_CMFCToolBarComboBoxButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarDateTimeCtrl@@@Z
-// retail RVA 0x164010
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarDateTimeCtrl___Z,
                             impl__GetThisClass_CMFCToolBarDateTimeCtrl__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarEditBoxButton@@@Z
-// retail RVA 0x165cb0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarEditBoxButton___Z,
                             impl__GetThisClass_CMFCToolBarEditBoxButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarFontComboBox@@@Z
-// retail RVA 0x167640
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarFontComboBox___Z,
                             impl__GetThisClass_CMFCToolBarFontComboBox__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarFontSizeComboBox@@@Z
-// retail RVA 0x168520
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarFontSizeComboBox___Z,
                             impl__GetThisClass_CMFCToolBarFontSizeComboBox__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarMenuButton@@@Z
-// retail RVA 0x170dd0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarMenuButton___Z,
                             impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarSpinEditBoxButton@@@Z
-// retail RVA 0x17d5a0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarSpinEditBoxButton___Z,
                             impl__GetThisClass_CMFCToolBarSpinEditBoxButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMFCToolBarSystemMenuButton@@@Z
-// retail RVA 0x17dc90
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMFCToolBarSystemMenuButton___Z,
                             impl__GetThisClass_CMFCToolBarSystemMenuButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMouseManager@@@Z
-// retail RVA 0x90870
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMouseManager___Z,
                             impl__GetThisClass_CMouseManager__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCMultiPaneFrameWnd@@@Z
-// retail RVA 0x92420
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCMultiPaneFrameWnd___Z,
                             impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCPaneDialog@@@Z
-// retail RVA 0xaaf60
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCPaneDialog___Z,
                             impl__GetThisClass_CPaneDialog__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCPaneFrameWnd@@@Z
-// retail RVA 0xad6a0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCPaneFrameWnd___Z,
                             impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCRichEditCntrItem@@@Z
-// retail RVA 0x285c10
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCRichEditCntrItem___Z,
                             impl__GetThisClass_CRichEditCntrItem__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCTabbedPane@@@Z
-// retail RVA 0x1371b0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCTabbedPane___Z,
                             impl__GetThisClass_CTabbedPane__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCTasksPaneHistoryButton@@@Z
-// retail RVA 0x141f60
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCTasksPaneHistoryButton___Z,
                             impl__GetThisClass_CTasksPaneHistoryButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCTasksPaneMenuButton@@@Z
-// retail RVA 0x1420c0
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCTasksPaneMenuButton___Z,
                             impl__GetThisClass_CTasksPaneMenuButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCTasksPaneNavigateButton@@@Z
-// retail RVA 0x141c80
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCTasksPaneNavigateButton___Z,
                             impl__GetThisClass_CTasksPaneNavigateButton__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAPEAVCUserTool@@@Z
-// retail RVA 0x181140
 OPENMFC_ARCHIVE_EXTRACT_OBJ(impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCUserTool___Z,
                             impl__GetThisClass_CUserTool__SAPEAUCRuntimeClass__XZ)
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAVCComBSTR@ATL@@@Z
-// CArchive& operator>>(CArchive& ar, ATL::CComBSTR& bstr)
-// Transcribed from the retail body at RVA 0x26de30 (mfc140, the ANSI twin;
-// the same bytes are the mfc140u export entry at RVA 0x26f020).  Every other
-// address in this comment (FillBuffer, Read, the IAT slots, the je target)
-// is likewise an mfc140 (ANSI) address:
-//     testb $0x1,0x20(%rcx)          ; m_nMode & CArchive::load
-//     je    0x26def9                 ;   -> AfxThrowArchiveException(4, m_strFileName)
-//     <inline 4-byte read of the length out of the archive buffer, with
-//      FillBuffer @0x1cfc70 when m_lpBufCur+4 > m_lpBufMax>
-//     mov   (%rsi),%rcx              ; rcx = bstr.m_str
-//     if (nLen != 0) {
-//         movq $0,(%rsi)             ; bstr.m_str = NULL
-//         tmp = old m_str;
-//         SysReAllocStringLen(&tmp, NULL, nLen)   ; oleaut32 ord#5
-//         if (that succeeded)
-//             if (CArchive::Read(ar, tmp, nLen*2) != nLen*2)   ; Read @0x1cf7f0
-//                 AfxThrowArchiveException(3 /*endOfFile*/, NULL);
-//         if (bstr.m_str != tmp) { SysFreeString(bstr.m_str);  ; oleaut32 ord#6
-//                                  bstr.m_str = tmp; }
-//     } else {
-//         SysFreeString(bstr.m_str); bstr.m_str = NULL;
-//     }
-//     return ar;
-// The two oleaut32 entries were resolved through the import table: IAT slot
-// 0x1802c4ac8 -> OLEAUT32 ord#5 (SysReAllocStringLen), 0x1802c4a08 -> ord#6
-// (SysFreeString).  Exception causes 4 and 3 match CArchiveException::writeOnly
-// and ::endOfFile in include/openmfc/afxwin.h.
-// ATL::CComBSTR is not declared anywhere in this tree; retail dereferences the
-// reference straight at offset 0 as a BSTR, so the parameter is taken as BSTR*.
-// One deliberate difference: retail passes its m_strFileName to
-// AfxThrowArchiveException, and OpenMFC's CArchive has no such member, so NULL
-// is passed instead.
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCComBSTR_ATL___Z(
-        CArchive* ar, BSTR* pbstr) {
-    if (ar == nullptr || pbstr == nullptr) return ar;
-    if (!ar->IsLoading()) {
-        impl__AfxThrowArchiveException__YAXHPEB_W_Z(CArchiveException::writeOnly, ar->m_strFileName.GetString());
-        return ar;
-    }
-
-    unsigned int nLen = 0;
-    *ar>>nLen;
-
-    BSTR bstrTmp = *pbstr;
-    *pbstr = nullptr;
-    if (nLen != 0) {
-        if (::SysReAllocStringLen(&bstrTmp, nullptr, nLen)) {
-            const unsigned int nBytes = nLen * 2u;
-            if (ar->Read(bstrTmp, nBytes) != nBytes) {
-                impl__AfxThrowArchiveException__YAXHPEB_W_Z(CArchiveException::endOfFile, nullptr);
-            }
+        CArchive* archive, BSTR* text)
+{
+    DWORD length = 0;
+    *archive >> length;
+    if (!length) {
+        ::SysFreeString(*text);
+        *text = nullptr;
+    } else if (::SysReAllocStringLen(text, nullptr, length)) {
+        // A length that cannot be allocated leaves the string as it was.
+        const UINT size = length * sizeof(wchar_t);
+        if (archive->Read(*text, size) != size) {
+            ::SysFreeString(*text);
+            *text = nullptr;
+            AfxThrowArchiveException(CArchiveException::endOfFile);
         }
-        if (*pbstr != bstrTmp) {
-            if (*pbstr != nullptr) ::SysFreeString(*pbstr);
-            *pbstr = bstrTmp;
-        }
-    } else if (bstrTmp != nullptr) {
-        ::SysFreeString(bstrTmp);
     }
-    return ar;
+    return archive;
 }
 
-// ---------------------------------------------------------------------------
-// Value-type insertion/extraction operators and the string-length helpers.
-//
-// Every body below was transcribed from the retail mfc140u.dll export (RVA of
-// each function's entry cited per symbol).  Retail inlines CArchive's primitive
-// operator<</operator>> into all of them, so each primitive step there is
-//     test  $0x1,0x20(%rcx)              ; m_nMode & CArchive::load
-//     <throw on wrong mode>
-//     if (m_lpBufCur + n > m_lpBufMax) Flush() / FillBuffer(...)
-//     copy n bytes at m_lpBufCur;  m_lpBufCur += n
-// with Flush = ?Flush@CArchive@@QEAAXXZ (0x1d1be0, mfc140u), FillBuffer =
-// ?FillBuffer@CArchive@@QEAAXI@Z (0x1d1cc0, mfc140u) and the throw being
-// ?AfxThrowArchiveException@@YAXHPEB_W@Z (0x1d3610, mfc140u) called with
-// m_strFileName (the CString at this+0x18, read through GetString at 0x2e10).
-// The throw cause is CArchiveException::writeOnly (4) for a load from a storing
-// archive and ::readOnly (2) for a store into a loading archive.
-//
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAVCOleCurrency@@@Z
-// CArchive& operator>>(CArchive& ar, COleCurrency& curSrc)
-// Transcribed from retail RVA 0x26f9d0 (mfc140u): three 4-byte loads, stored
-// in this order to curSrc+0x8 (m_status), curSrc+0x4 (m_cur.Hi) and
-// curSrc+0x0 (m_cur.Lo).  Returns ar.
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCOleCurrency___Z(
-        CArchive* ar, COleCurrency* cur) {
-    if (ar == nullptr || cur == nullptr) return ar;
-    cur->m_status = static_cast<COleCurrency::CurrencyStatus>(ArGet<long>(ar));
-    cur->m_cur.Hi       = ArGet<long>(ar);
-    cur->m_cur.Lo       = ArGet<unsigned long>(ar);
-    return ar;
+        CArchive* archive, COleCurrency* currency)
+{
+    long status = 0;
+    *archive >> status;
+    currency->m_status = static_cast<COleCurrency::CurrencyStatus>(status);
+    *archive >> currency->m_cur.Hi;
+    *archive >> currency->m_cur.Lo;
+    return archive;
 }
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAVCOleDateTime@ATL@@@Z
-// CArchive& operator>>(CArchive& ar, ATL::COleDateTime& dtSrc)
-// Transcribed from retail RVA 0x26fb90 (mfc140u): a 4-byte load into
-// dtSrc+0x8 (m_status), then an 8-byte load into dtSrc+0x0 (m_dt).
-// The COleDateTimeSpan overload below resolves (by export ordinal, through
-// mfc140u's export address table) to this same entry, 0x26fb90: the two
-// classes share the {double at +0; status at +8} shape and the linker folded
-// the identical bodies.
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCOleDateTime_ATL___Z(
-        CArchive* ar, S_ArchOleDate* dt) {
-    if (ar == nullptr || dt == nullptr) return ar;
-    dt->m_status = ArGet<long>(ar);
-    dt->m_value  = ArGet<double>(ar);
-    return ar;
-}
+        CArchive* archive, OleTime* value)
+{ return Load(archive, *value); }
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAVCOleDateTimeSpan@ATL@@@Z
-// CArchive& operator>>(CArchive& ar, ATL::COleDateTimeSpan& dtSpanSrc)
-// Same retail entry as the COleDateTime extractor: RVA 0x26fb90 (mfc140u).
-// Status (+0x8, 4 bytes) first, then m_span (+0x0, 8 bytes).
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCOleDateTimeSpan_ATL___Z(
-        CArchive* ar, S_ArchOleDate* span) {
-    return impl___5_YAAEAVCArchive__AEAV0_AEAVCOleDateTime_ATL___Z(ar, span);
-}
+        CArchive* archive, OleTime* value)
+{ return Load(archive, *value); }
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAVCTime@ATL@@@Z
-// CArchive& operator>>(CArchive& ar, ATL::CTime& rtime)
-// Transcribed from retail RVA 0x274ac0 (mfc140u):
-//     n = <4-byte load, sign-extended (movslq)>;
-//     if ((DWORD)n == 0x8000000A) n = <8-byte load>;
-//     rtime.m_time = n;   return ar;
-// 0x8000000A is the marker the CTime inserter below writes ahead of the
-// 64-bit value; a bare 32-bit value is the older format and is sign-extended.
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCTime_ATL___Z(
-        CArchive* ar, long long* ptime) {
-    if (ar == nullptr || ptime == nullptr) return ar;
-    long long t = ArGet<int>(ar);
-    if (static_cast<unsigned int>(t) == 0x8000000Au)
-        t = ArGet<long long>(ar);
-    *ptime = t;
-    return ar;
+        CArchive* archive, long long* value)
+{
+    long seconds = 0;
+    *archive >> seconds;
+    if (static_cast<DWORD>(seconds) == kLongTime) *archive >> *value;
+    else *value = seconds;
+    return archive;
 }
 
 // Symbol: ??5@YAAEAVCArchive@@AEAV0@AEAVCTimeSpan@ATL@@@Z
-// CArchive& operator>>(CArchive& ar, ATL::CTimeSpan& rtimeSpan)
-// Transcribed from retail RVA 0x274bf0 (mfc140u): one 4-byte load,
-// sign-extended (movslq) into the 8-byte m_timeSpan.  Returns ar.
 extern "C" CArchive* MS_ABI impl___5_YAAEAVCArchive__AEAV0_AEAVCTimeSpan_ATL___Z(
-        CArchive* ar, long long* pspan) {
-    if (ar == nullptr || pspan == nullptr) return ar;
-    *pspan = ArGet<int>(ar);
-    return ar;
+        CArchive* archive, long long* value)
+{
+    long seconds = 0;
+    *archive >> seconds;
+    *value = seconds;
+    return archive;
 }
 
 // Symbol: ??6@YAAEAVCArchive@@AEAV0@VCComBSTR@ATL@@@Z
-// CArchive& operator<<(CArchive& ar, ATL::CComBSTR string)
-// Transcribed from retail RVA 0x26ef70 (mfc140u):
-//     len = SysStringLen(string.m_str);            ; before the mode test
-//     <mode test: loading -> throw readOnly (2)>
-//     <4-byte store of len>
-//     if (SysStringLen(string.m_str) != 0)
-//         CArchive::Write(ar, string.m_str, SysStringLen(string.m_str)*2);
-//                                                  ; Write = 0x1d1a70 (mfc140u)
-//     SysFreeString(string.m_str);                 ; destroys the by-value arg
-//     return ar;
-// mfc140u IAT slots resolved with iatu.py: 0x1802c69d0 -> OLEAUT32 ord#7
-// (SysStringLen), 0x1802c69d8 -> OLEAUT32 ord#6 (SysFreeString).
-// The CComBSTR is passed by value; under the MSVC x64 ABI a non-trivially-
-// copyable argument arrives as a pointer to the caller's temporary and the
-// CALLEE destroys it, hence the SysFreeString at the end and BSTR* here.
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCComBSTR_ATL___Z(
-        CArchive* ar, BSTR* pbstr) {
-    if (ar == nullptr || pbstr == nullptr) return ar;
-    struct ArgumentLifetime {
-        BSTR* argument;
-        ~ArgumentLifetime() {::SysFreeString(*argument);}
-    } lifetime{pbstr};
-    ArPut<unsigned int>(ar, ::SysStringLen(*pbstr));
-    if (::SysStringLen(*pbstr) != 0)
-        ar->Write(*pbstr, ::SysStringLen(*pbstr) * 2u);
-    return ar;
+        CArchive* archive, BSTR* text)
+{
+    const UINT length = ::SysStringLen(*text);
+    *archive << static_cast<DWORD>(length);
+    if (length) archive->Write(*text, length * sizeof(wchar_t));
+    ::SysFreeString(*text);
+    *text = nullptr;
+    return archive;
 }
 
 // Symbol: ??6@YAAEAVCArchive@@AEAV0@VCOleCurrency@@@Z
-// CArchive& operator<<(CArchive& ar, COleCurrency curSrc)
-// Transcribed from retail RVA 0x26f8e0 (mfc140u).  The 16-byte COleCurrency
-// arrives by pointer (%rdx) to the caller's copy; retail stores, 4 bytes each,
-// curSrc+0x8 (m_status), curSrc+0x4 (m_cur.Hi), curSrc+0x0 (m_cur.Lo).
-// No destructor call follows (COleCurrency's is trivial).
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCOleCurrency___Z(
-        CArchive* ar, const COleCurrency* cur) {
-    if (ar == nullptr || cur == nullptr) return ar;
-    ArPut<long>(ar, cur->m_status);
-    ArPut<long>(ar, cur->m_cur.Hi);
-    ArPut<unsigned long>(ar, cur->m_cur.Lo);
-    return ar;
+        CArchive* archive, const COleCurrency* currency)
+{
+    *archive << static_cast<long>(currency->m_status);
+    *archive << currency->m_cur.Hi;
+    *archive << currency->m_cur.Lo;
+    return archive;
 }
 
 // Symbol: ??6@YAAEAVCArchive@@AEAV0@VCOleDateTime@ATL@@@Z
-// CArchive& operator<<(CArchive& ar, ATL::COleDateTime dateSrc)
-// Transcribed from retail RVA 0x26fad0 (mfc140u): by-pointer argument; stores
-// dateSrc+0x8 (m_status, 4 bytes) then dateSrc+0x0 (m_dt, 8 bytes, movsd).
-// The COleDateTimeSpan inserter resolves by ordinal to this same entry.
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCOleDateTime_ATL___Z(
-        CArchive* ar, const S_ArchOleDate* dt) {
-    if (ar == nullptr || dt == nullptr) return ar;
-    ArPut<long>(ar, dt->m_status);
-    ArPut<double>(ar, dt->m_value);
-    return ar;
-}
+        CArchive* archive, const OleTime* value)
+{ return Store(archive, *value); }
 
 // Symbol: ??6@YAAEAVCArchive@@AEAV0@VCOleDateTimeSpan@ATL@@@Z
-// CArchive& operator<<(CArchive& ar, ATL::COleDateTimeSpan dateSpanSrc)
-// Same retail entry as the COleDateTime inserter: RVA 0x26fad0 (mfc140u).
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCOleDateTimeSpan_ATL___Z(
-        CArchive* ar, const S_ArchOleDate* span) {
-    return impl___6_YAAEAVCArchive__AEAV0_VCOleDateTime_ATL___Z(ar, span);
-}
+        CArchive* archive, const OleTime* value)
+{ return Store(archive, *value); }
 
 // Symbol: ??6@YAAEAVCArchive@@AEAV0@VCTime@ATL@@@Z
-// CArchive& operator<<(CArchive& ar, ATL::CTime time)
-// Transcribed from retail RVA 0x274a20 (mfc140u).  CTime is 8 bytes and is
-// passed by value IN %rdx (the __time64_t itself, not a pointer).  Retail
-// stores the 4-byte marker 0x8000000A, then the 8-byte time.
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCTime_ATL___Z(
-        CArchive* ar, long long t) {
-    if (ar == nullptr) return ar;
-    ArPut<unsigned int>(ar, 0x8000000Au);
-    ArPut<long long>(ar, t);
-    return ar;
+        CArchive* archive, long long value)
+{
+    *archive << kLongTime;
+    *archive << value;
+    return archive;
 }
 
 // Symbol: ??6@YAAEAVCArchive@@AEAV0@VCTimeSpan@ATL@@@Z
-// CArchive& operator<<(CArchive& ar, ATL::CTimeSpan timeSpan)
-// Transcribed from retail RVA 0x274b80 (mfc140u).  The 8-byte span arrives in
-// %rdx.  FIRST, before any mode test: if span > 0xFFFFFFFF (signed 64-bit
-// compare, `cmp %rax,%rdx; jg`) retail calls ?AfxThrowInvalidArgException@@YAXXZ
-// (0x227720, mfc140u).  Negative spans pass that test.  Then the low 32 bits
-// are stored as one 4-byte value.
 extern "C" CArchive* MS_ABI impl___6_YAAEAVCArchive__AEAV0_VCTimeSpan_ATL___Z(
-        CArchive* ar, long long span) {
-    if (ar == nullptr) return ar;
-    if (span > 0xFFFFFFFFll) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-        return ar;
-    }
-    ArPut<unsigned int>(ar, static_cast<unsigned int>(span));
-    return ar;
+        CArchive* archive, long long value)
+{
+    // Only 32 bits are stored; a longer time cannot be.
+    if (value > 0xffffffffLL) impl__AfxThrowInvalidArgException__YAXXZ();
+    *archive << static_cast<DWORD>(value);
+    return archive;
 }

@@ -189,10 +189,10 @@ bool HasFocusInside(const CMFCPropertyGridCtrl* grid) {
 }
 
 // The focus has left the editor and the list of a property. The grid may not have had it itself.
-void EditorLostFocus(CMFCPropertyGridCtrl* grid) {
+void EditorLostFocus(CMFCPropertyGridCtrl* grid, bool list) {
     auto& me = Of(grid);
     if (!me.m_pSel || !Of(me.m_pSel).m_pWndInPlace || HasFocusInside(grid)) return;
-    if (!me.m_pSel->OnEditKillFocus()) return;
+    if (!list && !me.m_pSel->OnEditKillFocus()) return;
     if (grid->EndEditItem(TRUE))
         impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z(grid, CWnd::FromHandle(::GetFocus()));
     else if (me.m_pSel && Of(me.m_pSel).m_pWndInPlace)
@@ -1209,12 +1209,12 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z
 
 // Symbol: ?OnEditKillFocus@CMFCPropertyGridCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnEditKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    EditorLostFocus(pThis);
+    EditorLostFocus(pThis, false);
 }
 
 // Symbol: ?OnComboKillFocus@CMFCPropertyGridCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__OnComboKillFocus_CMFCPropertyGridCtrl__IEAAXXZ(CMFCPropertyGridCtrl* pThis) {
-    EditorLostFocus(pThis);
+    EditorLostFocus(pThis, true);
 }
 
 // Symbol: ?OnChar@CMFCPropertyGridCtrl@@IEAAXIII@Z

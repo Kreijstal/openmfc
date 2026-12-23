@@ -78,6 +78,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/MenuTearOffSupport.h"
 #include "detail/OleFeaturePackSupport.h"
 #include "detail/MfccoreSupport.h"
 
@@ -100,6 +101,7 @@
 // manager is the real m_dockManager of FeaturePackInPlaceFrame; OpenMFC's
 // CFrameImpl is an address-keyed token (core/frame/CFrameImpl.cpp), so the
 // token is this+0x298, inside the frame's otherwise unused m_frameStorage.
+extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void*);
 extern "C" int MS_ABI impl__DeleteToolBar_CFrameImpl__IEAAHPEAVCMFCToolBar___Z(void* pThis, void* pToolBar);
 extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__PEAVCFrameWnd___Z(
     void* pThis, void* pPopupMenu, CFrameWnd* pWnd);
@@ -360,12 +362,10 @@ extern "C" void MS_ABI impl__OnActivate_COleDocIPFrameWndEx__IEAAXIPEAVCWnd__H_Z
     if (pThis) pThis->HandleActivate(nState, pWndOther, bMinimized);
 }
 
-// CFrameWnd::OnClose runs CFrameImpl::OnCloseFrame for every frame with a
-// registered CFrameImpl, so the application is told exactly once.
 // Symbol: ?OnClose@COleDocIPFrameWndEx@@IEAAXXZ
 extern "C" void MS_ABI impl__OnClose_COleDocIPFrameWndEx__IEAAXXZ(
     FeaturePackInPlaceFrame* pThis) {
-    if (pThis) impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
+    if (pThis) pThis->HandleClose();
 }
 
 // COleDocIPFrameWndEx::OnClosePopupMenu(CMFCPopupMenu*) -- mfc140u RVA 0x95500 (shared body),

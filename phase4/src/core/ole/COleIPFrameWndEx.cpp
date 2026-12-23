@@ -27,6 +27,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/MenuTearOffSupport.h"
 #include "detail/OleFeaturePackSupport.h"
 #include "detail/MfccoreSupport.h"
 
@@ -50,6 +51,7 @@
 // manager is the real m_dockManager of FeaturePackInPlaceFrame; OpenMFC's
 // CFrameImpl is an address-keyed token (core/frame/CFrameImpl.cpp), so the
 // token is this+0x298, inside the frame's otherwise unused m_frameStorage.
+extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void*);
 extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, CFrameWnd* pFrame);
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis);
 extern "C" int MS_ABI impl__DeleteToolBar_CFrameImpl__IEAAHPEAVCMFCToolBar___Z(void* pThis, void* pToolBar);
@@ -240,6 +242,7 @@ LRESULT FeaturePackInPlaceFrame::OnToolBarMenuMessage(WPARAM, LPARAM) { return 1
 
 BEGIN_MESSAGE_MAP(FeaturePackInPlaceFrame, COleIPFrameWnd)
     OPENMFC_MAP_ENTRY(WM_ACTIVATE, 0, 0, 0, AfxSig_ACTIVATE, &FeaturePackInPlaceFrame::HandleActivate)
+    OPENMFC_MAP_ENTRY(WM_CLOSE, 0, 0, 0, AfxSig_v_v_v, &FeaturePackInPlaceFrame::HandleClose)
     OPENMFC_MAP_ENTRY(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, &FeaturePackInPlaceFrame::HandleDestroy)
     OPENMFC_MAP_ENTRY(WM_MENUCHAR, 0, 0, 0, AfxSig_l_uu_M, &FeaturePackInPlaceFrame::HandleMenuChar)
     ON_MESSAGE(WM_MDISETMENU, &FeaturePackInPlaceFrame::OnSetMenuMessage)
@@ -366,6 +369,11 @@ BOOL FeaturePackInPlaceFrame::LoadFrame(UINT resource, DWORD style, CWnd* parent
 
 // The previously active frame is remembered so that nested in-place frames
 // hand the top-level role back when they are deactivated.
+void FeaturePackInPlaceFrame::HandleClose() {
+    if (auto* impl = openmfc::detail::FindTearOffFrameImpl(this)) impl__OnCloseFrame_CFrameImpl__IEAAXXZ(impl);
+    impl__OnClose_CFrameWnd__IEAAXXZ(this);
+}
+
 void FeaturePackInPlaceFrame::HandleActivate(UINT state, CWnd* other, BOOL minimized) {
     impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z(this, state, other, minimized);
     if (state != WA_INACTIVE) {
@@ -654,12 +662,10 @@ extern "C" void MS_ABI impl__OnActivate_COleIPFrameWndEx__IEAAXIPEAVCWnd__H_Z(
     if (pThis) pThis->HandleActivate(nState, pWndOther, bMinimized);
 }
 
-// CFrameWnd::OnClose runs CFrameImpl::OnCloseFrame for every frame with a
-// registered CFrameImpl, so the application is told exactly once.
 // Symbol: ?OnClose@COleIPFrameWndEx@@IEAAXXZ
 extern "C" void MS_ABI impl__OnClose_COleIPFrameWndEx__IEAAXXZ(
     FeaturePackInPlaceFrame* pThis) {
-    if (pThis) impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
+    if (pThis) pThis->HandleClose();
 }
 
 // COleIPFrameWndEx::OnClosePopupMenu(CMFCPopupMenu*) -- mfc140u RVA 0x95500 (shared body),

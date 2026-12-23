@@ -111,11 +111,36 @@ CString WindowText(CWnd* window) {
     return text;
 }
 
+// Windows still uses the list after it has told that the focus is gone. A list that is closed
+// by this notification is destroyed when the message is over; Microsoft's library crashes here.
+thread_local CWnd* losingFocus;
+thread_local bool closeAfterFocus;
+
+LRESULT CALLBACK ComboProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR id, DWORD_PTR data) {
+    if (message == WM_NCDESTROY) ::RemoveWindowSubclass(window, ComboProc, id);
+    if (message != WM_KILLFOCUS || losingFocus) return ::DefSubclassProc(window, message, wParam, lParam);
+    auto* combo = reinterpret_cast<CWnd*>(data);
+    losingFocus = combo;
+    closeAfterFocus = false;
+    const LRESULT result = ::DefSubclassProc(window, message, wParam, lParam);
+    losingFocus = nullptr;
+    if (closeAfterFocus) {
+        combo->DestroyWindow();
+        delete combo;
+    }
+    return result;
+}
+
 // Messages of the closing window find the property without an editor.
 template<class Window> void Close(Window*& window) {
     Window* closing = window;
     window = nullptr;
     if (!closing) return;
+    if (closing == losingFocus) {
+        closeAfterFocus = true;
+        closing->ShowWindow(SW_HIDE);
+        return;
+    }
     closing->DestroyWindow();
     delete closing;
 }
@@ -860,6 +885,7 @@ extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT__
         me.m_pWndCombo = pThis->CreateCombo(me.m_pWndList, rectCombo);
         if (me.m_pWndCombo) {
             const HWND combo = me.m_pWndCombo->m_hWnd;
+            ::SetWindowSubclass(combo, ComboProc, 1, reinterpret_cast<DWORD_PTR>(static_cast<CWnd*>(me.m_pWndCombo)));
             ::SendMessageW(combo, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
             for (int i = 0; i < pThis->GetOptionCount(); ++i)
                 ::SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(pThis->GetOption(i)));
