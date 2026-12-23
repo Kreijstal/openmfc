@@ -31,7 +31,7 @@ jobs:
       - run: gh run download 51393466948 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          python tests/build_ui_clients.py --build clients --reference --client app_recovery --client html_hosting
+          python tests/build_ui_clients.py --build clients --reference --client property_grid
           cd clients
           exit /b 0
       - if: always()
