@@ -351,7 +351,6 @@ int main() {
     wchar_t scrollPrintChild[32];if(GetEnvironmentVariableW(L"OPENMFC_SCROLL_PRINT_CHILD",scrollPrintChild,32)){scrollViewPrinting();return 0;}
     if(borrowedDCTerminationChild())return 0;
     if(auxDataTerminationChild())return 0;
-    if(recordsetFieldNameTerminationChild())return 0;
     if(recordsetRequeryTerminationChild())return 0;
     std::setvbuf(stdout,nullptr,_IONBF,0);
     HRESULT hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);

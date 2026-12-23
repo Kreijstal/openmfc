@@ -5,104 +5,47 @@
 
 #include "detail/GdicoreSupport.h"
 #include "detail/D2DTextSupport.h"
+#include <cstdlib>
+#include <cstring>
 #include <new>
+#include <vector>
 
-// Thunks defined with their own class that the D2D forwards below need.
-//   VerifyResource:                phase4/src/core/d2d/CD2DResource.cpp
-//   Attach (CBitmapRenderTarget):  phase4/src/core/d2d/CBitmapRenderTarget.cpp
-//   Attach/Detach (CD2DBrush):     phase4/src/core/d2d/CD2DBrush.cpp
-//   Attach/Detach (CD2DBitmap):    phase4/src/core/d2d/CD2DBitmap.cpp
 extern "C" int MS_ABI impl__VerifyResource_CRenderTarget__IEAAHPEAVCD2DResource___Z(void* self, void* pResource);
-extern "C" void MS_ABI impl__Attach_CBitmapRenderTarget__QEAAXPEAUID2D1BitmapRenderTarget___Z(void* pThis, void* pBitmapTarget);
-extern "C" void MS_ABI impl__Attach_CD2DBrush__QEAAXPEAUID2D1Brush___Z(void* pThis, void* pBrush);
-extern "C" void* MS_ABI impl__Detach_CD2DBrush__QEAAPEAUID2D1Brush__XZ(void* pThis);
-extern "C" void MS_ABI impl__Attach_CD2DBitmap__QEAAXPEAUID2D1Bitmap___Z(void* pThis, void* pBitmap);
-extern "C" void* MS_ABI impl__Detach_CD2DBitmap__QEAAPEAUID2D1Bitmap__XZ(void* pThis);
 
 namespace {
 
-// Retail mfc140u ctor RVA 0xd5110 initializes the native pointer at +0x8,
-// CObList at +0x10 and cached default text format at +0x48 (sizeof 80).
-// Client-inline getters read those fields directly.
 ID2D1RenderTarget* RenderTargetOf(const CRenderTarget* pThis) {
-    if (!pThis) return nullptr;
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    return pThis->m_pRenderTarget;
+    return pThis ? pThis->m_pRenderTarget : nullptr;
 }
 
-// Retail CRenderTarget::VerifyResource (mfc140u RVA 0xd5540, not exported by name in the
-// RVA map; resolved through the export address table):
-//   if (pResource == NULL) return FALSE;
-//   if (pResource->IsValid()) return TRUE;               // vslot 8: CD2DBrush's is `m_pBrush != NULL`
-//                                                        // (slot 8 of the CD2DBrush vftable -> mfc140u RVA 0xd7160)
-//   return SUCCEEDED(pResource->Create(this));           // vslot 6 -- Create, not ReCreate: ReCreate (vslot 5,
-//                                                        // mfc140u RVA 0xd28f0) is Destroy() then Create()
 bool VerifyResourceOf(CRenderTarget* pThis, void* pResource) {
-    return pResource != nullptr &&
-           impl__VerifyResource_CRenderTarget__IEAAHPEAVCD2DResource___Z(pThis, pResource) != 0;
+    return impl__VerifyResource_CRenderTarget__IEAAHPEAVCD2DResource___Z(pThis, pResource) != FALSE;
 }
 
-// Retail reads the wrapped interface at +0x18 of every CD2DResource-derived wrapper
-// (`mov 0x18(%reg),...` in DrawBitmap / FillOpacityMask / DrawGlyphRun / DrawRectangle).
-// Retail CD2DResource (ctor at mfc140u RVA 0xd2800) is vptr, a BOOL at +0x8 (the
-// bAutoDestroy argument), CRenderTarget* m_pParentTarget at +0x10, so the first derived
-// member -- m_pBrush, m_pBitmap, ... -- lands at +0x18 (the CD2DBrush ctor at RVA 0xd2b70
-// zeroes exactly that slot).  This tree stores those in the CD2DBrushState / CD2DBitmapState
-// side tables (detail/ManualSmallStubImplementationsSupport.h) instead.  The only way
-// to reach them from here through exported entry points is the wrapper's own
-// Detach/Attach pair: Detach hands back the stored interface and clears the slot,
-// Attach puts the same pointer back.  Nothing is created when the wrapper has no
-// state (Detach returns nullptr without inserting, and Attach is then skipped), so
-// the tables are left exactly as found.  A wrapper with no state, or with no
-// interface yet, yields nullptr.
-ID2D1Brush* BrushInterfaceOf(void* pBrush) {
-    if (!pBrush) return nullptr;
-    void* brush = impl__Detach_CD2DBrush__QEAAPEAUID2D1Brush__XZ(pBrush);
-    if (brush) impl__Attach_CD2DBrush__QEAAXPEAUID2D1Brush___Z(pBrush, brush);
-    return static_cast<ID2D1Brush*>(brush);
+ID2D1Brush* BrushOf(void* brush) { return static_cast<CD2DBrush*>(brush)->m_pBrush; }
+ID2D1Bitmap* BitmapOf(void* bitmap) { return static_cast<CD2DBitmap*>(bitmap)->m_pBitmap; }
+ID2D1Geometry* GeometryOf(void* geometry) { return static_cast<CD2DGeometry*>(geometry)->m_pGeometry; }
+D2D1_POINT_2F PointOf(const CD2DPointF& point) { return {point.x, point.y}; }
+D2D1_RECT_F RectOf(const CD2DRectF& rect) { return {rect.left, rect.top, rect.right, rect.bottom}; }
+D2D1_ELLIPSE EllipseOf(const CD2DEllipse& ellipse) {
+    return {PointOf(ellipse.point), ellipse.radius.width, ellipse.radius.height};
 }
-ID2D1Bitmap* BitmapInterfaceOf(void* pBitmap) {
-    if (!pBitmap) return nullptr;
-    void* bitmap = impl__Detach_CD2DBitmap__QEAAPEAUID2D1Bitmap__XZ(pBitmap);
-    if (bitmap) impl__Attach_CD2DBitmap__QEAAXPEAUID2D1Bitmap___Z(pBitmap, bitmap);
-    return static_cast<ID2D1Bitmap*>(bitmap);
+D2D1_ROUNDED_RECT RoundedRectOf(const CD2DRoundedRect& rounded) {
+    return {RectOf(rounded.rect), rounded.radius.width, rounded.radius.height};
 }
 
-// Geometry, mesh and layer wrappers keep their interface inline at +0x18,
-// matching the retail headers' Get()/conversion operators. Unlike brush and
-// bitmap access above, reading these wrappers does not change their state.
-template <typename Interface>
-Interface* InlineResourceOf(const void* wrapper) {
-    if (!wrapper) return nullptr;
-    Interface* resource;
-    std::memcpy(&resource, static_cast<const unsigned char*>(wrapper) + 0x18,
-                sizeof(resource));
-    return resource;
-}
-
-std::shared_ptr<void> DefaultTextFormatOf(CRenderTarget* render) {
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto cached = g_renderTargetState[render].defaultTextFormat;
-        if (cached) return cached;
+// Text without a format uses the face and size of the system's menu font. The
+// format is one of the target's resources and is destroyed with them.
+CD2DTextFormat* DefaultTextFormatOf(CRenderTarget* render) {
+    if (!render->m_pTextFormatDefault) {
+        NONCLIENTMETRICSW metrics{};
+        metrics.cbSize = sizeof(metrics);
+        if (!::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) return nullptr;
+        render->m_pTextFormatDefault = new CD2DTextFormat(render, CString(metrics.lfMenuFont.lfFaceName),
+            static_cast<FLOAT>(std::abs(metrics.lfMenuFont.lfHeight)), DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, CString(), nullptr, TRUE);
     }
-    // Retail DrawText (mfc140u 0xd57f0) caches a format built from the
-    // NONCLIENTMETRICS message font, with abs(lfHeight) as its DIP size.
-    NONCLIENTMETRICSW metrics = {};
-    metrics.cbSize = sizeof(metrics);
-    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) return {};
-    const LOGFONTW& font = metrics.lfMessageFont;
-    auto format = std::make_shared<CD2DTextFormat>(render, CString(font.lfFaceName),
-        static_cast<float>(std::abs(font.lfHeight)), DWRITE_FONT_WEIGHT_NORMAL,
-        DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, CString(), nullptr, TRUE);
-    // This cache owns its format through shared_ptr; the generic resource list
-    // must not delete the same object through a scalar deleting destructor.
-    OpenMfcUnregisterD2DResource(render, format.get());
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    auto& cached = g_renderTargetState[render].defaultTextFormat;
-    if (!cached) cached = format;
-    render->m_pTextFormatDefault = static_cast<CD2DTextFormat*>(cached.get());
-    return cached;
+    return render->m_pTextFormatDefault;
 }
 
 } // namespace
@@ -112,15 +55,10 @@ ID2D1RenderTarget* OpenMfcD2DRenderTarget(const void* self) {
 }
 
 void OpenMfcRegisterD2DResource(CRenderTarget* parent, void* resource) {
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    g_renderTargetState[parent].resources.insert(resource);
-    if (!parent->m_lstResources.Find(static_cast<CObject*>(resource)).pNode)
-        parent->m_lstResources.AddTail(static_cast<CObject*>(resource));
+    auto* object = static_cast<CObject*>(resource);
+    if (!parent->m_lstResources.Find(object).pNode) parent->m_lstResources.AddTail(object);
 }
 void OpenMfcUnregisterD2DResource(CRenderTarget* parent, void* resource) {
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    auto it = g_renderTargetState.find(parent);
-    if (it != g_renderTargetState.end()) it->second.resources.erase(resource);
     auto position = parent->m_lstResources.Find(static_cast<CObject*>(resource));
     if (position.pNode) parent->m_lstResources.RemoveAt(position);
 }
@@ -146,25 +84,9 @@ static void DestroyOwnedResources(CRenderTarget* render) {
         auto* child = static_cast<CD2DResource*>(object);
         // Borrowed children may outlive the target, so detach them too.
         child->m_pParentTarget = nullptr;
-        {
-            std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-            g_renderTargetState[render].resources.erase(child);
-        }
+        if (child == render->m_pTextFormatDefault) render->m_pTextFormatDefault = nullptr;
         if (child->m_bIsAutoDestroy) delete object;
     }
-}
-static void DestroyRenderState(CRenderTarget* render) {
-    render->Destroy(TRUE);
-    std::shared_ptr<void> cached;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto it = g_renderTargetState.find(render);
-        if (it != g_renderTargetState.end()) {
-            cached = std::move(it->second.defaultTextFormat);
-            g_renderTargetState.erase(it);
-        }
-    }
-    render->m_pTextFormatDefault = nullptr;
 }
 // Symbol: ??1CRenderTarget@@UEAA@XZ
 extern "C" void MS_ABI impl___1CRenderTarget__UEAA_XZ(CRenderTarget* self) {
@@ -172,181 +94,105 @@ extern "C" void MS_ABI impl___1CRenderTarget__UEAA_XZ(CRenderTarget* self) {
 }
 // Symbol: ?Attach@CRenderTarget@@QEAAXPEAUID2D1RenderTarget@@@Z
 extern "C" void MS_ABI impl__Attach_CRenderTarget__QEAAXPEAUID2D1RenderTarget___Z(CRenderTarget* pThis, void* pRenderTarget) {
-    if (!pThis) return;
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    if (pThis->m_pRenderTarget) return;
-    pThis->m_pRenderTarget = static_cast<ID2D1RenderTarget*>(pRenderTarget);
-    g_renderTargetState[pThis].resource = pRenderTarget;
+    if (pThis && !pThis->m_pRenderTarget) pThis->m_pRenderTarget = static_cast<ID2D1RenderTarget*>(pRenderTarget);
 }
 // Symbol: ?Detach@CRenderTarget@@QEAAPEAUID2D1RenderTarget@@XZ
 extern "C" void* MS_ABI impl__Detach_CRenderTarget__QEAAPEAUID2D1RenderTarget__XZ(CRenderTarget* pThis) {
     if (!pThis) return nullptr;
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    auto& state = g_renderTargetState[pThis];
-    void* old = pThis->m_pRenderTarget;
-    state.resource = nullptr;
+    ID2D1RenderTarget* target = pThis->m_pRenderTarget;
     pThis->m_pRenderTarget = nullptr;
-    return old;
+    return target;
 }
 // Symbol: ?BeginDraw@CRenderTarget@@QEAAXXZ
 extern "C" void MS_ABI impl__BeginDraw_CRenderTarget__QEAAXXZ(CRenderTarget* pThis) {
-    if (!pThis) return;
-    ID2D1RenderTarget* target = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        state.drawing = true;
-        target = pThis->m_pRenderTarget;
-    }
-    if (target) target->BeginDraw();
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->BeginDraw();
 }
 // Symbol: ?EndDraw@CRenderTarget@@QEAAJXZ
 extern "C" long MS_ABI impl__EndDraw_CRenderTarget__QEAAJXZ(CRenderTarget* pThis) {
-    if (!pThis) return E_POINTER;
-    ID2D1RenderTarget* target = nullptr;
-    unsigned __int64 tag1 = 0;
-    unsigned __int64 tag2 = 0;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        state.drawing = false;
-        target = pThis->m_pRenderTarget;
-    }
-    HRESULT hr = target ? target->EndDraw(&tag1, &tag2) : E_POINTER;
-    if (target) {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        state.tag1 = tag1;
-        state.tag2 = tag2;
-    }
-    return hr;
+    ID2D1RenderTarget* target = RenderTargetOf(pThis);
+    return target ? target->EndDraw() : E_FAIL;
 }
 // Symbol: ?Destroy@CRenderTarget@@QEAAHH@Z
 extern "C" int MS_ABI impl__Destroy_CRenderTarget__QEAAHH_Z(CRenderTarget* self, int deleteResources) {
     if (!self) return FALSE;
     if (deleteResources) DestroyOwnedResources(self);
-    ID2D1RenderTarget* resource = self->m_pRenderTarget;
+    ID2D1RenderTarget* target = self->m_pRenderTarget;
+    if (!target) return FALSE;
     self->m_pRenderTarget = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[self];
-        state.resource = nullptr;
-        state.drawing = false;
-    }
-    if (resource) resource->Release();
-    return resource != nullptr;
+    target->Release();
+    return TRUE;
 }
 // Symbol: ?Clear@CRenderTarget@@QEAAXU_D3DCOLORVALUE@@@Z
 extern "C" void MS_ABI impl__Clear_CRenderTarget__QEAAXU_D3DCOLORVALUE___Z(CRenderTarget* pThis, CD2DColorF color) {
-    if (!pThis) return;
-    ID2D1RenderTarget* target = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        state.lastClearColor = color;
-        state.clearWasCalled = true;
-        state.drawCallCount += 1;
-        target = pThis->m_pRenderTarget;
-    }
-    if (target) {
-        D2D1_COLOR_F nativeColor = {color.r, color.g, color.b, color.a};
-        target->Clear(&nativeColor);
-    }
+    const D2D1_COLOR_F value = {color.r, color.g, color.b, color.a};
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->Clear(&value);
 }
 // Symbol: ?DrawLine@CRenderTarget@@QEAAXAEBVCD2DPointF@@0PEAVCD2DBrush@@MPEAUID2D1StrokeStyle@@@Z
 extern "C" void MS_ABI impl__DrawLine_CRenderTarget__QEAAXAEBVCD2DPointF__0PEAVCD2DBrush__MPEAUID2D1StrokeStyle___Z(
     CRenderTarget* pThis, const CD2DPointF* p0, const CD2DPointF* p1, void* pBrush, float strokeWidth, void* pStrokeStyle) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush)) return;
-    if (!p0 || !p1) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    target->DrawLine(D2D1_POINT_2F{p0->x, p0->y}, D2D1_POINT_2F{p1->x, p1->y},
-                     brush, strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
+    if (!target || !p0 || !p1 || !VerifyResourceOf(pThis, pBrush)) return;
+    target->DrawLine(PointOf(*p0), PointOf(*p1), BrushOf(pBrush), strokeWidth,
+                     static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
 }
 // Symbol: ?DrawRectangle@CRenderTarget@@QEAAXAEBVCD2DRectF@@PEAVCD2DBrush@@MPEAUID2D1StrokeStyle@@@Z
 extern "C" void MS_ABI impl__DrawRectangle_CRenderTarget__QEAAXAEBVCD2DRectF__PEAVCD2DBrush__MPEAUID2D1StrokeStyle___Z(
     CRenderTarget* pThis, const CD2DRectF* pRect, void* pBrush, float strokeWidth, void* pStrokeStyle) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pRect) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    const D2D1_RECT_F rect = {pRect->left, pRect->top, pRect->right, pRect->bottom};
-    target->DrawRectangle(&rect, brush, strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
+    if (!target || !pRect || !VerifyResourceOf(pThis, pBrush)) return;
+    const D2D1_RECT_F shape = RectOf(*pRect);
+    target->DrawRectangle(&shape, BrushOf(pBrush), strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
 }
 // Symbol: ?DrawEllipse@CRenderTarget@@QEAAXAEBVCD2DEllipse@@PEAVCD2DBrush@@MPEAUID2D1StrokeStyle@@@Z
 extern "C" void MS_ABI impl__DrawEllipse_CRenderTarget__QEAAXAEBVCD2DEllipse__PEAVCD2DBrush__MPEAUID2D1StrokeStyle___Z(
     CRenderTarget* pThis, const CD2DEllipse* pEllipse, void* pBrush, float strokeWidth, void* pStrokeStyle) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pEllipse) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    const D2D1_ELLIPSE ellipse = {{pEllipse->point.x, pEllipse->point.y},
-                                pEllipse->radius.width, pEllipse->radius.height};
-    target->DrawEllipse(&ellipse, brush, strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
+    if (!target || !pEllipse || !VerifyResourceOf(pThis, pBrush)) return;
+    const D2D1_ELLIPSE shape = EllipseOf(*pEllipse);
+    target->DrawEllipse(&shape, BrushOf(pBrush), strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
 }
 // Symbol: ?DrawRoundedRectangle@CRenderTarget@@QEAAXAEBVCD2DRoundedRect@@PEAVCD2DBrush@@MPEAUID2D1StrokeStyle@@@Z
 extern "C" void MS_ABI impl__DrawRoundedRectangle_CRenderTarget__QEAAXAEBVCD2DRoundedRect__PEAVCD2DBrush__MPEAUID2D1StrokeStyle___Z(
     CRenderTarget* pThis, const CD2DRoundedRect* pRect, void* pBrush, float strokeWidth, void* pStrokeStyle) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pRect) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    const D2D1_ROUNDED_RECT rect = {{pRect->rect.left, pRect->rect.top,
-                                   pRect->rect.right, pRect->rect.bottom},
-                                  pRect->radius.width, pRect->radius.height};
-    target->DrawRoundedRectangle(&rect, brush, strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
+    if (!target || !pRect || !VerifyResourceOf(pThis, pBrush)) return;
+    const D2D1_ROUNDED_RECT shape = RoundedRectOf(*pRect);
+    target->DrawRoundedRectangle(&shape, BrushOf(pBrush), strokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
 }
 // Symbol: ?FillRectangle@CRenderTarget@@QEAAXAEBVCD2DRectF@@PEAVCD2DBrush@@@Z
 extern "C" void MS_ABI impl__FillRectangle_CRenderTarget__QEAAXAEBVCD2DRectF__PEAVCD2DBrush___Z(
     CRenderTarget* pThis, const CD2DRectF* pRect, void* pBrush) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pRect) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    const D2D1_RECT_F rect = {pRect->left, pRect->top, pRect->right, pRect->bottom};
-    target->FillRectangle(&rect, brush);
+    if (!target || !pRect || !VerifyResourceOf(pThis, pBrush)) return;
+    const D2D1_RECT_F shape = RectOf(*pRect);
+    target->FillRectangle(&shape, BrushOf(pBrush));
 }
 // Symbol: ?FillEllipse@CRenderTarget@@QEAAXAEBVCD2DEllipse@@PEAVCD2DBrush@@@Z
 extern "C" void MS_ABI impl__FillEllipse_CRenderTarget__QEAAXAEBVCD2DEllipse__PEAVCD2DBrush___Z(
     CRenderTarget* pThis, const CD2DEllipse* pEllipse, void* pBrush) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pEllipse) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    const D2D1_ELLIPSE ellipse = {{pEllipse->point.x, pEllipse->point.y},
-                                pEllipse->radius.width, pEllipse->radius.height};
-    target->FillEllipse(&ellipse, brush);
+    if (!target || !pEllipse || !VerifyResourceOf(pThis, pBrush)) return;
+    const D2D1_ELLIPSE shape = EllipseOf(*pEllipse);
+    target->FillEllipse(&shape, BrushOf(pBrush));
 }
 // Symbol: ?FillRoundedRectangle@CRenderTarget@@QEAAXAEBVCD2DRoundedRect@@PEAVCD2DBrush@@@Z
 extern "C" void MS_ABI impl__FillRoundedRectangle_CRenderTarget__QEAAXAEBVCD2DRoundedRect__PEAVCD2DBrush___Z(
     CRenderTarget* pThis, const CD2DRoundedRect* pRect, void* pBrush) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pRect) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    const D2D1_ROUNDED_RECT rect = {{pRect->rect.left, pRect->rect.top,
-                                   pRect->rect.right, pRect->rect.bottom},
-                                  pRect->radius.width, pRect->radius.height};
-    target->FillRoundedRectangle(&rect, brush);
+    if (!target || !pRect || !VerifyResourceOf(pThis, pBrush)) return;
+    const D2D1_ROUNDED_RECT shape = RoundedRectOf(*pRect);
+    target->FillRoundedRectangle(&shape, BrushOf(pBrush));
 }
 // Symbol: ?DrawTextW@CRenderTarget@@QEAAXAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEBVCD2DRectF@@PEAVCD2DBrush@@PEAVCD2DTextFormat@@W4D2D1_DRAW_TEXT_OPTIONS@@W4DWRITE_MEASURING_MODE@@@Z
 extern "C" void MS_ABI impl__DrawTextW_CRenderTarget__QEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___VCD2DRectF__PEAVCD2DBrush__PEAVCD2DTextFormat__W4D2D1_DRAW_TEXT_OPTIONS__W4DWRITE_MEASURING_MODE___Z(
     CRenderTarget* pThis, const CString* text, const CD2DRectF* rect, void* brush, void* textFormat, int drawOptions, int measuringMode) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, brush)) return;
-    if (!text || !rect) return;
-    std::shared_ptr<void> defaultFormat;
-    if (!textFormat) {
-        defaultFormat = DefaultTextFormatOf(pThis);
-        textFormat = defaultFormat.get();
-    }
-    IDWriteTextFormat* format = InlineResourceOf<IDWriteTextFormat>(textFormat);
-    ID2D1Brush* nativeBrush = BrushInterfaceOf(brush);
-    if (!format || !nativeBrush) return;
-    const D2D1_RECT_F bounds = {rect->left, rect->top, rect->right, rect->bottom};
-    target->DrawText(text->GetString(), static_cast<UINT32>(text->GetLength()), format,
-                     &bounds, nativeBrush, static_cast<D2D1_DRAW_TEXT_OPTIONS>(drawOptions),
+    if (!target || !text || !rect || !VerifyResourceOf(pThis, brush)) return;
+    auto* format = textFormat ? static_cast<CD2DTextFormat*>(textFormat) : DefaultTextFormatOf(pThis);
+    if (!format || !format->IsValid()) return;
+    const D2D1_RECT_F bounds = RectOf(*rect);
+    target->DrawText(text->GetString(), static_cast<UINT32>(text->GetLength()), format->m_pTextFormat,
+                     &bounds, BrushOf(brush), static_cast<D2D1_DRAW_TEXT_OPTIONS>(drawOptions),
                      static_cast<DWRITE_MEASURING_MODE>(measuringMode));
 }
 // Symbol: ?DrawTextW@CRenderTarget@@QEAAXAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCD2DRectF@@PEAVCD2DBrush@@PEAVCD2DTextFormat@@W4D2D1_DRAW_TEXT_OPTIONS@@W4DWRITE_MEASURING_MODE@@@Z
@@ -359,95 +205,44 @@ extern "C" void MS_ABI impl__DrawTextW_CRenderTarget__QEAAXAEBV__CStringT__WV__S
 extern "C" CD2DColorF MS_ABI impl__COLORREF_TO_D2DCOLOR_CRenderTarget__SA_AU_D3DCOLORVALUE__KH_Z(
     unsigned long color, int alpha) {
     CD2DColorF result = {};
-    result.r = (float)GetRValue(color) / 255.0f;
-    result.g = (float)GetGValue(color) / 255.0f;
-    result.b = (float)GetBValue(color) / 255.0f;
-    if (alpha < 0) alpha = 0;
-    if (alpha > 255) alpha = 255;
-    result.a = (float)alpha / 255.0f;
+    result.r = GetRValue(color) / 255.0f;
+    result.g = GetGValue(color) / 255.0f;
+    result.b = GetBValue(color) / 255.0f;
+    result.a = alpha / 255.0f;
     return result;
 }
 // Symbol: ?GetDpi@CRenderTarget@@QEBA?AVCD2DSizeF@@XZ
 extern "C" CD2DSizeF* MS_ABI impl__GetDpi_CRenderTarget__QEBA_AVCD2DSizeF__XZ(const CRenderTarget* pThis, CD2DSizeF* storage) {
-    if (!pThis) return new (storage) CD2DSizeF(CD2DSizeF());
-    ID2D1RenderTarget* target = nullptr;
-    CD2DSizeF dpi;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        target = pThis->m_pRenderTarget;
-        dpi = state.dpi;
-    }
-    if (target) target->GetDpi(&dpi.width, &dpi.height);
+    CD2DSizeF dpi(0.0f, 0.0f);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->GetDpi(&dpi.width, &dpi.height);
     return new (storage) CD2DSizeF(dpi);
 }
 // Symbol: ?SetDpi@CRenderTarget@@QEAAXAEBVCD2DSizeF@@@Z
 extern "C" void MS_ABI impl__SetDpi_CRenderTarget__QEAAXAEBVCD2DSizeF___Z(CRenderTarget* pThis, const CD2DSizeF* pDpi) {
-    if (!pThis) return;
-    CD2DSizeF dpi = pDpi ? *pDpi : CD2DSizeF(96.0f, 96.0f);
-    ID2D1RenderTarget* target = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        state.dpi = dpi;
-        target = pThis->m_pRenderTarget;
-    }
-    if (target) target->SetDpi(dpi.width, dpi.height);
+    if (!pDpi) return;
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetDpi(pDpi->width, pDpi->height);
 }
 // Symbol: ?GetSize@CRenderTarget@@QEBA?AVCD2DSizeF@@XZ
 extern "C" CD2DSizeF* MS_ABI impl__GetSize_CRenderTarget__QEBA_AVCD2DSizeF__XZ(const CRenderTarget* pThis, CD2DSizeF* storage) {
-    if (!pThis) return new (storage) CD2DSizeF(CD2DSizeF());
-    ID2D1RenderTarget* target = nullptr;
-    CD2DSizeF size;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        target = pThis->m_pRenderTarget;
-        size = state.size;
-    }
-    if (target) {
-        D2D1_SIZE_F nativeSize = target->GetSize();
-        size = CD2DSizeF(nativeSize.width, nativeSize.height);
-    }
-    return new (storage) CD2DSizeF(size);
+    D2D1_SIZE_F size{};
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) size = target->GetSize();
+    return new (storage) CD2DSizeF(size.width, size.height);
 }
 // Symbol: ?GetTags@CRenderTarget@@QEBAXPEA_K0@Z
 extern "C" void MS_ABI impl__GetTags_CRenderTarget__QEBAXPEA_K0_Z(
     const CRenderTarget* pThis, unsigned __int64* pTag1, unsigned __int64* pTag2) {
-    if (!pThis) {
-        if (pTag1) *pTag1 = 0;
-        if (pTag2) *pTag2 = 0;
-        return;
-    }
-    ID2D1RenderTarget* target = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        const auto& state = g_renderTargetState[pThis];
-        target = pThis->m_pRenderTarget;
-        if (pTag1) *pTag1 = state.tag1;
-        if (pTag2) *pTag2 = state.tag2;
-    }
-    if (target) target->GetTags(pTag1, pTag2);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->GetTags(pTag1, pTag2);
 }
 // Symbol: ?SetTags@CRenderTarget@@QEAAX_K0@Z
 extern "C" void MS_ABI impl__SetTags_CRenderTarget__QEAAX_K0_Z(CRenderTarget* pThis, unsigned __int64 tag1, unsigned __int64 tag2) {
-    if (!pThis) return;
-    ID2D1RenderTarget* target = nullptr;
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        auto& state = g_renderTargetState[pThis];
-        state.tag1 = tag1;
-        state.tag2 = tag2;
-        target = pThis->m_pRenderTarget;
-    }
-    if (target) target->SetTags(tag1, tag2);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetTags(tag1, tag2);
 }
-CRenderTarget::CRenderTarget() : m_pRenderTarget(nullptr), m_lstResources(10), m_pTextFormatDefault(nullptr) {
-    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-    g_renderTargetState[this] = {};
-}
+CRenderTarget::CRenderTarget() : m_pRenderTarget(nullptr), m_lstResources(10), m_pTextFormatDefault(nullptr) {}
 CRenderTarget::~CRenderTarget() {
-    DestroyRenderState(this);
+    Destroy(TRUE);
+    // CDCRenderTarget::BindDC adds an entry.
+    std::lock_guard<std::mutex> lock(g_wave2StateMutex);
+    g_renderTargetState.erase(this);
 }
 void CRenderTarget::ReCreateResources() {
     std::vector<CD2DResource*> resources;
@@ -522,430 +317,222 @@ void CRenderTarget::SetTags(unsigned __int64 tag1, unsigned __int64 tag2) {
     impl__SetTags_CRenderTarget__QEAAX_K0_Z(this, tag1, tag2);
 }
 // Symbol: ?CreateCompatibleRenderTarget@CRenderTarget@@QEAAHAEAVCBitmapRenderTarget@@VCD2DSizeF@@VCD2DSizeU@@PEAUD2D1_PIXEL_FORMAT@@W4D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS@@@Z
-// Transcribed from mfc140u RVA 0xd5fc0:
-//   BOOL CreateCompatibleRenderTarget(CBitmapRenderTarget& bitmapTarget, CD2DSizeF sizeDesired,
-//                                     CD2DSizeU sizePixelDesired, D2D1_PIXEL_FORMAT* desiredFormat,
-//                                     D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS options)
-//   if (m_pRenderTarget == NULL) return FALSE;
-//   const D2D1_SIZE_F* pSize  = (sizeDesired.width == 0 && sizeDesired.height == 0) ? NULL : &sizeDesired;
-//         (ucomiss + jp: a NaN component counts as "not null", exactly as here)
-//   const D2D1_SIZE_U* pPixel = (sizePixelDesired.width == 0 && sizePixelDesired.height == 0) ? NULL : &sizePixelDesired;
-//   HRESULT hr = m_pRenderTarget->CreateCompatibleRenderTarget(pSize, pPixel, desiredFormat, options,
-//                    &bitmapTarget.m_pBitmapRenderTarget /* +0x50, first CBitmapRenderTarget member */);   // slot 12
-//   if (FAILED(hr)) return FALSE;
-//   bitmapTarget.m_pRenderTarget /* +0x8 */ = bitmapTarget.m_pBitmapRenderTarget;   // plain store, no Release of the old value
-//   return TRUE;
-// Both CD2DSizeF and CD2DSizeU are 8-byte aggregates passed in R8/R9 by value (retail
-// reads them with movq %r8,%xmm0 / shr $0x20,%r9), modelled here as 64-bit integers.
 extern "C" int MS_ABI impl__CreateCompatibleRenderTarget_CRenderTarget__QEAAHAEAVCBitmapRenderTarget__VCD2DSizeF__VCD2DSizeU__PEAUD2D1_PIXEL_FORMAT__W4D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS___Z(
     CRenderTarget* pThis, void* pBitmapTarget, unsigned long long sizeDesiredBits,
     unsigned long long sizePixelDesiredBits, ::D2D1_PIXEL_FORMAT* pDesiredFormat, int options) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return FALSE;
-    if (!pBitmapTarget) return FALSE;   // retail dereferences the reference unconditionally
-
-    D2D1_SIZE_F sizeDesired;
-    D2D1_SIZE_U sizePixelDesired;
-    static_assert(sizeof(sizeDesired) == sizeof(sizeDesiredBits), "CD2DSizeF is 8 bytes");
-    static_assert(sizeof(sizePixelDesired) == sizeof(sizePixelDesiredBits), "CD2DSizeU is 8 bytes");
-    std::memcpy(&sizeDesired, &sizeDesiredBits, sizeof(sizeDesired));
-    std::memcpy(&sizePixelDesired, &sizePixelDesiredBits, sizeof(sizePixelDesired));
-
-    const D2D1_SIZE_F* pSize =
-        (sizeDesired.width == 0.0f && sizeDesired.height == 0.0f) ? nullptr : &sizeDesired;
-    const D2D1_SIZE_U* pPixelSize =
-        (sizePixelDesired.width == 0 && sizePixelDesired.height == 0) ? nullptr : &sizePixelDesired;
-
+    if (!target || !pBitmapTarget) return FALSE;
+    D2D1_SIZE_F size;
+    D2D1_SIZE_U pixelSize;
+    static_assert(sizeof(size) == sizeof(sizeDesiredBits) && sizeof(pixelSize) == sizeof(sizePixelDesiredBits), "size arguments");
+    std::memcpy(&size, &sizeDesiredBits, sizeof(size));
+    std::memcpy(&pixelSize, &sizePixelDesiredBits, sizeof(pixelSize));
+    // An empty size leaves the choice to Direct2D.
+    const bool hasSize = size.width != 0 || size.height != 0;
+    const bool hasPixelSize = pixelSize.width != 0 || pixelSize.height != 0;
+    ID2D1BitmapRenderTarget* created = nullptr;
+    if (FAILED(target->CreateCompatibleRenderTarget(hasSize ? &size : nullptr, hasPixelSize ? &pixelSize : nullptr,
+            pDesiredFormat, static_cast<D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS>(options), &created))) return FALSE;
     auto* bitmapTarget = static_cast<CBitmapRenderTarget*>(pBitmapTarget);
-    HRESULT hr = target->CreateCompatibleRenderTarget(
-        pSize, pPixelSize, pDesiredFormat,
-        static_cast<D2D1_COMPATIBLE_RENDER_TARGET_OPTIONS>(options), &bitmapTarget->m_pBitmapRenderTarget);
-    if (FAILED(hr)) return FALSE;
-
-    // Retail overwrites the base pointer without releasing its previous value.
-    {
-        std::lock_guard<std::mutex> lock(g_wave2StateMutex);
-        g_renderTargetState[bitmapTarget].resource = bitmapTarget->m_pBitmapRenderTarget;
-        bitmapTarget->m_pRenderTarget = bitmapTarget->m_pBitmapRenderTarget;
-    }
+    bitmapTarget->m_pBitmapRenderTarget = created;
+    bitmapTarget->m_pRenderTarget = created;
     return TRUE;
 }
 
 // Symbol: ?DrawBitmap@CRenderTarget@@QEAAXPEAVCD2DBitmap@@AEBVCD2DRectF@@MW4D2D1_BITMAP_INTERPOLATION_MODE@@PEBV3@@Z
-// Transcribed from mfc140u RVA 0xd5a80:
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pBitmap)) return;                       // call 0xd5540
-//   m_pRenderTarget->DrawBitmap(pBitmap->m_pBitmap /* +0x18 */, &rectDest, fOpacity,
-//                               interpolationMode, pRectSrc);   // slot 26
-// Deviation: retail passes m_pBitmap even when it is NULL; here a wrapper with no
-// interface in its side table skips the call so the frame is not put into D2D's
-// error state by a NULL bitmap.
 extern "C" void MS_ABI impl__DrawBitmap_CRenderTarget__QEAAXPEAVCD2DBitmap__AEBVCD2DRectF__MW4D2D1_BITMAP_INTERPOLATION_MODE__PEBV3__Z(
     CRenderTarget* pThis, void* pBitmap, const CD2DRectF* pRectDest, float fOpacity,
     int interpolationMode, const CD2DRectF* pRectSrc) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    if (!VerifyResourceOf(pThis, pBitmap)) return;
-    ID2D1Bitmap* bitmap = BitmapInterfaceOf(pBitmap);
-    if (!bitmap) return;
-    target->DrawBitmap(bitmap,
-                       reinterpret_cast<const D2D1_RECT_F*>(pRectDest),
-                       fOpacity,
-                       static_cast<D2D1_BITMAP_INTERPOLATION_MODE>(interpolationMode),
-                       reinterpret_cast<const D2D1_RECT_F*>(pRectSrc));
+    if (!target || !pRectDest || !VerifyResourceOf(pThis, pBitmap)) return;
+    const D2D1_RECT_F destination = RectOf(*pRectDest);
+    const D2D1_RECT_F source = pRectSrc ? RectOf(*pRectSrc) : D2D1_RECT_F{};
+    target->DrawBitmap(BitmapOf(pBitmap), &destination, fOpacity,
+                       static_cast<D2D1_BITMAP_INTERPOLATION_MODE>(interpolationMode), pRectSrc ? &source : nullptr);
 }
 
 // Symbol: ?DrawGeometry@CRenderTarget@@QEAAXPEAVCD2DGeometry@@PEAVCD2DBrush@@MPEAUID2D1StrokeStyle@@@Z
-// Retail (mfc140u RVA 0xd5ca0):
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pBrush)) return;                       // only the brush is verified
-//   m_pRenderTarget->DrawGeometry(pGeometry->m_pGeometry /* +0x18 */, pBrush->m_pBrush /* +0x18 */,
-//                                 fStrokeWidth, pStrokeStyle);  // slot 22
-// CD2DGeometry::Attach now stores the interface at the retail offset +0x18.
 extern "C" void MS_ABI impl__DrawGeometry_CRenderTarget__QEAAXPEAVCD2DGeometry__PEAVCD2DBrush__MPEAUID2D1StrokeStyle___Z(
     CRenderTarget* pThis, void* pGeometry, void* pBrush, float fStrokeWidth, void* pStrokeStyle) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pGeometry) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    target->DrawGeometry(InlineResourceOf<ID2D1Geometry>(pGeometry), brush,
-                         fStrokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
+    if (!target || !pGeometry || !VerifyResourceOf(pThis, pBrush)) return;
+    target->DrawGeometry(GeometryOf(pGeometry), BrushOf(pBrush), fStrokeWidth, static_cast<ID2D1StrokeStyle*>(pStrokeStyle));
 }
 
 // Symbol: ?DrawGlyphRun@CRenderTarget@@QEAAXAEBVCD2DPointF@@AEBUDWRITE_GLYPH_RUN@@PEAVCD2DBrush@@W4DWRITE_MEASURING_MODE@@@Z
-// Transcribed from mfc140u RVA 0xd5d90:
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pForegroundBrush)) return;             // call 0xd5540
-//   m_pRenderTarget->DrawGlyphRun(*(D2D1_POINT_2F*)&ptBaseLineOrigin /* 8 bytes by value */,
-//                                 &glyphRun, pForegroundBrush->m_pBrush /* +0x18 */,
-//                                 measuringMode);              // slot 29
-// Deviation: a brush wrapper with no interface in its side table skips the call
-// (retail would pass NULL through to D2D).
 extern "C" void MS_ABI impl__DrawGlyphRun_CRenderTarget__QEAAXAEBVCD2DPointF__AEBUDWRITE_GLYPH_RUN__PEAVCD2DBrush__W4DWRITE_MEASURING_MODE___Z(
     CRenderTarget* pThis, const ::CD2DPointF* pBaselineOrigin, const DWRITE_GLYPH_RUN* pGlyphRun,
     void* pForegroundBrush, int measuringMode) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    if (!VerifyResourceOf(pThis, pForegroundBrush)) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pForegroundBrush);
-    if (!brush) return;
-    if (!pBaselineOrigin) return;   // retail dereferences the reference unconditionally
-    D2D1_POINT_2F origin;
-    origin.x = pBaselineOrigin->x;
-    origin.y = pBaselineOrigin->y;
-    target->DrawGlyphRun(origin, pGlyphRun, brush, static_cast<DWRITE_MEASURING_MODE>(measuringMode));
+    if (!target || !pBaselineOrigin || !VerifyResourceOf(pThis, pForegroundBrush)) return;
+    target->DrawGlyphRun(PointOf(*pBaselineOrigin), pGlyphRun, BrushOf(pForegroundBrush),
+                         static_cast<DWRITE_MEASURING_MODE>(measuringMode));
 }
 
 // Symbol: ?DrawTextLayout@CRenderTarget@@QEAAXAEBVCD2DPointF@@PEAVCD2DTextLayout@@PEAVCD2DBrush@@W4D2D1_DRAW_TEXT_OPTIONS@@@Z
-// Retail (mfc140u RVA 0xd5a10):
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pTextLayout)) return;
-//   if (!VerifyResource(pDefaultFillBrush)) return;
-//   m_pRenderTarget->DrawTextLayout(*(D2D1_POINT_2F*)&ptOrigin, pTextLayout->m_pTextLayout /* +0x18 */,
-//                                   pDefaultFillBrush->m_pBrush /* +0x18 */, options);   // slot 28
-// CD2DTextLayout now creates and owns an inline IDWriteTextLayout*.
 extern "C" void MS_ABI impl__DrawTextLayout_CRenderTarget__QEAAXAEBVCD2DPointF__PEAVCD2DTextLayout__PEAVCD2DBrush__W4D2D1_DRAW_TEXT_OPTIONS___Z(
     CRenderTarget* pThis, const ::CD2DPointF* pOrigin, void* pTextLayout, void* pDefaultFillBrush, int options) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pTextLayout) || !VerifyResourceOf(pThis, pDefaultFillBrush)) return;
-    if (!pOrigin) return;
-    IDWriteTextLayout* layout = InlineResourceOf<IDWriteTextLayout>(pTextLayout);
-    ID2D1Brush* brush = BrushInterfaceOf(pDefaultFillBrush);
-    if (!layout || !brush) return;
-    target->DrawTextLayout(D2D1_POINT_2F{pOrigin->x, pOrigin->y}, layout, brush,
-                           static_cast<D2D1_DRAW_TEXT_OPTIONS>(options));
+    if (!target || !pOrigin || !VerifyResourceOf(pThis, pTextLayout) ||
+        !VerifyResourceOf(pThis, pDefaultFillBrush)) return;
+    target->DrawTextLayout(PointOf(*pOrigin), static_cast<CD2DTextLayout*>(pTextLayout)->m_pTextLayout,
+                           BrushOf(pDefaultFillBrush), static_cast<D2D1_DRAW_TEXT_OPTIONS>(options));
 }
 
 // Symbol: ?FillGeometry@CRenderTarget@@QEAAXPEAVCD2DGeometry@@PEAVCD2DBrush@@1@Z
-// Retail (mfc140u RVA 0xd5d20):
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pBrush)) return;
-//   if (pOpacityBrush != NULL) VerifyResource(pOpacityBrush);   // result NOT tested
-//   m_pRenderTarget->FillGeometry(pGeometry->m_pGeometry /* +0x18 */, pBrush->m_pBrush /* +0x18 */,
-//                                 pOpacityBrush ? pOpacityBrush->m_pBrush : NULL);   // slot 23
-// The optional opacity brush is verified, but retail ignores that result.
 extern "C" void MS_ABI impl__FillGeometry_CRenderTarget__QEAAXPEAVCD2DGeometry__PEAVCD2DBrush__1_Z(
     CRenderTarget* pThis, void* pGeometry, void* pBrush, void* pOpacityBrush) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !VerifyResourceOf(pThis, pBrush) || !pGeometry) return;
-    if (pOpacityBrush) VerifyResourceOf(pThis, pOpacityBrush);
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    target->FillGeometry(InlineResourceOf<ID2D1Geometry>(pGeometry), brush,
-                         BrushInterfaceOf(pOpacityBrush));
+    if (!target || !pGeometry || !VerifyResourceOf(pThis, pBrush)) return;
+    // Without a usable opacity brush the geometry is filled opaquely.
+    ID2D1Brush* opacity = VerifyResourceOf(pThis, pOpacityBrush) ? BrushOf(pOpacityBrush) : nullptr;
+    target->FillGeometry(GeometryOf(pGeometry), BrushOf(pBrush), opacity);
 }
 
 // Symbol: ?FillMesh@CRenderTarget@@QEAAXPEAVCD2DMesh@@PEAVCD2DBrush@@@Z
-// Retail (mfc140u RVA 0xd5df0):
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pMesh)) return;
-//   if (!VerifyResource(pBrush)) return;
-//   m_pRenderTarget->FillMesh(pMesh->m_pMesh /* +0x18 */, pBrush->m_pBrush /* +0x18 */);   // slot 24
-// CD2DMesh::Attach/Create now store the interface at the retail offset +0x18.
 extern "C" void MS_ABI impl__FillMesh_CRenderTarget__QEAAXPEAVCD2DMesh__PEAVCD2DBrush___Z(
     CRenderTarget* pThis, void* pMesh, void* pBrush) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
     if (!target || !VerifyResourceOf(pThis, pMesh) || !VerifyResourceOf(pThis, pBrush)) return;
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!brush) return;
-    target->FillMesh(InlineResourceOf<ID2D1Mesh>(pMesh), brush);
+    target->FillMesh(static_cast<CD2DMesh*>(pMesh)->m_pMesh, BrushOf(pBrush));
 }
 
 // Symbol: ?FillOpacityMask@CRenderTarget@@QEAAXPEAVCD2DBitmap@@PEAVCD2DBrush@@W4D2D1_OPACITY_MASK_CONTENT@@AEBVCD2DRectF@@3@Z
-// Transcribed from mfc140u RVA 0xd5770:
-//   if (m_pRenderTarget == NULL) return;
-//   if (!VerifyResource(pBrush)) return;                       // brush first
-//   if (!VerifyResource(pOpacityMask)) return;                 // then the mask bitmap
-//   m_pRenderTarget->FillOpacityMask(pOpacityMask->m_pBitmap /* +0x18 */, pBrush->m_pBrush /* +0x18 */,
-//                                    content, &rectDest, &rectSrc);   // slot 25; both rect
-//                                    pointers are passed unconditionally (no IsNull test)
-// Deviation: a wrapper with no interface in its side table skips the call.
 extern "C" void MS_ABI impl__FillOpacityMask_CRenderTarget__QEAAXPEAVCD2DBitmap__PEAVCD2DBrush__W4D2D1_OPACITY_MASK_CONTENT__AEBVCD2DRectF__3_Z(
     CRenderTarget* pThis, void* pOpacityMask, void* pBrush, int content,
     const CD2DRectF* pRectDest, const CD2DRectF* pRectSrc) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    if (!VerifyResourceOf(pThis, pBrush)) return;
-    if (!VerifyResourceOf(pThis, pOpacityMask)) return;
-    ID2D1Bitmap* mask = BitmapInterfaceOf(pOpacityMask);
-    ID2D1Brush* brush = BrushInterfaceOf(pBrush);
-    if (!mask || !brush) return;
-    target->FillOpacityMask(mask, brush, static_cast<D2D1_OPACITY_MASK_CONTENT>(content),
-                            reinterpret_cast<const D2D1_RECT_F*>(pRectDest),
-                            reinterpret_cast<const D2D1_RECT_F*>(pRectSrc));
+    if (!target || !pRectDest || !pRectSrc || !VerifyResourceOf(pThis, pBrush) ||
+        !VerifyResourceOf(pThis, pOpacityMask)) return;
+    const D2D1_RECT_F destination = RectOf(*pRectDest);
+    const D2D1_RECT_F source = RectOf(*pRectSrc);
+    target->FillOpacityMask(BitmapOf(pOpacityMask), BrushOf(pBrush),
+                            static_cast<D2D1_OPACITY_MASK_CONTENT>(content), &destination, &source);
 }
 
 // Symbol: ?Flush@CRenderTarget@@QEAAXPEA_K0@Z
-// Transcribed from mfc140u RVA 0xd60f0:
-//   if (m_pRenderTarget) m_pRenderTarget->Flush(pTag1, pTag2);   // slot 42; HRESULT discarded
 extern "C" void MS_ABI impl__Flush_CRenderTarget__QEAAXPEA_K0_Z(
     CRenderTarget* pThis, unsigned __int64* pTag1, unsigned __int64* pTag2) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->Flush(pTag1, pTag2);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->Flush(pTag1, pTag2);
 }
 
 // Symbol: ?GetAntialiasMode@CRenderTarget@@QEBA?AW4D2D1_ANTIALIAS_MODE@@XZ
-// Transcribed from mfc140u RVA 0xd5e90:
-//   if (m_pRenderTarget == NULL) return (D2D1_ANTIALIAS_MODE)-1;   // or $0xffffffff,%eax
-//   return m_pRenderTarget->GetAntialiasMode();                   // slot 33 (tail-jump)
 extern "C" D2D1_ANTIALIAS_MODE MS_ABI impl__GetAntialiasMode_CRenderTarget__QEBA_AW4D2D1_ANTIALIAS_MODE__XZ(
     const CRenderTarget* pThis) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return static_cast<D2D1_ANTIALIAS_MODE>(-1);
-    return target->GetAntialiasMode();
+    return target ? target->GetAntialiasMode() : static_cast<D2D1_ANTIALIAS_MODE>(-1);
 }
 
 // Symbol: ?GetMaximumBitmapSize@CRenderTarget@@QEBAIXZ
-// Transcribed from mfc140u RVA 0xd5450:
-//   if (m_pRenderTarget == NULL) return 0;
-//   return m_pRenderTarget->GetMaximumBitmapSize();   // slot 55 (tail-jump)
 extern "C" unsigned int MS_ABI impl__GetMaximumBitmapSize_CRenderTarget__QEBAIXZ(const CRenderTarget* pThis) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return 0;
-    return target->GetMaximumBitmapSize();
+    return target ? target->GetMaximumBitmapSize() : 0;
 }
 
 // Symbol: ?GetPixelFormat@CRenderTarget@@QEBA?AUD2D1_PIXEL_FORMAT@@XZ
-// Transcribed from mfc140u RVA 0xd5360.  Non-static member functions return every UDT
-// through a hidden pointer under the MSVC x64 ABI, so RDX is the 8-byte result slot and
-// the D2D vcall also uses a return slot. The SDK declares a value return;
-// the MSVC-compatible compiler supplies that hidden COM return argument:
-//   if (m_pRenderTarget == NULL) { *(UINT64*)pResult = 0; }          // mov %rcx,(%rdx) with rcx == 0
-//   else                         m_pRenderTarget->GetPixelFormat(pResult);   // slot 50
-//   return pResult;
 extern "C" ::D2D1_PIXEL_FORMAT* MS_ABI impl__GetPixelFormat_CRenderTarget__QEBA_AUD2D1_PIXEL_FORMAT__XZ(
     const CRenderTarget* pThis, ::D2D1_PIXEL_FORMAT* pResult) {
-    if (!pResult) return nullptr;   // retail stores through RDX unconditionally
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) {
-        pResult->format = DXGI_FORMAT_UNKNOWN;
-        pResult->alphaMode = D2D1_ALPHA_MODE_UNKNOWN;
-        return pResult;
-    }
-    *pResult = target->GetPixelFormat();
-    return pResult;
+    return new (pResult) ::D2D1_PIXEL_FORMAT(target ? target->GetPixelFormat() : ::D2D1_PIXEL_FORMAT{});
 }
 
 // Symbol: ?GetPixelSize@CRenderTarget@@QEBA?AVCD2DSizeU@@XZ
-// Transcribed from mfc140u RVA 0xd5390 (CD2DSizeU is returned through the hidden
-// pointer in RDX; its layout is two UINT32, identical to D2D1_SIZE_U):
-//   if (m_pRenderTarget == NULL) { *(UINT64*)pResult = 0; }   // width = height = 0
-//   else { D2D1_SIZE_U tmp; m_pRenderTarget->GetPixelSize(&tmp);   // slot 54, hidden ptr in RDX
-//          pResult->width = tmp.width; pResult->height = tmp.height; }
-//   return pResult;
 extern "C" D2D1_SIZE_U* MS_ABI impl__GetPixelSize_CRenderTarget__QEBA_AVCD2DSizeU__XZ(
     const CRenderTarget* pThis, D2D1_SIZE_U* pResult) {
-    if (!pResult) return nullptr;   // retail stores through RDX unconditionally
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) {
-        pResult->width = 0;
-        pResult->height = 0;
-        return pResult;
-    }
-    D2D1_SIZE_U tmp;
-    tmp = target->GetPixelSize();
-    pResult->width = tmp.width;
-    pResult->height = tmp.height;
-    return pResult;
+    return new (pResult) D2D1_SIZE_U(target ? target->GetPixelSize() : D2D1_SIZE_U{});
 }
 
 // Symbol: ?GetTextAntialiasMode@CRenderTarget@@QEBA?AW4D2D1_TEXT_ANTIALIAS_MODE@@XZ
-// Transcribed from mfc140u RVA 0xd5ee0:
-//   if (m_pRenderTarget == NULL) return (D2D1_TEXT_ANTIALIAS_MODE)-1;
-//   return m_pRenderTarget->GetTextAntialiasMode();   // slot 35 (tail-jump)
 extern "C" D2D1_TEXT_ANTIALIAS_MODE MS_ABI impl__GetTextAntialiasMode_CRenderTarget__QEBA_AW4D2D1_TEXT_ANTIALIAS_MODE__XZ(
     const CRenderTarget* pThis) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return static_cast<D2D1_TEXT_ANTIALIAS_MODE>(-1);
-    return target->GetTextAntialiasMode();
+    return target ? target->GetTextAntialiasMode() : static_cast<D2D1_TEXT_ANTIALIAS_MODE>(-1);
 }
 
 // Symbol: ?GetTextRenderingParams@CRenderTarget@@QEAAXPEAPEAUIDWriteRenderingParams@@@Z
-// Transcribed from mfc140u RVA 0xd5f30:
-//   if (m_pRenderTarget) m_pRenderTarget->GetTextRenderingParams(ppParams);   // slot 37
-// (*ppParams is left untouched when there is no render target.)
 extern "C" void MS_ABI impl__GetTextRenderingParams_CRenderTarget__QEAAXPEAPEAUIDWriteRenderingParams___Z(
     CRenderTarget* pThis, IDWriteRenderingParams** ppParams) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->GetTextRenderingParams(ppParams);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->GetTextRenderingParams(ppParams);
 }
 
 // Symbol: ?GetTransform@CRenderTarget@@QEAAXPEAUD2D_MATRIX_3X2_F@@@Z
-// Transcribed from mfc140u RVA 0xd5f90:
-//   if (m_pRenderTarget) m_pRenderTarget->GetTransform(pTransform);   // slot 31
 extern "C" void MS_ABI impl__GetTransform_CRenderTarget__QEAAXPEAUD2D_MATRIX_3X2_F___Z(
     CRenderTarget* pThis, D2D1_MATRIX_3X2_F* pTransform) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->GetTransform(pTransform);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->GetTransform(pTransform);
 }
 
 // Symbol: ?IsSupported@CRenderTarget@@QEBAHAEBUD2D1_RENDER_TARGET_PROPERTIES@@@Z
-// Transcribed from mfc140u RVA 0xd5430:
-//   if (m_pRenderTarget == NULL) return FALSE;
-//   return m_pRenderTarget->IsSupported(&renderTargetProperties);   // slot 56 (tail-jump)
 extern "C" int MS_ABI impl__IsSupported_CRenderTarget__QEBAHAEBUD2D1_RENDER_TARGET_PROPERTIES___Z(
     const CRenderTarget* pThis, const D2D1_RENDER_TARGET_PROPERTIES* pProperties) {
     ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return FALSE;
-    return target->IsSupported(pProperties);
+    return target ? target->IsSupported(pProperties) : FALSE;
 }
 
-// The eleven bodies below are not in mfc140u_rva_symbols.json (that map stops at
-// ordinal ~9566); their RVAs were read straight from mfc140u.dll's export address
-// table (ordinals 11747, 11748, 11935, 11937, 12550, 12634, 12920, 13677, 13684,
-// 13714, 13715) and each body was disassembled at that address.
 
 // Symbol: ?PopAxisAlignedClip@CRenderTarget@@QEAAXXZ
-// Transcribed from mfc140u RVA 0xd61b0:
-//   if (m_pRenderTarget) m_pRenderTarget->PopAxisAlignedClip();   // slot 46
 extern "C" void MS_ABI impl__PopAxisAlignedClip_CRenderTarget__QEAAXXZ(CRenderTarget* pThis) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->PopAxisAlignedClip();
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->PopAxisAlignedClip();
 }
 
 // Symbol: ?PopLayer@CRenderTarget@@QEAAXXZ
-// Transcribed from mfc140u RVA 0xd60c0:
-//   if (m_pRenderTarget) m_pRenderTarget->PopLayer();   // slot 41
 extern "C" void MS_ABI impl__PopLayer_CRenderTarget__QEAAXXZ(CRenderTarget* pThis) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->PopLayer();
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->PopLayer();
 }
 
 // Symbol: ?PushAxisAlignedClip@CRenderTarget@@QEAAXAEBVCD2DRectF@@W4D2D1_ANTIALIAS_MODE@@@Z
-// Transcribed from mfc140u RVA 0xd6180:
-//   if (m_pRenderTarget) m_pRenderTarget->PushAxisAlignedClip(&rectClip, mode);   // slot 45;
-//   RDX (the CD2DRectF&) and R8D are forwarded untouched -- CD2DRectF is layout-identical
-//   to D2D1_RECT_F.
 extern "C" void MS_ABI impl__PushAxisAlignedClip_CRenderTarget__QEAAXAEBVCD2DRectF__W4D2D1_ANTIALIAS_MODE___Z(
     CRenderTarget* pThis, const CD2DRectF* pRectClip, int mode) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->PushAxisAlignedClip(reinterpret_cast<const D2D1_RECT_F*>(pRectClip),
-                                static_cast<D2D1_ANTIALIAS_MODE>(mode));
+    if (!pRectClip) return;
+    const D2D1_RECT_F clip = RectOf(*pRectClip);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->PushAxisAlignedClip(&clip, static_cast<D2D1_ANTIALIAS_MODE>(mode));
 }
 
 // Symbol: ?PushLayer@CRenderTarget@@QEAAXAEBUD2D1_LAYER_PARAMETERS@@AEAVCD2DLayer@@@Z
-// Retail (mfc140u RVA 0xd6090):
-//   if (m_pRenderTarget) m_pRenderTarget->PushLayer(&layerParameters, layer.m_pLayer /* +0x18 */);   // slot 40
-//   (no VerifyResource on the layer)
-// CD2DLayer::Attach/Create now store the interface at the retail offset +0x18.
 extern "C" void MS_ABI impl__PushLayer_CRenderTarget__QEAAXAEBUD2D1_LAYER_PARAMETERS__AEAVCD2DLayer___Z(
     CRenderTarget* pThis, const D2D1_LAYER_PARAMETERS* pLayerParameters, void* pLayer) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target || !pLayerParameters || !pLayer) return;
-    target->PushLayer(pLayerParameters, InlineResourceOf<ID2D1Layer>(pLayer));
+    if (!pLayer) return;
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->PushLayer(pLayerParameters, static_cast<CD2DLayer*>(pLayer)->m_pLayer);
 }
 
 // Symbol: ?RestoreDrawingState@CRenderTarget@@QEAAXAEAUID2D1DrawingStateBlock@@@Z
-// Transcribed from mfc140u RVA 0xd6150:
-//   if (m_pRenderTarget) m_pRenderTarget->RestoreDrawingState(&drawingStateBlock);   // slot 44
 extern "C" void MS_ABI impl__RestoreDrawingState_CRenderTarget__QEAAXAEAUID2D1DrawingStateBlock___Z(
     CRenderTarget* pThis, ID2D1DrawingStateBlock* pDrawingStateBlock) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->RestoreDrawingState(pDrawingStateBlock);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->RestoreDrawingState(pDrawingStateBlock);
 }
 
 // Symbol: ?SaveDrawingState@CRenderTarget@@QEBAXAEAUID2D1DrawingStateBlock@@@Z
-// Transcribed from mfc140u RVA 0xd6120:
-//   if (m_pRenderTarget) m_pRenderTarget->SaveDrawingState(&drawingStateBlock);   // slot 43
 extern "C" void MS_ABI impl__SaveDrawingState_CRenderTarget__QEBAXAEAUID2D1DrawingStateBlock___Z(
     const CRenderTarget* pThis, ID2D1DrawingStateBlock* pDrawingStateBlock) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->SaveDrawingState(pDrawingStateBlock);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SaveDrawingState(pDrawingStateBlock);
 }
 
 // Symbol: ?SetAntialiasMode@CRenderTarget@@QEAAXW4D2D1_ANTIALIAS_MODE@@@Z
-// Transcribed from mfc140u RVA 0xd5e60:
-//   if (m_pRenderTarget) m_pRenderTarget->SetAntialiasMode(mode);   // slot 32
 extern "C" void MS_ABI impl__SetAntialiasMode_CRenderTarget__QEAAXW4D2D1_ANTIALIAS_MODE___Z(
     CRenderTarget* pThis, int mode) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->SetAntialiasMode(static_cast<D2D1_ANTIALIAS_MODE>(mode));
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetAntialiasMode(static_cast<D2D1_ANTIALIAS_MODE>(mode));
 }
 
 // Symbol: ?SetTextAntialiasMode@CRenderTarget@@QEAAXW4D2D1_TEXT_ANTIALIAS_MODE@@@Z
-// Transcribed from mfc140u RVA 0xd5eb0:
-//   if (m_pRenderTarget) m_pRenderTarget->SetTextAntialiasMode(mode);   // slot 34
 extern "C" void MS_ABI impl__SetTextAntialiasMode_CRenderTarget__QEAAXW4D2D1_TEXT_ANTIALIAS_MODE___Z(
     CRenderTarget* pThis, int mode) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->SetTextAntialiasMode(static_cast<D2D1_TEXT_ANTIALIAS_MODE>(mode));
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetTextAntialiasMode(static_cast<D2D1_TEXT_ANTIALIAS_MODE>(mode));
 }
 
 // Symbol: ?SetTextRenderingParams@CRenderTarget@@QEAAXPEAUIDWriteRenderingParams@@@Z
-// Transcribed from mfc140u RVA 0xd5f00:
-//   if (m_pRenderTarget) m_pRenderTarget->SetTextRenderingParams(pParams);   // slot 36
 extern "C" void MS_ABI impl__SetTextRenderingParams_CRenderTarget__QEAAXPEAUIDWriteRenderingParams___Z(
     CRenderTarget* pThis, IDWriteRenderingParams* pParams) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->SetTextRenderingParams(pParams);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetTextRenderingParams(pParams);
 }
 
 // Symbol: ?SetTransform@CRenderTarget@@QEAAXAEBUD2D_MATRIX_3X2_F@@@Z
-// Both SetTransform overloads are folded onto one retail body (export ordinals 13714 and
-// 13715 both point at mfc140u RVA 0xd5f60 -- a reference and a pointer are the same
-// register):
-//   if (m_pRenderTarget) m_pRenderTarget->SetTransform(pTransform);   // slot 30
 extern "C" void MS_ABI impl__SetTransform_CRenderTarget__QEAAXAEBUD2D_MATRIX_3X2_F___Z(
     CRenderTarget* pThis, const D2D1_MATRIX_3X2_F* pTransform) {
-    ID2D1RenderTarget* target = RenderTargetOf(pThis);
-    if (!target) return;
-    target->SetTransform(pTransform);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetTransform(pTransform);
 }
 
 // Symbol: ?SetTransform@CRenderTarget@@QEAAXPEBUD2D_MATRIX_3X2_F@@@Z
-// Same retail body as the reference overload above (mfc140u RVA 0xd5f60).
 extern "C" void MS_ABI impl__SetTransform_CRenderTarget__QEAAXPEBUD2D_MATRIX_3X2_F___Z(
     CRenderTarget* pThis, const D2D1_MATRIX_3X2_F* pTransform) {
-    impl__SetTransform_CRenderTarget__QEAAXAEBUD2D_MATRIX_3X2_F___Z(pThis, pTransform);
+    if (ID2D1RenderTarget* target = RenderTargetOf(pThis)) target->SetTransform(pTransform);
 }

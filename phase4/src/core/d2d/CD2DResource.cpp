@@ -25,8 +25,6 @@ CD2DResource::~CD2DResource() {
     if (m_pParentTarget) OpenMfcUnregisterD2DResource(m_pParentTarget, this);
 }
 HRESULT CD2DResource::ReCreate(CRenderTarget* target) {
-    // Retail RVA 0xd28f0: release the old resource before Create, and return
-    // Create's HRESULT unchanged. Ownership stays with the original parent.
     Destroy();
     return Create(target);
 }
@@ -62,9 +60,8 @@ extern "C" long MS_ABI impl__ReCreate_CD2DResource__MEAAJPEAVCRenderTarget___Z(v
 }
 // Symbol: ?VerifyResource@CRenderTarget@@IEAAHPEAVCD2DResource@@@Z
 extern "C" int MS_ABI impl__VerifyResource_CRenderTarget__IEAAHPEAVCD2DResource___Z(void* self, void* wrapper) {
-    if (!wrapper) return FALSE;
     auto* resource = static_cast<CD2DResource*>(wrapper);
-    // Retail RVA 0xd5540: IsValid, then Create only when invalid. Verification
-    // never destroys or reparents an already valid resource.
+    if (!resource) return FALSE;
+    // Resources are created when they are first used.
     return resource->IsValid() || SUCCEEDED(resource->Create(static_cast<CRenderTarget*>(self)));
 }

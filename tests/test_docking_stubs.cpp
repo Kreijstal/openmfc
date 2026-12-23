@@ -201,7 +201,8 @@ void checkDockablePane(HWND parent, void* owner) {
     auto create = load<BOOL (*)(void*, LPCWSTR, void*, const RECT*, BOOL, UINT, DWORD, DWORD, DWORD, void*)>(
         "?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@AEBUtagRECT@@HIKKKPEAUCCreateContext@@@Z");
     const RECT initial{10, 10, 310, 160};
-    CHECK(create(pane, L"Dock panel", owner, &initial, TRUE, 123, WS_CHILD | WS_VISIBLE, 0, 0, nullptr));
+    CHECK(create(pane, L"Dock panel", owner, &initial, TRUE, 123, WS_CHILD | WS_VISIBLE, 0,
+                 0xa /* AFX_CBRS_CLOSE | AFX_CBRS_AUTOHIDE */, nullptr));
     CHECK(load<BOOL (*)(void*, void*)>("?OnEraseBkgnd@CBasePane@@IEAAHPEAVCDC@@@Z")(pane, nullptr));
     CHECK(load<BOOL (*)(void*, LONG)>("?OnSetAccData@CBasePane@@UEAAHJ@Z")(pane, 123));
     HWND hwnd = GetDlgItem(parent, 123);

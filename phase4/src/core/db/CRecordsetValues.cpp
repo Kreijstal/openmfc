@@ -1,19 +1,13 @@
-// Native release x64 field-value allocation and long-value continuation.
+// Field metadata and field values, including the remainder of long values.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CRecordsetSupport.h"
 #include "openmfc/afxdao.h"
+#include "openmfc/afxstra.h"
 #include "detail/DatabaseFieldBuffer.h"
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowDBException__YAXFPEAVCDatabase__PEAX_Z(RETCODE,CDatabase*,HSTMT);
 using openmfc::detail::DatabaseFieldBuffer;
 namespace {
-int compareName(const CString& name,const wchar_t* target) noexcept {
-    if(!target)impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
-    return std::wcscmp(name.GetString(),target);
-}
-void initNarrow(void* object) noexcept {
-    *static_cast<char**>(object)=reinterpret_cast<char*>(OpenMFC_GetStringMgr()->GetNilString()+1);
-}
 bool variableText(short type) {
     return type==SQL_WLONGVARCHAR || type==SQL_WVARCHAR || type==SQL_LONGVARBINARY || type==SQL_LONGVARCHAR || type==SQL_VARCHAR;
 }
@@ -25,14 +19,12 @@ template<class Char> void longText(CDatabase* db,HSTMT statement,short field,SQL
     if(!position)impl__AfxThrowInvalidArgException__YAXXZ();
     auto* start=buffer.get(int32_t(uint32_t(needed)+1));
     SQLULEN offset=SQLULEN(initial)-1;
-    // Both native overloads use two-byte continuation offsets/capacities,
-    // including the CStringA specialization (RVA 0x1fdb60).
-    *position=reinterpret_cast<void*>(UINT_PTR(start)+offset*2);
-    SQLLEN capacity=SQLLEN((SQLULEN(needed)-offset)*2+2),read=0;RETCODE code;
+    *position=start+offset;
+    SQLLEN capacity=SQLLEN((SQLULEN(needed)-offset+1)*sizeof(Char)),read=0;RETCODE code;
     do {code=::SQLGetData(statement,SQLUSMALLINT(field),cType,*position,capacity,&read);}while(code==SQL_STILL_EXECUTING);
     if(code!=SQL_SUCCESS && code!=SQL_SUCCESS_WITH_INFO)
         impl__AfxThrowDBException__YAXFPEAVCDatabase__PEAX_Z(code,db,statement);
-    buffer.release(int32_t(uint32_t(SQLULEN(read)>>1)+uint32_t(offset)));
+    buffer.release(int32_t(uint32_t(SQLULEN(read)/sizeof(Char))+uint32_t(offset)));
 }
 void longBinary(CDatabase* db,HSTMT statement,short field,SQLLEN needed,void** position,SQLLEN initial,CDBVariant* value,short sqlType) {
     auto* binary=value->m_pbinary;
@@ -68,39 +60,50 @@ template<class Char> void namedText(CRecordset* rs,const wchar_t* name,void* str
     if(rs->m_nResultCols>0)fieldText<Char>(rs,rs->GetFieldIndexByName(name),string);
 }
 }
-// RVA 0x1fc8c0. The authoritative metadata array supplies case-sensitive
-// names; no driver calls or synthetic sidecar field names are involved.
-short CRecordset::GetFieldIndexByName(const wchar_t* name) {
-    short index=0;
-    for(;index<m_nResultCols;++index)if(!compareName(m_rgODBCFieldInfos[index].m_strName,name))break;
-    if(index==m_nResultCols)ThrowDBException(0x402,nullptr);
-    return index;
+short CRecordset::GetFieldIndexByName(const wchar_t* name)
+{
+    if (!name) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return -1;
+    }
+    for (short index = 0; index < m_nResultCols; ++index)
+        if (!std::wcscmp(m_rgODBCFieldInfos[index].m_strName.GetString(), name)) return index;
+    ThrowDBException(0x402, nullptr);
+    return -1;
 }
-// RVAs 0x1f9250/0x1f9290. Copy the fields individually, preserving ABI padding
-// and using CString's owning-manager assignment for the destination name.
-void CRecordset::GetODBCFieldInfo(short index,CODBCFieldInfo& output) {
-    if(m_nResultCols<=0)return;
-    const auto& input=m_rgODBCFieldInfos[index];
-    output.m_strName=input.m_strName;output.m_nSQLType=input.m_nSQLType;
-    output.m_nPrecision=input.m_nPrecision;output.m_nScale=input.m_nScale;output.m_nNullability=input.m_nNullability;
+void CRecordset::GetODBCFieldInfo(short index,CODBCFieldInfo& output)
+{
+    if (m_nResultCols <= 0) return;
+    if (index < 0 || index >= m_nResultCols) ThrowDBException(0x402, nullptr);
+    output = m_rgODBCFieldInfos[index];
 }
 void CRecordset::GetODBCFieldInfo(const wchar_t* name,CODBCFieldInfo& output) {
     if(m_nResultCols>0)GetODBCFieldInfo(GetFieldIndexByName(name),output);
 }
-// RVAs 0x1f92f0/0x1f9350. Clear owned variant data before validating a result
-// column; the continuation helper owns any successful binary buffer unlock.
-void CRecordset::GetFieldValue(short index,CDBVariant& value,short type) {
-    value.Clear();if(m_nResultCols<=0)return;
-    short column=short(uint16_t(index)+1);
-    if(column<1 || column>m_nResultCols)ThrowDBException(0x402,nullptr);
-    const auto& info=m_rgODBCFieldInfos[index];
-    if(!type)type=GetDefaultFieldType(info.m_nSQLType);
-    SQLLEN capacity=0;void* data=GetDataBuffer(value,type,&capacity,info.m_nSQLType,info.m_nPrecision);
-    SQLLEN bytes=GetData(m_pDatabase,m_hstmt,column,type,data,value.m_dwType==DBVT_WSTRING?SQLLEN(SQLULEN(capacity)*2):capacity,info.m_nSQLType);
-    if(bytes==SQL_NULL_DATA){value.Clear();return;}
-    if(type==SQL_C_CHAR)longText<char>(m_pDatabase,m_hstmt,column,bytes,&data,capacity,value.m_pstringA,info.m_nSQLType,type);
-    else if(type==SQL_C_WCHAR)longText<wchar_t>(m_pDatabase,m_hstmt,column,SQLLEN(SQLULEN(bytes)>>1),&data,capacity,value.m_pstringW,info.m_nSQLType,type);
-    else if(type==SQL_C_BINARY)longBinary(m_pDatabase,m_hstmt,column,bytes,&data,capacity,&value,info.m_nSQLType);
+void CRecordset::GetFieldValue(short index,CDBVariant& value,short type)
+{
+    value.Clear();
+    if (m_nResultCols <= 0) return;
+    if (index < 0 || index >= m_nResultCols) ThrowDBException(0x402, nullptr);
+    const short column = short(index + 1);
+    const auto& info = m_rgODBCFieldInfos[index];
+    if (!type) type = GetDefaultFieldType(info.m_nSQLType);
+
+    SQLLEN length = 0;
+    void* data = GetDataBuffer(value, type, &length, info.m_nSQLType, info.m_nPrecision);
+    const SQLLEN capacity = type == SQL_C_WCHAR ? length * SQLLEN(sizeof(wchar_t)) : length;
+    const SQLLEN bytes = GetData(m_pDatabase, m_hstmt, column, type, data, capacity, info.m_nSQLType);
+    if (bytes == SQL_NULL_DATA) {
+        if (value.m_dwType == DBVT_BINARY) ::GlobalUnlock(value.m_pbinary->m_hData);
+        value.Clear();
+    } else if (value.m_dwType == DBVT_ASTRING) {
+        longText<char>(m_pDatabase, m_hstmt, column, bytes, &data, length, value.m_pstringA, info.m_nSQLType, type);
+    } else if (value.m_dwType == DBVT_WSTRING) {
+        longText<wchar_t>(m_pDatabase, m_hstmt, column, SQLLEN(SQLULEN(bytes) / sizeof(wchar_t)), &data, length,
+                          value.m_pstringW, info.m_nSQLType, type);
+    } else if (value.m_dwType == DBVT_BINARY) {
+        longBinary(m_pDatabase, m_hstmt, column, bytes, &data, length, &value, info.m_nSQLType);
+    }
 }
 void CRecordset::GetFieldValue(const wchar_t* name,CDBVariant& value,short type) {
     if(m_nResultCols<=0){value.Clear();return;}
@@ -129,32 +132,59 @@ extern "C" void MS_ABI impl__GetFieldValue_CRecordset__QEAAXPEB_WAEAV__CStringT_
 extern "C" void MS_ABI impl__GetFieldValue_CRecordset__QEAAXFAEAV__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL___Z(CRecordset* rs,short index,void* value){fieldText<char>(rs,index,value);}
 // Symbol: ?GetFieldValue@CRecordset@@QEAAXPEB_WAEAV?$CStringT@DV?$StrTraitMFC_DLL@DV?$ChTraitsCRT@D@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__GetFieldValue_CRecordset__QEAAXPEB_WAEAV__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL___Z(CRecordset* rs,const wchar_t* name,void* value){namedText<char>(rs,name,value);}
-// RVA 0x1fd570. The caller clears the old variant before selecting a buffer.
-void* CRecordset::GetDataBuffer(CDBVariant& value,short cType,SQLLEN* length,short sqlType,SQLULEN precision) {
-    if(!length){impl__AfxThrowInvalidArgException__YAXXZ();return nullptr;}
-    switch(cType) {
-    case SQL_C_BIT:value.m_dwType=DBVT_BOOL;value.m_boolVal=0;*length=4;return &value.m_boolVal;
-    case SQL_C_UTINYINT:value.m_dwType=DBVT_UCHAR;*length=1;return &value.m_chVal;
-    case SQL_C_SSHORT:value.m_dwType=DBVT_SHORT;*length=2;return &value.m_iVal;
-    case SQL_C_SLONG:value.m_dwType=DBVT_LONG;*length=4;return &value.m_lVal;
-    case SQL_C_FLOAT:value.m_dwType=DBVT_SINGLE;*length=4;return &value.m_fltVal;
-    case SQL_C_DOUBLE:value.m_dwType=DBVT_DOUBLE;*length=8;return &value.m_dblVal;
-    case SQL_C_TIMESTAMP:value.m_pdate=static_cast<TIMESTAMP_STRUCT*>(::operator new(sizeof(TIMESTAMP_STRUCT)));value.m_dwType=DBVT_DATE;*length=sizeof(TIMESTAMP_STRUCT);return value.m_pdate;
-    case SQL_C_CHAR: {
-        auto* string=::operator new(sizeof(void*));initNarrow(string);
-        value.m_pstringA=static_cast<CStringA*>(string);value.m_dwType=DBVT_ASTRING;*length=GetTextLen(sqlType,precision);
-        return DatabaseFieldBuffer<char>(string).get(*length);
+void* CRecordset::GetDataBuffer(CDBVariant& value,short cType,SQLLEN* length,short sqlType,SQLULEN precision)
+{
+    if (!length) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return nullptr;
     }
+    auto scalar = [&](DWORD variantType, SQLLEN size) -> void* {
+        value.Clear();
+        value.m_dblVal = 0;
+        value.m_dwType = variantType;
+        *length = size;
+        return &value.m_dblVal;
+    };
+    switch (cType) {
+    case SQL_C_BIT: return scalar(DBVT_BOOL, sizeof(value.m_boolVal));
+    case SQL_C_UTINYINT: return scalar(DBVT_UCHAR, sizeof(value.m_chVal));
+    case SQL_C_SSHORT: return scalar(DBVT_SHORT, sizeof(value.m_iVal));
+    case SQL_C_SLONG: return scalar(DBVT_LONG, sizeof(value.m_lVal));
+    case SQL_C_FLOAT: return scalar(DBVT_SINGLE, sizeof(value.m_fltVal));
+    case SQL_C_DOUBLE: return scalar(DBVT_DOUBLE, sizeof(value.m_dblVal));
+    case SQL_C_TIMESTAMP:
+        value.Clear();
+        value.m_pdate = new TIMESTAMP_STRUCT();
+        value.m_dwType = DBVT_DATE;
+        *length = sizeof(TIMESTAMP_STRUCT);
+        return value.m_pdate;
+    case SQL_C_CHAR:
+        value.Clear();
+        value.m_pstringA = new CStringA;
+        value.m_dwType = DBVT_ASTRING;
+        *length = GetTextLen(sqlType, precision);
+        return DatabaseFieldBuffer<char>(value.m_pstringA).get(*length);
     case SQL_C_WCHAR:
-        value.m_pstringW=new CString;value.m_dwType=DBVT_WSTRING;*length=GetTextLen(sqlType,precision);
+        value.Clear();
+        value.m_pstringW = new CString;
+        value.m_dwType = DBVT_WSTRING;
+        *length = GetTextLen(sqlType, precision);
         return DatabaseFieldBuffer<wchar_t>(value.m_pstringW).get(*length);
-    case SQL_C_BINARY:
-        value.m_pbinary=new CLongBinary;value.m_dwType=DBVT_BINARY;
-        *length=sqlType==SQL_LONGVARBINARY || !precision?1:SQLLEN(precision);
-        value.m_pbinary->m_hData=::GlobalAlloc(GMEM_MOVEABLE,SIZE_T(*length));
-        if(!value.m_pbinary->m_hData)impl__AfxThrowMemoryException__YAXXZ();
-        value.m_pbinary->m_dwDataLength=SQLULEN(*length);return ::GlobalLock(value.m_pbinary->m_hData);
-    default:return nullptr;
+    case SQL_C_BINARY: {
+        value.Clear();
+        value.m_pbinary = new CLongBinary;
+        value.m_dwType = DBVT_BINARY;
+        // The size of a long column is only known after the first read.
+        *length = sqlType == SQL_LONGVARBINARY || !precision ? 1 : SQLLEN(precision);
+        auto* binary = value.m_pbinary;
+        binary->m_hData = ::GlobalAlloc(GMEM_MOVEABLE, SIZE_T(*length));
+        void* data = binary->m_hData ? ::GlobalLock(binary->m_hData) : nullptr;
+        if (!data) impl__AfxThrowMemoryException__YAXXZ();
+        binary->m_dwDataLength = SQLULEN(*length);
+        return data;
+    }
+    default:
+        return nullptr;
     }
 }
 // Symbol: ?GetDataBuffer@CRecordset@@SAPEAXAEAVCDBVariant@@FPEA_JF_K@Z

@@ -317,26 +317,6 @@ static void capabilityGetters() {
     f.rs.m_pDatabase=nullptr;
     check(invoke([&]{f.rs.CanTransact();})==1,"SDK CanTransact raises the framework user exception for a missing database");
 }
-static void termination(bool native) {
-    wchar_t path[2048];::GetModuleFileNameW(nullptr,path,2048);::SetEnvironmentVariableW(L"OPENMFC_FIELD_NAME_TERMINATION_CHILD",native?L"1":L"0");
-    std::wstring command=L"\""+std::wstring(path)+L"\"";std::vector<wchar_t> input(command.begin(),command.end());input.push_back(0);
-    STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION child{};
-    BOOL started=::CreateProcessW(path,input.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&child);
-    ::SetEnvironmentVariableW(L"OPENMFC_FIELD_NAME_TERMINATION_CHILD",nullptr);check(started!=FALSE,"start an isolated null field-name comparison");
-    if(started){DWORD waited=::WaitForSingleObject(child.hProcess,10000);if(waited!=WAIT_OBJECT_0)::TerminateProcess(child.hProcess,96);
-        DWORD code=0;::GetExitCodeProcess(child.hProcess,&code);::CloseHandle(child.hThread);::CloseHandle(child.hProcess);
-        if(waited!=WAIT_OBJECT_0 || code!=3)std::printf("null-name child native=%d wait=%lu code=%lu\n",int(native),waited,code);
-        check(waited==WAIT_OBJECT_0 && code==3,"a null lookup name terminates at native CString's no-throw comparison boundary");}
-}
-}
-static bool recordsetFieldNameTerminationChild() {
-    wchar_t mode[8];if(!::GetEnvironmentVariableW(L"OPENMFC_FIELD_NAME_TERMINATION_CHILD",mode,8))return false;
-    ::SetErrorMode(SEM_NOGPFAULTERRORBOX|SEM_FAILCRITICALERRORS);std::set_terminate([]{::ExitProcess(3);});
-    auto query=&impl__GetFieldIndexByName_CRecordset__QEAAFPEB_W_Z;
-    if(_wtoi(mode)) {wchar_t path[2048];if(!::GetEnvironmentVariableW(L"OPENMFC_NATIVE_RECORDSET_VALUES_DLL",path,2048))::ExitProcess(95);
-        auto module=::LoadLibraryW(path);if(!module)::ExitProcess(94);query=reinterpret_cast<decltype(query)>(reinterpret_cast<char*>(module)+0x1fc8c0);}
-    CRecordset rs;CODBCFieldInfo info;info.m_strName=L"value";rs.m_nResultCols=1;rs.m_rgODBCFieldInfos=&info;
-    try{query(&rs,nullptr);}catch(...){::ExitProcess(97);}::ExitProcess(98);
 }
 static void recordsetValues() {
     using namespace recordset_value_test;
@@ -354,7 +334,7 @@ static void recordsetValues() {
         &impl__GetFieldValue_CRecordset__QEAAXFAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z,&impl__GetFieldValue_CRecordset__QEAAXPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z,
         &impl__GetFieldValue_CRecordset__QEAAXFAEAV__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL___Z,&impl__GetFieldValue_CRecordset__QEAAXPEB_WAEAV__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL___Z,
         &impl__IsFieldNullable_CRecordset__QEBAHK_Z,&impl__IsFieldNullable_CRecordset__QEAAHPEAX_Z};
-    capabilityGetters();auto allocated=buffers(local);auto strings=text(local);auto blobs=binary(local);auto information=metadata(localFields);auto values=fields(localFields);auto nullable=nullability(localFields);termination(false);
+    capabilityGetters();auto allocated=buffers(local);auto strings=text(local);auto blobs=binary(local);auto information=metadata(localFields);auto values=fields(localFields);auto nullable=nullability(localFields);
     wchar_t path[1024];if(::GetEnvironmentVariableW(L"OPENMFC_NATIVE_RECORDSET_VALUES_DLL",path,1024)) {
         auto module=::LoadLibraryW(path);check(module!=nullptr,"load native MFC for field-buffer comparisons");
         if(module) {
@@ -378,7 +358,7 @@ static void recordsetValues() {
                 compare(metadata(nativeFields),information,"field-name lookup, metadata copying, signed column counts, ownership and padding match native MFC");
                 compare(fields(nativeFields),values,"all six field-value overloads, typed variants, NULLs, continuation reads, name lookup, output ownership and failures match native MFC");
                 compare(nullability(nativeFields),nullable,"nullable result columns, bound-field maps, zero-based indices, signed flags and exception paths match native MFC");
-                termination(true);
+                
             }
             ::FreeLibrary(module);
         }

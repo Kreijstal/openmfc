@@ -1,538 +1,674 @@
-// CControlBar — OpenMFC implementation.
-// Sources: olecore.cpp
-//
-// Method: every body marked "transcribed from retail" below was decoded from
-// the mfc140u.dll export (disas.py --u), the way core/ole/COleControl.cpp does.
-// Handlers that are not in the RVA symbol map were located through the class's
-// retail message map (AFX_MSGMAP at 0x3212a8, 32-byte entries from 0x3212c0,
-// mfc140u) and the non-exported virtuals through the CDialogBar (0x321588),
-// CStatusBar (0x322438), CToolBar (0x322a28) and CDockBar (0x321dc8) vftables,
-// which all share CControlBar's slots 91..107 (CWnd owns 0..90):
-//    91 CalcFixedLayout      92 CalcDynamicLayout   93 OnUpdateCmdUI (pure)
-//    94 CalcInsideRect       95 DoPaint             96 DrawBorders
-//    97 DrawGripper          98 DrawNCGripper       99 DrawThemedGripper
-//   100 DrawNonThemedGripper 101 DelayShow         102 IsVisible
-//   103 RecalcDelayShow (0x1d71f0)                 104 IsDockBar
-//   105 OnBarStyleChange     106 SetStatusText(int) 107 SetStatusText(INT_PTR) (0x1d6450)
-// CWnd slots the bodies go through: 31 OnToolHitTest, 69 PreTranslateMessage,
-// 86 IsFrameWnd.
-//
 #define OPENMFC_APPCORE_IMPL
 
-#include "detail/DockContextSupport.h"
 #include "detail/CControlBarInfoSupport.h"
-#include "detail/ControlBarLayoutSupport.h"
 #include "detail/ClassicDockingSupport.h"
+#include "detail/ControlBarLayoutSupport.h"
+#include "detail/DockContextSupport.h"
 #include "detail/FrameLifetimeSupport.h"
-#include "detail/OlecoreSupport.h"
-#include "detail/COleCntrFrameWndSupport.h"
-#include <uxtheme.h>
-#include <cstddef>
-#include <cstring>
 #include "detail/MessageMapEntries.h"
+#include "detail/ModuleThreadStateSupport.h"
 #include "detail/VirtualCall.h"
+#include "openmfc/afxole.h"
+
+#include <uxtheme.h>
+#include <windowsx.h>
+
+#include <algorithm>
+#include <climits>
+#include <cstdlib>
+#include <cwchar>
+#include <new>
+
 extern "C" void HandleByDefault();
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC*, const RECT*, COLORREF topLeft, COLORREF bottomRight);
+extern "C" void MS_ABI impl__FillSolidRect_CDC__QEAAXHHHHK_Z(CDC*, int x, int y, int cx, int cy, COLORREF color);
+extern "C" int MS_ABI impl__ExcludeClipRect_CDC__QEAAHPEBUtagRECT___Z(CDC*, const RECT*);
+extern "C" int MS_ABI impl__IntersectClipRect_CDC__QEAAHPEBUtagRECT___Z(CDC*, const RECT*);
+extern "C" void impl__StartDrag_CDockContext__UEAAXVCPoint___Z(void*, CPoint);
+extern "C" void impl__ToggleDocking_CDockContext__UEAAXXZ(void*);
+extern "C" void impl__GetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo___Z(void*, void*);
+extern "C" void impl__SetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo__PEAVCFrameWnd___Z(void*, void*, CFrameWnd*);
 
-// ---------------------------------------------------------------------------
-// Sibling thunks (declared with the signature their mangled name describes;
-// every definition was located with grep before use).
-// ---------------------------------------------------------------------------
-extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                                  // core/window/Thunks.cpp
-extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);                     // core/window/CWnd.cpp
-extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);            // core/window/CWnd.cpp
-extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);                      // core/window/Thunks.cpp
-extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);     // core/window/Thunks.cpp
-extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);   // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__IsTopParentActive_CWnd__QEBAHXZ(const CWnd* pThis);                       // core/window/Thunks.cpp
-extern "C" void MS_ABI impl__ActivateTopParent_CWnd__QEAAXXZ(CWnd* pThis);                             // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__IsFrameWnd_CWnd__UEBAHXZ(const CWnd* pThis);                              // core/window/CWnd.cpp
-extern "C" void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);                                    // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__EnableToolTips_CWnd__QEAAHH_Z(CWnd* pThis, int bEnable);                  // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(CWnd* pThis, LONGLONG* pResult); // core/window/CWnd.cpp
-extern "C" int MS_ABI impl__GrayCtlColor_CWnd__SAHPEAUHDC____PEAUHWND____IPEAUHBRUSH____K_Z(
-    HDC hDC, HWND hWnd, unsigned int nCtlColor, HBRUSH hbrGray, unsigned long clrText);               // core/window/Thunks.cpp
-extern "C" void MS_ABI impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(const CWnd* pThis, RECT* lpRect); // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(
-    CWnd* pThis, const CWnd* pWndInsertAfter, int x, int y, int cx, int cy, unsigned int nFlags);      // core/window/CWnd.cpp
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-    const CObject* pThis, const CRuntimeClass* pClass);                                               // core/runtime/CObject.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CToolBar__SAPEAUCRuntimeClass__XZ();              // core/controlbar/CToolBar.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockBar__SAPEAUCRuntimeClass__XZ();              // core/controlbar/RuntimeClasses.cpp
-extern "C" void MS_ABI impl__RemoveControlBar_CFrameWnd__QEAAXPEAVCControlBar___Z(CFrameWnd* pThis, CControlBar* pBar); // core/frame/Thunks.cpp
-extern "C" CWindowDC* MS_ABI impl___0CWindowDC__QEAA_PEAVCWnd___Z(CWindowDC* pThis, CWnd* pWnd);     // core/gdi/CWindowDC.cpp
-extern "C" void MS_ABI impl___1CWindowDC__UEAA_XZ(CWindowDC* pThis);                                  // core/gdi/CWindowDC.cpp
-extern "C" CPaintDC* MS_ABI impl___0CPaintDC__QEAA_PEAVCWnd___Z(CPaintDC* pThis, CWnd* pWnd);        // core/gdi/CPaintDC.cpp
-extern "C" void MS_ABI impl___1CPaintDC__UEAA_XZ(CPaintDC* pThis);                                    // core/gdi/CPaintDC.cpp
-extern "C" int MS_ABI impl__ExcludeClipRect_CDC__QEAAHPEBUtagRECT___Z(CDC* pThis, const RECT* lpRect);   // core/gdi/CDC.cpp
-extern "C" int MS_ABI impl__IntersectClipRect_CDC__QEAAHPEBUtagRECT___Z(CDC* pThis, const RECT* lpRect); // core/gdi/CDC.cpp
-extern "C" void MS_ABI impl__FillSolidRect_CDC__QEAAXHHHHK_Z(CDC* pThis, int x, int y, int cx, int cy, unsigned long clr); // core/gdi/CDC.cpp
-extern "C" void MS_ABI impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(CDC* pThis, const RECT* lpRect, unsigned long clr);  // core/gdi/CDC.cpp
-extern "C" void MS_ABI impl__AfxRepositionWindow__YAXPEAUAFX_SIZEPARENTPARAMS__PEAUHWND____PEBUtagRECT___Z(
-    void* lpLayout, HWND hWnd, const RECT* lpRect);                                                   // featurepack/CMFC_misc_stubs.cpp
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                                    // detail/MfcExceptionsSupport.cpp
+using openmfc::detail::Virtual;
+using openmfc::detail::dock::DockContext;
 
-// Thunks defined further down in this file that earlier bodies call.
-extern "C" int MS_ABI impl__SetStatusText_CControlBar__UEAAHH_Z(CControlBar* pThis, int nHit);
-extern "C" int MS_ABI impl__SetStatusText_CControlBar__UEAAH_J_Z(CControlBar* pThis, __int64 nHit);
-extern "C" void MS_ABI impl__DrawBorders_CControlBar__UEAAXPEAVCDC__AEAVCRect___Z(CControlBar* pThis, CDC* pDC, CRect& rect);
-extern "C" void MS_ABI impl__DrawGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect);
-extern "C" void MS_ABI impl__DrawNCGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect);
-extern "C" int MS_ABI impl__DrawNonThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect);
-extern "C" int MS_ABI impl__DrawThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect__H_Z(CControlBar* pThis, CDC* pDC, const CRect& rect, int bNCArea);
-extern "C" void MS_ABI impl__DoPaint_CControlBar__UEAAXPEAVCDC___Z(CControlBar* pThis, CDC* pDC);
-extern "C" DWORD MS_ABI impl__RecalcDelayShow_CControlBar__UEAAKPEAUAFX_SIZEPARENTPARAMS___Z(CControlBar* pThis, void* lpLayout);
-extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 wParam, __int64 lParam);
-extern "C" void MS_ABI impl__ResetTimer_CControlBar__QEAAX_KI_Z(CControlBar* pThis, UINT64 nIDEvent, UINT uElapse);
+static_assert(offsetof(CControlBar, m_cyTopBorder) == 0xfc);
+static_assert(offsetof(CControlBar, m_cyBottomBorder) == 0x100);
+static_assert(offsetof(CControlBar, m_hReBarTheme) == 0x118);
+static_assert(offsetof(CControlBar, m_nStateFlags) == 0x120);
+static_assert(offsetof(CControlBar, m_dwStyle) == 0x124);
+static_assert(offsetof(CControlBar, m_pDockSite) == 0x130);
+static_assert(offsetof(CControlBar, m_pDockBar) == 0x138);
+static_assert(offsetof(CControlBar, m_pDockContext) == 0x140);
 
 namespace {
 
-// CBRS_* values used by the native control-bar handlers.
-constexpr DWORD kCBRS_FLOATING      = 0x0001;
-constexpr DWORD kCBRS_SIZE_DYNAMIC  = 0x0004;
-constexpr DWORD kCBRS_TOOLTIPS      = 0x0010;
-constexpr DWORD kCBRS_FLYBY         = 0x0020;
-constexpr DWORD kCBRS_BORDER_3D     = 0x0080;
-constexpr DWORD kCBRS_BORDER_LEFT   = 0x0100;
-constexpr DWORD kCBRS_BORDER_TOP    = 0x0200;
-constexpr DWORD kCBRS_BORDER_RIGHT  = 0x0400;
-constexpr DWORD kCBRS_BORDER_BOTTOM = 0x0800;
-constexpr DWORD kCBRS_BORDER_ANY    = 0x0F00;
-constexpr DWORD kCBRS_ALIGN_LEFT    = 0x1000;
-constexpr DWORD kCBRS_ALIGN_TOP     = 0x2000;
-constexpr DWORD kCBRS_ALIGN_RIGHT   = 0x4000;
-constexpr DWORD kCBRS_ALIGN_BOTTOM  = 0x8000;
-constexpr DWORD kCBRS_ALIGN_ANY     = 0xF000;
-constexpr DWORD kCBRS_ORIENT_HORZ   = kCBRS_ALIGN_TOP | kCBRS_ALIGN_BOTTOM;   // 0xA000
-constexpr DWORD kCBRS_ORIENT_VERT   = kCBRS_ALIGN_LEFT | kCBRS_ALIGN_RIGHT;   // 0x5000
-constexpr DWORD kCBRS_GRIPPER       = 0x00400000;
+constexpr int delayFlags = openmfc::detail::dock::delayHide | openmfc::detail::dock::delayShow;
+constexpr int statusSet = 8;
 
-// m_nStateFlags bits (CControlBar::StateFlags; retail tests them at +0x120).
-using openmfc::detail::dock::delayHide;
-using openmfc::detail::dock::delayShow;
-constexpr int kStatusSet = 8;
+// The first timer waits until the mouse rests on an item, the second one
+// notices when it has left the bar.
+constexpr UINT_PTR waitTimer = 0xEC09;
+constexpr UINT_PTR checkTimer = 0xEC0A;
+constexpr UINT waitTime = 300;
+constexpr UINT checkTime = 200;
 
-// Timer ids retail passes to KillTimer/SetTimer (0xEC09 waits before showing
-// fly-by status text, 0xEC0A re-checks whether it must go away).
-constexpr UINT_PTR kTimerWait  = 0xEC09;
-constexpr UINT_PTR kTimerCheck = 0xEC0A;
+constexpr UINT setMessageString = 0x0362;
+constexpr UINT popMessageString = 0x0375;
+constexpr UINT idleMessage = 0xE001;
+constexpr UINT_PTR helpBaseCommand = 0x00010000;
+constexpr UINT_PTR helpBaseControl = 0x00050000;
 
-// MFC private messages / ids (afxpriv.h / afxres.h values, as retail encodes them).
-constexpr UINT kWM_SETMESSAGESTRING = 0x0362;
-constexpr UINT kWM_POPMESSAGESTRING = 0x0375;
-constexpr UINT kAFX_IDS_IDLEMESSAGE = 0xE001;
-constexpr UINT_PTR kHID_BASE_COMMAND = 0x00010000;
-constexpr UINT_PTR kHID_BASE_CONTROL = 0x00050000;
+constexpr DWORD layoutStretch = 0x01;
+constexpr DWORD layoutHorizontal = 0x02;
+constexpr DWORD layoutMruWidth = 0x04;
+constexpr DWORD layoutHorizontalDock = 0x08;
+constexpr DWORD layoutVerticalDock = 0x10;
+constexpr DWORD layoutCommit = 0x40;
 
-// CalcDynamicLayout modes (afxext.h LM_*).
-constexpr DWORD kLM_STRETCH  = 0x01;
-constexpr DWORD kLM_HORZ     = 0x02;
-constexpr DWORD kLM_MRUWIDTH = 0x04;
-constexpr DWORD kLM_HORZDOCK = 0x08;
-constexpr DWORD kLM_VERTDOCK = 0x10;
+constexpr int unlimited = 32767;
+constexpr UINT notButton = 0x80000000;    // TTF_NOTBUTTON: the item is not a button
 
-// REBAR theme parts retail draws with (vssym32.h RP_*).
-constexpr int kRP_GRIPPER     = 1;
-constexpr int kRP_GRIPPERVERT = 2;
-constexpr int kRP_BACKGROUND  = 6;
+constexpr int borderWidth = 2;
+constexpr int gripperSpace = 7;
+constexpr int gripperOffset = 2;
+constexpr int gripperWidth = 3;
 
-// AUX_DATA::cxBorder2 / cyBorder2 (afxData + 0x10 / + 0x14, i.e. 0x3c32d0 /
-// 0x3c32d4 in mfc140u).  The retail AUX_DATA constructor stores 2 to both (see
-// the notes in featurepack/menu/CMFCPopupMenuBar.cpp).
-// TODO: use the restored AUX_DATA cache instead of these initial literal values.
-constexpr int kCxBorder2 = 2;
-constexpr int kCyBorder2 = 2;
+// Parts of the "REBAR" theme.
+constexpr int themeGripper = 1;
+constexpr int themeGripperVertical = 2;
 
-// AUX_DATA colour / brush members retail reads (afxData + 0x28 hbrBtnFace,
-// + 0x34 clrBtnShadow, + 0x38 clrBtnHilite, + 0x3c clrBtnText -- names per
-// their use in OnCtlColor / DrawBorders / DrawNonThemedGripper, which match
-// the MFC sources for those functions).  OpenMFC's afxData is never filled, so
-// the live system values are used instead.  DEVIATION: retail reads a cached
-// copy refreshed on WM_SYSCOLORCHANGE; these are always current.
-inline COLORREF ClrBtnShadow() { return ::GetSysColor(COLOR_BTNSHADOW); }
-inline COLORREF ClrBtnHilite() { return ::GetSysColor(COLOR_BTNHIGHLIGHT); }
-inline COLORREF ClrBtnText()   { return ::GetSysColor(COLOR_BTNTEXT); }
-inline HBRUSH   HbrBtnFace()   { return ::GetSysColorBrush(COLOR_BTNFACE); }
+constexpr UINT onlyShowOrHide = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
 
-using openmfc::detail::dock::SizeParentParams;
+// The status bar text for the item under the mouse is kept once per thread.
+// ModuleThreadStateSupport.h has other names for the two members.
+struct FlybyStatus {
+    INT_PTR& lastHit;
+    CControlBar*& bar;
+};
 
-// Members retail touches, pinned to the offsets the disassembly uses.
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd");
-static_assert(offsetof(CControlBar, m_cyTopBorder) == 0xfc, "CControlBar::m_cyTopBorder");
-static_assert(offsetof(CControlBar, m_cyBottomBorder) == 0x100, "CControlBar::m_cyBottomBorder");
-static_assert(offsetof(CControlBar, m_hReBarTheme) == 0x118, "CControlBar::m_hReBarTheme");
-static_assert(offsetof(CControlBar, m_nStateFlags) == 0x120, "CControlBar::m_nStateFlags");
-static_assert(offsetof(CControlBar, m_dwStyle) == 0x124, "CControlBar::m_dwStyle");
-static_assert(offsetof(CControlBar, m_pDockSite) == 0x130, "CControlBar::m_pDockSite");
-static_assert(offsetof(CControlBar, m_pDockBar) == 0x138, "CControlBar::m_pDockBar");
-static_assert(offsetof(CControlBar, m_pDockContext) == 0x140, "CControlBar::m_pDockContext");
-
-// Native owner handle, shared with client-inlined CWnd::SetOwner.
-constexpr size_t kOffHWndOwner = 0xa0;
-static_assert(offsetof(CWnd,m_hWndOwner)==kOffHWndOwner,"native CWnd owner handle");
-inline HWND OwnerHwnd(const CWnd* pWnd) {
-    HWND hOwner = nullptr;
-    std::memcpy(&hOwner, reinterpret_cast<const unsigned char*>(pWnd) + kOffHWndOwner, sizeof(hOwner));
-    return hOwner != nullptr ? hOwner : ::GetParent(pWnd->m_hWnd);
-}
-inline CWnd* GetOwnerWnd(const CWnd* pWnd) {
-    return impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(OwnerHwnd(pWnd));
+FlybyStatus ThreadFlybyStatus() {
+    using State = AFX_MODULE_THREAD_STATE;
+    static_assert(offsetof(State, m_bLastStatus) + sizeof(CControlBar*) == sizeof(State));
+    State* state = impl__AfxGetModuleThreadState__YAPEAVAFX_MODULE_THREAD_STATE__XZ();
+    return {reinterpret_cast<INT_PTR&>(state->m_nLastHitMessage),
+            reinterpret_cast<CControlBar*&>(state->m_bLastStatus)};
 }
 
-// Transcribed from retail AfxGetParentOwner, RVA 0x28e260 (mfc140u):
-//     CWnd* pWnd = CWnd::FromHandlePermanent(hWnd);                      // 0x28adc0
-//     if (pWnd != NULL) {                                                // permanent window: its owner
-//         CWnd* pOwner = CWnd::FromHandle(pWnd->m_hWndOwner ? pWnd->m_hWndOwner : ::GetParent(pWnd->m_hWnd));
-//         return pOwner ? pOwner->m_hWnd : NULL;                         // i.e. that owner HWND
-//     }
-//     return (::GetWindowLong(hWnd, GWL_STYLE) & WS_CHILD) ? ::GetParent(hWnd) : ::GetWindow(hWnd, GW_OWNER);
-inline HWND ParentOwnerHwnd(HWND hWnd) {
-    CWnd* pWnd = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hWnd);
-    if (pWnd != nullptr) {
-        return OwnerHwnd(pWnd);
+CWnd* OwnerOf(const CWnd* window) {
+    return window->m_hWndOwner ? CWnd::FromHandle(window->m_hWndOwner) : window->GetParent();
+}
+
+bool HasVisibleStyle(const CControlBar* bar) {
+    return (::GetWindowLongW(bar->m_hWnd, GWL_STYLE) & WS_VISIBLE) != 0;
+}
+
+bool HasGripper(DWORD style) {
+    return (style & (CBRS_GRIPPER | CBRS_FLOATING)) == CBRS_GRIPPER;
+}
+
+// Only these bars look like the bands of a rebar.
+bool UsesRebarTheme(const CControlBar* bar) {
+    return bar->IsKindOf(CToolBar::GetThisClass()) ||
+           bar->IsKindOf(impl__GetThisClass_CDockBar__SAPEAUCRuntimeClass__XZ());
+}
+
+void CloseRebarTheme(CControlBar* bar) {
+    if (bar->m_hReBarTheme) {
+        ::CloseThemeData(bar->m_hReBarTheme);
+        bar->m_hReBarTheme = nullptr;
     }
-    return (::GetWindowLongW(hWnd, GWL_STYLE) & WS_CHILD) ? ::GetParent(hWnd) : ::GetWindow(hWnd, GW_OWNER);
 }
-// Transcribed from retail CWnd::GetTopLevelParent, RVA 0x28e2e0 (mfc140u):
-//     if (this == NULL || m_hWnd == NULL) return NULL;
-//     HWND hWndT = m_hWnd, h;
-//     while ((h = AfxGetParentOwner(hWndT)) != NULL) hWndT = h;
-//     return CWnd::FromHandle(hWndT);
-// Kept as an HWND here because these handlers compare handles and pass them
-// directly to IsWindowEnabled. The exported CWnd method returns a wrapper.
-inline HWND TopLevelParentHwnd(const CWnd* pWnd) {
-    if (pWnd == nullptr || pWnd->m_hWnd == nullptr) return nullptr;
-    HWND hTop = pWnd->m_hWnd;
-    for (HWND h = ParentOwnerHwnd(hTop); h != nullptr; h = ParentOwnerHwnd(h)) {
-        hTop = h;
+
+void OpenRebarTheme(CControlBar* bar) {
+    if (!UsesRebarTheme(bar)) return;
+    CloseRebarTheme(bar);
+    if (bar->m_hWnd) bar->m_hReBarTheme = ::OpenThemeData(bar->m_hWnd, L"REBAR");
+}
+
+// The size of the frame around the client area at the left and at the top.
+POINT ClientOffset(const CControlBar* bar) {
+    RECT window{};
+    ::GetWindowRect(bar->m_hWnd, &window);
+    ::MapWindowPoints(nullptr, bar->m_hWnd, reinterpret_cast<POINT*>(&window), 2);
+    return {-window.left, -window.top};
+}
+
+// The part of the rectangle next to its right or bottom edge.
+void InvalidateEdge(const CControlBar* bar, int width, int height, bool right) {
+    const RECT edge{right ? width - borderWidth : 0, right ? 0 : height - borderWidth, width, height};
+    ::InvalidateRect(bar->m_hWnd, &edge, TRUE);
+}
+
+// Controls that show the background of the bar. Controls with contents of
+// their own keep the colors of a window.
+bool HasBarColors(const CWnd* control, UINT type) {
+    switch (type) {
+    case CTLCOLOR_MSGBOX:
+    case CTLCOLOR_EDIT:
+    case CTLCOLOR_SCROLLBAR:
+        return false;
+    case CTLCOLOR_LISTBOX: {
+        // For the edit field of a combo box this is the combo box itself.
+        wchar_t name[16];
+        return control && ::GetClassNameW(control->m_hWnd, name, _countof(name)) &&
+               !_wcsicmp(name, L"ComboBox") && (control->GetStyle() & 0x0f) == CBS_DROPDOWN;
     }
-    return hTop;
+    }
+    return true;
 }
 
-// Stand-ins for the AFX_MODULE_THREAD_STATE members retail keeps the fly-by
-// status machinery in: m_nLastHit (+0x128) and m_pLastStatus (+0x130), both
-// read through AfxGetModuleThreadState() (0x133a20).  OpenMFC's
-// AFX_MODULE_THREAD_STATE (detail/ManualSmallStubImplementationsSupport.h)
-// carries only m_nTempMapLock, so the two fields live here as thread-locals.
-// DEVIATION: retail's copies are per module *and* thread; these are per thread
-// only, which is the same thing while every classic control bar belongs to
-// this module.  Retail's constructor initialises m_nLastHit to -1.
-thread_local INT_PTR      t_nLastHit    = -1;
-thread_local CControlBar* t_pLastStatus = nullptr;
-
-inline int KindOf(const CControlBar* pThis, CRuntimeClass* pClass) {
-    return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(static_cast<const CObject*>(pThis), pClass);
+bool IsForOwner(UINT message) {
+    switch (message) {
+    case WM_COMMAND:
+    case WM_NOTIFY:
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_DELETEITEM:
+    case WM_COMPAREITEM:
+    case WM_VKEYTOITEM:
+    case WM_CHARTOITEM:
+        return true;
+    }
+    return false;
 }
-// IsKindOf(RUNTIME_CLASS(CToolBar)) || IsKindOf(RUNTIME_CLASS(CDockBar)) --
-// the test OnCreate / OnDestroy / OnThemeChanged share (0x3227b0 is
-// CToolBar's CRuntimeClass, 0x3218f8 CDockBar's, mfc140u).
-inline bool IsToolBarOrDockBar(const CControlBar* pThis) {
-    return KindOf(pThis, impl__GetThisClass_CToolBar__SAPEAUCRuntimeClass__XZ()) ||
-           KindOf(pThis, impl__GetThisClass_CDockBar__SAPEAUCRuntimeClass__XZ());
+
+template<class Info> bool HasText(const Info* tip) {
+    if (tip->hinst || IS_INTRESOURCE(tip->lpszText)) return tip->hinst || tip->lpszText;
+    return reinterpret_cast<INT_PTR>(tip->lpszText) == -1 || tip->lpszText[0];
+}
+
+// The owner was asked for the text of a tool tip and has none.
+bool TipIsMissing(const NMHDR* header) {
+    if (header->code == TTN_NEEDTEXTA) return !HasText(reinterpret_cast<const NMTTDISPINFOA*>(header));
+    if (header->code == TTN_NEEDTEXTW) return !HasText(reinterpret_cast<const NMTTDISPINFOW*>(header));
+    return false;
+}
+
+bool CanChangeStatusText(const CControlBar* bar, UINT message) {
+    if (message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) return true;
+    return (bar->m_dwStyle & CBRS_FLYBY) &&
+           ((message >= WM_MOUSEFIRST && message <= WM_MBUTTONDBLCLK) ||
+            (message >= WM_NCMOUSEMOVE && message <= WM_NCMBUTTONDBLCLK));
 }
 
 } // namespace
 
-// Retail: vftable slot 104 of the CDialogBar / CStatusBar / CToolBar vftables
-// (mfc140u) holds 0x71e0 = `xor %eax,%eax; ret`, i.e. the CControlBar default
-// returns FALSE; CDockBar's vftable carries 0x3a60 = `mov $1,%eax; ret` there.
-// The mfc140u export table resolves ?IsDockBar@CControlBar@@UEBAHXZ to that
-// same ICF-folded 0x71e0 (shared with dozens of other exports, which is why
-// the wf2 RVA symbol map lists it under another name).  This body is the
-// complete retail behaviour, not a placeholder.
-// Symbol: ?IsDockBar@CControlBar@@UEBAHXZ
-extern "C" int MS_ABI impl__IsDockBar_CControlBar__UEBAHXZ(const CControlBar* /*pThis*/) {
+extern "C" void MS_ABI impl__ResetTimer_CControlBar__QEAAX_KI_Z(CControlBar* pThis, UINT64 nIDEvent, UINT uElapse);
+
+namespace {
+
+void FollowMouse(CControlBar* bar, const MSG& message) {
+    POINT client = message.pt;
+    ::ScreenToClient(bar->m_hWnd, &client);
+    TOOLINFOW tool{};
+    tool.cbSize = sizeof(tool);
+    INT_PTR hit = bar->OnToolHitTest(CPoint(client), &tool);
+
+    INT_PTR& lastHit = ThreadFlybyStatus().lastHit;
+    const bool held = ::GetKeyState(VK_LBUTTON) < 0;
+    if (message.message == WM_LBUTTONDOWN) {
+        if (tool.uFlags & notButton) hit = -1;
+    } else if (held) {
+        hit = lastHit;    // The pressed button keeps the mouse.
+    }
+
+    if (hit >= 0) {
+        if (message.message == WM_LBUTTONUP) {
+            bar->SetStatusText(INT_PTR(-1));
+            impl__ResetTimer_CControlBar__QEAAX_KI_Z(bar, checkTimer, checkTime);
+        } else if (held || (bar->m_nStateFlags & statusSet)) {
+            bar->SetStatusText(hit);
+        } else if (hit != lastHit) {
+            impl__ResetTimer_CControlBar__QEAAX_KI_Z(bar, waitTimer, waitTime);
+        }
+    } else if (!held) {
+        ::KillTimer(bar->m_hWnd, checkTimer);
+        bar->SetStatusText(INT_PTR(-1));
+    }
+    lastHit = hit;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// Style, borders and data
+
+BOOL CControlBar::IsDockBar() const {
     return FALSE;
 }
+
+// Symbol: ?IsDockBar@CControlBar@@UEBAHXZ
+extern "C" int MS_ABI impl__IsDockBar_CControlBar__UEBAHXZ(const CControlBar* pThis) {
+    return pThis->CControlBar::IsDockBar();
+}
+
+void CControlBar::OnBarStyleChange(DWORD, DWORD) {}
+
+// Symbol: ?OnBarStyleChange@CControlBar@@UEAAXKK@Z
+extern "C" void MS_ABI impl__OnBarStyleChange_CControlBar__UEAAXKK_Z(CControlBar* pThis, DWORD dwOldStyle, DWORD dwNewStyle) {
+    pThis->CControlBar::OnBarStyleChange(dwOldStyle, dwNewStyle);
+}
+
 void CControlBar::SetBarStyle(DWORD style) {
-    impl__EnableToolTips_CWnd__QEAAHH_Z(this, (style & kCBRS_TOOLTIPS) != 0);
-    const DWORD oldStyle = m_dwStyle;
-    if (oldStyle != style) {
-        m_dwStyle = style;
-        OnBarStyleChange(oldStyle, style);
-    }
+    if (style == m_dwStyle) return;
+    const DWORD old = m_dwStyle;
+    m_dwStyle = style;
+    EnableToolTips((style & CBRS_TOOLTIPS) != 0);
+    OnBarStyleChange(old, style);
 }
 
 // Symbol: ?SetBarStyle@CControlBar@@QEAAXK@Z
 extern "C" void MS_ABI impl__SetBarStyle_CControlBar__QEAAXK_Z(CControlBar* pThis, DWORD dwStyle) {
     pThis->SetBarStyle(dwStyle);
 }
-// Symbol: ?GetDockingFrame@CControlBar@@QEBAPEAVCFrameWnd@@XZ
-extern "C" CFrameWnd* MS_ABI impl__GetDockingFrame_CControlBar__QEBAPEAVCFrameWnd__XZ(const CControlBar* pThis) {
-    return static_cast<CFrameWnd*>(pThis->m_pDockSite);
-}
+
 // Symbol: ?SetBorders@CControlBar@@QEAAXHHHH@Z
 extern "C" void MS_ABI impl__SetBorders_CControlBar__QEAAXHHHH_Z(CControlBar* pThis, int cxLeft, int cyTop, int cxRight, int cyBottom) {
     pThis->m_cxLeftBorder = cxLeft;
-    pThis->m_cxRightBorder = cxRight;
     pThis->m_cyTopBorder = cyTop;
+    pThis->m_cxRightBorder = cxRight;
     pThis->m_cyBottomBorder = cyBottom;
 }
+
 // Symbol: ?SetInPlaceOwner@CControlBar@@QEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__SetInPlaceOwner_CControlBar__QEAAXPEAVCWnd___Z(CControlBar* pThis, CWnd* pOwner) {
     pThis->m_pInPlaceOwner = pOwner;
 }
-// Transcribed from retail RVA 0x1d6e50 (mfc140u):
-//     CWindowDC dc(this);                                            // 0x2a3c20
-//     CRect rectClient;  ::GetClientRect(m_hWnd, &rectClient);      // IAT GetClientRect
-//     CRect rectWindow;  ::GetWindowRect(m_hWnd, &rectWindow);      // IAT GetWindowRect
-//     CWnd::ScreenToClient(&rectWindow);                             // 0x2a32b0 (RECT overload)
-//     ::OffsetRect(&rectClient, -rectWindow.left, -rectWindow.top);  // IAT OffsetRect
-//     dc.ExcludeClipRect(&rectClient);                               // 0x2a2ee0
-//     ::OffsetRect(&rectWindow, -rectWindow.left, -rectWindow.top);
-//     DrawBorders(&dc, rectWindow);                                  // vslot 96
-//     dc.IntersectClipRect(&rectWindow);                             // 0x2a2fb0
-//     ::SendMessage(m_hWnd, WM_ERASEBKGND, (WPARAM)dc.m_hDC, 0);     // IAT SendMessageW
-//     DrawNCGripper(&dc, rectWindow);                                // vslot 98
-// The two vslot calls go to this file's CControlBar thunks (see the file
-// header); CWindowDC exists in this DLL only as its thunks, so it is built in
-// raw storage the way featurepack/docking/CDockablePane.cpp does.
-// Symbol: ?EraseNonClient@CControlBar@@QEAAXXZ
-extern "C" void MS_ABI impl__EraseNonClient_CControlBar__QEAAXXZ(CControlBar* pThis) {
-    if (!pThis) return;
-    alignas(void*) unsigned char dcStorage[sizeof(CWindowDC)] = {};
-    CWindowDC* pDC = reinterpret_cast<CWindowDC*>(dcStorage);
-    impl___0CWindowDC__QEAA_PEAVCWnd___Z(pDC, pThis);
 
-    CRect rectClient;
-    ::GetClientRect(pThis->m_hWnd, static_cast<RECT*>(rectClient));
-    CRect rectWindow;
-    ::GetWindowRect(pThis->m_hWnd, static_cast<RECT*>(rectWindow));
-    impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pThis, static_cast<RECT*>(rectWindow));
-    ::OffsetRect(static_cast<RECT*>(rectClient), -rectWindow.left, -rectWindow.top);
-    impl__ExcludeClipRect_CDC__QEAAHPEBUtagRECT___Z(pDC, static_cast<const RECT*>(rectClient));
-
-    ::OffsetRect(static_cast<RECT*>(rectWindow), -rectWindow.left, -rectWindow.top);
-    pThis->DrawBorders(pDC, rectWindow);   // vslot 96
-
-    impl__IntersectClipRect_CDC__QEAAHPEBUtagRECT___Z(pDC, static_cast<const RECT*>(rectWindow));
-    ::SendMessage(pThis->m_hWnd, WM_ERASEBKGND, reinterpret_cast<WPARAM>(pDC->m_hDC), 0);
-
-    pThis->DrawNCGripper(pDC, rectWindow); // vslot 98
-    impl___1CWindowDC__UEAA_XZ(pDC);
+// Symbol: ?GetDockingFrame@CControlBar@@QEBAPEAVCFrameWnd@@XZ
+extern "C" CFrameWnd* MS_ABI impl__GetDockingFrame_CControlBar__QEBAPEAVCFrameWnd__XZ(const CControlBar* pThis) {
+    CFrameWnd* frame = pThis->GetParentFrame();
+    return frame ? frame : static_cast<CFrameWnd*>(pThis->m_pDockSite);
 }
-// Retail: vftable slot 105 in the CDialogBar and CDockBar vftables (mfc140u)
-// holds 0x27d0 = `ret`, i.e. the CControlBar default does nothing; CStatusBar
-// (0x1da990) and CToolBar (0x1dcdf0) override the slot.  The mfc140u export
-// table resolves ?OnBarStyleChange@CControlBar@@UEAAXKK@Z to that ICF-folded
-// 0x27d0 (the wf2 RVA symbol map lists it under another export's name).  This
-// empty body is the complete retail behaviour.
-// Symbol: ?OnBarStyleChange@CControlBar@@UEAAXKK@Z
-extern "C" void MS_ABI impl__OnBarStyleChange_CControlBar__UEAAXKK_Z(CControlBar* /*pThis*/, DWORD /*dwOldStyle*/, DWORD /*dwNewStyle*/) {
-}
+
 // Symbol: ?AllocElements@CControlBar@@QEAAHHH@Z
 extern "C" int MS_ABI impl__AllocElements_CControlBar__QEAAHHH_Z(CControlBar* pThis, int nCount, int nSize) {
-    if (nCount <= 0 || nSize <= 0) return FALSE;
-    if (pThis->m_pData) free(pThis->m_pData);
+    if (nCount < 0 || nSize < 0 || (nCount && !nSize)) impl__AfxThrowInvalidArgException__YAXXZ();
+    void* data = nullptr;
+    if (nCount) {
+        if (nCount > INT_MAX / nSize) return FALSE;
+        data = std::calloc(nCount, nSize);
+        if (!data) return FALSE;
+    }
+    std::free(pThis->m_pData);
+    pThis->m_pData = static_cast<UINT*>(data);
     pThis->m_nCount = nCount;
-    pThis->m_pData = (UINT*)calloc(nCount, nSize);
-    return pThis->m_pData ? TRUE : FALSE;
-}
-// Symbol: ?CalcInsideRect@CControlBar@@UEBAXAEAVCRect@@H@Z
-extern "C" void MS_ABI impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(const CControlBar* pThis, CRect& rect, int bHorz) {
-    const DWORD style = pThis->m_dwStyle;
-    if (style & kCBRS_BORDER_LEFT) rect.left += kCxBorder2;
-    if (style & kCBRS_BORDER_TOP) rect.top += kCyBorder2;
-    if (style & kCBRS_BORDER_RIGHT) rect.right -= kCxBorder2;
-    if (style & kCBRS_BORDER_BOTTOM) rect.bottom -= kCyBorder2;
-
-    rect.left += bHorz ? pThis->m_cxLeftBorder : pThis->m_cyTopBorder;
-    rect.top += bHorz ? pThis->m_cyTopBorder : pThis->m_cxLeftBorder;
-    rect.right -= bHorz ? pThis->m_cxRightBorder : pThis->m_cyBottomBorder;
-    rect.bottom -= bHorz ? pThis->m_cyBottomBorder : pThis->m_cxRightBorder;
-
-    if ((style & (kCBRS_GRIPPER | kCBRS_FLOATING)) == kCBRS_GRIPPER) {
-        constexpr int gripperInset = 7;
-        if (bHorz) rect.left += gripperInset;
-        else rect.top += gripperInset;
-    }
-}
-// Transcribed from retail RVA 0x1d74e0 (mfc140u):
-//     CRect rect;  ::GetClientRect(m_hWnd, &rect);   // IAT GetClientRect
-//     DrawBorders(pDC, rect);                         // vslot 96
-//     DrawGripper(pDC, rect);                         // vslot 97
-// Both vslot calls go to this file's CControlBar thunks (file header).
-// Symbol: ?DoPaint@CControlBar@@UEAAXPEAVCDC@@@Z
-extern "C" void MS_ABI impl__DoPaint_CControlBar__UEAAXPEAVCDC___Z(CControlBar* pThis, CDC* pDC) {
-    if (!pThis) return;
-    CRect rect;
-    ::GetClientRect(pThis->m_hWnd, static_cast<RECT*>(rect));
-    pThis->DrawBorders(pDC, rect);   // vslot 96
-    pThis->DrawGripper(pDC, rect);   // vslot 97
-}
-// Transcribed from retail RVA 0x1d7570 (mfc140u):
-//     DWORD dwStyle = m_dwStyle;                                     // +0x124
-//     if (!(dwStyle & CBRS_BORDER_ANY /*0xf00*/)) return;
-//     CRect rect1 = rect, rect2 = rect;
-//     COLORREF clr = afxData.clrBtnShadow;                           // 0x3c32f4
-//     if (dwStyle & CBRS_BORDER_3D /*0x80*/) { rect1.right -= 1; rect1.bottom -= 1; }
-//     if (dwStyle & CBRS_BORDER_TOP /*0x200*/)    rect2.top    += afxData.cyBorder2;   // 0x3c32d4
-//     if (dwStyle & CBRS_BORDER_BOTTOM /*0x800*/) rect2.bottom -= afxData.cyBorder2;
-//     if (IsKindOf(RUNTIME_CLASS(CToolBar)) && (dwStyle & CBRS_BORDER_BOTTOM)) {   // 0x234cf0, 0x3227b0
-//         CRect rectTheme(0, rect.top, rect.right, rect.bottom);
-//         HRESULT hr = E_FAIL;   // (any failure below falls into the FillSolidRect)
-//         if (m_hReBarTheme != NULL) {                                               // +0x118
-//             if (::IsThemeBackgroundPartiallyTransparent(m_hReBarTheme, RP_BACKGROUND /*6*/, 0))
-//                 ::DrawThemeParentBackground(m_hWnd, pDC->m_hDC, &rectTheme);
-//             hr = ::DrawThemeBackground(m_hReBarTheme, pDC->m_hDC, RP_BACKGROUND, 0, &rectTheme, NULL);
-//         }
-//         if (FAILED(hr)) pDC->FillSolidRect(&rectTheme, ::GetBkColor(pDC->m_hAttribDC));   // 0x2a5aa0
-//     }
-//     if (dwStyle & CBRS_BORDER_LEFT /*0x100*/)  pDC->FillSolidRect(0, rect2.top, 1, rect2.Height(), clr);         // 0x2a5b20
-//     if (dwStyle & CBRS_BORDER_TOP)             pDC->FillSolidRect(0, 0, rect.right, 1, clr);
-//     if (dwStyle & CBRS_BORDER_RIGHT /*0x400*/) pDC->FillSolidRect(rect1.right, rect2.top, -1, rect2.Height(), clr);
-//     if (dwStyle & CBRS_BORDER_BOTTOM)          pDC->FillSolidRect(0, rect1.bottom, rect.right, -1, clr);
-//     if (dwStyle & CBRS_BORDER_3D) {
-//         clr = afxData.clrBtnHilite;                                 // 0x3c32f8
-//         if (dwStyle & CBRS_BORDER_LEFT)   pDC->FillSolidRect(1, rect2.top, 1, rect2.Height(), clr);
-//         if (dwStyle & CBRS_BORDER_TOP)    pDC->FillSolidRect(0, 1, rect.right, 1, clr);
-//         if (dwStyle & CBRS_BORDER_RIGHT)  pDC->FillSolidRect(rect.right, rect2.top, -1, rect2.Height(), clr);
-//         if (dwStyle & CBRS_BORDER_BOTTOM) pDC->FillSolidRect(0, rect.bottom, rect.right, -1, clr);
-//     }
-//     if (dwStyle & CBRS_BORDER_LEFT)   rect.left   += afxData.cxBorder2;   // 0x3c32d0
-//     if (dwStyle & CBRS_BORDER_TOP)    rect.top    += afxData.cyBorder2;
-//     if (dwStyle & CBRS_BORDER_RIGHT)  rect.right  -= afxData.cxBorder2;
-//     if (dwStyle & CBRS_BORDER_BOTTOM) rect.bottom -= afxData.cyBorder2;
-// The afxData reads are replaced as described at the top of the file.
-// Symbol: ?DrawBorders@CControlBar@@UEAAXPEAVCDC@@AEAVCRect@@@Z
-extern "C" void MS_ABI impl__DrawBorders_CControlBar__UEAAXPEAVCDC__AEAVCRect___Z(CControlBar* pThis, CDC* pDC, CRect& rect) {
-    if (!pThis || !pDC) return;
-    const DWORD dwStyle = pThis->m_dwStyle;
-    if (!(dwStyle & kCBRS_BORDER_ANY)) return;
-
-    CRect rect1 = rect;
-    CRect rect2 = rect;
-    COLORREF clr = ClrBtnShadow();
-    if (dwStyle & kCBRS_BORDER_3D) {
-        rect1.right -= 1;
-        rect1.bottom -= 1;
-    }
-    if (dwStyle & kCBRS_BORDER_TOP) rect2.top += kCyBorder2;
-    if (dwStyle & kCBRS_BORDER_BOTTOM) rect2.bottom -= kCyBorder2;
-
-    if (KindOf(pThis, impl__GetThisClass_CToolBar__SAPEAUCRuntimeClass__XZ()) && (dwStyle & kCBRS_BORDER_BOTTOM)) {
-        CRect rectTheme(0, rect.top, rect.right, rect.bottom);
-        HRESULT hr = E_FAIL;
-        HTHEME hTheme = static_cast<HTHEME>(pThis->m_hReBarTheme);
-        if (hTheme != nullptr) {
-            if (::IsThemeBackgroundPartiallyTransparent(hTheme, kRP_BACKGROUND, 0)) {
-                ::DrawThemeParentBackground(pThis->m_hWnd, pDC->m_hDC, static_cast<const RECT*>(rectTheme));
-            }
-            hr = ::DrawThemeBackground(hTheme, pDC->m_hDC, kRP_BACKGROUND, 0, static_cast<const RECT*>(rectTheme), nullptr);
-        }
-        if (FAILED(hr)) {
-            impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(pDC, static_cast<const RECT*>(rectTheme), ::GetBkColor(pDC->m_hAttribDC));
-        }
-    }
-
-    if (dwStyle & kCBRS_BORDER_LEFT)   impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, 0, rect2.top, 1, rect2.Height(), clr);
-    if (dwStyle & kCBRS_BORDER_TOP)    impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, 0, 0, rect.right, 1, clr);
-    if (dwStyle & kCBRS_BORDER_RIGHT)  impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, rect1.right, rect2.top, -1, rect2.Height(), clr);
-    if (dwStyle & kCBRS_BORDER_BOTTOM) impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, 0, rect1.bottom, rect.right, -1, clr);
-
-    if (dwStyle & kCBRS_BORDER_3D) {
-        clr = ClrBtnHilite();
-        if (dwStyle & kCBRS_BORDER_LEFT)   impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, 1, rect2.top, 1, rect2.Height(), clr);
-        if (dwStyle & kCBRS_BORDER_TOP)    impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, 0, 1, rect.right, 1, clr);
-        if (dwStyle & kCBRS_BORDER_RIGHT)  impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, rect.right, rect2.top, -1, rect2.Height(), clr);
-        if (dwStyle & kCBRS_BORDER_BOTTOM) impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, 0, rect.bottom, rect.right, -1, clr);
-    }
-
-    if (dwStyle & kCBRS_BORDER_LEFT)   rect.left += kCxBorder2;
-    if (dwStyle & kCBRS_BORDER_TOP)    rect.top += kCyBorder2;
-    if (dwStyle & kCBRS_BORDER_RIGHT)  rect.right -= kCxBorder2;
-    if (dwStyle & kCBRS_BORDER_BOTTOM) rect.bottom -= kCyBorder2;
-}
-// Retail: vftable slot 106 in the CDialogBar / CStatusBar / CToolBar / CDockBar
-// vftables (mfc140u) holds 0x71e0 = `xor %eax,%eax; ret`: the int overload is
-// the pre-Win64 hook that SetStatusText(INT_PTR) (slot 107, 0x1d6450) polls
-// first, and the CControlBar default returns FALSE.  The mfc140u export table
-// resolves ?SetStatusText@CControlBar@@UEAAHH@Z to that ICF-folded 0x71e0 (the
-// wf2 RVA symbol map lists it under another export's name).  This body is the
-// complete retail behaviour.
-// Symbol: ?SetStatusText@CControlBar@@UEAAHH@Z
-extern "C" int MS_ABI impl__SetStatusText_CControlBar__UEAAHH_Z(CControlBar* /*pThis*/, int /*nHit*/) {
-    return FALSE;
-}
-// Transcribed from retail RVA 0x1d6450 (mfc140u; reached from vftable slot 107):
-//     if (SetStatusText((int)(nHit > 0 ? 1 : -1)))            // vslot 106: `test %rdi,%rdi; cmovg` picks 1 for nHit > 0, else -1
-//         return TRUE;
-//     CWnd* pOwner = GetOwner();                               // +0xa0 / IAT GetParent, 0x28ad70
-//     AFX_MODULE_THREAD_STATE* pState = AfxGetModuleThreadState();   // 0x133a20
-//     if (nHit == -1) {
-//         pState->m_pLastStatus = NULL;                        // +0x130
-//         if (m_nStateFlags & statusSet /*8*/) {               // +0x120
-//             ::SendMessage(pOwner->m_hWnd, WM_POPMESSAGESTRING /*0x375*/, AFX_IDS_IDLEMESSAGE /*0xe001*/, 0);
-//             m_nStateFlags &= ~statusSet;
-//             return TRUE;
-//         }
-//         ::KillTimer(m_hWnd, ID_TIMER_WAIT /*0xec09*/);
-//         return FALSE;
-//     }
-//     if ((m_nStateFlags & statusSet) && pState->m_nLastHit == nHit)   // +0x128
-//         return FALSE;
-//     pState->m_pLastStatus = this;
-//     ::SendMessage(pOwner->m_hWnd, WM_SETMESSAGESTRING /*0x362*/, nHit, 0);
-//     m_nStateFlags |= statusSet;
-//     ResetTimer(ID_TIMER_CHECK /*0xec0a*/, 200);              // 0x1d6200
-//     return TRUE;
-// (The import slots resolve to GetParent, SendMessageW and KillTimer.)  The
-// thread-state fields are the thread-locals declared above.  Retail
-// dereferences pOwner unguarded; a NULL owner skips the SendMessage here.
-// Symbol: ?SetStatusText@CControlBar@@UEAAH_J@Z
-extern "C" int MS_ABI impl__SetStatusText_CControlBar__UEAAH_J_Z(CControlBar* pThis, __int64 nHit) {
-    if (!pThis) return FALSE;
-    if (pThis->SetStatusText(nHit > 0 ? 1 : -1)) {   // vslot 106
-        return TRUE;
-    }
-    CWnd* pOwner = GetOwnerWnd(pThis);
-    const HWND hOwner = pOwner != nullptr ? pOwner->m_hWnd : nullptr;
-    if (nHit == -1) {
-        t_pLastStatus = nullptr;
-        if (pThis->m_nStateFlags & kStatusSet) {
-            if (hOwner != nullptr) ::SendMessage(hOwner, kWM_POPMESSAGESTRING, kAFX_IDS_IDLEMESSAGE, 0);
-            pThis->m_nStateFlags &= ~kStatusSet;
-            return TRUE;
-        }
-        ::KillTimer(pThis->m_hWnd, kTimerWait);
-        return FALSE;
-    }
-    if ((pThis->m_nStateFlags & kStatusSet) && t_nLastHit == nHit) {
-        return FALSE;
-    }
-    t_pLastStatus = pThis;
-    if (hOwner != nullptr) ::SendMessage(hOwner, kWM_SETMESSAGESTRING, static_cast<WPARAM>(nHit), 0);
-    pThis->m_nStateFlags |= kStatusSet;
-    impl__ResetTimer_CControlBar__QEAAX_KI_Z(pThis, kTimerCheck, 200);
     return TRUE;
 }
-LRESULT CControlBar::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-    switch (message) {
-    case WM_DRAWITEM:
-    case WM_MEASUREITEM:
-    case WM_DELETEITEM:
-    case WM_VKEYTOITEM:
-    case WM_CHARTOITEM:
-    case WM_COMPAREITEM:
-    case WM_COMMAND:
-    case WM_NOTIFY: {
-        LRESULT result = 0;
-        if (OnWndMsg(message, wParam, lParam, &result)) return result;
 
-        const HWND owner = message == WM_COMMAND && m_pInPlaceOwner
-            ? static_cast<CWnd*>(m_pInPlaceOwner)->m_hWnd : OwnerHwnd(this);
-        result = ::SendMessageW(owner, message, wParam, lParam);
-        if (message == WM_NOTIFY && lParam) {
-            const NMHDR* header = reinterpret_cast<const NMHDR*>(lParam);
-            if (header->code == TTN_GETDISPINFOA) {
-                const auto* info = reinterpret_cast<const NMTTDISPINFOA*>(header);
-                if (!info->hinst && (!info->lpszText || !*info->lpszText)) break;
-            } else if (header->code == TTN_GETDISPINFOW) {
-                const auto* info = reinterpret_cast<const NMTTDISPINFOW*>(header);
-                if (!info->hinst && (!info->lpszText || !*info->lpszText)) break;
-            }
-        }
-        return result;
+// ---------------------------------------------------------------------------
+// Creation and destruction
+
+BOOL CControlBar::PreCreateWindow(CREATESTRUCTW& cs) {
+    if (!CWnd::PreCreateWindow(cs)) return FALSE;
+    cs.style |= WS_CLIPSIBLINGS;
+
+    // The usual styles CBRS_TOP etc. name the one border of a flat bar that
+    // faces the client area. A bar gets the etched lines of a toolbar instead.
+    const DWORD edges = m_dwStyle & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY | CBRS_BORDER_3D);
+    DWORD borders = 0;
+    if (edges == CBRS_TOP) borders = CBRS_BORDER_TOP;
+    else if (edges == CBRS_BOTTOM) borders = CBRS_BORDER_BOTTOM;
+    else if (edges == CBRS_LEFT || edges == CBRS_RIGHT) borders = CBRS_BORDER_TOP | CBRS_BORDER_BOTTOM;
+    if (borders) m_dwStyle = (m_dwStyle & ~CBRS_BORDER_ANY) | borders | CBRS_BORDER_3D;
+    return TRUE;
+}
+
+// Symbol: ?PreCreateWindow@CControlBar@@UEAAHAEAUtagCREATESTRUCTW@@@Z
+extern "C" int MS_ABI impl__PreCreateWindow_CControlBar__UEAAHAEAUtagCREATESTRUCTW___Z(CControlBar* pThis, CREATESTRUCTW& cs) {
+    return pThis->CControlBar::PreCreateWindow(cs);
+}
+
+int CControlBar::OnCreate(CREATESTRUCTW*) {
+    if (Default() == -1) return -1;
+    if (m_dwStyle & CBRS_TOOLTIPS) EnableToolTips(TRUE);
+    CWnd* parent = GetParent();
+    if (parent && parent->IsFrameWnd()) {
+        auto* frame = static_cast<CFrameWnd*>(parent);
+        m_pDockSite = frame;
+        openmfc::detail::frame::RegisterControlBar(frame, this);
     }
+    OpenRebarTheme(this);
+    return 0;
+}
+
+// The message handlers are protected members of the class.
+struct ControlBarHandlers : CControlBar {
+    static int Create(CControlBar* bar, CREATESTRUCTW* create) { return (bar->*&ControlBarHandlers::OnCreate)(create); }
+    static void Destroy(CControlBar* bar) { (bar->*&ControlBarHandlers::OnDestroy)(); }
+    static LRESULT SizeParent(CControlBar* bar, WPARAM wParam, LPARAM lParam) {
+        return (bar->*&ControlBarHandlers::OnSizeParent)(wParam, lParam);
+    }
+    static LRESULT IdleUpdate(CControlBar* bar, WPARAM wParam, LPARAM lParam) {
+        return (bar->*&ControlBarHandlers::OnIdleUpdateCmdUI)(wParam, lParam);
+    }
+};
+
+// Symbol: ?OnCreate@CControlBar@@QEAAHPEAUtagCREATESTRUCTW@@@Z
+extern "C" int MS_ABI impl__OnCreate_CControlBar__QEAAHPEAUtagCREATESTRUCTW___Z(CControlBar* pThis, CREATESTRUCTW* pCreateStruct) {
+    return ControlBarHandlers::Create(pThis, pCreateStruct);
+}
+
+void CControlBar::OnDestroy() {
+    const FlybyStatus status = ThreadFlybyStatus();
+    if (status.bar == this) SetStatusText(INT_PTR(-1));
+    if (status.bar == this) status.bar = nullptr;    // An override may not have done it.
+    if (m_pDockSite) {
+        openmfc::detail::frame::UnregisterControlBar(static_cast<CFrameWnd*>(m_pDockSite), this);
+        m_pDockSite = nullptr;
+    }
+    CloseRebarTheme(this);
+    CWnd::OnDestroy();
+}
+
+// Symbol: ?OnDestroy@CControlBar@@QEAAXXZ
+extern "C" void MS_ABI impl__OnDestroy_CControlBar__QEAAXXZ(CControlBar* pThis) {
+    ControlBarHandlers::Destroy(pThis);
+}
+
+// Symbol: ?OnThemeChanged@CControlBar@@QEAA_JXZ
+extern "C" __int64 MS_ABI impl__OnThemeChanged_CControlBar__QEAA_JXZ(CControlBar* pThis) {
+    OpenRebarTheme(pThis);
+    return 1;    // Goes on to the default window procedure.
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+
+CSize CControlBar::CalcFixedLayout(BOOL stretch, BOOL horizontal) {
+    if (!stretch) return CSize(0, 0);
+    return horizontal ? CSize(unlimited, 0) : CSize(0, unlimited);
+}
+
+// Symbol: ?CalcFixedLayout@CControlBar@@UEAA?AVCSize@@HH@Z
+extern "C" CSize* MS_ABI impl__CalcFixedLayout_CControlBar__UEAA_AVCSize__HH_Z(
+    CControlBar* bar, CSize* result, BOOL stretch, BOOL horizontal) {
+    return ::new (result) CSize(bar->CControlBar::CalcFixedLayout(stretch, horizontal));
+}
+
+CSize CControlBar::CalcDynamicLayout(int, DWORD mode) {
+    return CalcFixedLayout(mode & layoutStretch, mode & layoutHorizontal);
+}
+
+// Symbol: ?CalcDynamicLayout@CControlBar@@UEAA?AVCSize@@HK@Z
+extern "C" CSize* MS_ABI impl__CalcDynamicLayout_CControlBar__UEAA_AVCSize__HK_Z(
+    CControlBar* bar, CSize* result, int length, DWORD mode) {
+    return ::new (result) CSize(bar->CControlBar::CalcDynamicLayout(length, mode));
+}
+
+void CControlBar::CalcInsideRect(CRect& rect, BOOL horizontal) const {
+    if (m_dwStyle & CBRS_BORDER_LEFT) rect.left += borderWidth;
+    if (m_dwStyle & CBRS_BORDER_TOP) rect.top += borderWidth;
+    if (m_dwStyle & CBRS_BORDER_RIGHT) rect.right -= borderWidth;
+    if (m_dwStyle & CBRS_BORDER_BOTTOM) rect.bottom -= borderWidth;
+
+    // The borders turn with the bar.
+    const int gripper = HasGripper(m_dwStyle) ? gripperSpace : 0;
+    if (horizontal)
+        rect.DeflateRect(CRect(m_cxLeftBorder + gripper, m_cyTopBorder, m_cxRightBorder, m_cyBottomBorder));
+    else
+        rect.DeflateRect(CRect(m_cyTopBorder, m_cxLeftBorder + gripper, m_cyBottomBorder, m_cxRightBorder));
+}
+
+// Symbol: ?CalcInsideRect@CControlBar@@UEBAXAEAVCRect@@H@Z
+extern "C" void MS_ABI impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(const CControlBar* pThis, CRect& rect, int bHorz) {
+    pThis->CControlBar::CalcInsideRect(rect, bHorz);
+}
+
+// Returns the alignment and the borders, with WS_VISIBLE for a bar that will be visible.
+DWORD CControlBar::RecalcDelayShow(AFX_SIZEPARENTPARAMS* layout) {
+    const bool shown = HasVisibleStyle(this);
+    bool show = shown;
+    if (m_nStateFlags & delayFlags) {
+        show = (m_nStateFlags & openmfc::detail::dock::delayShow) != 0;
+        if (show == shown) {
+            m_nStateFlags &= ~delayFlags;
+        } else if (layout->hDWP) {    // Without one, the caller only measures.
+            layout->hDWP = ::DeferWindowPos(layout->hDWP, m_hWnd, nullptr, 0, 0, 0, 0,
+                onlyShowOrHide | SWP_NOMOVE | (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+            m_nStateFlags &= ~delayFlags;
+        }
+    }
+    return (m_dwStyle & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY)) | (show ? WS_VISIBLE : 0);
+}
+
+// Symbol: ?RecalcDelayShow@CControlBar@@UEAAKPEAUAFX_SIZEPARENTPARAMS@@@Z
+extern "C" DWORD MS_ABI impl__RecalcDelayShow_CControlBar__UEAAKPEAUAFX_SIZEPARENTPARAMS___Z(CControlBar* pThis, void* lpLayout) {
+    return pThis->CControlBar::RecalcDelayShow(static_cast<AFX_SIZEPARENTPARAMS*>(lpLayout));
+}
+
+// The parent asks each bar to take its place at an edge of the free space.
+LRESULT CControlBar::OnSizeParent(WPARAM, LPARAM lParam) {
+    auto* layout = reinterpret_cast<AFX_SIZEPARENTPARAMS*>(lParam);
+    const DWORD style = RecalcDelayShow(layout);
+    if (!(style & WS_VISIBLE) || !(style & CBRS_ALIGN_ANY)) return 0;
+
+    const bool horizontal = (style & CBRS_ORIENT_HORZ) != 0;
+    DWORD mode = layout->bStretch ? layoutStretch : 0;
+    if ((m_dwStyle & CBRS_SIZE_DYNAMIC) && (m_dwStyle & CBRS_FLOATING))
+        mode |= layoutHorizontal | layoutMruWidth;
+    else
+        mode |= horizontal ? layoutHorizontal | layoutHorizontalDock : layoutVerticalDock;
+    CSize size = CalcDynamicLayout(-1, mode);
+
+    RECT& space = layout->rect;
+    size.cx = std::min<LONG>(size.cx, space.right - space.left);
+    size.cy = std::min<LONG>(size.cy, space.bottom - space.top);
+    POINT place{space.left, space.top};
+    if (horizontal) {
+        layout->sizeTotal.cx = std::max<LONG>(layout->sizeTotal.cx, size.cx);
+        layout->sizeTotal.cy += size.cy;
+        if (style & CBRS_ALIGN_TOP) space.top += size.cy;
+        else place.y = space.bottom -= size.cy;
+    } else {
+        layout->sizeTotal.cx += size.cx;
+        layout->sizeTotal.cy = std::max<LONG>(layout->sizeTotal.cy, size.cy);
+        if (style & CBRS_ALIGN_LEFT) space.left += size.cx;
+        else place.x = space.right -= size.cx;
+    }
+
+    if (layout->hDWP) {
+        const RECT window{place.x, place.y, place.x + size.cx, place.y + size.cy};
+        impl__AfxRepositionWindow__YAXPEAUAFX_SIZEPARENTPARAMS__PEAUHWND____PEBUtagRECT___Z(layout, m_hWnd, &window);
+    }
+    return 0;
+}
+
+// Symbol: ?OnSizeParent@CControlBar@@QEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnSizeParent_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 wParam, __int64 lParam) {
+    return ControlBarHandlers::SizeParent(pThis, wParam, lParam);
+}
+
+// The borders at the right and at the bottom move with the edge of the window.
+// Symbol: ?OnWindowPosChanging@CControlBar@@QEAAXPEAUtagWINDOWPOS@@@Z
+extern "C" void MS_ABI impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(CControlBar* pThis, WINDOWPOS* pWndPos) {
+    // The structure may have been changed by the caller, so this is not Default().
+    ::DefWindowProcW(pThis->m_hWnd, WM_WINDOWPOSCHANGING, 0, reinterpret_cast<LPARAM>(pWndPos));
+    if (pWndPos->flags & SWP_NOSIZE) return;
+
+    RECT window{};
+    ::GetWindowRect(pThis->m_hWnd, &window);
+    const int width = window.right - window.left;
+    const int height = window.bottom - window.top;
+    if (pWndPos->cx != width && (pThis->m_dwStyle & CBRS_BORDER_RIGHT)) {
+        InvalidateEdge(pThis, pWndPos->cx, pWndPos->cy, true);
+        InvalidateEdge(pThis, width, pWndPos->cy, true);
+    }
+    if (pWndPos->cy != height && (pThis->m_dwStyle & CBRS_BORDER_BOTTOM)) {
+        InvalidateEdge(pThis, pWndPos->cx, pWndPos->cy, false);
+        InvalidateEdge(pThis, pWndPos->cx, height, false);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Painting
+
+void CControlBar::DoPaint(CDC* dc) {
+    CRect rect;
+    ::GetClientRect(m_hWnd, rect);
+    DrawBorders(dc, rect);
+    DrawGripper(dc, rect);
+}
+
+// Symbol: ?DoPaint@CControlBar@@UEAAXPEAVCDC@@@Z
+extern "C" void MS_ABI impl__DoPaint_CControlBar__UEAAXPEAVCDC___Z(CControlBar* pThis, CDC* pDC) {
+    pThis->CControlBar::DoPaint(pDC);
+}
+
+// Symbol: ?OnPaint@CControlBar@@QEAAXXZ
+extern "C" void MS_ABI impl__OnPaint_CControlBar__QEAAXXZ(CControlBar* pThis) {
+    CPaintDC dc(pThis);
+    if (pThis->IsVisible()) pThis->DoPaint(&dc);
+}
+
+// Draws the lines at the edges of the window, whose top left corner is the
+// origin, and takes their space off the rectangle.
+void CControlBar::DrawBorders(CDC* dc, CRect& rect) {
+    const DWORD style = m_dwStyle;
+    if (!(style & CBRS_BORDER_ANY)) return;
+
+    const CRect outer = rect;
+    if (style & CBRS_BORDER_LEFT) rect.left += borderWidth;
+    if (style & CBRS_BORDER_TOP) rect.top += borderWidth;
+    if (style & CBRS_BORDER_RIGHT) rect.right -= borderWidth;
+    if (style & CBRS_BORDER_BOTTOM) rect.bottom -= borderWidth;
+
+    const auto line = [&](int x, int y, int cx, int cy, int color) {
+        impl__FillSolidRect_CDC__QEAAXHHHHK_Z(dc, x, y, cx, cy, ::GetSysColor(color));
+    };
+    const bool etched = (style & CBRS_BORDER_3D) != 0;
+    const int depth = etched ? 2 : 1;
+    const int height = rect.Height();
+    if (style & CBRS_BORDER_LEFT) line(0, rect.top, 1, height, COLOR_BTNSHADOW);
+    if (style & CBRS_BORDER_TOP) line(0, 0, outer.right, 1, COLOR_BTNSHADOW);
+    if (style & CBRS_BORDER_RIGHT) line(outer.right - depth, rect.top, 1, height, COLOR_BTNSHADOW);
+    if (style & CBRS_BORDER_BOTTOM) line(0, outer.bottom - depth, outer.right, 1, COLOR_BTNSHADOW);
+    if (!etched) return;
+    if (style & CBRS_BORDER_LEFT) line(1, rect.top, 1, height, COLOR_BTNHIGHLIGHT);
+    if (style & CBRS_BORDER_TOP) line(0, 1, outer.right, 1, COLOR_BTNHIGHLIGHT);
+    if (style & CBRS_BORDER_RIGHT) line(outer.right - 1, rect.top, 1, height, COLOR_BTNHIGHLIGHT);
+    if (style & CBRS_BORDER_BOTTOM) line(0, outer.bottom - 1, outer.right, 1, COLOR_BTNHIGHLIGHT);
+}
+
+// Symbol: ?DrawBorders@CControlBar@@UEAAXPEAVCDC@@AEAVCRect@@@Z
+extern "C" void MS_ABI impl__DrawBorders_CControlBar__UEAAXPEAVCDC__AEAVCRect___Z(CControlBar* pThis, CDC* pDC, CRect& rect) {
+    pThis->CControlBar::DrawBorders(pDC, rect);
+}
+
+void CControlBar::DrawGripper(CDC* dc, const CRect& rect) {
+    if (HasGripper(m_dwStyle) && !DrawThemedGripper(dc, rect, FALSE)) DrawNonThemedGripper(dc, rect);
+}
+
+// Symbol: ?DrawGripper@CControlBar@@UEAAXPEAVCDC@@AEBVCRect@@@Z
+extern "C" void MS_ABI impl__DrawGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect) {
+    pThis->CControlBar::DrawGripper(pDC, rect);
+}
+
+void CControlBar::DrawNCGripper(CDC* dc, const CRect& rect) {
+    if (HasGripper(m_dwStyle) && !DrawThemedGripper(dc, rect, TRUE)) DrawNonThemedGripper(dc, rect);
+}
+
+// Symbol: ?DrawNCGripper@CControlBar@@UEAAXPEAVCDC@@AEBVCRect@@@Z
+extern "C" void MS_ABI impl__DrawNCGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect) {
+    pThis->CControlBar::DrawNCGripper(pDC, rect);
+}
+
+// The gripper lies between the edge of the rectangle and the client area. In
+// a client area there is no such space, so nothing is visible then.
+BOOL CControlBar::DrawThemedGripper(CDC* dc, const CRect& rect, BOOL nonClient) {
+    if (!m_hReBarTheme) return FALSE;
+    const POINT client = nonClient ? ClientOffset(this) : POINT{0, 0};
+    const auto centered = [nonClient](LONG edge, LONG clientEdge, LONG size) {
+        // Rounds down for positions left of the origin, too.
+        return nonClient ? ((edge + clientEdge) >> 1) - size / 2 : edge;
+    };
+    const auto between = [](LONG first, LONG second) { return std::minmax({first, second}); };
+
+    SIZE part{};
+    RECT gripper, space;
+    int id;
+    if (m_dwStyle & CBRS_ORIENT_HORZ) {
+        id = themeGripperVertical;
+        ::GetThemePartSize(m_hReBarTheme, dc->m_hDC, id, 0, nullptr, TS_TRUE, &part);
+        const LONG x = centered(rect.left, client.x, part.cx);
+        const auto [low, high] = between(rect.left, client.x);
+        gripper = {x, rect.top + m_cyTopBorder, x + part.cx, rect.bottom - m_cyBottomBorder};
+        space = {low, gripper.top, high, gripper.bottom};
+    } else {
+        id = themeGripper;
+        ::GetThemePartSize(m_hReBarTheme, dc->m_hDC, id, 0, nullptr, TS_TRUE, &part);
+        const LONG y = centered(rect.top, client.y, part.cy);
+        const auto [low, high] = between(rect.top, client.y);
+        gripper = {rect.left + m_cyTopBorder, y, rect.right - m_cyBottomBorder, y + part.cy};
+        space = {gripper.left, low, gripper.right, high};
+    }
+    ::DrawThemeBackground(m_hReBarTheme, dc->m_hDC, id, 0, &gripper, &space);
+    return TRUE;
+}
+
+// Symbol: ?DrawThemedGripper@CControlBar@@UEAAHPEAVCDC@@AEBVCRect@@H@Z
+extern "C" int MS_ABI impl__DrawThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect__H_Z(CControlBar* pThis, CDC* pDC, const CRect& rect, int bNCArea) {
+    return pThis->CControlBar::DrawThemedGripper(pDC, rect, bNCArea);
+}
+
+BOOL CControlBar::DrawNonThemedGripper(CDC* dc, const CRect& rect) {
+    RECT gripper;
+    if (m_dwStyle & CBRS_ORIENT_HORZ)
+        gripper = {rect.left + gripperOffset, rect.top + m_cyTopBorder,
+                   rect.left + gripperOffset + gripperWidth, rect.bottom - m_cyBottomBorder};
+    else
+        gripper = {rect.left + m_cyTopBorder, rect.top + gripperOffset,
+                   rect.right - m_cyBottomBorder, rect.top + gripperOffset + gripperWidth};
+    impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc, &gripper, ::GetSysColor(COLOR_BTNHIGHLIGHT), ::GetSysColor(COLOR_BTNSHADOW));
+    return TRUE;
+}
+
+// Symbol: ?DrawNonThemedGripper@CControlBar@@UEAAHPEAVCDC@@AEBVCRect@@@Z
+extern "C" int MS_ABI impl__DrawNonThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect) {
+    return pThis->CControlBar::DrawNonThemedGripper(pDC, rect);
+}
+
+// Symbol: ?EraseNonClient@CControlBar@@QEAAXXZ
+extern "C" void MS_ABI impl__EraseNonClient_CControlBar__QEAAXXZ(CControlBar* pThis) {
+    CWindowDC dc(pThis);
+    const POINT offset = ClientOffset(pThis);
+    RECT client{}, window{};
+    ::GetClientRect(pThis->m_hWnd, &client);
+    ::OffsetRect(&client, offset.x, offset.y);
+    impl__ExcludeClipRect_CDC__QEAAHPEBUtagRECT___Z(&dc, &client);
+
+    ::GetWindowRect(pThis->m_hWnd, &window);
+    CRect rect(0, 0, window.right - window.left, window.bottom - window.top);
+    pThis->DrawBorders(&dc, rect);
+    impl__IntersectClipRect_CDC__QEAAHPEBUtagRECT___Z(&dc, rect);    // The background must not cover the borders.
+    ::SendMessageW(pThis->m_hWnd, WM_ERASEBKGND, reinterpret_cast<WPARAM>(dc.m_hDC), 0);
+    pThis->DrawNCGripper(&dc, rect);
+}
+
+// Symbol: ?OnCtlColor@CControlBar@@QEAAPEAUHBRUSH__@@PEAVCDC@@PEAVCWnd@@I@Z
+extern "C" HBRUSH MS_ABI impl__OnCtlColor_CControlBar__QEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(CControlBar* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor) {
+    LONGLONG result = 0;
+    if (pWnd && pWnd->SendChildNotifyLastMsg(&result)) return reinterpret_cast<HBRUSH>(result);
+    if (!HasBarColors(pWnd, nCtlColor)) return reinterpret_cast<HBRUSH>(pThis->Default());
+    ::SetBkColor(pDC->m_hDC, ::GetSysColor(COLOR_BTNFACE));
+    ::SetTextColor(pDC->m_hDC, ::GetSysColor(COLOR_BTNTEXT));
+    return ::GetSysColorBrush(COLOR_BTNFACE);
+}
+
+// ---------------------------------------------------------------------------
+// Messages for the owner, and updating while the program is idle
+
+LRESULT CControlBar::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
+    if (!IsForOwner(message)) return CWnd::WindowProc(message, wParam, lParam);
+
+    LRESULT result = 0;
+    if (OnWndMsg(message, wParam, lParam, &result)) return result;
+    CWnd* owner = message == WM_COMMAND && m_pInPlaceOwner ? static_cast<CWnd*>(m_pInPlaceOwner) : OwnerOf(this);
+    if (owner) {
+        result = owner->SendMessageW(message, wParam, lParam);
+        if (message != WM_NOTIFY || !TipIsMissing(reinterpret_cast<const NMHDR*>(lParam))) return result;
     }
     return CWnd::WindowProc(message, wParam, lParam);
 }
@@ -543,857 +679,193 @@ extern "C" LRESULT MS_ABI impl__WindowProc_CControlBar__UEAA_JI_K_J_Z(
     return bar->CControlBar::WindowProc(message, wParam, lParam);
 }
 
-CSize CControlBar::CalcFixedLayout(BOOL stretch, BOOL horizontal) {
-    return CSize(stretch && horizontal ? 32767 : 0, stretch && !horizontal ? 32767 : 0);
-}
+void CControlBar::OnUpdateCmdUI(CFrameWnd*, BOOL) {}
 
-CSize CControlBar::CalcDynamicLayout(int, DWORD mode) {
-    return CalcFixedLayout(mode & kLM_STRETCH, mode & kLM_HORZ);
-}
-
-void CControlBar::OnUpdateCmdUI(CFrameWnd* target, BOOL disableIfNoHandler) {
-    if (target && m_hWnd) UpdateDialogControls(target, disableIfNoHandler);
-}
-
-// Symbol: ?CalcFixedLayout@CControlBar@@UEAA?AVCSize@@HH@Z
-extern "C" CSize* MS_ABI impl__CalcFixedLayout_CControlBar__UEAA_AVCSize__HH_Z(
-    CControlBar* bar, CSize* result, BOOL stretch, BOOL horizontal) {
-    return ::new (result) CSize(bar->CControlBar::CalcFixedLayout(stretch, horizontal));
-}
-
-// Symbol: ?CalcDynamicLayout@CControlBar@@UEAA?AVCSize@@HK@Z
-extern "C" CSize* MS_ABI impl__CalcDynamicLayout_CControlBar__UEAA_AVCSize__HK_Z(
-    CControlBar* bar, CSize* result, int length, DWORD mode) {
-    return ::new (result) CSize(bar->CControlBar::CalcDynamicLayout(length, mode));
-}
-// Transcribed from retail RVA 0x1d6950 (mfc140u; WM_HELPHITTEST (0x366) entry
-// of the class message map at 0x3214a0):
-//     CPoint point((short)LOWORD(lParam), (short)HIWORD(lParam));
-//     INT_PTR nID = OnToolHitTest(point, NULL);                 // vslot 31
-//     if (nID != -1) return HID_BASE_COMMAND /*0x10000*/ + nID;
-//     nID = (UINT)::GetDlgCtrlID(m_hWnd);                       // IAT GetDlgCtrlID, zero-extended
-//     return nID != 0 ? HID_BASE_CONTROL /*0x50000*/ + nID : 0;
-// Symbol: ?OnHelpHitTest@CControlBar@@QEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnHelpHitTest_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 wParam, __int64 lParam) {
-    (void)wParam;
-    if (!pThis) return 0;
-    CPoint point(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam)));
-    __int64 nID = pThis->OnToolHitTest(point, nullptr);   // vslot 31
-    if (nID != -1) {
-        return static_cast<__int64>(kHID_BASE_COMMAND) + nID;
+LRESULT CControlBar::OnIdleUpdateCmdUI(WPARAM wParam, LPARAM) {
+    if (m_nStateFlags & delayFlags) {
+        const bool show = (m_nStateFlags & openmfc::detail::dock::delayShow) != 0;
+        m_nStateFlags &= ~delayFlags;
+        if (show != HasVisibleStyle(this))
+            ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
+                onlyShowOrHide | SWP_NOMOVE | (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     }
-    const unsigned int nCtrlID = static_cast<unsigned int>(::GetDlgCtrlID(pThis->m_hWnd));
-    return nCtrlID != 0 ? static_cast<__int64>(kHID_BASE_CONTROL + nCtrlID) : 0;
-}
-// Transcribed from retail RVA 0x1d70c0 (mfc140u; WM_IDLEUPDATECMDUI (0x363)
-// entry of the class message map at 0x321320; OnInitialUpdate tail-jumps here):
-//     BOOL bVis = GetStyle() & WS_VISIBLE;                          // 0x2a9690
-//     UINT swpFlags = 0;
-//     if ((m_nStateFlags & delayHide /*1*/) && bVis)       swpFlags = SWP_HIDEWINDOW;   // 0x80
-//     else if ((m_nStateFlags & delayShow /*2*/) && !bVis) swpFlags = SWP_SHOWWINDOW;   // 0x40
-//     m_nStateFlags &= ~(delayShow|delayHide);
-//     if (swpFlags != 0)
-//         SetWindowPos(NULL, 0, 0, 0, 0, swpFlags|SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);   // 0x2a9a60, |0x17
-//     if ((GetStyle() & WS_VISIBLE) &&
-//         (m_pDockBar == NULL || (m_pDockBar->GetStyle() & WS_VISIBLE))) {   // +0x138
-//         CFrameWnd* pTarget = (CFrameWnd*)GetOwner();                   // +0xa0 / IAT GetParent, 0x28ad70
-//         if (pTarget == NULL || !pTarget->IsFrameWnd())                 // CWnd vslot 86
-//             pTarget = GetParentFrame();                                // 0x28e200
-//         if (pTarget != NULL)
-//             OnUpdateCmdUI(pTarget, (BOOL)wParam);                      // vslot 93 (pure)
-//     }
-//     return 0;
-// Symbol: ?OnIdleUpdateCmdUI@CControlBar@@QEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 wParam, __int64 lParam) {
-    (void)lParam;
-    if (!pThis) return 0;
-    const bool bVis = (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_VISIBLE) != 0;
-    UINT swpFlags = 0;
-    if ((pThis->m_nStateFlags & delayHide) && bVis) {
-        swpFlags = SWP_HIDEWINDOW;
-    } else if ((pThis->m_nStateFlags & delayShow) && !bVis) {
-        swpFlags = SWP_SHOWWINDOW;
-    }
-    pThis->m_nStateFlags &= ~(delayShow | delayHide);
-    if (swpFlags != 0) {
-        impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(pThis, nullptr, 0, 0, 0, 0,
-            swpFlags | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
+    if (!HasVisibleStyle(this)) return 0;
 
-    if (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_VISIBLE) {
-        CWnd* pDockBar = static_cast<CWnd*>(pThis->m_pDockBar);
-        if (pDockBar == nullptr || (impl__GetStyle_CWnd__QEBAKXZ(pDockBar) & WS_VISIBLE)) {
-            CWnd* pOwner = GetOwnerWnd(pThis);
-            CFrameWnd* pTarget = nullptr;
-            if (pOwner != nullptr && openmfc::detail::Virtual<86>(impl__IsFrameWnd_CWnd__UEBAHXZ)(pOwner)) {   // CWnd vslot 86
-                pTarget = static_cast<CFrameWnd*>(pOwner);
-            } else {
-                pTarget = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
-            }
-            if (pTarget != nullptr) {
-                pThis->OnUpdateCmdUI(pTarget, static_cast<BOOL>(wParam));   // vslot 93
-            }
-        }
-    }
+    CWnd* owner = OwnerOf(this);
+    CFrameWnd* target = owner && owner->IsFrameWnd() ? static_cast<CFrameWnd*>(owner) : GetParentFrame();
+    if (target) OnUpdateCmdUI(target, static_cast<BOOL>(wParam));
     return 0;
 }
-// Transcribed from retail RVA 0x1d71e0 (mfc140u; WM_INITIALUPDATE (0x364)
-// entry of the class message map at 0x321480):
-//     xor %r8d,%r8d; lea 0x1(%r8),%edx; jmp 0x1d70c0
-// i.e. `OnIdleUpdateCmdUI(TRUE, 0)`.
+
+// Symbol: ?OnIdleUpdateCmdUI@CControlBar@@QEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 wParam, __int64 lParam) {
+    return ControlBarHandlers::IdleUpdate(pThis, wParam, lParam);
+}
+
 // Symbol: ?OnInitialUpdate@CControlBar@@QEAAXXZ
 extern "C" void MS_ABI impl__OnInitialUpdate_CControlBar__QEAAXXZ(CControlBar* pThis) {
-    impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(pThis, TRUE, 0);
+    ControlBarHandlers::IdleUpdate(pThis, TRUE, 0);
 }
-// Transcribed from retail RVA 0x1d6c30 (mfc140u; WM_THEMECHANGED (0x31a) entry
-// of the class message map at 0x321460):
-//     if (IsKindOf(RUNTIME_CLASS(CToolBar)) || IsKindOf(RUNTIME_CLASS(CDockBar))) {   // 0x234cf0; 0x3227b0 / 0x3218f8
-//         if (m_hReBarTheme != NULL) ::CloseThemeData(m_hReBarTheme);              // +0x118, IAT CloseThemeData
-//         m_hReBarTheme = ::OpenThemeData(m_hWnd, L"REBAR");                       // IAT OpenThemeData, string at 0x3430b0
-//     }
-//     return TRUE;
-// Symbol: ?OnThemeChanged@CControlBar@@QEAA_JXZ
-extern "C" __int64 MS_ABI impl__OnThemeChanged_CControlBar__QEAA_JXZ(CControlBar* pThis) {
-    if (!pThis) return TRUE;
-    if (IsToolBarOrDockBar(pThis)) {
-        HTHEME hTheme = static_cast<HTHEME>(pThis->m_hReBarTheme);
-        if (hTheme != nullptr) {
-            ::CloseThemeData(hTheme);
+
+// Symbol: ?OnHelpHitTest@CControlBar@@QEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnHelpHitTest_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 /*wParam*/, __int64 lParam) {
+    const INT_PTR hit = pThis->OnToolHitTest(CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)), nullptr);
+    if (hit != -1) return helpBaseCommand + hit;
+    const UINT id = ::GetDlgCtrlID(pThis->m_hWnd);
+    return id ? helpBaseControl + id : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Status bar text for the item under the mouse
+
+BOOL CControlBar::SetStatusText(int) {
+    return FALSE;
+}
+
+// Symbol: ?SetStatusText@CControlBar@@UEAAHH@Z
+extern "C" int MS_ABI impl__SetStatusText_CControlBar__UEAAHH_Z(CControlBar* pThis, int nHit) {
+    return pThis->CControlBar::SetStatusText(nHit);
+}
+
+BOOL CControlBar::SetStatusText(INT_PTR hit) {
+    // A program that overrides the function with the int parameter learns
+    // whether there is an item, and can take over.
+    if (SetStatusText(hit > 0 ? 1 : -1)) return TRUE;
+
+    CWnd* owner = OwnerOf(this);
+    const FlybyStatus status = ThreadFlybyStatus();
+    if (hit == -1) {
+        status.bar = nullptr;
+        if (!(m_nStateFlags & statusSet)) {
+            ::KillTimer(m_hWnd, waitTimer);
+            return FALSE;
         }
-        pThis->m_hReBarTheme = ::OpenThemeData(pThis->m_hWnd, L"REBAR");
+        m_nStateFlags &= ~statusSet;
+        if (owner) owner->SendMessageW(popMessageString, idleMessage);
+        return TRUE;
     }
+
+    if ((m_nStateFlags & statusSet) && hit == status.lastHit) return FALSE;
+    status.bar = this;
+    m_nStateFlags |= statusSet;
+    if (owner) owner->SendMessageW(setMessageString, hit);
+    impl__ResetTimer_CControlBar__QEAAX_KI_Z(this, checkTimer, checkTime);
     return TRUE;
 }
-// Transcribed from retail RVA 0x1d6260 (mfc140u; WM_TIMER (0x113) entry of the
-// class message map at 0x3212c0):
-//     if (::GetKeyState(VK_LBUTTON) < 0) return;                            // IAT GetKeyState
-//     AFX_MODULE_THREAD_STATE* pState = AfxGetModuleThreadState();          // 0x133a20
-//     CPoint point; ::GetCursorPos(&point); ::ScreenToClient(m_hWnd, &point);
-//     INT_PTR nHit = OnToolHitTest(point, NULL);                            // vslot 31
-//     if (nHit >= 0) {
-//         CWnd* pParent = GetTopLevelParent();                              // 0x28e2e0
-//         if (!IsTopParentActive()) nHit = -1;                              // 0x28e3d0
-//         else { if (pParent == NULL) AfxThrowInvalidArgException();
-//                if (!pParent->IsWindowEnabled()) nHit = -1; }              // 0x2a9b00
-//         HWND hWndTip = pState->m_pToolTip ? pState->m_pToolTip->m_hWnd : NULL;   // +0x108
-//         CWnd* pCapture = CWnd::FromHandle(::GetCapture());               // IAT GetCapture, 0x28ad70
-//         if (pCapture != this && (pCapture ? pCapture->m_hWnd : NULL) != hWndTip &&
-//             pCapture->GetTopLevelParent() == pParent)                     // (NULL pCapture yields NULL there)
-//             nHit = -1;
-//         if (nHit >= 0) {
-//             ::ClientToScreen(m_hWnd, &point);
-//             HWND hWnd = ::WindowFromPoint(point);                         // IAT WindowFromPoint
-//             if (hWnd == NULL ||
-//                 (hWnd != m_hWnd && !::IsChild(m_hWnd, hWnd) && hWnd != hWndTip)) {
-//                 nHit = -1; pState->m_nLastHit = -1;                       // +0x128
-//             }
-//         }
-//     } else {
-//         pState->m_nLastHit = -1;
-//     }
-//     if (nHit < 0) {
-//         if (pState->m_nLastHit == -1) ::KillTimer(m_hWnd, ID_TIMER_CHECK /*0xec0a*/);
-//         SetStatusText(-1);                                                // vslot 107
-//     }
-//     if (nIDEvent == ID_TIMER_WAIT /*0xec09*/) {
-//         ::KillTimer(m_hWnd, ID_TIMER_WAIT);
-//         if (nHit >= 0) SetStatusText(nHit);                               // vslot 107
-//     }
-// Note the asymmetry retail has: the "not active / disabled / captured"
-// paths clear nHit without storing m_nLastHit, the "no window under the
-// cursor" paths store -1 too.  OpenMFC has no module tool-tip window
-// (AFX_MODULE_THREAD_STATE::m_pToolTip), so hWndTip is always NULL here.
+
+// Symbol: ?SetStatusText@CControlBar@@UEAAH_J@Z
+extern "C" int MS_ABI impl__SetStatusText_CControlBar__UEAAH_J_Z(CControlBar* pThis, __int64 nHit) {
+    return pThis->CControlBar::SetStatusText(INT_PTR(nHit));
+}
+
+// Symbol: ?ResetTimer@CControlBar@@QEAAX_KI@Z
+extern "C" void MS_ABI impl__ResetTimer_CControlBar__QEAAX_KI_Z(CControlBar* pThis, UINT64 nIDEvent, UINT uElapse) {
+    ::KillTimer(pThis->m_hWnd, waitTimer);
+    ::KillTimer(pThis->m_hWnd, checkTimer);
+    ::SetTimer(pThis->m_hWnd, nIDEvent, uElapse, nullptr);
+}
+
 // Symbol: ?OnTimer@CControlBar@@QEAAX_K@Z
 extern "C" void MS_ABI impl__OnTimer_CControlBar__QEAAX_K_Z(CControlBar* pThis, UINT64 nIDEvent) {
-    if (!pThis) return;
-    if (::GetKeyState(VK_LBUTTON) < 0) return;
+    if (::GetKeyState(VK_LBUTTON) < 0) return;    // The pressed button keeps the mouse.
 
-    POINT pt = {};
-    ::GetCursorPos(&pt);
-    ::ScreenToClient(pThis->m_hWnd, &pt);
-    __int64 nHit = pThis->OnToolHitTest(CPoint(pt), nullptr);   // vslot 31
-    if (nHit >= 0) {
-        // GetTopLevelParent() / pParent->IsWindowEnabled() (0x2a9b00 =
-        // ::IsWindowEnabled(m_hWnd) when m_pCtrlSite is NULL) on the HWND --
-        // see TopLevelParentHwnd for why the CWnd thunk is not used.
-        const HWND hParentTop = TopLevelParentHwnd(pThis);
-        if (!impl__IsTopParentActive_CWnd__QEBAHXZ(pThis)) {
-            nHit = -1;
-        } else {
-            if (hParentTop == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-            if (!::IsWindowEnabled(hParentTop)) nHit = -1;
-        }
+    const HWND window = pThis->m_hWnd;
+    POINT screen{};
+    ::GetCursorPos(&screen);
+    POINT client = screen;
+    ::ScreenToClient(window, &client);
+    INT_PTR hit = pThis->OnToolHitTest(CPoint(client), nullptr);
 
-        const HWND hWndTip = nullptr;   // no AFX_MODULE_THREAD_STATE::m_pToolTip in OpenMFC
-        CWnd* pCapture = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetCapture());
-        if (pCapture != pThis) {
-            const HWND hCapture = pCapture != nullptr ? pCapture->m_hWnd : nullptr;
-            if (hCapture != hWndTip) {
-                // retail compares the two CWnd::FromHandle results; the same
-                // HWND maps to the same object, so HWND equality is equivalent
-                // (a NULL pCapture yields NULL in both, as retail's
-                // GetTopLevelParent(NULL) does).
-                const HWND hCaptureTop = TopLevelParentHwnd(pCapture);
-                if (hCaptureTop == hParentTop) nHit = -1;
-            }
-        }
-
-        if (nHit >= 0) {
-            ::ClientToScreen(pThis->m_hWnd, &pt);
-            HWND hWnd = ::WindowFromPoint(pt);
-            if (hWnd == nullptr ||
-                (hWnd != pThis->m_hWnd && !::IsChild(pThis->m_hWnd, hWnd) && hWnd != hWndTip)) {
-                nHit = -1;
-                t_nLastHit = -1;
-            }
-        }
-    } else {
-        t_nLastHit = -1;
+    if (hit >= 0) {
+        const auto isPartOfBar = [window](HWND other) { return other == window || ::IsChild(window, other); };
+        const HWND capture = ::GetCapture();
+        if (!pThis->IsTopParentActive() || !isPartOfBar(::WindowFromPoint(screen)) ||
+            (capture && !isPartOfBar(capture)))
+            hit = -1;
     }
 
-    if (nHit < 0) {
-        if (t_nLastHit == -1) ::KillTimer(pThis->m_hWnd, kTimerCheck);
-        pThis->SetStatusText(static_cast<INT_PTR>(-1));   // vslot 107
+    if (nIDEvent == waitTimer) ::KillTimer(window, waitTimer);
+    if (hit < 0) {
+        ::KillTimer(window, checkTimer);
+        pThis->SetStatusText(INT_PTR(-1));
+        ThreadFlybyStatus().lastHit = -1;
+    } else if (nIDEvent == waitTimer) {
+        pThis->SetStatusText(hit);
     }
-    if (nIDEvent == kTimerWait) {
-        ::KillTimer(pThis->m_hWnd, kTimerWait);
-        if (nHit >= 0) {
-            pThis->SetStatusText(static_cast<INT_PTR>(nHit));   // vslot 107
-        }
-    }
-}
-// Transcribed from retail RVA 0x1d6550 (mfc140u; CWnd vftable slot 69 in the
-// CDialogBar / CStatusBar / CToolBar vftables):
-//     if (CWnd::PreTranslateMessage(pMsg)) return TRUE;   // 0x28bc00
-//     UINT message = pMsg->message;
-//     CWnd* pOwner = GetOwner();                                             // +0xa0 / IAT GetParent, 0x28ad70
-//     if (((m_dwStyle & CBRS_FLYBY /*0x20*/) &&
-//          ((message >= 0x200 && message <= 0x209) || (message >= 0xa0 && message <= 0xa9))) ||
-//         message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) {
-//         AFX_MODULE_THREAD_STATE* pState = AfxGetModuleThreadState();      // 0x133a20
-//         CPoint point = pMsg->pt; ::ScreenToClient(m_hWnd, &point);        // +0x24
-//         TOOLINFOW ti; memset(&ti, 0, 0x40); ti.cbSize = 0x48;
-//         INT_PTR nHit = OnToolHitTest(point, &ti);                          // vslot 31
-//         if (ti.lpszText != LPSTR_TEXTCALLBACK) free(ti.lpszText);          // IAT free
-//         BOOL bNotButton = FALSE;
-//         if (message == WM_LBUTTONDOWN) bNotButton = (ti.uFlags & TTF_NOTBUTTON /*0x80000000*/) != 0;
-//         else if (::GetKeyState(VK_LBUTTON) < 0) nHit = pState->m_nLastHit; // +0x128
-//         if (nHit < 0 || bNotButton) {
-//             if (::GetKeyState(VK_LBUTTON) >= 0 || bNotButton) {
-//                 SetStatusText(-1);                                         // vslot 107
-//                 ::KillTimer(m_hWnd, ID_TIMER_CHECK /*0xec0a*/);
-//             }
-//         } else if (message == WM_LBUTTONUP) {
-//             SetStatusText(-1);
-//             ResetTimer(ID_TIMER_CHECK, 200);                               // 0x1d6200
-//         } else if ((m_nStateFlags & statusSet /*8*/) || ::GetKeyState(VK_LBUTTON) < 0) {
-//             SetStatusText(nHit);
-//         } else if (nHit != pState->m_nLastHit) {
-//             ResetTimer(ID_TIMER_WAIT /*0xec09*/, 300);
-//         }
-//         pState->m_nLastHit = nHit;
-//     }
-//     CFrameWnd* pFrame = GetTopLevelFrame();                                // 0x28e490
-//     if (pFrame != NULL && pFrame->m_bHelpMode) return FALSE;               // +0x104
-//     while (pOwner != NULL) {
-//         if (pOwner->PreTranslateMessage(pMsg)) return TRUE;                // CWnd vslot 69
-//         pOwner = pOwner->GetParentFrame();                                 // 0x28e200
-//     }
-//     // CWnd::PreTranslateInput, inlined:
-//     if (!::IsWindow(m_hWnd)) return FALSE;
-//     if ((message >= WM_KEYFIRST && message <= 0x109) || (message >= 0x200 && message <= 0x209))
-//         return IsDialogMessage(pMsg);                                      // 0x2a9630
-//     return FALSE;
-// Zero the entire TOOLINFOW before passing it to a client override.
-// Symbol: ?PreTranslateMessage@CControlBar@@UEAAHPEAUtagMSG@@@Z
-extern "C" int MS_ABI impl__PreTranslateMessage_CControlBar__UEAAHPEAUtagMSG___Z(CControlBar* pThis, MSG* pMsg) {
-    if (!pThis || !pMsg) return FALSE;
-    if (pThis->CWnd::PreTranslateMessage(pMsg)) return TRUE;
-    const UINT message = pMsg->message;
-    CWnd* pOwner = GetOwnerWnd(pThis);
-
-    const bool bFlyByMouse = (pThis->m_dwStyle & kCBRS_FLYBY) &&
-        ((message >= 0x200 && message <= 0x209) || (message >= 0xa0 && message <= 0xa9));
-    if (bFlyByMouse || message == WM_LBUTTONDOWN || message == WM_LBUTTONUP) {
-        POINT pt = pMsg->pt;
-        ::ScreenToClient(pThis->m_hWnd, &pt);
-        TOOLINFOW ti;
-        std::memset(&ti, 0, sizeof(ti));
-        ti.cbSize = 0x48;
-        __int64 nHit = pThis->OnToolHitTest(CPoint(pt), &ti);   // vslot 31
-        if (ti.lpszText != LPSTR_TEXTCALLBACKW) {
-            free(ti.lpszText);
-        }
-        bool bNotButton = false;
-        if (message == WM_LBUTTONDOWN) {
-            bNotButton = (ti.uFlags & 0x80000000u /*TTF_NOTBUTTON*/) != 0;
-        } else if (::GetKeyState(VK_LBUTTON) < 0) {
-            nHit = t_nLastHit;
-        }
-
-        if (nHit < 0 || bNotButton) {
-            if (::GetKeyState(VK_LBUTTON) >= 0 || bNotButton) {
-                pThis->SetStatusText(static_cast<INT_PTR>(-1));   // vslot 107
-                ::KillTimer(pThis->m_hWnd, kTimerCheck);
-            }
-        } else if (message == WM_LBUTTONUP) {
-            pThis->SetStatusText(static_cast<INT_PTR>(-1));       // vslot 107
-            impl__ResetTimer_CControlBar__QEAAX_KI_Z(pThis, kTimerCheck, 200);
-        } else if ((pThis->m_nStateFlags & kStatusSet) || ::GetKeyState(VK_LBUTTON) < 0) {
-            pThis->SetStatusText(static_cast<INT_PTR>(nHit));     // vslot 107
-        } else if (nHit != t_nLastHit) {
-            impl__ResetTimer_CControlBar__QEAAX_KI_Z(pThis, kTimerWait, 300);
-        }
-        t_nLastHit = nHit;
-    }
-
-    const auto* frame = pThis->GetTopLevelFrame();
-    if (frame && frame->m_retailMiddle.m_bHelpMode) return FALSE;
-
-    while (pOwner != nullptr) {
-        if (pOwner->PreTranslateMessage(pMsg)) {   // CWnd vslot 69
-            return TRUE;
-        }
-        pOwner = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pOwner);
-    }
-
-    if (!::IsWindow(pThis->m_hWnd)) return FALSE;
-    return pThis->PreTranslateInput(pMsg);
 }
 
 BOOL CControlBar::PreTranslateMessage(MSG* message) {
-    return impl__PreTranslateMessage_CControlBar__UEAAHPEAUtagMSG___Z(this, message);
+    if (CWnd::PreTranslateMessage(message)) return TRUE;
+    if (CanChangeStatusText(this, message->message)) FollowMouse(this, *message);
+
+    // In help mode the program shows help instead of using accelerators.
+    const CFrameWnd* top = GetTopLevelFrame();
+    if (top && top->m_retailMiddle.m_bHelpMode) return FALSE;
+
+    for (CWnd* window = OwnerOf(this); window; window = window->GetParentFrame())
+        if (window->PreTranslateMessage(message)) return TRUE;
+    return PreTranslateInput(message);
 }
 
-// Transcribed from retail RVA 0x1d6da0 (mfc140u; WM_MOUSEACTIVATE (0x21)
-// entry of the class message map at 0x3213e0):
-//     if (IsFloating()) {                  // 0x2a0e80 (direct call, not a vslot)
-//         ActivateTopParent();             // 0x28e430
-//         return MA_NOACTIVATE;            // 3
-//     }
-//     return (int)Default();               // 0x28ac80 (tail jump)
-// The arguments are not read.  IsFloating goes to this file's thunk, whose
-// pre-existing body tests m_dwStyle against the header's CBRS_FLOATING bit
-// (retail 0x2a0e80 instead reads CDockBar::m_bFloating at +0x148 of this or
-// of m_pDockBar, a class OpenMFC does not lay out); ActivateTopParent goes to
-// the CWnd thunk.
+// Symbol: ?PreTranslateMessage@CControlBar@@UEAAHPEAUtagMSG@@@Z
+extern "C" int MS_ABI impl__PreTranslateMessage_CControlBar__UEAAHPEAUtagMSG___Z(CControlBar* pThis, MSG* pMsg) {
+    return pThis->CControlBar::PreTranslateMessage(pMsg);
+}
+
+// ---------------------------------------------------------------------------
+// Docking
+
 // Symbol: ?OnMouseActivate@CControlBar@@QEAAHPEAVCWnd@@II@Z
-extern "C" int MS_ABI impl__OnMouseActivate_CControlBar__QEAAHPEAVCWnd__II_Z(CControlBar* pThis, CWnd* pDesktopWnd, UINT nHitTest, UINT message) {
-    (void)pDesktopWnd;
-    (void)nHitTest;
-    (void)message;
-    if (!pThis) return MA_ACTIVATE;
-    if (impl__IsFloating_CControlBar__QEBAHXZ(pThis)) {
-        impl__ActivateTopParent_CWnd__QEAAXXZ(pThis);
-        return MA_NOACTIVATE;
-    }
-    return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
-}
-// Transcribed from retail RVA 0x1d6f70 (mfc140u; WM_CTLCOLOR (0x19) entry of
-// the class message map at 0x321300):
-//     LRESULT lResult;
-//     if (pWnd->SendChildNotifyLastMsg(&lResult)) return (HBRUSH)lResult;   // 0x28ef80
-//     if (!CWnd::GrayCtlColor(pDC->m_hDC, pWnd ? pWnd->m_hWnd : NULL, nCtlColor,
-//                             afxData.hbrBtnFace, afxData.clrBtnText))       // 0x291010; 0x3c32e8 / 0x3c32fc
-//         return (HBRUSH)Default();                                          // 0x28ac80
-//     return afxData.hbrBtnFace;
-// Retail calls SendChildNotifyLastMsg through pWnd without a NULL test (it
-// does test pWnd before reading its HWND); a NULL pWnd skips the notify here.
-// The afxData reads are replaced as described at the top of the file.
-// Symbol: ?OnCtlColor@CControlBar@@QEAAPEAUHBRUSH__@@PEAVCDC@@PEAVCWnd@@I@Z
-extern "C" HBRUSH MS_ABI impl__OnCtlColor_CControlBar__QEAAPEAUHBRUSH____PEAVCDC__PEAVCWnd__I_Z(CControlBar* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor) {
-    if (!pThis) return nullptr;
-    LONGLONG lResult = 0;
-    if (pWnd != nullptr && impl__SendChildNotifyLastMsg_CWnd__QEAAHPEA_J_Z(pWnd, &lResult)) {
-        return reinterpret_cast<HBRUSH>(lResult);
-    }
-    const HBRUSH hbrBtnFace = HbrBtnFace();
-    if (!impl__GrayCtlColor_CWnd__SAHPEAUHDC____PEAUHWND____IPEAUHBRUSH____K_Z(
-            pDC != nullptr ? pDC->m_hDC : nullptr, pWnd != nullptr ? pWnd->m_hWnd : nullptr,
-            nCtlColor, hbrBtnFace, ClrBtnText())) {
-        return reinterpret_cast<HBRUSH>(impl__Default_CWnd__IEAA_JXZ(pThis));
-    }
-    return hbrBtnFace;
-}
-// Transcribed from retail RVA 0x1d6ca0 (mfc140u; WM_DESTROY (2) entry of the
-// class message map at 0x321440):
-//     if (IsKindOf(RUNTIME_CLASS(CToolBar)) || IsKindOf(RUNTIME_CLASS(CDockBar)))   // 0x234cf0; 0x3227b0 / 0x3218f8
-//         if (::IsAppThemed()) ::CloseThemeData(m_hReBarTheme);           // IAT IsAppThemed / CloseThemeData; +0x118 (not NULL-tested, not reset)
-//     if (AfxGetModuleThreadState()->m_pLastStatus == this)              // 0x133a20, +0x130
-//         SetStatusText(-1);                                              // vslot 107
-//     if (m_pDockSite != NULL) {                                          // +0x130
-//         m_pDockSite->RemoveControlBar(this);                            // 0x29e320 (CFrameWnd::RemoveControlBar)
-//         m_pDockSite = NULL;
-//     }
-//     CWnd::OnDestroy();                                                  // 0x28b840 (tail jump)
-// Symbol: ?OnDestroy@CControlBar@@QEAAXXZ
-extern "C" void MS_ABI impl__OnDestroy_CControlBar__QEAAXXZ(CControlBar* pThis) {
-    if (!pThis) return;
-    if (IsToolBarOrDockBar(pThis)) {
-        if (::IsAppThemed()) {
-            ::CloseThemeData(static_cast<HTHEME>(pThis->m_hReBarTheme));
-        }
-    }
-    if (t_pLastStatus == pThis) {
-        pThis->SetStatusText(static_cast<INT_PTR>(-1));   // vslot 107
-    }
-    if (pThis->m_pDockSite != nullptr) {
-        impl__RemoveControlBar_CFrameWnd__QEAAXPEAVCControlBar___Z(static_cast<CFrameWnd*>(pThis->m_pDockSite), pThis);
-        pThis->m_pDockSite = nullptr;
-    }
-    impl__OnDestroy_CWnd__IEAAXXZ(pThis);
-}
-// Transcribed from retail RVA 0x1d69c0 (mfc140u; WM_WINDOWPOSCHANGING (0x46)
-// entry of the class message map at 0x321360):
-//     ::DefWindowProc(m_hWnd, WM_WINDOWPOSCHANGING, 0, (LPARAM)lpWndPos);   // IAT DefWindowProcW (bypasses CWnd::Default on purpose)
-//     if (lpWndPos->flags & SWP_NOSIZE) return;                             // +0x20
-//     CRect rect; ::GetWindowRect(m_hWnd, &rect);
-//     CSize sizePrev = rect.Size();
-//     int cx = lpWndPos->cx, cy = lpWndPos->cy;                             // +0x18 / +0x1c
-//     if (cx != sizePrev.cx && (m_dwStyle & CBRS_BORDER_RIGHT /*0x400*/)) {
-//         ::SetRect(&rect, cx - afxData.cxBorder2, 0, cx, cy);              // 0x3c32d0
-//         ::InvalidateRect(m_hWnd, &rect, TRUE);
-//         ::SetRect(&rect, sizePrev.cx - afxData.cxBorder2, 0, sizePrev.cx, cy);
-//         ::InvalidateRect(m_hWnd, &rect, TRUE);
-//     }
-//     if (cy != sizePrev.cy && (m_dwStyle & CBRS_BORDER_BOTTOM /*0x800*/)) {
-//         ::SetRect(&rect, 0, cy - afxData.cyBorder2, cx, cy);              // 0x3c32d4
-//         ::InvalidateRect(m_hWnd, &rect, TRUE);
-//         ::SetRect(&rect, 0, sizePrev.cy - afxData.cyBorder2, cx, sizePrev.cy);
-//         ::InvalidateRect(m_hWnd, &rect, TRUE);
-//     }
-// Symbol: ?OnWindowPosChanging@CControlBar@@QEAAXPEAUtagWINDOWPOS@@@Z
-extern "C" void MS_ABI impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(CControlBar* pThis, WINDOWPOS* pWndPos) {
-    if (!pThis || !pWndPos) return;
-    ::DefWindowProc(pThis->m_hWnd, WM_WINDOWPOSCHANGING, 0, reinterpret_cast<LPARAM>(pWndPos));
-    if (pWndPos->flags & SWP_NOSIZE) return;
-
-    RECT rect = {};
-    ::GetWindowRect(pThis->m_hWnd, &rect);
-    const int cxPrev = rect.right - rect.left;
-    const int cyPrev = rect.bottom - rect.top;
-    const int cx = pWndPos->cx;
-    const int cy = pWndPos->cy;
-    if (cx != cxPrev && (pThis->m_dwStyle & kCBRS_BORDER_RIGHT)) {
-        ::SetRect(&rect, cx - kCxBorder2, 0, cx, cy);
-        ::InvalidateRect(pThis->m_hWnd, &rect, TRUE);
-        ::SetRect(&rect, cxPrev - kCxBorder2, 0, cxPrev, cy);
-        ::InvalidateRect(pThis->m_hWnd, &rect, TRUE);
-    }
-    if (cy != cyPrev && (pThis->m_dwStyle & kCBRS_BORDER_BOTTOM)) {
-        ::SetRect(&rect, 0, cy - kCyBorder2, cx, cy);
-        ::InvalidateRect(pThis->m_hWnd, &rect, TRUE);
-        ::SetRect(&rect, 0, cyPrev - kCyBorder2, cx, cyPrev);
-        ::InvalidateRect(pThis->m_hWnd, &rect, TRUE);
-    }
-}
-// Symbol: ?PreCreateWindow@CControlBar@@UEAAHAEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__PreCreateWindow_CControlBar__UEAAHAEAUtagCREATESTRUCTW___Z(CControlBar* pThis, CREATESTRUCTW& cs) {
-    return pThis->CControlBar::PreCreateWindow(cs);
+extern "C" int MS_ABI impl__OnMouseActivate_CControlBar__QEAAHPEAVCWnd__II_Z(CControlBar* pThis, CWnd* /*pDesktopWnd*/, UINT /*nHitTest*/, UINT /*message*/) {
+    if (!impl__IsFloating_CControlBar__QEBAHXZ(pThis)) return static_cast<int>(pThis->Default());
+    pThis->ActivateTopParent();
+    return MA_NOACTIVATE;
 }
 
-BOOL CControlBar::PreCreateWindow(CREATESTRUCTW& cs) {
-    if (!CWnd::PreCreateWindow(cs)) return FALSE;
-    cs.style |= WS_CLIPSIBLINGS;
-    if (m_dwStyle & CBRS_BORDER_3D) return TRUE;
-    DWORD border = 0;
-    switch (m_dwStyle & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY)) {
-    case CBRS_LEFT:
-    case CBRS_RIGHT:
-        border = CBRS_BORDER_TOP | CBRS_BORDER_BOTTOM;
-        break;
-    case CBRS_TOP:
-        border = CBRS_BORDER_TOP;
-        break;
-    case CBRS_BOTTOM:
-        border = CBRS_BORDER_BOTTOM;
-        break;
-    default:
-        return TRUE;
-    }
-    m_dwStyle = (m_dwStyle & ~CBRS_BORDER_ANY) | border | CBRS_BORDER_3D;
-    return TRUE;
+namespace {
+
+// A click between the items is for the bar as a whole.
+DockContext* ContextForClick(CControlBar* bar, CPoint point) {
+    if (!bar->m_pDockBar || bar->OnToolHitTest(point, nullptr) != -1) return nullptr;
+    return static_cast<DockContext*>(bar->m_pDockContext);
 }
-// Transcribed from retail RVA 0x1d6200 (mfc140u).  The mfc140u export table
-// resolves ?ResetTimer@CControlBar@@QEAAX_KI@Z to exactly that address (the
-// wf2 RVA symbol map omits it); it is also the callee SetStatusText (0x1d6450)
-// and PreTranslateMessage (0x1d6550) reach with (this, 0xec0a, 200) /
-// (this, 0xec09, 300):
-//     ::KillTimer(m_hWnd, ID_TIMER_WAIT /*0xec09*/);      // IAT KillTimer
-//     ::KillTimer(m_hWnd, ID_TIMER_CHECK /*0xec0a*/);
-//     ::SetTimer(m_hWnd, nIDEvent, uElapse, NULL);        // IAT SetTimer (tail jump)
-// Both timers are always killed and the new one always set, whatever
-// nIDEvent / uElapse are.  Retail reads m_hWnd unguarded; a NULL HWND returns
-// here (KillTimer/SetTimer on NULL would only fail).
-// Symbol: ?ResetTimer@CControlBar@@QEAAX_KI@Z
-extern "C" void MS_ABI impl__ResetTimer_CControlBar__QEAAX_KI_Z(CControlBar* pThis, UINT64 nIDEvent, UINT uElapse) {
-    if (!pThis || !pThis->m_hWnd) return;
-    ::KillTimer(pThis->m_hWnd, kTimerWait);
-    ::KillTimer(pThis->m_hWnd, kTimerCheck);
-    ::SetTimer(pThis->m_hWnd, static_cast<UINT_PTR>(nIDEvent), uElapse, nullptr);
-}
-// Transcribed from retail RVA 0x1d6b40 (mfc140u; WM_CREATE (1) entry of the
-// class message map at 0x321420):
-//     if ((int)Default() == -1) return -1;                                  // 0x28ac80 (CWnd::OnCreate inlined)
-//     if (m_dwStyle & CBRS_TOOLTIPS /*0x10*/) EnableToolTips();             // inlined: AfxGetModuleThreadState();
-//                                                                            //   if (!(m_nFlags & WF_TOOLTIPS)) { m_pModuleState->m_pfnFilterToolTipMessage = &CWnd::_FilterToolTipMessage (0x2758a0); m_nFlags |= WF_TOOLTIPS; }
-//     CFrameWnd* pFrameWnd = (CFrameWnd*)CWnd::FromHandle(::GetParent(m_hWnd));   // IAT GetParent, 0x28ad70
-//     if (pFrameWnd->IsFrameWnd()) {                                        // CWnd vslot 86
-//         m_pDockSite = pFrameWnd;                                          // +0x130
-//         pFrameWnd->m_listControlBars.AddTail(this);                       // CObList at CFrameWnd+0x128, 0x231e70
-//     }
-//     if (IsKindOf(RUNTIME_CLASS(CToolBar)) || IsKindOf(RUNTIME_CLASS(CDockBar)))   // 0x234cf0; 0x3227b0 / 0x3218f8
-//         if (::IsAppThemed()) m_hReBarTheme = ::OpenThemeData(m_hWnd, L"REBAR");   // IAT IsAppThemed / OpenThemeData; +0x118
-//     return 0;
-// Symbol: ?OnCreate@CControlBar@@QEAAHPEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__OnCreate_CControlBar__QEAAHPEAUtagCREATESTRUCTW___Z(CControlBar* pThis, CREATESTRUCTW* pCreateStruct) {
-    (void)pCreateStruct;
-    if (!pThis) return -1;
-    if (static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis)) == -1) {
-        return -1;
-    }
-    if (pThis->m_dwStyle & kCBRS_TOOLTIPS) {
-        impl__EnableToolTips_CWnd__QEAAHH_Z(pThis, TRUE);
-    }
-    const HWND parent = ::GetParent(pThis->m_hWnd);
-    auto* inPlace = openmfc::detail::colecntrframewnd::InPlaceBarCreation::FindFrame(parent);
-    CWnd* pFrameWnd = inPlace ? static_cast<CWnd*>(inPlace) : impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(parent);
-    if (pFrameWnd && pFrameWnd->IsFrameWnd()) {
-        openmfc::detail::frame::RegisterControlBar(static_cast<CFrameWnd*>(pFrameWnd), pThis);
-        pThis->m_pDockSite = pFrameWnd;
-        if (inPlace) pThis->m_pInPlaceOwner = inPlace->m_pInPlaceFrame;
-    }
-    if (IsToolBarOrDockBar(pThis)) {
-        if (::IsAppThemed()) {
-            pThis->m_hReBarTheme = ::OpenThemeData(pThis->m_hWnd, L"REBAR");
-        }
-    }
-    return 0;
-}
-// Transcribed from retail RVA 0x1d6dd0 (mfc140u; WM_PAINT (0xf) entry of the
-// class message map at 0x3212e0):
-//     CPaintDC dc(this);                       // 0x2a3d20
-//     if (IsVisible()) DoPaint(&dc);           // vslot 102, vslot 95
-// Both vslot calls go to this file's CControlBar thunks (CDockBar, whose
-// DoPaint slot is a no-op, handles WM_PAINT itself in retail and never gets
-// here).  CPaintDC exists in this DLL only as its thunks, so it is built in
-// raw storage the way featurepack/docking/CBasePane.cpp does.
-// Symbol: ?OnPaint@CControlBar@@QEAAXXZ
-extern "C" void MS_ABI impl__OnPaint_CControlBar__QEAAXXZ(CControlBar* pThis) {
-    if (!pThis) return;
-    alignas(void*) unsigned char dcStorage[sizeof(CPaintDC)] = {};
-    CPaintDC* pDC = reinterpret_cast<CPaintDC*>(dcStorage);
-    impl___0CPaintDC__QEAA_PEAVCWnd___Z(pDC, pThis);
-    if (pThis->IsVisible()) {           // vslot 102
-        pThis->DoPaint(pDC);   // vslot 95
-    }
-    impl___1CPaintDC__UEAA_XZ(pDC);
-}
-// Transcribed from retail RVA 0x1d6ff0 (mfc140u; WM_LBUTTONDOWN (0x201) entry
-// of the class message map at 0x3213a0):
-//     if (m_pDockBar != NULL) {                                    // +0x138
-//         if (OnToolHitTest(point, NULL) == -1) {                  // vslot 31
-//             ::ClientToScreen(m_hWnd, &point);                    // IAT ClientToScreen
-//             m_pDockContext->StartDrag(point);                    // +0x140, CDockContext vslot 0
-//             return;
-//         }
-//     }
-//     Default();                                                   // 0x28ac80 (CWnd::OnLButtonDown)
-// DEVIATION: the StartDrag call is not made.  CDockContext exists in OpenMFC
-// only as placeholder thunks with auto-generated parameter lists
-// (core/controlbar/CDockContext.cpp: `impl__StartDrag_CDockContext__UEAAXVCPoint___Z(void* p0)`),
-// so it can neither be declared correctly from here nor does it do anything;
-// the branch keeps retail's control flow (no Default() on that path) and is
-// listed in headerRequests.
+
+} // namespace
+
 // Symbol: ?OnLButtonDown@CControlBar@@QEAAXIVCPoint@@@Z
-extern "C" void MS_ABI impl__OnLButtonDown_CControlBar__QEAAXIVCPoint___Z(CControlBar* pThis, UINT nFlags, CPoint point) {
-    (void)nFlags;
-    if (!pThis) return;
-    if (pThis->m_pDockBar != nullptr) {
-        if (pThis->OnToolHitTest(point, nullptr) == -1) {   // vslot 31
-            POINT pt = { point.x, point.y };
-            ::ClientToScreen(pThis->m_hWnd, &pt);
-            // retail: m_pDockContext->StartDrag(pt) -- see the comment above
-            return;
-        }
+extern "C" void MS_ABI impl__OnLButtonDown_CControlBar__QEAAXIVCPoint___Z(CControlBar* pThis, UINT /*nFlags*/, CPoint point) {
+    if (void* context = ContextForClick(pThis, point)) {
+        POINT screen{point.x, point.y};
+        ::ClientToScreen(pThis->m_hWnd, &screen);
+        Virtual<0>(impl__StartDrag_CDockContext__UEAAXVCPoint___Z)(context, CPoint(screen));
+    } else {
+        pThis->Default();
     }
-    impl__Default_CWnd__IEAA_JXZ(pThis);
 }
-// Transcribed from retail RVA 0x1d7060 (mfc140u; WM_LBUTTONDBLCLK (0x203)
-// entry of the class message map at 0x3213c0):
-//     if (m_pDockBar != NULL) {                                    // +0x138
-//         if (OnToolHitTest(point, NULL) == -1) {                  // vslot 31
-//             m_pDockContext->ToggleDocking();                     // +0x140, CDockContext vslot 2 (tail call)
-//             return;
-//         }
-//     }
-//     Default();                                                   // 0x28ac80 (CWnd::OnLButtonDblClk, tail jump)
-// DEVIATION: the ToggleDocking call is not made, for the reason given at
-// OnLButtonDown (its thunk is `impl__ToggleDocking_CDockContext__UEAAXXZ()`
-// with no parameters and an empty body); the branch keeps retail's control
-// flow and is listed in headerRequests.
+
 // Symbol: ?OnLButtonDblClk@CControlBar@@QEAAXIVCPoint@@@Z
-extern "C" void MS_ABI impl__OnLButtonDblClk_CControlBar__QEAAXIVCPoint___Z(CControlBar* pThis, UINT nFlags, CPoint point) {
-    (void)nFlags;
-    if (!pThis) return;
-    if (pThis->m_pDockBar != nullptr) {
-        if (pThis->OnToolHitTest(point, nullptr) == -1) {   // vslot 31
-            // retail: m_pDockContext->ToggleDocking() -- see the comment above
-            return;
-        }
-    }
-    impl__Default_CWnd__IEAA_JXZ(pThis);
+extern "C" void MS_ABI impl__OnLButtonDblClk_CControlBar__QEAAXIVCPoint___Z(CControlBar* pThis, UINT /*nFlags*/, CPoint point) {
+    if (void* context = ContextForClick(pThis, point))
+        Virtual<2>(impl__ToggleDocking_CDockContext__UEAAXXZ)(context);
+    else
+        pThis->Default();
 }
-// Transcribed from retail RVA 0x1d72c0 (mfc140u; WM_SIZEPARENT (0x361) entry
-// of the class message map at 0x321340):
-//     AFX_SIZEPARENTPARAMS* lpLayout = (AFX_SIZEPARENTPARAMS*)lParam;
-//     DWORD dwStyle = RecalcDelayShow(lpLayout);                            // vslot 103
-//     if ((dwStyle & WS_VISIBLE) && (dwStyle & CBRS_ALIGN_ANY /*0xf000*/)) {
-//         CRect rect; rect.CopyRect(&lpLayout->rect);                       // IAT CopyRect, +8
-//         CSize sizeAvail = rect.Size();
-//         DWORD dwMode = lpLayout->bStretch ? LM_STRETCH : 0;               // +0x20
-//         if ((m_dwStyle & (CBRS_SIZE_DYNAMIC|CBRS_FLOATING)) == (CBRS_SIZE_DYNAMIC|CBRS_FLOATING))   // +0x124 & 5 == 5
-//             dwMode |= LM_HORZ | LM_MRUWIDTH;                              // 6
-//         else if (dwStyle & CBRS_ORIENT_HORZ /*0xa000*/)
-//             dwMode |= LM_HORZ | LM_HORZDOCK;                              // 0xa
-//         else
-//             dwMode |= LM_VERTDOCK;                                        // 0x10
-//         CSize size = CalcDynamicLayout(-1, dwMode);                       // vslot 92
-//         size.cx = min(size.cx, sizeAvail.cx);  size.cy = min(size.cy, sizeAvail.cy);
-//         if (dwStyle & CBRS_ORIENT_HORZ) {
-//             lpLayout->sizeTotal.cy += size.cy;                            // +0x1c
-//             lpLayout->sizeTotal.cx = max(lpLayout->sizeTotal.cx, size.cx);   // +0x18
-//             if (dwStyle & CBRS_ALIGN_TOP /*0x2000*/) lpLayout->rect.top += size.cy;
-//             else if (dwStyle & CBRS_ALIGN_BOTTOM /*0x8000*/) { rect.top = rect.bottom - size.cy; lpLayout->rect.bottom -= size.cy; }
-//         } else if (dwStyle & CBRS_ORIENT_VERT /*0x5000*/) {
-//             lpLayout->sizeTotal.cx += size.cx;
-//             lpLayout->sizeTotal.cy = max(lpLayout->sizeTotal.cy, size.cy);
-//             if (dwStyle & CBRS_ALIGN_LEFT /*0x1000*/) lpLayout->rect.left += size.cx;
-//             else if (dwStyle & CBRS_ALIGN_RIGHT /*0x4000*/) { rect.left = rect.right - size.cx; lpLayout->rect.right -= size.cx; }
-//         }
-//         rect.right = rect.left + size.cx;  rect.bottom = rect.top + size.cy;
-//         if (lpLayout->hDWP != NULL) AfxRepositionWindow(lpLayout, m_hWnd, &rect);   // +0, 0x28ecc0
-//     }
-//     return 0;
-// Symbol: ?OnSizeParent@CControlBar@@QEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnSizeParent_CControlBar__QEAA_J_K_J_Z(CControlBar* pThis, UINT64 wParam, __int64 lParam) {
-    (void)wParam;
-    if (!pThis) return 0;
-    SizeParentParams* lpLayout = reinterpret_cast<SizeParentParams*>(lParam);
-    const DWORD dwStyle = pThis->RecalcDelayShow(lpLayout);   // vslot 103
-    if ((dwStyle & WS_VISIBLE) && (dwStyle & kCBRS_ALIGN_ANY) && lpLayout != nullptr) {
-        CRect rect(lpLayout->rect);
-        const int cxAvail = rect.Width();
-        const int cyAvail = rect.Height();
-
-        DWORD dwMode = lpLayout->bStretch ? kLM_STRETCH : 0;
-        if ((pThis->m_dwStyle & (kCBRS_SIZE_DYNAMIC | kCBRS_FLOATING)) == (kCBRS_SIZE_DYNAMIC | kCBRS_FLOATING)) {
-            dwMode |= kLM_HORZ | kLM_MRUWIDTH;
-        } else if (dwStyle & kCBRS_ORIENT_HORZ) {
-            dwMode |= kLM_HORZ | kLM_HORZDOCK;
-        } else {
-            dwMode |= kLM_VERTDOCK;
-        }
-
-        CSize size = pThis->CalcDynamicLayout(-1, dwMode);   // vslot 92
-        if (size.cx > cxAvail) size.cx = cxAvail;
-        if (size.cy > cyAvail) size.cy = cyAvail;
-
-        if (dwStyle & kCBRS_ORIENT_HORZ) {
-            lpLayout->sizeTotal.cy += size.cy;
-            if (size.cx > lpLayout->sizeTotal.cx) lpLayout->sizeTotal.cx = size.cx;
-            if (dwStyle & kCBRS_ALIGN_TOP) {
-                lpLayout->rect.top += size.cy;
-            } else if (dwStyle & kCBRS_ALIGN_BOTTOM) {
-                rect.top = rect.bottom - size.cy;
-                lpLayout->rect.bottom -= size.cy;
-            }
-        } else if (dwStyle & kCBRS_ORIENT_VERT) {
-            lpLayout->sizeTotal.cx += size.cx;
-            if (size.cy > lpLayout->sizeTotal.cy) lpLayout->sizeTotal.cy = size.cy;
-            if (dwStyle & kCBRS_ALIGN_LEFT) {
-                lpLayout->rect.left += size.cx;
-            } else if (dwStyle & kCBRS_ALIGN_RIGHT) {
-                rect.left = rect.right - size.cx;
-                lpLayout->rect.right -= size.cx;
-            }
-        }
-
-        rect.right = rect.left + size.cx;
-        rect.bottom = rect.top + size.cy;
-        if (lpLayout->hDWP != nullptr) {
-            impl__AfxRepositionWindow__YAXPEAUAFX_SIZEPARENTPARAMS__PEAUHWND____PEBUtagRECT___Z(
-                lpLayout, pThis->m_hWnd, static_cast<const RECT*>(rect));
-        }
-    }
-    return 0;
-}
-// Transcribed from retail RVA 0x1d7b50 (mfc140u):
-//     if (pDC == NULL) AfxThrowInvalidArgException();                             // 0x227720
-//     if ((m_dwStyle & (CBRS_GRIPPER|CBRS_FLOATING)) == CBRS_GRIPPER)             // +0x124 & 0x400001 == 0x400000
-//         if (!DrawThemedGripper(pDC, rect, FALSE)) DrawNonThemedGripper(pDC, rect);   // vslot 99, vslot 100
-// Both vslot calls go to this file's CControlBar thunks (file header).
-// Symbol: ?DrawGripper@CControlBar@@UEAAXPEAVCDC@@AEBVCRect@@@Z
-extern "C" void MS_ABI impl__DrawGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect) {
-    if (!pThis) return;
-    if (pDC == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    if ((pThis->m_dwStyle & (kCBRS_GRIPPER | kCBRS_FLOATING)) == kCBRS_GRIPPER) {
-        if (!pThis->DrawThemedGripper(pDC, rect, FALSE)) {   // vslot 99
-            pThis->DrawNonThemedGripper(pDC, rect);           // vslot 100
-        }
-    }
-}
-// Transcribed from retail RVA 0x1d7bd0 (mfc140u): identical to DrawGripper
-// (0x1d7b50) except that DrawThemedGripper is called with TRUE (`mov $1,%r9d`):
-//     if (pDC == NULL) AfxThrowInvalidArgException();
-//     if ((m_dwStyle & (CBRS_GRIPPER|CBRS_FLOATING)) == CBRS_GRIPPER)
-//         if (!DrawThemedGripper(pDC, rect, TRUE)) DrawNonThemedGripper(pDC, rect);    // vslot 99, vslot 100
-// Symbol: ?DrawNCGripper@CControlBar@@UEAAXPEAVCDC@@AEBVCRect@@@Z
-extern "C" void MS_ABI impl__DrawNCGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect) {
-    if (!pThis) return;
-    if (pDC == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    if ((pThis->m_dwStyle & (kCBRS_GRIPPER | kCBRS_FLOATING)) == kCBRS_GRIPPER) {
-        if (!pThis->DrawThemedGripper(pDC, rect, TRUE)) {    // vslot 99
-            pThis->DrawNonThemedGripper(pDC, rect);           // vslot 100
-        }
-    }
-}
-// Transcribed from retail RVA 0x1d7870 (mfc140u):
-//     if (pDC == NULL) AfxThrowInvalidArgException();                              // 0x227720
-//     if (m_dwStyle & CBRS_ORIENT_HORZ /*0xa000*/)                                  // +0x124
-//         pDC->Draw3dRect(rect.left + 2, rect.top + m_cyTopBorder,                  // 0x2a5c00; +0xfc
-//                         3, rect.bottom - m_cyBottomBorder - rect.top - m_cyTopBorder,   // +0x100
-//                         afxData.clrBtnHilite, afxData.clrBtnShadow);              // 0x3c32f8 / 0x3c32f4
-//     else
-//         pDC->Draw3dRect(rect.left + m_cyTopBorder, rect.top + 2,
-//                         rect.right - m_cyBottomBorder - rect.left - m_cyTopBorder, 3,
-//                         afxData.clrBtnHilite, afxData.clrBtnShadow);
-//     return TRUE;
-// (Retail uses the *vertical* border members for the horizontal extent of a
-// vertical gripper, exactly as shown.)  The afxData reads are replaced as
-// described at the top of the file; CDC::Draw3dRect(int,int,int,int,COLORREF,
-// COLORREF) exists in this DLL only through CDC's C++ class, so its two
-// FillSolidRect halves are drawn with the FillSolidRect thunk -- the same GDI
-// calls CDC::Draw3dRect makes (top and left edges in clrTopLeft, bottom and
-// right edges in clrBottomRight, each one pixel wide).
-// Symbol: ?DrawNonThemedGripper@CControlBar@@UEAAHPEAVCDC@@AEBVCRect@@@Z
-extern "C" int MS_ABI impl__DrawNonThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect___Z(CControlBar* pThis, CDC* pDC, const CRect& rect) {
-    if (!pThis) return FALSE;
-    if (pDC == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    int x, y, cx, cy;
-    if (pThis->m_dwStyle & kCBRS_ORIENT_HORZ) {
-        x = rect.left + 2;
-        y = rect.top + pThis->m_cyTopBorder;
-        cx = 3;
-        cy = rect.bottom - pThis->m_cyBottomBorder - rect.top - pThis->m_cyTopBorder;
-    } else {
-        x = rect.left + pThis->m_cyTopBorder;
-        y = rect.top + 2;
-        cx = rect.right - pThis->m_cyBottomBorder - rect.left - pThis->m_cyTopBorder;
-        cy = 3;
-    }
-    const COLORREF clrTopLeft = ClrBtnHilite();
-    const COLORREF clrBottomRight = ClrBtnShadow();
-    // CDC::Draw3dRect(x, y, cx, cy, clrTopLeft, clrBottomRight):
-    impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, x, y, cx - 1, 1, clrTopLeft);
-    impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, x, y, 1, cy - 1, clrTopLeft);
-    impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, x + cx, y, -1, cy, clrBottomRight);
-    impl__FillSolidRect_CDC__QEAAXHHHHK_Z(pDC, x, y + cy, cx, -1, clrBottomRight);
-    return TRUE;
-}
-// Transcribed from retail RVA 0x1d7930 (mfc140u):
-//     if (pDC == NULL) AfxThrowInvalidArgException();                        // 0x227720
-//     if (m_hReBarTheme == NULL) return FALSE;                                // +0x118
-//     CRect rectClient(0,0,0,0), rectWindow(0,0,0,0);
-//     if (bNCArea) {
-//         ::GetClientRect(m_hWnd, &rectClient);
-//         ::GetWindowRect(m_hWnd, &rectWindow); CWnd::ScreenToClient(&rectWindow);   // 0x2a32b0
-//         ::OffsetRect(&rectClient, -rectWindow.left, -rectWindow.top);
-//     }
-//     SIZE sz; int part; CRect rectGripper, rectClip;
-//     if (m_dwStyle & CBRS_ORIENT_HORZ /*0xa000*/) {                          // +0x124
-//         part = RP_GRIPPERVERT /*2*/;
-//         if (FAILED(::GetThemePartSize(m_hReBarTheme, pDC->m_hDC, part, 0, NULL, TS_TRUE /*1*/, &sz))) return FALSE;
-//         int x = rect.left;
-//         if (bNCArea) { int d = rectClient.left - rect.left; if (d < sz.cx) --d; x = rect.left + (d - sz.cx) / 2; }
-//         rectGripper = CRect(x, rect.top + m_cyTopBorder, x + sz.cx, rect.bottom - m_cyBottomBorder);        // +0xfc / +0x100
-//         rectClip    = CRect(rect.left, rect.top + m_cyTopBorder, rectClient.left, rect.bottom - m_cyBottomBorder);
-//     } else {
-//         part = RP_GRIPPER /*1*/;
-//         if (FAILED(::GetThemePartSize(m_hReBarTheme, pDC->m_hDC, part, 0, NULL, TS_TRUE, &sz))) return FALSE;
-//         int y = rect.top;
-//         if (bNCArea) { int d = rectClient.top - rect.top; if (d < sz.cy) --d; y = rect.top + (d - sz.cy) / 2; }
-//         rectGripper = CRect(rect.left + m_cyTopBorder, y, rect.right - m_cyBottomBorder, y + sz.cy);
-//         rectClip    = CRect(rect.left + m_cyTopBorder, rect.top, rect.right - m_cyBottomBorder, rectClient.top);
-//     }
-//     return SUCCEEDED(::DrawThemeBackground(m_hReBarTheme, pDC->m_hDC, part, 0, &rectGripper, &rectClip));
-// (The `if (d < sz) --d` before the signed /2 is what retail emits:
-// `cmp; jge; dec; sub; cltd; sub; sar` -- transcribed literally.)
-// Symbol: ?DrawThemedGripper@CControlBar@@UEAAHPEAVCDC@@AEBVCRect@@H@Z
-extern "C" int MS_ABI impl__DrawThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect__H_Z(CControlBar* pThis, CDC* pDC, const CRect& rect, int bNCArea) {
-    if (!pThis) return FALSE;
-    if (pDC == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    HTHEME hTheme = static_cast<HTHEME>(pThis->m_hReBarTheme);
-    if (hTheme == nullptr) return FALSE;
-
-    CRect rectClient;
-    CRect rectWindow;
-    if (bNCArea) {
-        ::GetClientRect(pThis->m_hWnd, static_cast<RECT*>(rectClient));
-        ::GetWindowRect(pThis->m_hWnd, static_cast<RECT*>(rectWindow));
-        impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pThis, static_cast<RECT*>(rectWindow));
-        ::OffsetRect(static_cast<RECT*>(rectClient), -rectWindow.left, -rectWindow.top);
-    }
-
-    SIZE sz = {};
-    int part;
-    CRect rectGripper;
-    CRect rectClip;
-    if (pThis->m_dwStyle & kCBRS_ORIENT_HORZ) {
-        part = kRP_GRIPPERVERT;
-        if (FAILED(::GetThemePartSize(hTheme, pDC->m_hDC, part, 0, nullptr, TS_TRUE, &sz))) return FALSE;
-        int x = rect.left;
-        if (bNCArea) {
-            int d = rectClient.left - rect.left;
-            if (d < sz.cx) --d;
-            x = rect.left + (d - sz.cx) / 2;
-        }
-        rectGripper = CRect(x, rect.top + pThis->m_cyTopBorder, x + sz.cx, rect.bottom - pThis->m_cyBottomBorder);
-        rectClip = CRect(rect.left, rect.top + pThis->m_cyTopBorder, rectClient.left, rect.bottom - pThis->m_cyBottomBorder);
-    } else {
-        part = kRP_GRIPPER;
-        if (FAILED(::GetThemePartSize(hTheme, pDC->m_hDC, part, 0, nullptr, TS_TRUE, &sz))) return FALSE;
-        int y = rect.top;
-        if (bNCArea) {
-            int d = rectClient.top - rect.top;
-            if (d < sz.cy) --d;
-            y = rect.top + (d - sz.cy) / 2;
-        }
-        rectGripper = CRect(rect.left + pThis->m_cyTopBorder, y, rect.right - pThis->m_cyBottomBorder, y + sz.cy);
-        rectClip = CRect(rect.left + pThis->m_cyTopBorder, rect.top, rect.right - pThis->m_cyBottomBorder, rectClient.top);
-    }
-    const HRESULT hr = ::DrawThemeBackground(hTheme, pDC->m_hDC, part, 0,
-                                             static_cast<const RECT*>(rectGripper), static_cast<const RECT*>(rectClip));
-    return SUCCEEDED(hr) ? TRUE : FALSE;
-}
-extern "C" void impl__GetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo___Z(void*, void*);
-extern "C" void impl__SetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo__PEAVCFrameWnd___Z(void*, void*, CFrameWnd*);
 
 // Symbol: ?GetBarInfo@CControlBar@@QEAAXPEAVCControlBarInfo@@@Z
 extern "C" void MS_ABI impl__GetBarInfo_CControlBar__QEAAXPEAVCControlBarInfo___Z(
     CControlBar* bar, void* storage) {
     auto& info = *static_cast<S_Ccontrolbarinfo*>(storage);
-    info.m_nBarID = static_cast<UINT>(::GetDlgCtrlID(bar->m_hWnd));
+    info.m_nBarID = ::GetDlgCtrlID(bar->m_hWnd);
     info.m_pBar = bar;
     info.m_bVisible = bar->IsVisible();
     info.m_nMRUWidth = bar->m_nMRUWidth;
-    if (bar->m_pDockBar) {
-        RECT rect{};
-        ::GetWindowRect(bar->m_hWnd, &rect);
-        auto* dockBar = static_cast<CControlBar*>(bar->m_pDockBar);
-        ::MapWindowPoints(nullptr, dockBar->m_hWnd, reinterpret_cast<POINT*>(&rect), 2);
-        info.m_pointPos = {rect.left, rect.top};
-        if (auto* context = static_cast<openmfc::detail::dock::DockContext*>(bar->m_pDockContext)) {
+
+    if (const auto* dock = static_cast<const CControlBar*>(bar->m_pDockBar)) {
+        RECT window{};
+        ::GetWindowRect(bar->m_hWnd, &window);
+        ::MapWindowPoints(nullptr, dock->m_hWnd, reinterpret_cast<POINT*>(&window), 2);
+        info.m_pointPos = {window.left, window.top};
+        if (const auto* context = static_cast<const DockContext*>(bar->m_pDockContext)) {
             info.m_bDocking = TRUE;
             info.m_uMRUDockID = context->m_uMRUDockID;
             info.m_rectMRUDockPos = context->m_rectMRUDockPos;
@@ -1401,9 +873,7 @@ extern "C" void MS_ABI impl__GetBarInfo_CControlBar__QEAAXPEAVCControlBarInfo___
             info.m_ptMRUFloatPos = context->m_ptMRUFloatPos;
         }
     }
-
-    if (bar->IsDockBar())
-        impl__GetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo___Z(bar, storage);
+    if (bar->IsDockBar()) impl__GetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo___Z(bar, storage);
 }
 
 // Symbol: ?SetBarInfo@CControlBar@@QEAAXPEAVCControlBarInfo@@PEAVCFrameWnd@@@Z
@@ -1413,131 +883,19 @@ extern "C" void MS_ABI impl__SetBarInfo_CControlBar__QEAAXPEAVCControlBarInfo__P
         impl__SetBarInfo_CDockBar__QEAAXPEAVCControlBarInfo__PEAVCFrameWnd___Z(bar, storage, frame);
         return;
     }
+
     const auto& info = *static_cast<const S_Ccontrolbarinfo*>(storage);
     bar->m_nMRUWidth = info.m_nMRUWidth;
-    bar->CalcDynamicLayout(0, 0x40 | kLM_MRUWIDTH | kLM_HORZ);
-    if (info.m_bDocking) {
-        if (auto* context = static_cast<openmfc::detail::dock::DockContext*>(bar->m_pDockContext)) {
-            context->m_uMRUDockID = info.m_uMRUDockID;
-            context->m_rectMRUDockPos = info.m_rectMRUDockPos;
-            context->m_dwMRUFloatStyle = info.m_dwMRUFloatStyle;
-            context->m_ptMRUFloatPos = info.m_ptMRUFloatPos;
-        }
+    bar->CalcDynamicLayout(0, layoutHorizontal | layoutMruWidth | layoutCommit);
+    if (auto* context = static_cast<DockContext*>(bar->m_pDockContext); context && info.m_bDocking) {
+        context->m_uMRUDockID = info.m_uMRUDockID;
+        context->m_rectMRUDockPos = info.m_rectMRUDockPos;
+        context->m_dwMRUFloatStyle = info.m_dwMRUFloatStyle;
+        context->m_ptMRUFloatPos = info.m_ptMRUFloatPos;
     }
-    UINT flags = SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
-    if (!bar->m_pDockBar) flags |= SWP_NOMOVE;
-    flags |= info.m_bVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW;
-    ::SetWindowPos(bar->m_hWnd, nullptr, info.m_pointPos.x, info.m_pointPos.y, 0, 0, flags);
-}
-// Transcribed from retail RVA 0x1d71f0 (mfc140u; vftable slot 103 in the
-// CDialogBar / CStatusBar / CToolBar / CDockBar vftables):
-//     if (lpLayout == NULL) AfxThrowInvalidArgException();                  // 0x227720
-//     DWORD dwResult = (GetStyle() & WS_VISIBLE) | (m_dwStyle & 0xFF00);    // 0x2a9690; +0x124
-//     if (m_nStateFlags & (delayHide|delayShow)) {                          // +0x120 & 3
-//         UINT swpFlags = 0;
-//         if (m_nStateFlags & delayHide) { if (dwResult & WS_VISIBLE)  swpFlags = SWP_HIDEWINDOW; }   // 0x80
-//         else                           { if (!(dwResult & WS_VISIBLE)) swpFlags = SWP_SHOWWINDOW; } // 0x40
-//         if (swpFlags != 0) {
-//             dwResult ^= WS_VISIBLE;
-//             if (lpLayout->hDWP != NULL) {                                 // +0
-//                 m_nStateFlags &= ~(delayShow|delayHide);
-//                 lpLayout->hDWP = ::DeferWindowPos(lpLayout->hDWP, m_hWnd, NULL, 0, 0, 0, 0,
-//                     swpFlags|SWP_NOSIZE|SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);   // IAT DeferWindowPos, |0x17
-//             }
-//         } else {
-//             m_nStateFlags &= ~(delayShow|delayHide);
-//         }
-//     }
-//     return dwResult;
-// (When swpFlags is set but hDWP is NULL retail leaves the delay flags in
-// place -- transcribed as is.)
-// Symbol: ?RecalcDelayShow@CControlBar@@UEAAKPEAUAFX_SIZEPARENTPARAMS@@@Z
-extern "C" DWORD MS_ABI impl__RecalcDelayShow_CControlBar__UEAAKPEAUAFX_SIZEPARENTPARAMS___Z(CControlBar* pThis, void* lpLayout) {
-    if (!pThis) return 0;
-    if (lpLayout == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    SizeParentParams* pLayout = static_cast<SizeParentParams*>(lpLayout);
-    DWORD dwResult = (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_VISIBLE) | (pThis->m_dwStyle & 0xFF00);
-    if (pThis->m_nStateFlags & (delayHide | delayShow)) {
-        UINT swpFlags = 0;
-        if (pThis->m_nStateFlags & delayHide) {
-            if (dwResult & WS_VISIBLE) swpFlags = SWP_HIDEWINDOW;
-        } else {
-            if (!(dwResult & WS_VISIBLE)) swpFlags = SWP_SHOWWINDOW;
-        }
-        if (swpFlags != 0) {
-            dwResult ^= WS_VISIBLE;
-            if (pLayout != nullptr && pLayout->hDWP != nullptr) {
-                pThis->m_nStateFlags &= ~(delayShow | delayHide);
-                pLayout->hDWP = ::DeferWindowPos(pLayout->hDWP, pThis->m_hWnd, nullptr, 0, 0, 0, 0,
-                    swpFlags | SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            }
-        } else {
-            pThis->m_nStateFlags &= ~(delayShow | delayHide);
-        }
-    }
-    return dwResult;
-}
-
-BOOL CControlBar::IsDockBar() const {
-    return FALSE;
-}
-
-void CControlBar::CalcInsideRect(CRect& rect, BOOL horizontal) const {
-    impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(this, rect, horizontal);
-}
-
-void CControlBar::DoPaint(CDC* dc) {
-    impl__DoPaint_CControlBar__UEAAXPEAVCDC___Z(this, dc);
-}
-
-void CControlBar::DrawBorders(CDC* dc, CRect& rect) {
-    impl__DrawBorders_CControlBar__UEAAXPEAVCDC__AEAVCRect___Z(this, dc, rect);
-}
-
-void CControlBar::DrawGripper(CDC* dc, const CRect& rect) {
-    impl__DrawGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(this, dc, rect);
-}
-
-void CControlBar::DrawNCGripper(CDC* dc, const CRect& rect) {
-    impl__DrawNCGripper_CControlBar__UEAAXPEAVCDC__AEBVCRect___Z(this, dc, rect);
-}
-
-BOOL CControlBar::DrawThemedGripper(CDC* dc, const CRect& rect, BOOL nonClient) {
-    return impl__DrawThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect__H_Z(this, dc, rect, nonClient);
-}
-
-BOOL CControlBar::DrawNonThemedGripper(CDC* dc, const CRect& rect) {
-    return impl__DrawNonThemedGripper_CControlBar__UEAAHPEAVCDC__AEBVCRect___Z(this, dc, rect);
-}
-
-DWORD CControlBar::RecalcDelayShow(AFX_SIZEPARENTPARAMS* layout) {
-    return impl__RecalcDelayShow_CControlBar__UEAAKPEAUAFX_SIZEPARENTPARAMS___Z(this, layout);
-}
-
-void CControlBar::OnBarStyleChange(DWORD, DWORD) {}
-
-BOOL CControlBar::SetStatusText(int hit) {
-    return impl__SetStatusText_CControlBar__UEAAHH_Z(this, hit);
-}
-
-BOOL CControlBar::SetStatusText(INT_PTR hit) {
-    return impl__SetStatusText_CControlBar__UEAAH_J_Z(this, hit);
-}
-
-void CControlBar::OnDestroy() {
-    impl__OnDestroy_CControlBar__QEAAXXZ(this);
-}
-
-int CControlBar::OnCreate(CREATESTRUCTW* create) {
-    return impl__OnCreate_CControlBar__QEAAHPEAUtagCREATESTRUCTW___Z(this, create);
-}
-
-LRESULT CControlBar::OnSizeParent(WPARAM wParam, LPARAM lParam) {
-    return impl__OnSizeParent_CControlBar__QEAA_J_K_J_Z(this, wParam, lParam);
-}
-
-LRESULT CControlBar::OnIdleUpdateCmdUI(WPARAM wParam, LPARAM lParam) {
-    return impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(this, wParam, lParam);
+    // The position is one in the dock bar.
+    ::SetWindowPos(bar->m_hWnd, nullptr, info.m_pointPos.x, info.m_pointPos.y, 0, 0,
+        onlyShowOrHide | (info.m_bVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW) | (bar->m_pDockBar ? 0 : SWP_NOMOVE));
 }
 
 OPENMFC_BEGIN_MESSAGE_MAP(CControlBar, CWnd)
