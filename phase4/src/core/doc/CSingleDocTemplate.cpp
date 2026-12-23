@@ -7,11 +7,12 @@
 
 // Constructor with parameters
 // Symbol: ??0CSingleDocTemplate@@QEAA@IPEAUCRuntimeClass@@00@Z
-extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CSingleDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
     if (pThis) new (pThis) CSingleDocTemplate(nIDResource, pDocClass, pFrameClass, pViewClass);
+    return pThis;
 }
 // Destructor
 // Symbol: ??1CSingleDocTemplate@@UEAA@XZ

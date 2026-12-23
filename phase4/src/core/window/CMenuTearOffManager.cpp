@@ -59,12 +59,25 @@ void SetupMenus(MenuTearOffState& state, HMENU menu) {
     UpdateSubmenus(state, menu, MenuUpdate::assign);
 }
 
+// The members that inline functions of the public headers read.
+struct Members {
+    void* table;
+    UINT first, last;
+    CString registryKey;
+    void* usage[5];   // CArray<int, int>
+};
+static_assert(sizeof(Members) == 64);
+
 BOOL Initialize(void* self, const wchar_t* key, UINT first, UINT last) {
     if (!self || !first || first > last) return FALSE;
     MenuTearOffState state;
     state.registryKey = key ? key : L"";
     state.firstId = first;
     state.lastId = last;
+    auto& members = *static_cast<Members*>(self);
+    members.first = first;
+    members.last = last;
+    members.registryKey = state.registryKey.c_str();
     g_menuTearOffStates.insert_or_assign(self, std::move(state));
     return TRUE;
 }
@@ -116,13 +129,18 @@ void openmfc::detail::RetainTearOffID(UINT id, bool retain) {
 }
 
 // Symbol: ??0CMenuTearOffManager@@QEAA@XZ
-extern "C" void MS_ABI impl___0CMenuTearOffManager__QEAA_XZ(void* self) {
+extern "C" void* MS_ABI impl___0CMenuTearOffManager__QEAA_XZ(void* self) {
     const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CMenuTearOffManager);
-    if (self) g_menuTearOffStates[self] = MenuTearOffState();
+    if (!self) return nullptr;
+    new (self) Members{};
+    g_menuTearOffStates[self] = MenuTearOffState();
+    return self;
 }
 // Symbol: ??1CMenuTearOffManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMenuTearOffManager__UEAA_XZ(void* self) {
+    if (!self) return;
     g_menuTearOffStates.erase(self);
+    static_cast<Members*>(self)->registryKey.~CString();
 }
 // Symbol: ?Initialize@CMenuTearOffManager@@QEAAHPEB_WII@Z
 extern "C" BOOL MS_ABI impl__Initialize_CMenuTearOffManager__QEAAHPEB_WII_Z(

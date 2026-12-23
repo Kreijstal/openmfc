@@ -50,7 +50,7 @@
 
 // Thunks defined elsewhere in the tree (each definition located with grep;
 // parameter lists follow the mangled names).
-extern "C" void MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis);                                    // core/doc/CDocument.cpp
+extern "C" void* MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis);                                    // core/doc/CDocument.cpp
 extern "C" void MS_ABI impl___1CDocument__UEAA_XZ(CDocument* pThis);                                    // core/doc/CDocument.cpp
 extern "C" int MS_ABI impl__OnNewDocument_CDocument__UEAAHXZ(CDocument* pThis);                         // core/doc/CDocument.cpp
 extern "C" void MS_ABI impl__SetTitle_CDocument__UEAAXPEB_W_Z(CDocument* pThis, const wchar_t* lpszTitle);  // core/doc/CDocument.cpp

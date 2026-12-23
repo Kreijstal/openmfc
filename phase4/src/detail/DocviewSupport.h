@@ -103,36 +103,36 @@ extern std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExt
 // =============================================================================
 
 // Forward declarations
-extern "C" void MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis);
+extern "C" void* MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis);
 extern "C" void MS_ABI impl___1CDocument__UEAA_XZ(CDocument* pThis);
-extern "C" void MS_ABI impl___0CView__QEAA_XZ(CView* pThis);
+extern "C" void* MS_ABI impl___0CView__QEAA_XZ(CView* pThis);
 extern "C" void MS_ABI impl___1CView__UEAA_XZ(CView* pThis);
-extern "C" void MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis);
+extern "C" void* MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis);
 extern "C" void MS_ABI impl___1CScrollView__UEAA_XZ(CScrollView* pThis);
-extern "C" void MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis);
-extern "C" void MS_ABI impl___0CFormView__IEAA_PEB_W_Z(CFormView* pThis, const wchar_t* lpszTemplateName);
-extern "C" void MS_ABI impl___0CFormView__IEAA_I_Z(CFormView* pThis, unsigned int nIDTemplate);
+extern "C" void* MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis);
+extern "C" void* MS_ABI impl___0CFormView__IEAA_PEB_W_Z(CFormView* pThis, const wchar_t* lpszTemplateName);
+extern "C" void* MS_ABI impl___0CFormView__IEAA_I_Z(CFormView* pThis, unsigned int nIDTemplate);
 extern "C" void MS_ABI impl___1CFormView__UEAA_XZ(CFormView* pThis) noexcept;
 extern "C" CEditView* MS_ABI impl___0CEditView__QEAA_XZ(CEditView* pThis);
 extern "C" void MS_ABI impl___1CEditView__UEAA_XZ(CEditView* pThis);
-extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis);
+extern "C" void* MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis);
 extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* pThis);
-extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* pThis);
+extern "C" void* MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* pThis);
 extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* pThis);
-extern "C" void MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
-extern "C" void MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
 extern "C" void MS_ABI impl___1CDocTemplate__UEAA_XZ(CDocTemplate* pThis);
-extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis);
-extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis);
+extern "C" void* MS_ABI impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CSingleDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
 extern "C" void MS_ABI impl___1CSingleDocTemplate__UEAA_XZ(CSingleDocTemplate* pThis);
-extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis);
-extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis);
+extern "C" void* MS_ABI impl___0CMultiDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CMultiDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
 extern "C" void MS_ABI impl___1CMultiDocTemplate__UEAA_XZ(CMultiDocTemplate* pThis);
@@ -356,7 +356,7 @@ extern "C" void MS_ABI impl__Serialize_CDocument__UEAAXAEAVCArchive___Z(
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CView__QEAA_XZ(CView* pThis);
+extern "C" void* MS_ABI impl___0CView__QEAA_XZ(CView* pThis);
 
 
 // GetDocument
@@ -397,7 +397,7 @@ extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CView__UEBAPEAVCFrameWnd__XZ(
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis);
+extern "C" void* MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis);
 
 
 // SetScrollSizes
@@ -421,17 +421,17 @@ extern "C" void MS_ABI impl__OnDraw_CScrollView__UEAAXPEAX_Z(
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis);
+extern "C" void* MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis);
 
 // Constructor with template name
 namespace openmfc { namespace detail { namespace docview {
-extern "C" void MS_ABI impl___0CFormView__QEAA_PEB_W_Z(
+extern "C" void* MS_ABI impl___0CFormView__QEAA_PEB_W_Z(
     CFormView* pThis, const wchar_t* lpszTemplateName);
 } } }
 
 // Constructor with resource ID
 namespace openmfc { namespace detail { namespace docview {
-extern "C" void MS_ABI impl___0CFormView__QEAA_I_Z(
+extern "C" void* MS_ABI impl___0CFormView__QEAA_I_Z(
     CFormView* pThis, unsigned int nIDTemplate);
 } } }
 
@@ -467,7 +467,7 @@ extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis);
+extern "C" void* MS_ABI impl___0CListView__QEAA_XZ(CListView* pThis);
 
 // Destructor
 extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* pThis);
@@ -489,7 +489,7 @@ extern "C" void MS_ABI impl__OnInitialUpdate_CListView__UEAAXXZ(CListView* pThis
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* pThis);
+extern "C" void* MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* pThis);
 
 // Destructor
 extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* pThis);
@@ -511,7 +511,7 @@ extern "C" void MS_ABI impl__OnInitialUpdate_CTreeView__UEAAXXZ(CTreeView* pThis
 // =============================================================================
 
 // Constructor
-extern "C" void MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass);
 
@@ -553,7 +553,7 @@ extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocumen
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis);
+extern "C" void* MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis);
 
 
 
@@ -569,7 +569,7 @@ extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* p
 // =============================================================================
 
 // Default Constructor
-extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis);
+extern "C" void* MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis);
 
 
 

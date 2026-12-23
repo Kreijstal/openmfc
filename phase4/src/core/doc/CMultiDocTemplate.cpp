@@ -26,11 +26,12 @@ extern "C" void MS_ABI impl__LoadTemplate_CDocTemplate__UEAAXXZ(CDocTemplate* pT
 
 // Constructor with parameters
 // Symbol: ??0CMultiDocTemplate@@QEAA@IPEAUCRuntimeClass@@00@Z
-extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CMultiDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CMultiDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
     if (pThis) new (pThis) CMultiDocTemplate(nIDResource, pDocClass, pFrameClass, pViewClass);
+    return pThis;
 }
 // Destructor
 // Symbol: ??1CMultiDocTemplate@@UEAA@XZ
