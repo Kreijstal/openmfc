@@ -1,4 +1,5 @@
 // CMFCOutlookBarToolBar — OpenMFC implementation.
+#include "OutlookBar.h"
 #include "detail/OutlookToolbar.h"
 #include "detail/ClassTables.h"
 #include "detail/VirtualCall.h"
@@ -31,43 +32,46 @@ extern "C" void MS_ABI impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(CMFCToolBar* pT
 extern "C" int MS_ABI impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(CMFCToolBar* pThis, long long point);
 extern "C" int MS_ABI impl__OnSetCursor_CMFCToolBar__IEAAHPEAVCWnd__II_Z(
     CMFCToolBar* pThis, CWnd* pWnd, unsigned int nHitTest, unsigned int message);
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" void* MS_ABI impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(void* pThis);
+
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
 
 CRuntimeClass* OutlookToolbar::GetRuntimeClass() const {
     return impl__GetThisClass_CMFCOutlookBarToolBar__SAPEAUCRuntimeClass__XZ();
 }
 
+// The buttons stand at the right end, beside the button that opens the menu.
+// Neighbours share their borders. Pages that do not fit have no button.
 void OutlookToolbar::AdjustLayout() {
-    auto image = m_bLargeIconsAreEnbaled ? m_sizeCurImageLocked : m_sizeImageLocked;
-    if (!image.cx && !image.cy) image = CSize(16, 16);
-    const auto* data = impl__afxGlobalData__3UAFX_GLOBAL_DATA__A;
-    BOOL scaleImages = FALSE;
-    double scale = 1.0;
-    std::memcpy(&scaleImages, data + 0x2c0, sizeof(scaleImages));
-    if (scaleImages) std::memcpy(&scale, data + 0x2b8, sizeof(scale));
-    const int width = (std::max)(3, static_cast<int>((image.cx + 10) * scale + 0.5));
-    const int height = static_cast<int>((image.cy + 14) * scale + 0.5);
-    const int customize = m_pCustomizeBtn ? (std::max)(width, 19) : 0;
-    RECT bounds{};
-    ::GetClientRect(m_hWnd, &bounds);
-    int x = bounds.right - customize + 2;
+    constexpr int border = 2;
+    CSize size = m_bLargeIconsAreEnbaled ? m_sizeCurButtonLocked : m_sizeButtonLocked;
+    if (!size.cx && !size.cy) size = CSize(22, 30);
+    const double scale = ImageScale();
+    const auto scaled = [scale](int length) { return static_cast<int>(length * scale + 0.5); };
+    const int width = scaled(size.cx + 2 * border);
+    const int height = scaled(size.cy);
+
+    RECT client{};
+    ::GetClientRect(m_hWnd, &client);
+    int x = client.right + border;
     if (m_pCustomizeBtn) {
-        m_pCustomizeBtn->m_rect = CRect(x, -1, x + customize, height);
+        CSize menuImage;
+        impl__Size_CMenuImages__SA_AVCSize__XZ(&menuImage);
+        const int customizeWidth = (std::max)(width, static_cast<int>(menuImage.cx) + 10);
+        x -= customizeWidth;
+        m_pCustomizeBtn->m_rect = CRect(x, -1, x + customizeWidth, height);
         m_pCustomizeBtn->OnMove();
     }
-    int pageCount = GetCount();
-    if (pageCount && GetButton(pageCount - 1) == m_pCustomizeBtn) --pageCount;
-    const int hide = pageCount - (x - bounds.left) / (width - 2);
-    for (int i = pageCount - 1; i >= 0; --i) {
+
+    int pages = GetCount();
+    if (pages && GetButton(pages - 1) == m_pCustomizeBtn) --pages;
+    const int step = (std::max)(1, width - border);
+    const int shown = std::clamp((x - static_cast<int>(client.left)) / step, 0, pages);
+    x -= shown * step;
+    for (int i = 0; i < pages; ++i, x += step) {
         auto* button = GetButton(i);
         if (!button) continue;
-        if (i < hide) button->m_rect.SetRectEmpty();
-        else {
-            x -= width - 2;
-            button->m_rect = CRect(x, -1, x + width, height);
-        }
+        button->m_rect = i < shown ? CRect(x, -1, x + width, height) : CRect(0, 0, 0, 0);
         button->OnMove();
     }
     impl__UpdateTooltips_CMFCToolBar__IEAAXXZ(this);
@@ -78,20 +82,17 @@ extern "C" void MS_ABI impl__AdjustLocations_CMFCOutlookBarToolBar__UEAAXXZ(void
 {
     if (pThis) static_cast<OutlookToolbar*>(pThis)->AdjustLayout();
 }
-// Retail entry RVA 0x9b9c0 (mfc140u):
-//     CMFCToolBar::OnCustomizeMode(this, bCustomize);
-//     return CWnd::EnableWindow(this, bCustomize == 0);   // tail call
 // Symbol: ?OnCustomizeMode@CMFCOutlookBarToolBar@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnCustomizeMode_CMFCOutlookBarToolBar__UEAAXH_Z(
     void* pThis, int bCustomize)
 {
-    if (!pThis) return;
-    impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z(
-        reinterpret_cast<CMFCToolBar*>(pThis), bCustomize);
-    impl__EnableWindow_CWnd__QEAAHH_Z(
-        reinterpret_cast<CWnd*>(pThis), bCustomize == 0);
+    auto* bar = static_cast<CMFCToolBar*>(pThis);
+    if (!bar) return;
+    // The buttons belong to the pages and cannot be customized.
+    impl__OnCustomizeMode_CMFCToolBar__MEAAXH_Z(bar, bCustomize);
+    impl__EnableWindow_CWnd__QEAAHH_Z(bar, !bCustomize);
 }
-// The two non-client handlers share the empty mfc140u entry at 0x27d0.
+// The toolbar has no non-client area.
 // Symbol: ?OnNcCalcSize@CMFCOutlookBarToolBar@@QEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
 extern "C" void MS_ABI impl__OnNcCalcSize_CMFCOutlookBarToolBar__QEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
     void* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp)
@@ -120,41 +121,19 @@ extern "C" int MS_ABI impl__OnSendCommand_CMFCOutlookBarToolBar__UEAAHPEBVCMFCTo
     }
     return TRUE;
 }
-// Retail ANSI-twin entry RVA 0x9bc40 (mfc140): GetCursorPos and
-// ScreenToClient(this->m_hWnd), hit-test through vtable byte offset 0x730, set
-// AFX_GLOBAL_DATA::GetHandCursor and return 1 for a hit; otherwise call the
-// base CMFCToolBar::OnSetCursor entry at RVA 0x152e10 (mfc140). OpenMFC uses
-// the existing HitTest thunk instead of dispatching through the derived object's
-// vtable.
 // Symbol: ?OnSetCursor@CMFCOutlookBarToolBar@@QEAAHPEAVCWnd@@II@Z
 extern "C" int MS_ABI impl__OnSetCursor_CMFCOutlookBarToolBar__QEAAHPEAVCWnd__II_Z(
     void* pThis, CWnd* pWnd, unsigned int nHitTest, unsigned int message)
 {
-    if (!pThis) return FALSE;
-
-    auto* pBar = reinterpret_cast<CMFCToolBar*>(pThis);
-    POINT point = { 0, 0 };
-    ::GetCursorPos(&point);
-    ::ScreenToClient(reinterpret_cast<CWnd*>(pThis)->m_hWnd, &point);
-
-    const std::uint64_t packedPoint =
-        static_cast<std::uint32_t>(point.x) |
-        (static_cast<std::uint64_t>(static_cast<std::uint32_t>(point.y)) << 32);
-    if (openmfc::detail::Virtual<230>(impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z)(pBar, static_cast<long long>(packedPoint)) >= 0) {
-        std::uint32_t initialized = 0;
-        std::memcpy(&initialized, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, sizeof(initialized));
-        if (initialized == 0) {
-            impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
-            initialized = 1;
-            std::memcpy(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, &initialized, sizeof(initialized));
-        }
-        ::SetCursor(static_cast<HCURSOR>(impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(
-            impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)));
-        return TRUE;
-    }
-
-    return impl__OnSetCursor_CMFCToolBar__IEAAHPEAVCWnd__II_Z(
-        pBar, pWnd, nHitTest, message);
+    auto* bar = static_cast<CMFCToolBar*>(pThis);
+    if (!bar) return FALSE;
+    POINT cursor{};
+    ::GetCursorPos(&cursor);
+    ::ScreenToClient(bar->m_hWnd, &cursor);
+    if (bar->HitTest(CPoint(cursor)) < 0) return impl__OnSetCursor_CMFCToolBar__IEAAHPEAVCWnd__II_Z(bar, pWnd, nHitTest, message);
+    ::SetCursor(static_cast<HCURSOR>(impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(
+        impl__afxGlobalData__3UAFX_GLOBAL_DATA__A)));
+    return TRUE;
 }
 // Symbol: ?OnUpdateCmdUI@CMFCOutlookBarToolBar@@UEAAXPEAVCFrameWnd@@H@Z
 extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCOutlookBarToolBar__UEAAXPEAVCFrameWnd__H_Z(
