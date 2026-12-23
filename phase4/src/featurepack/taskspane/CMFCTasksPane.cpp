@@ -2156,19 +2156,12 @@ extern "C" int MS_ABI impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(CMFCT
     toolbar.back = toolbar.forward = nullptr;
     // The feature-pack toolbar owns the buttons. The embedded list is also
     // exposed to the history and menu handlers and to SDK inline accessors.
-    auto insert = [&](CMFCToolBarButton* button, BYTE style) {
+    auto insert = [&](CMFCToolBarButton* button) {
         if (openmfc::detail::Virtual<210>(impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z)(&toolbar, button, -1) < 0) {
             delete button;
             return false;
         }
-        toolbar.m_Buttons.AddTail(button);
-        TBBUTTON native{};
-        native.idCommand = button->m_nID;
-        native.iBitmap = button->m_iImage;
-        native.fsStyle = style;
-        native.fsState = TBSTATE_ENABLED;
-        native.iString = reinterpret_cast<INT_PTR>(button->m_strText.GetString());
-        return ::SendMessageW(toolbar.m_hWnd, TB_ADDBUTTONSW, 1, reinterpret_cast<LPARAM>(&native)) != 0;
+        return true;
     };
     auto populate = [&]() {
         for (int i = 0; i < 4; ++i) {
@@ -2176,13 +2169,13 @@ extern "C" int MS_ABI impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(CMFCT
                 auto* separator = new CMFCToolBarButton(0, -1);
                 separator->m_nStyle = TBSTYLE_SEP;
                 separator->m_bImage = FALSE;
-                if (!insert(separator, TBSTYLE_SEP)) return false;
+                if (!insert(separator)) return false;
                 const auto* menu = reinterpret_cast<CMenu*>(self->m_menuOther);
                 auto* pages = new PageButton(0x4280, menu->m_hMenu, TRUE, self->m_strCaption);
                 pages->pane = pThis;
                 pages->m_bLocked = TRUE;
                 pages->m_bText = TRUE;
-                if (!insert(pages, BTNS_WHOLEDROPDOWN | BTNS_SHOWTEXT)) return false;
+                if (!insert(pages)) return false;
             }
             const UINT id = 0x427c + i;
             const CString text = NavigationText(id);
@@ -2192,9 +2185,9 @@ extern "C" int MS_ABI impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(CMFCT
                 history->m_iImage = i;
                 history->m_bImage = history->m_bLocked = TRUE;
                 history->m_bText = FALSE;
-                if (!insert(history, BTNS_DROPDOWN)) return false;
+                if (!insert(history)) return false;
                 (i == 0 ? toolbar.back : toolbar.forward) = history;
-            } else if (!insert(new NavigateButton(id, i, text.GetString(), FALSE, TRUE), TBSTYLE_BUTTON)) {
+            } else if (!insert(new NavigateButton(id, i, text.GetString(), FALSE, TRUE))) {
                 return false;
             }
         }
