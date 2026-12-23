@@ -122,7 +122,7 @@ void  MS_ABI vt_AssertValid(const void* pThis) {
 }
 void  MS_ABI vt_Dump(const void* pThis, void* /*pDumpContext*/) {
     if (!pThis) return;
-    static_cast<const CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 
 // Forward declaration so the deleting-dtor slot can run the real destructor body.

@@ -74,6 +74,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SA
 extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis);              // docking/CPaneFrameWnd.cpp
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();       // toolbar/CMFCToolBar.cpp
 // (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z comes from detail/CMFCCaptionBarSupport.h)
+extern "C" UINT impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
 extern "C" void MS_ABI impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);    // toolbar/CMFCToolBar.cpp
 extern "C" void MS_ABI impl__RedrawAll_CPaneFrameWnd__SAXXZ();                                  // docking/CPaneFrameWnd.cpp
 extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ();                                  // detail/CWinAppSupport.cpp
@@ -778,7 +779,7 @@ extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAV
 extern "C" void MS_ABI impl__OnDrawSpinButtons_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCSpinButtonCtrl___Z(
     CMFCVisualManager* pThis, CDC* pDC, CRect rect, int nState, BOOL horizontal, CMFCSpinButtonCtrl* pSpinBtn) {
     if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawSpinButtons(pDC, rect, nState, horizontal, FALSE);
+    pThis->CMFCVisualManager::OnDrawSpinButtons(pDC, rect, nState, horizontal, nullptr);
 }
 // Symbol: ?OnDrawPropertySheetListItem@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCPropertySheet@@VCRect@@HH@Z
 extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
@@ -802,6 +803,9 @@ CMFCVisualManager::~CMFCVisualManager() {
 CMFCVisualManager* CMFCVisualManager::GetInstance() {
     if (!g_pVisualManager) {
         g_pVisualManager = CreateVisualManagerFromRuntimeClass(g_pDefaultVisualManagerClass);
+        SyncVisualManagerExports();
+        // A manager of the program chooses its colors here.
+        if (g_pVisualManager) g_pVisualManager->OnUpdateSystemColors();
     }
     SyncVisualManagerExports();
     return g_pVisualManager;
@@ -812,12 +816,19 @@ void CMFCVisualManager::SetDefaultManager(CRuntimeClass* pRTI) {
         !g_pDefaultVisualManagerClass->IsDerivedFrom(RUNTIME_CLASS(CMFCVisualManager))) {
         g_pDefaultVisualManagerClass = RUNTIME_CLASS(CMFCVisualManager);
     }
-    if (g_pVisualManager != nullptr && !g_pVisualManager->IsKindOf(g_pDefaultVisualManagerClass)) {
+    if (g_pVisualManager != nullptr) {
         if (g_pVisualManager->IsAutoDestroy()) delete g_pVisualManager;
         g_pVisualManager = nullptr;
     }
     ApplyVisualPaletteForClass(g_pDefaultVisualManagerClass);
     SyncVisualManagerExports();
+    // The frames of this thread switch to the new manager right away.
+    ::EnumThreadWindows(::GetCurrentThreadId(), +[](HWND window, LPARAM) -> BOOL {
+        auto* frame = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (frame && frame->IsKindOf(RUNTIME_CLASS(CFrameWnd)))
+            ::SendMessageW(window, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
+        return TRUE;
+    }, 0);
 }
 void CMFCVisualManager::OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu*, CRect rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
 void CMFCVisualManager::OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect& rectImage) {
@@ -974,9 +985,8 @@ void CMFCVisualManager::OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOO
     FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : g_visualBackgroundColor), g_visualBorderColor);
 }
 void CMFCVisualManager::OnDrawPaneBorder(CDC* pDC, CBasePane*, CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, int active, CRect rect, int) {
-    COLORREF fill = active ? g_visualAccentColor : ::GetSysColor(COLOR_INACTIVECAPTION);
-    FillAndFrame(pDC, rect, fill, g_visualBorderColor);
+unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, BOOL active, CRect rect, CRect) {
+    if (pDC) ::FillRect(pDC->GetSafeHdc(), rect, ::GetSysColorBrush(active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION));
     return active ? ::GetSysColor(COLOR_CAPTIONTEXT) : ::GetSysColor(COLOR_INACTIVECAPTIONTEXT);
 }
 void CMFCVisualManager::OnDrawPaneDivider(CDC* pDC, CPaneDivider*, CRect rect, BOOL) { FillSolid(pDC, rect, ::GetSysColor(COLOR_3DFACE)); FrameSolid(pDC, rect, ::GetSysColor(COLOR_3DSHADOW)); }
@@ -1060,7 +1070,7 @@ COLORREF CMFCVisualManager::OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar*, CRec
 void CMFCVisualManager::OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int, int iImage, BOOL bHilited) { FillAndFrame(pDC, rect, bHilited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); DrawArrowGlyph(pDC, rect, iImage != 0, ::GetSysColor(COLOR_BTNTEXT)); }
 void CMFCVisualManager::OnDrawSeparator(CDC* pDC, CBasePane*, CRect rect, BOOL bHorz) { OnDrawButtonSeparator(pDC, nullptr, rect, bHorz); }
 void CMFCVisualManager::OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) { FillAndFrame(pDC, rect, ButtonFillForState(state), g_visualBorderColor); DrawArrowGlyph(pDC, rect, true, ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawSpinButtons(CDC* dc, CRect bounds, int state, BOOL horizontal, BOOL) {
+void CMFCVisualManager::OnDrawSpinButtons(CDC* dc, CRect bounds, int state, BOOL horizontal, CMFCSpinButtonCtrl*) {
     auto hdc = dc ? dc->GetSafeHdc() : nullptr;
     if (!hdc || bounds.IsRectEmpty()) return;
     CRect up(bounds), down(bounds);

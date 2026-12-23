@@ -152,27 +152,6 @@ int CountTemplateDocuments(CDocTemplate* tpl) {
     }
     return count;
 }
-bool SaveTemplateDocuments(CDocTemplate* tpl) {
-    if (!tpl) return true;
-    void* pos = tpl->GetFirstDocPosition();
-    while (pos) {
-        CDocument* doc = tpl->GetNextDoc(pos);
-        if (doc && !doc->SaveModified()) return false;
-    }
-    return true;
-}
-void CloseTemplateDocuments(CDocTemplate* tpl) {
-    if (!tpl) return;
-    std::vector<CDocument*> docs;
-    void* pos = tpl->GetFirstDocPosition();
-    while (pos) {
-        CDocument* doc = tpl->GetNextDoc(pos);
-        if (doc) docs.push_back(doc);
-    }
-    for (CDocument* doc : docs) {
-        doc->OnCloseDocument();
-    }
-}
 const wchar_t* FindFileNamePart(const wchar_t* path) {
     if (path == nullptr) return L"";
     const wchar_t* name = path;

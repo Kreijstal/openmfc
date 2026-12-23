@@ -1286,7 +1286,12 @@ void CMFCTabCtrl::DrawTabs(CDC* dc) {
     if (!handle || !state) return;
     RECT client{};
     ::GetClientRect(m_hWnd, &client);
-    if (!m_bTransparent) ::FillRect(handle, &client, ::GetSysColorBrush(COLOR_BTNFACE));
+    if (!m_bTransparent) {
+        auto* visual = CMFCVisualManager::GetInstance();
+        if (!visual->OnEraseTabsFrame(dc, client, this))
+            ::FillRect(handle, &client, ::GetSysColorBrush(COLOR_BTNFACE));
+        if (!state->strip.IsRectEmpty()) visual->OnEraseTabsArea(dc, state->strip, this);
+    }
     if (m_drawFrame && !state->page.IsRectEmpty()) {
         CRect pageFrame = state->page;
         pageFrame.InflateRect(1, 1);

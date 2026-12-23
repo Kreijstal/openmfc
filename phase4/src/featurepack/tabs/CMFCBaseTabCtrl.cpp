@@ -1673,7 +1673,7 @@ BOOL CMFCBaseTabCtrl::ShowTab(int index, BOOL show, BOOL keepActive, BOOL activa
     return TRUE;
 }
 
-void CMFCBaseTabCtrl::SetActiveTab(int index) {
+BOOL CMFCBaseTabCtrl::SetActiveTab(int index) {
     TabCtrlState& state = EnsureTabCtrlState(this);
     const auto* tab = TabAt(this, index);
     const int next = tab && tab->visible ? index : -1;
@@ -1684,6 +1684,7 @@ void CMFCBaseTabCtrl::SetActiveTab(int index) {
     state.activeTab = next;
     m_iActiveTab = next;
     RefreshTabs();
+    return next == index;
 }
 
 namespace {

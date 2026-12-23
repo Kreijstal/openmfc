@@ -43,7 +43,7 @@ void MS_ABI vslot_AssertValid_Cmfctaskspanetaskgroup(void* pThis) {
 }
 void MS_ABI vslot_Dump_Cmfctaskspanetaskgroup(void* pThis, void* /*dc*/) {
     if (!pThis) return;
-    static_cast<CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 void* MS_ABI vdtor_Cmfctaskspanetaskgroup(void* p, unsigned flags) {
     S_Cmfctaskspanetaskgroup* self = (S_Cmfctaskspanetaskgroup*)p;

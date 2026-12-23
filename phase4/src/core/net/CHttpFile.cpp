@@ -189,8 +189,6 @@ inline HINTERNET HttpFileHandle(const void* pThis) {
 }
 } // namespace
 
-// Sibling thunk (defined in core/net/Thunks.cpp with this exact signature); retail's
-// CString overload of SendRequest forwards to it (see below).
 extern "C" int MS_ABI impl__SendRequest_CHttpFile__QEAAHPEB_WKPEAXK_Z(
     CHttpFile* pThis, const wchar_t* pstrHeaders, unsigned long dwHeadersLen,
     void* lpOptional, unsigned long dwOptionalLen);
@@ -203,115 +201,57 @@ extern "C" void* MS_ABI impl___0CHttpFile__IEAA_PEAX0PEB_W11_K_Z(
 }
 
 // Symbol: ?AddRequestHeaders@CHttpFile@@QEAAHPEB_WKH@Z
-// BOOL AddRequestHeaders(LPCTSTR pstrHeaders, DWORD dwFlags, int dwHeadersLen).
-// Transcribed from RVA 0x230a50 (mfc140u): when dwHeadersLen == -1 it is replaced by
-// wcslen(pstrHeaders) (IAT slot 0x1802c7748 (mfc140u) = wcslen), or 0 when pstrHeaders is NULL;
-// then tail-jumps to ::HttpAddRequestHeadersW(m_hFile, pstrHeaders, len, dwFlags)
-// (delay-load slot 0x1803e9210 (mfc140u), resolved with dlyu.py). No NULL check on m_hFile.
 extern "C" int MS_ABI impl__AddRequestHeaders_CHttpFile__QEAAHPEB_WKH_Z(
     void* pThis, const wchar_t* pstrHeaders, unsigned long dwFlags, int dwHeadersLen) {
-    DWORD dwLen = (DWORD)dwHeadersLen;
-    if (dwHeadersLen == -1)
-        dwLen = pstrHeaders ? (DWORD)wcslen(pstrHeaders) : 0;
-    return ::HttpAddRequestHeadersW(HttpFileHandle(pThis), pstrHeaders, dwLen, dwFlags);
+    return ::HttpAddRequestHeadersW(HttpFileHandle(pThis), pstrHeaders, static_cast<DWORD>(dwHeadersLen), dwFlags);
 }
 
 
 // Symbol: ?QueryInfo@CHttpFile@@QEBAHKAEAKPEAK@Z
-// BOOL QueryInfo(DWORD dwInfoLevel, DWORD& dwResult, LPDWORD lpdwIndex) const.
-// Transcribed from RVA 0x230c20 (mfc140u; ordinal-resolved, not in the symbol map):
-// cb = 4; return ::HttpQueryInfoW(m_hFile, dwInfoLevel | HTTP_QUERY_FLAG_NUMBER
-// (`bts $0x1d` = 0x20000000), &dwResult, &cb, lpdwIndex) (delay-load slot 0x1803e91f0 (mfc140u)).
 extern "C" int MS_ABI impl__QueryInfo_CHttpFile__QEBAHKAEAKPEAK_Z(
     const void* pThis, unsigned long dwInfoLevel, unsigned long* pdwResult, unsigned long* lpdwIndex) {
-    DWORD cb = sizeof(DWORD);
-    return ::HttpQueryInfoW(HttpFileHandle(pThis), dwInfoLevel | HTTP_QUERY_FLAG_NUMBER,
-                            pdwResult, &cb, lpdwIndex);
+    DWORD size = sizeof(*pdwResult);
+    return ::HttpQueryInfoW(HttpFileHandle(pThis), dwInfoLevel | HTTP_QUERY_FLAG_NUMBER, pdwResult, &size, lpdwIndex);
 }
 
 
 // Symbol: ?QueryInfo@CHttpFile@@QEBAHKAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAK@Z
-// BOOL QueryInfo(DWORD dwInfoLevel, CString& str, LPDWORD lpdwIndex) const.
-// Transcribed from RVA 0x230d10 (mfc140u; ordinal-resolved, not in the symbol map):
-//   cb = 0; str.Empty() (call to CSimpleStringT::Empty, RVA 0x33b0 mfc140u);
-//   if (::HttpQueryInfoW(m_hFile, dwInfoLevel, NULL, &cb, NULL)) return TRUE;
-//      -- note the probe passes a NULL index, not lpdwIndex
-//   buf = str.GetBufferSetLength(cb / 2);           (cb is bytes; `shr $1`)
-//   bRet = ::HttpQueryInfoW(m_hFile, dwInfoLevel, buf, &cb, lpdwIndex);
-//   str.ReleaseBufferSetLength(bRet ? cb / 2 : 0);
-//   return bRet;
-// There is no GetLastError() test: the second call is made whatever the first failed
-// with. Deviation: retail raises E_INVALIDARG (AtlThrow) if the reported length exceeds
-// the buffer; this body clamps to the buffer size instead (OpenMFC's inline CString has
-// no AtlThrow path) -- HttpQueryInfoW cannot report more than it was given on success.
 extern "C" int MS_ABI impl__QueryInfo_CHttpFile__QEBAHKAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAK_Z(
     const void* pThis, unsigned long dwInfoLevel, CString* pStr, unsigned long* lpdwIndex) {
-    HINTERNET hFile = HttpFileHandle(pThis);
-    DWORD cb = 0;
-    pStr->Empty();
-    if (::HttpQueryInfoW(hFile, dwInfoLevel, nullptr, &cb, nullptr))
-        return TRUE;
-    const int nCap = (int)(cb >> 1);
-    if (nCap == 0) {
-        // Retail hands the (empty) string's own buffer to the second call with cb == 0.
-        // OpenMFC's inline GetBuffer(0)/ReleaseBuffer(0) on the shared nil string would
-        // overwrite the nil sentinel's locked refcount, so use a local empty buffer
-        // instead. str stays empty here in every case; retail differs only if this
-        // call succeeds and writes back a cb >= 2 (it would then set that length, or
-        // AtlThrow), a case not reproduced here.
-        wchar_t chNil = L'\0';
-        return ::HttpQueryInfoW(hFile, dwInfoLevel, &chNil, &cb, lpdwIndex);
-    }
-    wchar_t* pBuf = pStr->GetBuffer(nCap);
-    pBuf[nCap] = L'\0';
-    BOOL bRet = ::HttpQueryInfoW(hFile, dwInfoLevel, pBuf, &cb, lpdwIndex);
-    int nLen = 0;
-    if (bRet) {
-        nLen = (int)(cb >> 1);
-        if (nLen > nCap) nLen = nCap;   // retail: AtlThrow(E_INVALIDARG) -- see above
-    }
-    pStr->ReleaseBuffer(nLen);
-    return bRet;
+    // An index counts up with every query, so the size query works on a copy.
+    DWORD bytes = 0;
+    DWORD index = lpdwIndex ? *lpdwIndex : 0;
+    const HINTERNET request = HttpFileHandle(pThis);
+    if (!::HttpQueryInfoW(request, dwInfoLevel, nullptr, &bytes, lpdwIndex ? &index : nullptr) &&
+        ::GetLastError() != ERROR_INSUFFICIENT_BUFFER) return FALSE;
+    std::vector<wchar_t> text(bytes / sizeof(wchar_t) + 1);
+    bytes = static_cast<DWORD>(text.size() * sizeof(wchar_t));
+    if (!::HttpQueryInfoW(request, dwInfoLevel, text.data(), &bytes, lpdwIndex)) return FALSE;
+    text.back() = L'\0';
+    *pStr = text.data();
+    return TRUE;
 }
 
 
 // Symbol: ?QueryInfo@CHttpFile@@QEBAHKPEAU_SYSTEMTIME@@PEAK@Z
-// BOOL QueryInfo(DWORD dwInfoLevel, SYSTEMTIME* pSysTime, LPDWORD lpdwIndex) const.
-// Transcribed from RVA 0x230c50 (mfc140u; ordinal-resolved, not in the symbol map):
-// cb = 0x10 (sizeof(SYSTEMTIME)); return ::HttpQueryInfoW(m_hFile, dwInfoLevel |
-// HTTP_QUERY_FLAG_SYSTEMTIME (`bts $0x1e` = 0x40000000), pSysTime, &cb, lpdwIndex).
-// Retail neither NULL-checks nor clears pSysTime.
 extern "C" int MS_ABI impl__QueryInfo_CHttpFile__QEBAHKPEAU_SYSTEMTIME__PEAK_Z(
     const void* pThis, unsigned long dwInfoLevel, SYSTEMTIME* pSysTime, unsigned long* lpdwIndex) {
-    DWORD cb = sizeof(SYSTEMTIME);
-    return ::HttpQueryInfoW(HttpFileHandle(pThis), dwInfoLevel | HTTP_QUERY_FLAG_SYSTEMTIME,
-                            pSysTime, &cb, lpdwIndex);
+    DWORD size = sizeof(*pSysTime);
+    return ::HttpQueryInfoW(HttpFileHandle(pThis), dwInfoLevel | HTTP_QUERY_FLAG_SYSTEMTIME, pSysTime, &size, lpdwIndex);
 }
 
 
 // Symbol: ?QueryInfo@CHttpFile@@QEBAHKPEAXPEAK1@Z
-// BOOL QueryInfo(DWORD dwInfoLevel, LPVOID lpvBuffer, LPDWORD lpdwBufferLength,
-//                LPDWORD lpdwIndex) const.
-// Transcribed from RVA 0x230c10 (mfc140u; ordinal-resolved, not in the symbol map): loads
-// m_hFile into RCX and tail-jumps to ::HttpQueryInfoW with the remaining arguments
-// untouched (delay-load slot 0x1803e91f0 (mfc140u)).
 extern "C" int MS_ABI impl__QueryInfo_CHttpFile__QEBAHKPEAXPEAK1_Z(
     const void* pThis, unsigned long dwInfoLevel, void* lpvBuffer,
     unsigned long* lpdwBufferLength, unsigned long* lpdwIndex) {
-    return ::HttpQueryInfoW(HttpFileHandle(pThis), dwInfoLevel, lpvBuffer,
-                            lpdwBufferLength, lpdwIndex);
+    return ::HttpQueryInfoW(HttpFileHandle(pThis), dwInfoLevel, lpvBuffer, lpdwBufferLength, lpdwIndex);
 }
 
 
 // Symbol: ?SendRequest@CHttpFile@@QEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAXK@Z
-// BOOL SendRequest(CString& strHeaders, LPVOID lpOptional, DWORD dwOptionalLen).
-// Transcribed from RVA 0x230bf0 (mfc140u; ordinal-resolved, not in the symbol map): calls
-// SendRequest(LPCTSTR, DWORD, LPVOID, DWORD) (RVA 0x230ac0 mfc140u) with
-// (strHeaders buffer, strHeaders.GetLength(), lpOptional, dwOptionalLen). Here that
-// sibling is reached through its impl__ thunk.
 extern "C" int MS_ABI impl__SendRequest_CHttpFile__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAXK_Z(
     void* pThis, CString* pStrHeaders, void* lpOptional, unsigned long dwOptionalLen) {
-    return impl__SendRequest_CHttpFile__QEAAHPEB_WKPEAXK_Z(
-        static_cast<CHttpFile*>(pThis), pStrHeaders->GetString(),
-        (unsigned long)pStrHeaders->GetLength(), lpOptional, dwOptionalLen);
+    return impl__SendRequest_CHttpFile__QEAAHPEB_WKPEAXK_Z(static_cast<CHttpFile*>(pThis), pStrHeaders->GetString(),
+        static_cast<DWORD>(pStrHeaders->GetLength()), lpOptional, dwOptionalLen);
 }

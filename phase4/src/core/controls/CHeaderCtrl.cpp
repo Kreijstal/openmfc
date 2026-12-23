@@ -23,8 +23,6 @@ namespace {
 HWND HeaderHwnd(const CWnd* pThis) {
     return pThis ? pThis->GetSafeHwnd() : nullptr;
 }
-// Client-built objects carry an MSVC vftable with retail slot numbers; objects
-// built by this DLL get the CHeaderCtrl base body (same scheme as CMDIChildWnd.cpp).
 bool HeaderIsOwnObject(const void* pObject) {
     const unsigned char* vptr = *static_cast<const unsigned char* const*>(pObject);
     const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
@@ -72,22 +70,13 @@ extern "C" int MS_ABI impl__GetOrderArray_CHeaderCtrl__QEBAHPEAHH_Z(
     return (int)::SendMessageW(HeaderHwnd(pThis), HDM_GETORDERARRAY, (WPARAM)iCount, (LPARAM)piArray);
 }
 
-// Retail RVA 0x296400 (mfc140u, folded with CTabCtrl::OnChildNotify): for any
-// message other than WM_DRAWITEM tail-call CWnd::OnChildNotify; for WM_DRAWITEM
-// call this->DrawItem((LPDRAWITEMSTRUCT)lParam) through vtable slot +0x2e8 and
-// return TRUE (pResult untouched).
 // Symbol: ?OnChildNotify@CHeaderCtrl@@MEAAHI_K_JPEA_J@Z
 extern "C" int MS_ABI impl__OnChildNotify_CHeaderCtrl__MEAAHI_K_JPEA_J_Z(
     CWnd* pThis, UINT message, UINT64 wParam, INT64 lParam, INT64* pResult) {
     if (message != WM_DRAWITEM)
         return impl__OnChildNotify_CWnd__MEAAHI_K_JPEA_J_Z(pThis, message, wParam, lParam, pResult);
-    DRAWITEMSTRUCT* pDraw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
-    if (HeaderIsOwnObject(pThis)) {
-        openmfc::detail::Virtual<93>(impl__DrawItem_CHeaderCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z)(pThis, pDraw);
-    } else {
-        using DrawItemFn = void (MS_ABI*)(void*, DRAWITEMSTRUCT*);
-        reinterpret_cast<DrawItemFn>((*reinterpret_cast<void* const* const*>(pThis))[0x2e8 / 8])(pThis, pDraw);
-    }
+    openmfc::detail::Virtual<93>(impl__DrawItem_CHeaderCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z)(
+        pThis, reinterpret_cast<DRAWITEMSTRUCT*>(lParam));
     return TRUE;
 }
 

@@ -16,7 +16,6 @@ const AFX_MSGMAP* AFXAPI gbm_CMFCReBar() { return impl__GetThisMessageMap_CPane_
 const AFX_MSGMAP classCMFCOutlookBarPaneAdapter_msgmap = { gbm_CMFCOutlookBarPaneAdapter, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarPaneAdapter) };
 const AFX_MSGMAP classCMFCOutlookBarTabCtrl_msgmap = { gbm_CMFCOutlookBarTabCtrl, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarTabCtrl) };
 const AFX_MSGMAP classCMFCOutlookBarToolBar_msgmap = { gbm_CMFCOutlookBarToolBar, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarToolBar) };
-const AFX_MSGMAP classCMFCPopupMenu_msgmap = { gbm_CMFCPopupMenu, g_emptyMsgEntries_Mfc06Msgmap };
 namespace {
 // CMFCPopupMenu handles the other messages for its bar.
 const AFX_MSGMAP_ENTRY popupMenuBarEntries[] = {

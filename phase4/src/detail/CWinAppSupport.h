@@ -389,11 +389,9 @@ int CountTemplateDocuments(CDocTemplate* tpl);
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
-bool SaveTemplateDocuments(CDocTemplate* tpl);
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
-void CloseTemplateDocuments(CDocTemplate* tpl);
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {

@@ -507,14 +507,6 @@ extern "C" void MS_ABI impl__SizeToContent_CPaneFrameWnd__UEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__UpdateFonts_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__ShowToolBar_CMFCToolBarsCustomizeDialog__IEAAXPEAVCMFCToolBar__H_Z(void* pThis, void* pToolBar, int bShow);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(void* pThis);
 
 namespace {
 // Overridable toolbar members. Client classes built against the SDK carry the
@@ -594,38 +586,13 @@ CMFCVisualManager* CurrentVisualManager() {
     return static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
 }
 
-// Only the Office 2003 family has rounded toolbars.
 BOOL VisualManagerRoundsToolbar(CMFCToolBar& bar) {
     auto* manager = CurrentVisualManager();
-    if (!manager || !manager->IsKindOf(impl__GetThisClass_CMFCVisualManagerOffice2003__SAPEAUCRuntimeClass__XZ()))
-        return FALSE;
-    using Rounds = int (MS_ABI*)(void*, CMFCToolBar*);
-    return Callback<Rounds>(manager, 0x188, &impl__IsToolbarRoundShape_CMFCVisualManagerOffice2003__UEAAHPEAVCMFCToolBar___Z)(
-        manager, &bar);
+    return manager && manager->IsToolbarRoundShape(&bar);
 }
 
 void UpdateVisualManagerColors() {
-    auto* manager = CurrentVisualManager();
-    if (!manager) return;
-    using Update = void (MS_ABI*)(void*);
-    static const struct { const char* name; Update update; } table[] = {
-        {"CMFCVisualManager", &impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ},
-        {"CMFCVisualManagerOfficeXP", &impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ},
-        {"CMFCVisualManagerWindows", &impl__OnUpdateSystemColors_CMFCVisualManagerWindows__UEAAXXZ},
-        {"CMFCVisualManagerWindows7", &impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ},
-        {"CMFCVisualManagerOffice2003", &impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ},
-        {"CMFCVisualManagerOffice2007", &impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ},
-        {"CMFCVisualManagerVS2005", &impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ},
-        {"CMFCVisualManagerVS2008", &impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ},
-    };
-    Update update = nullptr;
-    // The chain ends at CObject, whose base accessor is null.
-    for (auto* type = manager->GetRuntimeClass(); type && !update;
-         type = type->m_pfnGetBaseClass ? type->m_pfnGetBaseClass() : nullptr)
-        for (const auto& entry : table)
-            if (std::strcmp(entry.name, type->m_lpszClassName) == 0) update = entry.update;
-    update = Callback<Update>(manager, 0x70, update);
-    if (update) update(manager);
+    if (auto* manager = CurrentVisualManager()) manager->OnUpdateSystemColors();
 }
 
 int ToolbarHitTest(CMFCToolBar& bar, CPoint point) {

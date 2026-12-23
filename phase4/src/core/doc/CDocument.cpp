@@ -115,9 +115,6 @@ CDocument* DocFromPart(void* pThisItf, ptrdiff_t partOffset) {
     return reinterpret_cast<CDocument*>(reinterpret_cast<char*>(pThisItf) - partOffset);
 }
 
-// IID_IPreviewHandlerFrame {fec87aaf-35f9-447a-adb7-20234491401a}: the 16 bytes
-// XObjectWithSite::SetSite passes to QueryInterface (.rdata RVA 0x34ca50
-// (mfc140u)).  Spelled out locally rather than pulled from libuuid.
 const IID kIID_IPreviewHandlerFrame =
     { 0xfec87aaf, 0x35f9, 0x447a, { 0xad, 0xb7, 0x20, 0x23, 0x44, 0x91, 0x40, 0x1a } };
 
@@ -135,7 +132,7 @@ namespace {
 constexpr UINT kSaveFile = 0xf001, kUntitled = 0xf003, kSaveFileCopy = 0xf004;
 constexpr UINT kIncorrectFileName = 0xf100, kFailedToOpen = 0xf101, kFailedToSave = 0xf102, kAskToSave = 0xf103;
 constexpr int kFilterExtension = 4;   // CDocTemplate::DocStringIndex
-constexpr int kAfterNewDocument = 0, kAfterSaveDocument = 2;   // CDocument::DocumentEvent
+constexpr int kAfterNewDocument = 0, kAfterSaveDocument = 2, kAfterCloseDocument = 3;   // CDocument::DocumentEvent
 
 class WaitCursor {
 public:
@@ -152,23 +149,9 @@ CString DisplayName(const wchar_t* path) {
 }
 }
 
-// Default Constructor
 // Symbol: ??0CDocument@@QEAA@XZ
-// The last block initialises the S_CDocumentRetailTail overlay with exactly the
-// values the retail constructor (RVA 0x21a9c0 (mfc140u)) stores at those
-// offsets: 8-byte zero at +0x94 (m_bFinalRelease, m_bOLELocked), zero
-// m_hWndHost/m_pStream/m_pPreviewFrame/m_spUnkSite/m_grfMode,
-// ::SetRectEmpty(&m_rectHost), 8-byte zero at +0x128 (m_bGetThumbnailMode,
-// m_bPreviewHandlerMode), zero +0x124 (high half of the `movq $1,0x120`) and
-// +0x130, m_clrRichPreviewBackColor = 0x00ffffff with the text colour zeroed by
-// the same 8-byte store, CFont m_hObject = NULL and m_pPreviewHandlerSite = NULL.
-// Only the fields assigned below are written.  unused_bModified (+0x90) and
-// unused_bAutoDelete (+0x120), which retail also stores (0 and 1), plus pad13c,
-// the notModelled_* ranges and _document_padding below +0x90, are left as they
-// were.
 extern "C" void* MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis) {
-    if (pThis) new (pThis) CDocument();
-    return pThis;
+    return new (pThis) CDocument;
 }
 // Destructor
 // Symbol: ??1CDocument@@UEAA@XZ
@@ -266,6 +249,7 @@ extern "C" void MS_ABI impl__OnCloseDocument_CDocument__UEAAXXZ(CDocument* pThis
         }
     }
     pThis->m_bAutoDelete = autoDelete;
+    pThis->OnDocumentEvent(kAfterCloseDocument);
     pThis->DeleteContents();
     if (autoDelete) delete pThis;
 }

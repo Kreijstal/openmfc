@@ -39,18 +39,9 @@ void CWnd::SetScrollRange(int bar, int minimum, int maximum, int redraw) {
     ::SetScrollRange(handle, bar, minimum, maximum, redraw);
 }
 int CWnd::SetScrollInfo(int bar, SCROLLINFO* info, int redraw) {
-    HWND handle = m_hWnd;
-    if (bar != SB_CTL) {
-        CScrollBar* control = GetScrollBarCtrl(bar);
-        if (control) {
-            handle = control->m_hWnd;
-            bar = SB_CTL;
-        }
-    }
+    const HWND handle = ScrollHandle(this, bar);
     info->cbSize = sizeof(*info);
     ::SetScrollInfo(handle, bar, info, redraw);
-    // Retail ignores the previous-position result from ::SetScrollInfo and returns TRUE
-    // (function entry RVA 0x28e890, mfc140u).
     return TRUE;
 }
 void CWnd::EnableScrollBarCtrl(int bar, int enable) {
@@ -109,8 +100,9 @@ void CWnd::ScrollWindow(int dx, int dy, const RECT* scroll, const RECT* clip) {
 }
 
 // Symbol: ?GetScrollBarCtrl@CWnd@@UEBAPEAVCScrollBar@@H@Z
-// Ordinal 6631 resolves to the shared null-return entry at RVA 0x71e0 (mfc140u).
-extern "C" CScrollBar* MS_ABI impl__GetScrollBarCtrl_CWnd__UEBAPEAVCScrollBar__H_Z(const CWnd*, int) { return nullptr; }
+extern "C" CScrollBar* MS_ABI impl__GetScrollBarCtrl_CWnd__UEBAPEAVCScrollBar__H_Z(const CWnd*, int) {
+    return nullptr;   // the scroll bars of a plain window are part of its frame
+}
 // Symbol: ?GetDlgItem@CWnd@@QEBAPEAV1@H@Z
 extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd* self, int id) { return self->GetDlgItem(id); }
 // Symbol: ?GetScrollPos@CWnd@@QEBAHH@Z

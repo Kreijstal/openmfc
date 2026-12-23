@@ -17,7 +17,7 @@ auto Call(CFrameWnd* frame, unsigned slot, Function, Args... args) {
 }
 }
 
-Frame::Frame(const CWnd& window) : frame_(window.GetTopLevelFrame()) {
+Frame::Frame(CFrameWnd* frame) : frame_(frame) {
     if (!frame_) return;
     using ShowFunction = decltype(show_);
     if (frame_->IsKindOf(RUNTIME_CLASS(CFrameWndEx))) {
@@ -39,7 +39,7 @@ Frame::Frame(const CWnd& window) : frame_(window.GetTopLevelFrame()) {
     }
 }
 
-bool Frame::Show(CMFCPopupMenu& menu) const { return !*this || show_(frame_, &menu) != FALSE; }
+bool Frame::Show(CMFCPopupMenu* menu) const { return !*this || show_(frame_, menu) != FALSE; }
 
 void Frame::Closed(CMFCPopupMenu& menu) const {
     using OnClosePopupMenu = void (*)(CFrameWnd*, CMFCPopupMenu*);

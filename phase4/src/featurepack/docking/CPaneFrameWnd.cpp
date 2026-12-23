@@ -2780,6 +2780,7 @@ void CPaneFrameWnd::OnSize(UINT type, int width, int height) {
     impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(this);
     if (auto* pane = HostedPane(*this); pane && ::GetParent(pane->m_hWnd) == m_hWnd) {
         ::SetWindowPos(pane->m_hWnd, nullptr, 0, 0, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        if (pane->IsKindOf(RUNTIME_CLASS(CBasePane))) static_cast<CBasePane*>(pane)->RecalcLayout();
     }
 }
 

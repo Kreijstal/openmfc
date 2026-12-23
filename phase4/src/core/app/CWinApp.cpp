@@ -296,15 +296,15 @@ extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__QEAAXPEAVCDocTemplate___Z(C
     impl__AddDocTemplate_CWinApp__UEAAXPEAVCDocTemplate___Z(pThis, pTemplate);
 }
 // Symbol: ?CloseAllDocuments@CWinApp@@QEAAXH@Z
-extern "C" void MS_ABI impl__CloseAllDocuments_CWinApp__QEAAXH_Z(CWinApp* pThis, int) {
+extern "C" void MS_ABI impl__CloseAllDocuments_CWinApp__QEAAXH_Z(CWinApp* pThis, int endSession) {
     if (!pThis) return;
-    for (CDocTemplate* tpl : g_appRuntimeStates[pThis].templates) CloseTemplateDocuments(tpl);
+    for (CDocTemplate* tpl : g_appRuntimeStates[pThis].templates) tpl->CloseAllDocuments(endSession);
 }
 // Symbol: ?SaveAllModified@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__SaveAllModified_CWinApp__UEAAHXZ(CWinApp* pThis) {
     if (!pThis) return FALSE;
     for (CDocTemplate* tpl : g_appRuntimeStates[pThis].templates) {
-        if (!SaveTemplateDocuments(tpl)) return FALSE;
+        if (!tpl->SaveAllModified()) return FALSE;
     }
     return TRUE;
 }

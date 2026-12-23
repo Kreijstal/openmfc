@@ -106,12 +106,12 @@ CDumpContext& CDumpContext::operator<<(const CObject* pOb) {
     if (pOb == nullptr) {
         OutputString(L"(NULL)");
     } else {
-        pOb->Dump();  // virtual call into CObject::Dump
+        pOb->Dump(*this);  // virtual call into CObject::Dump
     }
     return *this;
 }
 CDumpContext& CDumpContext::operator<<(const CObject& ob) {
-    ob.Dump();  // virtual call into CObject::Dump
+    ob.Dump(*this);  // virtual call into CObject::Dump
     return *this;
 }
 CDumpContext& CDumpContext::DumpAsHex(int n) {

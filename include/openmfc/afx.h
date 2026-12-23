@@ -374,6 +374,7 @@ public: \
 // CObject - base class for most MFC classes
 // IMPORTANT: Virtual method declaration order matches real MFC for vtable ABI compatibility
 // Real MFC declares GetRuntimeClass() before destructor, so vtable[0] = GetRuntimeClass
+class CDumpContext;
 class AFX_NOVTABLE CObject {
 public:
     // Runtime class information - MUST be first virtual for vtable[0] compatibility
@@ -410,7 +411,7 @@ public:
     
     // Diagnostic support (simplified)
     virtual void AssertValid() const {}
-    virtual void Dump() const {}
+    virtual void Dump(CDumpContext&) const {}
     
     // Static CRuntimeClass for CObject
     static AFX_DATA CRuntimeClass classCObject;

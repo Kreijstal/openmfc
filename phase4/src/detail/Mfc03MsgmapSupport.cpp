@@ -1,11 +1,13 @@
 #include "Mfc03MsgmapSupport.h"
 #include "detail/MessageMapEntries.h"
+extern "C" const AFX_MSGMAP* impl__GetThisMessageMap_CMiniFrameWnd__KAPEBUAFX_MSGMAP__XZ();
 
 namespace openmfc { namespace detail { namespace mfc03msgmap {
 const AFX_MSGMAP_ENTRY g_emptyMsgEntries_Mfc03Msgmap[] = { {0,0,0,0, AfxSig_end, (AFX_PMSG)0} };
 const AFX_MSGMAP* AFXAPI gbm_CMFCColorDialog() { return impl__GetThisMessageMap_CDialogEx__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCColorPickerCtrl() { return impl__GetThisMessageMap_CWnd__KAPEBUAFX_MSGMAP__XZ(); }
-const AFX_MSGMAP* AFXAPI gbm_CMFCColorPopupMenu() { return impl__GetThisMessageMap_CMFCPopupMenu__KAPEBUAFX_MSGMAP__XZ(); }
+// This menu creates its window like a frame, so the handlers of CMFCPopupMenu do not apply.
+const AFX_MSGMAP* AFXAPI gbm_CMFCColorPopupMenu() { return impl__GetThisMessageMap_CMiniFrameWnd__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCColorPropertySheet() { return impl__GetThisMessageMap_CPropertySheet__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCCustomColorsPropertyPage() { return impl__GetThisMessageMap_CPropertyPage__KAPEBUAFX_MSGMAP__XZ(); }
 const AFX_MSGMAP* AFXAPI gbm_CMFCDesktopAlertDialog() { return impl__GetThisMessageMap_CDialogEx__KAPEBUAFX_MSGMAP__XZ(); }
