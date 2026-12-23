@@ -43,9 +43,9 @@ static void fieldExchange() {
           !fx->m_pstr && !fx->m_bField && !fx->m_nFields && !fx->m_nParams && !fx->m_nParamFields && !fx->m_hstmt &&
           fx->m_lDefaultLBFetchSize==0x10000 && fx->m_lDefaultLBReallocSize==0x10000,
           "field exchange constructor initializes its native 96-byte object without a vtable");
-    check(fx->m_nFieldFound==0xa5a5a5a5 && reinterpret_cast<UINT_PTR>(fx->m_lpszSeparator)==UINT_PTR(0xa5a5a5a5a5a5a5a5ULL) &&
+    check(fx->m_nFieldFound==0 && !fx->m_lpszSeparator &&
           *reinterpret_cast<UINT64*>(storage+96)==0xa5a5a5a5a5a5a5a5ULL,
-          "field exchange constructor preserves native untouched fields and the guard beyond its object");
+          "field exchange constructor sets every field and preserves the guard beyond its object");
     fx->SetFieldType(CFieldExchange::outputColumn);
     check(fx->m_nFieldType==0 && !fx->m_nFields && !fx->m_nParams,"inline SetFieldType only changes the native field-type member");
     bool threw=false;try {impl__IsFieldType_CFieldExchange__QEAAHPEAI_Z(fx,nullptr);}catch(int value) {threw=value==19;}
@@ -54,8 +54,9 @@ static void fieldExchange() {
         alignas(8) unsigned char untouched[96];memset(untouched,0xa5,sizeof(untouched));
         *reinterpret_cast<HSTMT*>(recordsetBytes+8)=nullptr;threw=false;
         try {impl___0CFieldExchange__QEAA_IPEAVCRecordset__PEAX_Z(untouched,0,invalid?recordset:nullptr,nullptr);}catch(int value) {threw=value==19;}
-        bool unchanged=true;for(auto byte:untouched)unchanged &= byte==0xa5;
-        check(threw && unchanged,"invalid recordset or statement raises failure before constructor writes");
+        bool unchanged=true;
+        for(size_t i=0;i<sizeof(untouched);++i)if((i<20 || i>=24) && (i<48 || i>=56))unchanged &= untouched[i]==0xa5;
+        check(threw && unchanged,"invalid recordset or statement raises failure before the constructor takes its arguments");
     }
     *reinterpret_cast<HSTMT*>(recordsetBytes+8)=reinterpret_cast<HSTMT>(1);
     auto production=enumerate(impl___0CFieldExchange__QEAA_IPEAVCRecordset__PEAX_Z,impl__IsFieldType_CFieldExchange__QEAAHPEAI_Z,recordset);

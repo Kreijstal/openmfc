@@ -3,6 +3,7 @@
 #include "openmfc/afxwin.h"
 #include "openmfc/afxdb.h"
 #include "detail/RFXTextFixup.h"
+#include <vector>
 #include <climits>
 #include <cstdlib>
 #include <cstring>
@@ -119,10 +120,12 @@ void ExchangeText(CFieldExchange* fx, const wchar_t* name, Char* value, int maxi
         rs->m_rgFieldInfos[index].m_nDataType = cacheType;
         return;
     }
-    case CFieldExchange::LoadField:
-        // The array may hold anything; only the cache is read.
-        fx->Default(name, value, length, cType, 0, SQLULEN(maximum));
+    case CFieldExchange::LoadField: {
+        // The length and the status come back, but an array keeps its text.
+        std::vector<Char> text(maximum > 0 ? size_t(maximum) + 1 : 1);
+        fx->Default(name, text.data(), length, cType, 0, SQLULEN(maximum));
         return;
+    }
     default:
         break;
     }

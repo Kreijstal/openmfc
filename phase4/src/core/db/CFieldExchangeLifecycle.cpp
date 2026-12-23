@@ -21,10 +21,17 @@ static_assert(offsetof(CFieldExchange,m_nOperation)==0 && offsetof(CFieldExchang
 static_assert(offsetof(CRecordset,m_hstmt)==8 && offsetof(CRecordset,m_pDatabase)==16 &&
     offsetof(CRecordset,m_strFilter)==24 && offsetof(CRecordset,m_strSort)==32,"recordset offsets");
 CFieldExchange::CFieldExchange(UINT operation,CRecordset* recordset,void* field)
-    : m_nOperation(operation), m_prs(recordset), m_nFieldType(UINT(noFieldType)), m_nFieldFound(0), m_pstr(nullptr),
-      m_bField(FALSE), m_pvField(field), m_lpszSeparator(nullptr), m_nFields(0), m_nParams(0), m_nParamFields(0),
-      m_hstmt(nullptr), m_lDefaultLBFetchSize(0x10000), m_lDefaultLBReallocSize(0x10000) {
+    : m_nFieldFound(0), m_lpszSeparator(nullptr) {
     if (!recordset || !recordset->m_hstmt) impl__AfxThrowInvalidArgException__YAXXZ();
+    m_nOperation = operation;
+    m_prs = recordset;
+    m_nFieldType = UINT(noFieldType);
+    m_pstr = nullptr;
+    m_bField = FALSE;
+    m_pvField = field;
+    m_nFields = m_nParams = m_nParamFields = 0;
+    m_hstmt = nullptr;
+    m_lDefaultLBFetchSize = m_lDefaultLBReallocSize = 0x10000;
 }
 BOOL CFieldExchange::IsFieldType(UINT* field)
 {
