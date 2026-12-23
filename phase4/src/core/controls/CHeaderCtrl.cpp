@@ -7,6 +7,7 @@
 #include "openmfc/afxmfc.h"
 #include <windows.h>
 #include <commctrl.h>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -37,14 +38,14 @@ bool HeaderIsOwnObject(const void* pObject) {
 extern "C" int MS_ABI impl__Create_CHeaderCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::Create(L"SysHeader32", L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
+    return static_cast<CWnd*>(pThis)->Create(L"SysHeader32", L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
 }
 
 // Symbol: ?CreateEx@CHeaderCtrl@@UEAAHKKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__CreateEx_CHeaderCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::CreateEx(dwExStyle, L"SysHeader32", L"", dwStyle,
+    return static_cast<CWnd*>(pThis)->CreateEx(dwExStyle, L"SysHeader32", L"", dwStyle,
         pRect->left, pRect->top, pRect->right - pRect->left, pRect->bottom - pRect->top,
         pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(UINT_PTR)nID, nullptr);
 }
@@ -82,7 +83,7 @@ extern "C" int MS_ABI impl__OnChildNotify_CHeaderCtrl__MEAAHI_K_JPEA_J_Z(
         return impl__OnChildNotify_CWnd__MEAAHI_K_JPEA_J_Z(pThis, message, wParam, lParam, pResult);
     DRAWITEMSTRUCT* pDraw = reinterpret_cast<DRAWITEMSTRUCT*>(lParam);
     if (HeaderIsOwnObject(pThis)) {
-        impl__DrawItem_CHeaderCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z(pThis, pDraw);
+        openmfc::detail::Virtual<93>(impl__DrawItem_CHeaderCtrl__UEAAXPEAUtagDRAWITEMSTRUCT___Z)(pThis, pDraw);
     } else {
         using DrawItemFn = void (MS_ABI*)(void*, DRAWITEMSTRUCT*);
         reinterpret_cast<DrawItemFn>((*reinterpret_cast<void* const* const*>(pThis))[0x2e8 / 8])(pThis, pDraw);

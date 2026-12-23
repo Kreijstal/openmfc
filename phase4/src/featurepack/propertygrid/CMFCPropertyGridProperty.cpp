@@ -7,6 +7,7 @@
 #include "detail/MfccoreSupport.h"
 #include <algorithm>
 #include <vector>
+#include "detail/VirtualCall.h"
 
 
 // Implementations this unit calls that are defined with their own class.
@@ -222,12 +223,12 @@ LRESULT CALLBACK GridEditorProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM l
 bool AssignText(CMFCPropertyGridProperty* prop, const CString& text) {
     PropertyGridVariantValue before;
     before.Assign(prop->GetValue());
-    if (!impl__TextToVar_CMFCPropertyGridProperty__MEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(prop, &text))
+    if (!openmfc::detail::Virtual<42>(impl__TextToVar_CMFCPropertyGridProperty__MEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(prop, &text))
         return false;
     if (!PropertyGridValuesEqual(before.value, prop->GetValue())) {
         const auto* item = FindPropertyGridPropertyState(prop);
         if (item && item->owner)
-            impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(item->owner, prop);
+            openmfc::detail::Virtual<95>(impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z)(item->owner, prop);
         else
             impl__SetModifiedFlag_CMFCPropertyGridProperty__IEAAXXZ(prop);
     }
@@ -305,7 +306,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridProperty__UEAAXVCPoin
             if (live->edit) ::SetFocus(live->edit->m_hWnd);
         }
     } else {
-        impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(pThis, TRUE);
+        openmfc::detail::Virtual<45>(impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z)(pThis, TRUE);
     }
 }
 // Symbol: ?OnClickValue@CMFCPropertyGridProperty@@UEAAHIVCPoint@@@Z
@@ -324,7 +325,7 @@ extern "C" int MS_ABI impl__OnDblClk_CMFCPropertyGridProperty__UEAAHVCPoint___Z(
         pThis->Expand(!pThis->IsExpanded());
         return TRUE;
     }
-    return impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(pThis, TRUE);
+    return openmfc::detail::Virtual<45>(impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z)(pThis, TRUE);
 }
 // Symbol: ?OnEdit@CMFCPropertyGridProperty@@UEAAHPEAUtagPOINT@@@Z
 extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(
@@ -342,11 +343,11 @@ extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT__
     if (item->edit) return ::IsWindow(item->edit->m_hWnd);
 
     CRect edit, spin;
-    impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z(pThis, &edit, &spin);
+    openmfc::detail::Virtual<33>(impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z)(pThis, &edit, &spin);
     if (edit.IsRectEmpty()) return FALSE;
     BOOL format = FALSE;
     item->edit.reset(static_cast<CWnd*>(
-        impl__CreateInPlaceEdit_CMFCPropertyGridProperty__UEAAPEAVCWnd__VCRect__AEAH_Z(pThis, edit, &format)));
+        openmfc::detail::Virtual<14>(impl__CreateInPlaceEdit_CMFCPropertyGridProperty__UEAAPEAVCWnd__VCRect__AEAH_Z)(pThis, edit, &format)));
     if (!item->edit) return FALSE;
     HWND hwnd = item->edit->m_hWnd;
     HFONT font = grid.hFont ? grid.hFont : static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
@@ -361,7 +362,7 @@ extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT__
         RECT comboRect = NativeRect(edit);
         comboRect.right = item->row.right;
         item->combo.reset(static_cast<CWnd*>(
-            impl__CreateCombo_CMFCPropertyGridProperty__MEAAPEAVCComboBox__PEAVCWnd__VCRect___Z(pThis, owner, &comboRect)));
+            openmfc::detail::Virtual<35>(impl__CreateCombo_CMFCPropertyGridProperty__MEAAPEAVCComboBox__PEAVCWnd__VCRect___Z)(pThis, owner, &comboRect)));
         if (!item->combo) { CloseEditors(*item); return FALSE; }
         HWND combo = item->combo->m_hWnd;
         ::SetWindowSubclass(combo, GridComboProc, 1, 0);
@@ -375,7 +376,7 @@ extern "C" int MS_ABI impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT__
     }
     if (!spin.IsRectEmpty()) {
         item->spin.reset(static_cast<CWnd*>(
-            impl__CreateSpinControl_CMFCPropertyGridProperty__UEAAPEAVCSpinButtonCtrl__VCRect___Z(pThis, spin)));
+            openmfc::detail::Virtual<15>(impl__CreateSpinControl_CMFCPropertyGridProperty__UEAAPEAVCSpinButtonCtrl__VCRect___Z)(pThis, spin)));
         if (!item->spin) { CloseEditors(*item); return FALSE; }
         ::SendMessageW(item->spin->m_hWnd, UDM_SETPOS32, 0, _wtoi(value.GetString()));
         ::SetWindowTextW(hwnd, value);
@@ -395,7 +396,7 @@ extern "C" int MS_ABI impl__PushChar_CMFCPropertyGridProperty__UEAAHI_Z(
     auto* item = FindMutablePropertyGridPropertyState(pThis);
     if (!item || !pThis->IsEnabled()) return FALSE;
     if (item->hasList && (nChar == VK_SPACE || nChar == VK_RETURN))
-        return impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z(pThis, TRUE);
+        return openmfc::detail::Virtual<45>(impl__OnRotateListValue_CMFCPropertyGridProperty__MEAAHH_Z)(pThis, TRUE);
     if (!item->edit || nChar < L' ') return FALSE;
     ::SendMessageW(item->edit->m_hWnd, WM_CHAR, nChar, 1);
     return TRUE;
@@ -419,7 +420,7 @@ extern "C" void MS_ABI impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEA
     const auto* item = FindPropertyGridPropertyState(pThis);
     if (!item || !item->owner || item->row.IsRectEmpty()) return;
     const auto& grid = EnsurePropertyGridCtrlState(item->owner);
-    impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<32>(impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ)(pThis);
     *rectEdit = item->row;
     rectEdit->left = grid.listRect.left + grid.nLeftColumnWidth + 4;
     if (item->kind == PropertyGridKind::Color) rectEdit->left += item->row.Height();
@@ -714,7 +715,7 @@ BOOL CMFCPropertyGridProperty::AddOption(const wchar_t* lpszOption, BOOL bInsert
     }
     state.hasList = true;
     state.options.push_back(std::move(option));
-    impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ(this);
+    openmfc::detail::Virtual<32>(impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ)(this);
     if (state.selectedOption < 0) {
         state.selectedOption = 0;
     }
@@ -734,7 +735,7 @@ void CMFCPropertyGridProperty::RemoveAllOptions() {
     auto& state = EnsurePropertyGridPropertyState(this);
     state.options.clear();
     state.hasList = m_varValue.vt == VT_BOOL;
-    impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ(this);
+    openmfc::detail::Virtual<32>(impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ)(this);
     state.selectedOption = -1;
     TouchPropertyGridCtrl(state.owner, FALSE);
 }
@@ -881,7 +882,7 @@ BOOL CMFCPropertyGridProperty::OnUpdateValue() {
     return AssignText(this, text);
 }
 BOOL CMFCPropertyGridProperty::OnEndEdit() {
-    impl__OnDestroyWindow_CMFCPropertyGridProperty__MEAAXXZ(this);
+    openmfc::detail::Virtual<36>(impl__OnDestroyWindow_CMFCPropertyGridProperty__MEAAXXZ)(this);
     SetModified(IsValueChanged());
     return TRUE;
 }
@@ -1047,11 +1048,11 @@ extern "C" void MS_ABI impl__Reposition_CMFCPropertyGridProperty__IEAAXAEAH_Z(
         const int indent = grid.alphabeticMode ? 0 : pThis->GetHierarchyLevel() * grid.nRowHeight;
         item->row.SetRect(grid.listRect.left + indent, *pY, grid.listRect.right, *pY + grid.nRowHeight);
         *pY += grid.nRowHeight;
-        impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<32>(impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ)(pThis);
         AddGridTools(item->owner, item->row);
         if (item->edit) {
             CRect edit, spin;
-            impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z(pThis, &edit, &spin);
+            openmfc::detail::Virtual<33>(impl__AdjustInPlaceEditRect_CMFCPropertyGridProperty__UEAAXAEAVCRect__0_Z)(pThis, &edit, &spin);
             ::MoveWindow(item->edit->m_hWnd, edit.left, edit.top, edit.Width(), edit.Height(), TRUE);
             if (item->spin) ::MoveWindow(item->spin->m_hWnd, spin.left, spin.top, spin.Width(), spin.Height(), TRUE);
             if (item->combo) ::MoveWindow(item->combo->m_hWnd, edit.left, edit.top, item->row.right - edit.left, 400, FALSE);
@@ -1069,7 +1070,7 @@ extern "C" void MS_ABI impl__SetFlags_CMFCPropertyGridProperty__IEAAXXZ(
     CMFCPropertyGridProperty* pThis) {
     if (!pThis) return;
     EnsurePropertyGridPropertyState(pThis).hasList = pThis->GetValue().vt == VT_BOOL;
-    impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<32>(impl__AdjustButtonRect_CMFCPropertyGridProperty__UEAAXXZ)(pThis);
 }
 
 // Symbol: ?TextToVar@CMFCPropertyGridProperty@@MEAAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z

@@ -4,9 +4,13 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/MfccoreSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Symbol: ??0CContextMenuManager@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CContextMenuManager__QEAA_XZ(void* pThis) { return new (pThis) CContextMenuManager(); }
+extern "C" void* MS_ABI impl___0CContextMenuManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CContextMenuManager);
+    return new (pThis) CContextMenuManager(); }
 // Symbol: ??1CContextMenuManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CContextMenuManager__UEAA_XZ(CContextMenuManager* pThis) { if (pThis) pThis->CContextMenuManager::~CContextMenuManager(); }
 // Symbol: ?AddMenu@CContextMenuManager@@QEAAHII@Z
@@ -204,14 +208,21 @@ UINT CContextMenuManager::TrackPopupMenu(HMENU menu, int x, int y, CWnd* owner, 
         return 0;
     }
     MSG msg{};
+    LONG idle = 0;
+    bool more = true;
     while (::IsWindow(window)) {
+        while (more && !::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE)) more = thread->OnIdle(idle++) != FALSE;
         const int result = ::GetMessageW(&msg, nullptr, 0, 0);
         if (result <= 0) {
             if (::IsWindow(window)) ::SendMessageW(window, WM_CLOSE, 0, 0);
             if (!result) ::PostQuitMessage(static_cast<int>(msg.wParam));
             break;
         }
-        if (thread->CWinThread::PreTranslateMessage(&msg)) continue;
+        if (thread->IsIdleMessage(&msg)) {
+            more = true;
+            idle = 0;
+        }
+        if (thread->PreTranslateMessage(&msg)) continue;
         // The focus is not in the menu. A window that is neither a frame nor an extended dialog does not send it the keys.
         const auto* active = CMFCPopupMenu::GetSafeActivePopupMenu();
         const HWND menu = active ? active->GetSafeHwnd() : nullptr;
@@ -252,7 +263,7 @@ BOOL CContextMenuManager::LoadState(const wchar_t* profile) {
         if (!menu) AfxThrowInvalidArgException();
         CMFCPopupMenuBar bar;
         bar.BuildOrigItems(resource);
-        if (impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(&bar, path, 0, resource) && !bar.m_bResourceWasChanged)
+        if (openmfc::detail::Virtual<141>(impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z)(&bar, path, 0, resource) && !bar.m_bResourceWasChanged)
             impl__afxMenuHash__3VCMenuHash__A.SaveMenuBar(menu, &bar);
         CopyOriginalMenuItemsFromMenu(resource, bar);
     });
@@ -269,7 +280,7 @@ BOOL CContextMenuManager::SaveState(const wchar_t* profile) {
         CMFCPopupMenuBar bar;
         if (impl__afxMenuHash__3VCMenuHash__A.LoadMenuBar(menu, &bar)) {
             CopyOriginalMenuItemsToMenu(resource, bar);
-            result = impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(&bar, path, 0, resource);
+            result = openmfc::detail::Virtual<142>(impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z)(&bar, path, 0, resource);
         }
     });
     return result;

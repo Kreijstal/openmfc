@@ -53,6 +53,8 @@
 #include "detail/FeaturePackDockSite.h"
 
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks defined elsewhere in this DLL (see briefing §1: C++ methods of these
@@ -245,7 +247,7 @@ inline CPane* PaneOf(ObNode* n) { return reinterpret_cast<CPane*>(n->data); }
 // while CDockablePane has a verified body that returns the current window size.
 inline void PaneSetWindowPos(CPane* pPane, int x, int y, int cx, int cy,
                              unsigned int flags) {
-    impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+    openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
         static_cast<CBasePane*>(pPane), nullptr, x, y, cx, cy, flags, nullptr);
 }
 
@@ -253,7 +255,7 @@ inline CSize PaneFixedLayout(CPane* pPane, bool bHorz) {
     CSize size(0, 0);
     if (!pPane) return size;
     if (pPane->IsKindOf(RUNTIME_CLASS(CMFCAutoHideBar))) {
-        impl__CalcFixedLayout_CMFCAutoHideBar__UEAA_AVCSize__HH_Z(
+        openmfc::detail::Virtual<154>(impl__CalcFixedLayout_CMFCAutoHideBar__UEAA_AVCSize__HH_Z)(
             static_cast<CMFCAutoHideBar*>(pPane), &size, FALSE, bHorz);
         return size;
     }
@@ -261,7 +263,7 @@ inline CSize PaneFixedLayout(CPane* pPane, bool bHorz) {
             reinterpret_cast<const CObject*>(pPane),
             impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ())) {
         SIZE nativeSize = {};
-        impl__CalcFixedLayout_CDockablePane__UEAA_AVCSize__HH_Z(
+        openmfc::detail::Virtual<154>(impl__CalcFixedLayout_CDockablePane__UEAA_AVCSize__HH_Z)(
             reinterpret_cast<CDockablePane*>(pPane), &nativeSize, FALSE,
             bHorz ? TRUE : FALSE);
         size.cx = nativeSize.cx;
@@ -286,7 +288,7 @@ inline int VisualManagerArrangeQuery() {
             // Retail sets its private m_bAutoDestroy (+0x104) and dispatches
             // OnUpdateSystemColors virtually.  The OpenMFC base thunk is a
             // no-op; derived manager overrides cannot be reached from this TU.
-            impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(pManager);
+            openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ)(pManager);
         }
     }
 
@@ -321,7 +323,7 @@ inline int InitializeAndReadAutoHideToolBarSpacing() {
 }
 
 BOOL PaneIsVisible(const CBasePane* p) {
-    return p != nullptr ? impl__IsVisible_CBasePane__UEBAHXZ(p) : FALSE;
+    return p != nullptr ? openmfc::detail::Virtual<97>(impl__IsVisible_CBasePane__UEBAHXZ)(p) : FALSE;
 }
 
 // The `pBar->IsVisible() || m_bIgnoreBarVisibility` guard retail repeats in
@@ -455,7 +457,7 @@ extern "C" void MS_ABI impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOC
     const CSize size = PaneFixedLayout(pPane, bHorz);
     PaneSetWindowPos(pPane, x, y, size.cx, size.cy,
                      SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE);
-    impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(pThis, pPane);
+    openmfc::detail::Virtual<27>(impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z)(pThis, pPane);
     impl__UpdateVirtualRect_CPane__QEAAXXZ(pPane);
 }
 
@@ -533,11 +535,11 @@ extern "C" void MS_ABI impl__AddPaneFromRow_CDockingPanesRow__UEAAXPEAVCPane__W4
         ::SetRect(RP(&rectNew), s->m_nRowOffset, nOffset,
                   s->m_nRowOffset + rectBar.Width(), nOffset + rectBar.Height());
 
-    impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+    openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
         pBar, nullptr, rectNew.left, rectNew.top, rectNew.right, rectNew.bottom,
         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
 
-    impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(pThis, pBar);
+    openmfc::detail::Virtual<27>(impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z)(pThis, pBar);
     impl__UpdateVirtualRect_CPane__QEAAXXZ(pBar);
 }
 
@@ -681,7 +683,7 @@ void openmfc::detail::mfccore::ArrangeAutoHideRow(void* row, int offset) {
     const int spacing = InitializeAndReadAutoHideToolBarSpacing();
     int margin = 0;
     std::memcpy(&margin, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x298, sizeof(margin));
-    impl__ArrangePanes_CDockingPanesRow__UEAAXHH_Z(row, offset + margin, spacing);
+    openmfc::detail::Virtual<13>(impl__ArrangePanes_CDockingPanesRow__UEAAXHH_Z)(row, offset + margin, spacing);
 }
 
 // Symbol: ?ArrangePanes@CDockingPanesRow@@UEAAXPEAVCPane@@@Z
@@ -744,13 +746,13 @@ extern "C" void MS_ABI impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(v
     if (::IsRectEmpty(RP(&rectClient))) return;
 
     void* hdwp = nullptr;
-    int nAvailable = impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z(pThis, FALSE);
+    int nAvailable = openmfc::detail::Virtual<25>(impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z)(pThis, FALSE);
 
     if (ListCount(s) == 1) {
         if (pInitialBar == nullptr) pInitialBar = PaneOf(pHead);
         if (nAvailable < 0) {
             if (pInitialBar == nullptr) return;
-            impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pInitialBar, nAvailable, &hdwp);
+            openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pInitialBar, nAvailable, &hdwp);
 
             CRect rectBar(0, 0, 0, 0);
             ::GetWindowRect(pInitialBar->m_hWnd, RP(&rectBar));
@@ -762,7 +764,7 @@ extern "C" void MS_ABI impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(v
             else
                 ::OffsetRect(RP(&rectBar), s->m_nRowOffset - rectBar.left, -rectBar.top);
 
-            impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+            openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
                 pInitialBar, nullptr, rectBar.left, rectBar.top,
                 rectBar.Width(), rectBar.Height(), SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
             return;
@@ -797,7 +799,7 @@ extern "C" void MS_ABI impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(v
         ObNode* pPrev = n->pPrev;
         if (pBar != nullptr && PaneCounts(s, pBar)) {
             const int nStretched =
-                impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pBar, nAvailable, &hdwp);
+                openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pBar, nAvailable, &hdwp);
             impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__H_NAEAPEAX_Z(
                 pThis, pBar, AbsInt(nAvailable) - AbsInt(nStretched), false, &hdwp);
             if (nStretched == nAvailable) return;
@@ -870,7 +872,7 @@ extern "C" void MS_ABI impl__ArrangePanesRect_CDockingPanesRow__IEAAXPEAVCPane__
         ObNode* pPrev = n->pPrev;
         if (pBar != nullptr && PaneCounts(s, pBar)) {
             const int nStretched =
-                impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pBar, nAvailable, &hdwp);
+                openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pBar, nAvailable, &hdwp);
             impl__MovePaneRect_CDockingPanesRow__IEAAXPEAVCPane__H_N_Z(
                 pThis, pBar, AbsInt(nAvailable) - AbsInt(nStretched), false);
             if (nStretched == nAvailable) return;
@@ -1024,7 +1026,7 @@ extern "C" int MS_ABI impl__CheckPanes_CDockingPanesRow__IEAAHAEAVCRect__PEAVCPa
     S_CDockingPanesRow* s = Row(pThis);
     if (s == nullptr || pRect == nullptr) return 1;
     if (ListCount(s) < 2) return 1;
-    if (impl__GetVisibleCount_CDockingPanesRow__UEAAHXZ(pThis) < 2) return 1;
+    if (openmfc::detail::Virtual<7>(impl__GetVisibleCount_CDockingPanesRow__UEAAHXZ)(pThis) < 2) return 1;
 
     ObNode* pNodeBar = nullptr;
     for (ObNode* n = HeadNode(s); n != nullptr; n = n->pNext) {
@@ -1146,7 +1148,7 @@ extern "C" void MS_ABI impl__CommitTrans_CDockingPanesRow__IEAAXXZ(void* pThis) 
 
         ScreenToClientRect(::GetParent(pBar->m_hWnd), &rectBar);
         // retail: pBar->SetWindowPos(...) through CPane vslot 0x480.
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             pBar, nullptr, rectBar.left, rectBar.top, rectBar.Width(), rectBar.Height(),
             SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
     }
@@ -1161,15 +1163,15 @@ extern "C" void MS_ABI impl__ExpandStretchedPanes_CDockingPanesRow__QEAAXXZ(void
     S_CDockingPanesRow* s = Row(pThis);
     if (s == nullptr || ListCount(s) == 0) return;
 
-    int nAvailable = impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z(pThis, FALSE);
+    int nAvailable = openmfc::detail::Virtual<25>(impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z)(pThis, FALSE);
     void* hdwp = nullptr;
     for (ObNode* n = HeadNode(s); n != nullptr; n = n->pNext) {
         CPane* pBar = PaneOf(n);
         if (pBar == nullptr || !PaneCounts(s, pBar)) continue;
-        nAvailable -= impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pBar, nAvailable, &hdwp);
+        nAvailable -= openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pBar, nAvailable, &hdwp);
         if (nAvailable <= 0) break;
     }
-    impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(pThis, nullptr);
+    openmfc::detail::Virtual<12>(impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z)(pThis, nullptr);
 }
 
 // Symbol: ?ExpandStretchedPanesRect@CDockingPanesRow@@QEAAXXZ
@@ -1587,7 +1589,7 @@ extern "C" void MS_ABI impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__H_NAEAPE
 
     if (s->m_pParentDockBar != nullptr)
         impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(s->m_pParentDockBar, RP(&rect));
-    impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+    openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
         pBar, nullptr, rect.left, rect.top, rect.Width(), rect.Height(),
         SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
 }
@@ -1620,7 +1622,7 @@ extern "C" void MS_ABI impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__HAEAPEAX
 
     if (s->m_pParentDockBar != nullptr)
         impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(s->m_pParentDockBar, RP(&rectBar));
-    impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+    openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
         pBar, nullptr, rectBar.left, rectBar.top, rectBar.Width(), rectBar.Height(),
         SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
 }
@@ -1681,12 +1683,12 @@ extern "C" void MS_ABI impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__VCPoint_
             pThis, &rectBar, pBar, bForward, MakePt(nMoveX, nMoveY), nExtra, phdwp)) {
         if (s->m_pParentDockBar != nullptr)
             impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(s->m_pParentDockBar, RP(&rectBar));
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             pBar, nullptr, rectBar.left, rectBar.top, rectBar.Width(), rectBar.Height(),
             SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
     }
 
-    impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(pThis, pBar);
+    openmfc::detail::Virtual<12>(impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z)(pThis, pBar);
 }
 
 // Symbol: ?MovePane@CDockingPanesRow@@QEAAXPEAVCPane@@VCRect@@AEAPEAX@Z
@@ -1711,7 +1713,7 @@ extern "C" void MS_ABI impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__VCRect__
 
     if (s->m_pParentDockBar != nullptr)
         impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(s->m_pParentDockBar, RP(&rect));
-    impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+    openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
         pBar, nullptr, rect.left, rect.top, rect.Width(), rect.Height(),
         SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
 }
@@ -1860,7 +1862,7 @@ extern "C" void MS_ABI impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(
         s->m_lstControlBars.InsertBefore(pos, reinterpret_cast<CObject*>(pControlBar));
     }
 
-    impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(pThis, TRUE);
+    openmfc::detail::Virtual<19>(impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z)(pThis, TRUE);
 
     const int nSize = RowIsHorz(s) ? rectNew.Height() : rectNew.Width();
     if (nSize > s->m_nRowHeight && s->m_pParentDockBar != nullptr) {
@@ -1869,7 +1871,7 @@ extern "C" void MS_ABI impl__OnInsertPane_CDockingPanesRow__MEAAXPEAVCPane___Z(
     }
 
     pControlBar->m_pDockBarRow = reinterpret_cast<CDockBarRow*>(pThis);
-    impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(pThis, pControlBar);
+    openmfc::detail::Virtual<12>(impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z)(pThis, pControlBar);
 }
 
 // Symbol: ?OnResizePane@CDockingPanesRow@@UEAAXPEAVCBasePane@@@Z
@@ -1932,7 +1934,7 @@ extern "C" void MS_ABI impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(
     if (n == nullptr) return;
 
     void* hdwp = nullptr;
-    impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pControlBar, 0xFFFF, &hdwp);
+    openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pControlBar, 0xFFFF, &hdwp);
 
     CObList::POSITION pos = s->m_lstControlBars.FindIndex(nIndex);
     s->m_lstControlBars.RemoveAt(pos);
@@ -1946,7 +1948,7 @@ extern "C" void MS_ABI impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(
 
     impl__FixupVirtualRects_CDockingPanesRow__QEAAX_NPEAVCPane___Z(pThis, true, pControlBar);
     impl__ExpandStretchedPanes_CDockingPanesRow__QEAAXXZ(pThis);
-    impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<19>(impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z)(pThis, FALSE);
 
     const int nMaxSize = impl__GetMaxPaneSize_CDockingPanesRow__QEBAHH_Z(pThis, FALSE);
     if (nMaxSize < s->m_nRowHeight) {
@@ -2067,7 +2069,7 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__I
     S_CDockingPanesRow* s = Row(pThis);
     if (s == nullptr || pRectNew == nullptr) return;
     if (HeadNode(s) == nullptr) return;
-    if (impl__GetVisibleCount_CDockingPanesRow__UEAAHXZ(pThis) == 0) return;
+    if (openmfc::detail::Virtual<7>(impl__GetVisibleCount_CDockingPanesRow__UEAAHXZ)(pThis) == 0) return;
 
     CRect rectNew = *pRectNew;
     if (s->m_pParentDockBar != nullptr)
@@ -2084,10 +2086,10 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__I
 
     void* hdwp = nullptr;
 
-    if (impl__IsExclusiveRow_CDockingPanesRow__UEBAHXZ(pThis)) {
+    if (openmfc::detail::Virtual<26>(impl__IsExclusiveRow_CDockingPanesRow__UEBAHXZ)(pThis)) {
         CPane* pBar = PaneOf(HeadNode(s));
         if (pBar == nullptr) return;
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             pBar, nullptr, rectRow.left, rectRow.top,
             bHorz ? rectNew.Width() : rectRow.Width(),
             bHorz ? rectRow.Height() : rectNew.Height(),
@@ -2097,7 +2099,7 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__I
         return;
     }
 
-    const int nAvailable = impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z(pThis, TRUE);
+    const int nAvailable = openmfc::detail::Virtual<25>(impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z)(pThis, TRUE);
 
     if (bAdjust == 0 && (nAvailable < 0 || nAvailable < AbsInt(nDelta))) {
         // BLOCK_D -- retail 0x51d06; this arm returns without settling.
@@ -2115,7 +2117,7 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__I
             ObNode* pPrev = n->pPrev;
             if (pBar != nullptr && PaneCounts(s, pBar)) {
                 const int nStretched =
-                    impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pBar, nDelta, &hdwp);
+                    openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pBar, nDelta, &hdwp);
                 impl__MovePane_CDockingPanesRow__QEAAXPEAVCPane__H_NAEAPEAX_Z(
                     pThis, pBar, AbsInt(nDelta) - AbsInt(nStretched), bFwd != 0, &hdwp);
                 if (nStretched == nDelta) return;
@@ -2134,7 +2136,7 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__I
             ObNode* pNext = n->pNext;
             if (pBar != nullptr && PaneCounts(s, pBar)) {
                 const int nStretched =
-                    impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z(pBar, nRest, &hdwp);
+                    openmfc::detail::Virtual<173>(impl__StretchPaneDeferWndPos_CPane__UEAAHHAEAPEAX_Z)(pBar, nRest, &hdwp);
                 if (nStretched != 0) {
                     for (ObNode* q = pNext; q != nullptr; ) {
                         CPane* p2 = PaneOf(q);
@@ -2173,7 +2175,7 @@ extern "C" void MS_ABI impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__I
 
     if (nSide == 0xFFFFFFFFu) return;
     if (bAdjust == 0) return;
-    if (impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z(pThis, TRUE) + nDelta <= 0) return;
+    if (openmfc::detail::Virtual<25>(impl__GetAvailableLength_CDockingPanesRow__UEBAHH_Z)(pThis, TRUE) + nDelta <= 0) return;
 
     for (ObNode* n = HeadNode(s); n != nullptr; ) {
         CPane* pBar = PaneOf(n);
@@ -2225,7 +2227,7 @@ extern "C" int MS_ABI impl__Resize_CDockingPanesRow__UEAAHH_Z(void* pThis, int n
         if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 reinterpret_cast<CObject*>(pBar), impl__GetThisClass_CPane__SAPEAUCRuntimeClass__XZ()))
             continue;
-        impl__RecalcLayout_CPane__UEAAXXZ(pBar);
+        openmfc::detail::Virtual<134>(impl__RecalcLayout_CPane__UEAAXXZ)(pBar);
     }
     return nOffset;
 }
@@ -2458,7 +2460,7 @@ extern "C" void MS_ABI impl__ShiftPanes_CDockingPanesRow__AEAAXPEAVCPane__HH_Z(
 
         if (s->m_pParentDockBar != nullptr)
             impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(s->m_pParentDockBar, RP(&rectPane));
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             pPane, nullptr, rectPane.left, rectPane.top, rectPane.Width(), rectPane.Height(),
             SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
     }
@@ -2562,22 +2564,22 @@ extern "C" int MS_ABI impl__ShowPane_CDockingPanesRow__UEAAHPEAVCPane__HH_Z(
     if (n == nullptr) return FALSE;
 
     impl__ShowWindow_CWnd__QEAAHH_Z(static_cast<CWnd*>(pBar), bShow ? SW_SHOW : SW_HIDE);
-    impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(pThis, bDelay);
+    openmfc::detail::Virtual<19>(impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z)(pThis, bDelay);
 
     if (bShow == 0) {
         impl__ExpandStretchedPanes_CDockingPanesRow__QEAAXXZ(pThis);
         if (bDelay != 0) return TRUE;
     } else {
         if (bDelay != 0) return TRUE;
-        impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(pThis, pBar);
+        openmfc::detail::Virtual<12>(impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z)(pThis, pBar);
     }
 
     CRect rectClient(0, 0, 0, 0);
     impl__GetClientRect_CDockingPanesRow__QEBAXAEAVCRect___Z(pThis, &rectClient);
     if (s->m_pParentDockBar != nullptr) {   // deviation: retail does not NULL-check
-        impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z(s->m_pParentDockBar, RP(&rectClient));
+        openmfc::detail::Virtual<168>(impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z)(s->m_pParentDockBar, RP(&rectClient));
     }
-    impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__IHH_Z(
+    openmfc::detail::Virtual<17>(impl__RepositionPanes_CDockingPanesRow__UEAAXAEAVCRect__IHH_Z)(
         pThis, &rectClient, 0xFFFFFFFFu, 0, 0);
     return TRUE;
 }
@@ -2601,8 +2603,8 @@ extern "C" int MS_ABI impl__StretchPaneRect_CDockingPanesRow__IEAAHPEAVCPane__H_
     S_CDockingPanesRow* s = Row(pThis);
     if (s == nullptr || pBar == nullptr) return 0;
 
-    const int nExpand = impl__GetAvailableExpandSize_CPane__UEBAHXZ(pBar);
-    const int nStretch = impl__GetAvailableStretchSize_CPane__UEBAHXZ(pBar);
+    const int nExpand = openmfc::detail::Virtual<160>(impl__GetAvailableExpandSize_CPane__UEBAHXZ)(pBar);
+    const int nStretch = openmfc::detail::Virtual<161>(impl__GetAvailableStretchSize_CPane__UEBAHXZ)(pBar);
 
     int nDelta;
     if (nStretchSize > 0) {
@@ -2667,7 +2669,7 @@ extern "C" void MS_ABI impl__UpdateVisibleState_CDockingPanesRow__UEAAXH_Z(void*
 
     if (s->m_bVisible != bVisible) {
         // retail: this->ShowDockSiteRow(bVisible, bDelay) through vslot 0xA0.
-        impl__ShowDockSiteRow_CDockingPanesRow__UEAAXHH_Z(pThis, bVisible, bDelay);
+        openmfc::detail::Virtual<20>(impl__ShowDockSiteRow_CDockingPanesRow__UEAAXHH_Z)(pThis, bVisible, bDelay);
     }
     s->m_bVisible = bVisible;
 }
@@ -2687,7 +2689,7 @@ struct DockingRow final : S_CDockingPanesRow {
         m_nRowOffset = offset;
         m_nRowSavedHeight = m_nMinHeight = m_nExtraSpace = m_nExtraAlignment = 0;
         m_pParentDockBar = site;
-        m_dwRowAlignment = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(site);
+        m_dwRowAlignment = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(site);
     }
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CDockingPanesRow__SAPEAUCRuntimeClass__XZ();
@@ -2710,7 +2712,7 @@ struct DockingRow final : S_CDockingPanesRow {
     }
     virtual void RemovePane(CPane* pane) { impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z(this, pane); }
     virtual void ArrangeFromPane(CPane* pane) {
-        impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z(this, pane);
+        openmfc::detail::Virtual<12>(impl__ArrangePanes_CDockingPanesRow__UEAAXPEAVCPane___Z)(this, pane);
     }
     virtual void ArrangePanes(int margin, int spacing) {
         impl__ArrangePanes_CDockingPanesRow__UEAAXHH_Z(this, margin, spacing);
@@ -2748,9 +2750,10 @@ static_assert(sizeof(DockingRow) == 0x70);
 // Symbol: ??0CDockingPanesRow@@QEAA@PEAVCDockSite@@HH@Z
 extern "C" void* MS_ABI impl___0CDockingPanesRow__QEAA_PEAVCDockSite__HH_Z(
     void* self, void* site, int offset, int height) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CDockingPanesRow);
     return self ? ::new(self) DockingRow(static_cast<CBasePane*>(site), offset, height) : nullptr;
 }
 // Symbol: ??1CDockingPanesRow@@UEAA@XZ
 extern "C" void MS_ABI impl___1CDockingPanesRow__UEAA_XZ(void* self) {
-    if (self) static_cast<DockingRow*>(self)->~DockingRow();
+    if (self) static_cast<DockingRow*>(self)->DockingRow::~DockingRow();
 }

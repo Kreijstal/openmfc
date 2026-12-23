@@ -74,6 +74,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
@@ -192,6 +194,7 @@ constexpr UINT  kViewID = 1;                   // the retail immediate (nIDorHMe
 // as in retail.
 // Symbol: ??0CMFCPreviewCtrlImpl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCPreviewCtrlImpl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPreviewCtrlImpl);
     if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -264,7 +267,7 @@ extern "C" int MS_ABI impl__Create_CMFCPreviewCtrlImpl__UEAAHPEAUHWND____PEBUtag
     const int cy = prc->bottom - prc->top;
     HMENU hMenu = reinterpret_cast<HMENU>(static_cast<UINT_PTR>(kViewID));
     if (HasOwnVptr(pThis)) {
-        (void)impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
+        (void)openmfc::detail::Virtual<25>(impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z)(
             W(pThis), 0, nullptr, L"", kChildVisible, x, y, cx, cy, hWndParent, hMenu, nullptr);
     } else {
         (void)reinterpret_cast<PFN_CreateEx>(SlotAt(pThis, 0xc8))(
@@ -306,7 +309,7 @@ extern "C" int MS_ABI impl__Create_CMFCPreviewCtrlImpl__UEAAHPEAUHWND____PEBUtag
 extern "C" void MS_ABI impl__Destroy_CMFCPreviewCtrlImpl__UEAAXXZ(void* pThis) {
     if (!::IsWindow(HwndOf(pThis))) return;
     if (HasOwnVptr(pThis)) {
-        (void)impl__DestroyWindow_CWnd__UEAAHXZ(W(pThis));
+        (void)openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(W(pThis));
     } else {
         (void)reinterpret_cast<PFN_Bool0>(SlotAt(pThis, 0xd0))(pThis);
     }
@@ -367,7 +370,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCPreviewCtrlImpl__QEAAXXZ(void* pThis) {
     CPaintDC* pDC = reinterpret_cast<CPaintDC*>(dcStorage);
     impl___0CPaintDC__QEAA_PEAVCWnd___Z(pDC, W(pThis));
     if (HasOwnVptr(pThis)) {
-        impl__DoPaint_CMFCPreviewCtrlImpl__MEAAXPEAVCPaintDC___Z(pThis, pDC);
+        openmfc::detail::Virtual<99>(impl__DoPaint_CMFCPreviewCtrlImpl__MEAAXPEAVCPaintDC___Z)(pThis, pDC);
     } else {
         reinterpret_cast<PFN_DoPaint>(SlotAt(pThis, 0x318))(pThis, pDC);
     }
@@ -455,7 +458,7 @@ extern "C" void MS_ABI impl__SetRect_CMFCPreviewCtrlImpl__UEAAXPEBUtagRECT__H_Z(
                                                       SWP_NOZORDER | SWP_NOREDRAW | SWP_NOACTIVATE);
     if (!bRedraw) return;
     if (HasOwnVptr(pThis)) {
-        impl__Redraw_CMFCPreviewCtrlImpl__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<96>(impl__Redraw_CMFCPreviewCtrlImpl__UEAAXXZ)(pThis);
     } else {
         reinterpret_cast<PFN_Void0>(SlotAt(pThis, 0x300))(pThis);
     }

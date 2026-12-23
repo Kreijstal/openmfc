@@ -45,6 +45,7 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/ClassTables.h"
 
 // ---------------------------------------------------------------------------
 // Sibling thunks, declared with the signature their mangled name describes; every
@@ -180,6 +181,7 @@ void* const kDockStateVtbl[5] = {
 // (IAT 0x1802c6bd8 -> USER32!GetSystemMetrics.)  Retail really stores the virtual-screen
 // WIDTH/HEIGHT as right/bottom, not left+width; that is transcribed as-is.
 extern "C" void* MS_ABI impl___0CDockState__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDockState);
     auto* s = ::new (pThis) DockStateLayout;
     s->vfptr = const_cast<void**>(kDockStateVtbl);
     s->m_dwVersion = 2;

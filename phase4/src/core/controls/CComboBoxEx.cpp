@@ -24,14 +24,14 @@ HWND ComboBoxExHwnd(const CWnd* pThis) {
 extern "C" int MS_ABI impl__Create_CComboBoxEx__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::Create(WC_COMBOBOXEXW, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
+    return static_cast<CWnd*>(pThis)->Create(WC_COMBOBOXEXW, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
 }
 
 // Symbol: ?CreateEx@CComboBoxEx@@UEAAHKKAEBUtagRECT@@PEAVCWnd@@I@Z
 extern "C" int MS_ABI impl__CreateEx_CComboBoxEx__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::CreateEx(dwExStyle, WC_COMBOBOXEXW, L"", dwStyle,
+    return static_cast<CWnd*>(pThis)->CreateEx(dwExStyle, WC_COMBOBOXEXW, L"", dwStyle,
         pRect->left, pRect->top, pRect->right - pRect->left, pRect->bottom - pRect->top,
         pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(UINT_PTR)nID, nullptr);
 }

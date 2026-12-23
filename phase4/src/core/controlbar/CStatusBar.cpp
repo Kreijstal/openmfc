@@ -43,6 +43,7 @@
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling thunks (declared with the signature their mangled name describes;
@@ -739,7 +740,7 @@ extern "C" int MS_ABI impl__CreateEx_CStatusBar__UEAAHPEAVCWnd__KKI_Z(CStatusBar
     impl__AfxEndDeferRegisterClass__YAHJ_Z(kAFX_WNDCOMMCTLS_REG);
     RECT rect;
     ::SetRectEmpty(&rect);
-    return impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
+    return openmfc::detail::Virtual<23>(impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z)(
         pThis, STATUSCLASSNAMEW, nullptr, dwWinStyle | WS_CHILD, rect, pParentWnd, nID, nullptr);
 }
 
@@ -942,7 +943,7 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CStatusBar__UEAAXPEAVCFrameWnd__H_Z(C
     for (state.m_nIndex = 0; static_cast<UINT>(state.m_nIndex) < state.m_nIndexMax; ++state.m_nIndex) {
         if (pThis->m_pData == nullptr) break;   // retail would fault
         state.m_nID = PanePtr(pThis, state.m_nIndex)->nID;
-        if (impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(pThis, state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr)) {
+        if (openmfc::detail::Virtual<5>(impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z)(pThis, state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr)) {
             continue;
         }
         if (state.m_nID == 0 || static_cast<WORD>(state.m_nID) == 0xFFFF) continue;

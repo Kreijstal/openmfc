@@ -7,6 +7,7 @@
 
 #include <cwchar>
 #include <utility>
+#include "detail/ClassTables.h"
 
 // Symbol: ?CreateToolTipObject@CTooltipManager@@IEAAHAEAPEAVCToolTipCtrl@@I@Z
 extern "C" int MS_ABI impl__CreateToolTipObject_CTooltipManager__IEAAHAEAPEAVCToolTipCtrl__I_Z(
@@ -14,7 +15,9 @@ extern "C" int MS_ABI impl__CreateToolTipObject_CTooltipManager__IEAAHAEAPEAVCTo
     return pThis && ppToolTip && pThis->CreateToolTipObject(*ppToolTip, nType);
 }
 // Symbol: ??0CTooltipManager@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CTooltipManager__QEAA_XZ(void* pThis) { return new (pThis) CTooltipManager(); }
+extern "C" void* MS_ABI impl___0CTooltipManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CTooltipManager);
+    return new (pThis) CTooltipManager(); }
 // Symbol: ??1CTooltipManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CTooltipManager__UEAA_XZ(CTooltipManager* pThis) { if (pThis) pThis->CTooltipManager::~CTooltipManager(); }
 // Symbol: ?CreateToolTip@CTooltipManager@@SAHAEAPEAVCToolTipCtrl@@PEAVCWnd@@I@Z

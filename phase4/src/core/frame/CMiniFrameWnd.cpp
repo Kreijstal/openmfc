@@ -31,6 +31,7 @@
 #include <cstddef>
 #include <new>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base-class thunks (defined elsewhere; signatures from the mangled
@@ -150,7 +151,7 @@ extern "C" void MS_ABI impl__CalcBorders_CMiniFrameWnd__SAXPEAUtagRECT__KK_Z(
 extern "C" int MS_ABI impl__Create_CMiniFrameWnd__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z(
     CMiniFrameWnd* pThis, const wchar_t* lpClassName, const wchar_t* lpWindowName,
     unsigned long dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID) {
-    return impl__CreateEx_CMiniFrameWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z(
+    return openmfc::detail::Virtual<115>(impl__CreateEx_CMiniFrameWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z)(
         pThis, 0, lpClassName, lpWindowName, dwStyle, rect, pParentWnd, nID);
 }
 

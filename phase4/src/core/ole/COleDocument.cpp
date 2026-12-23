@@ -18,6 +18,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/OlePrintDevice.h"
 #include <cstdlib>
+#include "detail/VirtualCall.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
 // The IStream calls below must stay true virtual calls.  GCC's -O2 speculative
@@ -642,7 +643,7 @@ extern "C" void MS_ABI impl__DeleteContents_COleDocument__UEAAXXZ(COleDocument* 
         if (pItem->m_lpObject != nullptr) {
             pItem->Release(OLECLOSE_NOSAVE);
         }
-        impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z(pThis, pItem);
+        openmfc::detail::Virtual<74>(impl__RemoveItem_COleDocument__UEAAXPEAVCDocItem___Z)(pThis, pItem);
         if (pItem->m_pDocument == pThis) break;   // still attached: stop rather than spin
         impl__InternalRelease_CCmdTarget__QEAAKXZ(pItem);
     }
@@ -720,7 +721,7 @@ extern "C" void* MS_ABI impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(
 // Symbol: ?GetInPlaceActiveItem@COleDocument@@UEAAPEAVCOleClientItem@@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(COleDocument* pThis, CWnd* pWnd) {
     if (!pThis) return nullptr;
-    if (pWnd != nullptr && !impl__IsFrameWnd_CWnd__UEBAHXZ(pWnd)) {
+    if (pWnd != nullptr && !openmfc::detail::Virtual<86>(impl__IsFrameWnd_CWnd__UEBAHXZ)(pWnd)) {
         CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pWnd);
         if (pFrame != nullptr) pWnd = pFrame;
     }
@@ -1350,7 +1351,7 @@ extern "C" void MS_ABI impl__Serialize_COleDocument__UEAAXAEAVCArchive___Z(COleD
             }
             CDocItem* pItem = static_cast<CDocItem*>(pOb);
             if (pItem != nullptr && pItem->m_pDocument == nullptr) {
-                impl__AddItem_COleDocument__UEAAXPEAVCDocItem___Z(pThis, pItem);
+                openmfc::detail::Virtual<73>(impl__AddItem_COleDocument__UEAAXPEAVCDocItem___Z)(pThis, pItem);
             }
         }
     }

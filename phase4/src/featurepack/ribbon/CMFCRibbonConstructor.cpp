@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <memory>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rb = openmfc::ribbon_bar;
 namespace rs = openmfc::ribbon_side;
@@ -99,9 +101,9 @@ void RibbonConstructor::ConstructBaseElement(CMFCRibbonBaseElement& element,
                                               const ri::RI_XElement& source) const {
     SetID(element, source.m_ID);
     element.SetText(source.m_strText);
-    impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z(&element, source.m_strKeys, source.m_strMenuKeys);
-    impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(&element, source.m_strToolTip);
-    impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z(&element, source.m_strDescription);
+    openmfc::detail::Virtual<48>(impl__SetKeys_CMFCRibbonBaseElement__UEAAXPEB_W0_Z)(&element, source.m_strKeys, source.m_strMenuKeys);
+    openmfc::detail::Virtual<52>(impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z)(&element, source.m_strToolTip);
+    openmfc::detail::Virtual<53>(impl__SetDescription_CMFCRibbonBaseElement__UEAAXPEB_W_Z)(&element, source.m_strDescription);
     auto& state = rs::State(&element);
     state.bIsOnPaletteTop = source.m_bIsOnPaletteTop;
     state.bIsAlwaysLarge = source.m_bIsAlwaysLarge;
@@ -334,7 +336,7 @@ void RibbonConstructor::ConstructCategoryMain(CMFCRibbonBar& bar, const ri::RI_X
         if (record->m_ElementType == ri::MainPanelButton)
             impl__AddToBottom_CMFCRibbonMainPanel__QEAAXPEAVCMFCRibbonMainPanelButton___Z(
                 panel, static_cast<CMFCRibbonButton*>(item));
-        else impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(panel, item);
+        else openmfc::detail::Virtual<53>(impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z)(panel, item);
     }
     if (source.m_bRecentListEnable)
         impl__AddRecentFilesList_CMFCRibbonMainPanel__QEAAXPEB_WH_Z(
@@ -426,6 +428,7 @@ void ri::Construct(CMFCRibbonBar& bar, const ri::RI_CMFCRibbonInfo& info) {
 // Symbol: ??0CMFCRibbonConstructor@@QEAA@AEBVCMFCRibbonInfo@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonConstructor__QEAA_AEBVCMFCRibbonInfo___Z(
     void* storage, const ri::RI_CMFCRibbonInfo& info) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCRibbonConstructor);
     return storage ? new (storage) RibbonConstructor(info) : nullptr;
 }
 

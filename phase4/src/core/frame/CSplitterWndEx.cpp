@@ -2,45 +2,35 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
+
+extern "C" void* MS_ABI impl___0CSplitterWnd__QEAA_XZ(void* pThis);
+extern "C" void MS_ABI impl___1CSplitterWnd__UEAA_XZ(void* pThis);
 
 // Symbol: ??0CSplitterWndEx@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CSplitterWndEx__QEAA_XZ(void* pThis) {
-    return pThis;
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSplitterWndEx);
+    return pThis ? impl___0CSplitterWnd__QEAA_XZ(pThis) : nullptr;
 }
 // Symbol: ??1CSplitterWndEx@@UEAA@XZ
 extern "C" void MS_ABI impl___1CSplitterWndEx__UEAA_XZ(void* pThis) {
-    if (pThis == nullptr) {
-        return;
-    }
+    if (pThis) impl___1CSplitterWnd__UEAA_XZ(pThis);
 }
 // Symbol: ?OnDrawSplitter@CSplitterWndEx@@UEAAXPEAVCDC@@W4ESplitType@CSplitterWnd@@AEBVCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawSplitter_CSplitterWndEx__UEAAXPEAVCDC__W4ESplitType_CSplitterWnd__AEBVCRect___Z(
-    void* pThis, void* pDC, int splitType, unsigned char draw,
-    const void* pRect) {
-    (void)pThis;
-    auto* pDeviceContext = static_cast<CDC*>(pDC);
-    if (pDeviceContext == nullptr || pDeviceContext->GetSafeHdc() == nullptr) {
+    CSplitterWnd* pThis, CDC* pDC, int type, const CRect& bounds) {
+    if (!pThis) return;
+    if (!pDC) {
+        ::RedrawWindow(pThis->m_hWnd, bounds, nullptr, RDW_INVALIDATE | RDW_NOCHILDREN);
         return;
     }
-    if (pRect == nullptr) {
-        return;
+    CRect rect = bounds;
+    auto* manager = CMFCVisualManager::GetInstance();
+    auto* splitter = reinterpret_cast<CSplitterWndEx*>(pThis);
+    switch (type) {   // CSplitterWnd::ESplitType
+    case 0: manager->OnDrawSplitterBox(pDC, splitter, rect); break;
+    case 1: manager->OnFillSplitterBackground(pDC, splitter, rect); break;
+    case 2: break;   // the intersection keeps the background
+    case 3: manager->OnDrawSplitterBorder(pDC, splitter, rect); break;
     }
-    const RECT& splitRect = *static_cast<const RECT*>(pRect);
-    if (IsRectEmpty(&splitRect)) {
-        return;
-    }
-
-    const COLORREF color = (draw != 0) ? COLOR_3DSHADOW : COLOR_3DFACE;
-    HBRUSH brush = ::CreateSolidBrush(::GetSysColor(color));
-    if (brush == nullptr) {
-        return;
-    }
-    RECT rc = splitRect;
-    if (splitType == 0) {
-        rc.right = rc.left + 2;
-    } else {
-        rc.bottom = rc.top + 2;
-    }
-    ::FillRect(pDeviceContext->GetSafeHdc(), &rc, brush);
-    ::DeleteObject(brush);
 }

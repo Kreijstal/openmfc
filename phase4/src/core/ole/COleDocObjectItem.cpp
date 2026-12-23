@@ -10,6 +10,7 @@
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -416,7 +417,7 @@ extern "C" long MS_ABI impl__DoDefaultPrinting_COleDocObjectItem__SAJPEAVCView__
     const COleDocument* pOleDoc = static_cast<const COleDocument*>(pDoc);
 
     COleDocObjectItem* pItem = nullptr;
-    void* pos = impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ(pOleDoc);
+    void* pos = openmfc::detail::Virtual<71>(impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ)(pOleDoc);
     while (pos != nullptr) {
         CDocItem* pDocItem = static_cast<CDocItem*>(
             impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(

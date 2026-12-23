@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DlgcommonSupport.h"
+#include "detail/VirtualCall.h"
 
 // This file's parameterized-constructor export thunk placement-constructs
 // CPageSetupDialog by calling the C++ constructor implemented below.
@@ -189,14 +190,14 @@ extern "C" unsigned int MS_ABI impl__PaintHookProc_CPageSetupDialog__KAIPEAUHWND
     case 0x400: {   // WM_PSD_PAGESETUPDLG
         WORD wPaper = LOWORD(wParam);
         WORD wFlags = static_cast<WORD>(wParam >> 16);
-        if (bOwn) return impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUtagPSDW___Z(
+        if (bOwn) return openmfc::detail::Virtual<101>(impl__PreDrawPage_CPageSetupDialog__UEAAIGGPEAUtagPSDW___Z)(
                       static_cast<CPageSetupDialog*>(pDlg), wPaper, wFlags, reinterpret_cast<PAGESETUPDLGW*>(lParam));
         using PreDrawPageFn = unsigned int (MS_ABI*)(void*, WORD, WORD, PAGESETUPDLGW*);
         return reinterpret_cast<PreDrawPageFn>(vtbl[0x328 / 8])(pDlg, wPaper, wFlags, reinterpret_cast<PAGESETUPDLGW*>(lParam));
     }
     case 0x401: case 0x402: case 0x403: case 0x404: case 0x405: case 0x406: {
         CDC* pDC = impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(reinterpret_cast<HDC>(wParam));
-        if (bOwn) return impl__OnDrawPage_CPageSetupDialog__UEAAIPEAVCDC__IPEAUtagRECT___Z(
+        if (bOwn) return openmfc::detail::Virtual<102>(impl__OnDrawPage_CPageSetupDialog__UEAAIPEAVCDC__IPEAUtagRECT___Z)(
                       static_cast<CPageSetupDialog*>(pDlg), pDC, message, reinterpret_cast<RECT*>(lParam));
         using OnDrawPageFn = unsigned int (MS_ABI*)(void*, CDC*, unsigned int, RECT*);
         return reinterpret_cast<OnDrawPageFn>(vtbl[0x330 / 8])(pDlg, pDC, message, reinterpret_cast<RECT*>(lParam));

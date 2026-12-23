@@ -82,6 +82,8 @@
 #include <climits>
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named;
@@ -228,6 +230,7 @@ inline CWnd* ParentOf(const CWnd* pWnd) {
 // Symbol: ??0CMFCToolBarSpinEditBoxButton@@QEAA@IHKH@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarSpinEditBoxButton__QEAA_IHKH_Z(
     void* pThis, unsigned int uiID, int iImage, unsigned long dwStyle, int iWidth) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarSpinEditBoxButton);
     if (!pThis) return pThis;
     impl___0CMFCToolBarEditBoxButton__QEAA_IHKH_Z(pThis, uiID, iImage, dwStyle, iWidth);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -239,6 +242,7 @@ extern "C" void* MS_ABI impl___0CMFCToolBarSpinEditBoxButton__QEAA_IHKH_Z(
 // constructor ??0CMFCToolBarEditBoxButton@@QEAA@XZ (0x167690).
 // Symbol: ??0CMFCToolBarSpinEditBoxButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarSpinEditBoxButton__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarSpinEditBoxButton);
     if (!pThis) return pThis;
     impl___0CMFCToolBarEditBoxButton__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -387,7 +391,7 @@ extern "C" CEdit* MS_ABI impl__CreateEdit_CMFCToolBarSpinEditBoxButton__MEAAPEAV
     if (!pThis || !pRect) return nullptr;
     CEdit* pEdit = impl__CreateEdit_CMFCToolBarEditBoxButton__UEAAPEAVCEdit__PEAVCWnd__AEBVCRect___Z(Base(pThis), pWndParent, pRect);
     if (pEdit == nullptr) return nullptr;
-    if (!impl__Create_CSpinButtonCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
+    if (!openmfc::detail::Virtual<91>(impl__Create_CSpinButtonCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z)(
             reinterpret_cast<CSpinButtonCtrl*>(WndSpin(pThis)), kSpinStyle, pRect, pWndParent, Base(pThis)->m_nID)) {
         return nullptr;
     }

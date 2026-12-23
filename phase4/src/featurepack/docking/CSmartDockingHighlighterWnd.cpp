@@ -64,6 +64,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
@@ -181,6 +183,7 @@ inline int RcHeight(const RECT& r) { return r.bottom - r.top; }
 // DEVIATION: no MSVC-layout vftable is installed -- `this` keeps the vptr
 // ??0CWnd@@ installs, recorded as g_ownVptr (file header).
 extern "C" void* MS_ABI impl___0CSmartDockingHighlighterWnd__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingHighlighterWnd);
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
     HlLayout* self = L(pThis);
@@ -236,7 +239,7 @@ extern "C" void MS_ABI impl__Create_CSmartDockingHighlighterWnd__QEAAXPEAVCWnd__
     const wchar_t* lpszClass = impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(0, nullptr, nullptr, nullptr);
     const DWORD dwExStyle = (nBitsPerPixel > 8) ? WS_EX_LAYERED : 0;
     if (HasOwnVptr(pThis)) {
-        impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+        openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
             W(pThis), dwExStyle, lpszClass, L"", WS_POPUP, rect, pwndOwner, 0, nullptr);
     } else {
         reinterpret_cast<PFN_CreateExRect>(SlotAt(pThis, kSlotCreateExRect))(

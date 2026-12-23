@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
 #  define MS_ABI __attribute__((ms_abi))
@@ -660,7 +661,7 @@ extern "C" int MS_ABI impl__IsLabelControl_COccManager__SAHPEAUCOleControlSiteOr
         if (!::IsWindowEnabled(hWnd)) {
             return FALSE;
         }
-    } else if (pSite && (impl__GetStyle_COleControlSite__UEBAKXZ(pSite) & WS_DISABLED)) {
+    } else if (pSite && (openmfc::detail::Virtual<32>(impl__GetStyle_COleControlSite__UEBAKXZ)(pSite) & WS_DISABLED)) {
         return FALSE;
     }
     if (!pSite) {
@@ -987,7 +988,7 @@ extern "C" void MS_ABI impl__UIActivateControl_COccManager__KAXPEAVCWnd___Z(CWnd
             return;
         }
     }
-    impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(pSite);
+    openmfc::detail::Virtual<46>(impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ)(pSite);
     if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus()) != pWndNewFocus &&
         ::IsWindow(pWndNewFocus->m_hWnd)) {
         impl__SetFocus_CWnd__QEAAPEAV1_XZ(pWndNewFocus);
@@ -1025,7 +1026,7 @@ extern "C" void MS_ABI impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0
         (pWndNewFocus == pWndUIActive || ::IsChild(pWndUIActive->m_hWnd, pWndNewFocus->m_hWnd))) {
         return;
     }
-    impl__OnUIActivate_COleControlContainer__UEAAXPEAVCOleControlSite___Z(pCtrlCont, nullptr);
+    openmfc::detail::Virtual<26>(impl__OnUIActivate_COleControlContainer__UEAAXPEAVCOleControlSite___Z)(pCtrlCont, nullptr);
 }
 
 static_assert(sizeof(COccManager) == sizeof(void*));

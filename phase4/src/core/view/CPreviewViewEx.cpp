@@ -6,6 +6,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/ViewrichSupport.h"
 #include <cstddef>
+#include "detail/ClassTables.h"
 
 namespace {
 // Observed CPreviewViewEx layout. OpenMFC's runtime-class descriptor records
@@ -59,9 +60,12 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CPreviewView__IEAAHPEAVCDC___Z(
 extern "C" void MS_ABI impl__OnSize_CPreviewView__IEAAXIHH_Z(
     void* pThis, unsigned int nType, int cx, int cy);
 
+extern "C" CPreviewView* MS_ABI impl___0CPreviewView__QEAA_XZ(CPreviewView* self);
+extern "C" void MS_ABI impl___1CPreviewView__UEAA_XZ(CPreviewView* self);
 // Symbol: ??0CPreviewViewEx@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CPreviewViewEx__IEAA_XZ(void* pThis) {
-    return pThis;
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPreviewViewEx);
+    return pThis ? impl___0CPreviewView__QEAA_XZ(static_cast<CPreviewView*>(pThis)) : nullptr;
 }
 // Symbol: ?OnUpdatePreviewNumPage@CPreviewViewEx@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdatePreviewNumPage_CPreviewViewEx__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
@@ -69,18 +73,7 @@ extern "C" void MS_ABI impl__OnUpdatePreviewNumPage_CPreviewViewEx__IEAAXPEAVCCm
 }
 // Symbol: ??1CPreviewViewEx@@MEAA@XZ
 extern "C" void MS_ABI impl___1CPreviewViewEx__MEAA_XZ(void* pThis) {
-    // Retail mfc140u entry RVA 0xc0080 resets the vptr and decrements a
-    // module-global counter. Only when the count reaches zero does it, if
-    // non-null, dispatch through the pointer at +0x1568 using vtable byte
-    // offset +0x650 (slot 0xca), then conditionally call a helper for +0x1570.
-    // It then calls CMFCToolBar::~CMFCToolBar on the subobject at +0x218 and
-    // tail-jumps CPreviewView::~CPreviewView (entry RVA 0x280430, mfc140u).
-    // STUB: this file's ctor (retail 0xbff90: CPreviewView ctor, CMFCToolBar at
-    // +0x218, fields +0x1568..+0x1598) and the CPreviewView base ctor/dtor
-    // (core/view/CPreviewView.cpp) construct nothing, and OnCreate does not
-    // maintain the module counter (0x1803c3458) this decrements, so tearing
-    // down the +0x218 toolbar here would destroy an unconstructed object.
-    (void)pThis;
+    if (pThis) impl___1CPreviewView__UEAA_XZ(static_cast<CPreviewView*>(pThis));
 }
 // Symbol: ?CreateObject@CPreviewViewEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CPreviewViewEx__SAPEAVCObject__XZ()

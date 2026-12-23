@@ -91,6 +91,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include "detail/ClassTables.h"
 
 // -----------------------------------------------------------------------------
 // Thunks from other translation units (each definition checked in the tree;
@@ -591,6 +592,7 @@ int OpenWithBindHost(void* pThis, AttachFn attach, Key key, IBindHost* pBindHost
 // ctor thunk set it -- OpenMFC has no CAsyncMonikerFile vtable to plant (see
 // the file header); a client-derived class overwrites it anyway.
 extern "C" void* MS_ABI impl___0CAsyncMonikerFile__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CAsyncMonikerFile);
     if (!pThis) return nullptr;
     impl___0COleStreamFile__QEAA_PEAUIStream___Z(pThis, nullptr);
     AmfMember<IMoniker*>(pThis, kOff_m_Moniker) = nullptr;

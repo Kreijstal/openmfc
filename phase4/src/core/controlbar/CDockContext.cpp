@@ -76,6 +76,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include <cstddef>
 #include <cstdlib>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base thunks, declared with the signature their mangled name
@@ -448,7 +449,7 @@ extern "C" void MS_ABI impl__EndDrag_CDockContext__QEAAXXZ(void* pThis) {
             return;
         }
         impl__DockControlBar_CDockBar__QEAAXPEAVCControlBar__PEBUtagRECT___Z(pDockBar, c.m_pBar, &rect);
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(c.m_pDockSite, TRUE);   // vslot 96
+        openmfc::detail::Virtual<96>(impl__RecalcLayout_CFrameWnd__UEAAXH_Z)(c.m_pDockSite, TRUE);   // vslot 96
         return;
     }
 
@@ -933,7 +934,7 @@ extern "C" void MS_ABI impl__ToggleDocking_CDockContext__UEAAXXZ(void* pThis) {
             }
         }
         impl__ReDockControlBar_CDockBar__QEAAXPEAVCControlBar__PEBUtagRECT___Z(pDockBar, pBar, &rect);
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(c.m_pDockSite, TRUE);   // vslot 96
+        openmfc::detail::Virtual<96>(impl__RecalcLayout_CFrameWnd__UEAAXH_Z)(c.m_pDockSite, TRUE);   // vslot 96
         return;
     }
 

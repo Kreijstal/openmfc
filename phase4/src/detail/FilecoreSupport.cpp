@@ -12,11 +12,13 @@ extern "C" void MS_ABI impl__FreeNode_CStringList__IEAAXPEAUCNode_1___Z(CStringL
 extern "C" void* MS_ABI impl__NewNode_CObList__IEAAPEAUCNode_1__PEAU21_0_Z(CObList* /*pThis*/, void* pPrev, void* pNext);
 extern "C" void* MS_ABI impl__NewNode_CStringList__IEAAPEAUCNode_1__PEAU21_0_Z(CStringList* /*pThis*/, void* pPrev, void* pNext);
 
-IMPLEMENT_DYNAMIC(CMapPtrToWord, CObject)
+CRuntimeClass* AFXAPI CMapPtrToWord::_GetBaseClass() { return CObject::GetThisClass(); }
+CRuntimeClass CMapPtrToWord::classCMapPtrToWord = {"CMapPtrToWord", 56, 0xFFFF, nullptr, &CMapPtrToWord::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_SERIAL(CMapStringToOb, CObject, 0)
 IMPLEMENT_DYNAMIC(CMapStringToPtr, CObject)
 IMPLEMENT_SERIAL(CMapStringToString, CObject, 0)
-IMPLEMENT_DYNAMIC(CMapWordToPtr, CObject)
+CRuntimeClass* AFXAPI CMapWordToPtr::_GetBaseClass() { return CObject::GetThisClass(); }
+CRuntimeClass CMapWordToPtr::classCMapWordToPtr = {"CMapWordToPtr", 56, 0xFFFF, nullptr, &CMapWordToPtr::_GetBaseClass, nullptr, nullptr};
 OPENMFC_DEFINE_MAP_METHODS(CMapPtrToWord, void*, void*, WORD, WORD)
 OPENMFC_DEFINE_MAP_METHODS(CMapWordToPtr, WORD, WORD, void*, void*)
 #undef OPENMFC_DEFINE_LIST_METHODS

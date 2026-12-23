@@ -53,6 +53,7 @@
 #include <uxtheme.h>
 #include <vssym32.h>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base thunks, declared with the signature their mangled name
@@ -1306,7 +1307,7 @@ extern "C" int MS_ABI impl__RemoveControlBar_CDockBar__QEAAHPEAVCControlBar__HH_
     if (pFrame == nullptr) return FALSE;   // deviation: retail would fault here
     if (t.m_bFloating && static_cast<CDockBar*>(pThis)->GetDockedVisibleCount() == 0) {   // vslot 109
         if (impl__GetDockedCount_CDockBar__QEBAHXZ(pThis) == 0) {
-            impl__DestroyWindow_CWnd__UEAAHXZ(pFrame);   // CWnd vslot 26
+            openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pFrame);   // CWnd vslot 26
             return TRUE;
         }
         impl__ShowWindow_CWnd__QEAAHH_Z(pFrame, SW_HIDE);

@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/SettingsStore.h"
+#include "detail/ClassTables.h"
 
 namespace {
 // The SDK's inline IsMenuItemWithoutImage and GetMenuUserImage methods
@@ -47,6 +48,7 @@ BOOL OpenMfcMenuItemWithoutImage(UINT command) {
 
 // Symbol: ??0CCommandManager@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CCommandManager__IEAA_XZ(void* storage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CCommandManager);
     return storage ? new (storage) CommandManager : nullptr;
 }
 // Symbol: ??1CCommandManager@@UEAA@XZ

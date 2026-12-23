@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <vector>
 #include <olectl.h>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -313,14 +314,13 @@ extern "C" void MS_ABI impl__CheckDlgButton_COleControlContainer__UEAAXHI_Z(
         return;
     }
     HWND hWnd = nullptr;
-    impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z(pThis, nIDButton, &hWnd);
+    openmfc::detail::Virtual<30>(impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z)(pThis, nIDButton, &hWnd);
     if (!hWnd) {
         return;
     }
     COleControlSite* pSite = pThis->FindItem(static_cast<UINT>(nIDButton));
     if (pSite) {
-        impl__SafeSetProperty_COleControlSite__UEAAHJGZZ(
-            pSite, DISPID_VALUE, VT_I4, static_cast<long>(nCheck));
+        pSite->SafeSetProperty(DISPID_VALUE, VT_I4, static_cast<long>(nCheck));
         return;
     }
     ::SendMessageW(hWnd, BM_SETCHECK, static_cast<WPARAM>(nCheck), 0);
@@ -338,7 +338,7 @@ extern "C" void MS_ABI impl__CheckRadioButton_COleControlContainer__UEAAXHHH_Z(
         return;
     }
     for (int nID = nIDFirstButton; nID <= nIDLastButton; ++nID) {
-        impl__CheckDlgButton_COleControlContainer__UEAAXHI_Z(
+        openmfc::detail::Virtual<28>(impl__CheckDlgButton_COleControlContainer__UEAAXHI_Z)(
             pThis, nID, static_cast<unsigned int>(nID == nIDCheckButton));
     }
 }
@@ -818,7 +818,7 @@ extern "C" unsigned int MS_ABI impl__GetDlgItemInt_COleControlContainer__UEBAIHP
     const COleControlContainer* pThis, int nID, int* lpTrans, int bSigned) {
     wchar_t sz[256];
     sz[0] = L'\0';
-    if (!impl__GetDlgItemTextW_COleControlContainer__UEBAHHPEA_WH_Z(
+    if (!openmfc::detail::Virtual<33>(impl__GetDlgItemTextW_COleControlContainer__UEBAHHPEA_WH_Z)(
             pThis, nID, sz, 256)) {
         if (lpTrans) {
             *lpTrans = 0;
@@ -851,7 +851,7 @@ extern "C" unsigned int MS_ABI impl__GetDlgItemInt_COleControlContainer__UEBAIHP
 //     return pWnd->GetWindowText(lpStr, nMaxCount);
 extern "C" int MS_ABI impl__GetDlgItemTextW_COleControlContainer__UEBAHHPEA_WH_Z(
     const COleControlContainer* pThis, int nID, wchar_t* lpStr, int nMaxCount) {
-    CWnd* pWnd = impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(pThis, nID);
+    CWnd* pWnd = openmfc::detail::Virtual<31>(impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z)(pThis, nID);
     if (!pWnd) {
         return 0;
     }
@@ -909,14 +909,14 @@ extern "C" unsigned int MS_ABI impl__IsDlgButtonChecked_COleControlContainer__UE
         return 0;
     }
     HWND hWnd = nullptr;
-    impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z(pThis, nIDButton, &hWnd);
+    openmfc::detail::Virtual<30>(impl__GetDlgItem_COleControlContainer__UEBAXHPEAPEAUHWND_____Z)(pThis, nIDButton, &hWnd);
     if (!hWnd) {
         return 0;
     }
     COleControlSite* pSite = pThis->FindItem(static_cast<UINT>(nIDButton));
     if (pSite) {
         long lValue = 0;
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, DISPID_VALUE, VT_I4, &lValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, DISPID_VALUE, VT_I4, &lValue);
         return (lValue == 0xffff) ? 1u : static_cast<unsigned int>(lValue);
     }
     return static_cast<unsigned int>(::SendMessageW(hWnd, BM_GETCHECK, 0, 0));
@@ -998,7 +998,7 @@ extern "C" void MS_ABI impl__ScrollChildren_COleControlContainer__UEAAXHH_Z(
 extern "C" __int64 MS_ABI impl__SendDlgItemMessageW_COleControlContainer__UEAA_JHI_K_J_Z(
     COleControlContainer* pThis, int nID, unsigned int message,
     unsigned __int64 wParam, __int64 lParam) {
-    CWnd* pWnd = impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(pThis, nID);
+    CWnd* pWnd = openmfc::detail::Virtual<31>(impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z)(pThis, nID);
     if (!pWnd || !pWnd->m_hWnd) {
         return 0;
     }
@@ -1022,7 +1022,7 @@ extern "C" void MS_ABI impl__SetDlgItemInt_COleControlContainer__UEAAXHIH_Z(
     } else {
         _ultow_s(static_cast<unsigned long>(nValue), sz, 34, 10);
     }
-    impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z(pThis, nID, sz);
+    openmfc::detail::Virtual<36>(impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z)(pThis, nID, sz);
 }
 
 // Symbol: ?SetDlgItemTextW@COleControlContainer@@UEAAXHPEB_W@Z
@@ -1032,7 +1032,7 @@ extern "C" void MS_ABI impl__SetDlgItemInt_COleControlContainer__UEAAXHIH_Z(
 //     if (pWnd != NULL) pWnd->SetWindowText(lpszString);
 extern "C" void MS_ABI impl__SetDlgItemTextW_COleControlContainer__UEAAXHPEB_W_Z(
     COleControlContainer* pThis, int nID, const wchar_t* lpszString) {
-    CWnd* pWnd = impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z(pThis, nID);
+    CWnd* pWnd = openmfc::detail::Virtual<31>(impl__GetDlgItem_COleControlContainer__UEBAPEAVCWnd__H_Z)(pThis, nID);
     if (pWnd) {
         impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pWnd, lpszString);
     }

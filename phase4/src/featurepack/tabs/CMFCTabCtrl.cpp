@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -458,7 +459,7 @@ CScrollBar* CMFCTabCtrl::GetScrollBar() {
 
 void CMFCTabCtrl::HideActiveWindowHorzScrollBar() {
     if (!GetScrollBar()) return;
-    const auto* active = GetTabWnd(GetActiveTab());
+    const auto* active = GetActiveWnd();
     const HWND window = active ? active->GetSafeHwnd() : nullptr;
     if (!window) return;
     ::ShowScrollBar(window, SB_HORZ, FALSE);
@@ -1007,14 +1008,14 @@ void CMFCTabCtrl::RecalcLayout() {
         m_resizeGrip.SetRect(client.left, client.bottom + 1, client.right, edge);
     }
 
-    const int inset = (std::clamp)(state.tabBorderSize, 0,
+    const int tabsHeight = GetTabsHeight();
+    const int inset = (std::clamp)(tabsHeight > 0 ? GetTabBorderSize() : state.tabBorderSize, 0,
         static_cast<int>((std::min)(client.right, client.bottom)) / 2);
     ::InflateRect(&client, -inset, -inset);
-    const int count = static_cast<int>(std::count_if(state.tabs.begin(), state.tabs.end(),
-        [](const TabEntry& tab) { return tab.visible != FALSE; }));
+    const int count = GetVisibleTabsNum();
     const TabImages images(*this);
-    int height = state.tabsHeight > 0 ? state.tabsHeight : ::GetSystemMetrics(SM_CYSMCAPTION) + 7;
-    if (state.tabsHeight <= 0) {
+    int height = tabsHeight > 0 ? tabsHeight : ::GetSystemMetrics(SM_CYSMCAPTION) + 7;
+    if (tabsHeight <= 0) {
         for (const auto& tab : state.tabs) {
             if (tab.visible) height = (std::max)(height, static_cast<int>(images.Size(tab).cy) + 6);
         }
@@ -1301,55 +1302,19 @@ void CMFCTabCtrl::DrawTabs(CDC* dc) {
         else edge.bottom = edge.top + 1;
         ::FillRect(handle, &edge, ::GetSysColorBrush(COLOR_BTNSHADOW));
     }
-    auto* visualManager = CMFCVisualManager::GetInstance();
     const int saved = ::SaveDC(handle);
     if (!saved) return;
     const auto regularFont = ::GetStockObject(DEFAULT_GUI_FONT);
     const auto boldFont = CreateBoldTabFont(*this, regularFont);
     ::SelectObject(handle, regularFont);
     ::SetBkMode(handle, TRANSPARENT);
-    const auto defaultText = ::GetSysColor(COLOR_BTNTEXT);
-    const TabImages images(*this);
     for (int i = 0; i < static_cast<int>(state->tabs.size()); ++i) {
         const auto& tab = state->tabs[i];
         if (!tab.visible || tab.rect.IsRectEmpty()) continue;
         const bool active = state->activeTab == i;
-        visualManager->OnDrawTab(dc, tab.rect, i, active, this);
-        CRect text = tab.rect;
-        auto backgroundColor = impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(this, i);
-        if (backgroundColor == COLORREF(-1) && active) backgroundColor = m_activeTabColor;
-        if (backgroundColor != COLORREF(-1)) {
-            CRect interior = tab.rect;
-            interior.DeflateRect(1, 1);
-            HBRUSH background = ::CreateSolidBrush(backgroundColor);
-            if (background) {
-                ::FillRect(handle, interior, background);
-                ::DeleteObject(background);
-            }
-        }
         if (boldFont) ::SelectObject(handle, active ? boldFont.get() : regularFont);
-        ::SetTextColor(handle, tab.textColor != COLORREF(-1) ? tab.textColor
-            : active ? GetActiveTabTextColor() : defaultText);
-        text.DeflateRect(6, 0);
-        if (state->activeCloseButton && active) {
-            const RECT close = TabCloseBounds(state->strip, tab.rect);
-            if (!::IsRectEmpty(&close)) text.right = (std::min)(text.right, static_cast<int>(close.left - 1));
-        }
-        const CSize icon = images.Size(tab);
-        if (icon.cx > 0 && icon.cy > 0 && icon.cx <= text.Width()) {
-            const int x = tab.iconOnly ? text.left + (text.Width() - icon.cx) / 2 : text.left;
-            const int y = text.top + (text.Height() - icon.cy) / 2;
-            const int clip = ::SaveDC(handle);
-            if (clip) {
-                ::IntersectClipRect(handle, text.left, text.top, text.right, text.bottom);
-                images.Draw(handle, tab, x, y, icon);
-                ::RestoreDC(handle, clip);
-            }
-            text.left += icon.cx + 4;
-        }
-        if (!tab.iconOnly)
-            ::DrawTextW(handle, tab.label.c_str(), static_cast<int>(tab.label.size()), text,
-                DT_SINGLELINE | DT_VCENTER | DT_CENTER | DT_END_ELLIPSIS | (LabelNoPrefix() ? DT_NOPREFIX : 0));
+        m_iCurTab = i;
+        Draw3DTab(dc, GetTabInfo(i), active);
     }
     RECT close = TabCloseButtonBounds(*state);
     if (!::IsRectEmpty(&close)) {
@@ -1384,7 +1349,7 @@ void CMFCTabCtrl::DrawTabs(CDC* dc) {
 
 void CMFCTabCtrl::OnPaint() {
     CPaintDC dc(this);
-    DrawTabs(&dc);
+    OnDraw(&dc);
 }
 
 namespace {
@@ -1434,7 +1399,7 @@ void CMFCTabCtrl::OnLButtonDown(UINT, CPoint point) {
             return;
         }
     }
-    const int index = impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z(this, point);
+    const int index = openmfc::detail::Virtual<136>(impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z)(this, point);
     if (index >= 0) {
         m_iPressed = index;
         m_ptHot = point;
@@ -1474,7 +1439,7 @@ void CMFCTabCtrl::OnLButtonDblClk(UINT flags, CPoint point) {
         if (::PtInRect(&documents, point) || ::PtInRect(&close, point) ||
             ::PtInRect(state->scrollLeft, point) || ::PtInRect(state->scrollRight, point)) return;
     }
-    if (auto* target = impl__FindTargetWnd_CMFCTabCtrl__MEAAPEAVCWnd__AEBVCPoint___Z(this, point)) {
+    if (auto* target = openmfc::detail::Virtual<149>(impl__FindTargetWnd_CMFCTabCtrl__MEAAPEAVCWnd__AEBVCPoint___Z)(this, point)) {
         POINT mapped{point.x, point.y};
         ::MapWindowPoints(m_hWnd, target->m_hWnd, &mapped, 1);
         ::SendMessageW(target->m_hWnd, WM_LBUTTONDBLCLK, flags, MAKELPARAM(mapped.x, mapped.y));
@@ -1544,7 +1509,7 @@ extern "C" void MS_ABI impl__AdjustTabsScroll_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* 
     if (!AnyRoundedStyle(pThis)) nOffset = (std::min)(nOffset, nMax);
     TabInt(pThis, kTabsHorzOffset) = nOffset;
     if (nPrevHorzOffset != nOffset) {
-        impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ(pThis);
+        openmfc::detail::Virtual<185>(impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ)(pThis);
         ::InvalidateRect(TabHwnd(pThis), rectTabsArea, TRUE);
         ::UpdateWindow(TabHwnd(pThis));
     }
@@ -1617,7 +1582,7 @@ extern "C" void MS_ABI impl__OnSetFocus_CMFCTabCtrl__IEAAXPEAVCWnd___Z(
 {
     if (!pThis) return;
     impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(static_cast<CWnd*>(pThis), pOldWnd);
-    CWnd* pActive = impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ(
+    CWnd* pActive = openmfc::detail::Virtual<134>(impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ)(
         static_cast<const CMFCBaseTabCtrl*>(pThis));
     if (pActive) {
         (void)impl__SetFocus_CWnd__QEAAPEAV1_XZ(pActive);
@@ -1897,7 +1862,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanged_CMFCTabCtrl__IEAAXPEAUtagWINDOWP
     if (!pThis) return;
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
     pThis->MarkTabPositionChanged();
-    if (pWndPos && impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ(pThis)) pWndPos->hwndInsertAfter = HWND_BOTTOM;
+    if (pWndPos && openmfc::detail::Virtual<190>(impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ)(pThis)) pWndPos->hwndInsertAfter = HWND_BOTTOM;
 }
 
 // Symbol: ?OnWindowPosChanging@CMFCTabCtrl@@IEAAXPEAUtagWINDOWPOS@@@Z
@@ -1906,7 +1871,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CMFCTabCtrl__IEAAXPEAUtagWINDOW
 {
     if (!pThis) return;
     (void)impl__Default_CWnd__IEAA_JXZ(pThis);
-    if (pWndPos && impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ(pThis)) pWndPos->hwndInsertAfter = HWND_BOTTOM;
+    if (pWndPos && openmfc::detail::Virtual<190>(impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ)(pThis)) pWndPos->hwndInsertAfter = HWND_BOTTOM;
 }
 
 // Symbol: ?PreTranslateMessage@CMFCTabCtrl@@UEAAHPEAUtagMSG@@@Z

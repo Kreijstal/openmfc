@@ -1,6 +1,7 @@
 // Native NOVTABLE base construction and embedded-dispatch shutdown.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
+#include "detail/ClassTables.h"
 CCmdTarget::~CCmdTarget() {
     if (m_xDispatch) {
         using Disconnect = void (AFXAPI*)(void*);

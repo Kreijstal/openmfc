@@ -12,6 +12,7 @@
 #include "detail/RibbonElementSideState.h"
 #include "detail/CMFCToolBarImagesSupport.h"
 #include "detail/CbarcoreSupport.h"
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -107,10 +108,10 @@ extern "C" void MS_ABI impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CAr
         if (!rs::IsOwnObject(button))
             rs::VSlot<void (*)(void*, RibbonKeyTipArray&)>(button, 0x3d0)(button, arElems);
         else if (rs::KindOf(button) == rs::OwnKind::Group)
-            impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+            openmfc::detail::Virtual<122>(impl__AddToKeyList_CMFCRibbonButtonsGroup__MEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z)(
                 static_cast<CMFCRibbonButtonsGroup*>(button), arElems);
         else
-            impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z(
+            openmfc::detail::Virtual<122>(impl__AddToKeyList_CMFCRibbonBaseElement__UEAAXAEAV__CArray_PEAVCMFCRibbonKeyTip__PEAV1____Z)(
                 button, arElems);
     }
 }
@@ -168,19 +169,19 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
     }
     if (IsKindOf(source, "CMFCRibbonSlider")) {
         auto slider = std::make_unique<CMFCRibbonSlider>();
-        impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseElement___Z(slider.get(), *source);
+        openmfc::detail::Virtual<92>(impl__CopyFrom_CMFCRibbonSlider__MEAAXAEBVCMFCRibbonBaseElement___Z)(slider.get(), *source);
         slider->m_nID = slider->GetID();
         return slider;
     }
     if (IsKindOf(source, "CMFCRibbonColorButton")) {
         auto color = std::make_unique<CMFCRibbonColorButton>();
-        impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbonBaseElement___Z(
+        openmfc::detail::Virtual<92>(impl__CopyFrom_CMFCRibbonColorButton__MEAAXAEBVCMFCRibbonBaseElement___Z)(
             color.get(), static_cast<CMFCRibbonColorButton*>(source));
         return color;
     }
     if (IsKindOf(source, "CMFCRibbonGalleryIcon")) {
         auto icon = std::make_unique<CMFCRibbonGalleryIcon>();
-        impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbonBaseElement___Z(icon.get(), source);
+        openmfc::detail::Virtual<92>(impl__CopyFrom_CMFCRibbonGalleryIcon__MEAAXAEBVCMFCRibbonBaseElement___Z)(icon.get(), source);
         return icon;
     }
     if (type == RUNTIME_CLASS(CMFCRibbonGallery)) {
@@ -202,7 +203,7 @@ std::unique_ptr<CMFCRibbonBaseElement> CloneElement(CMFCRibbonBaseElement* sourc
         copy = std::make_unique<CMFCRibbonSeparator>(static_cast<CMFCRibbonSeparator*>(source)->m_bIsHoriz);
     } else if (IsKindOf(source, "CMFCRibbonLinkCtrl")) {
         auto link = std::make_unique<CMFCRibbonLinkCtrl>();
-        impl__CopyFrom_CMFCRibbonLinkCtrl__UEAAXAEBVCMFCRibbonBaseElement___Z(link.get(), source);
+        openmfc::detail::Virtual<92>(impl__CopyFrom_CMFCRibbonLinkCtrl__UEAAXAEBVCMFCRibbonBaseElement___Z)(link.get(), source);
         return link;
     } else if (type == RUNTIME_CLASS(CMFCRibbonLabel)) {
         copy = std::make_unique<CMFCRibbonLabel>();
@@ -440,7 +441,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonButtonsGroup__M
         if (!::PtInRect(&rc, pt)) continue;
         auto* button = buttons[i];
         if (rs::KindOf(button) == rs::OwnKind::Group)
-            return impl__HitTest_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+            return openmfc::detail::Virtual<77>(impl__HitTest_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z)(
                 static_cast<CMFCRibbonButtonsGroup*>(button), point);
         return button;
     }
@@ -665,23 +666,23 @@ CSize MeasureContent(CMFCRibbonBaseElement* element, CDC* dc) {
     CSize size;
     if (!element || !element->bIsVisible) return size;
     if (KindOf(element) == OwnKind::Group) {
-        impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z(
+        openmfc::detail::Virtual<64>(impl__GetRegularSize_CMFCRibbonButtonsGroup__UEAA_AVCSize__PEAVCDC___Z)(
             static_cast<CMFCRibbonButtonsGroup*>(element), &size, dc);
         return size;
     }
     if (IsKindOf(element, "CMFCRibbonProgressBar"))
         return static_cast<CMFCRibbonProgressBar*>(element)->GetRegularSize(dc);
     if (IsKindOf(element, "CMFCRibbonSlider"))
-        return *impl__GetRegularSize_CMFCRibbonSlider__UEAA_AVCSize__PEAVCDC___Z(
+        return *openmfc::detail::Virtual<64>(impl__GetRegularSize_CMFCRibbonSlider__UEAA_AVCSize__PEAVCDC___Z)(
             static_cast<CMFCRibbonSlider*>(element), &size, dc);
     if (IsKindOf(element, "CMFCRibbonLabel"))
-        return *impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
+        return *openmfc::detail::Virtual<66>(impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z)(
             static_cast<CMFCRibbonLabel*>(element), &size, dc);
     if (IsKindOf(element, "CMFCRibbonCheckBox"))
-        return *impl__GetIntermediateSize_CMFCRibbonCheckBox__UEAA_AVCSize__PEAVCDC___Z(
+        return *openmfc::detail::Virtual<66>(impl__GetIntermediateSize_CMFCRibbonCheckBox__UEAA_AVCSize__PEAVCDC___Z)(
             static_cast<CMFCRibbonCheckBox*>(element), &size, dc);
     if (IsKindOf(element, "CMFCRibbonLinkCtrl"))
-        return *impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(
+        return *openmfc::detail::Virtual<64>(impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z)(
             static_cast<CMFCRibbonLinkCtrl*>(element), &size, dc);
     if (IsKindOf(element, "CMFCRibbonGallery"))
         return static_cast<CMFCRibbonGallery*>(element)->Measure(dc, false);
@@ -696,7 +697,7 @@ CSize MeasureContent(CMFCRibbonBaseElement* element, CDC* dc) {
     if (IsKindOf(element, "CMFCRibbonComboBox"))
         return static_cast<CMFCRibbonComboBox*>(element)->GetIntermediateSize(dc);
     if (IsKindOf(element, "CMFCRibbonEdit"))
-        return *impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z(
+        return *openmfc::detail::Virtual<66>(impl__GetIntermediateSize_CMFCRibbonEdit__UEAA_AVCSize__PEAVCDC___Z)(
             static_cast<CMFCRibbonEdit*>(element), &size, dc);
 
     // Compact OpenMFC buttons can show a group strip, an icon, a category
@@ -724,19 +725,19 @@ void PlaceElement(CMFCRibbonBaseElement* element, CDC* dc, RECT bounds) {
     } else if (IsKindOf(element, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(element);
         slider->rect = bounds;
-        impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___Z(slider, dc);
+        openmfc::detail::Virtual<75>(impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___Z)(slider, dc);
     } else if (IsKindOf(element, "CMFCRibbonLabel")) {
-        impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
+        openmfc::detail::Virtual<75>(impl__OnAfterChangeRect_CMFCRibbonLabel__MEAAXPEAVCDC___Z)(static_cast<CMFCRibbonLabel*>(element), dc);
     } else if (IsKindOf(element, "CMFCRibbonComboBox")) {
         static_cast<CMFCRibbonComboBox*>(element)->SetRect(CRect(bounds));
     } else if (IsKindOf(element, "CMFCRibbonEdit")) {
-        impl__OnAfterChangeRect_CMFCRibbonEdit__UEAAXPEAVCDC___Z(element, dc);
+        openmfc::detail::Virtual<75>(impl__OnAfterChangeRect_CMFCRibbonEdit__UEAAXPEAVCDC___Z)(element, dc);
     } else if (IsKindOf(element, "CMFCRibbonGallery")) {
         static_cast<CMFCRibbonGallery*>(element)->PositionIcons(dc);
     } else if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
         static_cast<CMFCRibbonGalleryIcon*>(element)->rect = bounds;
     } else if (KindOf(element) == OwnKind::Button) {
-        impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButton*>(element), dc);
+        openmfc::detail::Virtual<75>(impl__OnAfterChangeRect_CMFCRibbonButton__MEAAXPEAVCDC___Z)(static_cast<CMFCRibbonButton*>(element), dc);
     }
 }
 
@@ -758,7 +759,7 @@ void DrawContent(CMFCRibbonBaseElement* element, CDC* dc) {
     RECT rect = Rect(element);
     if (!hdc || RectIsEmpty(rect)) return;
     if (KindOf(element) == OwnKind::Group) {
-        impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(element), dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonButtonsGroup__MEAAXPEAVCDC___Z)(static_cast<CMFCRibbonButtonsGroup*>(element), dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonProgressBar")) {
@@ -771,19 +772,19 @@ void DrawContent(CMFCRibbonBaseElement* element, CDC* dc) {
         slider->bIsHighlighted = state.bIsHighlighted;
         slider->bIsPressed = state.bIsPressed;
         slider->bIsDisabled = state.bIsDisabled;
-        impl__OnDraw_CMFCRibbonSlider__UEAAXPEAVCDC___Z(slider, dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonSlider__UEAAXPEAVCDC___Z)(slider, dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonLabel")) {
-        impl__OnDraw_CMFCRibbonLabel__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonLabel*>(element), dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonLabel__MEAAXPEAVCDC___Z)(static_cast<CMFCRibbonLabel*>(element), dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonCheckBox")) {
-        impl__OnDraw_CMFCRibbonCheckBox__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonCheckBox*>(element), dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonCheckBox__UEAAXPEAVCDC___Z)(static_cast<CMFCRibbonCheckBox*>(element), dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonLinkCtrl")) {
-        impl__OnDraw_CMFCRibbonLinkCtrl__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonLinkCtrl*>(element), dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonLinkCtrl__UEAAXPEAVCDC___Z)(static_cast<CMFCRibbonLinkCtrl*>(element), dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonComboBox")) {
@@ -791,7 +792,7 @@ void DrawContent(CMFCRibbonBaseElement* element, CDC* dc) {
         return;
     }
     if (IsKindOf(element, "CMFCRibbonEdit")) {
-        impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonEdit*>(element), dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z)(static_cast<CMFCRibbonEdit*>(element), dc);
         return;
     }
     if (IsKindOf(element, "CMFCRibbonGalleryIcon")) {
@@ -803,7 +804,7 @@ void DrawContent(CMFCRibbonBaseElement* element, CDC* dc) {
         return;
     }
     if (IsKindOf(element, "CMFCRibbonSeparator")) {
-        impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonSeparator*>(element), dc);
+        openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonSeparator__MEAAXPEAVCDC___Z)(static_cast<CMFCRibbonSeparator*>(element), dc);
         return;
     }
     const auto& state = State(element);
@@ -811,11 +812,11 @@ void DrawContent(CMFCRibbonBaseElement* element, CDC* dc) {
     if (KindOf(element) == OwnKind::Button) {
         auto* button = static_cast<CMFCRibbonButton*>(element);
         if (IsKindOf(element, "CMFCRibbonMainPanelButton")) {
-            textColor = impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z(button, dc);
-            impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z(button, dc);
+            textColor = openmfc::detail::Virtual<158>(impl__OnFillBackground_CMFCRibbonMainPanelButton__MEAAKPEAVCDC___Z)(button, dc);
+            openmfc::detail::Virtual<159>(impl__OnDrawBorder_CMFCRibbonMainPanelButton__MEAAXPEAVCDC___Z)(button, dc);
         } else {
-            textColor = impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z(button, dc);
-            impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z(button, dc);
+            textColor = openmfc::detail::Virtual<158>(impl__OnFillBackground_CMFCRibbonButton__UEAAKPEAVCDC___Z)(button, dc);
+            openmfc::detail::Virtual<159>(impl__OnDrawBorder_CMFCRibbonButton__UEAAXPEAVCDC___Z)(button, dc);
         }
     } else if (state.bIsHighlighted || state.bIsPressed || state.bIsChecked) {
         ::FillRect(hdc, &rect, ::GetSysColorBrush(COLOR_3DLIGHT));

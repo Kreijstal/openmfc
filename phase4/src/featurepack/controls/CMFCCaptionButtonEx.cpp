@@ -2,6 +2,7 @@
 // Sources: global_cmfccaptionbuttonex.cpp
 
 #include "detail/CMFCCaptionButtonExSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CMFCCaptionButtonEx@@QEAA@I@Z
 // CMFCCaptionButtonEx::CMFCCaptionButtonEx(UINT nHit)
@@ -9,6 +10,7 @@
 //   code and installs the framework default state (enabled, not pushed/focused/
 //   hidden/dropped, left-aligned off), then clears the derived caption rect.
 extern "C" void* MS_ABI impl___0CMFCCaptionButtonEx__QEAA_I_Z(void* pThis, unsigned int nHit) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCCaptionButtonEx);
     S_Cmfccaptionbuttonex* self = (S_Cmfccaptionbuttonex*)pThis;
     self->vfptr             = (void*)&g_CMFCCaptionButtonEx_vtbl[0];
     self->m_bPushed         = FALSE;

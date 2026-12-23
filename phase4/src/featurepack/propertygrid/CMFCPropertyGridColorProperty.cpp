@@ -30,6 +30,8 @@
 #include <cstddef>
 #include <cstdlib>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace {
 
@@ -151,7 +153,7 @@ class GridColorPalette final : public CWnd {
             color = tail->m_Colors.m_pData[index];
         }
         CloseGridColorPopup(property);
-        if (FindPropertyGridPropertyState(property)) impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(grid, color);
+        if (FindPropertyGridPropertyState(property)) openmfc::detail::Virtual<93>(impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z)(grid, color);
     }
 
 public:
@@ -279,6 +281,7 @@ void CloseGridColorPopup(CMFCPropertyGridProperty* prop) {
 extern "C" void* MS_ABI impl___0CMFCPropertyGridColorProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBKPEAVCPalette__PEB_W_K_Z(
     void* pThis, const CString* strName, const COLORREF* color, void* pPalette,
     const wchar_t* lpszDescr, unsigned long long dwData) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyGridColorProperty);
     const COLORREF clr = *color;
     COleVariant varValue(static_cast<long>(clr));
     impl___0CMFCPropertyGridProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCOleVariant__PEB_W_K222_Z(
@@ -399,7 +402,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridColorProperty__UEAAXV
     if (!item || !item->owner || !::IsWindow(item->owner->m_hWnd) || !prop->IsEnabled()) return;
     auto* tail = ColorTail(prop);
     if (tail->m_pPopup) { CloseGridColorPopup(prop); return; }
-    if (!item->edit && !impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z(prop, nullptr)) return;
+    if (!item->edit && !openmfc::detail::Virtual<13>(impl__OnEdit_CMFCPropertyGridProperty__UEAAHPEAUtagPOINT___Z)(prop, nullptr)) return;
     auto* grid = item->owner;
     const auto& layout = EnsurePropertyGridCtrlState(grid);
     POINT pos{layout.listRect.left + layout.nLeftColumnWidth, item->button.bottom};
@@ -476,7 +479,7 @@ extern "C" int MS_ABI impl__OnUpdateValue_CMFCPropertyGridColorProperty__UEAAHXZ
     COLORREF color = RGB(red, green, blue);
     if (color != tail->m_Color) {
         impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(prop, color);
-        impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(item->owner, prop);
+        openmfc::detail::Virtual<95>(impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z)(item->owner, prop);
     }
     return TRUE;
 }
@@ -504,7 +507,7 @@ extern "C" void MS_ABI impl__ResetOriginalValue_CMFCPropertyGridColorProperty__M
 extern "C" void MS_ABI impl__SetColor_CMFCPropertyGridColorProperty__QEAAXK_Z(void* pThis, unsigned long color) {
     ColorTail(pThis)->m_Color = color;
     COleVariant varValue(static_cast<long>(color));
-    impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(
+    openmfc::detail::Virtual<47>(impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z)(
         static_cast<CMFCPropertyGridProperty*>(pThis), &varValue);
 }
 

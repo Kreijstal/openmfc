@@ -10,6 +10,7 @@
 #include <msxml6.h>
 
 #include "detail/RibbonInfo.h"
+#include "detail/ClassTables.h"
 
 using namespace openmfc::ribbon_info;
 
@@ -400,6 +401,7 @@ const wchar_t* const ri_element_names[23] = {
 
 // Symbol: ??0CMFCRibbonInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonInfo__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonInfo);
     RI_CMFCRibbonInfo* p = static_cast<RI_CMFCRibbonInfo*>(pThis);
     p->vfptr = ri_info_vftable();
     p->m_sizeImage[0].cx = 0; p->m_sizeImage[0].cy = 0;

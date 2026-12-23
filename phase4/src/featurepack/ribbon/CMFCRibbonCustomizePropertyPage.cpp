@@ -3,6 +3,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCommandList.h"
+#include "detail/ClassTables.h"
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCRibbonCustomizePropertyPage__KAPEBUAFX_MSGMAP__XZ();
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonCustomizePropertyPage__SAPEAUCRuntimeClass__XZ();
@@ -258,13 +259,14 @@ CPropertyPage* OpenMfcNewRibbonCustomizePage(CMFCRibbonBar* ribbon) {
 // Symbol: ??0CMFCRibbonCustomizePropertyPage@@QEAA@PEAVCMFCRibbonBar@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCustomizePropertyPage__QEAA_PEAVCMFCRibbonBar___Z(
     void* place, CMFCRibbonBar* ribbon) {
+    const openmfc::detail::tables::InstallOnReturn installTable(place, openmfc::detail::tables::of::CMFCRibbonCustomizePropertyPage);
     return new (place) CustomizePage(ribbon);
 }
 
 // Symbol: ??1CMFCRibbonCustomizePropertyPage@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCustomizePropertyPage__UEAA_XZ(
     CustomizePage* self) {
-    if (self) self->~CustomizePage();
+    if (self) self->CustomizePage::~CustomizePage();
 }
 
 // Symbol: ?AddCustomCategory@CMFCRibbonCustomizePropertyPage@@QEAAXPEB_WAEBV?$CList@II@@@Z

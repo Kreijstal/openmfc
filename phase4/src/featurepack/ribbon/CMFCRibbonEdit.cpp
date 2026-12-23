@@ -9,6 +9,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonElementSideState.h"
 #include <commctrl.h>
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 CRichEditCtrl* OpenMfcCreateRibbonEditControl(CMFCRibbonEdit*, CWnd*, DWORD);
@@ -194,7 +195,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonEdit__UEAAXPEAVCDC___Z(
 extern "C" void MS_ABI impl__OnDrawLabelAndImage_CMFCRibbonEdit__UEAAXPEAVCDC___Z(
     void* pThis, CDC* pDC)
 {
-    impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z(static_cast<CMFCRibbonEdit*>(pThis), pDC);
+    openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonEdit__UEAAXPEAVCDC___Z)(static_cast<CMFCRibbonEdit*>(pThis), pDC);
 }
 
 // Symbol: ?OnDrawOnList@CMFCRibbonEdit@@UEAAXPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@HVCRect@@HH@Z
@@ -317,9 +318,9 @@ extern "C" void MS_ABI impl__RepositionRibbonEditCtrl_CMFCRibbonEdit__IEAAXXZ(
         if (edit->m_spinWindow) ::ShowWindow(edit->m_spinWindow->GetSafeHwnd(), SW_HIDE);
         return;
     }
-    auto* parent = impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(edit);
+    auto* parent = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ)(edit);
     if (!parent || !parent->GetSafeHwnd()) return;
-    if (!Window(edit)) impl__CreateEdit_CMFCRibbonEdit__UEAAPEAVCMFCRibbonRichEditCtrl__PEAVCWnd__K_Z(
+    if (!Window(edit)) openmfc::detail::Virtual<167>(impl__CreateEdit_CMFCRibbonEdit__UEAAPEAVCMFCRibbonRichEditCtrl__PEAVCWnd__K_Z)(
         edit, parent, WS_TABSTOP | ES_AUTOHSCROLL);
     if (!Window(edit)) return;
     const auto left = (std::max)(bounds.left, bounds.right - (edit->m_editWidth > 0 ? edit->m_editWidth : 120));

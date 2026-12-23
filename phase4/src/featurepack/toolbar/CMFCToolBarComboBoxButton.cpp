@@ -46,6 +46,7 @@
 #include <cstring>
 #include <new>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named;
@@ -420,7 +421,7 @@ inline bool IsOwnCWnd(const CWnd* pWnd) {
 }
 inline void DestroyOwnedWindow(CWnd* pWnd) {
     if (pWnd == nullptr) return;
-    if (IsOwnCWnd(pWnd)) impl__DestroyWindow_CWnd__UEAAHXZ(pWnd);
+    if (IsOwnCWnd(pWnd)) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pWnd);
     else pWnd->DestroyWindow();
 }
 inline void DeleteOwnedWindow(CWnd* pWnd) {
@@ -606,7 +607,7 @@ BOOL CMFCToolBarComboBoxButton::SelectItem(int nIndex, BOOL bNotify) {
         }
         if (static_cast<int>(::SendMessage(pCombo->m_hWnd, kCbGetCurSel, 0, 0)) != nIndex) {
             if (static_cast<int>(::SendMessage(pCombo->m_hWnd, kCbSetCurSel, static_cast<WPARAM>(nIndex), 0)) == CB_ERR) return FALSE;
-            if (bNotify) impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z(this, kCbnSelEndOk);
+            if (bNotify) openmfc::detail::Virtual<18>(impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z)(this, kCbnSelEndOk);
         }
     } else {
         StrEdit(this) = SelIndex(this) >= 0 ? GetItem(SelIndex(this)) : L"";
@@ -650,7 +651,7 @@ void CMFCToolBarComboBoxButton::SetText(const wchar_t* lpszText) {
             impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pCombo, &str);
             if (wcscmp(static_cast<const wchar_t*>(str), lpszText) != 0) {
                 impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pCombo, lpszText);
-                impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z(this, kCbnEditChange);
+                openmfc::detail::Virtual<18>(impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z)(this, kCbnEditChange);
             }
         }
     }
@@ -939,7 +940,7 @@ extern "C" void MS_ABI impl__AdjustRect_CMFCToolBarComboBoxButton__IEAAXXZ(CMFCT
             }
         }
         if (pToolBar != nullptr) {
-            const int rowHeight = impl__GetRowHeight_CMFCToolBar__UEBAHXZ(static_cast<const CMFCToolBar*>(pToolBar));
+            const int rowHeight = openmfc::detail::Virtual<215>(impl__GetRowHeight_CMFCToolBar__UEBAHXZ)(static_cast<const CMFCToolBar*>(pToolBar));
             int dy = (rect.top - rect.bottom + rowHeight) / 2;
             if (dy < 0) dy = 0;
             ::OffsetRect(&RectButton(pThis), 0, dy);
@@ -1020,7 +1021,7 @@ extern "C" void MS_ABI impl__SetDropDownHeight_CMFCToolBarComboBoxButton__QEAAXH
     if (!pThis) return;
     if (DropDownHeight(pThis) != nHeight) {
         DropDownHeight(pThis) = nHeight;
-        impl__OnMove_CMFCToolBarComboBoxButton__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<14>(impl__OnMove_CMFCToolBarComboBoxButton__UEAAXXZ)(pThis);
     }
 }
 
@@ -1131,7 +1132,7 @@ extern "C" CComboBox* MS_ABI impl__CreateCombo_CMFCToolBarComboBoxButton__UEAAPE
 {
     if (!pThis || !pRect) return nullptr;
     auto* pWndCombo = new CComboBox;
-    if (!impl__Create_CComboBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(pWndCombo, Style(pThis), pRect, pWndParent, pThis->m_nID)) {
+    if (!openmfc::detail::Virtual<91>(impl__Create_CComboBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z)(pWndCombo, Style(pThis), pRect, pWndParent, pThis->m_nID)) {
         DeleteOwnedWindow(pWndCombo);
         return nullptr;
     }
@@ -1269,11 +1270,11 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarComboBoxButton__UEAAXP
     if (auto create = openmfc::detail::sdk::Callback<CreateComboFn>(pThis, 0x1b8, nullptr)) {
         pCombo = create(pThis, pWndParent, &rect);
     } else if (pThis->IsKindOf(RUNTIME_CLASS(CMFCToolBarFontComboBox))) {
-        pCombo = impl__CreateCombo_CMFCToolBarFontComboBox__MEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect);
+        pCombo = openmfc::detail::Virtual<55>(impl__CreateCombo_CMFCToolBarFontComboBox__MEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z)(pThis, pWndParent, &rect);
     } else if (pThis->IsKindOf(RUNTIME_CLASS(CMFCToolBarFontSizeComboBox))) {
-        pCombo = impl__CreateCombo_CMFCToolBarFontSizeComboBox__MEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect);
+        pCombo = openmfc::detail::Virtual<55>(impl__CreateCombo_CMFCToolBarFontSizeComboBox__MEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z)(pThis, pWndParent, &rect);
     } else {
-        pCombo = impl__CreateCombo_CMFCToolBarComboBoxButton__UEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect);
+        pCombo = openmfc::detail::Virtual<55>(impl__CreateCombo_CMFCToolBarComboBoxButton__UEAAPEAVCComboBox__PEAVCWnd__AEBVCRect___Z)(pThis, pWndParent, &rect);
     }
     WndCombo(pThis) = pCombo;
     if (pCombo == nullptr) return;
@@ -1335,7 +1336,7 @@ extern "C" void MS_ABI impl__OnShow_CMFCToolBarComboBoxButton__UEAAXH_Z(CMFCTool
     if (CComboBox* pCombo = WndCombo(pThis); HasWindow(pCombo)) {
         int nCmdShow = SW_HIDE;
         if (bShow != 0 && Horz(pThis) != 0) {
-            impl__OnMove_CMFCToolBarComboBoxButton__UEAAXXZ(pThis);
+            openmfc::detail::Virtual<14>(impl__OnMove_CMFCToolBarComboBoxButton__UEAAXXZ)(pThis);
             nCmdShow = openmfc::detail::IsFlatToolBarCombo(*pThis) ? SW_HIDE : SW_SHOWNOACTIVATE;
         }
         impl__ShowWindow_CWnd__QEAAHH_Z(pCombo, nCmdShow);
@@ -1416,8 +1417,8 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCToolBarComboBoxButton__UEAAPEAUHBR
 {
     (void)pThis; (void)nCtlColor;
     if (pDC != nullptr) {
-        impl__SetTextColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
-        impl__SetBkColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindow, COLOR_WINDOW));
+        openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
+        openmfc::detail::Virtual<13>(impl__SetBkColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindow, COLOR_WINDOW));
     }
     return GlobalWindowBrush();
 }
@@ -1486,7 +1487,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarComboBoxButton__UEAAXPEAVCDC__AEB
     if (bDisabled) clrTextNormal = GlobalColor(kGlobalDataClrGrayedText, COLOR_GRAYTEXT);
     else if (bHighlight != 0) clrTextNormal = impl__GetHotTextColor_CMFCToolBar__SAKXZ();
     else clrTextNormal = GlobalColor(kGlobalDataClrBarText, COLOR_BTNTEXT);
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrTextNormal);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrTextNormal);
 
     if (impl__m_bFlat_CMFCToolBarComboBoxButton__1HA != 0) {
         const int bIsHighlighted = (IsHotEdit(pThis) != 0) ? 1 : bHighlight;
@@ -1494,7 +1495,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarComboBoxButton__UEAAXPEAVCDC__AEB
         const int bIsDropped = static_cast<int>(::SendMessage(pCombo->m_hWnd, kCbGetDroppedState, 0, 0));
         CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
         if (pVM != nullptr) {
-            impl__OnDrawComboBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z(
+            openmfc::detail::Virtual<30>(impl__OnDrawComboBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z)(
                 pVM, pDC, CRect(rectCombo), bDisabled, bIsDropped, bIsHighlighted, pThis);
         }
         ::InflateRect(&rectCombo, -2, -2);
@@ -1510,14 +1511,14 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarComboBoxButton__UEAAXPEAVCDC__AEB
         if (GlobalDataInt(kGlobalDataIsBlackHighContrast) != 0) ::InflateRect(&rectButton, -1, -1);
         if (rectButton.left > rectCombo.left + 1) {
             if (pVM) {
-                impl__OnDrawComboDropButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z(
+                openmfc::detail::Virtual<29>(impl__OnDrawComboDropButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z)(
                     pVM, pDC, CRect(rectButton), bDisabled, bIsDropped, bIsHighlighted, pThis);
             } else {
                 ::DrawFrameControl(pDC->m_hDC, &rectButton, DFC_SCROLL,
                     DFCS_SCROLLCOMBOBOX | (bDisabled ? DFCS_INACTIVE : 0) | (bIsDropped ? DFCS_PUSHED : 0));
             }
         }
-        impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+        openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
         if (StrEdit(pThis).GetLength() != 0 && WndEdit(pThis) == nullptr) {
             RECT rectText = rectCombo;
             rectText.right = RectButton(pThis).left;
@@ -1535,13 +1536,13 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarComboBoxButton__UEAAXPEAVCDC__AEB
                 item.itemData = ::SendMessageW(pCombo->m_hWnd, CB_GETITEMDATA, item.itemID, 0);
                 pCombo->DrawItem(&item);
             } else {
-                const COLORREF clrOld = impl__SetTextColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
+                const COLORREF clrOld = openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
                 impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, static_cast<const wchar_t*>(StrEdit(pThis)),
                                                                  StrEdit(pThis).GetLength(), &rectText, kDtEditText);
-                impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrOld);
+                openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrOld);
             }
         }
-        impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+        openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
     }
     if (pThis->m_bTextBelow != 0 && pThis->m_strText.GetLength() != 0) {
         RECT rectText = *pRect;
@@ -1581,7 +1582,7 @@ extern "C" int MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarComboBoxButton__UEA
     rectButton.left = rectCombo.right - (rectCombo.bottom - rectCombo.top) + 2;
     ::InflateRect(&rectButton, -1, -1);
     if (CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA)) {
-        impl__OnDrawComboDropButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z(
+        openmfc::detail::Virtual<29>(impl__OnDrawComboDropButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHPEAVCMFCToolBarComboBoxButton___Z)(
             pVM, pDC, CRect(rectButton), 0, 0, 0, pThis);
     }
     return pRect->right - pRect->left;
@@ -1775,11 +1776,11 @@ bool openmfc::detail::HitToolBarComboArrow(const CMFCToolBarComboBoxButton& butt
 
 bool openmfc::detail::HandleToolBarComboCommand(CMFCToolBarComboBoxButton& button, HWND source, int code) {
     if (auto* edit = WndEdit(&button); HasWindow(edit) && source == edit->m_hWnd) {
-        if (code == EN_CHANGE) impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z(&button, CBN_EDITCHANGE);
+        if (code == EN_CHANGE) openmfc::detail::Virtual<18>(impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z)(&button, CBN_EDITCHANGE);
         return true;
     }
     if (auto* combo = WndCombo(&button); HasWindow(combo) && source == combo->m_hWnd) {
-        const bool handled = impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z(&button, code) != FALSE;
+        const bool handled = openmfc::detail::Virtual<18>(impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z)(&button, code) != FALSE;
         if (code == 0 || (code == CBN_SELENDOK && handled)) {
             const HWND parent = ::GetParent(source);
             if (const HWND owner = ::GetParent(parent))
@@ -1816,7 +1817,8 @@ extern "C" int MS_ABI impl__OnUpdateToolTip_CMFCToolBarComboBoxButton__UEAAHPEAV
 {
     if (!pThis || !pWndToolTip || !pStr) return 0;
     if (Horz(pThis) == 0 || impl__m_bShowTooltips_CMFCToolBar__1HA == 0) return 0;
-    const wchar_t* lpszText = static_cast<const wchar_t*>(*pStr);
+    CString custom;
+    const wchar_t* lpszText = pThis->OnGetCustomToolTipText(custom) ? custom.GetString() : pStr->GetString();
     CWnd* pWnd = WndCombo(pThis);
     if (impl__m_bFlat_CMFCToolBarComboBoxButton__1HA != 0) {
         if (pWnd != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pWnd) & 3) == CBS_DROPDOWN) {
@@ -1857,7 +1859,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCToolBarComboBoxButton__UEAAHPEAVCWnd_
     pData->m_nAccRole = (pCombo != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pCombo) & 3) == CBS_DROPDOWNLIST)
                             ? kRoleSystemDropList : kRoleSystemComboBox;
     pData->m_bAccState = kStateSystemFocusable;
-    if (impl__HasFocus_CMFCToolBarComboBoxButton__UEBAHXZ(pThis)) pData->m_bAccState |= kStateSystemFocused;
+    if (openmfc::detail::Virtual<43>(impl__HasFocus_CMFCToolBarComboBoxButton__UEBAHXZ)(pThis)) pData->m_bAccState |= kStateSystemFocused;
     pData->m_strAccDefAction = L"Open";
     pData->m_strAccValue = StrEdit(pThis);
     return 1;
@@ -1936,7 +1938,7 @@ void CMFCToolBarComboBoxButton::Serialize(CArchive& archive) {
     }
 
     CMFCToolBarButton base;
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(&base, this);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(&base, this);
     base.Serialize(archive);
     int width = 0, selection = -1, height = 0;
     DWORD style = 0;
@@ -1960,7 +1962,7 @@ void CMFCToolBarComboBoxButton::Serialize(CArchive& archive) {
     }
 
     if (m_nID != base.m_nID) UnregisterComboButton(this);
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &base);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(this, &base);
     RegisterComboButton(this);
     auto& state = EnsureComboState(this);
     state.items = std::move(items);
@@ -1969,7 +1971,7 @@ void CMFCToolBarComboBoxButton::Serialize(CArchive& archive) {
     StrEdit(this) = editText;
     DropDownHeight(this) = height;
     MenuResID(this) = menu;
-    impl__OnSize_CMFCToolBarComboBoxButton__UEAAXH_Z(this, width);
+    openmfc::detail::Virtual<15>(impl__OnSize_CMFCToolBarComboBoxButton__UEAAXH_Z)(this, width);
     if (CComboBox* combo = WndCombo(this); HasWindow(combo))
         ApplyComboItemsToWindow(this, state, combo);
 }
@@ -1991,7 +1993,7 @@ extern "C" void MS_ABI impl__OnAddToCustomizePage_CMFCToolBarComboBoxButton__UEA
     if (lst.Count() == 0) return;
     ObNode* pHead = lst.First();
     if (pHead == nullptr || pHead->data == nullptr) return;
-    impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z(pThis, static_cast<const CMFCToolBarButton*>(pHead->data));
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z)(pThis, static_cast<const CMFCToolBarButton*>(pHead->data));
 }
 
 // Retail (RVA 0x164310, mfc140u), fully transcribed:

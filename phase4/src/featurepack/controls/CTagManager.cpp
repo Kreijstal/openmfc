@@ -4,9 +4,11 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CollectionsStringsSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CTagManager@@QEAA@PEB_W@Z
 extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CTagManager);
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
     g_tagManagerStates[self].buffer = buffer ? buffer : L"";
 }

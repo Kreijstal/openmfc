@@ -83,6 +83,7 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named;
@@ -511,7 +512,7 @@ extern "C" int MS_ABI impl__EnumFamScreenCallBackEx_CMFCToolBarFontComboBox__KAH
     (void)lpntm;
     if (pelf == nullptr || pThis == nullptr) return TRUE;
     const CString strScript(pelf->elfScript);
-    impl__AddFont_CMFCToolBarFontComboBox__MEAAHPEAUtagENUMLOGFONTW__HPEB_W_Z(
+    openmfc::detail::Virtual<62>(impl__AddFont_CMFCToolBarFontComboBox__MEAAHPEAUtagENUMLOGFONTW__HPEB_W_Z)(
         pThis, reinterpret_cast<ENUMLOGFONTW*>(pelf), FontType, static_cast<const wchar_t*>(strScript));
     return TRUE;
 }
@@ -528,7 +529,7 @@ extern "C" int MS_ABI impl__EnumFamPrinterCallBackEx_CMFCToolBarFontComboBox__KA
     (void)lpntm;
     if (pelf == nullptr || pThis == nullptr) return TRUE;
     const CString strScript(pelf->elfScript);
-    impl__AddFont_CMFCToolBarFontComboBox__MEAAHPEAUtagENUMLOGFONTW__HPEB_W_Z(
+    openmfc::detail::Virtual<62>(impl__AddFont_CMFCToolBarFontComboBox__MEAAHPEAUtagENUMLOGFONTW__HPEB_W_Z)(
         pThis, reinterpret_cast<ENUMLOGFONTW*>(pelf), FontType, static_cast<const wchar_t*>(strScript));
     return TRUE;
 }
@@ -661,7 +662,7 @@ CComboBox* openmfc::detail::CreateToolBarFontWindow(CWnd* parent, const RECT& bo
     if (!parent || !parent->GetSafeHwnd()) return nullptr;
     auto window = std::make_unique<ToolBarFontWindow>();
     g_toolBarFontWindowVptr = *reinterpret_cast<const void* const*>(window.get());
-    if (!impl__Create_CComboBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(window.get(), style, &bounds, parent, id))
+    if (!openmfc::detail::Virtual<91>(impl__Create_CComboBox__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z)(window.get(), style, &bounds, parent, id))
         return nullptr;
     if (style & CBS_OWNERDRAWFIXED) {
         const int height = (std::max)(16, ::GetSystemMetrics(SM_CYMENUSIZE));
@@ -704,7 +705,7 @@ void CMFCToolBarFontComboBox::Serialize(CArchive& archive) {
         return;
     }
     CMFCToolBarButton base;
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(&base, this);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(&base, this);
     base.Serialize(archive);
     int width = 0, selected = -1, height = 0, types = 0;
     DWORD style = 0;
@@ -715,7 +716,7 @@ void CMFCToolBarFontComboBox::Serialize(CArchive& archive) {
     archive >> height >> types >> charSet;
 
     if (m_nID != base.m_nID) openmfc::detail::cbarcore::UnregisterComboButton(this);
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &base);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(this, &base);
     At<int>(this, kOffWidth) = width;
     m_rect.right = m_rect.left + width;
     At<DWORD>(this, kOffStyle) = style;

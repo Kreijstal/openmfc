@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 extern "C" void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND, LPCWSTR);
 extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
 extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
@@ -131,14 +132,14 @@ using OnDocActivateFn      = int (MS_ABI*)(void* pThis, int bActivate);
 
 int VPreCreateWindow(CMDIChildWnd* pWnd, CREATESTRUCTW& cs) {
     if (IsOwnObject(pWnd)) {
-        return impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pWnd, cs);
+        return openmfc::detail::Virtual<27>(impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRUCTW___Z)(pWnd, cs);
     }
     return VSlot<PreCreateWindowFn>(pWnd, kSlotPreCreateWindow)(pWnd, cs);
 }
 
 void VChildOnUpdateFrameTitle(CMDIChildWnd* pWnd, int bAddToTitle) {
     if (IsOwnObject(pWnd)) {
-        impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(pWnd, bAddToTitle);
+        openmfc::detail::Virtual<107>(impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z)(pWnd, bAddToTitle);
         return;
     }
     VSlot<OnUpdateFrameTitleFn>(pWnd, kSlotOnUpdateFrameTitle)(pWnd, bAddToTitle);
@@ -146,7 +147,7 @@ void VChildOnUpdateFrameTitle(CMDIChildWnd* pWnd, int bAddToTitle) {
 
 void VFrameOnUpdateFrameTitle(CMDIFrameWnd* pFrame, int bAddToTitle) {
     if (IsOwnObject(pFrame)) {
-        impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(pFrame, bAddToTitle);
+        openmfc::detail::Virtual<107>(impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z)(pFrame, bAddToTitle);
         return;
     }
     VSlot<OnUpdateFrameTitleFn>(pFrame, kSlotOnUpdateFrameTitle)(pFrame, bAddToTitle);
@@ -154,7 +155,7 @@ void VFrameOnUpdateFrameTitle(CMDIFrameWnd* pFrame, int bAddToTitle) {
 
 void VOnUpdateFrameMenu(CMDIChildWnd* pWnd, int bActive, CWnd* pActivateWnd, HMENU hMenuAlt) {
     if (IsOwnObject(pWnd)) {
-        impl__OnUpdateFrameMenu_CMDIChildWnd__UEAAXHPEAVCWnd__PEAUHMENU_____Z(pWnd, bActive, pActivateWnd, hMenuAlt);
+        openmfc::detail::Virtual<115>(impl__OnUpdateFrameMenu_CMDIChildWnd__UEAAXHPEAVCWnd__PEAUHMENU_____Z)(pWnd, bActive, pActivateWnd, hMenuAlt);
         return;
     }
     VSlot<OnUpdateFrameMenuFn>(pWnd, kSlotOnUpdateFrameMenu)(pWnd, bActive, pActivateWnd, hMenuAlt);
@@ -172,7 +173,7 @@ int VIsTabbedMDIChild(CMDIChildWnd* pWnd) {
 
 void VOnActivateView(CView* pView, int bActivate, CView* pActivateView, CView* pDeactiveView) {
     if (IsOwnObject(pView)) {
-        impl__OnActivateView_CView__MEAAXHPEAV1_0_Z(pView, bActivate, pActivateView, pDeactiveView);
+        openmfc::detail::Virtual<102>(impl__OnActivateView_CView__MEAAXHPEAV1_0_Z)(pView, bActivate, pActivateView, pDeactiveView);
         return;
     }
     VSlot<OnActivateViewFn>(pView, kSlotOnActivateView)(pView, bActivate, pActivateView, pDeactiveView);

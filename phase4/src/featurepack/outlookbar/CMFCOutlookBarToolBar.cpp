@@ -1,5 +1,7 @@
 // CMFCOutlookBarToolBar — OpenMFC implementation.
 #include "detail/OutlookToolbar.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 #ifdef __GNUC__
 #define MS_ABI __attribute__((ms_abi))
 #else
@@ -111,7 +113,7 @@ extern "C" int MS_ABI impl__OnSendCommand_CMFCOutlookBarToolBar__UEAAHPEBVCMFCTo
     if (button < 0) return FALSE;
     const int tab = bar->buttonTabs.Lookup(button);
     if (tab < 0 || tab == bar->tabs->GetActiveTab()) return FALSE;
-    if (impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(bar->tabs, tab)) {
+    if (openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z)(bar->tabs, tab)) {
         if (auto* frame = bar->tabs->GetParentFrame())
             ::SendMessageW(frame->m_hWnd, impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA, tab,
                            reinterpret_cast<LPARAM>(bar->tabs));
@@ -138,7 +140,7 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCOutlookBarToolBar__QEAAHPEAVCWnd__II
     const std::uint64_t packedPoint =
         static_cast<std::uint32_t>(point.x) |
         (static_cast<std::uint64_t>(static_cast<std::uint32_t>(point.y)) << 32);
-    if (impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(pBar, static_cast<long long>(packedPoint)) >= 0) {
+    if (openmfc::detail::Virtual<230>(impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z)(pBar, static_cast<long long>(packedPoint)) >= 0) {
         std::uint32_t initialized = 0;
         std::memcpy(&initialized, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A, sizeof(initialized));
         if (initialized == 0) {
@@ -168,7 +170,7 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCOutlookBarToolBar__UEAAXPEAVCFram
         if (!button || tab < 0) continue;
         UINT style = (button->m_nStyle & ~0x110000u) | 2;
         if (tab == bar->tabs->GetActiveTab()) style |= 0x10000u;
-        impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(bar, i, style);
+        openmfc::detail::Virtual<223>(impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z)(bar, i, style);
     }
 }
 // Symbol: ?OnUserToolTip@CMFCOutlookBarToolBar@@UEBAHPEAVCMFCToolBarButton@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
@@ -182,6 +184,7 @@ extern "C" int MS_ABI impl__OnUserToolTip_CMFCOutlookBarToolBar__UEBAHPEAVCMFCTo
 }
 // Symbol: ??0CMFCOutlookBarToolBar@@QEAA@PEAVCMFCOutlookBarTabCtrl@@@Z
 extern "C" void* MS_ABI impl___0CMFCOutlookBarToolBar__QEAA_PEAVCMFCOutlookBarTabCtrl___Z(void* pThis, void* pTabCtrl) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCOutlookBarToolBar);
     return pThis ? ::new(pThis) OutlookToolbar(static_cast<CMFCBaseTabCtrl*>(pTabCtrl)) : nullptr;
 }
 

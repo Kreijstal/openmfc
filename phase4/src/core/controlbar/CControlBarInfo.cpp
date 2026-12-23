@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cwchar>
 #include <new>
+#include "detail/VirtualCall.h"
 
 extern "C" void* impl___2_YAPEAX_K_Z(size_t);
 extern "C" CWinApp* impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -102,7 +103,7 @@ extern "C" BOOL impl__LoadState_CControlBarInfo__QEAAHPEB_WHPEAVCDockState___Z(
     wchar_t section[256];
     MakeBarSection(profile, index, section);
     auto read = [&](const wchar_t* entry, int defaultValue = 0) {
-        return impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z(app, section, entry, defaultValue);
+        return openmfc::detail::Virtual<33>(impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z)(app, section, entry, defaultValue);
     };
 
     bar.m_nBarID = read(L"BarID");
@@ -145,13 +146,13 @@ extern "C" BOOL impl__SaveState_CControlBarInfo__QEAAHPEB_WH_Z(
     MakeBarSection(profile, index, section);
     auto* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (!app) return FALSE;
-    impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z(app, section, nullptr, nullptr);
+    openmfc::detail::Virtual<36>(impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z)(app, section, nullptr, nullptr);
     if (bar.m_bDockBar && bar.m_bVisible && !bar.m_bFloating &&
         bar.m_pointPos.x == -1 && bar.m_pointPos.y == -1 && bar.m_arrBarID.GetSize() <= 1)
         return FALSE;
 
     auto write = [&](const wchar_t* entry, int value) {
-        impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(app, section, entry, value);
+        openmfc::detail::Virtual<34>(impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z)(app, section, entry, value);
     };
     write(L"BarID", bar.m_nBarID);
     if (!bar.m_bVisible) write(L"Visible", FALSE);

@@ -1,11 +1,15 @@
 #include "DlgcoreSupport.h"
+#include "detail/ClassTables.h"
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI impl__SetBackgroundImage_CDialogEx__QEAAXPEAUHBITMAP____W4BackgroundLocation_1_HH_Z(
     CDialogEx* pThis, HBITMAP hBitmap, int backgroundLocation, BOOL bAutoDestroy, BOOL bRepaint);
 
 IMPLEMENT_DYNAMIC(CDialogEx, CDialog)
-IMPLEMENT_DYNAMIC(CPropertyPage, CDialog)
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CCommonDialog__SAPEAUCRuntimeClass__XZ();
+CRuntimeClass* AFXAPI CPropertyPage::_GetBaseClass() { return impl__GetThisClass_CCommonDialog__SAPEAUCRuntimeClass__XZ(); }
+CRuntimeClass CPropertyPage::classCPropertyPage = {
+    "CPropertyPage", sizeof(CPropertyPage), 0xFFFF, nullptr, &CPropertyPage::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(CPropertySheet, CWnd)
 namespace openmfc { namespace detail { namespace dlgcore {
 thread_local CPropertySheet* g_pendingPropertySheet = nullptr;
@@ -20,6 +24,7 @@ CDialogExAccess* DialogExAccess(CDialogEx* pThis) {
 }
 // Symbol: ??0CDialogEx@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CDialogEx__QEAA_XZ(CDialogEx* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogEx);
     impl___0CDialog__QEAA_XZ(pThis);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(pThis);
     return pThis;
@@ -28,6 +33,7 @@ extern "C" void* MS_ABI impl___0CDialogEx__QEAA_XZ(CDialogEx* pThis) {
 extern "C" void* MS_ABI impl___0CDialogEx__QEAA_IPEAVCWnd___Z(
     CDialogEx* pThis, UINT nIDTemplate, CWnd* pParentWnd)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogEx);
     impl___0CDialog__QEAA_IPEAVCWnd___Z(pThis, nIDTemplate, pParentWnd);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(pThis);
     return pThis;
@@ -36,6 +42,7 @@ extern "C" void* MS_ABI impl___0CDialogEx__QEAA_IPEAVCWnd___Z(
 extern "C" void* MS_ABI impl___0CDialogEx__QEAA_PEB_WPEAVCWnd___Z(
     CDialogEx* pThis, const wchar_t* lpszTemplateName, CWnd* pParentWnd)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogEx);
     impl___0CDialog__QEAA_PEB_WPEAVCWnd___Z(pThis, lpszTemplateName, pParentWnd);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(pThis);
     return pThis;

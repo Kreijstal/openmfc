@@ -4,6 +4,7 @@
 #include "detail/FrameLifetimeSupport.h"
 #include "openmfc/afxole.h"
 #include <memory>
+#include "detail/VirtualCall.h"
 
 extern "C" void impl__GetBarInfo_CControlBar__QEAAXPEAVCControlBarInfo___Z(CControlBar*, void*);
 extern "C" void impl__SetBarInfo_CControlBar__QEAAXPEAVCControlBarInfo__PEAVCFrameWnd___Z(
@@ -87,7 +88,7 @@ void CFrameWnd::SetDockState(const CDockState& state) {
     for (INT_PTR i = 0; i < bars.GetCount(); ++i) {
         auto* info = static_cast<S_Ccontrolbarinfo*>(bars[i]);
         if (!info || !info->m_pBar || !info->m_bFloating ||
-            impl__GetDockedVisibleCount_CDockBar__UEBAHXZ(info->m_pBar) <= 0) continue;
+            openmfc::detail::Virtual<109>(impl__GetDockedVisibleCount_CDockBar__UEBAHXZ)(info->m_pBar) <= 0) continue;
         auto* bar = static_cast<CControlBar*>(info->m_pBar);
         auto* floating = bar->GetParentFrame();
         if (floating) {

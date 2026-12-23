@@ -22,6 +22,8 @@
 #include "openmfc/afxinet.h"
 #include "openmfc/afxsock.h"
 #include "openmfc/afx.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // For memcpy
 #include <cstring>
@@ -1126,6 +1128,7 @@ extern "C" void* MS_ABI impl___0CDockablePane__QEAA_XZ(void* pThis) {
 // Symbol: ??0CDockingManager@@QEAA@XZ
 // Constructor: CDockingManager::CDockingManager
 extern "C" void* MS_ABI impl___0CDockingManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDockingManager);
     return new(pThis) CDockingManager();
 }
 // Symbol: ??0CPane@@IEAA@XZ
@@ -1188,7 +1191,7 @@ extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBU
         constexpr DWORD canFloat = 1, canResize = 4;
         const bool movable = (pane->m_dwControlBarStyle & (canFloat | canResize)) != 0;
         if (movable && side && !impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane) &&
-            impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__KPEAVCBasePane__HH_Z(
+            openmfc::detail::Virtual<130>(impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__KPEAVCBasePane__HH_Z)(
                 pane, side, p2, 0, nullptr, -1, FALSE)) return;
     }
     pThis->DockPane(p0, p1, p2);

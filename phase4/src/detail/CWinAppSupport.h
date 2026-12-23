@@ -345,7 +345,6 @@ namespace openmfc { namespace detail { namespace cwinapp {
 extern std::unordered_map<const CWinApp*, AppRuntimeState> g_appRuntimeStates;
 } } }
 namespace openmfc { namespace detail { namespace cwinapp {
-extern std::unordered_map<const CCmdTarget*, int> g_waitCursorDepth;
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {

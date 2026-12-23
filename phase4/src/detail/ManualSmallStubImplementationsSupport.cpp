@@ -1,4 +1,5 @@
 #include "ManualSmallStubImplementationsSupport.h"
+#include "detail/VirtualCall.h"
 
 namespace openmfc { namespace detail { namespace manualsmallstubimplementations {
 HFONT GetChevronOwnerDrawMenuFont() {
@@ -462,7 +463,7 @@ void ResetCDBVariantMemory(void* pThis) {
 }
 extern "C" int MS_ABI impl__Create_CHotKeyCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     void* pThis, unsigned long nStyles, const void* pRect, void* pParentWnd, unsigned int nID) {
-    return impl__CreateEx_CHotKeyCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
+    return openmfc::detail::Virtual<92>(impl__CreateEx_CHotKeyCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z)(
         pThis, 0, nStyles, pRect, pParentWnd, nID);
 }
 int AddBitmapViaHandle(CWnd* pWnd, int nNumBits, HBITMAP hBitmap) {

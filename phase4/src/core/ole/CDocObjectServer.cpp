@@ -6,6 +6,7 @@
 #include "detail/CCmdTargetVirtualsSupport.h"
 #include <new>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 #define ASSERT_SERVERDOC_TAIL(member, offset) \
     static_assert(offsetof(COleServerDoc, m_retailTail) + \
@@ -583,7 +584,7 @@ extern "C" long MS_ABI impl__OnExecOleCmd_CDocObjectServer__IEAAJPEBU_GUID__KKPE
     if (pOwner == nullptr) {
         return E_NOTIMPL;   // retail 0x255f90
     }
-    return impl__OnExecOleCmd_COleServerDoc__MEAAJPEBU_GUID__KKPEAUtagVARIANT__1_Z(
+    return openmfc::detail::Virtual<89>(impl__OnExecOleCmd_COleServerDoc__MEAAJPEBU_GUID__KKPEAUtagVARIANT__1_Z)(
         pOwner, pguidCmdGroup, nCmdID, nCmdExecOpt, pvarargIn, pvarargOut);
 }
 
@@ -619,7 +620,7 @@ extern "C" void MS_ABI impl__OnSetItemRects_CDocObjectServer__IEAAXPEAUtagRECT__
     if (pThis == nullptr) return;
     COleServerDoc* pOwner = Member<COleServerDoc*>(pThis, kOff_m_pOwner);
     if (pOwner == nullptr) return;
-    impl__OnSetItemRects_COleServerDoc__MEAAXPEBUtagRECT__0_Z(pOwner, lpPosRect, lpClipRect);
+    openmfc::detail::Virtual<96>(impl__OnSetItemRects_COleServerDoc__MEAAXPEBUtagRECT__0_Z)(pOwner, lpPosRect, lpClipRect);
 }
 
 // Symbol: ?ReleaseDocSite@CDocObjectServer@@QEAAXXZ

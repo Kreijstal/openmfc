@@ -30,6 +30,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls.  Each definition was located in the tree (path noted).
@@ -380,7 +381,7 @@ BOOL CSplitterWnd::Create(CWnd* pParentWnd, int nMaxRows, int nMaxCols,
     CRuntimeClass* pViewClass = reinterpret_cast<CCreateContextShadow*>(pContext)->m_pNewViewClass;
     Extra(this).pDynamicViewClass = pViewClass;
     if (!CreateView(0, 0, pViewClass, sizeMin, pContext)) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(this);
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(this);
         return FALSE;
     }
     SplitterExtra x = Extra(this);
@@ -772,7 +773,7 @@ extern "C" void MS_ABI impl__OnDrawSplitter_CSplitterWnd__MEAAXPEAVCDC__W4ESplit
 extern "C" int MS_ABI impl__CreateCommon_CSplitterWnd__IEAAHPEAVCWnd__UtagSIZE__KI_Z(CSplitterWnd* pThis, CWnd* pParentWnd, SIZE sizeMin, unsigned long dwStyle, unsigned int nID) {
     if (!pThis || !pParentWnd) return FALSE;
     impl__AfxEndDeferRegisterClass__YAHJ_Z(kAfxWndMdiFrameReg);
-    if (!impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
+    if (!openmfc::detail::Virtual<25>(impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z)(
             pThis, 0, L"AfxMDIFrame140u", nullptr, dwStyle & ~(WS_HSCROLL | WS_VSCROLL | WS_BORDER),
             0, 0, 0, 0, pParentWnd->m_hWnd, reinterpret_cast<HMENU>(static_cast<UINT_PTR>(nID)), nullptr)) {
         return FALSE;
@@ -838,7 +839,7 @@ extern "C" int MS_ABI impl__CreateScrollBarCtrl_CSplitterWnd__UEAAHKI_Z(CSplitte
 extern "C" void MS_ABI impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(CSplitterWnd* pThis, int colDelete) {
     if (!pThis) return;
     int rowActive = 0, colActive = 0;
-    if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, &rowActive, &colActive) != nullptr &&
+    if (openmfc::detail::Virtual<104>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z)(pThis, &rowActive, &colActive) != nullptr &&
         colActive == colDelete) {
         if (++colActive >= pThis->m_nCols) colActive = 0;
         pThis->SetActivePane(rowActive, colActive, nullptr);
@@ -859,7 +860,7 @@ extern "C" void MS_ABI impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(CSplitterWnd* p
         }
     }
     pThis->m_nCols--;
-    if (pScrollDel != nullptr) impl__DestroyWindow_CWnd__UEAAHXZ(pScrollDel);
+    if (pScrollDel != nullptr) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pScrollDel);
     pThis->RecalcLayout();
 }
 
@@ -870,7 +871,7 @@ extern "C" void MS_ABI impl__DeleteColumn_CSplitterWnd__UEAAXH_Z(CSplitterWnd* p
 extern "C" void MS_ABI impl__DeleteRow_CSplitterWnd__UEAAXH_Z(CSplitterWnd* pThis, int rowDelete) {
     if (!pThis) return;
     int rowActive = 0, colActive = 0;
-    if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, &rowActive, &colActive) != nullptr &&
+    if (openmfc::detail::Virtual<104>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z)(pThis, &rowActive, &colActive) != nullptr &&
         rowActive == rowDelete) {
         if (++rowActive >= pThis->m_nRows) rowActive = 0;
         pThis->SetActivePane(rowActive, colActive, nullptr);
@@ -891,7 +892,7 @@ extern "C" void MS_ABI impl__DeleteRow_CSplitterWnd__UEAAXH_Z(CSplitterWnd* pThi
         }
     }
     pThis->m_nRows--;
-    if (pScrollDel != nullptr) impl__DestroyWindow_CWnd__UEAAHXZ(pScrollDel);
+    if (pScrollDel != nullptr) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pScrollDel);
     pThis->RecalcLayout();
 }
 
@@ -904,7 +905,7 @@ extern "C" void MS_ABI impl__DeleteRow_CSplitterWnd__UEAAXH_Z(CSplitterWnd* pThi
 extern "C" void MS_ABI impl__DeleteView_CSplitterWnd__UEAAXHH_Z(CSplitterWnd* pThis, int row, int col) {
     if (!pThis) return;
     CWnd* pPane = PaneAt(pThis, row, col);
-    if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, nullptr) == pPane) {
+    if (openmfc::detail::Virtual<104>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z)(pThis, nullptr, nullptr) == pPane) {
         pThis->ActivateNext(FALSE);
     }
     if (pPane) pPane->DestroyWindow();
@@ -1361,7 +1362,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CSplitterWnd__IEAAXIVCPoint___Z(CSp
         int rowDelete = (ht - kSplitterIntersection1) / 15;
         int colDelete = (ht - kSplitterIntersection1) % 15;
         int rowActive = 0, colActive = 0;
-        if (impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, &rowActive, &colActive) != nullptr) {
+        if (openmfc::detail::Virtual<104>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z)(pThis, &rowActive, &colActive) != nullptr) {
             if (colDelete == colActive) colDelete++;
             if (rowDelete == rowActive) rowDelete++;
         }
@@ -1676,7 +1677,7 @@ extern "C" void MS_ABI impl__SetScrollStyle_CSplitterWnd__QEAAXK_Z(CSplitterWnd*
         if (pBox && pBox->m_hWnd) ::ShowWindow(pBox->m_hWnd, SW_SHOW);
     } else {
         CWnd* pBox = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwSizeBox));
-        if (pBox != nullptr) impl__DestroyWindow_CWnd__UEAAHXZ(pBox);
+        if (pBox != nullptr) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pBox);
     }
 }
 
@@ -1724,7 +1725,7 @@ extern "C" int MS_ABI impl__SplitRow_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pThis,
             }
             if (pThis->m_bHasVScroll) {
                 CWnd* pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwVScrollFirst) + rowNew);
-                if (pBar) impl__DestroyWindow_CWnd__UEAAHXZ(pBar);
+                if (pBar) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pBar);
             }
             pThis->m_nRows--;
             return FALSE;
@@ -1762,7 +1763,7 @@ extern "C" int MS_ABI impl__SplitColumn_CSplitterWnd__UEAAHH_Z(CSplitterWnd* pTh
             }
             if (pThis->m_bHasHScroll) {
                 CWnd* pBar = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(pThis, static_cast<int>(kIdwHScrollFirst) + colNew);
-                if (pBar) impl__DestroyWindow_CWnd__UEAAHXZ(pBar);
+                if (pBar) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pBar);
             }
             pThis->m_nCols--;
             return FALSE;
@@ -1904,7 +1905,7 @@ extern "C" void MS_ABI impl__StopTracking_CSplitterWnd__MEAAXH_Z(CSplitterWnd* p
             Own::SplitColumn(pThis, t.m_rectTracker2.left);
         }
     }
-    if (pOldActiveView == impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z(pThis, nullptr, nullptr) &&
+    if (pOldActiveView == openmfc::detail::Virtual<104>(impl__GetActivePane_CSplitterWnd__UEAAPEAVCWnd__PEAH0_Z)(pThis, nullptr, nullptr) &&
         pOldActiveView != nullptr) {
         pThis->SetActivePane(-1, -1, pOldActiveView);
         ::SetFocus(pOldActiveView->m_hWnd);

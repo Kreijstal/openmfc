@@ -48,6 +48,7 @@
 #include <cwchar>
 #include <ocidl.h>
 #include <oleauto.h>
+#include "detail/ClassTables.h"
 
 // ---------------------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition; parameter lists follow the
@@ -375,6 +376,7 @@ HRESULT DHCS_GetObjectSourceInterface(IUnknown* punkObj, GUID* plibid, IID* piid
 extern "C" void* MS_ABI impl___0CDHtmlControlSink__QEAA_PEAUIUnknown__PEAVCDHtmlSinkHandler__PEB_W_K_Z(
     void* pThis, IUnknown* punkObj, void* pHandler, const wchar_t* szControlId,
     unsigned long long dwThunkOffset) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDHtmlControlSink);
     S_DHCS* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DHCS_Vtbl);
     s->m_spunkObj = nullptr;
@@ -393,6 +395,7 @@ extern "C" void* MS_ABI impl___0CDHtmlControlSink__QEAA_PEAUIUnknown__PEAVCDHtml
 // uninitialised; so does this.
 // Symbol: ??0CDHtmlControlSink@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CDHtmlControlSink__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDHtmlControlSink);
     S_DHCS* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DHCS_Vtbl);
     s->m_spunkObj = nullptr;

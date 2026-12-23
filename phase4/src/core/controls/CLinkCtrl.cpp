@@ -18,7 +18,7 @@
 extern "C" int MS_ABI impl__Create_CLinkCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::Create(WC_LINK, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
+    return static_cast<CWnd*>(pThis)->Create(WC_LINK, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
 }
 
 // Symbol: ?Create@CLinkCtrl@@UEAAHPEB_WKAEBUtagRECT@@PEAVCWnd@@I@Z
@@ -26,7 +26,7 @@ extern "C" int MS_ABI impl__Create_CLinkCtrl__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__
     CWnd* pThis, const wchar_t* lpszLinkMarkup, DWORD dwStyle, const RECT* pRect,
     CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::Create(WC_LINK, lpszLinkMarkup ? lpszLinkMarkup : L"", dwStyle,
+    return static_cast<CWnd*>(pThis)->Create(WC_LINK, lpszLinkMarkup ? lpszLinkMarkup : L"", dwStyle,
         *pRect, pParentWnd, nID, nullptr);
 }
 
@@ -34,7 +34,7 @@ extern "C" int MS_ABI impl__Create_CLinkCtrl__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__
 extern "C" int MS_ABI impl__CreateEx_CLinkCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::CreateEx(dwExStyle, WC_LINK, L"", dwStyle,
+    return static_cast<CWnd*>(pThis)->CreateEx(dwExStyle, WC_LINK, L"", dwStyle,
         pRect->left, pRect->top, pRect->right - pRect->left, pRect->bottom - pRect->top,
         pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(UINT_PTR)nID, nullptr);
 }
@@ -44,7 +44,7 @@ extern "C" int MS_ABI impl__CreateEx_CLinkCtrl__UEAAHPEB_WKKAEBUtagRECT__PEAVCWn
     CWnd* pThis, const wchar_t* lpszLinkMarkup, DWORD dwExStyle, DWORD dwStyle,
     const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::CreateEx(dwExStyle, WC_LINK, lpszLinkMarkup ? lpszLinkMarkup : L"", dwStyle,
+    return static_cast<CWnd*>(pThis)->CreateEx(dwExStyle, WC_LINK, lpszLinkMarkup ? lpszLinkMarkup : L"", dwStyle,
         pRect->left, pRect->top, pRect->right - pRect->left, pRect->bottom - pRect->top,
         pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(UINT_PTR)nID, nullptr);
 }

@@ -9,6 +9,7 @@
 #include <memory>
 #include <new>
 #include <vector>
+#include "detail/VirtualCall.h"
 
 using namespace openmfc::detail::outlook;
 using openmfc::detail::sdk::Callback;
@@ -275,16 +276,16 @@ void PrepareImages(CMFCOutlookBarPane* pane, CSize size) {
 
 void MS_ABI BuiltInBackground(CMFCVisualManager* manager, CDC* dc, CBasePane* bar, CRect client, CRect clip, BOOL nonClient) {
     if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows))) {
-        impl__OnFillBarBackground_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
+        openmfc::detail::Virtual<15>(impl__OnFillBarBackground_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z)(
             static_cast<CMFCVisualManagerWindows*>(manager), dc, bar, client, clip, nonClient);
     } else if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
-        impl__OnFillBarBackground_CMFCVisualManagerVS2008__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
+        openmfc::detail::Virtual<15>(impl__OnFillBarBackground_CMFCVisualManagerVS2008__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z)(
             manager, dc, bar, client, clip, nonClient);
     } else if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2003))) {
-        impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
+        openmfc::detail::Virtual<15>(impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z)(
             static_cast<CMFCVisualManagerOffice2003*>(manager), dc, bar, client, clip, nonClient);
     } else if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP))) {
-        impl__OnFillBarBackground_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
+        openmfc::detail::Virtual<15>(impl__OnFillBarBackground_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z)(
             static_cast<CMFCVisualManagerOfficeXP*>(manager), dc, bar, client, clip, nonClient);
     } else {
         // The default manager lets an Outlook pane paint its own work area.
@@ -449,8 +450,8 @@ LRESULT CALLBACK PaneWindowProc(HWND window, UINT message, WPARAM wp, LPARAM lp)
         StopTimer(pane, kScrollUpTimer);
         StopTimer(pane, kScrollDownTimer);
         impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(pane, FALSE);
-        if (auto* frame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pane, TRUE))
-            impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z(frame, pane, FALSE, FALSE);
+        if (auto* frame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pane, TRUE))
+            openmfc::detail::Virtual<97>(impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z)(frame, pane, FALSE, FALSE);
         {
             BaseHandlerScope scope(pane, WM_DESTROY);
             impl__OnDestroy_CMFCToolBar__IEAAXXZ(pane);
@@ -696,9 +697,9 @@ extern "C" void MS_ABI impl__CopyButtonsList_CMFCOutlookBarPane__IEAAXAEBVCObLis
     }
     if (target == &pane->m_Buttons) {
         // The live list belongs to the toolbar.
-        impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(pane);
+        openmfc::detail::Virtual<214>(impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ)(pane);
         for (auto* copy : copies) {
-            impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(pane, copy, -1);
+            openmfc::detail::Virtual<210>(impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z)(pane, copy, -1);
             copy->OnChangeParentWnd(pane);
         }
         return;
@@ -782,8 +783,8 @@ extern "C" int MS_ABI impl__Dock_CMFCOutlookBarPane__UEAAHPEAVCBasePane__PEBUtag
     // A pane lives on the pages of an Outlook bar and has no place of its own.
     if (!pane || !target || method != kDockByMouse ||
         !target->IsKindOf(impl__GetThisClass_CMFCOutlookBar__SAPEAUCRuntimeClass__XZ())) return FALSE;
-    if (auto* frame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pane, TRUE))
-        impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z(frame, pane, FALSE, FALSE);
+    if (auto* frame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pane, TRUE))
+        openmfc::detail::Virtual<97>(impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z)(frame, pane, FALSE, FALSE);
     auto* bar = static_cast<CBaseTabbedPane*>(target);
     Callback(bar, 0x778, &impl__AddTab_CBaseTabbedPane__UEAAHPEAVCWnd__HHH_Z)(bar, pane, TRUE, TRUE, TRUE);
     return TRUE;
@@ -1034,7 +1035,7 @@ extern "C" void MS_ABI impl__RemoveAllButtons_CMFCOutlookBarPane__UEAAXXZ(CMFCOu
 
 // Symbol: ?RemoveButtonByIndex@CMFCOutlookBarPane@@QEAAHH@Z
 extern "C" int MS_ABI impl__RemoveButtonByIndex_CMFCOutlookBarPane__QEAAHH_Z(CMFCOutlookBarPane* pane, int index) {
-    if (!pane || !impl__RemoveButton_CMFCToolBar__UEAAHH_Z(pane, index)) return FALSE;
+    if (!pane || !openmfc::detail::Virtual<213>(impl__RemoveButton_CMFCToolBar__UEAAHH_Z)(pane, index)) return FALSE;
     if (pane->m_hWnd) {
         AdjustLocations(pane);
         Repaint(pane);

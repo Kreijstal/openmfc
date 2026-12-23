@@ -7,6 +7,7 @@
 #include "detail/ModuleThreadStateSupport.h"
 #include <uxtheme.h>
 #include <cwchar>
+#include "detail/VirtualCall.h"
 
 
 // Implementations this unit calls that are defined with their own class.
@@ -279,7 +280,7 @@ extern "C" int MS_ABI impl__OnNcActivate_CDialogEx__IEAAHH_Z(CDialogEx* pThis, B
     int active = bActive;
     auto* bytes = reinterpret_cast<unsigned char*>(pThis);
     impl__OnNcActivate_CDialogImpl__IEAAXAEAH_Z(bytes + 0x158, &active);
-    return static_cast<int>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
+    return static_cast<int>(openmfc::detail::Virtual<73>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z)(
         static_cast<CWnd*>(pThis), WM_NCACTIVATE,
         static_cast<WPARAM>(static_cast<LONG_PTR>(active)), 0));
 }

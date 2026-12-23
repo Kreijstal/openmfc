@@ -20,6 +20,7 @@
 #include <shellapi.h>
 #include <cwchar>
 #include <new>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -1158,7 +1159,7 @@ extern "C" void MS_ABI impl__OnFormatFont_CRichEditView__IEAAXXZ(CRichEditView* 
     CFontDialog* pDlg = impl___0CFontDialog__QEAA_PEAUtagLOGFONTW__KPEAVCDC__PEAVCWnd___Z(
         reinterpret_cast<CFontDialog*>(dlgStorage), nullptr, CF_BOTH | CF_NOOEMFONTS, nullptr, nullptr);
     impl__FillInLogFont_CFontDialog__QEAAKAEBU_charformatw___Z(pDlg, reinterpret_cast<const CHARFORMATW*>(&cf));
-    if (impl__DoModal_CFontDialog__UEAA_JXZ(pDlg) == IDOK) {
+    if (openmfc::detail::Virtual<95>(impl__DoModal_CFontDialog__UEAA_JXZ)(pDlg) == IDOK) {
         impl__GetCharFormat_CFontDialog__QEBAXAEAU_charformatw___Z(pDlg, reinterpret_cast<CHARFORMATW*>(&cf));
         pThis->SetCharFormat(cf);
     }

@@ -9,6 +9,8 @@
 #include <cwchar>
 #include <cwctype>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // CMFCMaskedEdit -- the feature-pack masked edit control.
@@ -235,7 +237,7 @@ inline bool me_KeyDown(int vk) { return (::GetKeyState(vk) & 0x80) != 0; }
 inline __int64 me_Default(void* p) { return impl__Default_CWnd__IEAA_JXZ(WND(p)); }
 // Deviation (1): retail dispatches vtable slot 91; this DLL calls the thunk.
 inline int me_IsMaskedChar(const void* p, wchar_t ch, wchar_t chMask) {
-    return impl__IsMaskedChar_CMFCMaskedEdit__MEBAH_W0_Z(p, ch, chMask);
+    return openmfc::detail::Virtual<91>(impl__IsMaskedChar_CMFCMaskedEdit__MEBAH_W0_Z)(p, ch, chMask);
 }
 inline void me_GetGroupBounds(void* p, int& nBegin, int& nEnd, int nStartPos, int bForward) {
     impl__GetGroupBounds_CMFCMaskedEdit__AEAAXAEAH0HH_Z(p, &nBegin, &nEnd, nStartPos, bForward);
@@ -256,6 +258,7 @@ inline int me_max(int a, int b) { return a > b ? a : b; }
 // is left alone here as well.
 // Symbol: ??0CMFCMaskedEdit@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCMaskedEdit__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCMaskedEdit);
     if (!pThis) return pThis;
     impl___0CWnd__QEAA_XZ(pThis);
     ME_Layout* self = ME(pThis);

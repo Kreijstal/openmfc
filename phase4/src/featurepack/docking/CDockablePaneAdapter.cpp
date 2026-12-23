@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstring>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // CDockablePaneAdapter is not declared in include/openmfc. Mirror only the
 // observed retail tail storage; the base portion is opaque here. The constructor
@@ -134,6 +136,7 @@ CWnd* UnwrapTabWindow(CWnd* window) {
 // Retail RVA 0x468a0 (mfc140u): CDockablePane::CDockablePane, install the
 // adapter vftable, then initialize the members (see DockablePaneAdapterObject).
 extern "C" void* MS_ABI impl___0CDockablePaneAdapter__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDockablePaneAdapter);
     return new (pThis) DockablePaneAdapterObject();
 }
 // Symbol: ??1CDockablePaneAdapter@@UEAA@XZ
@@ -147,7 +150,7 @@ extern "C" void MS_ABI impl___1CDockablePaneAdapter__UEAA_XZ(void* pThis) {
 // Symbol: ?CreateObject@CDockablePaneAdapter@@SAPEAVCObject@@XZ
 // Retail RVA 0x46830 (mfc140u): `p = operator new(0x500); if (p) p = new(p) CDockablePaneAdapter;`
 extern "C" void* MS_ABI impl__CreateObject_CDockablePaneAdapter__SAPEAVCObject__XZ() {
-    return static_cast<CObject*>(new DockablePaneAdapterObject());
+    return impl___0CDockablePaneAdapter__QEAA_XZ(::operator new(sizeof(DockablePaneAdapterObject)));
 }
 
 // Symbol: ?LoadState@CDockablePaneAdapter@@UEAAHPEB_WHI@Z
@@ -177,12 +180,12 @@ extern "C" int MS_ABI impl__LoadState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(
         ::HeapFree(::GetProcessHeap(), 0, section);
         return FALSE;
     }
-    const int opened = impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, section);
+    const int opened = openmfc::detail::Virtual<6>(impl__Open_CSettingsStore__UEAAHPEB_W_Z)(pReg, section);
     ::HeapFree(::GetProcessHeap(), 0, section);
     if (!opened) return FALSE;
 
     CString strBarName;
-    (void)impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    (void)openmfc::detail::Virtual<21>(impl__Read_CSettingsStore__UEAAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
         pReg, L"BarName", &strBarName);
     if (!strBarName.IsEmpty()) {
         impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(
@@ -228,12 +231,12 @@ extern "C" int MS_ABI impl__SaveState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(
     void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(
         static_cast<void*>(s_regSP), FALSE, FALSE);
     if (pReg != nullptr && section != nullptr) {
-        (void)impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, L"");
-        if (impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pReg, section)) {
+        (void)openmfc::detail::Virtual<6>(impl__Open_CSettingsStore__UEAAHPEB_W_Z)(pReg, L"");
+        if (openmfc::detail::Virtual<5>(impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z)(pReg, section)) {
             CString strBarName;
             impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
                 static_cast<const CWnd*>(pThis), &strBarName);
-            (void)impl__Write_CSettingsStore__UEAAHPEB_W0_Z(
+            (void)openmfc::detail::Virtual<14>(impl__Write_CSettingsStore__UEAAHPEB_W0_Z)(
                 pReg, L"BarName", strBarName.GetString());
         }
     }

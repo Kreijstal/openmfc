@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     CMFCRibbonBaseElement* pThis, const CMFCRibbonBaseElement& src);
@@ -76,7 +77,7 @@ inline CMFCRibbonBaseElement* Elem(const void* p) {
 // (0xdf10, the base-class inline) is `mov 0x148(%rcx),%eax`, i.e. m_bIsDisabled.
 inline BOOL IsDisabled(const void* p) { return At<BOOL>(p, kOffIsDisabled); }
 // Redraw() is slot +0x380 of the slider vftable: ?Redraw@CMFCRibbonBaseElement@@UEAAXXZ.
-inline void Redraw(void* p) { impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(Elem(p)); }
+inline void Redraw(void* p) { openmfc::detail::Virtual<112>(impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ)(Elem(p)); }
 
 inline CMFCVisualManager* VisualManager() {
     return CMFCVisualManager::GetInstance();
@@ -338,7 +339,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonSlider__MEAAXPEAVCDC___
     const wchar_t* pszToolTip = At<const wchar_t*>(pThis, kOffToolTip);
     if (pszToolTip == nullptr || *reinterpret_cast<const int*>(
             reinterpret_cast<const char*>(pszToolTip) - 0x10) == 0) {
-        impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(Elem(pThis));
+        openmfc::detail::Virtual<109>(impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ)(Elem(pThis));
     }
     SliderMembers& s = S(pThis);
     ::SetRectEmpty(&s.m_rectZoomOut);

@@ -27,6 +27,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -356,7 +357,7 @@ extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CMFCTasksPaneToolBar__IEAA_J_K
     if (pThis == nullptr) return 0;
     if (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_VISIBLE) {
         void* pOwner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(HWndOf(pThis)));
-        impl__OnUpdateCmdUI_CMFCToolBar__UEAAXPEAVCFrameWnd__H_Z(pThis, pOwner, static_cast<int>(wParam));
+        openmfc::detail::Virtual<147>(impl__OnUpdateCmdUI_CMFCToolBar__UEAAXPEAVCFrameWnd__H_Z)(pThis, pOwner, static_cast<int>(wParam));
     }
     return 0;
 }
@@ -467,7 +468,7 @@ extern "C" void MS_ABI impl__UpdateButtons_CMFCTasksPaneToolBar__QEAAXXZ(void* p
         for (StrNode* s = StringListHead(pPages); s != nullptr; s = s->pNext) {
             ::AppendMenuW(hMenu, MF_STRING, pButton->m_nID, s->data);
         }
-        impl__CreateFromMenu_CMFCToolBarMenuButton__UEAAXPEAUHMENU_____Z(pButton, hMenu);
+        openmfc::detail::Virtual<54>(impl__CreateFromMenu_CMFCToolBarMenuButton__UEAAXPEAUHMENU_____Z)(pButton, hMenu);
         if (hMenu != nullptr) ::DestroyMenu(hMenu);
     }
 }

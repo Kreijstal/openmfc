@@ -17,6 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include "detail/VirtualCall.h"
 
 static_assert(sizeof(CDockingManager) == 0x90,
               "preserve the existing compact CDockingManager allocation");
@@ -122,10 +123,10 @@ int ReadLayoutCount(CArchive& archive) {
 }
 }
 
-namespace {
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
 extern "C" void* MS_ABI impl__FrameFromPoint_CDockingManager__UEBAPEAVCPaneFrameWnd__VCPoint__PEAV2_H_Z(
     const CDockingManager* manager, CPoint point, const CPaneFrameWnd* ignore, int multiOnly);
+namespace {
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ();
 extern "C" int MS_ABI impl__GetDockingStatus_CDockablePane__UEAA_AW4AFX_CS_STATUS__VCPoint__H_Z(
     CDockablePane* pane, void* point, int sensitivity);
 
@@ -209,7 +210,7 @@ void LayoutAutoHideSites(CDockingManager& manager, const DockingManagerState& st
     }
     for (const auto& entry : state.dockSites) {
         if (entry.autoHide && !entry.site->m_lstDockBarRows.IsEmpty())
-            impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z(entry.site, nullptr);
+            openmfc::detail::Virtual<168>(impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z)(entry.site, nullptr);
     }
     for (const auto& bar : state.autoHideBars) {
         for (auto pos = bar->m_lstAutoHideButtons.GetHeadPosition(); pos != nullptr;) {
@@ -339,7 +340,7 @@ CMFCAutoHideBar* openmfc::detail::mfccore::AttachAutoHideBar(
     if (!type) type = CMFCAutoHideBar::GetThisClass();
     if (!type->IsDerivedFrom(RUNTIME_CLASS(CMFCAutoHideBar))) return nullptr;
     std::unique_ptr<CMFCAutoHideBar> toolbar(static_cast<CMFCAutoHideBar*>(type->CreateObject()));
-    if (!toolbar || !impl__Create_CMFCAutoHideBar__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__IKPEAUCCreateContext___Z(
+    if (!toolbar || !openmfc::detail::Virtual<180>(impl__Create_CMFCAutoHideBar__UEAAHPEB_WKAEBUtagRECT__PEAVCWnd__IKPEAUCCreateContext___Z)(
             toolbar.get(), nullptr, WS_CHILD | WS_CLIPSIBLINGS, RECT{0, 0, 1, 1}, frame, 1, 0, nullptr))
         return nullptr;
     const HWND window = toolbar->m_hWnd;
@@ -353,7 +354,7 @@ CMFCAutoHideBar* openmfc::detail::mfccore::AttachAutoHideBar(
     const CSize size = toolbar->LayoutButtons();
     ::SetWindowPos(window, nullptr, 0, 0, size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     toolbar->m_bManagerOwned = true;
-    impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT___Z(
+    openmfc::detail::Virtual<159>(impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT___Z)(
         &site, toolbar.get(), 4 /* DM_RECT */, nullptr);
     if (!toolbar->m_pDockBarRow) return nullptr;
     bar = toolbar.get();
@@ -368,7 +369,7 @@ extern "C" void MS_ABI impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDi
     if (!state || !state->parentFrame || !divider || !divider->m_hWnd) return;
     auto* pane = static_cast<const CDockablePane*>(divider->GetFirstPane());
     if (!pane || !pane->m_hWnd || !pane->IsAutoHideMode()) return;
-    const DWORD alignment = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(divider);
+    const DWORD alignment = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(divider);
     const auto* site = FindAutoHideDockSite(*manager, alignment);
     if (!site) return;
 
@@ -420,7 +421,7 @@ extern "C" void MS_ABI impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDi
 extern "C" CMFCAutoHideBar* MS_ABI impl__AutoHidePane_CDockingManager__QEAAPEAVCMFCAutoHideBar__PEAVCDockablePane__PEAV2__Z(
     CDockingManager* manager, CDockablePane* pane, CMFCAutoHideBar* bar) {
     if (!manager || !pane) return nullptr;
-    const DWORD alignment = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(pane);
+    const DWORD alignment = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(pane);
     return pane->BeginAutoHide(*manager, alignment, bar, FALSE);
 }
 // Symbol: ?BringBarsToTop@CDockingManager@@QEAAXKH@Z
@@ -448,6 +449,12 @@ extern "C" void MS_ABI impl__BringBarsToTop_CDockingManager__QEAAXKH_Z(
     }
     (void)nFlags;
 }
+static void GetPaneCaption(const CBasePane& pane, CString& text) {
+    const int length = pane.GetWindowTextLengthW();
+    pane.GetWindowTextW(text.GetBuffer(length + 1), length + 1);
+    text.ReleaseBuffer();
+}
+
 // Symbol: ?BuildPanesMenu@CDockingManager@@QEAAXAEAVCMenu@@H@Z
 extern "C" void MS_ABI impl__BuildPanesMenu_CDockingManager__QEAAXAEAVCMenu__H_Z(
     CDockingManager* pThis, CMenu* pMenu, int nIDBase) {
@@ -469,20 +476,16 @@ extern "C" void MS_ABI impl__BuildPanesMenu_CDockingManager__QEAAXAEAVCMenu__H_Z
     int idx = 0;
     const UINT baseId = static_cast<UINT>(nIDBase == 0 ? 5000 : nIDBase);
     for (CBasePane* pane : state->panes) {
-        if (!pane) continue;
+        auto* bar = pane && pane->IsKindOf(RUNTIME_CLASS(CPane)) ? static_cast<CPane*>(pane) : nullptr;
+        if (!pane || (bar && !bar->AllowShowOnPaneMenu())) continue;
         UINT cmd = PaneCommandID(pane);
         if (cmd == 0) cmd = baseId + idx;
         ++idx;
 
         CString label;
-        const int len = pane->GetWindowTextLengthW();
-        if (len > 0) {
-            std::wstring tmp(static_cast<size_t>(len + 1), L'\0');
-            pane->GetWindowTextW(&tmp[0], len + 1);
-            label = tmp.c_str();
-        } else {
-            label = L"Pane";
-        }
+        if (bar) bar->GetPaneName(label);
+        else GetPaneCaption(*pane, label);
+        if (label.IsEmpty()) label = L"Pane";
         pMenu->AppendMenu(MF_STRING | MF_ENABLED, cmd, (const wchar_t*)label);
     }
 
@@ -566,7 +569,7 @@ DockingDrop openmfc::detail::mfccore::DockingTarget(const CDockingManager* manag
     const int tolerance = sensitivity >= 0 ? (std::min)(sensitivity, 32767) : 0;
     const auto* ignoredFrame = ParentPaneFrame(ignore ? ignore : source);
     auto* frame = static_cast<CPaneFrameWnd*>(
-        impl__FrameFromPoint_CDockingManager__UEBAPEAVCPaneFrameWnd__VCPoint__PEAV2_H_Z(manager, point, ignoredFrame, FALSE));
+        openmfc::detail::Virtual<7>(impl__FrameFromPoint_CDockingManager__UEBAPEAVCPaneFrameWnd__VCPoint__PEAV2_H_Z)(manager, point, ignoredFrame, FALSE));
     if (frame && PaneFrameCaptionContains(*frame, point)) {
         auto* window = frame->GetFirstVisiblePane();
         if (window && window != ignore && window != source &&
@@ -575,7 +578,7 @@ DockingDrop openmfc::detail::mfccore::DockingTarget(const CDockingManager* manag
             return {static_cast<CDockablePane*>(window), 0, DelayDockToTab};
     }
 
-    auto* target = impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z(
+    auto* target = openmfc::detail::Virtual<6>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z)(
         manager, point, tolerance, false, RUNTIME_CLASS(CDockablePane), TRUE, ignore ? ignore : source);
     if (target && target != source && (!source || target->CanAcceptPane(source))) {
         auto* pane = static_cast<CDockablePane*>(target);
@@ -588,7 +591,7 @@ DockingDrop openmfc::detail::mfccore::DockingTarget(const CDockingManager* manag
                 const auto packed = PackedDockPoint(point);
                 void* pointValue;
                 std::memcpy(&pointValue, &packed, sizeof(pointValue));
-                const int status = impl__GetDockingStatus_CDockablePane__UEAA_AW4AFX_CS_STATUS__VCPoint__H_Z(
+                const int status = openmfc::detail::Virtual<212>(impl__GetDockingStatus_CDockablePane__UEAA_AW4AFX_CS_STATUS__VCPoint__H_Z)(
                     pane, pointValue, sensitivity);
                 if (status == DelayDockToTab) return {pane, 0, DelayDockToTab};
                 DWORD side = 0;
@@ -780,7 +783,7 @@ extern "C" void MS_ABI impl__HideAutoHidePanes_CDockingManager__QEAAXPEAVCDockab
     for (HWND window : windows) {
         auto* pane = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
         if (pane && pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
-            impl__Slide_CDockablePane__UEAAXHH_Z(static_cast<CDockablePane*>(pane), FALSE, !immediately);
+            openmfc::detail::Virtual<211>(impl__Slide_CDockablePane__UEAAXHH_Z)(static_cast<CDockablePane*>(pane), FALSE, !immediately);
     }
 }
 // Symbol: ?InsertPane@CDockingManager@@QEAAHPEAVCBasePane@@0H@Z
@@ -811,7 +814,7 @@ extern "C" int MS_ABI impl__LoadState_CDockingManager__UEAAHPEB_WI_Z(
     try {
         CMemFile file(bytes.data(), size);
         CArchive archive(&file, CArchive::load | CArchive::bNoFlushOnDelete);
-        impl__Serialize_CDockingManager__UEAAXAEAVCArchive___Z(manager, archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CDockingManager__UEAAXAEAVCArchive___Z)(manager, archive);
         DWORD tag = 0;
         if (archive.Read(&tag, sizeof(tag)) == sizeof(tag) && tag == visibilityRecord) {
             auto& visibility = state.pendingLayout->visibility;
@@ -902,7 +905,7 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CDockingManager__UEBAPEAVCBaseP
         return ::PtInRect(&bounds, point) != FALSE;
     };
     auto* frame = static_cast<CPaneFrameWnd*>(
-        impl__FrameFromPoint_CDockingManager__UEBAPEAVCPaneFrameWnd__VCPoint__PEAV2_H_Z(manager, point, ignoredFrame, FALSE));
+        openmfc::detail::Virtual<7>(impl__FrameFromPoint_CDockingManager__UEBAPEAVCPaneFrameWnd__VCPoint__PEAV2_H_Z)(manager, point, ignoredFrame, FALSE));
     if (frame && frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass())) {
         const auto* multi = static_cast<const CMultiPaneFrameWnd*>(frame);
         for (auto* pane : openmfc::detail::ContainerPanes(multi->GetContainerManager())) {
@@ -942,7 +945,7 @@ extern "C" int MS_ABI impl__ProcessPaneContextMenuCommand_CDockingManager__QEAAH
     const DockingManagerState* state = FindDockingState(pThis);
     if (!state) return FALSE;
 
-    CBasePane* target = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(pThis, nID, TRUE);
+    CBasePane* target = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(pThis, nID, TRUE);
     if (!target) return FALSE;
 
     if (state->hiddenPanes.find(target) == state->hiddenPanes.end()) {
@@ -1067,7 +1070,7 @@ extern "C" int MS_ABI impl__SaveState_CDockingManager__UEAAHPEB_WI_Z(
     try {
         CMemFile file;
         CArchive archive(&file, CArchive::store | CArchive::bNoFlushOnDelete);
-        impl__Serialize_CDockingManager__UEAAXAEAVCArchive___Z(manager, archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CDockingManager__UEAAXAEAVCArchive___Z)(manager, archive);
         const auto& state = EnsureDockingState(manager);
         std::unordered_map<UINT, BOOL> visibility;
         for (auto* pane : state.panes) {
@@ -1178,7 +1181,13 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
         // A bar that returns from a floating frame has its row already.
         const bool docked = bar->m_pDockBarRow && !nDockBarID && !lpRect;
         auto* site = docked ? nullptr : DockSiteForBar(state, nDockBarID);
-        if (site) DockBarInSite(*site, *bar, lpRect);
+        if (site && bar->CanBeDocked(site)) {
+            constexpr auto dockStandard = static_cast<AFX_DOCK_METHOD>(5);   // DM_STANDARD
+            CBasePane* target = site;
+            if (!bar->OnBeforeDock(&target, lpRect, dockStandard)) return;
+            DockBarInSite(*site, *bar, lpRect);
+            bar->OnAfterDock(site, lpRect, dockStandard);
+        }
         RecalcLayout();
     }
 }
@@ -1680,7 +1689,7 @@ RECT openmfc::detail::mfccore::LayoutInPlacePanes(CDockingManager* manager, cons
             RECT current{};
             if (!::GetWindowRect(window, &current)) continue;
             DWORD alignment = pane->GetPaneAlignment() & alignAny;
-            if (!alignment) alignment = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(pane) & alignAny;
+            if (!alignment) alignment = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(pane) & alignAny;
             const bool horizontal = alignment == alignTop || alignment == alignBottom;
             const LONG currentSize = horizontal ? current.bottom - current.top : current.right - current.left;
             auto& saved = state.inPlacePaneSizes[pane];
@@ -1873,13 +1882,13 @@ extern "C" void MS_ABI impl__CalcPaneOffset_CDockingManager__IEAAXPEAVCAutoHideD
     const auto* state = FindDockingState(manager);
     RECT bounds{};
     if (!state || !site || !::GetWindowRect(site->m_hWnd, &bounds)) return;
-    const DWORD side = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(site);
+    const DWORD side = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(site);
     const LONG width = bounds.right - bounds.left;
     const LONG height = bounds.bottom - bounds.top;
     for (const auto& entry : state->dockSites) {
         if (!entry.autoHide || entry.site == site) continue;
         auto* adjacent = static_cast<CAutoHideDockSite*>(entry.site);
-        const DWORD adjacentSide = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(adjacent);
+        const DWORD adjacentSide = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(adjacent);
         if (((side & CBRS_ORIENT_HORZ) != 0) == ((adjacentSide & CBRS_ORIENT_HORZ) != 0)) continue;
         RECT rect{};
         if (!::GetWindowRect(adjacent->m_hWnd, &rect) || ::IsRectEmpty(&rect)) continue;
@@ -1954,14 +1963,14 @@ extern "C" void MS_ABI impl__ShowPane_CDockablePane__UEAAXHHH_Z(CDockablePane*, 
 void SetPreviewPaneVisibility(CBasePane* pane, BOOL visible) {
     if (pane->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
         auto* dockable = static_cast<CDockablePane*>(pane);
-        impl__ShowPane_CDockablePane__UEAAXHHH_Z(dockable, visible, TRUE, FALSE);
+        openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(dockable, visible, TRUE, FALSE);
         if (dockable->IsAutoHideMode()) {
             auto* divider = static_cast<CPaneDivider*>(
                 impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(dockable));
             if (divider) ::ShowWindow(divider->m_hWnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
         }
     } else {
-        impl__ShowPane_CBasePane__UEAAXHHH_Z(pane, visible, TRUE, FALSE);
+        openmfc::detail::Virtual<139>(impl__ShowPane_CBasePane__UEAAXHHH_Z)(pane, visible, TRUE, FALSE);
     }
 }
 }
@@ -1984,7 +1993,7 @@ extern "C" void MS_ABI impl__HideForPrintPreview_CDockingManager__IEAAXAEBVCObLi
         if (!object || !object->IsKindOf(RUNTIME_CLASS(CBasePane)) ||
             object->IsKindOf(RUNTIME_CLASS(CMFCRibbonBar))) continue;
         auto* pane = static_cast<CBasePane*>(object);
-        if (state.floatingPanes.count(pane) || !impl__IsVisible_CBasePane__UEBAHXZ(pane) ||
+        if (state.floatingPanes.count(pane) || !openmfc::detail::Virtual<97>(impl__IsVisible_CBasePane__UEBAHXZ)(pane) ||
             std::find(hidden.begin(), hidden.end(), window) != hidden.end()) continue;
         hidden.push_back(window);
         SetPreviewPaneVisibility(pane, FALSE);
@@ -2053,7 +2062,7 @@ extern "C" BOOL MS_ABI impl__IsPointNearDockSite_CDockingManager__QEBAHVCPoint__
 namespace {
 CDockablePane* LayoutPane(CDockingManager& manager, UINT id) {
     if (!id || id == UINT(-1)) return nullptr;
-    auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(&manager, id, TRUE);
+    auto* pane = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(&manager, id, TRUE);
     return pane && pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) ? static_cast<CDockablePane*>(pane) : nullptr;
 }
 
@@ -2098,7 +2107,7 @@ void StoreDockingLayout(const DockingManagerState& state, CArchive& archive) {
     archive << static_cast<int>(tabGroups.size());
     for (const auto& [id, tabs] : tabGroups) {
         archive << id;
-        impl__Serialize_CMFCBaseTabCtrl__UEAAXAEAVCArchive___Z(tabs, archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CMFCBaseTabCtrl__UEAAXAEAVCArchive___Z)(tabs, archive);
     }
 
     struct EdgeRecord {
@@ -2128,7 +2137,7 @@ void StoreDockingLayout(const DockingManagerState& state, CArchive& archive) {
     archive << count;
     for (auto edge = edges.rbegin(); edge != edges.rend(); ++edge) {
         archive << 0;
-        impl__Serialize_CPaneDivider__UEAAXAEAVCArchive___Z(edge->divider, archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CPaneDivider__UEAAXAEAVCArchive___Z)(edge->divider, archive);
         for (auto member = edge->members.rbegin(); member != edge->members.rend(); ++member) {
             archive << 1 << member->first;
             if (member->first == -1) archive << member->second;
@@ -2166,7 +2175,7 @@ void LoadDockingLayout(CDockingManager& manager, CArchive& archive) {
         UINT id = 0;
         archive >> id;
         CMFCBaseTabCtrl tabs;
-        impl__Serialize_CMFCBaseTabCtrl__UEAAXAEAVCArchive___Z(&tabs, archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CMFCBaseTabCtrl__UEAAXAEAVCArchive___Z)(&tabs, archive);
         auto& loaded = EnsureTabCtrlState(&tabs);
         draft->tabs.push_back({id, std::move(*loaded.restoredTabs), loaded.restoredActiveTab});
     }
@@ -2189,7 +2198,7 @@ void LoadDockingLayout(CDockingManager& manager, CArchive& archive) {
             AfxThrowArchiveException(CArchiveException::badClass, nullptr);
         std::unique_ptr<CPaneDivider> divider(static_cast<CPaneDivider*>(object.release()));
         impl__Init_CPaneDivider__QEAAXHPEAVCWnd___Z(divider.get(), TRUE, owner);
-        impl__Serialize_CPaneDivider__UEAAXAEAVCArchive___Z(divider.get(), archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CPaneDivider__UEAAXAEAVCArchive___Z)(divider.get(), archive);
         if (!divider->m_hWnd || !divider->m_dividerData.bDefaultDivider)
             AfxThrowArchiveException(CArchiveException::badFormat, nullptr);
         divider->SetPaneAlignment(divider->m_dwStyle & CBRS_ALIGN_ANY);
@@ -2265,7 +2274,7 @@ bool RestoreDockedPane(CDockingManager& manager, CFrameWnd& owner, CPaneDivider&
     openmfc::detail::AdoptTransferredPane(pane, owner, parent, &edge);
     if (pane.IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
         auto* tabs = static_cast<CBaseTabbedPane*>(&pane);
-        impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z(tabs, TRUE);
+        openmfc::detail::Virtual<247>(impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z)(tabs, TRUE);
         if (!tabs->GetTabs() || !tabs->GetTabs()->GetTabsCount()) {
             edge.RemovePane(tabs);
             tabs->DestroyWindow();
@@ -2327,17 +2336,17 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
             auto& values = EnsureTabCtrlState(tabs);
             values.restoredTabs = std::move(record.tabs);
             values.restoredActiveTab = record.active;
-            impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z(group, TRUE);
+            openmfc::detail::Virtual<247>(impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z)(group, TRUE);
         }
     }
     for (auto& item : restored.floating) {
         auto* frame = item.get();
         if (frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
-            impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingManager___Z(frame, &manager);
+            openmfc::detail::Virtual<121>(impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
         else
-            impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z(frame, &manager);
+            openmfc::detail::Virtual<121>(impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
         if (frame->m_hWnd) {
-            impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(&manager, frame);
+            openmfc::detail::Virtual<9>(impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z)(&manager, frame);
             frame->AutoDestroyWithWindow();
             item.release();
         }
@@ -2440,13 +2449,13 @@ extern "C" void MS_ABI impl__SetAutohideZOrder_CDockingManager__QEAAXPEAVCDockab
     auto* divider = static_cast<CPaneDivider*>(
         impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane));
     const HWND dividerWindow = divider ? divider->m_hWnd : nullptr;
-    const DWORD side = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(pane);
+    const DWORD side = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(pane);
     constexpr UINT flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE;
     std::vector<HWND> adjacentPanes;
     for (auto it = state->panes.rbegin(); it != state->panes.rend(); ++it) {
         const auto* other = *it;
         if (other && other != pane && other->m_hWnd && ::GetParent(other->m_hWnd) == parent &&
-            other->IsKindOf(RUNTIME_CLASS(CPane)) && impl__GetCurrentAlignment_CBasePane__UEBAKXZ(other) == side)
+            other->IsKindOf(RUNTIME_CLASS(CPane)) && openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(other) == side)
             adjacentPanes.push_back(other->m_hWnd);
     }
     const auto edges = state->edgePanes;

@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstring>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Bodies marked "transcribed from retail" were decoded from the retail export
@@ -831,10 +832,10 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CToolBar__UEAAXPEAVCFrameWnd__H_Z(CTo
         TbGetButton(pThis, state.m_nIndex, &button);
         state.m_nID = static_cast<UINT>(button.idCommand);
         if (button.fsStyle & TBSTYLE_SEP) continue;
-        if (impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(pThis, 0, kReflectUpdateCode, &state, nullptr)) {
+        if (openmfc::detail::Virtual<5>(impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z)(pThis, 0, kReflectUpdateCode, &state, nullptr)) {
             continue;
         }
-        if (impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(pThis, state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr)) {
+        if (openmfc::detail::Virtual<5>(impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z)(pThis, state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr)) {
             continue;
         }
         if (state.m_nID == 0 || static_cast<WORD>(state.m_nID) == 0xFFFF) continue;

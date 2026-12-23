@@ -211,6 +211,7 @@ CC2_DESC(CSplitButton,   CButton, 248);
 // drop-in client).
 
 #include "openmfc/afxwin.h"   // CWnd/CButton/CView/CDialog/CFileDialog + CRuntimeClass
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -248,7 +249,7 @@ extern "C" int MS_ABI impl__Create_CAnimateCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    return impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
+    return openmfc::detail::Virtual<23>(impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z)(
         static_cast<CWnd*>(pThis),
         L"SysAnimate32",
         nullptr,
@@ -267,7 +268,7 @@ extern "C" int MS_ABI impl__CreateEx_CAnimateCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd_
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    return impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+    return openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
         static_cast<CWnd*>(pThis),
         dwExStyle,
         L"SysAnimate32",
@@ -310,7 +311,7 @@ extern "C" int MS_ABI impl__Create_CIPAddressCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    return impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
+    return openmfc::detail::Virtual<23>(impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z)(
         static_cast<CWnd*>(pThis),
         L"SysIPAddress32",
         nullptr,
@@ -329,7 +330,7 @@ extern "C" int MS_ABI impl__CreateEx_CIPAddressCtrl__UEAAHKKAEBUtagRECT__PEAVCWn
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    return impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+    return openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
         static_cast<CWnd*>(pThis),
         dwExStyle,
         L"SysIPAddress32",
@@ -389,7 +390,7 @@ extern "C" int MS_ABI impl__Create_CNetAddressCtrl__UEAAHKAEBUtagRECT__PEAVCWnd_
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    return impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
+    return openmfc::detail::Virtual<23>(impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z)(
         static_cast<CWnd*>(pThis),
         L"SysAddressCtrl",
         nullptr,
@@ -408,7 +409,7 @@ extern "C" int MS_ABI impl__CreateEx_CNetAddressCtrl__UEAAHKKAEBUtagRECT__PEAVCW
     CWnd* pParentWnd,
     unsigned int nID)
 {
-    return impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+    return openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
         static_cast<CWnd*>(pThis),
         dwExStyle,
         L"SysAddressCtrl",

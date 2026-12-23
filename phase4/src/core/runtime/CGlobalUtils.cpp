@@ -7,6 +7,7 @@
 #include "detail/CPaneFrameWndSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/OleFeaturePackSupport.h"
+#include "detail/VirtualCall.h"
 
 // OpenMFC: CGlobalUtils — currency/decimal string conversions (oleaut32-backed).
 //
@@ -159,10 +160,10 @@ struct DockingManagerParentAccess : CDockingManager {
 // the two exported bodies.
 void* FirstVisiblePaneOf(void* pFrame) {
     if (IsKindOf(pFrame, impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-        return impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ(
+        return openmfc::detail::Virtual<32>(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ)(
             static_cast<unsigned char*>(pFrame) + kOffMultiPaneFrameContainerManager);
     }
-    return impl__GetFirstVisiblePane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pFrame);
+    return openmfc::detail::Virtual<109>(impl__GetFirstVisiblePane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pFrame);
 }
 
 // CDockablePane::CanAcceptPane -- vtable slot +0x318 (slot 99).  The body in
@@ -174,8 +175,8 @@ void* FirstVisiblePaneOf(void* pFrame) {
 BOOL DockablePaneCanAcceptPane(const CDockablePane* pThis, const void* pBar) {
     if (pBar == nullptr) return FALSE;
     if (!IsKindOf(pBar, impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ())) return FALSE;
-    if (impl__IsDocked_CDockablePane__UEBAHXZ(pThis)) return TRUE;
-    return impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ(pThis) ? TRUE : FALSE;
+    if (openmfc::detail::Virtual<92>(impl__IsDocked_CDockablePane__UEBAHXZ)(pThis)) return TRUE;
+    return openmfc::detail::Virtual<108>(impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ)(pThis) ? TRUE : FALSE;
 }
 
 } // namespace
@@ -408,7 +409,7 @@ extern "C" void MS_ABI impl__SetNewParent_CGlobalUtils__QEAAXAEAVCObList__PEAVCW
             if (pNewParent != nullptr) {   // deviation (2)
                 impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pNewParent, &rectWnd);
             }
-            impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+            openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
                 pWnd, nullptr, rectWnd.left - rectWnd.right, rectWnd.top - rectWnd.bottom,
                 100, 100, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
             impl__ShowWindow_CWnd__QEAAHH_Z(pWnd, SW_SHOW);
@@ -551,7 +552,7 @@ extern "C" int MS_ABI impl__CheckAlignment_CGlobalUtils__QEBAHVCPoint__PEAVCBase
     if (pBar != nullptr) {
         ::GetWindowRect(pBar->m_hWnd, &rectBounds);
         if (IsKindOf(pBar, impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ())) {
-            nCaptionHeight = impl__GetCaptionHeight_CDockablePane__UEBAHXZ(
+            nCaptionHeight = openmfc::detail::Virtual<107>(impl__GetCaptionHeight_CDockablePane__UEBAHXZ)(
                 reinterpret_cast<const CDockablePane*>(pBar));
             const RECT rectTabAreaBottom = {0, 0, 0, 0};   // deviation (2)
             nTabAreaBottomHeight = rectTabAreaBottom.bottom - rectTabAreaBottom.top;
@@ -632,11 +633,11 @@ extern "C" int MS_ABI impl__GetPaneAndAlignFromPoint_CGlobalUtils__QEAAHAEAVCPan
     void* ptArg = nullptr;   // PaneFromPoint's definition spells the CPoint as void*
     std::memcpy(&ptArg, &pt, sizeof ptArg);
 
-    *pbCaption = impl__CheckForMiniFrameAndCaption_CPaneContainerManager__UEAAHVCPoint__PEAPEAVCDockablePane___Z(
+    *pbCaption = openmfc::detail::Virtual<29>(impl__CheckForMiniFrameAndCaption_CPaneContainerManager__UEAAHVCPoint__PEAPEAVCDockablePane___Z)(
         pBarContainerManager, pt, ppTargetControlBar);
     if (*pbCaption) return TRUE;
 
-    void* pBar = impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDockablePane__VCPoint__HHAEAH1_Z(
+    void* pBar = openmfc::detail::Virtual<28>(impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDockablePane__VCPoint__HHAEAH1_Z)(
         pBarContainerManager, ptArg, impl__m_nDockSensitivity_CDockingManager__2HA, TRUE, pbTabArea, pbCaption);
     *ppTargetControlBar = pBar;
 
@@ -654,7 +655,7 @@ extern "C" int MS_ABI impl__GetPaneAndAlignFromPoint_CGlobalUtils__QEAAHAEAVCPan
         return TRUE;
     }
 
-    impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDockablePane__VCPoint__HHAEAH1_Z(
+    openmfc::detail::Virtual<28>(impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDockablePane__VCPoint__HHAEAH1_Z)(
         pBarContainerManager, ptArg, impl__m_nDockSensitivity_CDockingManager__2HA, FALSE, pbTabArea, pbCaption);
     return TRUE;
 }
@@ -771,8 +772,8 @@ extern "C" void MS_ABI impl__CalcExpectedDockedRect_CGlobalUtils__QEAAXAEAVCPane
 
     CBasePane* pTarget = static_cast<CBasePane*>(*ppTargetBar);
     const unsigned long dwTargetEnabled = pTarget->m_dwEnabledAlignment;
-    const unsigned long dwTargetCurrent = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(pTarget);
-    void* pTargetMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pTarget, FALSE);
+    const unsigned long dwTargetCurrent = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(pTarget);
+    void* pTargetMiniFrame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pTarget, FALSE);
     if (pBar != nullptr) {
         if (pBar->m_dwEnabledAlignment != dwTargetEnabled && pTargetMiniFrame != nullptr) return;
         if ((pBar->m_dwEnabledAlignment & dwTargetCurrent) == 0 && pTargetMiniFrame == nullptr) return;
@@ -790,7 +791,7 @@ extern "C" void MS_ABI impl__CalcExpectedDockedRect_CGlobalUtils__QEAAXAEAVCPane
         if (!bDrawTab) return;
     }
 
-    if (impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pTarget, FALSE) != nullptr &&
+    if (openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pTarget, FALSE) != nullptr &&
         !impl__CanPaneBeInFloatingMultiPaneFrameWnd_CGlobalUtils__QEBAHPEAVCWnd___Z(
             static_cast<const CGlobalUtils*>(pThis), pWndToDock)) {
         *pbDrawTab = FALSE;
@@ -809,7 +810,7 @@ extern "C" void MS_ABI impl__CalcExpectedDockedRect_CGlobalUtils__QEAAXAEAVCPane
         return;
     }
     if (bDockingFrame &&
-        impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pTarget, FALSE) == static_cast<void*>(pWndToDock)) {
+        openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pTarget, FALSE) == static_cast<void*>(pWndToDock)) {
         *pbDrawTab = FALSE;
         return;
     }

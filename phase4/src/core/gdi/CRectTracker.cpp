@@ -3,6 +3,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/GdicoreSupport.h"
 #include <new>
+#include "detail/ClassTables.h"
 
 extern "C" {
 void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
@@ -383,6 +384,7 @@ void MS_ABI impl__AfxTrackerTerm__YAXXZ() {
 
 // Symbol: ??0CRectTracker@@QEAA@PEBUtagRECT@@I@Z
 void* MS_ABI impl___0CRectTracker__QEAA_PEBUtagRECT__I_Z(Tracker* self, const RECT* source, UINT style) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CRectTracker);
     new (self) Tracker;
     if (source) self->rect = *source;
     self->style = style;

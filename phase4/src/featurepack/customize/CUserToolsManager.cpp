@@ -5,6 +5,8 @@
 #include "detail/SettingsStore.h"
 #include <memory>
 #include <unordered_set>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
@@ -110,10 +112,10 @@ BOOL CUserToolsManager::RemoveTool(CUserTool* tool) {
         bool changed = false;
         while (g_toolBarStates.count(bar)) {
             const auto index = impl__CommandToIndex_CMFCToolBar__QEBAHIH_Z(bar, command, 0);
-            if (index < 0 || !impl__RemoveButton_CMFCToolBar__UEAAHH_Z(bar, index)) break;
+            if (index < 0 || !openmfc::detail::Virtual<213>(impl__RemoveButton_CMFCToolBar__UEAAHH_Z)(bar, index)) break;
             changed = true;
         }
-        if (changed && g_toolBarStates.count(bar)) impl__AdjustLayout_CMFCToolBar__UEAAXXZ(bar);
+        if (changed && g_toolBarStates.count(bar)) openmfc::detail::Virtual<133>(impl__AdjustLayout_CMFCToolBar__UEAAXXZ)(bar);
     }
     return TRUE;
 }
@@ -155,10 +157,13 @@ BOOL CUserToolsManager::LoadState(const wchar_t* profile) {
 // Symbol: ??0CUserToolsManager@@QEAA@IIIPEAUCRuntimeClass@@II@Z
 extern "C" void* MS_ABI impl___0CUserToolsManager__QEAA_IIIPEAUCRuntimeClass__II_Z(
     void* self, UINT entry, UINT first, UINT last, CRuntimeClass* type, UINT arguments, UINT directory) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CUserToolsManager);
     return new (self) CUserToolsManager(entry, first, last, type, arguments, directory);
 }
 // Symbol: ??0CUserToolsManager@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CUserToolsManager__QEAA_XZ(void* self) { return new (self) CUserToolsManager; }
+extern "C" void* MS_ABI impl___0CUserToolsManager__QEAA_XZ(void* self) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CUserToolsManager);
+    return new (self) CUserToolsManager; }
 // Symbol: ??1CUserToolsManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CUserToolsManager__UEAA_XZ(CUserToolsManager* self) {
     if (self) self->CUserToolsManager::~CUserToolsManager();

@@ -56,7 +56,7 @@ BOOL CToolTipCtrl::Create(CWnd* parent, DWORD style) {
     INITCOMMONCONTROLSEX init{sizeof(init), ICC_BAR_CLASSES};
     ::InitCommonControlsEx(&init);
     HWND owner = parent ? parent->GetSafeHwnd() : nullptr;
-    if (!CWnd::CreateEx(0, TOOLTIPS_CLASSW, nullptr, style | WS_POPUP,
+    if (!static_cast<CWnd*>(this)->CreateEx(0, TOOLTIPS_CLASSW, nullptr, style | WS_POPUP,
                         CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
                         owner, nullptr, nullptr))
         return FALSE;

@@ -8,6 +8,7 @@
 #include <richedit.h>
 #include <richole.h>
 #include <cstdlib>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -269,7 +270,7 @@ extern "C" void MS_ABI impl__PreCloseFrame_CRichEditDoc__UEAAXPEAVCFrameWnd___Z(
             pOle->Release();
         }
     }
-    void* pos = impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION__XZ(pThis);
+    void* pos = openmfc::detail::Virtual<71>(impl__GetStartPosition_CRichEditDoc__UEBAPEAU__POSITION__XZ)(pThis);
     while (pos != nullptr) {
         COleClientItem* pItem = pThis->GetNextClientItem(pos);   // GetNextItemOfKind(pos, COleClientItem)
         if (pItem == nullptr) break;

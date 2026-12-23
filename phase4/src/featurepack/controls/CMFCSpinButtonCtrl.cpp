@@ -45,6 +45,8 @@
 
 #include <atomic>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---- external thunks (definitions checked in the named files) --------------
 // Signatures follow the mangled names and match those definitions.
@@ -162,6 +164,7 @@ inline void EnsureGlobalDataInitialized() {
 // i.e. all five BOOLs start FALSE.  DEVIATION: the vftable store is not
 // reproduced (none exists in OpenMFC); the CWnd vptr is recorded instead.
 extern "C" void* MS_ABI impl___0CMFCSpinButtonCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCSpinButtonCtrl);
     if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
     impl___0CWnd__QEAA_XZ(pThis);
     g_ownVptr.store(*static_cast<void**>(pThis), std::memory_order_relaxed);
@@ -278,7 +281,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCSpinButtonCtrl__UEAAXPEAVCDC___Z(void* p
     CMFCVisualManager* pVisManager = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVisManager != nullptr) {   // deviation: retail creates the default manager here
         const BOOL bHorz = (impl__GetStyle_CWnd__QEBAKXZ(W(pThis)) & UDS_HORZ) == UDS_HORZ;
-        impl__OnDrawSpinButtons_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCSpinButtonCtrl___Z(
+        openmfc::detail::Virtual<114>(impl__OnDrawSpinButtons_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCSpinButtonCtrl___Z)(
             pVisManager, pDC, CRect(rectClient), nState, bHorz, static_cast<CMFCSpinButtonCtrl*>(pThis));
     }
 }
@@ -414,7 +417,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCSpinButtonCtrl__IEAAXXZ(void* pThis) {
     S_Cmemdc* pMemDC = reinterpret_cast<S_Cmemdc*>(memStorage);
     impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(pMemDC, pPaintDC, pThis);
     CDC* pDC = pMemDC->m_bMemDC ? reinterpret_cast<CDC*>(&pMemDC->m_dcMem) : static_cast<CDC*>(pMemDC->m_dc);
-    impl__OnDraw_CMFCSpinButtonCtrl__UEAAXPEAVCDC___Z(pThis, pDC);
+    openmfc::detail::Virtual<93>(impl__OnDraw_CMFCSpinButtonCtrl__UEAAXPEAVCDC___Z)(pThis, pDC);
     impl___1CMemDC__UEAA_XZ(pMemDC);
     impl___1CPaintDC__UEAA_XZ(pPaintDC);
 }

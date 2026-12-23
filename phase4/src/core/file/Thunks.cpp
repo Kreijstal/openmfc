@@ -22,6 +22,7 @@
 #include "openmfc/afxinet.h"
 #include "openmfc/afxsock.h"
 #include "openmfc/afx.h"
+#include "detail/ClassTables.h"
 
 // For memcpy
 #include <cstring>
@@ -1121,11 +1122,13 @@ extern "C" void* MS_ABI impl___0CFileFind__QEAA_XZ(void* pThis) {
 // Symbol: ??0CStdioFile@@QEAA@PEB_WI@Z
 // Constructor: CStdioFile::CStdioFile
 extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEB_WI_Z(void* pThis, const wchar_t* p0, unsigned int p1) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CStdioFile);
     return new(pThis) CStdioFile(p0, p1);
 }
 // Symbol: ??0CStdioFile@@QEAA@XZ
 // Constructor: CStdioFile::CStdioFile
 extern "C" void* MS_ABI impl___0CStdioFile__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CStdioFile);
     return new(pThis) CStdioFile();
 }
 // Symbol: ??1CFileFind@@UEAA@XZ

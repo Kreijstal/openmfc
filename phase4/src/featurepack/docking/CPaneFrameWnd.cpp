@@ -18,6 +18,7 @@
 #include <new>
 #include <string>
 #include <windowsx.h>
+#include "detail/VirtualCall.h"
 
 static_assert(sizeof(CPaneFrameWnd) == 0x258);
 
@@ -353,7 +354,7 @@ void FitContent(CPaneFrameWnd& frame) {
 }
 void NotifyCapture(CPaneFrameWnd& frame, BOOL captured) {
     if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::OnCapture, captured);
-    else impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(&frame, captured);
+    else openmfc::detail::Virtual<133>(impl__OnCapture_CPaneFrameWnd__MEAAXH_Z)(&frame, captured);
 }
 void PressButton(CPaneFrameWnd& frame, UINT hit) {
     if (sdk::HasClientVtable(&frame)) sdk::CallVirtual<void>(&frame, sdk::paneFrame::OnPressButtons, hit);
@@ -413,9 +414,9 @@ extern "C" void MS_ABI impl__AddPane_CPaneFrameWnd__UEAAXPEAVCBasePane___Z(void*
     impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(pPane, TRUE);
     if (first && paneHwnd && CanClosePane(*pane) &&
         (::GetWindowLongPtrW(HwndOf(pThis), GWL_STYLE) & WS_SYSMENU))
-        impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(pThis, 2);
+        openmfc::detail::Virtual<101>(impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z)(pThis, 2);
     static_cast<CPaneFrameWnd*>(pThis)->UpdateToolbarOptionsButton();
-    if (first) impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(pThis);
+    if (first) openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ)(pThis);
 }
 // Symbol: ?RemovePane@CPaneFrameWnd@@UEAAXPEAVCBasePane@@HH@Z
 // Retail mfc140.dll (ANSI twin) entry RVA 0xaf680 clears +0x148 only when it
@@ -507,12 +508,23 @@ extern "C" void MS_ABI impl__GetCaptionRect_CPaneFrameWnd__UEBAXAEAVCRect___Z(vo
                   info.rcClient.right - info.rcWindow.left, bottom);
 }
 
+static void ReadWindowText(HWND window, CString& text) {
+    const int length = window ? ::GetWindowTextLengthW(window) : 0;
+    if (!length) return;
+    ::GetWindowTextW(window, text.GetBuffer(length + 1), length + 1);
+    text.ReleaseBuffer();
+}
+
 // Symbol: ?GetCaptionText@CPaneFrameWnd@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     void* pThis, CString* pRet) {
     if (!pRet) return pRet;
-    std::lock_guard<std::mutex> lock(g_wave2Mutex);
-    pRet->Format(L"Pane frame (%d)", static_cast<int>(g_framePanes[pThis].panes.size()));
+    new (pRet) CString;
+    auto* frame = static_cast<CPaneFrameWnd*>(pThis);
+    if (!frame) return pRet;
+    ReadWindowText(frame->m_hWnd, *pRet);
+    if (!pRet->IsEmpty()) return pRet;
+    if (auto* pane = frame->GetFirstVisiblePane()) ReadWindowText(pane->m_hWnd, *pRet);
     return pRet;
 }
 // Symbol: ?GetFirstVisiblePane@CPaneFrameWnd@@UEBAPEAVCWnd@@XZ
@@ -654,9 +666,11 @@ void CPaneFrameWnd::GetCaptionRect(CRect& rect) const {
     impl__GetCaptionRect_CPaneFrameWnd__UEBAXAEAVCRect___Z(const_cast<CPaneFrameWnd*>(this), &rect);
 }
 CString CPaneFrameWnd::GetCaptionText() {
-    CString text;
-    impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(this, &text);
-    return text;
+    alignas(CString) unsigned char storage[sizeof(CString)];
+    auto* text = impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(this, reinterpret_cast<CString*>(storage));
+    CString result(std::move(*text));
+    text->~CString();
+    return result;
 }
 CWnd* CPaneFrameWnd::GetFirstVisiblePane() const {
     return reinterpret_cast<CWnd*>(
@@ -789,7 +803,7 @@ extern "C" void MS_ABI impl__KillRollupTimer_CPaneFrameWnd__IEAAXXZ(void* pThis)
     }
     HWND hwnd = HwndOf(pThis);
     if (hwnd) ::KillTimer(hwnd, static_cast<UINT_PTR>(id));
-    impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(pThis, dwButtons & ~1UL);
+    openmfc::detail::Virtual<101>(impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z)(pThis, dwButtons & ~1UL);
 }
 // The hosted pane keeps the state. The frame has none of its own.
 // Symbol: ?LoadState@CPaneFrameWnd@@UEAAHPEB_WI@Z
@@ -803,14 +817,14 @@ extern "C" int MS_ABI impl__LoadState_CPaneFrameWnd__UEAAHPEB_WI_Z(
     constexpr UINT ownId = UINT(-1);
     if (sdk::HasClientVtable(pane)) return sdk::CallVirtual<BOOL>(pane, sdk::pane::LoadState, profile, index, ownId);
     if (pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)))
-        return impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(static_cast<CMFCToolBar*>(pane), profile, index, ownId);
+        return openmfc::detail::Virtual<141>(impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z)(static_cast<CMFCToolBar*>(pane), profile, index, ownId);
     if (pane->IsKindOf(impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ()))
-        return impl__LoadState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(pane, profile, index, ownId);
+        return openmfc::detail::Virtual<141>(impl__LoadState_CDockablePaneAdapter__UEAAHPEB_WHI_Z)(pane, profile, index, ownId);
     if (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
-        return impl__LoadState_CDockablePane__UEAAHPEB_WHI_Z(static_cast<CDockablePane*>(pane), profile, index, ownId);
+        return openmfc::detail::Virtual<141>(impl__LoadState_CDockablePane__UEAAHPEB_WHI_Z)(static_cast<CDockablePane*>(pane), profile, index, ownId);
     if (pane->IsKindOf(RUNTIME_CLASS(CPane)))
-        return impl__LoadState_CPane__UEAAHPEB_WHI_Z(static_cast<CPane*>(pane), profile, index, ownId);
-    return impl__LoadState_CBasePane__UEAAHPEB_WHI_Z(pane, profile, index, ownId);
+        return openmfc::detail::Virtual<141>(impl__LoadState_CPane__UEAAHPEB_WHI_Z)(static_cast<CPane*>(pane), profile, index, ownId);
+    return openmfc::detail::Virtual<141>(impl__LoadState_CBasePane__UEAAHPEB_WHI_Z)(pane, profile, index, ownId);
 }
 namespace {
 CMFCDragFrameImpl* FrameDrag(CPaneFrameWnd& frame) {
@@ -838,7 +852,7 @@ extern "C" int MS_ABI impl__MoveMiniFrame_CPaneFrameWnd__IEAAHXZ(void* pThis) {
         return sdk::CallVirtual<BOOL>(owner, slots->onMoveMiniFrame, static_cast<CWnd*>(frame));
     CGlobalUtils utils;
     auto* manager = utils.GetDockingManager(owner);
-    return manager && impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(manager, frame);
+    return manager && openmfc::detail::Virtual<17>(impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z)(manager, frame);
 }
 // Symbol: ?OnBeforeDock@CPaneFrameWnd@@UEAAHXZ
 extern "C" int MS_ABI impl__OnBeforeDock_CPaneFrameWnd__UEAAHXZ(void* pThis) {
@@ -880,7 +894,7 @@ extern "C" void MS_ABI impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(
     auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(paneWindow));
     if (window && window->IsKindOf(RUNTIME_CLASS(CPane))) {
         auto* pane = static_cast<CPane*>(window);
-        impl__SetDragMode_CPane__MEAAXH_Z(pane, capture);
+        openmfc::detail::Virtual<197>(impl__SetDragMode_CPane__MEAAXH_Z)(pane, capture);
         if (!capture) paneHelper = std::exchange(pane->m_hwndMiniFrameToBeClosed, nullptr);
     }
     if (::IsWindow(frameHelper)) ::DestroyWindow(frameHelper);
@@ -959,7 +973,7 @@ extern "C" void MS_ABI impl__OnCheckRollState_CPaneFrameWnd__MEAAXXZ(void* pThis
 // further-derived override is not reached.
 extern "C" void MS_ABI impl__OnClose_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
-    impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<139>(impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ)(pThis);
 }
 // The top-level frame may refuse to close the mini-frame. The feature pack
 // frames allow it unless an application overrides OnCloseMiniFrame.
@@ -987,13 +1001,13 @@ extern "C" void MS_ABI impl__OnContextMenu_CPaneFrameWnd__IEAAXPEAVCWnd__VCPoint
     const bool client = sdk::HasClientVtable(window);
     if (window->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
         if (client) sdk::CallVirtual<BOOL>(window, sdk::pane::OnShowControlBarMenu, packed);
-        else impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(static_cast<CPane*>(window), packed);
+        else openmfc::detail::Virtual<187>(impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z)(static_cast<CPane*>(window), packed);
         return;
     }
-    if (impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z(pThis, point, TRUE) != HTCAPTION) return;
+    if (openmfc::detail::Virtual<125>(impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z)(pThis, point, TRUE) != HTCAPTION) return;
     CWnd* owner = OwnerFrameOf(*frame);
     if (client) sdk::CallVirtual<void>(window, sdk::pane::OnPaneContextMenu, owner, packed);
-    else impl__OnPaneContextMenu_CBasePane__UEAAXPEAVCWnd__VCPoint___Z(static_cast<CBasePane*>(window), owner, packed);
+    else openmfc::detail::Virtual<148>(impl__OnPaneContextMenu_CBasePane__UEAAXPEAVCWnd__VCPoint___Z)(static_cast<CBasePane*>(window), owner, packed);
 }
 // Symbol: ?OnCreate@CPaneFrameWnd@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CPaneFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(
@@ -1186,7 +1200,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CPaneFrameWnd__IEAAXIVCPoint___Z(
     ::ClientToScreen(window, &screen);
     if (!HitCaptionButton(frame, CPoint(screen))) {
         if (sdk::HasClientVtable(frame)) sdk::CallVirtual<void>(frame, sdk::paneFrame::OnDockToRecentPos);
-        else impl__OnDockToRecentPos_CPaneFrameWnd__UEAAXXZ(frame);
+        else openmfc::detail::Virtual<104>(impl__OnDockToRecentPos_CPaneFrameWnd__UEAAXXZ)(frame);
     }
     if (CWnd::FromHandlePermanent(window) == frame) impl__Default_CWnd__IEAA_JXZ(frame);
 }
@@ -1220,7 +1234,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CPaneFrameWnd__IEAAXIVCPoint___Z(
         sdk::CallVirtual<void>(frame, sdk::paneFrame::SaveRecentFloatingState);
     } else {
         frame->BeginPaneDrag();
-        impl__SaveRecentFloatingState_CPaneFrameWnd__MEAAXXZ(frame);
+        openmfc::detail::Virtual<137>(impl__SaveRecentFloatingState_CPaneFrameWnd__MEAAXXZ)(frame);
     }
     if (CWnd::FromHandlePermanent(window) == frame) impl__Default_CWnd__IEAA_JXZ(frame);
 }
@@ -1302,7 +1316,7 @@ BOOL CPaneFrameWnd::CreatePopup(DWORD extendedStyle, const wchar_t* title, DWORD
         state.parent = owner;
         state.recentRect = bounds;
     }
-    if (manager) impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(manager, this);
+    if (manager) openmfc::detail::Virtual<9>(impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z)(manager, this);
     return TRUE;
 }
 
@@ -1336,7 +1350,7 @@ void CPaneFrameWnd::PostNcDestroy() {
 
 void CPaneFrameWnd::OnClose() {
     if (sdk::HasClientVtable(this)) sdk::CallVirtual<void>(this, sdk::paneFrame::CloseMiniFrame);
-    else impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(this);
+    else openmfc::detail::Virtual<139>(impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ)(this);
 }
 
 int CPaneFrameWnd::OnCreate(CREATESTRUCTW*) {
@@ -1366,7 +1380,7 @@ void CPaneFrameWnd::OnDestroy() {
     if (dragging && ::GetCapture() == m_hWnd) ::ReleaseCapture();
     impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(this);
     if (manager && FindDockingState(manager))
-        impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(manager, this);
+        openmfc::detail::Virtual<10>(impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z)(manager, this);
     if (auto* window = static_cast<CWnd*>(FromHandlePermanent(pane)); window && window->IsKindOf(RUNTIME_CLASS(CBasePane)))
         impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(window, FALSE);
     CWnd::OnDestroy();
@@ -1392,7 +1406,7 @@ LRESULT CPaneFrameWnd::OnCheckEmptyState(WPARAM, LPARAM) {
 
 LRESULT CPaneFrameWnd::OnCaptionDoubleClick(WPARAM hit, LPARAM) {
     if (hit != HTCAPTION) return Default();
-    impl__OnDockToRecentPos_CPaneFrameWnd__UEAAXXZ(this);
+    openmfc::detail::Virtual<104>(impl__OnDockToRecentPos_CPaneFrameWnd__UEAAXXZ)(this);
     return 0;
 }
 BOOL CPaneFrameWnd::Create(CWnd* pParentWnd, DWORD dwStyle, UINT) {
@@ -1534,7 +1548,7 @@ extern "C" int MS_ABI impl__CanBeDockedToPane_CPaneFrameWnd__UEBAHPEBVCDockableP
     if (pOutlookClass != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             static_cast<const CObject*>(static_cast<const CWnd*>(pDockablePane)), pOutlookClass)) {
-        return impl__CanAcceptPane_CMFCOutlookBar__UEBAHPEBVCBasePane___Z(pDockablePane, pPane);
+        return openmfc::detail::Virtual<99>(impl__CanAcceptPane_CMFCOutlookBar__UEBAHPEBVCBasePane___Z)(pDockablePane, pPane);
     }
     CRuntimeClass* pDockableClass = impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ();
     if (pPane == nullptr || pDockableClass == nullptr ||
@@ -1542,8 +1556,8 @@ extern "C" int MS_ABI impl__CanBeDockedToPane_CPaneFrameWnd__UEBAHPEBVCDockableP
         return FALSE;
     }
     const CDockablePane* pTarget = static_cast<const CDockablePane*>(pDockablePane);
-    if (impl__IsDocked_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(pTarget))) return TRUE;
-    return impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ(pTarget) ? TRUE : FALSE;
+    if (openmfc::detail::Virtual<92>(impl__IsDocked_CBasePane__UEBAHXZ)(static_cast<const CBasePane*>(pTarget))) return TRUE;
+    return openmfc::detail::Virtual<108>(impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ)(pTarget) ? TRUE : FALSE;
 }
 
 // Symbol: ?CloseMiniFrame@CPaneFrameWnd@@MEAAXXZ
@@ -1557,7 +1571,7 @@ extern "C" int MS_ABI impl__CanBeDockedToPane_CPaneFrameWnd__UEBAHPEBVCDockableP
 extern "C" void MS_ABI impl__CloseMiniFrame_CPaneFrameWnd__MEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     const BOOL allowed = sdk::HasClientVtable(pThis) ? sdk::CallVirtual<BOOL>(pThis, sdk::paneFrame::OnCloseMiniFrame)
-                                                     : impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ(pThis);
+                                                     : openmfc::detail::Virtual<138>(impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ)(pThis);
     if (!allowed) return;
     auto* frame = static_cast<CPaneFrameWnd*>(pThis);
     auto* pane = HostedPane(*frame);
@@ -1580,7 +1594,7 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CPaneFrameWnd__UEAAXXZ(void
     auto* pane = frame ? FirstVisiblePane(*frame) : nullptr;
     if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CDockablePane))) return;
     const HWND window = frame->m_hWnd;
-    impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(static_cast<CDockablePane*>(pane), FALSE);
+    openmfc::detail::Virtual<186>(impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z)(static_cast<CDockablePane*>(pane), FALSE);
     if (CWnd::FromHandlePermanent(window) == frame)
         ::PostMessageW(window, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
 }
@@ -1619,7 +1633,7 @@ extern "C" void* MS_ABI impl__DockPane_CPaneFrameWnd__UEAAPEAVCDockablePane__AEA
 extern "C" void* MS_ABI impl__DockPaneStandard_CPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z(void* frame, int* docked) {
     if (!docked) return nullptr;
     *docked = FALSE;
-    return impl__OnBeforeDock_CPaneFrameWnd__UEAAHXZ(frame)
+    return openmfc::detail::Virtual<105>(impl__OnBeforeDock_CPaneFrameWnd__UEAAHXZ)(frame)
         ? DropFramePane(static_cast<CPaneFrameWnd*>(frame), *docked, 5 /* DM_STANDARD */) : nullptr;
 }
 
@@ -1645,7 +1659,7 @@ namespace {
 bool UsesStandardDocking(CPaneFrameWnd& frame) {
     auto* window = FirstVisiblePane(frame);
     return window && window->IsKindOf(RUNTIME_CLASS(CBasePane)) &&
-        (impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(static_cast<CBasePane*>(window)) & 2 /* DT_STANDARD */);
+        (openmfc::detail::Virtual<112>(impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ)(static_cast<CBasePane*>(window)) & 2 /* DT_STANDARD */);
 }
 
 bool FinishPaneFrameMove(CPaneFrameWnd& frame) {
@@ -1654,9 +1668,9 @@ bool FinishPaneFrameMove(CPaneFrameWnd& frame) {
         const HWND popup = frame.m_hWnd;
         const auto* first = FirstVisiblePane(frame);
         if (frame.IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
-            impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z(&frame, &docked);
+            openmfc::detail::Virtual<141>(impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z)(&frame, &docked);
         else
-            impl__DockPaneStandard_CPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z(&frame, &docked);
+            openmfc::detail::Virtual<141>(impl__DockPaneStandard_CPaneFrameWnd__MEAAPEAVCDockablePane__AEAH_Z)(&frame, &docked);
         return docked || CWnd::FromHandlePermanent(popup) != &frame || FirstVisiblePane(frame) != first;
     } else {
         DropFramePane(&frame, docked);
@@ -1720,7 +1734,7 @@ void CPaneFrameWnd::OnMouseMove(UINT, CPoint clientPoint) {
     if (!dragging) {
         POINT screen{clientPoint.x, clientPoint.y};
         ::ClientToScreen(frame, &screen);
-        impl__OnTrackCaptionButtons_CPaneFrameWnd__MEAAXVCPoint___Z(this, CPoint(screen));
+        openmfc::detail::Virtual<143>(impl__OnTrackCaptionButtons_CPaneFrameWnd__MEAAXVCPoint___Z)(this, CPoint(screen));
         return;
     }
     POINT point{};
@@ -1752,7 +1766,7 @@ void CPaneFrameWnd::OnLButtonUp(UINT, CPoint clientPoint) {
             ::ClientToScreen(window, &point);
             const auto* button = HitCaptionButton(this, CPoint(point));
             const bool activate = button && button->m_bEnabled && button->m_nHit == pressed;
-            impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ(this);
+            openmfc::detail::Virtual<144>(impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ)(this);
             if (!activate || CWnd::FromHandlePermanent(window) != this) return;
             if (pressed == HTOBJECT || pressed == HTCLOSE) {
                 ::SendMessageW(window, WM_CLOSE, 0, 0);
@@ -1941,7 +1955,7 @@ LRESULT CPaneFrameWnd::OnCaptureChanged(WPARAM, LPARAM) {
         }
     }
     if (lostDrag) openmfc::detail::ClearPaneFrameDockPreview(*this);
-    impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ(this);
+    openmfc::detail::Virtual<144>(impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ)(this);
     const LRESULT result = Default();
     if (paneCapture) NotifyCapture(*this, FALSE);
     return result;
@@ -1949,7 +1963,7 @@ LRESULT CPaneFrameWnd::OnCaptureChanged(WPARAM, LPARAM) {
 
 LRESULT CPaneFrameWnd::OnCancelPaneDrag(WPARAM, LPARAM) {
     const HWND window = m_hWnd;
-    impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ(this);
+    openmfc::detail::Virtual<144>(impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ)(this);
     bool dragging = false;
     RECT bounds{};
     {
@@ -2023,7 +2037,7 @@ extern "C" void* MS_ABI impl__FrameFromPoint_CPaneFrameWnd__SAPEAV1_VCPoint__HPE
         auto* object = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
         if (!object || !object->IsKindOf(RUNTIME_CLASS(CBasePane))) continue;
         auto* pane = static_cast<CBasePane*>(object);
-        auto* frame = static_cast<CPaneFrameWnd*>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pane, FALSE));
+        auto* frame = static_cast<CPaneFrameWnd*>(openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pane, FALSE));
         if (!frame || frame == excluded || !::IsWindowVisible(frame->m_hWnd)) continue;
         if (multiOnly && !(pane->m_dwStyle & CBRS_FLOAT_MULTI) &&
             !(pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) && frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass()))) continue;
@@ -2052,7 +2066,7 @@ extern "C" int MS_ABI impl__GetDockingMode_CPaneFrameWnd__UEBA_AW4AFX_DOCK_TYPE_
     const void* pThis) {
     const auto* frame = static_cast<const CPaneFrameWnd*>(pThis);
     const auto* pane = frame ? HostedPane(*frame) : nullptr;
-    return impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(
+    return openmfc::detail::Virtual<112>(impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ)(
         pane && pane->IsKindOf(RUNTIME_CLASS(CBasePane)) ? static_cast<const CBasePane*>(pane) : nullptr);
 }
 
@@ -2073,7 +2087,7 @@ extern "C" void MS_ABI impl__GetPaneList_CPaneFrameWnd__KAXAEAVCObList__PEAUCRun
         if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CBasePane))) continue;
         if (includeTabs && pane->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
             if (sdk::HasClientVtable(pane)) sdk::CallVirtual<void>(pane, sdk::pane::GetPaneList, list, type);
-            else impl__GetPaneList_CBaseTabbedPane__UEAAXAEAVCObList__PEAUCRuntimeClass___Z(
+            else openmfc::detail::Virtual<252>(impl__GetPaneList_CBaseTabbedPane__UEAAXAEAVCObList__PEAUCRuntimeClass___Z)(
                 static_cast<CBaseTabbedPane*>(pane), list, type);
         } else if (!type || pane->GetRuntimeClass() == type) {
             list->AddTail(pane);
@@ -2104,13 +2118,13 @@ extern "C" int MS_ABI impl__OnMouseActivate_CPaneFrameWnd__IEAAHPEAVCWnd__II_Z(
     if (pThis == nullptr) return 0;
     HWND hwnd = HwndOf(pThis);
     CWnd* pPane = reinterpret_cast<CWnd*>(
-        impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+        openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pThis));
     if (hwnd && pPane && pPane->GetSafeHwnd() && ::IsWindow(pPane->GetSafeHwnd())) {
         POINT pt = {};
         ::GetCursorPos(&pt);
         ::ScreenToClient(hwnd, &pt);
         const __int64 ht =
-            impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z(pThis, CPoint(pt), TRUE);
+            openmfc::detail::Virtual<125>(impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z)(pThis, CPoint(pt), TRUE);
         CRuntimeClass* pToolBarClass = impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
         if (pToolBarClass != nullptr &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pToolBarClass) && ht != 1) {
@@ -2246,7 +2260,7 @@ extern "C" void MS_ABI impl__OnNcDestroy_CPaneFrameWnd__IEAAXXZ(void* pThis) {
 extern "C" __int64 MS_ABI impl__OnNcHitTest_CPaneFrameWnd__IEAA_JVCPoint___Z(
     void* pThis, CPoint point) {
     if (pThis == nullptr) return 0;
-    return impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z(pThis, point, 0);
+    return openmfc::detail::Virtual<125>(impl__HitTest_CPaneFrameWnd__UEAA_JVCPoint__H_Z)(pThis, point, 0);
 }
 
 // Symbol: ?OnNcLButtonDblClk@CPaneFrameWnd@@IEAAXIVCPoint@@@Z
@@ -2282,7 +2296,7 @@ extern "C" void MS_ABI impl__OnNcMouseMove_CPaneFrameWnd__IEAAXIVCPoint___Z(
         std::memcpy(&packed, &screen, sizeof(packed));
         if (sdk::HasClientVtable(frame))
             sdk::CallVirtual<void>(frame, sdk::paneFrame::OnTrackCaptionButtons, packed);
-        else impl__OnTrackCaptionButtons_CPaneFrameWnd__MEAAXVCPoint___Z(frame, point);
+        else openmfc::detail::Virtual<143>(impl__OnTrackCaptionButtons_CPaneFrameWnd__MEAAXVCPoint___Z)(frame, point);
     }
     impl__Default_CWnd__IEAA_JXZ(frame);
 }
@@ -2321,15 +2335,17 @@ extern "C" void MS_ABI impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     CDC surface;
     surface.SetOutputDC(hdc);
     if (sdk::HasClientVtable(frame)) sdk::CallVirtual<void>(frame, sdk::paneFrame::OnDrawBorder, &surface);
-    else impl__OnDrawBorder_CPaneFrameWnd__MEAAXPEAVCDC___Z(frame, &surface);
+    else openmfc::detail::Virtual<135>(impl__OnDrawBorder_CPaneFrameWnd__MEAAXPEAVCDC___Z)(frame, &surface);
     surface.ReleaseOutputDC();
     ::IntersectClipRect(hdc, caption.left, caption.top, caption.right, caption.bottom);
     if (!::IsRectEmpty(&redraw))
         ::IntersectClipRect(hdc, redraw.left, redraw.top, redraw.right, redraw.bottom);
     const bool active = ::GetActiveWindow() == window;
-    ::FillRect(hdc, caption, ::GetSysColorBrush(active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION));
+    CDC dc;
+    dc.SetOutputDC(hdc);
+    const COLORREF textColor = CMFCVisualManager::GetInstance()->OnFillMiniFrameCaption(&dc, caption, frame, active);
     ::SetBkMode(hdc, TRANSPARENT);
-    ::SetTextColor(hdc, ::GetSysColor(active ? COLOR_CAPTIONTEXT : COLOR_INACTIVECAPTIONTEXT));
+    ::SetTextColor(hdc, textColor);
     NONCLIENTMETRICSW metrics{sizeof(metrics)};
     HFONT font = nullptr;
     if (::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0)) {
@@ -2337,14 +2353,11 @@ extern "C" void MS_ABI impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(void* pThis) {
         font = ::CreateFontIndirectW(toolWindow ? &metrics.lfSmCaptionFont : &metrics.lfCaptionFont);
     }
     if (font) ::SelectObject(hdc, font);
-    std::wstring text(::GetWindowTextLengthW(window) + 1, L'\0');
-    const int length = ::GetWindowTextW(window, text.data(), static_cast<int>(text.size()));
+    const CString text = frame->GetCaptionText();
     if (!title.IsRectEmpty())
-        ::DrawTextW(hdc, text.data(), length, title, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
+        ::DrawTextW(hdc, text.GetString(), text.GetLength(), title, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
 
-    CDC dc;
-    dc.SetOutputDC(hdc);
-    impl__OnDrawCaptionButtons_CPaneFrameWnd__MEAAXPEAVCDC___Z(frame, &dc);
+    openmfc::detail::Virtual<136>(impl__OnDrawCaptionButtons_CPaneFrameWnd__MEAAXPEAVCDC___Z)(frame, &dc);
     dc.ReleaseOutputDC();
     ::RestoreDC(hdc, saved);
     if (font) ::DeleteObject(font);
@@ -2452,7 +2465,7 @@ extern "C" void MS_ABI impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ(void* pTh
         }
     }
 
-    impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+    openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
         static_cast<CBasePane*>(pane), nullptr, clientRect.left, clientRect.top,
         clientRect.right - clientRect.left, clientRect.bottom - clientRect.top,
         0x34, nullptr);
@@ -2532,7 +2545,7 @@ void CPaneFrameWnd::UpdateToolbarOptionsButton() {
         if (enabled == bool(FindCaptionButton(state, kToolbarOptionsHit))) return;
     }
     if (enabled) {
-        impl__AddButton_CPaneFrameWnd__MEAAXI_Z(this, kToolbarOptionsHit);
+        openmfc::detail::Virtual<142>(impl__AddButton_CPaneFrameWnd__MEAAXI_Z)(this, kToolbarOptionsHit);
         impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(this);
     } else {
         impl__RemoveButton_CPaneFrameWnd__IEAAXI_Z(this, kToolbarOptionsHit);
@@ -2637,7 +2650,7 @@ void CPaneFrameWnd::OnPressButtons(UINT hit) {
         if (::MessageBoxW(window, prompt.GetString(), title.c_str(), MB_OKCANCEL | MB_ICONWARNING) != IDOK ||
             CWnd::FromHandlePermanent(toolbarWindow) != toolbar || ::GetParent(toolbarWindow) != window)
             return;
-        if (!impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ(toolbar)) {
+        if (!openmfc::detail::Virtual<228>(impl__RestoreOriginalState_CMFCToolBar__UEAAHXZ)(toolbar)) {
             for (int i = 0; i < toolbar->GetCount(); ++i) ToggleToolbarButton(*toolbar, i, true);
         }
     } else if (selection <= static_cast<UINT>(buttonCount)) {
@@ -2725,7 +2738,7 @@ static_assert(offsetof(CBasePane, m_dwControlBarStyle) == 0x108,
 extern "C" void MS_ABI impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     CWnd* pPane = reinterpret_cast<CWnd*>(
-        impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+        openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pThis));
     if (pPane == nullptr) return;
     CRuntimeClass* pBasePane = impl__GetThisClass_CBasePane__SAPEAUCRuntimeClass__XZ();
     if (pBasePane == nullptr ||
@@ -2801,10 +2814,10 @@ void CPaneFrameWnd::OnTimer(UINT_PTR timer) {
     if (timer == dockingTimer) {
         CGlobalUtils utils;
         if (auto* manager = utils.GetDockingManager(this))
-            impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(manager, this);
+            openmfc::detail::Virtual<17>(impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z)(manager, this);
         return;
     }
-    if (timer == rollupTimer) impl__OnCheckRollState_CPaneFrameWnd__MEAAXXZ(this);
+    if (timer == rollupTimer) openmfc::detail::Virtual<146>(impl__OnCheckRollState_CPaneFrameWnd__MEAAXXZ)(this);
     if (CWnd::FromHandlePermanent(window) == this) Default();
 }
 
@@ -2895,7 +2908,7 @@ extern "C" void* MS_ABI impl__PaneFromPoint_CPaneFrameWnd__UEAAPEAVCBasePane__VC
     void* pThis, CPoint point, int /*nSensitivity*/, int bCheckVisibility) {
     if (pThis == nullptr) return nullptr;
     CWnd* pPane = reinterpret_cast<CWnd*>(
-        impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+        openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pThis));
     if (pPane == nullptr) return nullptr;
     HWND hPane = pPane->GetSafeHwnd();
     if (hPane == nullptr) return nullptr;
@@ -3017,7 +3030,7 @@ extern "C" void MS_ABI impl__RedrawCaptionButton_CPaneFrameWnd__IEAAXPEAVCMFCCap
 // Symbol: ?RemoveAllCaptionButtons@CPaneFrameWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__RemoveAllCaptionButtons_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     if (!pThis) return;
-    impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<144>(impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ)(pThis);
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
         auto& state = GetState(pThis);
@@ -3031,7 +3044,7 @@ extern "C" void MS_ABI impl__RemoveAllCaptionButtons_CPaneFrameWnd__IEAAXXZ(void
 // Symbol: ?RemoveButton@CPaneFrameWnd@@IEAAXI@Z
 extern "C" void MS_ABI impl__RemoveButton_CPaneFrameWnd__IEAAXI_Z(void* pThis, UINT id) {
     if (!pThis) return;
-    impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<144>(impl__StopCaptionButtonsTracking_CPaneFrameWnd__MEAAXXZ)(pThis);
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
         if (auto* state = FindStatePtr(pThis)) {
@@ -3075,7 +3088,7 @@ extern "C" void MS_ABI impl__RemoveButton_CPaneFrameWnd__IEAAXI_Z(void* pThis, U
 extern "C" void MS_ABI impl__RemoveNonValidPanes_CPaneFrameWnd__UEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     CWnd* pPane = reinterpret_cast<CWnd*>(
-        impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+        openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pThis));
     BOOL bValid = FALSE;
     if (pPane != nullptr && pPane->GetSafeHwnd() != nullptr &&
         ::IsWindow(pPane->GetSafeHwnd())) {
@@ -3140,7 +3153,7 @@ extern "C" void MS_ABI impl__ReplacePane_CPaneFrameWnd__UEAAXPEAVCBasePane__0_Z(
     if (!pThis || !pOldBar || !pNewBar || pOldBar == pNewBar) return;
     openmfc::detail::ReplaceFloatingPaneRegistration(*static_cast<CPaneFrameWnd*>(pThis),
         *static_cast<CBasePane*>(pOldBar), *static_cast<CBasePane*>(pNewBar));
-    impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ)(pThis);
 }
 
 void openmfc::detail::ReplaceFloatingPaneRegistration(
@@ -3222,22 +3235,22 @@ extern "C" int MS_ABI impl__SaveState_CPaneFrameWnd__UEAAHPEB_WI_Z(
     CRuntimeClass* pToolbarClass = impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
     if (pToolbarClass != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pToolbarClass)) {
-        return impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(
+        return openmfc::detail::Virtual<142>(impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z)(
             static_cast<CMFCToolBar*>(pPane), lpszProfileName, nIndex, paneUIID);
     }
     CRuntimeClass* pAdapterClass = impl__GetThisClass_CDockablePaneAdapter__SAPEAUCRuntimeClass__XZ();
     if (pAdapterClass != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pAdapterClass)) {
-        return impl__SaveState_CDockablePaneAdapter__UEAAHPEB_WHI_Z(
+        return openmfc::detail::Virtual<142>(impl__SaveState_CDockablePaneAdapter__UEAAHPEB_WHI_Z)(
             pPane, lpszProfileName, nIndex, paneUIID);
     }
     CRuntimeClass* pPaneClass = impl__GetThisClass_CPane__SAPEAUCRuntimeClass__XZ();
     if (pPaneClass != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pPaneClass)) {
-        return impl__SaveState_CPane__UEAAHPEB_WHI_Z(
+        return openmfc::detail::Virtual<142>(impl__SaveState_CPane__UEAAHPEB_WHI_Z)(
             static_cast<CPane*>(pPane), lpszProfileName, nIndex, paneUIID);
     }
-    return impl__SaveState_CBasePane__UEAAHPEB_WHI_Z(
+    return openmfc::detail::Virtual<142>(impl__SaveState_CBasePane__UEAAHPEB_WHI_Z)(
         static_cast<CBasePane*>(pPane), lpszProfileName, nIndex, paneUIID);
 }
 
@@ -3314,11 +3327,11 @@ extern "C" void MS_ABI impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(
     if ((dwButtons & 0x2) != 0) {
         auto* pane = HostedPane(*static_cast<CPaneFrameWnd*>(pThis));
         if (pane && pane->IsKindOf(RUNTIME_CLASS(CBasePane)) && CanClosePane(*static_cast<CBasePane*>(pane)))
-            impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, HTCLOSE);
+            openmfc::detail::Virtual<142>(impl__AddButton_CPaneFrameWnd__MEAAXI_Z)(pThis, HTCLOSE);
     }
-    if ((dwButtons & 0x1) != 0)  impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, 9);
-    if ((dwButtons & 0x4) != 0)  impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, 8);
-    if ((dwButtons & 0x10) != 0) impl__AddButton_CPaneFrameWnd__MEAAXI_Z(pThis, kToolbarOptionsHit);
+    if ((dwButtons & 0x1) != 0)  openmfc::detail::Virtual<142>(impl__AddButton_CPaneFrameWnd__MEAAXI_Z)(pThis, 9);
+    if ((dwButtons & 0x4) != 0)  openmfc::detail::Virtual<142>(impl__AddButton_CPaneFrameWnd__MEAAXI_Z)(pThis, 8);
+    if ((dwButtons & 0x10) != 0) openmfc::detail::Virtual<142>(impl__AddButton_CPaneFrameWnd__MEAAXI_Z)(pThis, kToolbarOptionsHit);
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
         GetState(pThis).rollupFlags = static_cast<int>(dwButtons);
@@ -3387,8 +3400,8 @@ void openmfc::detail::FinishFloatingFrameRestore(CPaneFrameWnd& frame, bool show
         show = show && state.restoredFrameVisible;
         state.delayShow = show;
     }
-    impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(&frame, buttons);
-    if (buttons & 1) impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(&frame);
+    openmfc::detail::Virtual<101>(impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z)(&frame, buttons);
+    if (buttons & 1) openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ)(&frame);
     if (auto* pane = HostedPane(frame)) {
         std::wstring caption(::GetWindowTextLengthW(pane->m_hWnd) + 1, L'\0');
         ::GetWindowTextW(pane->m_hWnd, caption.data(), static_cast<int>(caption.size()));
@@ -3428,7 +3441,7 @@ extern "C" void MS_ABI impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManage
         }
     }
     auto* pane = id && id != UINT(-1)
-        ? impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(manager, id, TRUE) : nullptr;
+        ? openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(manager, id, TRUE) : nullptr;
     if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CPane)) ||
         !openmfc::detail::RestorePaneInFloatingFrame(*static_cast<CPane*>(pane), *frame, *manager, visible)) {
         if (!HostedPane(*frame)) frame->DestroyWindow();
@@ -3452,7 +3465,7 @@ extern "C" int MS_ABI impl__SetPreDockState_CPaneFrameWnd__UEAAHW4AFX_PREDOCK_ST
     auto* candidate = static_cast<CBasePane*>(bar);
     if (candidate && (candidate == pane || !candidate->IsKindOf(RUNTIME_CLASS(CDockablePane)) ||
             !::IsWindow(candidate->m_hWnd) ||
-            impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(candidate, FALSE) ||
+            openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(candidate, FALSE) ||
             (request == PreDockToTab && !candidate->CanBeAttached()))) return TRUE;
     CGlobalUtils utils;
     auto* manager = utils.GetDockingManager(frame);
@@ -3464,7 +3477,7 @@ extern "C" int MS_ABI impl__SetPreDockState_CPaneFrameWnd__UEAAHW4AFX_PREDOCK_ST
     const bool wasDragging = openmfc::detail::EndPaneFrameDockDrag(*frame);
     if (auto* docked = DockPaneToDrop(*pane, drop, method)) {
         if (wasDragging && ::GetKeyState(VK_LBUTTON) < 0)
-            impl__EnterDragMode_CPane__MEAAXH_Z(docked, FALSE);
+            openmfc::detail::Virtual<199>(impl__EnterDragMode_CPane__MEAAXH_Z)(docked, FALSE);
     }
     return FALSE;
 }
@@ -3495,7 +3508,7 @@ extern "C" void MS_ABI impl__SetRollUpTimer_CPaneFrameWnd__IEAAXXZ(void* pThis) 
         std::lock_guard<std::mutex> lock(g_other6Mutex);
         GetState(pThis).rollupTimerID = static_cast<int>(nNew);
     }
-    impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z(pThis, dwButtons | 1UL);
+    openmfc::detail::Virtual<101>(impl__SetCaptionButtons_CPaneFrameWnd__UEAAXK_Z)(pThis, dwButtons | 1UL);
 }
 
 // Symbol: ?ShowButton@CPaneFrameWnd@@IEAAXIH@Z

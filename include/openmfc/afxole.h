@@ -963,18 +963,19 @@ public:
     // Filter overrides
 
 public:
-    int m_nBusyCount;
+    BOOL m_bRegistered;
+    LONG m_nBusyCount;
     BOOL m_bEnableBusy;
     BOOL m_bEnableNotResponding;
-    SERVERCALL m_nBusyReply;
+    BOOL m_bUnblocking;
     DWORD m_nRetryReply;
+    DWORD m_nBusyReply;
     DWORD m_nTimeout;
 
 public:
     // Nested COM message filter (implements IMessageFilter)
     class XMessageFilter : public IMessageFilter {
     public:
-        XMessageFilter() : m_pMessageFilter(nullptr), m_refCount(0) {}
         // IUnknown
         STDMETHOD(QueryInterface)(REFIID riid, void** ppv);
         STDMETHOD_(ULONG, AddRef)();
@@ -986,12 +987,10 @@ public:
                                              DWORD dwTickCount, DWORD dwRejectType);
         STDMETHOD_(ULONG, MessagePending)(HTASK htaskCallee,
                                           DWORD dwTickCount, DWORD dwType);
-        COleMessageFilter* m_pMessageFilter;
-        LONG m_refCount;
+        COleMessageFilter* Outer();
     };
     friend class XMessageFilter;
     XMessageFilter m_xMessageFilter;
-    char _olemessagefilter_padding[32];
 
 public:
     // Virtual functions in the order of the public headers.
@@ -1996,11 +1995,7 @@ public:
     BOOL OnVerifyFile(LPCTSTR lpszFileName);
 
     CLSID GetClassID() const { return m_clsid; }
-    const wchar_t* GetProgID() const { return m_strProgID; }
-
-    // Connection points
-    void ConnectTemplate(COleTemplateServer* pTemplate);
-    COleTemplateServer* GetTemplate() const { return m_pTemplate; }
+    const wchar_t* GetProgID() const { return m_lpszProgID; }
 
     void CommonConstruct(REFCLSID clsid, CRuntimeClass* pRuntimeClass,
                          BOOL bMultiInstance, BOOL bFreeOnRelease, const wchar_t* lpszProgID);
@@ -2008,8 +2003,6 @@ public:
     // Nested COM class factory (implements IClassFactory2)
     class XClassFactory : public IClassFactory2 {
     public:
-        explicit XClassFactory(COleObjectFactory* pOuter);
-
         // IUnknown
         STDMETHOD(QueryInterface)(REFIID riid, void** ppv);
         STDMETHOD_(ULONG, AddRef)();
@@ -2023,22 +2016,22 @@ public:
         STDMETHOD(CreateInstanceLic)(IUnknown* pUnkOuter, IUnknown* pUnkReserved,
                                      REFIID riid, BSTR bstrKey, void** ppv);
 
-        COleObjectFactory* m_pOuter;
-        LONG m_refCount;
-        LONG m_lockCount;
+        COleObjectFactory* Outer();
     };
 
 public:
+    COleObjectFactory* m_pNextFactory;
+    DWORD m_dwRegister;
     CLSID m_clsid;
     CRuntimeClass* m_pRuntimeClass;
     BOOL m_bMultiInstance;
-    CString m_strProgID;
-    DWORD m_dwRegister;
-    COleTemplateServer* m_pTemplate;
+    int m_nFlags;
+    LPCWSTR m_lpszProgID;
+    BYTE m_bLicenseChecked;
+    BYTE m_bLicenseValid;
+    BYTE m_bRegistered;
+    BYTE m_bOAT;
     XClassFactory m_xClassFactory;
-
-protected:
-    char _oleobjectfactory_padding[24];
 
 public:
     // Virtual functions in the order of the public headers.
@@ -2076,9 +2069,10 @@ public:
 
 public:
     CDocTemplate* m_pDocTemplate;
-
-protected:
 };
+static_assert(sizeof(COleMessageFilter) == 104);
+static_assert(sizeof(COleObjectFactory) == 136);
+static_assert(sizeof(COleTemplateServer) == 144);
 
 //=============================================================================
 // COleControlSite - OLE Control Site

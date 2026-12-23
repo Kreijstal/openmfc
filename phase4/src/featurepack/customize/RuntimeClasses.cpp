@@ -23,7 +23,11 @@
 #define MFC_MISC_CTRLS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-MFC_MISC_CTRLS_DESC(CMFCMousePropertyPage, 1072, 0xFFFF, &CPropertyPage::classCPropertyPage);
+#define MFC_MISC_CTRLS_DESC_CREATE(Cls, Size, Schema, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
+MFC_MISC_CTRLS_DESC_CREATE(CMFCMousePropertyPage, 1072, 0xFFFF, &CPropertyPage::classCPropertyPage);
 #undef MFC_MISC_CTRLS_DESC
 
 #define MFC_MISC_CTRLS_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -73,9 +77,13 @@ extern CRuntimeClass classCMFCCustomizeButton;
 #define TOOLBAR_CUSTOMIZE_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsCommandsPropertyPage, 848, 0xFFFF, &CPropertyPage::classCPropertyPage);
+#define TOOLBAR_CUSTOMIZE_DESC_CREATE(Cls, Size, Schema, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
+TOOLBAR_CUSTOMIZE_DESC_CREATE(CMFCToolBarsCommandsPropertyPage, 848, 0xFFFF, &CPropertyPage::classCPropertyPage);
 TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsCustomizeDialog, 3512, 0xFFFF, &CPropertySheet::classCPropertySheet);
-TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsKeyboardPropertyPage, 2552, 0xFFFF, &CPropertyPage::classCPropertyPage);
+TOOLBAR_CUSTOMIZE_DESC_CREATE(CMFCToolBarsKeyboardPropertyPage, 2552, 0xFFFF, &CPropertyPage::classCPropertyPage);
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarsListPropertyPage__SAPEAVCObject__XZ();
 static CRuntimeClass* AFXAPI ListPageBaseClass() { return &CPropertyPage::classCPropertyPage; }
 CRuntimeClass classCMFCToolBarsListPropertyPage = { "CMFCToolBarsListPropertyPage", 0x718, 0xffff,
@@ -84,7 +92,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarsMenuPropertyPage__SAPE
 static CRuntimeClass* AFXAPI MenuPageBaseClass() { return &CPropertyPage::classCPropertyPage; }
 CRuntimeClass classCMFCToolBarsMenuPropertyPage = { "CMFCToolBarsMenuPropertyPage", 0xac0, 0xffff,
     impl__CreateObject_CMFCToolBarsMenuPropertyPage__SAPEAVCObject__XZ, MenuPageBaseClass, nullptr, nullptr };
-TOOLBAR_CUSTOMIZE_DESC(CMFCToolBarsOptionsPropertyPage, 1992, 0xFFFF, &CPropertyPage::classCPropertyPage);
+TOOLBAR_CUSTOMIZE_DESC_CREATE(CMFCToolBarsOptionsPropertyPage, 1992, 0xFFFF, &CPropertyPage::classCPropertyPage);
 #undef TOOLBAR_CUSTOMIZE_DESC
 
 #define TOOLBAR_CUSTOMIZE_GETTERS(Cls, GetThisSym, GetRtSym) \

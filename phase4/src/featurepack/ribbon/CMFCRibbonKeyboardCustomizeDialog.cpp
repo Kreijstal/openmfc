@@ -2,6 +2,8 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCommandList.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCRibbonKeyboardCustomizeDialog__KAPEBUAFX_MSGMAP__XZ();
 
 extern "C" void* MS_ABI impl___0CMFCAcceleratorKeyAssignCtrl__QEAA_XZ(void*);
@@ -248,7 +250,7 @@ void KeyboardDialog::ChangeCommand() {
     description.Empty();
     if (selectedCommand) {
         alignas(CString) BYTE storage[sizeof(CString)];
-        CString* text = impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+        CString* text = openmfc::detail::Virtual<51>(impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ)(
             selectedCommand, reinterpret_cast<CString*>(storage));
         description = *text;
         text->~CString();
@@ -383,13 +385,14 @@ INT_PTR OpenMfcCustomizeRibbonKeyboard(CMFCRibbonBar* ribbon, CWnd* owner) {
 // Symbol: ??0CMFCRibbonKeyboardCustomizeDialog@@QEAA@PEAVCMFCRibbonBar@@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonKeyboardCustomizeDialog__QEAA_PEAVCMFCRibbonBar__PEAVCWnd___Z(
     void* place, CMFCRibbonBar* ribbon, CWnd* owner) {
+    const openmfc::detail::tables::InstallOnReturn installTable(place, openmfc::detail::tables::of::CMFCRibbonKeyboardCustomizeDialog);
     return new (place) KeyboardDialog(ribbon, owner);
 }
 
 // Symbol: ??1CMFCRibbonKeyboardCustomizeDialog@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonKeyboardCustomizeDialog__UEAA_XZ(
     KeyboardDialog* self) {
-    if (self) self->~KeyboardDialog();
+    if (self) self->KeyboardDialog::~KeyboardDialog();
 }
 
 // Symbol: ?AddKeyEntry@CMFCRibbonKeyboardCustomizeDialog@@IEAAXPEAUtagACCEL@@@Z

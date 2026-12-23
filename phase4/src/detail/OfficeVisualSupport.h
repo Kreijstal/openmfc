@@ -25,28 +25,25 @@ inline ElementLook Look(const CMFCRibbonBaseElement* element, bool fullLayout = 
         if ((own && !fullLayout) || (state && !rs::RectIsEmpty(state->rect))) {
             if (!state) return look;
             look.rect = CRect(state->rect);
-            look.hot = state->bIsHighlighted != FALSE;
-            look.pressed = state->bIsPressed != FALSE;
-            look.disabled = state->bIsDisabled != FALSE;
-            look.checked = state->bIsChecked != FALSE;
-            look.dropped = state->bIsDroppedDown != FALSE;
-            look.focused = state->bIsFocused != FALSE;
+            look.hot = element->IsHighlighted() != FALSE;
+            look.pressed = element->IsPressed() != FALSE;
+            look.disabled = element->IsDisabled() != FALSE;
+            look.checked = element->IsChecked() != FALSE;
+            look.dropped = element->IsDroppedDown() != FALSE;
+            look.focused = element->IsFocused() != FALSE;
             look.quickAccess = state->bQuickAccessMode != FALSE;
             return look;
         }
     }
     const auto* bytes = reinterpret_cast<const BYTE*>(element);
     const auto field = [&](size_t offset) { return *reinterpret_cast<const BOOL*>(bytes + offset) != FALSE; };
-    const auto flag = [&](unsigned slot, size_t offset) {
-        return own ? field(offset) : rs::VSlot<rs::BoolGetterFn>(element, slot)(element) != FALSE;
-    };
     look.rect = CRect(*reinterpret_cast<const RECT*>(bytes + 0xc8));
-    look.hot = flag(rs::kSlotIsHighlighted, 0x13c);
-    look.focused = flag(rs::kSlotIsFocused, 0x140);
-    look.pressed = flag(rs::kSlotIsPressed, 0x144);
-    look.disabled = flag(rs::kSlotIsDisabled, 0x148);
-    look.checked = flag(rs::kSlotIsChecked, 0x14c);
-    look.dropped = flag(rs::kSlotIsDroppedDown, 0x154);
+    look.hot = element->IsHighlighted() != FALSE;
+    look.focused = element->IsFocused() != FALSE;
+    look.pressed = element->IsPressed() != FALSE;
+    look.disabled = element->IsDisabled() != FALSE;
+    look.checked = element->IsChecked() != FALSE;
+    look.dropped = element->IsDroppedDown() != FALSE;
     look.quickAccess = field(0x138);
     return look;
 }

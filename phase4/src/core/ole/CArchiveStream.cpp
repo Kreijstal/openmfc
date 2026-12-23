@@ -80,6 +80,7 @@
 #include <objbase.h>
 
 #include "openmfc/afx.h"
+#include "detail/ClassTables.h"
 
 #if defined(__GNUC__) || defined(__clang__)
 #  define MS_ABI __attribute__((ms_abi))
@@ -159,6 +160,7 @@ inline S_CArchiveStream* Self(void* pThis) { return static_cast<S_CArchiveStream
 // Deviation: the vptr stored is this file's kCArchiveStreamVtbl (see header).
 // Symbol: ??0CArchiveStream@@QEAA@PEAVCArchive@@@Z
 extern "C" void* MS_ABI impl___0CArchiveStream__QEAA_PEAVCArchive___Z(void* pThis, CArchive* pArchive) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CArchiveStream);
     S_CArchiveStream* self = Self(pThis);
     self->m_pArchive = pArchive;
     self->vptr = kCArchiveStreamVtbl;

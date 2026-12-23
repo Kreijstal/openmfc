@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <new>
+#include "detail/VirtualCall.h"
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_COutlookOptionsDlg__KAPEBUAFX_MSGMAP__XZ();
 
 // COutlookOptionsDlg is private to the Outlook bar. Its controls and parent
@@ -118,7 +119,7 @@ static_assert(sizeof(S_IntArray) == 0x28);
 
 CWnd* MainWnd() {
     CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-    return pThread != nullptr ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread) : nullptr;
+    return pThread != nullptr ? openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread) : nullptr;
 }
 
 } // namespace
@@ -226,14 +227,14 @@ extern "C" int MS_ABI impl__OnInitDialog_COutlookOptionsDlg__MEAAHXZ(void* pThis
     if (d->m_pParent != nullptr) {
         for (int i = 0; i < d->m_pParent->GetTabsCount(); i++) {
             CString strLabel;
-            impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+            openmfc::detail::Virtual<113>(impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
                 d->m_pParent, i, strLabel);
             const int nIndex = static_cast<int>(ListSend(d, LB_ADDSTRING, 0,
                                                          reinterpret_cast<LPARAM>(static_cast<LPCTSTR>(strLabel))));
             ListSend(d, LB_SETITEMDATA, static_cast<WPARAM>(static_cast<INT_PTR>(nIndex)),
                      static_cast<LPARAM>(static_cast<INT_PTR>(i)));
             impl__SetCheck_CCheckListBox__QEAAXHH_Z(List(d), nIndex,
-                                                    impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(d->m_pParent, i));
+                                                    openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(d->m_pParent, i));
         }
     }
     ListSend(d, LB_SETCURSEL, 0);
@@ -283,8 +284,8 @@ extern "C" void MS_ABI impl__OnOK_COutlookOptionsDlg__MEAAXXZ(void* pThis) {
         const int iTab = static_cast<int>(ListSend(d, LB_GETITEMDATA, static_cast<WPARAM>(static_cast<INT_PTR>(i))));
         const int bCheck = impl__GetCheck_CCheckListBox__QEAAHH_Z(List(d), i);
         if (d->m_pParent != nullptr &&
-            bCheck != impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(d->m_pParent, iTab)) {
-            impl__ShowTab_CMFCBaseTabCtrl__UEAAHHHHH_Z(d->m_pParent, iTab, bCheck, FALSE, FALSE);
+            bCheck != openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(d->m_pParent, iTab)) {
+            openmfc::detail::Virtual<108>(impl__ShowTab_CMFCBaseTabCtrl__UEAAHHHHH_Z)(d->m_pParent, iTab, bCheck, FALSE, FALSE);
         }
         arTabsOrder.Add(iTab);
     }
@@ -340,7 +341,7 @@ extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
     CArray<int, int> arTabsOrder;
     if (!arDefault.m_nSize) impl__FillDefaultTabsOrderArray_CBaseTabbedPane__QEAAXXZ(pBar);
     for (INT_PTR i = 0; i < arDefault.m_nSize; ++i) {
-        const int iTab = impl__GetTabByID_CMFCBaseTabCtrl__UEBAHH_Z(d->m_pParent, arDefault.m_pData[i]);
+        const int iTab = openmfc::detail::Virtual<138>(impl__GetTabByID_CMFCBaseTabCtrl__UEBAHH_Z)(d->m_pParent, arDefault.m_pData[i]);
         if (iTab < 0) return;
         arTabsOrder.Add(iTab);
     }
@@ -349,7 +350,7 @@ extern "C" void MS_ABI impl__OnReset_COutlookOptionsDlg__IEAAXXZ(void* pThis) {
     for (std::ptrdiff_t i = 0; i < arTabsOrder.GetSize(); i++) {
         const int iTab = arTabsOrder[i];
         CString strLabel;
-        impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        openmfc::detail::Virtual<113>(impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
             d->m_pParent, iTab, strLabel);
         const int nIndex = static_cast<int>(ListSend(d, LB_ADDSTRING, 0,
                                                      reinterpret_cast<LPARAM>(static_cast<LPCTSTR>(strLabel))));

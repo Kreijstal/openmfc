@@ -8,6 +8,7 @@
 #include <vssym32.h>
 #include "detail/RibbonElementSideState.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/VirtualCall.h"
 // CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
 // mirrored by openmfc::detail::cmfccaptionbar::CB (m_bDrawBackground at 0x404
 // is the flag retail's caption-bar bodies and the two caption-bar visual-manager
@@ -417,7 +418,7 @@ extern "C" void MS_ABI impl__GetTabFrameColors_CMFCVisualManager__UEAAXPEBVCMFCB
     if (pTabWnd && pTabWnd->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) &&
             static_cast<const CMFCTabCtrl*>(pTabWnd)->IsOneNoteStyle()) {
         const int active = pTabWnd->GetActiveTab();
-        const COLORREF color = active >= 0 ? impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(pTabWnd, active) : CLR_INVALID;
+        const COLORREF color = active >= 0 ? openmfc::detail::Virtual<121>(impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z)(pTabWnd, active) : CLR_INVALID;
         if (color != CLR_INVALID) clrFace = color;
     }
     static thread_local VmTabBrush face, black;
@@ -1085,7 +1086,8 @@ void CMFCVisualManager::OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar*, CRect 
 void CMFCVisualManager::OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar*, CRect rect) { OnDrawMenuResizeBar(pDC, rect, 1); }
 void CMFCVisualManager::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::Classic, dc, bounds, index, active, tabs, false);
+    DrawTab(TabStyle::Classic, dc, bounds, index, active, tabs);
+    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }
 void CMFCVisualManager::OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl*, int, BOOL bIsHilited, BOOL bIsPressed) { FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHilited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE)), g_visualBorderColor); }
 void CMFCVisualManager::OnDrawTabCloseButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl*, BOOL bIsHilited, BOOL bIsPressed, BOOL bIsDisabled) { OnDrawTabButton(pDC, rect, nullptr, 0, bIsHilited, bIsPressed); DrawRectText(pDC, rect, L"x", bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_BTNTEXT)); }
@@ -1130,7 +1132,7 @@ void CMFCVisualManager::OnDrawTasksGroupCaption(CDC* dc, CMFCTasksPaneTaskGroup*
     CRect bounds(group.m_rect);
     if (bounds.IsRectEmpty()) return;
     FillAndFrame(dc, bounds, ::GetSysColor(group.m_bIsSpecial ? COLOR_ACTIVECAPTION : COLOR_BTNFACE), g_visualBorderColor);
-    impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z(
+    openmfc::detail::Virtual<93>(impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z)(
         this, dc, item, m_nGroupCaptionHorzOffset, hot, selected, collapse);
     bounds.left += m_nGroupCaptionHorzOffset + (group.m_hIcon ? group.m_sizeIcon.cx : 0);
     COLORREF text = hot ? group.m_clrTextHot : group.m_clrText;
@@ -1566,8 +1568,8 @@ extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VC
     CMFCVisualManager* /*pThis*/, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
 {
     if (pTabWnd == nullptr) return FALSE;
-    const int iActive = impl__GetTabNumberToDetach_CMFCBaseTabCtrl__MEBAHH_Z(pTabWnd, -1);
-    const unsigned long clr = impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(pTabWnd, iActive);
+    const int iActive = openmfc::detail::Virtual<178>(impl__GetTabNumberToDetach_CMFCBaseTabCtrl__MEBAHH_Z)(pTabWnd, -1);
+    const unsigned long clr = openmfc::detail::Virtual<121>(impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z)(pTabWnd, iActive);
     if (clr == static_cast<unsigned long>(-1)) return FALSE;
     const RECT r = VmRect(rect);
     impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(pDC, &r, clr);
@@ -1716,7 +1718,7 @@ extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManager__
 {
     if (!pThis) return 0;
     if (pFrameWnd != nullptr) {
-        void* pPane = impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pFrameWnd);
+        void* pPane = openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pFrameWnd);
         if (pPane != nullptr &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 reinterpret_cast<const CObject*>(pPane),
@@ -1801,7 +1803,7 @@ extern "C" void MS_ABI impl__OnFillRibbonEdit_CMFCVisualManager__UEAAXPEAVCDC__P
 extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton)
 {
-    return impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(pThis, pDC, pButton);
+    return openmfc::detail::Virtual<144>(impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z)(pThis, pDC, pButton);
 }
 
 // CMFCVisualManager::OnFillRibbonMenuFrame(CDC*, CMFCRibbonMainPanel*, CRect)
@@ -2053,45 +2055,65 @@ bool UseGradients(HDC dc) {
 
 COLORREF TabBackground(const CMFCBaseTabCtrl* tabs, int index, BOOL active) {
     if (!tabs || index < 0) return CLR_INVALID;
-    const auto color = impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(tabs, index);
+    const auto color = openmfc::detail::Virtual<121>(impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z)(tabs, index);
     return color != CLR_INVALID || !active ? color : tabs->GetActiveTabColor();
 }
 }
 
 void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs, COLORREF text) {
     HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    auto* entry = tabs ? tabs->GetTabInfo(index) : nullptr;
-    if (!hdc || !entry || bounds.IsRectEmpty()) return;
+    CString label;
+    if (!hdc || !tabs || bounds.IsRectEmpty() || !tabs->GetTabLabel(index, label)) return;
     const int saved = ::SaveDC(hdc);
     if (!saved) return;
     ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-    bounds.DeflateRect(5, 1);
-    if (active && !tabs->GetTabCloseButton().IsRectEmpty())
+    bounds.DeflateRect(6, 0);
+    if (active && tabs->IsActiveTabCloseButton() && !tabs->GetTabCloseButton().IsRectEmpty())
         bounds.right = (std::min)(bounds.right, tabs->GetTabCloseButton().left - 1);
-    const auto images = tabs->GetImageListHandle();
-    const auto icon = entry->m_hIcon;
-    if (icon || (images && entry->m_uiIcon != UINT(-1))) {
-        const auto size = icon ? CSize(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON))
-                               : tabs->GetImageSize();
-        const int x = entry->m_bIconOnly ? bounds.left + (bounds.Width() - size.cx) / 2 : bounds.left;
+
+    const CSize smallIcon(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
+    const auto* list = tabs->GetImageList();
+    const HIMAGELIST images = list ? list->GetSafeHandle() : nullptr;
+    const UINT image = tabs->GetTabIcon(index);
+    HICON icon = tabs->GetTabHicon(index);
+    CSize size(0, 0);
+    bool listed = false;
+    if (icon) {
+        const CSize imageSize = tabs->GetImageSize();
+        size = CSize((std::max)(imageSize.cx, smallIcon.cx), (std::max)(imageSize.cy, smallIcon.cy));
+    } else if (images && image < static_cast<UINT>(::ImageList_GetImageCount(images))) {
+        int width = 0, height = 0;
+        listed = ::ImageList_GetIconSize(images, &width, &height) && width > 0 && height > 0;
+        size = CSize(width, height);
+    }
+    if (const auto* entry = !icon && !listed ? tabs->GetTabInfo(index) : nullptr; entry && entry->m_hIcon) {
+        icon = entry->m_hIcon;   // the icon of the document window
+        size = smallIcon;
+    }
+    const bool iconOnly = tabs->IsTabIconOnly(index) != FALSE;
+    if ((icon || listed) && size.cx <= bounds.Width()) {
+        const int x = iconOnly ? bounds.left + (bounds.Width() - size.cx) / 2 : bounds.left;
         const int y = bounds.top + (bounds.Height() - size.cy) / 2;
+        const int clip = ::SaveDC(hdc);
+        ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
         if (icon) ::DrawIconEx(hdc, x, y, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
-        else ::ImageList_Draw(images, entry->m_uiIcon, hdc, x, y, ILD_TRANSPARENT);
+        else ::ImageList_Draw(images, image, hdc, x, y, ILD_TRANSPARENT);
+        ::RestoreDC(hdc, clip);
         bounds.left += size.cx + 4;
     }
-    if (!entry->m_bIconOnly) {
-        if (text == CLR_INVALID) text = entry->m_clrText;
+    if (!iconOnly) {
+        if (text == CLR_INVALID) text = tabs->GetTabTextColor(index);
         if (text == CLR_INVALID) text = active ? tabs->GetActiveTabTextColor() : ::GetSysColor(COLOR_BTNTEXT);
         ::SetTextColor(hdc, text);
         ::SetBkMode(hdc, TRANSPARENT);
-        ::DrawTextW(hdc, entry->m_strText.GetString(), -1, bounds, DT_SINGLELINE | DT_VCENTER |
+        ::DrawTextW(hdc, label.GetString(), -1, bounds, DT_SINGLELINE | DT_VCENTER |
             DT_CENTER | DT_END_ELLIPSIS | (tabs->LabelNoPrefix() ? DT_NOPREFIX : 0));
     }
     ::RestoreDC(hdc, saved);
 }
 
 void DrawTab(TabStyle style, CDC* dc, CRect bounds, int index, BOOL active,
-             const CMFCBaseTabCtrl* tabs, bool content) {
+             const CMFCBaseTabCtrl* tabs) {
     HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
     if (!hdc || bounds.IsRectEmpty()) return;
     const int saved = ::SaveDC(hdc);
@@ -2126,7 +2148,6 @@ void DrawTab(TabStyle style, CDC* dc, CRect bounds, int index, BOOL active,
         ::DeleteObject(region);
     }
     ::RestoreDC(hdc, saved);
-    if (content) DrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }
 
 void EraseTabs(TabStyle style, CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs, CMFCButton* button) {
@@ -2397,21 +2418,20 @@ COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect* 
     if (part == RibbonPart::Scroll) {
         const auto* scroll = static_cast<const CMFCRibbonCategoryScroll*>(element);
         rect = scroll->rect;
-        highlighted = scroll->bIsHighlighted != FALSE;
         left = scroll->left != FALSE;
-        if (const auto* state = openmfc::ribbon_side::Find(scroll)) {
-            pressed = state->bIsPressed != FALSE;
-            disabled = state->bIsDisabled != FALSE;
-        }
+        highlighted = scroll->IsHighlighted() != FALSE;
+        pressed = scroll->IsPressed() != FALSE;
+        disabled = scroll->IsDisabled() != FALSE;
     } else {
         std::lock_guard<std::recursive_mutex> lock(openmfc::ribbon_side::Mutex());
         const auto* state = openmfc::ribbon_side::Find(openmfc::ribbon_side::Element(element));
         if (!state) return CLR_INVALID;
         rect = bounds ? *bounds : CRect(state->rect);
-        pressed = state->bIsPressed || state->bIsDroppedDown;
-        checked = state->bIsChecked;
-        highlighted = state->bIsHighlighted || state->bIsFocused;
-        disabled = state->bIsDisabled != FALSE;
+        const auto* item = openmfc::ribbon_side::Element(element);
+        pressed = item->IsPressed() || item->IsDroppedDown();
+        checked = item->IsChecked() != FALSE;
+        highlighted = item->IsHighlighted() || item->IsFocused();
+        disabled = item->IsDisabled() != FALSE;
         menu = state->pParentMenu != nullptr;
         if (part == RibbonPart::Group) {
             const auto items = openmfc::ribbon_side::Items(openmfc::ribbon_side::Element(element));

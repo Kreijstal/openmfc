@@ -3,6 +3,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonMainPanel.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 using openmfc::ribbon_bar::MainPanel;
@@ -25,7 +26,7 @@ void MainPanel::AddRight(CMFCRibbonBaseElement* element, int width) {
     if (right) impl__Remove_CMFCRibbonPanel__QEAAHHH_Z(this, position, TRUE);
     right = element;
     rightWidth = width;
-    impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(this, element, position);
+    openmfc::detail::Virtual<55>(impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z)(this, element, position);
 }
 
 void MainPanel::Layout(CDC* dc, CRect bounds) {
@@ -66,7 +67,7 @@ void MainPanel::Layout(CDC* dc, CRect bounds) {
     }
     if (right) {
         rs::PlaceElement(right, dc, {split, commands.top, x, bottom});
-        if (recent) impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(
+        if (recent) openmfc::detail::Virtual<75>(impl__OnAfterChangeRect_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z)(
             static_cast<CMFCRibbonButtonsGroup*>(right), dc);
     }
     for (int i = GetCount() - 1; i >= GetCount() - bottomCount; --i) {
@@ -83,7 +84,7 @@ CMFCRibbonMainPanel::~CMFCRibbonMainPanel() {}
 extern "C" void MS_ABI impl__Add_CMFCRibbonMainPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
     MainPanel* self, CMFCRibbonBaseElement* element) {
     if (!self || !element) return;
-    impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(self, element, self->MenuCount());
+    openmfc::detail::Virtual<55>(impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z)(self, element, self->MenuCount());
 }
 
 // Symbol: ?AddRecentFilesList@CMFCRibbonMainPanel@@QEAAXPEB_WH@Z
@@ -137,7 +138,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonMainPanel__MEAAXPEAVCDC___Z(
         auto* item = self->GetElement(i);
         if (!item) continue;
         if (rs::IsKindOf(item, "CMFCRibbonRecentFilesList"))
-            impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z(static_cast<CMFCRibbonButtonsGroup*>(item), dc);
+            openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonRecentFilesList__MEAAXPEAVCDC___Z)(static_cast<CMFCRibbonButtonsGroup*>(item), dc);
         else rs::DrawElement(item, dc);
     }
 }

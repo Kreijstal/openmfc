@@ -3,6 +3,7 @@
 #include "openmfc/afxmfc.h"
 
 #include <new>
+#include "detail/VirtualCall.h"
 
 extern "C" {
 extern BOOL impl__m_bCustomizeMode_CMFCToolBar__1HA;
@@ -37,22 +38,22 @@ BOOL CMFCToolBarDropTarget::Register(CMFCToolBar* owner) {
 
 DROPEFFECT CMFCToolBarDropTarget::OnDragEnter(CWnd*, COleDataObject* data, DWORD keys, CPoint point) {
     return Accepts(data) ?
-        impl__OnDragEnter_CMFCToolBar__MEAAKPEAVCOleDataObject__KVCPoint___Z(m_pOwner, data, keys, point) : DROPEFFECT_NONE;
+        openmfc::detail::Virtual<246>(impl__OnDragEnter_CMFCToolBar__MEAAKPEAVCOleDataObject__KVCPoint___Z)(m_pOwner, data, keys, point) : DROPEFFECT_NONE;
 }
 
 void CMFCToolBarDropTarget::OnDragLeave(CWnd*) {
     if (!m_pOwner) AfxThrowInvalidArgException();
-    impl__OnDragLeave_CMFCToolBar__MEAAXXZ(m_pOwner);
+    openmfc::detail::Virtual<247>(impl__OnDragLeave_CMFCToolBar__MEAAXXZ)(m_pOwner);
 }
 
 DROPEFFECT CMFCToolBarDropTarget::OnDragOver(CWnd*, COleDataObject* data, DWORD keys, CPoint point) {
     return Accepts(data) ?
-        impl__OnDragOver_CMFCToolBar__MEAAKPEAVCOleDataObject__KVCPoint___Z(m_pOwner, data, keys, point) : DROPEFFECT_NONE;
+        openmfc::detail::Virtual<248>(impl__OnDragOver_CMFCToolBar__MEAAKPEAVCOleDataObject__KVCPoint___Z)(m_pOwner, data, keys, point) : DROPEFFECT_NONE;
 }
 
 DROPEFFECT CMFCToolBarDropTarget::OnDropEx(CWnd*, COleDataObject* data, DROPEFFECT effect, DROPEFFECT, CPoint point) {
     if (!Accepts(data) || effect == DROPEFFECT_NONE) return DROPEFFECT_NONE;
-    const BOOL dropped = impl__OnDrop_CMFCToolBar__MEAAHPEAVCOleDataObject__KVCPoint___Z(m_pOwner, data, effect, point);
+    const BOOL dropped = openmfc::detail::Virtual<245>(impl__OnDrop_CMFCToolBar__MEAAHPEAVCOleDataObject__KVCPoint___Z)(m_pOwner, data, effect, point);
     impl__m_DropSource_CMFCToolBar__1VCMFCToolBarDropSource__A.m_bDeleteOnDrop = FALSE;
     return dropped ? effect : DROPEFFECT_NONE;
 }

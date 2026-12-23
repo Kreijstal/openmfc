@@ -24,7 +24,10 @@ void tbb_Serialize(CMFCToolBarButton* b, CArchive* par) {
         ar >> u; b->m_bText = u;
         ar >> u; b->m_bImage = u;
         ar >> u; b->m_bVisible = u;
-        if (b->m_bUserButton) b->m_iUserImage = img; else b->m_iImage = img;
+        const BOOL image = b->m_bImage, label = b->m_bText;
+        b->SetImage(img);
+        b->m_bImage = image;
+        b->m_bText = label;
     }
 }
 void tbb_CopyFrom(CMFCToolBarButton* d, const CMFCToolBarButton* s) {

@@ -83,6 +83,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 #ifndef MS_ABI
 #  if defined(__GNUC__) || defined(__clang__)
@@ -523,6 +525,7 @@ extern "C" void* OpenMfcGetAfxMouseManager() {
 // The ENSURE comes after the member initialisation, as in retail.
 // Symbol: ??0CMouseManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMouseManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMouseManager);
     S_CMouseManager* self = Self(pThis);
     self->vfptr = const_cast<void**>(kMouseManagerVtbl);
     MM_MapInit(&self->m_ViewsNames);
@@ -705,11 +708,11 @@ extern "C" int MS_ABI impl__LoadState_CMouseManager__QEAAHPEB_W_Z(void* pThis, c
     MM_RegPath strProfileName(lpszProfileName);
     MM_SettingsStoreSP regSP;
     void* pStore = regSP.Create(FALSE, TRUE);
-    if (pStore == nullptr || !impl__Open_CSettingsStore__UEAAHPEB_W_Z(pStore, strProfileName.psz)) return FALSE;
+    if (pStore == nullptr || !openmfc::detail::Virtual<6>(impl__Open_CSettingsStore__UEAAHPEB_W_Z)(pStore, strProfileName.psz)) return FALSE;
 
     unsigned char* lpbData = nullptr;
     unsigned int uiDataSize = 0;
-    if (!impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z(pStore, kMouseEntryName, &lpbData, &uiDataSize)) return FALSE;
+    if (!openmfc::detail::Virtual<19>(impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z)(pStore, kMouseEntryName, &lpbData, &uiDataSize)) return FALSE;
 
     BOOL bResult = FALSE;
     {
@@ -765,13 +768,13 @@ extern "C" int MS_ABI impl__SaveState_CMouseManager__QEAAHPEB_W_Z(void* pThis, c
         impl__Flush_CArchive__QEAAXXZ(pAr);
         impl___1CArchive__QEAA_XZ(pAr);
     }
-    const unsigned int uiDataSize = static_cast<unsigned int>(impl__GetLength_CMemFile__UEBA_KXZ(pFile));
+    const unsigned int uiDataSize = static_cast<unsigned int>(openmfc::detail::Virtual<15>(impl__GetLength_CMemFile__UEBA_KXZ)(pFile));
     unsigned char* lpbData = impl__Detach_CMemFile__QEAAPEAEXZ(pFile);
     if (lpbData != nullptr) {
         MM_SettingsStoreSP regSP;
         void* pStore = regSP.Create(FALSE, FALSE);
-        if (pStore != nullptr && impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pStore, strProfileName.psz)) {
-            bResult = impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(pStore, kMouseEntryName, lpbData, uiDataSize);
+        if (pStore != nullptr && openmfc::detail::Virtual<5>(impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z)(pStore, strProfileName.psz)) {
+            bResult = openmfc::detail::Virtual<12>(impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z)(pStore, kMouseEntryName, lpbData, uiDataSize);
         }
         std::free(lpbData);
     }

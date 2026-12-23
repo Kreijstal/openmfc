@@ -2,6 +2,7 @@
 // Sources: global_crecentpanecontainerinfo.cpp
 
 #include "detail/CRecentPaneContainerInfoSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ?Init@CRecentPaneContainerInfo@@QEAAXXZ
 extern "C" void MS_ABI impl__Init_CRecentPaneContainerInfo__QEAAXXZ(void* pThis) {
@@ -18,6 +19,7 @@ extern "C" void MS_ABI impl__Init_CRecentPaneContainerInfo__QEAAXXZ(void* pThis)
 }
 // Symbol: ??0CRecentPaneContainerInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CRecentPaneContainerInfo__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CRecentPaneContainerInfo);
     S_Crecentpanecontainerinfo* s = static_cast<S_Crecentpanecontainerinfo*>(pThis);
     s->vfptr = (void*)&g_CRecentPaneContainerInfo_vtbl[0];
     list_init_empty(s);

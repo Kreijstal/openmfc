@@ -9,6 +9,7 @@
 #include <cstring>
 #include <new>
 #include <uxtheme.h>
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // CMFCToolTipCtrl -- the feature-pack tooltip (label + optional icon,
@@ -139,7 +140,7 @@ inline HFONT GlobalDataFont(std::size_t hOff) {
 // ribbon/CMFCRibbonPanelMenuBar.cpp's SelectRibbonFont does.
 inline CFont* SelectGlobalFont(CDC* pDC, std::size_t hOff) {
     CGdiObject* pFont = impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(GlobalDataFont(hOff));
-    return impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, static_cast<CFont*>(pFont));
+    return openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, static_cast<CFont*>(pFont));
 }
 
 // The visual manager singleton (deviation (2)).
@@ -337,7 +338,7 @@ void CMFCToolTipCtrl::GetHotButton() {
     POINT pt = { 0, 0 };
     ::GetCursorPos(&pt);
     ::ScreenToClient(pBar->GetSafeHwnd(), &pt);
-    const int nHit = impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z(pBar, CPoint(pt.x, pt.y));
+    const int nHit = openmfc::detail::Virtual<230>(impl__HitTest_CMFCToolBar__UEAAHVCPoint___Z)(pBar, CPoint(pt.x, pt.y));
     m_pHotButton = pBar->GetButton(nHit);
     if (m_pHotButton == nullptr) return;
 
@@ -468,7 +469,7 @@ void CMFCToolTipCtrl::OnFillBackground(CDC* pDC, CRect rect, COLORREF& text, COL
     if (P.m_clrFill == static_cast<unsigned long>(-1)) {
         CMFCVisualManager* pVM = VisualManager();
         if (pVM) {
-            impl__OnFillToolTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolTipCtrl__VCRect__AEAK3_Z(pVM, pDC, this, rect, text, line);
+            openmfc::detail::Virtual<184>(impl__OnFillToolTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolTipCtrl__VCRect__AEAK3_Z)(pVM, pDC, this, rect, text, line);
         } else {
             ::FillRect(pDC->m_hDC, rect, ::GetSysColorBrush(COLOR_INFOBK));
         }
@@ -602,7 +603,7 @@ CSize CMFCToolTipCtrl::OnDrawLabel(CDC* pDC, CRect rect, BOOL bCalcOnly) {
         size.cy = impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, psz, nLen, &rc, nFlags);
         size.cx = rc.right - rc.left;
     }
-    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+    openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pOldFont);
     return size;
 }
 
@@ -651,7 +652,7 @@ CSize CMFCToolTipCtrl::OnDrawDescription(CDC* pDC, CRect rect, BOOL bCalcOnly) {
     const unsigned int nFlags = DT_WORDBREAK | (bCalcOnly ? DT_CALCRECT : DT_NOCLIP);
     const int nHeight = impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(
         pDC, static_cast<const wchar_t*>(m_strDescription), m_strDescription.GetLength(), &rc, nFlags);
-    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+    openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pOldFont);
     size = CSize(rc.right - rc.left, nHeight);
     return size;
 }
@@ -837,7 +838,7 @@ void CMFCToolTipCtrl::OnShow(NMHDR*, LRESULT* pResult) {
     if (m_Params.m_bVislManagerTheme != 0) {
         CMFCVisualManager* pVM = VisualManager();
         if (pVM != nullptr) {   // deviation (2): retail creates the default manager here
-            impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z(
+            openmfc::detail::Virtual<183>(impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z)(
                 pVM, m_Params, static_cast<unsigned int>(-1));
         }
         m_Params.m_bVislManagerTheme = TRUE;

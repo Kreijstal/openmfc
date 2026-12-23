@@ -11,6 +11,7 @@
 #include "detail/MDIClientSupport.h"
 #include "detail/SdkVirtualCall.h"
 #include "detail/FrameImplSupport.h"
+#include "detail/VirtualCall.h"
 
 // Retail CMDIChildWndEx embeds a CFrameImpl, a CDockingManager and a
 // CMDITabProxyWnd. ChildExtra holds those objects when using OpenMFC's
@@ -508,7 +509,7 @@ void UpdateOwnerTabs(const CMDIChildWndEx* child) {
 
 void DispatchActivateTopLevelFrame(CMDIChildWndEx* child) {
     if (sdk::HasClientVtable(child)) sdk::CallVirtual<void>(child, sdk::child::ActivateTopLevelFrame);
-    else impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(child);
+    else openmfc::detail::Virtual<138>(impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ)(child);
 }
 
 RECT ParentBounds(HWND window) {
@@ -614,7 +615,7 @@ extern "C" void MS_ABI impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(
         proxy.EnableIconicBitmaps();
         impl__SetTaskbarTabProperties_CMDIChildWndEx__QEAAXK_Z(
             child, impl__m_dwDefaultTaskbarTabPropertyFlags_CMDIChildWndEx__2KA);
-        impl__SetTaskbarTabText_CMDIChildWndEx__MEAAXPEB_W_Z(child, title);
+        openmfc::detail::Virtual<139>(impl__SetTaskbarTabText_CMDIChildWndEx__MEAAXPEB_W_Z)(child, title);
     }
     impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(child);
 }
@@ -781,7 +782,7 @@ extern "C" int MS_ABI impl__OnSetText_CMDIChildWndEx__IEAAHPEB_W_Z(
     UpdateOwnerTabs(pThis);
     impl__OnSetText_CFrameImpl__IEAAXPEB_W_Z(FrameImplOf(pThis), lpszText);
     if (sdk::HasClientVtable(pThis)) sdk::CallVirtual<void>(pThis, sdk::child::SetTaskbarTabText, lpszText);
-    else impl__SetTaskbarTabText_CMDIChildWndEx__MEAAXPEB_W_Z(pThis, lpszText);
+    else openmfc::detail::Virtual<139>(impl__SetTaskbarTabText_CMDIChildWndEx__MEAAXPEB_W_Z)(pThis, lpszText);
     return result;
 }
 // CMDIChildWndEx::OnSize(UINT, int, int) — transcribed from retail mfc140u.dll
@@ -835,9 +836,9 @@ extern "C" void MS_ABI impl__OnSize_CMDIChildWndEx__IEAAXIHH_Z(
     if (nType != SIZE_MINIMIZED && pThis->GetTabbedPane()) {
         impl__AdjustClientArea_CMDIChildWndEx__IEAAXXZ(pThis);
     } else if (nType != SIZE_MINIMIZED && nType != SIZE_MAXIMIZED) {
-        impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(pThis, nullptr);
+        openmfc::detail::Virtual<117>(impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z)(pThis, nullptr);
     } else if (nType == SIZE_MAXIMIZED) {
-        impl__RecalcLayout_CMDIChildWndEx__UEAAXH_Z(pThis, TRUE);
+        openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIChildWndEx__UEAAXH_Z)(pThis, TRUE);
     }
 }
 // Docked panes are laid out again while the proposed size differs from the
@@ -854,7 +855,7 @@ extern "C" void MS_ABI impl__OnSizing_CMDIChildWndEx__IEAAXIPEAUtagRECT___Z(
     if (sdk::HasClientVtable(pThis))
         sdk::CallVirtual<void>(pThis, sdk::child::AdjustDockingLayout, static_cast<HDWP>(nullptr));
     else
-        impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(pThis, nullptr);
+        openmfc::detail::Virtual<117>(impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z)(pThis, nullptr);
 }
 // A document without a system menu covers the MDI client, whose edge is
 // dropped. Its previous placement comes back together with the menu. Tabbed
@@ -865,7 +866,7 @@ extern "C" void MS_ABI impl__OnStyleChanged_CMDIChildWndEx__IEAAXHPEAUtagSTYLEST
     if (!pThis) return;
     impl__Default_CWnd__IEAA_JXZ(pThis);
     if (impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pThis))
-        impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(pThis, nullptr);
+        openmfc::detail::Virtual<120>(impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z)(pThis, nullptr);
     else
         impl__UnregisterTaskbarTab_CMDIChildWndEx__QEAAXH_Z(pThis, TRUE);
 
@@ -1020,7 +1021,7 @@ extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWndEx__UEAAXH_Z(
     if (!pThis) return;
     if (auto* frame = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis)) {
         if (sdk::HasClientVtable(frame)) frame->OnUpdateFrameTitle(bAddToTitle);
-        else impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(frame, bAddToTitle);
+        else openmfc::detail::Virtual<107>(impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z)(frame, bAddToTitle);
     }
     if (bAddToTitle && (impl__GetStyle_CWnd__QEBAKXZ(pThis) & 0x8000 /* FWS_ADDTOTITLE */)) {
         auto* document = pThis->GetActiveDocument();
@@ -1064,7 +1065,7 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CMDIChildWndEx__QEBAPEAVCBasePa
     const CMDIChildWndEx* pThis, unsigned long long pt, int nSensitivity,
     unsigned long* dwAlignment, CRuntimeClass* pRTCBarType) {
     if (!pThis) return nullptr;
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z(
+    return openmfc::detail::Virtual<5>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z)(
         DockManagerOf(const_cast<CMDIChildWndEx*>(pThis)),
         CPoint(static_cast<int>(pt & 0xffffffffu), static_cast<int>(pt >> 32)),
         nSensitivity, dwAlignment, pRTCBarType, nullptr);
@@ -1084,7 +1085,7 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CMDIChildWndEx__QEBAPEAVCBasePa
     bool bExactBar, CRuntimeClass* pRTCBarType) {
     if (!pThis) return nullptr;
     CPoint point(static_cast<int>(pt & 0xffffffffu), static_cast<int>(pt >> 32));
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z(
+    return openmfc::detail::Virtual<6>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z)(
         DockManagerOf(const_cast<CMDIChildWndEx*>(pThis)), point, nSensitivity,
         bExactBar ? 1 : 0, pRTCBarType, 0, nullptr);
 }
@@ -1126,7 +1127,7 @@ extern "C" void MS_ABI impl__RecalcLayout_CMDIChildWndEx__UEAAXH_Z(
     if (!pThis) return;
     pThis->CFrameWnd::RecalcLayout(bNotify);
     // The base frame lays out the classic bars before applying Feature Pack bounds.
-    impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(DockManagerOf(pThis), nullptr);
+    openmfc::detail::Virtual<16>(impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z)(DockManagerOf(pThis), nullptr);
     impl__AdjustClientArea_CMDIChildWndEx__IEAAXXZ(pThis);
 }
 // CMDIChildWndEx::RemovePaneFromDockManager(CBasePane*, BOOL, BOOL, BOOL,
@@ -1216,7 +1217,7 @@ extern "C" void MS_ABI impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(
             pFrame, impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
         return;
     }
-    impl__ActivateFrame_CMDIChildWndEx__UEAAXH_Z(pThis, -1);
+    openmfc::detail::Virtual<97>(impl__ActivateFrame_CMDIChildWndEx__UEAAXH_Z)(pThis, -1);
     ::SetForegroundWindow(pFrame->m_hWnd);
     int bIconic = ::IsIconic(pFrame->m_hWnd) ? 1 : 0;
     impl__ShowWindow_CWnd__QEAAHH_Z(pFrame, bIconic ? SW_RESTORE : SW_SHOW);
@@ -1312,7 +1313,7 @@ BOOL CMDIChildWndEx::AttachTabbedPane(CDockablePane& pane) {
     if (group) group->RemovePane(&pane);
     else if (mini) mini->RemovePane(&pane);
     else if (!reopening) {
-        impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z(&pane, this, FALSE);
+        openmfc::detail::Virtual<137>(impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z)(&pane, this, FALSE);
         if (divider) {
             docked.divider = divider->m_hWnd;
             docked.reservedDivider = openmfc::detail::ReserveDividerPane(*divider, pane, docked.bounds);
@@ -1338,7 +1339,7 @@ BOOL CMDIChildWndEx::AttachTabbedPane(CDockablePane& pane) {
     pane.m_pDockSite = reinterpret_cast<CDockSite*>(owner);
     pane.m_dwStyle &= ~CBRS_FLOATING;
     pane.m_bIsMDITabbed = TRUE;
-    impl__EnableGripper_CDockablePane__UEAAXH_Z(&pane, FALSE);
+    openmfc::detail::Virtual<126>(impl__EnableGripper_CDockablePane__UEAAXH_Z)(&pane, FALSE);
     impl__RemoveHiddenMDITabbedBar_CDockingManager__QEAAXPEAVCDockablePane___Z(manager, &pane);
     ::ShowWindow(paneWindow, SW_SHOW);
     impl__AdjustClientArea_CMDIChildWndEx__IEAAXXZ(this);
@@ -1368,7 +1369,7 @@ BOOL CMDIChildWndEx::RestoreTabbedPane(BOOL restoreDocking) {
     }
 
     pane->m_bIsMDITabbed = FALSE;
-    impl__EnableGripper_CDockablePane__UEAAXH_Z(pane, TRUE);
+    openmfc::detail::Virtual<126>(impl__EnableGripper_CDockablePane__UEAAXH_Z)(pane, TRUE);
     if (pane->m_bWasFloatingBeforeTabbed) {
         const auto& bounds = pane->m_recentDockInfo.m_layout.m_rectRecentFloatingRect;
         if (pane->FloatPaneWindow(bounds, 2, true, manager)) {
@@ -1499,7 +1500,7 @@ extern "C" void MS_ABI impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(
     if (!pThis) {
         return;
     }
-    impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(DockManagerOf(pThis), pLayout);
+    openmfc::detail::Virtual<16>(impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z)(DockManagerOf(pThis), pLayout);
     impl__AdjustClientArea_CMDIChildWndEx__IEAAXXZ(pThis);
 }
 
@@ -1532,12 +1533,12 @@ extern "C" void MS_ABI impl__DockPane_CMDIChildWndEx__QEAAXPEAVCBasePane__IPEBUt
         return;
     }
     CDockingManager* pDock = DockManagerOf(pThis);
-    if (impl__CanFloat_CBasePane__UEBAHXZ(pBar) &&
+    if (openmfc::detail::Virtual<117>(impl__CanFloat_CBasePane__UEBAHXZ)(pBar) &&
         impl__m_bEnableFloatingBars_CMDIChildWndEx__2HA == 0) {
         pBar->m_dwControlBarStyle &= ~static_cast<DWORD>(0x1);   // AFX_CBRS_FLOAT
     }
     const bool bCanBeResized = (pBar->m_dwControlBarStyle & 0x4) != 0;   // AFX_CBRS_RESIZE
-    if (bCanBeResized || impl__CanFloat_CBasePane__UEBAHXZ(pBar)) {
+    if (bCanBeResized || openmfc::detail::Virtual<117>(impl__CanFloat_CBasePane__UEBAHXZ)(pBar)) {
         pBar->m_dwEnabledAlignment = 0xF000;   // CBRS_ALIGN_ANY (retail's literal;
                                                // afxole.h's macro of that name is 0x000F)
         impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
@@ -1600,9 +1601,9 @@ extern "C" void MS_ABI impl__EnableTaskbarThumbnailClipRect_CMDIChildWndEx__QEAA
     }
     CRect rect(0, 0, 0, 0);
     if (bEnable) {
-        impl__GetTaskbarThumbnailClipRect_CMDIChildWndEx__UEBA_AVCRect__XZ(pThis, &rect);
+        openmfc::detail::Virtual<135>(impl__GetTaskbarThumbnailClipRect_CMDIChildWndEx__UEBA_AVCRect__XZ)(pThis, &rect);
     }
-    impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCRect___Z(pThis, rect);
+    openmfc::detail::Virtual<137>(impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCRect___Z)(pThis, rect);
 }
 
 const wchar_t* CMDIChildWndEx::GetDocumentName(CObject**) {
@@ -1676,7 +1677,7 @@ extern "C" CBasePane* MS_ABI impl__GetPane_CMDIChildWndEx__QEAAPEAVCBasePane__I_
     if (!pThis) {
         return nullptr;
     }
-    return impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(DockManagerOf(pThis), nID, TRUE);
+    return openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(DockManagerOf(pThis), nID, TRUE);
 }
 
 // CMDIChildWndEx::GetTaskbarPreviewWnd() — transcribed from retail mfc140u.dll
@@ -1788,8 +1789,8 @@ extern "C" int MS_ABI impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(
         return FALSE;
     CRect rect(0, 0, 0, 0);
     if (extra->clipThumbnails)
-        impl__GetTaskbarThumbnailClipRect_CMDIChildWndEx__UEBA_AVCRect__XZ(pThis, &rect);
-    impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCRect___Z(pThis, rect);
+        openmfc::detail::Virtual<135>(impl__GetTaskbarThumbnailClipRect_CMDIChildWndEx__UEBA_AVCRect__XZ)(pThis, &rect);
+    openmfc::detail::Virtual<137>(impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCRect___Z)(pThis, rect);
     extra->proxy.Invalidate();
     return TRUE;
 }
@@ -1833,7 +1834,7 @@ extern "C" int MS_ABI impl__IsTabbedMDIChild_CMDIChildWndEx__UEAAHXZ(CMDIChildWn
 // Symbol: ?IsTaskbarTabsSupportEnabled@CMDIChildWndEx@@QEAAHXZ
 extern "C" int MS_ABI impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(
     CMDIChildWndEx* pThis) {
-    if (!pThis || !TaskbarFrame(pThis) || !impl__IsTaskbarInteractionEnabled_CWinApp__UEAAHXZ(AfxGetApp()) ||
+    if (!pThis || !TaskbarFrame(pThis) || !openmfc::detail::Virtual<66>(impl__IsTaskbarInteractionEnabled_CWinApp__UEAAHXZ)(AfxGetApp()) ||
         !openmfc::detail::mdi::CanShowOnTaskbar(pThis)) return FALSE;
     EnsureGlobalDataInitialized();
     return GlobalDataInt(kGlobalTaskbarFlag) && !(impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_SYSMENU);
@@ -1877,7 +1878,7 @@ extern "C" int MS_ABI impl__OnCreate_CMDIChildWndEx__IEAAHPEAUtagCREATESTRUCTW__
         return -1;
     EndFramePrintPreview(frame);
     impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(pThis);
-    impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(pThis, nullptr);
+    openmfc::detail::Virtual<120>(impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z)(pThis, nullptr);
     ::PostMessageW(pThis->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
     return 0;
 }
@@ -2054,7 +2055,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMDIChildWndEx__IEAAXIVCPoint___Z(
 extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWndEx__IEAAXHPEAVCWnd__0_Z(
     CMDIChildWndEx* pThis, int bActivate, CWnd* pActivateWnd, CWnd* pDeactivateWnd) {
     if (!pThis) return;
-    impl__OnActivateFrame_CDockingManager__UEAAXH_Z(DockManagerOf(pThis), bActivate);
+    openmfc::detail::Virtual<24>(impl__OnActivateFrame_CDockingManager__UEAAXH_Z)(DockManagerOf(pThis), bActivate);
     if (!g_bInMDIActivate) {
         g_bInMDIActivate = true;
         impl__OnMDIActivate_CMDIChildWnd__IEAAXHPEAVCWnd__0_Z(pThis, bActivate, pActivateWnd, pDeactivateWnd);
@@ -2070,7 +2071,7 @@ extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWndEx__IEAAXHPEAVCWnd__0_Z(
         g_bInMDIActivate = false;
     }
     if (!TaskbarWindow(pThis) || (bActivate && !impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(pThis)))
-        impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCRect___Z(pThis, CRect(0, 0, 0, 0));
+        openmfc::detail::Virtual<137>(impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCRect___Z)(pThis, CRect(0, 0, 0, 0));
 }
 
 // Symbol: ?OnMouseMove@CMDIChildWndEx@@IEAAXIVCPoint@@@Z
@@ -2094,7 +2095,7 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CMDIChildWndEx__UEAAHPEAVCWnd___Z(
     if (!pThis) {
         return FALSE;
     }
-    return impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(DockManagerOf(pThis), pFrame);
+    return openmfc::detail::Virtual<17>(impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z)(DockManagerOf(pThis), pFrame);
 }
 
 // Symbol: ?OnNcActivate@CMDIChildWndEx@@IEAAHH@Z
@@ -2157,7 +2158,7 @@ extern "C" void MS_ABI impl__OnNcRButtonUp_CMDIChildWndEx__IEAAXIVCPoint___Z(
     auto* pane = nHitTest == HTCAPTION && !::IsZoomed(pThis->m_hWnd) ? pThis->GetTabbedPane() : nullptr;
     if (!pane) impl__Default_CWnd__IEAA_JXZ(pThis);
     else if (sdk::HasClientVtable(pane)) sdk::CallVirtual<BOOL>(pane, sdk::pane::OnShowControlBarMenu, point);
-    else impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(pane, point);
+    else openmfc::detail::Virtual<187>(impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z)(pane, point);
 }
 
 // CMDIChildWndEx::OnPressTaskbarThmbnailCloseButton() — transcribed from
@@ -2195,7 +2196,7 @@ extern "C" void MS_ABI impl__OnPressTaskbarThmbnailCloseButton_CMDIChildWndEx__U
     }
     CDocument* pDoc = pThis->GetActiveDocument();
     if (pDoc != nullptr && pDoc->IsModified()) {
-        impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(pThis);
+        openmfc::detail::Virtual<138>(impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ)(pThis);
     }
     ::PostMessage(pThis->m_hWnd, WM_CLOSE, 0, 0);
 }
@@ -2242,6 +2243,6 @@ extern "C" void MS_ABI impl__OnSetPreviewMode_CMDIChildWndEx__UEAAXHPEAUCPrintPr
 void CMDIChildWndEx::OnSetPreviewMode(BOOL preview, CPrintPreviewState* state) {
     impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPrintPreviewState___Z(DockManagerOf(this), preview, state);
     CFrameWnd::OnSetPreviewMode(preview, state);
-    impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z(this, nullptr);
-    impl__RecalcLayout_CMDIChildWndEx__UEAAXH_Z(this, TRUE);
+    openmfc::detail::Virtual<117>(impl__AdjustDockingLayout_CMDIChildWndEx__UEAAXPEAX_Z)(this, nullptr);
+    openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIChildWndEx__UEAAXH_Z)(this, TRUE);
 }

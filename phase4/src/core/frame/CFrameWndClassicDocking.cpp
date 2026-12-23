@@ -5,6 +5,7 @@
 #include <cstring>
 #include <memory>
 #include <vector>
+#include "detail/VirtualCall.h"
 
 extern "C" void impl__ReDockControlBar_CDockBar__QEAAXPEAVCControlBar__PEBUtagRECT___Z(
     void*, CControlBar*, const RECT*);
@@ -169,7 +170,7 @@ void CFrameWnd::EnableDocking(DWORD dwDockStyle) {
         dock->m_bAutoDelete = FALSE;
         const DWORD style = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN |
                             side.alignment | side.border;
-        if (!impl__Create_CDockBar__UEAAHPEAVCWnd__KI_Z(dock.get(), this, style, side.id))
+        if (!openmfc::detail::Virtual<108>(impl__Create_CDockBar__UEAAHPEAVCWnd__KI_Z)(dock.get(), this, style, side.id))
             AfxThrowResourceException();
         dock.release()->m_bAutoDelete = TRUE;
     }
@@ -201,7 +202,7 @@ void CFrameWnd::ShowControlBar(CControlBar* bar, BOOL show, BOOL delay) {
 
     if (!floating) return;
     const int visibleCount = bar->m_pDockBar
-        ? impl__GetDockedVisibleCount_CDockBar__UEBAHXZ(bar->m_pDockBar) : (show != FALSE);
+        ? openmfc::detail::Virtual<109>(impl__GetDockedVisibleCount_CDockBar__UEBAHXZ)(bar->m_pDockBar) : (show != FALSE);
     if (!visibleCount || (show && visibleCount == 1)) {
         const int command = visibleCount ? SW_SHOWNA : SW_HIDE;
         frame->m_retailMiddle.m_nShowDelay = delay ? command : -1;

@@ -1452,7 +1452,6 @@ extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManager__UEAAXPEAV
 // CMFCVisualManager::OnDrawTab
 extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEBVCMFCBaseTabCtrl___Z(CMFCVisualManager* pThis, CDC* p0, CRect p1, int p2, int p3, const CMFCBaseTabCtrl* p4) {
     pThis->CMFCVisualManager::OnDrawTab(p0, p1, p2, p3, p4);
-    pThis->CMFCVisualManager::OnDrawTabContent(p0, p1, p2, p3, p4, CLR_INVALID);
 }
 // Symbol: ?OnDrawTabCloseButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@HHH@Z
 // CMFCVisualManager::OnDrawTabCloseButton

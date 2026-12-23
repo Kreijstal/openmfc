@@ -45,6 +45,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
 
 // ---- sibling impl__ exports called by the bodies in this file ----
 // core/ole/Thunks.cpp:1158 (placement-new of OpenMFC's C++ COleIPFrameWnd)
@@ -145,6 +146,7 @@ constexpr UINT kReposQuery         = 1;        // CWnd::reposQuery
 // the COleDocIPFrameWnd overrides are not reached through it.
 // Symbol: ??0COleDocIPFrameWnd@@QEAA@XZ
 extern "C" void* MS_ABI impl___0COleDocIPFrameWnd__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::COleDocIPFrameWnd);
     impl___0COleIPFrameWnd__QEAA_XZ(pThis);
     Member<HMENU>(pThis, kOff_m_hMenuHelpPopup) = nullptr;
     return pThis;

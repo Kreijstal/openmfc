@@ -29,6 +29,8 @@
 #include <cstddef>
 #include <new>
 #include "SmartDockingGroupSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // featurepack/docking/CSmartDockingStandaloneGuide.cpp -- the base class.
 extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuide__QEAA_XZ(void* pThis);
@@ -200,6 +202,7 @@ static_assert(sizeof(CMFCToolBarImages) == 0x198, "CMFCToolBarImages retail size
 //     m_bVisible = TRUE;
 // m_nOffsetX / m_nOffsetY are left unwritten, as in retail.
 extern "C" void* MS_ABI impl___0CSmartDockingGroupGuide__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingGroupGuide);
     SdGroupGuideLayout* g = Guide(pThis);
     impl___0CSmartDockingStandaloneGuide__QEAA_XZ(pThis);
     g->m_clrFrame = 0xFFFFFFFFu;
@@ -306,7 +309,7 @@ extern "C" void MS_ABI impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlac
     HRGN hRgn = impl__CreateRegionFromImage_CMFCToolBarImages__SAPEAUHRGN____PEAUHBITMAP____K_Z(
         ImgWell(g->m_Image), params.m_clrTransparent);
     if (!hRgn) return;
-    impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ(g);
+    openmfc::detail::Virtual<13>(impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ)(g);
     impl__Attach_CGdiObject__QEAAHPEAX_Z(reinterpret_cast<CGdiObject*>(&g->m_Rgn_vfptr), hRgn);
     ::OffsetRgn(g->m_Rgn_hObject, g->m_nOffsetX, g->m_nOffsetY);
 }

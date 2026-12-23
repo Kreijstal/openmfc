@@ -3,6 +3,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonGallery.h"
 #include <oleacc.h>
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 extern "C" int MS_ABI impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(CMFCRibbonBaseElement*, int);
@@ -49,9 +50,9 @@ void CMFCRibbonGalleryIcon::Click() {
         entry = static_cast<CMFCRibbonGalleryIcon*>(original);
     if (!rs::IsOwnObject(owner)) rs::VSlot<void (*)(void*, void*)>(owner, 0x520)(owner, entry);
     else if (rs::IsKindOf(owner, "CMFCRibbonColorButton"))
-        impl__OnClickPaletteIcon_CMFCRibbonColorButton__MEAAXPEAVCMFCRibbonGalleryIcon___Z(
+        openmfc::detail::Virtual<164>(impl__OnClickPaletteIcon_CMFCRibbonColorButton__MEAAXPEAVCMFCRibbonGalleryIcon___Z)(
             static_cast<CMFCRibbonColorButton*>(owner), entry);
-    else impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z(owner, entry);
+    else openmfc::detail::Virtual<164>(impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z)(owner, entry);
     if (index >= 0) impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(owner, FALSE);
 }
 
@@ -76,7 +77,7 @@ void CMFCRibbonGalleryIcon::Draw(CDC* dc) {
     }
     const auto color = ::GetSysColor(hot ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT);
     if (rs::IsOwnObject(owner))
-        impl__OnDrawPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z(
+        openmfc::detail::Virtual<171>(impl__OnDrawPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCDC__VCRect__HPEAVCMFCRibbonGalleryIcon__K_Z)(
             owner, dc, CRect(bounds), index, this, color);
     else rs::VSlot<void (*)(void*, CDC*, CRect, int, void*, COLORREF)>(owner, 0x558)(
         owner, dc, CRect(bounds), index, this, color);
@@ -111,14 +112,14 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonGalleryIcon__MEAA_AVCSiz
 // Symbol: ?GetCompactSize@CMFCRibbonGalleryIcon@@MEAA?AVCSize@@PEAVCDC@@@Z
 extern "C" CSize* MS_ABI impl__GetCompactSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z(
     void* pThis, CSize* pResult, CDC* pDC) {
-    return impl__GetRegularSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z(
+    return openmfc::detail::Virtual<64>(impl__GetRegularSize_CMFCRibbonGalleryIcon__MEAA_AVCSize__PEAVCDC___Z)(
         static_cast<CMFCRibbonGalleryIcon*>(pThis), pResult, pDC);
 }
 
 // Symbol: ?GetDescription@CMFCRibbonGalleryIcon@@MEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetDescription_CMFCRibbonGalleryIcon__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     const CMFCRibbonGalleryIcon* self, CString* result) {
-    return impl__GetIconDescription_CMFCRibbonGallery__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEBVCMFCRibbonGalleryIcon___Z(
+    return openmfc::detail::Virtual<167>(impl__GetIconDescription_CMFCRibbonGallery__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEBVCMFCRibbonGalleryIcon___Z)(
         self ? self->owner : nullptr, result, self);
 }
 
@@ -171,7 +172,7 @@ extern "C" int MS_ABI impl__OnAddToQAToolbar_CMFCRibbonGalleryIcon__MEAAHAEAVCMF
 extern "C" int MS_ABI impl__OnAutoRepeat_CMFCRibbonGalleryIcon__MEAAHXZ(
     CMFCRibbonGalleryIcon* self) {
     if (!self || !self->owner || self->bIsDisabled) return FALSE;
-    impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z(self->owner, self);
+    openmfc::detail::Virtual<164>(impl__OnClickPaletteIcon_CMFCRibbonGallery__MEAAXPEAVCMFCRibbonGalleryIcon___Z)(self->owner, self);
     return TRUE;
 }
 
@@ -194,8 +195,8 @@ extern "C" void MS_ABI impl__OnHighlight_CMFCRibbonGalleryIcon__MEAAXH_Z(
     self->bIsHighlighted = rs::State(self).bIsHighlighted = highlight;
     const int item = highlight ? self->index : -1;
     if (rs::IsKindOf(self->owner, "CMFCRibbonColorButton"))
-        impl__NotifyHighlightListItem_CMFCRibbonColorButton__MEAAXH_Z(self->owner, item);
-    else impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z(self->owner, item);
+        openmfc::detail::Virtual<130>(impl__NotifyHighlightListItem_CMFCRibbonColorButton__MEAAXH_Z)(self->owner, item);
+    else openmfc::detail::Virtual<130>(impl__NotifyHighlightListItem_CMFCRibbonBaseElement__UEAAXH_Z)(self->owner, item);
 }
 
 // Symbol: ?OnLButtonDown@CMFCRibbonGalleryIcon@@MEAAXVCPoint@@@Z

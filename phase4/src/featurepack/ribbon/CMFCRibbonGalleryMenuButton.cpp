@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonGallery.h"
+#include "detail/ClassTables.h"
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonGalleryMenuButton__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__SetPalette_CMFCRibbonGallery__QEAAXAEAVCMFCToolBarImages___Z(
@@ -16,6 +17,7 @@ struct GalleryMenuButton final : CMFCToolBarMenuButton {
         : CMFCToolBarMenuButton(id, nullptr, image, text), gallery(id, text, image, -1, palette, width) {
         m_bDrawDownArrow = TRUE;
         Init();
+        openmfc::detail::tables::InstallOnReturn(this, openmfc::detail::tables::of::CMFCRibbonGalleryMenuButton);
     }
     BOOL HasButton() const override { return TRUE; }
     CMFCPopupMenu* CreatePopupMenu() override {
@@ -55,11 +57,13 @@ static_assert(sizeof(GalleryMenuButton) == 0x620);
 
 // Symbol: ??0CMFCRibbonGalleryMenuButton@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__IEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonGalleryMenuButton);
     return pThis ? new (pThis) GalleryMenuButton : nullptr;
 }
 // Symbol: ??0CMFCRibbonGalleryMenuButton@@QEAA@IHPEB_WAEAVCMFCToolBarImages@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__QEAA_IHPEB_WAEAVCMFCToolBarImages___Z(
     void* storage, UINT id, int image, LPCWSTR text, CMFCToolBarImages& images) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCRibbonGalleryMenuButton);
     if (!storage) return nullptr;
     auto* button = new (storage) GalleryMenuButton(id, image, text);
     impl__SetPalette_CMFCRibbonGallery__QEAAXAEAVCMFCToolBarImages___Z(&button->gallery, images);
@@ -68,11 +72,12 @@ extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__QEAA_IHPEB_WAEAVCMF
 // Symbol: ??0CMFCRibbonGalleryMenuButton@@QEAA@IHPEB_WIH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonGalleryMenuButton__QEAA_IHPEB_WIH_Z(
     void* storage, UINT id, int image, LPCWSTR text, UINT resource, int width) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCRibbonGalleryMenuButton);
     return storage ? new (storage) GalleryMenuButton(id, image, text, resource, width) : nullptr;
 }
 // Symbol: ??1CMFCRibbonGalleryMenuButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonGalleryMenuButton__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<GalleryMenuButton*>(pThis)->~GalleryMenuButton();
+    if (pThis) static_cast<GalleryMenuButton*>(pThis)->GalleryMenuButton::~GalleryMenuButton();
 }
 
 // Symbol: ?CommonInit@CMFCRibbonGalleryMenuButton@@IEAAXXZ

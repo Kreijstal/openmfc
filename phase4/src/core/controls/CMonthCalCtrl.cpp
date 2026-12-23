@@ -58,7 +58,7 @@ extern "C" void MS_ABI impl___1CMonthCalCtrl__UEAA_XZ(void* pThis) {
 extern "C" int MS_ABI impl__Create_CMonthCalCtrl__UEAAHKAEBUtagPOINT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwStyle, const POINT* pPt, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pPt) return FALSE;
-    return pThis->CWnd::CreateEx(0, MONTHCAL_CLASSW, L"", dwStyle,
+    return static_cast<CWnd*>(pThis)->CreateEx(0, MONTHCAL_CLASSW, L"", dwStyle,
         pPt->x, pPt->y, 0, 0,
         pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(UINT_PTR)nID, nullptr);
 }
@@ -67,7 +67,7 @@ extern "C" int MS_ABI impl__Create_CMonthCalCtrl__UEAAHKAEBUtagPOINT__PEAVCWnd__
 extern "C" int MS_ABI impl__Create_CMonthCalCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::Create(MONTHCAL_CLASSW, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
+    return static_cast<CWnd*>(pThis)->Create(MONTHCAL_CLASSW, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
 }
 
 // Symbol: ?GetCurSel@CMonthCalCtrl@@QEBAHAEAVCOleDateTime@ATL@@@Z

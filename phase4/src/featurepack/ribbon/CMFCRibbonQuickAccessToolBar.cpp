@@ -4,6 +4,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/RibbonElementSideState.h"
 #include <oleacc.h>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonQuickAccessToolBar__SAPEAUCRuntimeClass__XZ();
@@ -208,12 +210,13 @@ CMFCRibbonBaseElement* OpenMfcHitQuickAccess(CMFCRibbonBar& bar, CPoint point) {
 
 // Symbol: ??0CMFCRibbonQuickAccessToolBar@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonQuickAccessToolBar__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonQuickAccessToolBar);
     return pThis ? new (pThis) QuickAccess : nullptr;
 }
 
 // Symbol: ??1CMFCRibbonQuickAccessToolBar@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonQuickAccessToolBar__UEAA_XZ(QuickAccess* qat) {
-    if (qat) qat->~QuickAccess();
+    if (qat) qat->QuickAccess::~QuickAccess();
 }
 
 // Symbol: ?CreateObject@CMFCRibbonQuickAccessCustomizeButton@@SAPEAVCObject@@XZ
@@ -281,7 +284,7 @@ extern "C" void MS_ABI impl__SetCommands_CMFCRibbonQuickAccessToolBar__IEAAXPEAV
     QuickAccess* qat, CMFCRibbonBar* bar, const CUIntList& commands, LPCWSTR tooltip) {
     if (!qat) return;
     auto customize = std::make_unique<CustomizeButton>();
-    impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z(customize.get(), tooltip);
+    openmfc::detail::Virtual<52>(impl__SetToolTipText_CMFCRibbonBaseElement__UEAAXPEB_W_Z)(customize.get(), tooltip);
     qat->SetCommands(bar, commands, customize.release());
 }
 
@@ -337,7 +340,7 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(
     RibbonElementArray elements;
     qat->Visible(elements);
     if (child > elements.GetCount()) return FALSE;
-    return impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    return openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(
         elements[child - 1], qat->pRibbonBar, qat->m_AccData);
 }
 
@@ -400,7 +403,7 @@ extern "C" long MS_ABI impl__accHitTest_CMFCRibbonQuickAccessToolBar__MEAAJJJPEA
         const auto bounds = rs::Rect(elements[i]);
         if (::PtInRect(&bounds, point)) {
             child->lVal = i + 1;
-            impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(qat, i + 1);
+            openmfc::detail::Virtual<44>(impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z)(qat, i + 1);
             break;
         }
     }
@@ -418,7 +421,7 @@ extern "C" long MS_ABI impl__accLocation_CMFCRibbonQuickAccessToolBar__MEAAJPEAJ
         ::MapWindowPoints(qat->Window(), nullptr, reinterpret_cast<POINT*>(&bounds), 2);
         rect = CRect(bounds);
     } else {
-        if (!impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z(qat, child.lVal)) return S_FALSE;
+        if (!openmfc::detail::Virtual<44>(impl__OnSetAccData_CMFCRibbonQuickAccessToolBar__MEAAHJ_Z)(qat, child.lVal)) return S_FALSE;
         rect = qat->m_AccData.m_rectAccLocation;
     }
     *x = rect.left;
@@ -435,7 +438,7 @@ extern "C" long MS_ABI impl__accNavigate_CMFCRibbonQuickAccessToolBar__MEAAJJUta
     end->vt = VT_EMPTY;
     if (start.vt != VT_I4) return E_INVALIDARG;
     long count = 0;
-    impl__get_accChildCount_CMFCRibbonQuickAccessToolBar__MEAAJPEAJ_Z(qat, &count);
+    openmfc::detail::Virtual<23>(impl__get_accChildCount_CMFCRibbonQuickAccessToolBar__MEAAJPEAJ_Z)(qat, &count);
     long child = start.lVal;
     if (!count || child < 0 || child > count) return S_FALSE;
     if (!child && direction == NAVDIR_FIRSTCHILD) child = 1;

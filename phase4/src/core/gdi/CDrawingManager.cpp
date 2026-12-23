@@ -3,6 +3,8 @@
 
 #include "detail/CMFCDynamicLayoutSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Symbol: ?HuetoRGB@CDrawingManager@@SANNNN@Z
 extern "C" MS_ABI double impl__HuetoRGB_CDrawingManager__SANNNN_Z(double m1, double m2, double h)
@@ -276,6 +278,7 @@ void* MS_ABI slot_DrawingManager_VecDelDtor(void* pThis, unsigned flags)
 //     m_dc = dc; vptr = vftable; return this.
 // Symbol: ??0CDrawingManager@@QEAA@AEAVCDC@@@Z
 extern "C" void* MS_ABI impl___0CDrawingManager__QEAA_AEAVCDC___Z(void* pThis, void* pDC) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDrawingManager);
     DM(pThis)->pDC = static_cast<CDC*>(pDC);
     DM(pThis)->vptr = g_DrawingManager_vtbl;
     return pThis;
@@ -1023,7 +1026,7 @@ extern "C" void MS_ABI impl__MirrorRect_CDrawingManager__QEAAXVCRect__H_Z(void* 
     if (pRect->right - pRect->left <= 0) return;
 
     RECT rectClip = { 0, 0, 0, 0 };
-    impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z(DmDC(pThis), &rectClip);
+    openmfc::detail::Virtual<22>(impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z)(DmDC(pThis), &rectClip);
     RECT rectUnion = { 0, 0, 0, 0 };
     ::UnionRect(&rectUnion, &rectClip, AsRECT(pRect));
     if (!::EqualRect(&rectUnion, &rectClip)) return;

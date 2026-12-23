@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // CMFCPropertyPage -- the feature-pack property page (afxpropertypage.h,
@@ -216,6 +218,7 @@ inline void ConstructImpl(void* pThis) {
 // constructors.
 // Symbol: ??0CMFCPropertyPage@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCPropertyPage__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyPage);
     if (pThis == nullptr) return nullptr;
     impl___0CPropertyPage__QEAA_XZ(pThis);
     ConstructImpl(pThis);
@@ -229,6 +232,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyPage__QEAA_XZ(void* pThis) {
 // with the two arguments passed through untouched (mov $0x68,%r9d).
 // Symbol: ??0CMFCPropertyPage@@QEAA@II@Z
 extern "C" void* MS_ABI impl___0CMFCPropertyPage__QEAA_II_Z(void* pThis, unsigned int nIDTemplate, unsigned int nIDCaption) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyPage);
     if (pThis == nullptr) return nullptr;
     impl___0CPropertyPage__QEAA_IIK_Z(pThis, nIDTemplate, nIDCaption, 0x68);
     ConstructImpl(pThis);
@@ -242,6 +246,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyPage__QEAA_II_Z(void* pThis, unsigne
 //     CPropertyPage::CPropertyPage(lpszTemplateName, nIDCaption, 0x68);   // ??0CPropertyPage@@QEAA@PEB_WIK@Z
 // Symbol: ??0CMFCPropertyPage@@QEAA@PEB_WI@Z
 extern "C" void* MS_ABI impl___0CMFCPropertyPage__QEAA_PEB_WI_Z(void* pThis, const wchar_t* lpszTemplateName, unsigned int nIDCaption) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyPage);
     if (pThis == nullptr) return nullptr;
     impl___0CPropertyPage__QEAA_PEB_WIK_Z(pThis, lpszTemplateName, nIDCaption, 0x68);
     ConstructImpl(pThis);
@@ -361,7 +366,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCPropertyPage__IEAAHPEAVCDC___Z(void
     const int nPage = impl__GetPageIndex_CPropertySheet__QEAAHPEAVCPropertyPage___Z(
         static_cast<CPropertySheet*>(pParent), static_cast<CPropertyPage*>(pThis));
     CRect rectHeader(rectClient.left, rectClient.top, nRight, rectClient.top + nHeaderHeight);
-    impl__OnDrawPageHeader_CMFCPropertySheet__UEAAXPEAVCDC__HVCRect___Z(pParent, pDC, nPage, &rectHeader);   // deviation (3)
+    openmfc::detail::Virtual<100>(impl__OnDrawPageHeader_CMFCPropertySheet__UEAAXPEAVCDC__HVCRect___Z)(pParent, pDC, nPage, &rectHeader);   // deviation (3)
     return bRes;
 }
 
@@ -424,7 +429,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCPropertyPage__MEAAHXZ(void* pThis) 
 extern "C" int MS_ABI impl__OnNcActivate_CMFCPropertyPage__IEAAHH_Z(void* pThis, int bActive) {
     if (pThis == nullptr) return FALSE;
     impl__OnNcActivate_CDialogImpl__IEAAXAEAH_Z(Impl(pThis), &bActive);
-    return static_cast<int>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
+    return static_cast<int>(openmfc::detail::Virtual<73>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z)(
         Wnd(pThis), WM_NCACTIVATE, static_cast<WPARAM>(static_cast<LONG_PTR>(bActive)), 0));   // movslq: sign-extended
 }
 

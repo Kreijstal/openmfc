@@ -53,7 +53,7 @@ void TimeTToSt(__time64_t t, SYSTEMTIME* st) {
 extern "C" int MS_ABI impl__Create_CDateTimeCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(
     CWnd* pThis, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::Create(DATETIMEPICK_CLASSW, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
+    return static_cast<CWnd*>(pThis)->Create(DATETIMEPICK_CLASSW, L"", dwStyle, *pRect, pParentWnd, nID, nullptr);
 }
 
 // Symbol: ?GetRange@CDateTimeCtrl@@QEBAKPEAVCOleDateTime@ATL@@0@Z

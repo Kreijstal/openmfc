@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCToolBarCmdUI.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/VirtualCall.h"
 
 extern "C" void MS_ABI impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(CMFCToolBar*, int, UINT);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
@@ -39,7 +40,7 @@ void CMFCToolBarCmdUI::Enable(BOOL enabled) {
     auto& toolbar = Toolbar();
     if (auto* button = toolbar.GetButton(m_nIndex)) {
         const UINT style = enabled ? button->m_nStyle & ~Disabled : button->m_nStyle | Disabled;
-        impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(&toolbar, m_nIndex, style);
+        openmfc::detail::Virtual<223>(impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z)(&toolbar, m_nIndex, style);
     }
 }
 
@@ -49,7 +50,7 @@ void CMFCToolBarCmdUI::SetCheck(int check) {
         UINT style = (button->m_nStyle & ~(Checked | Indeterminate)) | TBSTYLE_CHECK;
         if (check == 1 || check > 2) style |= Checked;
         if (check == 2) style |= Indeterminate;
-        impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z(&toolbar, m_nIndex, style);
+        openmfc::detail::Virtual<223>(impl__SetButtonStyle_CMFCToolBar__UEAAXHI_Z)(&toolbar, m_nIndex, style);
     }
 }
 

@@ -22,6 +22,7 @@
 #include "openmfc/afxinet.h"
 #include "openmfc/afxsock.h"
 #include "openmfc/afx.h"
+#include "detail/ClassTables.h"
 
 // For memcpy
 #include <cstring>
@@ -1146,6 +1147,7 @@ extern "C" void* MS_ABI impl___0COleLinkingDoc__QEAA_XZ(void* pThis) {
 // Symbol: ??0COleMessageFilter@@QEAA@XZ
 // Constructor: COleMessageFilter::COleMessageFilter
 extern "C" void* MS_ABI impl___0COleMessageFilter__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::COleMessageFilter);
     return new(pThis) COleMessageFilter();
 }
 // Symbol: ??0COlePropertyPage@@QEAA@II@Z
@@ -1161,6 +1163,7 @@ extern "C" void* MS_ABI impl___0COleServerDoc__QEAA_XZ(void* pThis) {
 // Symbol: ??0COleTemplateServer@@QEAA@XZ
 // Constructor: COleTemplateServer::COleTemplateServer
 extern "C" void* MS_ABI impl___0COleTemplateServer__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::COleTemplateServer);
     return new(pThis) COleTemplateServer();
 }
 // Symbol: ??1CEnumOleVerb@@UEAA@XZ

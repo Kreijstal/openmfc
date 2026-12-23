@@ -78,6 +78,8 @@
 
 #include <cstddef>
 #include <type_traits>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling exports.  Each was located with grep before being declared here; the
@@ -186,6 +188,7 @@ CMFCCaptionButton* FindButton(const PaneFrameState& state, unsigned int nHit) {
 // file-local TasksPaneFrameWnd below runs the real base constructor inside the
 // 0x260-byte allocation and installs its own vtable.
 extern "C" void* MS_ABI impl___0CMFCTasksPaneFrameWnd__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCTasksPaneFrameWnd);
     if (pThis == nullptr) return pThis;
     return ::new (pThis) TasksPaneFrameWnd();
 }
@@ -329,7 +332,7 @@ extern "C" void MS_ABI impl__OnDrawCaptionButtons_CMFCTasksPaneFrameWnd__MEAAXPE
 // page list through the CObList FindIndex export, as taskspane/CMFCTasksPane.cpp does.
 extern "C" void MS_ABI impl__OnNcPaint_CMFCTasksPaneFrameWnd__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
-    CWnd* pPane = static_cast<CWnd*>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+    CWnd* pPane = static_cast<CWnd*>(openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pThis));
     const S_MfcFeature20Impl* pTP = nullptr;
     if (pPane != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ()))
@@ -413,17 +416,17 @@ extern "C" int MS_ABI impl__OnNeedTipText_CMFCTasksPaneFrameWnd__IEAAHIPEAUtagNM
 // list is CPaneFrameWnd's side table (PaneFrameState::captionButtons).
 extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPaneFrameWnd__MEAAXI_Z(void* pThis, unsigned int nHit) {
     if (pThis == nullptr) return;
-    CWnd* pPane = static_cast<CWnd*>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pThis));
+    CWnd* pPane = static_cast<CWnd*>(openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pThis));
     CRuntimeClass* pTasksPaneClass = impl__GetThisClass_CMFCTasksPane__SAPEAUCRuntimeClass__XZ();
     if (pPane != nullptr && pTasksPaneClass != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pPane, pTasksPaneClass)) {
         CMFCTasksPane* pTasksPane = reinterpret_cast<CMFCTasksPane*>(pPane);
         switch (nHit) {
         case kHitBack:
-            impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ(pTasksPane);
+            openmfc::detail::Virtual<234>(impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ)(pTasksPane);
             break;
         case kHitForward:
-            impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ(pTasksPane);
+            openmfc::detail::Virtual<235>(impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ)(pTasksPane);
             break;
         case kHitMenu: {
             CMFCCaptionButton* pBtn = nullptr;
@@ -433,7 +436,7 @@ extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPaneFrameWnd__MEAAXI_Z(void
             }
             if (pBtn != nullptr) {
                 Self(pThis)->m_bMenuBtnPressed = TRUE;
-                impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z(
+                openmfc::detail::Virtual<237>(impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z)(
                     pTasksPane, pBtn, static_cast<CWnd*>(pThis));
                 Self(pThis)->m_bMenuBtnPressed = FALSE;
             }
@@ -489,13 +492,13 @@ extern "C" void MS_ABI impl__SetCaptionButtons_CMFCTasksPaneFrameWnd__UEAAXK_Z(v
         CWnd* pPane = static_cast<CPaneFrameWnd*>(pThis)->GetPane();
         if (pPane != nullptr && pPane->IsKindOf(RUNTIME_CLASS(CBasePane)) &&
             static_cast<CBasePane*>(pPane)->CanBeClosed())
-            impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, 0x14);
+            openmfc::detail::Virtual<142>(impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z)(pThis, 0x14);
     }
-    if ((dwButtons & 0x1) != 0) impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, 9);
-    if ((dwButtons & 0x4) != 0) impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, 8);
-    impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, kHitBack);
-    impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, kHitForward);
-    impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z(pThis, kHitMenu);
+    if ((dwButtons & 0x1) != 0) openmfc::detail::Virtual<142>(impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z)(pThis, 9);
+    if ((dwButtons & 0x4) != 0) openmfc::detail::Virtual<142>(impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z)(pThis, 8);
+    openmfc::detail::Virtual<142>(impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z)(pThis, kHitBack);
+    openmfc::detail::Virtual<142>(impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z)(pThis, kHitForward);
+    openmfc::detail::Virtual<142>(impl__AddButton_CMFCTasksPaneFrameWnd__MEAAXI_Z)(pThis, kHitMenu);
     {
         std::lock_guard<std::mutex> lock(g_other6Mutex);
         GetState(pThis).rollupFlags = static_cast<int>(dwButtons | 0x70UL);
@@ -517,7 +520,7 @@ extern "C" void MS_ABI impl__SetTaskPaneCaptionButtons_CMFCTasksPaneFrameWnd__QE
         if (const PaneFrameState* state = FindStatePtr(pThis))
             dwButtons = static_cast<unsigned long>(state->rollupFlags);
     }
-    impl__SetCaptionButtons_CMFCTasksPaneFrameWnd__UEAAXK_Z(pThis, dwButtons | 0x70UL);
+    openmfc::detail::Virtual<101>(impl__SetCaptionButtons_CMFCTasksPaneFrameWnd__UEAAXK_Z)(pThis, dwButtons | 0x70UL);
 }
 
 // Symbol: ?StopCaptionButtonsTracking@CMFCTasksPaneFrameWnd@@MEAAXXZ

@@ -5,6 +5,7 @@
 
 #include "detail/CRecordsetSupport.h"
 #include <cstddef>
+#include "detail/VirtualCall.h"
 extern "C" void* MS_ABI impl___0CPtrList__QEAA__J_Z(void*,INT_PTR);
 extern "C" void MS_ABI impl___1CPtrList__UEAA_XZ(void*);
 extern "C" void MS_ABI impl__AfxThrowDBException__YAXFPEAVCDatabase__PEAX_Z(RETCODE,CDatabase*,HSTMT);
@@ -58,7 +59,7 @@ extern "C" int MS_ABI impl__Check_CDatabase__UEBAHF_Z(const CDatabase* pThis, sh
 }
 // Symbol: ?CheckHstmt@CDatabase@@QEBAHFPEAX@Z
 extern "C" int MS_ABI impl__CheckHstmt_CDatabase__QEBAHFPEAX_Z(const CDatabase* pThis, short retCode, void*) {
-    return impl__Check_CDatabase__UEBAHF_Z(pThis, retCode);
+    return openmfc::detail::Virtual<10>(impl__Check_CDatabase__UEBAHF_Z)(pThis, retCode);
 }
 
 

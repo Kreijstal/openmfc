@@ -84,6 +84,7 @@
 #include <cstddef>
 #include <new>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -1011,7 +1012,7 @@ extern "C" long MS_ABI impl__SetActiveObject_XOleInPlaceFrame_COleFrameHook__UEA
         auto* previous = std::exchange(hook->m_lpActiveObject, active);
         if (previous) previous->Release();
         if (active && name && hook->m_pActiveItem) {
-            impl__OnUpdateFrameTitle_COleClientItem__UEAAHXZ(hook->m_pActiveItem);
+            openmfc::detail::Virtual<46>(impl__OnUpdateFrameTitle_COleClientItem__UEAAHXZ)(hook->m_pActiveItem);
         }
         return S_OK;
     } catch (...) {

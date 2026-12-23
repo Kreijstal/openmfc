@@ -76,6 +76,8 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
@@ -244,6 +246,7 @@ constexpr int          kDefaultMultiLineWidth = 200;   // Track: movl $0xc8,-0x2
 // is OpenMFC's (afxstr.h), whose CStringData is ATL-layout.
 // Symbol: ??0CMFCPropertyGridToolTipCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCPropertyGridToolTipCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyGridToolTipCtrl);
     if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -296,7 +299,7 @@ extern "C" int MS_ABI impl__Create_CMFCPropertyGridToolTipCtrl__UEAAHPEAVCWnd___
 
     HWND hWndParent = SafeHwnd(pWndParent);
     if (HasOwnVptr(pThis)) {
-        return impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
+        return openmfc::detail::Virtual<25>(impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z)(
             W(pThis), 0, strClassName.GetString(), L"", kWS_POPUP, 0, 0, 0, 0, hWndParent, nullptr, nullptr);
     }
     return reinterpret_cast<PFN_CreateEx>(SlotAt(pThis, 0xc8))(
@@ -398,7 +401,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCPropertyGridToolTipCtrl__IEAAXXZ(void* 
                          -1, kNoColor, kNoColor, kNoColor, kNoColor };
     CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM != nullptr) {   // deviation (1)
-        impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z(
+        openmfc::detail::Virtual<183>(impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z)(
             pVM, *reinterpret_cast<CMFCToolTipInfo*>(&params), static_cast<unsigned int>(-1));
     }
 

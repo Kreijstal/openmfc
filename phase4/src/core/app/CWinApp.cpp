@@ -203,6 +203,7 @@ extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__UEAAXPEAVCDocTemplate___Z(C
     if (!pThis || !pTemplate) return;
     auto& templates = g_appRuntimeStates[pThis].templates;
     if (std::find(templates.begin(), templates.end(), pTemplate) == templates.end()) {
+        pTemplate->LoadTemplate();
         templates.push_back(pTemplate);
     }
 }
@@ -351,7 +352,17 @@ extern "C" intptr_t MS_ABI impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog__
 }
 // Symbol: ?DoWaitCursor@CWinApp@@UEAAXH@Z
 extern "C" void MS_ABI impl__DoWaitCursor_CWinApp__UEAAXH_Z(CWinApp*, int code) {
-    ::SetCursor(code > 0 ? GetWaitCursorHandle() : GetArrowCursorHandle());
+    // 1 begins a wait, -1 ends one, 0 shows the cursor of the current state again.
+    static int waits = 0;
+    static HCURSOR previous = nullptr;
+    waits += code;
+    if (waits > 0) {
+        const HCURSOR cursor = ::SetCursor(GetWaitCursorHandle());
+        if (code > 0 && waits == 1) previous = cursor;
+    } else {
+        waits = 0;
+        ::SetCursor(previous ? previous : GetArrowCursorHandle());
+    }
 }
 // Symbol: ?EnableD2DSupport@CWinApp@@QEAAHW4D2D1_FACTORY_TYPE@@W4DWRITE_FACTORY_TYPE@@@Z
 extern "C" int MS_ABI impl__EnableD2DSupport_CWinApp__QEAAHW4D2D1_FACTORY_TYPE__W4DWRITE_FACTORY_TYPE___Z(CWinApp* pThis, int, int) {
@@ -373,9 +384,6 @@ extern "C" int MS_ABI impl__EnableTaskbarInteraction_CWinApp__QEAAHH_Z(CWinApp* 
 extern "C" CDataRecoveryHandler* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ(CWinApp* pThis) {
     if (!pThis) return nullptr;
     // The restart policy is sampled once, including a disabled policy.
-    static bool checked = false;
-    if (checked) return pThis->m_pDataRecoveryHandler;
-    checked = true;
     if (pThis->m_pDataRecoveryHandler) return pThis->m_pDataRecoveryHandler;
     const auto supportsRestart = Callback(pThis, 0x1c0,
         +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 1; });
@@ -759,6 +767,7 @@ BOOL CWinApp::OnIdle(LONG count) {
 }
 
 int CWinApp::InitApplication() {
+    LoadSysPolicies();
     return TRUE;
 }
 BOOL CWinApp::InitInstance() {

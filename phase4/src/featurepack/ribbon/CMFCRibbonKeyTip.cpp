@@ -4,6 +4,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include "detail/RibbonElementSideState.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -116,7 +117,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonKeyTip__IEAAXXZ(void* pThis)
     if (!tip->pElement || !dc.GetSafeHdc()) return;
     const auto old = ::SelectObject(dc.GetSafeHdc(), ::GetStockObject(DEFAULT_GUI_FONT));
     if (rs::IsOwnObject(tip->pElement)) {
-        impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z(
+        openmfc::detail::Virtual<118>(impl__OnDrawKeyTip_CMFCRibbonBaseElement__UEAAXPEAVCDC__AEBVCRect__H_Z)(
             tip->pElement, &dc, CRect(client), tip->bIsMenu);
     } else {
         rs::VSlot<void (*)(void*, CDC*, const CRect&, BOOL)>(tip->pElement, 0x3b0)(
@@ -135,7 +136,7 @@ extern "C" int MS_ABI impl__Show_CMFCRibbonKeyTip__QEAAHH_Z(void* pThis, int bRe
     if (!tip || !tip->pElement) return FALSE;
     auto* element = tip->pElement;
     const bool own = rs::IsOwnObject(element);
-    auto* parent = own ? impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(element)
+    auto* parent = own ? openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ)(element)
         : rs::VSlot<CWnd* (*)(void*)>(element, 0x158)(element);
     if (!parent || !::IsWindow(parent->GetSafeHwnd())) return FALSE;
     if (bRepos || !tip->m_hWnd) {

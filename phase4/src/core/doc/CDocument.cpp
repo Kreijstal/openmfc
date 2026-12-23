@@ -417,8 +417,8 @@ extern "C" void MS_ABI impl__SendInitialUpdate_CDocument__QEAAXXZ(CDocument* pTh
 extern "C" void MS_ABI impl__UpdateFrameCounts_CDocument__UEAAXXZ(CDocument* pThis) {
     if (!pThis) return;
     std::vector<CFrameWnd*> frames;
-    for (auto pos = pThis->m_viewList.GetHeadPosition(); pos.pNode;) {
-        auto* view = static_cast<CView*>(pThis->m_viewList.GetNext(pos));
+    for (auto pos = pThis->GetFirstViewPosition(); pos;) {
+        auto* view = pThis->GetNextView(pos);
         auto* frame = view ? view->GetParentFrame() : nullptr;
         if (!frame || !::IsWindowVisible(frame->m_hWnd) ||
             std::find(frames.begin(), frames.end(), frame) != frames.end()) continue;

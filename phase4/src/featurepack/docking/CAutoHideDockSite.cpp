@@ -37,6 +37,7 @@
 #include <cstddef>
 #include <cstring>
 #include <new>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks defined elsewhere in this DLL (briefing S1).  Each was located with
@@ -138,7 +139,7 @@ struct LocalObList {
 // m_dwStyle & 0xF000).  CAutoHideDockSite overrides neither slot.  Devirtualised
 // onto the CBasePane thunk, as CDockSite.cpp does.
 inline bool SiteIsHorz(const void* pThis) {
-    return (impl__GetCurrentAlignment_CBasePane__UEBAKXZ(AsPane(pThis)) & 0xA000UL) != 0;
+    return (openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(AsPane(pThis)) & 0xA000UL) != 0;
 }
 
 } // namespace
@@ -185,10 +186,10 @@ extern "C" void MS_ABI impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_D
 
     auto* row = site->m_lstDockBarRows.IsEmpty() ? nullptr : site->m_lstDockBarRows.GetHead();
     if (!row) {
-        const DWORD alignment = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(site);
+        const DWORD alignment = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(site);
         const BOOL horizontal = SiteIsHorz(site);
         CSize size(0, 0);
-        impl__CalcFixedLayout_CMFCAutoHideBar__UEAA_AVCSize__HH_Z(
+        openmfc::detail::Virtual<154>(impl__CalcFixedLayout_CMFCAutoHideBar__UEAA_AVCSize__HH_Z)(
             static_cast<CMFCAutoHideBar*>(pane), &size, FALSE, horizontal);
         const int padding = impl__m_nExtraSpace_CAutoHideDockSite__1HA;
         const int thickness = (horizontal ? size.cy : size.cx) + padding;
@@ -201,11 +202,11 @@ extern "C" void MS_ABI impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_D
 
     constexpr int dockByRectangle = 4; // AFX_DOCK_METHOD::DM_RECT
     pane->m_pParentDockBar = reinterpret_cast<CDockBar*>(site);
-    impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z(
+    openmfc::detail::Virtual<9>(impl__AddPane_CDockingPanesRow__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT__H_Z)(
         row, pane, dockByRectangle, rect, TRUE);
     ::ShowWindow(site->m_hWnd, SW_SHOW);
     site->m_lstControlBars.AddTail(pane);
-    impl__AdjustDockingLayout_CDockSite__UEAAXXZ(site);
+    openmfc::detail::Virtual<172>(impl__AdjustDockingLayout_CDockSite__UEAAXXZ)(site);
     openmfc::detail::mfccore::ArrangeAutoHideRow(row, site->m_nOffsetLeft);
 }
 
@@ -267,7 +268,7 @@ extern "C" void MS_ABI impl__OnPaint_CAutoHideDockSite__IEAAXXZ(void* pThis) {
     ::GetClientRect(AsPane(pThis)->m_hWnd, &rectClient);
     CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM != nullptr) {   // deviation: retail's GetInstance() creates the default manager here
-        impl__OnFillBarBackground_CMFCVisualManager__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
+        openmfc::detail::Virtual<15>(impl__OnFillBarBackground_CMFCVisualManager__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z)(
             pVM, pDC, AsPane(pThis), CRect(rectClient), CRect(rectClient), FALSE);
     }
 

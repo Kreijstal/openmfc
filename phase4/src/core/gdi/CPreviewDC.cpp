@@ -5,12 +5,14 @@
 
 #include "detail/CPreviewDCSupport.h"
 #include <new>
+#include "detail/ClassTables.h"
 
 // A member function that returns an object by value receives the storage for it
 // after the object, whereas a plain function would receive it first.
 
 // Symbol: ??0CPreviewDC@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CPreviewDC__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPreviewDC);
     if (!pThis) return nullptr;
     CDC* dc = PreviewAsCDC(pThis);
     dc->m_hDC = nullptr;

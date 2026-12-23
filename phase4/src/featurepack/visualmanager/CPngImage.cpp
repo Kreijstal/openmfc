@@ -25,6 +25,7 @@
 #include <cstring>
 #include <new>
 #include "openmfc/afx.h"
+#include "detail/ClassTables.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -148,6 +149,7 @@ extern "C" {
 
 // Symbol: ??0CPngImage@@QEAA@XZ
 void* MS_ABI impl___0CPngImage__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPngImage);
     S* p = (S*)pThis;
     p->vfptr = &g_CPngImage_vtbl[0];
     p->m_hObject = nullptr;

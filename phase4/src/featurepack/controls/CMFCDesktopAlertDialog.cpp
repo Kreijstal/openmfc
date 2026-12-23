@@ -5,6 +5,7 @@
 #include <cwchar>
 #include <new>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 using namespace openmfc::detail;
 extern "C" BOOL MS_ABI impl__OnCommand_CDialogEx__MEAAH_K_J_Z(CDialogEx*, WPARAM, LPARAM);
@@ -170,7 +171,7 @@ void CMFCDesktopAlertDialog::OnDraw(CDC* dc) {
     if (!dc || !dc->m_hDC) return;
     CRect rect;
     ::GetClientRect(m_hWnd, rect);
-    impl__OnFillPopupWindowBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
+    openmfc::detail::Virtual<121>(impl__OnFillPopupWindowBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z)(
         CMFCVisualManager::GetInstance(), dc, rect);
     for (HWND child = ::GetTopWindow(m_hWnd); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
         if (!IsIcon(child)) continue;

@@ -78,6 +78,8 @@
 #include "detail/RibbonBarElements.h"
 #include "detail/RibbonGallery.h"
 #include "detail/RibbonMainPanel.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rb = openmfc::ribbon_bar;
 namespace rs = openmfc::ribbon_side;
@@ -544,7 +546,7 @@ inline CFont* SelectRibbonFont(const void* pThis, CDC* pDC) {
     HGDIOBJ hFont = reinterpret_cast<HGDIOBJ>(::SendMessage(hWndBar, WM_GETFONT, 0, 0));
     if (!hFont) hFont = ::GetStockObject(DEFAULT_GUI_FONT);
     CGdiObject* pFont = impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(hFont);
-    return impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, static_cast<CFont*>(pFont));
+    return openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, static_cast<CFont*>(pFont));
 }
 
 inline CMFCVisualManager* VisualManager() {
@@ -607,6 +609,7 @@ extern "C" void MS_ABI impl__CommonInit_CMFCRibbonPanelMenuBar__IEAAXXZ(void* pT
 
 // Symbol: ??0CMFCRibbonPanelMenuBar@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonPanelMenuBar);
     if (!pThis) return nullptr;
     ConstructPrologue(pThis);
     PanelOf(pThis) = new CMFCRibbonPanel();
@@ -617,6 +620,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__IEAA_XZ(void* pThis) {
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonBar@@AEBV?$CArray@PEAVCMFCRibbonBaseElement@@PEAV1@@@H@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__AEBV__CArray_PEAVCMFCRibbonBaseElement__PEAV1___H_Z(
     void* pThis, CMFCRibbonBar* pRibbonBar, const void* pArButtons, int bIsFloatyMode) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonPanelMenuBar);
     if (!pThis) return nullptr;
     ConstructPrologue(pThis);
     PanelOf(pThis) = new CMFCRibbonPanel();
@@ -629,6 +633,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonBar__
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonGallery@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGallery___Z(
     void* pThis, CMFCRibbonGallery* pPaletteButton) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonPanelMenuBar);
     if (!pThis) return nullptr;
     ConstructPrologue(pThis);
     PanelOf(pThis) = new CMFCRibbonPanel();
@@ -646,6 +651,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonGalle
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonPanel@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel___Z(
     void* pThis, CMFCRibbonPanel* pPanel) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonPanelMenuBar);
     if (!pThis) return nullptr;
     ConstructPrologue(pThis);
     CMFCRibbonPanel* clone;
@@ -667,6 +673,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonPanel
 // Symbol: ??0CMFCRibbonPanelMenuBar@@QEAA@PEAVCMFCRibbonCategory@@VCSize@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonPanelMenuBar__QEAA_PEAVCMFCRibbonCategory__VCSize___Z(
     void* pThis, CMFCRibbonCategory* pCategory, long long size) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonPanelMenuBar);
     if (!pThis) return nullptr;
     ConstructPrologue(pThis);
     PanelOf(pThis) = nullptr;
@@ -795,14 +802,14 @@ CSize MeasureMenuPanel(void* menu, CDC* dc, int width) {
     if (!panel) return CSize(0, 0);
     const auto palette = OpenMfcPanelPalette(panel);
     if (!palette && !At<int>(menu, kOffIsMenuMode)) {
-        int height = impl__GetHeight_CMFCRibbonPanel__MEBAHPEAVCDC___Z(panel, dc);
+        int height = openmfc::detail::Virtual<58>(impl__GetHeight_CMFCRibbonPanel__MEBAHPEAVCDC___Z)(panel, dc);
         if (auto* main = dynamic_cast<rb::MainPanel*>(panel)) {
             height = 0;
             for (int i = 0; i < main->GetCount(); ++i)
                 height += rs::MeasureElement(main->GetElement(i), dc).cy;
             main->Layout(dc, CRect(0, 0, 0, height));
         } else {
-            impl__RecalcWidths_CMFCRibbonPanel__UEAAXPEAVCDC__H_Z(panel, dc, height);
+            openmfc::detail::Virtual<52>(impl__RecalcWidths_CMFCRibbonPanel__UEAAXPEAVCDC__H_Z)(panel, dc, height);
         }
         return CSize(OpenMfcPanelPreferredWidth(panel), height);
     }
@@ -850,12 +857,12 @@ void LayoutMenuPanel(void* menu, CDC* dc, CRect rect) {
             info.nPos = offset;
             ::SetScrollInfo(scroll->m_hWnd, SB_CTL, &info, TRUE);
         } else if (scroll->m_hWnd) ::ShowWindow(scroll->m_hWnd, SW_HIDE);
-        impl__Reposition_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z(panel, dc, rect);
+        openmfc::detail::Virtual<61>(impl__Reposition_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z)(panel, dc, rect);
         if (offset && needed)
             impl__ScrollPalette_CMFCRibbonPanel__IEAAXHH_Z(panel, (std::min)(offset, height - rect.Height()), FALSE);
     } else if (At<int>(menu, kOffIsMenuMode)) {
-        impl__RepositionMenu_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z(panel, dc, rect);
-    } else impl__Reposition_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z(panel, dc, rect);
+        openmfc::detail::Virtual<62>(impl__RepositionMenu_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z)(panel, dc, rect);
+    } else openmfc::detail::Virtual<61>(impl__Reposition_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z)(panel, dc, rect);
 }
 } // namespace
 
@@ -924,7 +931,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanelMenuBar__UEAAXPEAVCDC___Z(vo
     CDC* pPaint = pMemDC->m_bMemDC ? reinterpret_cast<CDC*>(&pMemDC->m_dcMem) : static_cast<CDC*>(pMemDC->m_dc);
 
     RECT rectClip = {0, 0, 0, 0};
-    impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z(pDC, &rectClip);
+    openmfc::detail::Virtual<22>(impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z)(pDC, &rectClip);
     HRGN hRgnClip = nullptr;
     if (!::IsRectEmpty(&rectClip)) {
         hRgnClip = ::CreateRectRgnIndirect(&rectClip);
@@ -948,7 +955,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanelMenuBar__UEAAXPEAVCDC___Z(vo
     CMFCVisualManager* pVM = VisualManager();
     if (CMFCRibbonCategory* pCategory = CategoryOf(pThis)) {
         if (pVM != nullptr) pVM->OnDrawRibbonCategory(pPaint, pCategory, CRect(rect));
-        impl__OnDraw_CMFCRibbonCategory__UEAAXPEAVCDC___Z(pCategory, pPaint);
+        openmfc::detail::Virtual<47>(impl__OnDraw_CMFCRibbonCategory__UEAAXPEAVCDC___Z)(pCategory, pPaint);
     } else {
         CMFCRibbonPanel* pPanel = PanelOf(pThis);   // retail dereferences it unconditionally
         CMFCRibbonCategory* pParentCategory = SideTableParentCategory(pPanel);
@@ -957,7 +964,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanelMenuBar__UEAAXPEAVCDC___Z(vo
             if (pVM != nullptr) pVM->OnDrawRibbonCategory(pPaint, pParentCategory, CRect(rect));
         } else if (At<int>(pThis, kOffIsQATPopup) != 0) {
             if (pVM != nullptr) {
-                impl__OnFillRibbonQuickAccessToolBarPopup_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar__VCRect___Z(
+                openmfc::detail::Virtual<171>(impl__OnFillRibbonQuickAccessToolBarPopup_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar__VCRect___Z)(
                     pVM, pPaint, pThis, CRect(rectClient));
             }
         } else {
@@ -965,10 +972,10 @@ extern "C" void MS_ABI impl__DoPaint_CMFCRibbonPanelMenuBar__UEAAXPEAVCDC___Z(vo
                 pVM->OnFillBarBackground(pPaint, static_cast<CBasePane*>(AsToolBar(pThis)), CRect(rectClient), CRect(rectClient), FALSE);
             }
         }
-        if (pPanel != nullptr) impl__DoPaint_CMFCRibbonPanel__MEAAXPEAVCDC___Z(pPanel, pPaint);
+        if (pPanel != nullptr) openmfc::detail::Virtual<60>(impl__DoPaint_CMFCRibbonPanel__MEAAXPEAVCDC___Z)(pPanel, pPaint);
     }
 
-    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pPaint, pOldFont);
+    openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pPaint, pOldFont);
     ::SelectClipRgn(pPaint->m_hDC, nullptr);
     if (hRgnClip != nullptr) ::DeleteObject(hRgnClip);
     impl___1CMemDC__UEAA_XZ(memDCStorage);
@@ -988,7 +995,7 @@ extern "C" void MS_ABI impl__OnDrawMenuBorder_CMFCRibbonPanelMenuBar__MEAAXPEAVC
     if (!rs::IsOwnObject(panel)) {
         rs::VSlot<DrawBorder>(panel, 0x228)(panel, pDC, pThis);
     } else if (IsKindOfRt(panel, impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ())) {
-        impl__OnDrawMenuBorder_CMFCRibbonMainPanel__MEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar___Z(
+        openmfc::detail::Virtual<69>(impl__OnDrawMenuBorder_CMFCRibbonMainPanel__MEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar___Z)(
             panel, pDC, static_cast<CMFCRibbonPanelMenuBar*>(pThis));
     }
     // The base panel and category hooks are empty in mfc140u.
@@ -1015,7 +1022,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonPanelMenuBar__Q
     }
     CMFCRibbonPanel* pPanel = PanelOf(pThis);
     if (pPanel == nullptr) return nullptr;
-    return impl__HitTest_CMFCRibbonPanel__UEAAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(pPanel, point, FALSE);
+    return openmfc::detail::Virtual<48>(impl__HitTest_CMFCRibbonPanel__UEAAPEAVCMFCRibbonBaseElement__VCPoint__H_Z)(pPanel, point, FALSE);
 }
 
 // HitTestEx(CPoint point) const: retail RVA 0x120e30 (mfc140u), transcribed:
@@ -1030,7 +1037,7 @@ extern "C" int MS_ABI impl__HitTestEx_CMFCRibbonPanelMenuBar__QEBAHVCPoint___Z(c
     }
     CMFCRibbonPanel* pPanel = PanelOf(pThis);
     if (pPanel == nullptr) return -1;
-    return impl__HitTestEx_CMFCRibbonPanel__UEBAHVCPoint___Z(pPanel, point);
+    return openmfc::detail::Virtual<49>(impl__HitTestEx_CMFCRibbonPanel__UEBAHVCPoint___Z)(pPanel, point);
 }
 
 // GetFocused() const: retail RVA 0x120e60 (mfc140u), transcribed:
@@ -1084,7 +1091,7 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByOrigin_CMFCRibbonPanelMenuB
     impl__GetElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pPanel, ar);
     for (int i = 0; i < ar.GetSize(); i++) {
         if (ar[i] == nullptr) continue;
-        if (CMFCRibbonBaseElement* p = impl__FindByOriginal_CMFCRibbonBaseElement__UEAAPEAV1_PEAV1__Z(ar[i], pOrigin)) {
+        if (CMFCRibbonBaseElement* p = openmfc::detail::Virtual<108>(impl__FindByOriginal_CMFCRibbonBaseElement__UEAAPEAV1_PEAV1__Z)(ar[i], pOrigin)) {
             return p;
         }
     }
@@ -1136,7 +1143,7 @@ extern "C" void MS_ABI impl__RestoreDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAX
     auto* previous = impl__GetHighlighted_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(panel);
     RECT bounds = rs::Rect(button);
     const POINT center{(bounds.left + bounds.right) / 2, (bounds.top + bounds.bottom) / 2};
-    impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(panel, TRUE, PackPoint(center));
+    openmfc::detail::Virtual<71>(impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z)(panel, TRUE, PackPoint(center));
     if (hwnd && previous != button) {
         ::InvalidateRect(hwnd, &bounds, FALSE);
         if (previous) {
@@ -1159,10 +1166,10 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFC
     if (auto* gallery = OpenMfcPanelPalette(PanelOf(pThis))) {
         auto* menu = static_cast<CMFCRibbonPanelMenuBar*>(pThis);
         if (rs::IsKindOf(gallery, "CMFCRibbonColorButton") &&
-            impl__OnClickPaletteSubItem_CMFCRibbonColorButton__MEAAHPEAVCMFCRibbonButton__PEAVCMFCRibbonPanelMenuBar___Z(
+            openmfc::detail::Virtual<168>(impl__OnClickPaletteSubItem_CMFCRibbonColorButton__MEAAHPEAVCMFCRibbonButton__PEAVCMFCRibbonPanelMenuBar___Z)(
                 static_cast<CMFCRibbonColorButton*>(gallery), pButton, menu)) return;
         if (rs::IsKindOf(gallery, "CMFCRibbonUndoButton") &&
-            impl__OnClickPaletteSubItem_CMFCRibbonUndoButton__MEAAHPEAVCMFCRibbonButton__PEAVCMFCRibbonPanelMenuBar___Z(
+            openmfc::detail::Virtual<168>(impl__OnClickPaletteSubItem_CMFCRibbonUndoButton__MEAAHPEAVCMFCRibbonButton__PEAVCMFCRibbonPanelMenuBar___Z)(
                 gallery, pButton, menu)) return;
     }
     const int bNotified = impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(
@@ -1181,7 +1188,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFC
             }
         }
     }
-    if (auto* popup = ParentPopupMenu(pThis)) impl__DestroyWindow_CWnd__UEAAHXZ(popup);
+    if (auto* popup = ParentPopupMenu(pThis)) openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(popup);
 }
 
 // Symbol: ?OnChangeHighlighted@CMFCRibbonPanelMenuBar@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
@@ -1205,7 +1212,7 @@ extern "C" void MS_ABI impl__OnChangeHighlighted_CMFCRibbonPanelMenuBar__UEAAXPE
     if (delay == UINT(-1)) delay = 500;
     if (dropped) {
         DelayedCloseButtonOf(pThis) = dropped;
-        if (!delayed) impl__CloseDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ(pThis);
+        if (!delayed) openmfc::detail::Virtual<274>(impl__CloseDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ)(pThis);
         else {
             ::SetTimer(hwnd, kTimerDelayedClose, delay > 1 ? delay - 1 : 1, nullptr);
             const auto rect = rs::Rect(dropped);
@@ -1216,7 +1223,7 @@ extern "C" void MS_ABI impl__OnChangeHighlighted_CMFCRibbonPanelMenuBar__UEAAXPE
     DelayedButtonOf(pThis) = nullptr;
     if (pHot && rs::HasMenu(pHot) && !rs::State(pHot).bIsDisabled) {
         if (pHot == DelayedCloseButtonOf(pThis))
-            impl__RestoreDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ(pThis);
+            openmfc::detail::Virtual<275>(impl__RestoreDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ)(pThis);
         else if (hwnd) {
             DelayedButtonOf(pThis) = pHot;
             ::SetTimer(hwnd, kTimerDelayedOpen, delay, nullptr);
@@ -1226,7 +1233,7 @@ extern "C" void MS_ABI impl__OnChangeHighlighted_CMFCRibbonPanelMenuBar__UEAAXPE
         auto* item = At<CMFCRibbonBaseElement*>(parent, kOffPopupParentRibbonElement);
         auto* outer = impl__GetParentRibbonMenuBar_CMFCRibbonPanelMenu__QEBAPEAVCMFCRibbonPanelMenuBar__XZ(parent);
         if (outer && item && DelayedCloseButtonOf(outer) == item)
-            impl__RestoreDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ(outer);
+            openmfc::detail::Virtual<275>(impl__RestoreDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ)(outer);
         if (item && !rs::IsOwnObject(item))
             rs::VSlot<void (*)(void*, void*, void*)>(item, 0x408)(item, pThis, pHot);
     }
@@ -1264,9 +1271,9 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCRibbonPanelMenuBar__UEAAXPEAVCFra
     CMFCRibbonCategory* pCategory = CategoryOf(pThis);
     CMFCRibbonPanel* pPanel = PanelOf(pThis);
     if (pCategory != nullptr) {
-        impl__OnUpdateCmdUI_CMFCRibbonCategory__UEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(pCategory, cmdUI, pTarget, bDisableIfNoHndler);
+        openmfc::detail::Virtual<52>(impl__OnUpdateCmdUI_CMFCRibbonCategory__UEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z)(pCategory, cmdUI, pTarget, bDisableIfNoHndler);
     } else if (pPanel != nullptr) {
-        impl__OnUpdateCmdUI_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z(
+        openmfc::detail::Virtual<64>(impl__OnUpdateCmdUI_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonCmdUI__PEAVCFrameWnd__H_Z)(
             pPanel, reinterpret_cast<CMFCRibbonCmdUI*>(cmdUI), pTarget, bDisableIfNoHndler);
     }
     impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(AsWnd(pThis), pTarget, bDisableIfNoHndler);
@@ -1323,14 +1330,14 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonPanelMenuBar__UEAAHI_Z(void* pThis, 
     if (CMFCRibbonPanel* pPanel = PanelOf(pThis)) {
         const std::uint32_t savedAnimation = ResolvedAnimationType();   // GetAnimationType(FALSE)
         impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A = 0;
-        impl__OnKey_CMFCRibbonPanel__UEAAHI_Z(pPanel, nChar);
+        openmfc::detail::Virtual<57>(impl__OnKey_CMFCRibbonPanel__UEAAHI_Z)(pPanel, nChar);
         impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A = savedAnimation;
         return TRUE;
     }
     if (CMFCRibbonCategory* pCategory = CategoryOf(pThis)) {
         const std::uint32_t savedAnimation = ResolvedAnimationType();   // GetAnimationType(FALSE)
         impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A = 0;
-        impl__OnKey_CMFCRibbonCategory__UEAAHI_Z(pCategory, nChar);
+        openmfc::detail::Virtual<60>(impl__OnKey_CMFCRibbonCategory__UEAAHI_Z)(pCategory, nChar);
         impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A = savedAnimation;
         return TRUE;
     }
@@ -1345,14 +1352,14 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonPanelMenuBar__UEAAHJ_Z(void* 
     auto* hit = impl__HitTest_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBaseElement__VCPoint___Z(pThis, PackPoint(pt));
     if (!hit) return FALSE;
     auto& data = At<CAccessibilityData>(pThis, kOffAccData);
-    return impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(hit, AsWnd(pThis), data);
+    return openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(hit, AsWnd(pThis), data);
 }
 
 // Symbol: ?PreTranslateMessage@CMFCRibbonPanelMenuBar@@MEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCRibbonPanelMenuBar__MEAAHPEAUtagMSG___Z(void* pThis, MSG* pMsg) {
     if (!pThis || !pMsg) return FALSE;
     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_TAB &&
-        impl__OnKey_CMFCRibbonPanelMenuBar__UEAAHI_Z(pThis, VK_TAB)) return TRUE;
+        openmfc::detail::Virtual<258>(impl__OnKey_CMFCRibbonPanelMenuBar__UEAAHI_Z)(pThis, VK_TAB)) return TRUE;
     if (pMsg->message == WM_LBUTTONDOWN) {
         auto* focus = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(::GetFocus());
         if (focus && focus->m_hWnd != pMsg->hwnd &&
@@ -1491,7 +1498,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonPanelMenuBar__IEAAXIVCPoint__
     if (pPanel != nullptr) {
         EnsureGlobalDataInitialized();
         if (GlobalDataInt(kGlobalDataEnableAccessibility) != 0) {
-            const int nHit = impl__HitTestEx_CMFCRibbonPanel__UEBAHVCPoint___Z(pPanel, point);
+            const int nHit = openmfc::detail::Virtual<49>(impl__HitTestEx_CMFCRibbonPanel__UEBAHVCPoint___Z)(pPanel, point);
             if (nHit != -1 && nHit != At<int>(pThis, kOffAccHotItem)) {
                 At<int>(pThis, kOffAccHotItem) = nHit;
                 ::SetTimer(HWndOf(pThis), kTimerAccHot, 500, nullptr);
@@ -1533,10 +1540,10 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCRibbonPanelMenuBar__IEAAXIVCPoint__
         }
     }
     if (CMFCRibbonCategory* pCategory = CategoryOf(pThis)) {
-        impl__OnMouseMove_CMFCRibbonCategory__UEAAXVCPoint___Z(pCategory, ToCPoint(pt));
+        openmfc::detail::Virtual<51>(impl__OnMouseMove_CMFCRibbonCategory__UEAAXVCPoint___Z)(pCategory, ToCPoint(pt));
     } else if (CMFCRibbonPanel* p = PanelOf(pThis)) {
         auto* previous = impl__GetHighlighted_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(p);
-        impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(p, TRUE, point);
+        openmfc::detail::Virtual<71>(impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z)(p, TRUE, point);
         if (previous != impl__GetHighlighted_CMFCRibbonPanel__QEBAPEAVCMFCRibbonBaseElement__XZ(p))
             ::RedrawWindow(HWndOf(pThis), nullptr, nullptr, kRdwInvalidateEraseUpdateAll);
     }
@@ -1564,7 +1571,7 @@ extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonPanelMenuBar__IEAAXXZ(void* 
         impl__OnMouseMove_CMFCRibbonPanelMenuBar__IEAAXIVCPoint___Z(pThis, 0, PackPoint(POINT{-1, -1}));
         At<int>(pThis, kOffTracked) = 0;
         if (CMFCRibbonPanel* pPanel = PanelOf(pThis)) {
-            impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(pPanel, FALSE, PackPoint(POINT{-1, -1}));
+            openmfc::detail::Virtual<71>(impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z)(pPanel, FALSE, PackPoint(POINT{-1, -1}));
         }
         ::RedrawWindow(HWndOf(pThis), nullptr, nullptr, kRdwInvalidateEraseUpdateAll);
     }
@@ -1576,7 +1583,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenuBar__IEAAXIVCPoint
     if (pThis == nullptr) return;
     impl__OnLButtonDown_CMFCPopupMenuBar__IEAAXIVCPoint___Z(AsPopupMenuBar(pThis), nFlags, point);
     if (CMFCRibbonButton* pDropped = impl__GetDroppedDown_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonButton__XZ(pThis)) {
-        impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pDropped);
+        openmfc::detail::Virtual<104>(impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ)(pDropped);
     }
     impl__OnMouseMove_CMFCRibbonPanelMenuBar__IEAAXIVCPoint___Z(pThis, nFlags, point);
     PressedOf(pThis) = nullptr;
@@ -1585,9 +1592,9 @@ extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonPanelMenuBar__IEAAXIVCPoint
     const HWND hWnd = HWndOf(pThis);
     CMFCRibbonBaseElement* pPressed = nullptr;
     if (CMFCRibbonCategory* pCategory = CategoryOf(pThis)) {
-        pPressed = impl__OnLButtonDown_CMFCRibbonCategory__UEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(pCategory, ToCPoint(UnpackPoint(point)));
+        pPressed = openmfc::detail::Virtual<49>(impl__OnLButtonDown_CMFCRibbonCategory__UEAAPEAVCMFCRibbonBaseElement__VCPoint___Z)(pCategory, ToCPoint(UnpackPoint(point)));
     } else if (CMFCRibbonPanel* pPanel = PanelOf(pThis)) {
-        pPressed = impl__MouseButtonDown_CMFCRibbonPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(pPanel, point);
+        pPressed = openmfc::detail::Virtual<72>(impl__MouseButtonDown_CMFCRibbonPanel__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z)(pPanel, point);
     }
     if (!::IsWindow(hWnd)) return;
     PressedOf(pThis) = pPressed;
@@ -1625,9 +1632,9 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonPanelMenuBar__IEAAXIVCPoint__
     impl__OnLButtonUp_CMFCPopupMenuBar__IEAAXIVCPoint___Z(AsPopupMenuBar(pThis), nFlags, point);
     if (!::IsWindow(hWnd)) return;
     if (CMFCRibbonCategory* pCategory = CategoryOf(pThis)) {
-        impl__OnLButtonUp_CMFCRibbonCategory__UEAAXVCPoint___Z(pCategory, ToCPoint(UnpackPoint(point)));
+        openmfc::detail::Virtual<50>(impl__OnLButtonUp_CMFCRibbonCategory__UEAAXVCPoint___Z)(pCategory, ToCPoint(UnpackPoint(point)));
     } else if (CMFCRibbonPanel* pPanel = PanelOf(pThis)) {
-        impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(pPanel, point);
+        openmfc::detail::Virtual<73>(impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z)(pPanel, point);
     }
     if (!::IsWindow(hWnd)) return;
     POINT pt = {0, 0};
@@ -1642,7 +1649,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCRibbonPanelMenuBar__IEAAXIVCPoi
     impl__OnLButtonDblClk_CMFCPopupMenuBar__IEAAXIVCPoint___Z(AsPopupMenuBar(pThis), nFlags, point);
     if (IsRibbonPanelInRegularMode(pThis)) {
         if (CMFCRibbonButton* pDropped = impl__GetDroppedDown_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonButton__XZ(pThis)) {
-            impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pDropped);
+            openmfc::detail::Virtual<104>(impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ)(pDropped);
         }
     }
     CMFCRibbonBaseElement* pHit = impl__HitTest_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBaseElement__VCPoint___Z(pThis, point);
@@ -1673,7 +1680,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCRibbonPanelMenuBar__IEAAXPEAVCWnd
     POINT ptClient = ptScreen;
     ::ScreenToClient(HWndOf(pThis), &ptClient);
     if (CMFCRibbonButton* pDropped = impl__GetDroppedDown_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonButton__XZ(pThis)) {
-        impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ(pDropped);
+        openmfc::detail::Virtual<104>(impl__ClosePopupMenu_CMFCRibbonBaseElement__UEAAXXZ)(pDropped);
     }
     if (DelayedButtonOf(pThis) != nullptr) ::KillTimer(HWndOf(pThis), kTimerDelayedOpen);
 
@@ -1684,14 +1691,14 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCRibbonPanelMenuBar__IEAAXPEAVCWnd
             RECT rect = rs::Rect(pFocused);
             impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(AsWnd(pThis), &rect);
             if (pBar != nullptr) {
-                impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+                openmfc::detail::Virtual<219>(impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z)(
                     pBar, AsWnd(pThis), rect.left, rect.top, pFocused);
             }
         }
     } else {
         CMFCRibbonBaseElement* pHit = impl__HitTest_CMFCRibbonPanelMenuBar__QEBAPEAVCMFCRibbonBaseElement__VCPoint___Z(pThis, PackPoint(ptClient));
         if (pBar != nullptr) {
-            impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z(
+            openmfc::detail::Virtual<219>(impl__OnShowRibbonContextMenu_CMFCRibbonBar__UEAAHPEAVCWnd__HHPEAVCMFCRibbonBaseElement___Z)(
                 pBar, AsWnd(pThis), ptScreen.x, ptScreen.y, pHit);
         }
     }
@@ -1715,7 +1722,7 @@ extern "C" void MS_ABI impl__OnTimer_CMFCRibbonPanelMenuBar__IEAAX_K_Z(void* pTh
             const auto rect = rs::Rect(closing);
             if (::PtInRect(&rect, pt)) return;
         }
-        impl__CloseDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<274>(impl__CloseDelayedSubMenu_CMFCRibbonPanelMenuBar__UEAAXXZ)(pThis);
         CMFCRibbonBaseElement* pDelayed = DelayedButtonOf(pThis);
         DelayedButtonOf(pThis) = nullptr;
         if (pDelayed && rs::State(pDelayed).bIsHighlighted) rs::ShowMenu(pDelayed);
@@ -1749,7 +1756,7 @@ extern "C" void MS_ABI impl__OnTimer_CMFCRibbonPanelMenuBar__IEAAX_K_Z(void* pTh
         if (nAccHot != nHit || nAccHot == -1) return;
         ::GetCursorPos(&pt);
         const long lVal = static_cast<long>((static_cast<unsigned long>(pt.y & 0xffff) << 16) | static_cast<unsigned long>(pt.x & 0xffff));
-        if (impl__OnSetAccData_CMFCRibbonPanelMenuBar__UEAAHJ_Z(pThis, lVal) != 0) {
+        if (openmfc::detail::Virtual<151>(impl__OnSetAccData_CMFCRibbonPanelMenuBar__UEAAHJ_Z)(pThis, lVal) != 0) {
             ::NotifyWinEvent(EVENT_OBJECT_FOCUS, hWnd, OBJID_CLIENT, nHit + 1);
         }
         return;

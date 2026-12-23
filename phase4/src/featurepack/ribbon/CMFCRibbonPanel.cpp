@@ -10,6 +10,7 @@
 #include "detail/RibbonGallery.h"
 #include "detail/RibbonInput.h"
 #include "detail/RibbonPanelSupport.h"
+#include "detail/VirtualCall.h"
 
 extern "C" void MS_ABI impl__OnLButtonDown_CMFCRibbonSlider__MEAAXVCPoint___Z(CMFCRibbonSlider*, long long);
 extern "C" void MS_ABI impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(CMFCRibbonSlider*, long long);
@@ -262,7 +263,7 @@ extern "C" void MS_ABI impl__ScrollPalette_CMFCRibbonPanel__IEAAXHH_Z(
 
 // Symbol: ??1CMFCRibbonPanel@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonPanel__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CMFCRibbonPanel*>(pThis)->~CMFCRibbonPanel();
+    if (pThis) static_cast<CMFCRibbonPanel*>(pThis)->CMFCRibbonPanel::~CMFCRibbonPanel();
 }
 // Symbol: ?Add@CMFCRibbonPanel@@UEAAXPEAVCMFCRibbonBaseElement@@@Z
 extern "C" void MS_ABI impl__Add_CMFCRibbonPanel__UEAAXPEAVCMFCRibbonBaseElement___Z(
@@ -738,8 +739,8 @@ extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonPanel__MEAAJUtagVARIAN
     auto* element = items[pvarChild->lVal - 1];
     if (rs::State(element).bIsDisabled) return S_FALSE;
     if (rs::IsKindOf(element, "CMFCRibbonDefaultPanelButton"))
-        impl__OnShowPopupMenu_CMFCRibbonDefaultPanelButton__UEAAXXZ(element);
-    else impl__OnAccDefaultAction_CMFCRibbonBaseElement__UEAAXXZ(element);
+        openmfc::detail::Virtual<81>(impl__OnShowPopupMenu_CMFCRibbonDefaultPanelButton__UEAAXXZ)(element);
+    else openmfc::detail::Virtual<89>(impl__OnAccDefaultAction_CMFCRibbonBaseElement__UEAAXXZ)(element);
     return S_OK;
 }
 
@@ -750,7 +751,7 @@ extern "C" long MS_ABI impl__accHitTest_CMFCRibbonPanel__MEAAJJJPEAUtagVARIANT__
     if (!pvarChild) return kHrInvalidArg;
     pvarChild->vt = kVarTypeI4;
     pvarChild->lVal = 0;
-    auto* parent = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    auto* parent = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     if (!parent || !parent->GetSafeHwnd()) return kHrFalse;
     POINT pt{xLeft, yTop};
     ::ScreenToClient(parent->GetSafeHwnd(), &pt);
@@ -773,7 +774,7 @@ extern "C" long MS_ABI impl__accLocation_CMFCRibbonPanel__MEAAJPEAJ000UtagVARIAN
 {
     if (!pxLeft || !pyTop || !pcxWidth || !pcyHeight) return kHrInvalidArg;
     if (!pvarChild || pvarChild->vt != kVarTypeI4 || pvarChild->lVal < 0) return kHrOk;
-    auto* parent = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    auto* parent = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     if (!parent || !parent->GetSafeHwnd()) return kHrFalse;
     RECT rect = PanelRect(pThis);
     if (pvarChild->lVal > 0) {
@@ -1043,13 +1044,13 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
 
     CMFCRibbonBaseElement* pHot = nullptr;
     if (bHighlight) {
-        pHot = impl__HitTest_CMFCRibbonPanel__UEAAPEAVCMFCRibbonBaseElement__VCPoint__H_Z(pThis, point, FALSE);
+        pHot = openmfc::detail::Virtual<48>(impl__HitTest_CMFCRibbonPanel__UEAAPEAVCMFCRibbonBaseElement__VCPoint__H_Z)(pThis, point, FALSE);
         if (pHot && !rs::IsOwnObject(pHot))
             rs::VSlot<void (*)(void*, long long)>(pHot, 0x440)(pHot, point);
         else if (pHot && rs::IsKindOf(pHot, "CMFCRibbonSlider"))
-            impl__OnMouseMove_CMFCRibbonSlider__MEAAXVCPoint___Z(static_cast<CMFCRibbonSlider*>(pHot), point);
+            openmfc::detail::Virtual<136>(impl__OnMouseMove_CMFCRibbonSlider__MEAAXVCPoint___Z)(static_cast<CMFCRibbonSlider*>(pHot), point);
         else if (pHot && rs::IsKindOf(pHot, "CMFCRibbonLinkCtrl"))
-            impl__OnMouseMove_CMFCRibbonLinkCtrl__UEAAXVCPoint___Z(
+            openmfc::detail::Virtual<136>(impl__OnMouseMove_CMFCRibbonLinkCtrl__UEAAXVCPoint___Z)(
                 static_cast<CMFCRibbonLinkCtrl*>(pHot), point);
     }
 
@@ -1071,7 +1072,7 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
             rs::Highlight(pOld, FALSE);
             transferFocus = menuMode && rs::State(pOld).bIsFocused;
             if (transferFocus) rs::Focus(pOld, FALSE);
-            impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, pOld);
+            openmfc::detail::Virtual<68>(impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z)(pThis, pOld);
             SetPanelHighlighted(pThis, nullptr);
         }
     }
@@ -1079,11 +1080,11 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
         SetPanelHighlighted(pThis, pHot);
         if (pHot != pOld || !rs::State(pHot).bIsHighlighted) rs::Highlight(pHot, TRUE);
         if (transferFocus) rs::Focus(pHot, TRUE);
-        impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, pHot);
+        openmfc::detail::Virtual<68>(impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z)(pThis, pHot);
     }
 
     if (bWasHighlighted != bHighlight && pCategory != nullptr) {
-        if (CWnd* pWnd = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis)) {
+        if (CWnd* pWnd = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis)) {
             RECT rect = PanelRect(pThis);
             ::RedrawWindow(pWnd->m_hWnd, &rect, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
         }
@@ -1091,7 +1092,7 @@ extern "C" void MS_ABI impl__Highlight_CMFCRibbonPanel__MEAAXHVCPoint___Z(
     if (menu && bWasHighlighted != bHighlight && OpenMfcRibbonFloatyMode(menu))
         impl__SetActive_CMFCRibbonPanelMenuBar__QEAAXH_Z(menu, bHighlight);
     if (menu && pOld != pHot)
-        impl__OnChangeHighlighted_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFCRibbonBaseElement___Z(
+        openmfc::detail::Virtual<279>(impl__OnChangeHighlighted_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFCRibbonBaseElement___Z)(
             menu, PanelHighlighted(pThis));
 }
 
@@ -1113,10 +1114,10 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__HitTest_CMFCRibbonPanel__UEAAPEAV
         if (!rs::IsOwnObject(item))
             return rs::VSlot<CMFCRibbonBaseElement* (*)(void*, long long)>(item, 0x268)(item, point);
         if (rs::IsKindOf(item, "CMFCRibbonGallery"))
-            return impl__HitTest_CMFCRibbonGallery__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+            return openmfc::detail::Virtual<77>(impl__HitTest_CMFCRibbonGallery__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z)(
                 static_cast<CMFCRibbonGallery*>(item), CPoint(pt.x, pt.y));
         if (rs::KindOf(item) == rs::OwnKind::Group)
-            return impl__HitTest_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z(
+            return openmfc::detail::Virtual<77>(impl__HitTest_CMFCRibbonButtonsGroup__MEAAPEAVCMFCRibbonBaseElement__VCPoint___Z)(
                 static_cast<CMFCRibbonButtonsGroup*>(item), point);
         return item;
     }
@@ -1158,7 +1159,7 @@ extern "C" int MS_ABI impl__InsertSeparator_CMFCRibbonPanel__UEAAHH_Z(
     CMFCRibbonPanel* pThis, int nIndex) {
     if (!pThis || nIndex < 0 || nIndex > pThis->GetCount()) return FALSE;
     auto separator = std::make_unique<CMFCRibbonSeparator>(FALSE);
-    if (!impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z(
+    if (!openmfc::detail::Virtual<55>(impl__Insert_CMFCRibbonPanel__UEAAHPEAVCMFCRibbonBaseElement__H_Z)(
             pThis, separator.get(), nIndex)) return FALSE;
     separator.release();
     return TRUE;
@@ -1235,7 +1236,7 @@ extern "C" void MS_ABI impl__MakeGalleryItemVisible_CMFCRibbonPanel__QEAAXPEAVCM
     else return;
     if (nDelta == 0) return;
     impl__ScrollPalette_CMFCRibbonPanel__IEAAXHH_Z(pThis, nDelta, TRUE);
-    if (CWnd* pWnd = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis)) {
+    if (CWnd* pWnd = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis)) {
         RECT rc = {rectGallery.left, rectGallery.top, rectGallery.right, rectGallery.bottom};
         ::RedrawWindow(pWnd->m_hWnd, &rc, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
     }
@@ -1251,28 +1252,28 @@ extern "C" CMFCRibbonBaseElement* MS_ABI impl__MouseButtonDown_CMFCRibbonPanel__
     if (!item || rs::State(item).bIsDisabled) return nullptr;
     state.bMouseIsDown = TRUE;
     rs::State(item).bIsPressed = TRUE;
-    impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, item);
+    openmfc::detail::Virtual<68>(impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z)(pThis, item);
     if (!rs::IsOwnObject(item))
         rs::VSlot<void (*)(void*, long long)>(item, 0x430)(item, point);
     else if (rs::IsKindOf(item, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(item);
         slider->bIsPressed = TRUE;
-        impl__OnLButtonDown_CMFCRibbonSlider__MEAAXVCPoint___Z(slider, point);
+        openmfc::detail::Virtual<134>(impl__OnLButtonDown_CMFCRibbonSlider__MEAAXVCPoint___Z)(slider, point);
     } else if (rs::IsKindOf(item, "CMFCRibbonDefaultPanelButton"))
-        impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z(item, point);
+        openmfc::detail::Virtual<134>(impl__OnLButtonDown_CMFCRibbonDefaultPanelButton__UEAAXVCPoint___Z)(item, point);
     else if (rs::IsKindOf(item, "CMFCRibbonGalleryIcon")) {
         const auto pt = UnpackPoint(point);
-        impl__OnLButtonDown_CMFCRibbonGalleryIcon__MEAAXVCPoint___Z(
+        openmfc::detail::Virtual<134>(impl__OnLButtonDown_CMFCRibbonGalleryIcon__MEAAXVCPoint___Z)(
             static_cast<CMFCRibbonGalleryIcon*>(item), CPoint(pt.x, pt.y));
     } else if (rs::IsKindOf(item, "CMFCRibbonColorButton"))
-        impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(item);
+        openmfc::detail::Virtual<81>(impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ)(item);
     else if (rs::IsKindOf(item, "CMFCRibbonUndoButton"))
-        impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(item);
+        openmfc::detail::Virtual<81>(impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ)(item);
     else if (rs::IsKindOf(item, "CMFCRibbonGallery"))
         static_cast<CMFCRibbonGallery*>(item)->ShowPalette();
     else if (rs::KindOf(item) == rs::OwnKind::Button)
-        impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
-    else impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z(item, point);
+        openmfc::detail::Virtual<134>(impl__OnLButtonDown_CMFCRibbonButton__MEAAXVCPoint___Z)(static_cast<CMFCRibbonButton*>(item), point);
+    else openmfc::detail::Virtual<134>(impl__OnLButtonDown_CMFCRibbonBaseElement__MEAAXVCPoint___Z)(item, point);
     return PanelHighlighted(pThis);
 }
 
@@ -1284,14 +1285,14 @@ extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
     state.bMouseIsDown = FALSE;
     auto* item = state.pHighlighted;
     if (!item) return;
-    auto* parent = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    auto* parent = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     HWND hwnd = parent ? parent->GetSafeHwnd() : nullptr;
     if (!rs::IsOwnObject(item))
         rs::VSlot<void (*)(void*, long long)>(item, 0x438)(item, point);
     else if (rs::IsKindOf(item, "CMFCRibbonSlider")) {
         auto* slider = static_cast<CMFCRibbonSlider*>(item);
         slider->bIsPressed = FALSE;
-        impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z(slider, point);
+        openmfc::detail::Virtual<135>(impl__OnLButtonUp_CMFCRibbonSlider__MEAAXVCPoint___Z)(slider, point);
     } else if (rs::IsKindOf(item, "CMFCRibbonGalleryIcon")) {
         auto* icon = static_cast<CMFCRibbonGalleryIcon*>(item);
         if (icon->bIsPressed && ::PtInRect(&rs::State(icon).rect, UnpackPoint(point))) {
@@ -1302,10 +1303,10 @@ extern "C" void MS_ABI impl__MouseButtonUp_CMFCRibbonPanel__MEAAXVCPoint___Z(
         if (rs::State(item).bIsPressed && ::PtInRect(&rs::State(item).rect, UnpackPoint(point)))
             impl__OpenLink_CMFCRibbonLinkCtrl__QEAAHXZ(static_cast<CMFCRibbonLinkCtrl*>(item));
     } else if (rs::KindOf(item) == rs::OwnKind::Button && !rs::IsKindOf(item, "CMFCRibbonGallery"))
-        impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z(static_cast<CMFCRibbonButton*>(item), point);
+        openmfc::detail::Virtual<135>(impl__OnLButtonUp_CMFCRibbonButton__MEAAXVCPoint___Z)(static_cast<CMFCRibbonButton*>(item), point);
     if (!::IsWindow(hwnd) || !rs::Find(item)) return;
     rs::State(item).bIsPressed = FALSE;
-    impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z(pThis, item);
+    openmfc::detail::Virtual<68>(impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonBaseElement___Z)(pThis, item);
 }
 
 // Symbol: ?NotifyControlCommand@CMFCRibbonPanel@@MEAAHHH_K_J@Z
@@ -1317,7 +1318,7 @@ extern "C" int MS_ABI impl__NotifyControlCommand_CMFCRibbonPanel__MEAAHHH_K_J_Z(
         if (!rs::IsOwnObject(item)) {
             if (rs::VSlot<Notify>(item, 0x468)(item, bAccelerator, nNotifyCode, wParam, lParam))
                 return TRUE;
-        } else if (impl__NotifyControlCommand_CMFCRibbonBaseElement__MEAAHHH_K_J_Z(
+        } else if (openmfc::detail::Virtual<141>(impl__NotifyControlCommand_CMFCRibbonBaseElement__MEAAHHH_K_J_Z)(
                        item, bAccelerator, nNotifyCode, wParam, lParam)) {
             return TRUE;
         }
@@ -1345,7 +1346,7 @@ extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonPanel__MEAAXPEAVCDC___Z
     for (CMFCRibbonBaseElement* pElem : PanelElements(pThis)) {
         RECT rc = ElementRect(pElem);
         rs::CallOnShow(pElem, !::IsRectEmpty(&rc));
-        impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z(pElem, pDC);
+        openmfc::detail::Virtual<75>(impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z)(pElem, pDC);
     }
 }
 
@@ -1468,10 +1469,10 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonPanel__MEAAHJ_Z(
     impl__GetVisibleElements_CMFCRibbonPanel__QEAAXAEAV__CArray_PEAVCMFCRibbonBaseElement__PEAV1____Z(pThis, ar);
     const long nIndex = lVal - 1;
     if (nIndex < 0 || nIndex >= static_cast<long>(ar.GetSize())) return FALSE;
-    CWnd* pWnd = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    CWnd* pWnd = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     if (pWnd == nullptr || pWnd->m_hWnd == nullptr) return FALSE;
-    return impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
-        ar[nIndex], impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis), *pData);
+    return openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonBaseElement__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(
+        ar[nIndex], openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis), *pData);
 }
 
 // CMFCRibbonPanel::OnShow(BOOL bShow) -- retail (mfc140u RVA 0x11afd0):
@@ -1527,7 +1528,7 @@ extern "C" void MS_ABI impl__RedrawElement_CMFCRibbonPanel__MEAAXPEAVCMFCRibbonB
     if (!pThis || !pElem) return;
     RECT rect = ElementRect(pElem);
     if (::IsRectEmpty(&rect)) return;
-    CWnd* pWnd = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    CWnd* pWnd = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     if (pWnd == nullptr || pWnd->m_hWnd == nullptr) return;
     ::InvalidateRect(pWnd->m_hWnd, &rect, TRUE);
     ::UpdateWindow(pWnd->m_hWnd);
@@ -1637,7 +1638,7 @@ extern "C" void MS_ABI impl__Reposition_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect
         return;
     }
     if (state.palette) {
-        impl__ReposPalette_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z(pThis, pDC, rect);
+        openmfc::detail::Virtual<63>(impl__ReposPalette_CMFCRibbonPanel__MEAAXPEAVCDC__AEBVCRect___Z)(pThis, pDC, rect);
         return;
     }
     const auto caption = CaptionSize(pThis, pDC);
@@ -1747,7 +1748,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCRibbonPanel__MEAAHPEAVCWnd__AEAVCAcce
     data.m_strAccValue = L"Group";
 
     RECT rect = PanelRect(pThis);
-    CWnd* pBar = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    CWnd* pBar = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     if (pBar != nullptr && pBar->m_hWnd != nullptr) {
         impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pBar, &rect);
     }
@@ -1861,7 +1862,7 @@ extern "C" void MS_ABI impl__ShowDefaultButton_CMFCRibbonPanel__IEAAXPEAVCDC___Z
     RECT bounds = state.rect;
     const int width = impl__GetMinWidth_CMFCRibbonPanel__IEAAHPEAVCDC___Z(pThis, pDC);
     if (rs::RectIsEmpty(bounds)) {
-        bounds = {0, 0, width, impl__GetHeight_CMFCRibbonPanel__MEBAHPEAVCDC___Z(pThis, pDC)};
+        bounds = {0, 0, width, openmfc::detail::Virtual<58>(impl__GetHeight_CMFCRibbonPanel__MEBAHPEAVCDC___Z)(pThis, pDC)};
         state.rect = bounds;
     }
     bounds.right = std::min(bounds.right, bounds.left + width);
@@ -1872,7 +1873,7 @@ extern "C" void MS_ABI impl__ShowDefaultButton_CMFCRibbonPanel__IEAAXPEAVCDC___Z
 extern "C" CMFCRibbonPanelMenu* MS_ABI impl__ShowPopup_CMFCRibbonPanel__QEAAPEAVCMFCRibbonPanelMenu__PEAVCMFCRibbonDefaultPanelButton___Z(
     CMFCRibbonPanel* pThis, CMFCRibbonDefaultPanelButton* pButton) {
     if (!pThis) return nullptr;
-    auto* owner = impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ(pThis);
+    auto* owner = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonPanel__MEBAPEAVCWnd__XZ)(pThis);
     auto* button = pButton ? reinterpret_cast<CMFCRibbonBaseElement*>(pButton) : DefaultButton(pThis, true);
     auto& state = PanelExtras()[pThis];
     auto anchor = rs::Rect(button);

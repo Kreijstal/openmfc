@@ -2,6 +2,7 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/VirtualCall.h"
 
 extern CRuntimeClass classCPagerCtrl;
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
@@ -38,7 +39,7 @@ extern "C" int MS_ABI impl__CreateEx_CPagerCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I
     if (!impl__AfxEndDeferRegisterClass__YAHJ_Z(0x80000)) {
         impl__AfxThrowInvalidArgException__YAXXZ();
     }
-    return impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+    return openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
         static_cast<CWnd*>(pThis), dwExStyle, L"SysPager", nullptr, dwStyle,
         rect, pParentWnd, nID, nullptr);
 }

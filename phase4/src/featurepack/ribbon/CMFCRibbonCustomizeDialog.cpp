@@ -1,6 +1,7 @@
 // CMFCRibbonCustomizeDialog owns its toolbar customization page.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/MfccoreSupport.h"
+#include "detail/ClassTables.h"
 
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
     void*, const wchar_t*, CWnd*, UINT);
@@ -21,6 +22,7 @@ static_assert(sizeof(CustomizeDialog) == 0x7238);
 // Symbol: ??0CMFCRibbonCustomizeDialog@@QEAA@PEAVCWnd@@PEAVCMFCRibbonBar@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCustomizeDialog__QEAA_PEAVCWnd__PEAVCMFCRibbonBar___Z(
     CustomizeDialog* self, CWnd* owner, CMFCRibbonBar* ribbon) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CMFCRibbonCustomizeDialog);
     if (!self) return nullptr;
     auto page = std::unique_ptr<CPropertyPage>(OpenMfcNewRibbonCustomizePage(ribbon));
     impl___0CMFCPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(self->sheet, L"Customize", owner, 0);

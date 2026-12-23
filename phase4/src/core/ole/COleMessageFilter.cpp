@@ -40,10 +40,11 @@ extern "C" unsigned long MS_ABI impl__RetryRejectedCall_XMessageFilter_COleMessa
     return pThis->XMessageFilter::RetryRejectedCall(htaskCallee, dwTickCount, dwRejectType);
 }
 COleMessageFilter::COleMessageFilter()
-    : m_nBusyCount(0), m_bEnableBusy(TRUE), m_bEnableNotResponding(TRUE),
-      m_nBusyReply(SERVERCALL_RETRYLATER), m_nRetryReply(0), m_nTimeout(5000) {
-    memset(_olemessagefilter_padding, 0, sizeof(_olemessagefilter_padding));
-    m_xMessageFilter.m_pMessageFilter = this;
+    : m_bRegistered(FALSE), m_nBusyCount(0), m_bEnableBusy(TRUE), m_bEnableNotResponding(TRUE),
+      m_bUnblocking(FALSE), m_nRetryReply(0), m_nBusyReply(SERVERCALL_RETRYLATER), m_nTimeout(5000) {
+}
+COleMessageFilter* COleMessageFilter::XMessageFilter::Outer() {
+    return reinterpret_cast<COleMessageFilter*>(reinterpret_cast<char*>(this) - offsetof(COleMessageFilter, m_xMessageFilter));
 }
 COleMessageFilter::~COleMessageFilter() {
     if (g_pMessageFilter == this) {

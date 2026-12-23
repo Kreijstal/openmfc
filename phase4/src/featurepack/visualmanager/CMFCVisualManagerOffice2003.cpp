@@ -10,6 +10,7 @@
 #include "detail/CMFCTasksPaneTaskGroupSupport.h"
 
 #include <vssym32.h>
+#include "detail/VirtualCall.h"
 
 // OpenMFC: CMFCVisualManagerOffice2003 drawing overrides
 // (Wave 2, mfc-feature-58).
@@ -611,7 +612,7 @@ O2003Theme O2003_ComputeTheme(CMFCVisualManagerOffice2003* pThis)
     O2003Theme t;
     std::memset(&t, 0, sizeof(t));
 
-    int nStyle = impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
+    int nStyle = openmfc::detail::Virtual<12>(impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ)(pThis);
     if (impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA == 0 && nStyle != -1) nStyle = 0;
     t.nStyle = nStyle;
     t.bIsStandardWinXPTheme = (unsigned)(nStyle - 1) <= 2u;
@@ -624,7 +625,7 @@ O2003Theme O2003_ComputeTheme(CMFCVisualManagerOffice2003* pThis)
 
     if (t.bRich) {
         // 0x190c60: base = vftable[200]() = GetBaseThemeColor()
-        const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
+        const COLORREF base = openmfc::detail::Virtual<200>(impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ)(pThis);
         const COLORREF clrFace   = O2003_ThemeSysColor(COLOR_BTNFACE);       // 0xf
         const COLORREF clrWindow = O2003_ThemeSysColor(COLOR_WINDOW);        // 5
         switch (nStyle) {
@@ -1125,7 +1126,7 @@ void O2003_SliderColors(CMFCVisualManagerOffice2003* manager, BOOL hot, BOOL pre
 }
 
 COLORREF O2003_CategoryRGB(CMFCVisualManagerOffice2003* manager, int color) {
-    return impl__RibbonCategoryColorToRGB_CMFCVisualManager__UEAAKW4AFX_RibbonCategoryColor___Z(manager, color);
+    return openmfc::detail::Virtual<163>(impl__RibbonCategoryColorToRGB_CMFCVisualManager__UEAAKW4AFX_RibbonCategoryColor___Z)(manager, color);
 }
 
 void O2003_DrawTabFrame(HDC dc, const CRect& rect, COLORREF color) {
@@ -1376,7 +1377,8 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd);
+    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 // Symbol: ?OnDrawTabsButtonBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEAVCRect@@PEAVCMFCButton@@IPEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTabsButtonBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEAVCRect__PEAVCMFCButton__IPEAVCMFCBaseTabCtrl___Z(
@@ -1883,7 +1885,7 @@ extern "C" unsigned long MS_ABI impl__GetSmartDockingHighlightToneColor_CMFCVisu
     CMFCVisualManagerOffice2003* pThis)
 {
     if (pThis != nullptr && Office2003_RichColorDesktop()) {
-        switch (impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis)) {
+        switch (openmfc::detail::Virtual<12>(impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ)(pThis)) {
         case 1: return 0x00f17b3du;   // "normalcolor" (Luna Blue)
         case 2: return 0x006d92beu;   // "homestead"   (Olive)
         case 3: return 0x00a98286u;   // "metallic"    (Silver)
@@ -2095,7 +2097,7 @@ extern "C" void MS_ABI impl__OnDrawAutoHideButtonBorder_CMFCVisualManagerOffice2
         O2003_FillSolidRect(pDC, rectBounds.right - rectBorderSize.right, rectBounds.top, rectBounds.right, rectBounds.bottom, clrShadow);
     if (rectBorderSize.bottom > 0)
         O2003_FillSolidRect(pDC, rectBounds.left, rectBounds.bottom - rectBorderSize.bottom, rectBounds.right, rectBounds.bottom, clrShadow);
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
 }
 
 // CMFCVisualManagerOffice2003::OnDrawBarGripper(CDC* pDC, CRect rectGripper,
@@ -2152,7 +2154,7 @@ void O2003_DrawBarGripper(CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect re
         const CSize szImage = ToolBar_GetImageSize(pToolBar);
         if (bHorz) {
             const int n = impl__m_bLargeIcons_CMFCToolBar__1HA
-                ? impl__GetRowHeight_CMFCToolBar__UEBAHXZ(pToolBar)
+                ? openmfc::detail::Virtual<215>(impl__GetRowHeight_CMFCToolBar__UEBAHXZ)(pToolBar)
                 : ToolBar_GetButtonSize(pToolBar).cy;
             const int d = (n - szImage.cy) / 2;
             rect.InflateRect(0, d < 0 ? 0 : -d);
@@ -2837,7 +2839,7 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__U
 {
     if (pThis == nullptr) return;
     impl__UpdateSystemColors_CMFCBaseVisualManager__IEAAXXZ(pThis);
-    impl__ModifyGlobalColors_CMFCVisualManagerOffice2003__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<203>(impl__ModifyGlobalColors_CMFCVisualManagerOffice2003__MEAAXXZ)(pThis);
     impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEAAXXZ(pThis);
     O2003Members::Of(pThis).Store(O2003_ComputeTheme(pThis));
 }
@@ -2855,13 +2857,13 @@ void O2003_RefreshManager() {
     if (!manager) return;
     if (!rs::IsOwnObject(manager)) rs::VSlot<void (*)(void*)>(manager, 0x70)(manager);
     else if (rs::IsKindOf(manager, "CMFCVisualManagerVS2008"))
-        impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ(manager);
+        openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAXXZ)(manager);
     else if (rs::IsKindOf(manager, "CMFCVisualManagerVS2005"))
-        impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ(manager);
+        openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAXXZ)(manager);
     else if (rs::IsKindOf(manager, "CMFCVisualManagerOffice2007"))
-        impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(manager);
+        openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ)(manager);
     else if (rs::IsKindOf(manager, "CMFCVisualManagerOffice2003"))
-        impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(
+        openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ)(
             static_cast<CMFCVisualManagerOffice2003*>(manager));
 }
 } // namespace

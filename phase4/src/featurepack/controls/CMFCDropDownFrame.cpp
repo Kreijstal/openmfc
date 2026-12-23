@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <new>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
     UINT, HCURSOR, HBRUSH, HICON);
@@ -104,7 +105,7 @@ void CMFCDropDownFrame::RecalcLayout(BOOL) {
     auto* parent = ParentToolbar(*this);
     const BOOL vertical = !parent || (parent->m_dwStyle & 0xa000);
     CSize size;
-    impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z(&m_wndToolBar, &size, vertical);
+    openmfc::detail::Virtual<171>(impl__CalcSize_CMFCToolBar__UEAA_AVCSize__H_Z)(&m_wndToolBar, &size, vertical);
     size.cx += 6;
     size.cy += 6;
     MONITORINFO info{sizeof(info)};
@@ -127,7 +128,7 @@ void CMFCDropDownFrame::OnSize(UINT type, int width, int height) {
     impl__OnSize_CFrameWnd__IEAAXIHH_Z(this, type, width, height);
     if (m_wndToolBar.m_hWnd) {
         ::SetWindowPos(m_wndToolBar.m_hWnd, nullptr, 2, 2, width - 4, height - 4, SWP_NOZORDER | SWP_NOACTIVATE);
-        impl__AdjustLocations_CMFCToolBar__MEAAXXZ(&m_wndToolBar);
+        openmfc::detail::Virtual<251>(impl__AdjustLocations_CMFCToolBar__MEAAXXZ)(&m_wndToolBar);
     }
 }
 

@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include <type_traits>
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CMFCToolBarImages@@QEAA@XZ
 CMFCToolBarImages::CMFCToolBarImages() {
@@ -472,10 +473,12 @@ void CMFCToolBarImages::CommonInit(BOOL delayInit) {
 }
 // Symbol: ??0CMFCToolBarImages@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarImages__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarImages);
     return new(pThis) CMFCToolBarImages();
 }
 // Symbol: ??0CMFCToolBarImages@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarImages__QEAA_H_Z(void* pThis, int p0) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarImages);
     return new(pThis) CMFCToolBarImages((BOOL)p0);
 }
 // Symbol: ??1CMFCToolBarImages@@UEAA@XZ

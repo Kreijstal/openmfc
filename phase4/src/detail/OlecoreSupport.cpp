@@ -5,7 +5,9 @@
 #include <memory>
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 
-IMPLEMENT_DYNAMIC(CDocItem, CCmdTarget)
+extern "C" CObject* MS_ABI impl__CreateObject_CDocItem__SAPEAVCObject__XZ();
+CRuntimeClass* AFXAPI CDocItem::_GetBaseClass() { return CCmdTarget::GetThisClass(); }
+CRuntimeClass CDocItem::classCDocItem = {"CDocItem", sizeof(CDocItem), 0, &impl__CreateObject_CDocItem__SAPEAVCObject__XZ, &CDocItem::_GetBaseClass, nullptr, nullptr};
 extern "C" {
 void AFXAPI impl__AfxOleTermOrFreeLib__YAXHH_Z(int terminate, int justRevoke);
 
@@ -67,7 +69,9 @@ MS_ABI int impl__AfxOleGetMessageFilter() {
 }
 IMPLEMENT_DYNAMIC(COleMessageFilter, CCmdTarget)
 IMPLEMENT_DYNAMIC(COleFrameHook, CCmdTarget)
-IMPLEMENT_DYNAMIC(COleResizeBar, CControlBar)
+CRuntimeClass* AFXAPI COleResizeBar::_GetBaseClass() { return CControlBar::GetThisClass(); }
+CRuntimeClass COleResizeBar::classCOleResizeBar = {
+    "COleResizeBar", 408, 0xFFFF, nullptr, &COleResizeBar::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(COlePropertyPage, CDialog)
 IMPLEMENT_DYNAMIC(COleDocument, CDocument)
 IMPLEMENT_DYNAMIC(COleLinkingDoc, COleDocument)
@@ -75,7 +79,9 @@ IMPLEMENT_DYNAMIC(COleServerDoc, COleLinkingDoc)
 IMPLEMENT_DYNAMIC(COleClientItem, CDocItem)
 IMPLEMENT_DYNAMIC(COleServerItem, CDocItem)
 IMPLEMENT_DYNAMIC(CDocObjectServerItem, COleServerItem)
-IMPLEMENT_DYNAMIC(COleObjectFactory, CCmdTarget)
+CRuntimeClass* AFXAPI COleObjectFactory::_GetBaseClass() { return CCmdTarget::GetThisClass(); }
+CRuntimeClass COleObjectFactory::classCOleObjectFactory = {
+    "COleObjectFactory", 136, 0xFFFF, nullptr, &COleObjectFactory::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(COleTemplateServer, COleObjectFactory)
 IMPLEMENT_DYNAMIC(COleControlSite, CCmdTarget)
 IMPLEMENT_DYNAMIC(COleControlContainer, CCmdTarget)
@@ -85,11 +91,15 @@ IMPLEMENT_DYNAMIC(COleBusyDialog, COleDialog)
 IMPLEMENT_DYNAMIC(COleChangeIconDialog, COleDialog)
 IMPLEMENT_DYNAMIC(COleChangeSourceDialog, COleDialog)
 IMPLEMENT_DYNAMIC(COleConvertDialog, COleDialog)
-IMPLEMENT_DYNAMIC(COleInsertDialog, COleDialog)
+CRuntimeClass* AFXAPI COleInsertDialog::_GetBaseClass() { return COleDialog::GetThisClass(); }
+CRuntimeClass COleInsertDialog::classCOleInsertDialog = {
+    "COleInsertDialog", 1008, 0xFFFF, nullptr, &COleInsertDialog::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(COleLinksDialog, COleDialog)
-IMPLEMENT_DYNAMIC(COlePasteSpecialDialog, COleDialog)
+CRuntimeClass* AFXAPI COlePasteSpecialDialog::_GetBaseClass() { return COleDialog::GetThisClass(); }
+CRuntimeClass COlePasteSpecialDialog::classCOlePasteSpecialDialog = {
+    "COlePasteSpecialDialog", 480, 0xFFFF, nullptr, &COlePasteSpecialDialog::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(COlePropertiesDialog, COleDialog)
-IMPLEMENT_DYNAMIC(COleUpdateDialog, COleDialog)
+IMPLEMENT_DYNAMIC(COleUpdateDialog, COleLinksDialog)
 IMPLEMENT_DYNAMIC(COleControl, CWnd)
 static_assert(sizeof(COleControl) == 912, "COleControl must match retail sizeof");
 static_assert(sizeof(CFontHolder) == 24, "CFontHolder must match retail sizeof");
@@ -1229,34 +1239,20 @@ void RemoveOleControlState(COleControl* control) {
     }
     g_oleControlStates.erase(it, g_oleControlStates.end());
 }
-void AddDocumentItem(COleDocument* document, COleClientItem* item) {
-    if (!document || !item) return;
-    if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
-    item->m_pDocument = document;
-}
-void RemoveDocumentItem(COleDocument* document, COleClientItem* item) {
-    if (!document || !item) return;
-    auto pos = document->m_docItemList.Find(item);
-    if (pos.pNode) document->m_docItemList.RemoveAt(pos);
-    if (item->m_pDocument == document) item->m_pDocument = nullptr;
-}
 void AddServerDocItem(COleServerDoc* document, COleServerItem* item) {
     ServerDocState* state = GetServerDocState(document, true);
     if (!state || !item) return;
     if (std::find(state->items.begin(), state->items.end(), item) == state->items.end()) {
         state->items.push_back(item);
     }
-    if (!document->m_docItemList.Find(item).pNode) document->m_docItemList.AddTail(item);
-    item->m_pDocument = document;
+    document->AddItem(item);
 }
 void RemoveServerDocItem(COleServerDoc* document, COleServerItem* item) {
     ServerDocState* state = GetServerDocState(document, false);
     if (!state || !item) return;
     state->items.erase(std::remove(state->items.begin(), state->items.end(), item), state->items.end());
-    auto pos = document->m_docItemList.Find(item);
-    if (pos.pNode) document->m_docItemList.RemoveAt(pos);
     if (document->m_retailTail.m_pEmbeddedItem == item) document->m_retailTail.m_pEmbeddedItem = nullptr;
-    if (item->m_pDocument == document) item->m_pDocument = nullptr;
+    document->RemoveItem(item);
 }
 size_t ParseLinkedItemIndex(const wchar_t* itemName) {
     if (!itemName || !*itemName) return 0;
@@ -1269,12 +1265,10 @@ thread_local OleMessageFilterAdapter* g_messageFilterAdapter = nullptr;
 thread_local IMessageFilter* g_previousMessageFilter = nullptr;
 } } }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::AddRef() {
-    return InterlockedIncrement(&m_refCount);
+    return 1;   // the filter object belongs to the thread
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::Release() {
-    ULONG ref = InterlockedDecrement(&m_refCount);
-    if (ref == 0) m_refCount = 1;
-    return ref;
+    return 1;
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::HandleInComingCall(
     DWORD dwCallType, HTASK htaskCaller, DWORD dwTickCount, LPINTERFACEINFO lpInterfaceInfo) {
@@ -1284,32 +1278,26 @@ STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::HandleInComingCall(
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::RetryRejectedCall(
     HTASK htaskCallee, DWORD dwTickCount, DWORD dwRejectType) {
     (void)htaskCallee; (void)dwTickCount;
-    if (!m_pMessageFilter || !m_pMessageFilter->m_bEnableBusy) return (ULONG)-1;
-    if (m_pMessageFilter->m_nRetryReply != 0) return m_pMessageFilter->m_nRetryReply;
+    if (!Outer()->m_bEnableBusy) return (ULONG)-1;
+    if (Outer()->m_nRetryReply != 0) return Outer()->m_nRetryReply;
     return dwRejectType == SERVERCALL_RETRYLATER ? 250 : (ULONG)-1;
 }
 STDMETHODIMP_(ULONG) COleMessageFilter::XMessageFilter::MessagePending(
     HTASK htaskCallee, DWORD dwTickCount, DWORD dwType) {
     (void)htaskCallee; (void)dwTickCount; (void)dwType;
     MSG msg;
-    if (m_pMessageFilter && ::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-        if (m_pMessageFilter->IsSignificantMessage(&msg)) return PENDINGMSG_WAITDEFPROCESS;
+    if (::PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+        if (Outer()->IsSignificantMessage(&msg)) return PENDINGMSG_WAITDEFPROCESS;
         if (msg.message >= WM_KEYFIRST && msg.message <= WM_KEYLAST) return PENDINGMSG_CANCELCALL;
         ::DispatchMessageW(&msg);
     }
     return PENDINGMSG_WAITDEFPROCESS;
 }
 STDMETHODIMP_(ULONG) COleObjectFactory::XClassFactory::AddRef() {
-    return InterlockedIncrement(&m_refCount);
+    return 1;   // factories belong to the program and are never freed by COM
 }
 STDMETHODIMP_(ULONG) COleObjectFactory::XClassFactory::Release() {
-    ULONG ref = InterlockedDecrement(&m_refCount);
-    if (ref == 0) {
-        // In real MFC, factory objects are typically global and never deleted.
-        // We reset the ref count to prevent re-deletion.
-        m_refCount = 1;
-    }
-    return ref;
+    return 1;
 }
 namespace openmfc { namespace detail { namespace olecore {
 HWND GetSiteParentWindow(const COleControlSite* pSite) {

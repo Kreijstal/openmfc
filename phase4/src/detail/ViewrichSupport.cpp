@@ -1,7 +1,7 @@
 #include "ViewrichSupport.h"
 
 IMPLEMENT_DYNAMIC(CRichEditCtrl, CWnd)
-IMPLEMENT_DYNCREATE(CRichEditView, CView)
+IMPLEMENT_DYNCREATE(CRichEditView, CCtrlView)
 IMPLEMENT_DYNCREATE(CHtmlView, CFormView)
 namespace openmfc { namespace detail { namespace viewrich {
 wchar_t* CoTaskMemDuplicateW(const wchar_t* pszText) {

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 //=============================================================================
 // Retail decoding notes.
@@ -218,7 +219,7 @@ constexpr unsigned long kAlignAny    = 0xF000;
 // m_CurrAppTheme (+0x328): see the file header.
 inline int VS05_CurrAppTheme(void* pThis)
 {
-    return impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
+    return openmfc::detail::Virtual<12>(impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ)(pThis);
 }
 
 inline int VS05_IsKindOf(const void* pObj, const CRuntimeClass* pClass)
@@ -290,7 +291,7 @@ struct VS05Palette {
 
 VS05Palette VS05_Palette(void* pThis)
 {
-    const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
+    const COLORREF base = openmfc::detail::Virtual<200>(impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ)(pThis);
     VS05Palette p;
     p.c214 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_3DLIGHT), 0.99, 2, 1);
     p.c218 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_WINDOW), 1.0, 1, 4);
@@ -821,7 +822,8 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2005__UEAAXPEAVCDC__VC
     void* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::VS2005, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+    DrawTab(TabStyle::VS2005, pDC, rectTab, iTab, bIsActive, pTabWnd);
+    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 
 // CMFCVisualManagerVS2005::OnDrawToolBoxFrame(CDC*, const CRect&) -- entry
@@ -946,7 +948,7 @@ extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerVS2005__UEAA
 extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManagerVS2005__UEAAKPEAVCDC__VCRect__PEAVCPaneFrameWnd__H_Z(
     void* pThis, CDC* pDC, CRect rectCaption, CPaneFrameWnd* pFrameWnd, int bActive)
 {
-    void* pPane = (pFrameWnd != nullptr) ? impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pFrameWnd) : nullptr;
+    void* pPane = (pFrameWnd != nullptr) ? openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pFrameWnd) : nullptr;
     if (pPane != nullptr &&
         VS05_IsKindOf(pPane, impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ())) {
         HBRUSH hbr = ::GetSysColorBrush(COLOR_BTNSHADOW);
@@ -1031,5 +1033,6 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAX
 
 void CMFCVisualManagerVS2005::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::VS2005, dc, bounds, index, active, tabs, false);
+    DrawTab(TabStyle::VS2005, dc, bounds, index, active, tabs);
+    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }

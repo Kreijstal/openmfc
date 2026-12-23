@@ -7,6 +7,7 @@
 #include <memory>
 #include <new>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 extern "C" void  MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void* pDX, int nIDC, void* pv);   // core/runtime/DdxExchange.cpp
 extern "C" void  MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void* pDX, int nIDC, void* pv);       // core/runtime/DdxExchange.cpp
@@ -315,7 +316,7 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCToolBarsMenuPropertyPage__IEAAXXZ(voi
     if (d->m_pMenuBar != nullptr) {
         d->m_pMenuBar->m_pMenuPage = nullptr;
         if (d->m_hmenuSelected != nullptr) {
-            impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z(d->m_pMenuBar, -1);
+            openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(d->m_pMenuBar, -1);
             impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuSelected, AsToolBar(d->m_pMenuBar));
         }
         if (d->m_hmenuCurr != nullptr) {
@@ -364,7 +365,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(v
     } else {
         d->m_pMenuBar->m_pMenuPage = d;
         d->m_hmenuCurr = d->m_pMenuBar->m_hMenu;
-        impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z(d->m_pMenuBar, -1);
+        openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(d->m_pMenuBar, -1);
         impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuCurr, AsToolBar(d->m_pMenuBar));
 
         int iCurrMenu = -1;
@@ -384,7 +385,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(v
                 }
                 if (bExist) continue;
                 CString strName;
-                impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(
+                openmfc::detail::Virtual<27>(impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z)(
                     pTemplate, &strName, 2 /* CDocTemplate::fileNewName: `mov $0x2,%r8d` */);
                 const int iIndex = static_cast<int>(::SendMessage(hList, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(strName.GetString())));
                 ::SendMessage(hList, CB_SETITEMDATA, static_cast<WPARAM>(iIndex), reinterpret_cast<LPARAM>(pTemplate));
@@ -488,7 +489,7 @@ extern "C" void MS_ABI impl__OnResetFrameMenu_CMFCToolBarsMenuPropertyPage__IEAA
         impl__UpdateMDIChildrenMenus_CMFCMenuBar__KAXPEAVCMultiDocTemplate___Z(reinterpret_cast<CMultiDocTemplate*>(pTemplate));
         if (d->m_pParentFrame != nullptr &&
             ::SendMessage(d->m_pParentFrame->m_hWnd, impl__AFX_WM_RESETMENU__3IA, static_cast<WPARAM>(uiMenuResId), 0) != 0) {
-            impl__AdjustLayout_CMFCToolBar__UEAAXXZ(pBar);
+            openmfc::detail::Virtual<133>(impl__AdjustLayout_CMFCToolBar__UEAAXXZ)(pBar);
         }
         impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), hNewMenu, pBar);
         if (hOldMenu == hMenuCurr) d->m_hmenuCurr = hNewMenu;
@@ -502,7 +503,7 @@ extern "C" void MS_ABI impl__OnResetFrameMenu_CMFCToolBarsMenuPropertyPage__IEAA
             openmfc::detail::frame::SetMenuBarContents(d->m_pMenuBar, hMenu, TRUE, FALSE);
             if (d->m_pParentFrame != nullptr &&
                 ::SendMessage(d->m_pParentFrame->m_hWnd, impl__AFX_WM_RESETMENU__3IA, static_cast<WPARAM>(uiResId), 0) != 0) {
-                impl__AdjustLayout_CMFCToolBar__UEAAXXZ(pBar);
+                openmfc::detail::Virtual<133>(impl__AdjustLayout_CMFCToolBar__UEAAXXZ)(pBar);
             }
             openmfc::detail::frame::ReplaceDefaultMenu(d->m_pMenuBar, hMenu);
             if (d->m_pParentFrame) d->m_pParentFrame->m_retailPrefix.m_hMenuDefault = hMenu;
@@ -512,7 +513,7 @@ extern "C" void MS_ABI impl__OnResetFrameMenu_CMFCToolBarsMenuPropertyPage__IEAA
     }
 
     if (d->m_pParentFrame != nullptr) {
-        impl__OnUpdateFrameMenu_CFrameWnd__UEAAXPEAUHMENU_____Z(d->m_pParentFrame, d->m_hmenuCurr);
+        openmfc::detail::Virtual<108>(impl__OnUpdateFrameMenu_CFrameWnd__UEAAXPEAUHMENU_____Z)(d->m_pParentFrame, d->m_hmenuCurr);
     }
     if (hOldMenu != nullptr) {
         if (!::IsMenu(hOldMenu)) {
@@ -601,7 +602,7 @@ extern "C" void MS_ABI impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__I
     if (d->m_pMenuBar == nullptr) return;
 
     if (d->m_hmenuSelected != nullptr) {
-        impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z(d->m_pMenuBar, -1);
+        openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(d->m_pMenuBar, -1);
         impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuSelected, AsToolBar(d->m_pMenuBar));
     }
 
@@ -619,7 +620,7 @@ extern "C" void MS_ABI impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__I
     HMENU hMenu = nullptr;
     HICON hIcon = nullptr;
     if (pTemplate != nullptr) {
-        impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(
+        openmfc::detail::Virtual<27>(impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z)(
             pTemplate, &d->m_strMenuDescr, 6 /* CDocTemplate::regFileTypeName: `mov $0x6,%r8d` */);
         const WORD nID = LOWORD(pTemplate->m_nIDResource);
         HINSTANCE hInst = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(MAKEINTRESOURCEW(nID), RT_GROUP_ICON);
@@ -630,7 +631,7 @@ extern "C" void MS_ABI impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__I
     } else {
         if (!EnsureLoadString(&d->m_strMenuDescr, kIdsDefaultMenuDescr)) return;
         CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-        CWnd* pMain = pThread != nullptr ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread) : nullptr;
+        CWnd* pMain = pThread != nullptr ? openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread) : nullptr;
         if (pMain != nullptr) hIcon = reinterpret_cast<HICON>(::GetClassLongPtr(pMain->m_hWnd, GCLP_HICON));
         hMenu = d->m_pMenuBar->m_hDefaultMenu;
     }

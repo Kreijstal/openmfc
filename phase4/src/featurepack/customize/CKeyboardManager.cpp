@@ -7,6 +7,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // The accelerator-table half of CKeyboardManager (the bodies at the end of
@@ -141,7 +143,7 @@ HACCEL FrameDefaultAccelerator(CFrameWnd* pFrame) {
         typedef HACCEL (MS_ABI *Fn)(CFrameWnd*);
         return reinterpret_cast<Fn const*>(vptr)[kSlotGetDefaultAccelerator](pFrame);
     }
-    return impl__GetDefaultAccelerator_CFrameWnd__UEAAPEAUHACCEL____XZ(pFrame);
+    return openmfc::detail::Virtual<109>(impl__GetDefaultAccelerator_CFrameWnd__UEAAPEAUHACCEL____XZ)(pFrame);
 }
 
 // The bIsDefaultFrame selection IsKeyHandled and FindDefaultAccelerator both
@@ -213,7 +215,9 @@ constexpr const wchar_t* kEntryData  = L"Accelerators";
 }  // namespace
 
 // Symbol: ??0CKeyboardManager@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CKeyboardManager__QEAA_XZ(void* pThis) { return new (pThis) CKeyboardManager(); }
+extern "C" void* MS_ABI impl___0CKeyboardManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CKeyboardManager);
+    return new (pThis) CKeyboardManager(); }
 // Symbol: ??1CKeyboardManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CKeyboardManager__UEAA_XZ(CKeyboardManager* pThis) { if (pThis) pThis->CKeyboardManager::~CKeyboardManager(); }
 // Symbol: ?IsKeyPrintable@CKeyboardManager@@SAHI@Z
@@ -423,11 +427,11 @@ extern "C" int MS_ABI impl__LoadAcceleratorState_CKeyboardManager__IEAAHPEB_WIAE
 
     KbdSettingsStoreSP regSP;
     void* pReg = regSP.Create(FALSE, FALSE);
-    if (pReg == nullptr || !impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) return FALSE;
+    if (pReg == nullptr || !openmfc::detail::Virtual<6>(impl__Open_CSettingsStore__UEAAHPEB_W_Z)(pReg, strSection.GetString())) return FALSE;
 
     unsigned int uiSize = 0;
     LPACCEL lpAccel = nullptr;
-    if (impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z(pReg, kEntryData, reinterpret_cast<unsigned char**>(&lpAccel), &uiSize)) {
+    if (openmfc::detail::Virtual<19>(impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z)(pReg, kEntryData, reinterpret_cast<unsigned char**>(&lpAccel), &uiSize)) {
         if (uiSize == 0 || uiSize % sizeof(ACCEL)) {
             delete[] reinterpret_cast<BYTE*>(lpAccel);
             return FALSE;
@@ -476,12 +480,12 @@ extern "C" int MS_ABI impl__SaveAcceleratorState_CKeyboardManager__IEAAHPEB_WIPE
 
     const int nAccelSize = ::CopyAcceleratorTableW(hAccelTable, nullptr, 0);
     if (nAccelSize == 0) return FALSE;
-    if (pReg == nullptr || !impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pReg, strSection.GetString())) return FALSE;
+    if (pReg == nullptr || !openmfc::detail::Virtual<5>(impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z)(pReg, strSection.GetString())) return FALSE;
 
     LPACCEL lpAccel = NewAccelArray(nAccelSize);
     if (lpAccel == nullptr) { ThrowInvalidArg(); return FALSE; }
     ::CopyAcceleratorTableW(hAccelTable, lpAccel, nAccelSize);
-    const BOOL written = impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(pReg, kEntryData, reinterpret_cast<const unsigned char*>(lpAccel),
+    const BOOL written = openmfc::detail::Virtual<12>(impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z)(pReg, kEntryData, reinterpret_cast<const unsigned char*>(lpAccel),
                                                         static_cast<unsigned int>(nAccelSize) * static_cast<unsigned int>(sizeof(ACCEL)));
     impl___3_YAXPEAX_Z(lpAccel);
     return written;
@@ -514,7 +518,7 @@ extern "C" int MS_ABI impl__UpdateAccelTable_CKeyboardManager__QEAAHPEAVCMultiDo
     if (pDefaultFrame == nullptr) {
         CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
         if (pThread == nullptr) return FALSE;
-        CWnd* pMainWnd = impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread);
+        CWnd* pMainWnd = openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread);
         if (pMainWnd == nullptr ||
             !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pMainWnd, impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ())) {
             return FALSE;
@@ -577,7 +581,7 @@ void ForEachShortcutTable(CFrameWnd* frame, Operation operation) {
     }
     if (!frame) {
         auto* thread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-        auto* window = thread ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(thread) : nullptr;
+        auto* window = thread ? openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(thread) : nullptr;
         if (window && window->IsKindOf(CFrameWnd::GetThisClass())) frame = static_cast<CFrameWnd*>(window);
     }
     if (frame && frame->m_hAccelTable) operation(nullptr, frame, 0, frame->m_hAccelTable);

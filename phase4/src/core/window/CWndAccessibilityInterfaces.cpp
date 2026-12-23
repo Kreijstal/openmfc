@@ -1,6 +1,7 @@
 #include "detail/CWndAccessibilityProtocol.h"
 #include <cstddef>
 #include "detail/InterfaceMapsSupport.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // CWnd::XAccessible / CWnd::XAccessibleServer -- the BEGIN_INTERFACE_PART
@@ -603,7 +604,7 @@ extern "C" long MS_ABI impl__Invoke_XAccessible_CWnd__UEAAJJAEBU_GUID__KGPEAUtag
 // Symbol: ?SetProxy@XAccessibleServer@CWnd@@UEAAJPEAUIAccessibleProxy@@@Z
 extern "C" long MS_ABI impl__SetProxy_XAccessibleServer_CWnd__UEAAJPEAUIAccessibleProxy___Z(void* pThis, void* pProxy) {
     CWnd* pWnd = OuterFromXAccessibleServer(pThis);
-    return impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z(pWnd, pProxy);
+    return openmfc::detail::Virtual<61>(impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z)(pWnd, pProxy);
 }
 
 // Retail mfc140u RVA 0x2903e0: `if (phWnd == NULL) return E_POINTER;` then

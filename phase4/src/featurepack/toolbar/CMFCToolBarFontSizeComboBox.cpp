@@ -46,6 +46,7 @@
 #include <cwchar>
 #include <cstdlib>
 #include <new>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named;
@@ -234,7 +235,7 @@ extern "C" int MS_ABI impl__EnumSizeCallBack_CMFCToolBarFontSizeComboBox__KAHPEA
     for (int i = 0; i < 16; i++) {
         CString str;
         str.Format(L"%d", nFontSizes[i]);
-        impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z(Combo(lpv), static_cast<const wchar_t*>(str), 0);
+        openmfc::detail::Virtual<53>(impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z)(Combo(lpv), static_cast<const wchar_t*>(str), 0);
     }
     return FALSE;
 }
@@ -252,7 +253,7 @@ extern "C" void MS_ABI impl__InsertSize_CMFCToolBarFontSizeComboBox__IEAAXH_Z(vo
     alignas(CString) unsigned char buf[sizeof(CString)];
     CString* pStr = impl__TwipsToPointString_CMFCToolBarFontSizeComboBox__IEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
         pThis, reinterpret_cast<CString*>(buf), nSize);
-    impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z(
+    openmfc::detail::Virtual<53>(impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z)(
         Combo(pThis), static_cast<const wchar_t*>(*pStr), static_cast<DWORD_PTR>(static_cast<std::uint32_t>(nSize)));
     pStr->~CString();
 }
@@ -336,7 +337,7 @@ extern "C" void MS_ABI impl__RebuildFontSizes_CMFCToolBarFontSizeComboBox__QEAAX
                 for (INT_PTR i = 0; i < nCount; ++i) {
                     const wchar_t* pItem = impl__GetItem_CMFCToolBarComboBoxButton__QEBAPEB_WH_Z(Combo(pThis), static_cast<int>(i));
                     const DWORD_PTR dwData = impl__GetItemData_CMFCToolBarComboBoxButton__QEBA_KH_Z(Combo(pThis), static_cast<int>(i));
-                    impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z(pCombo, pItem, dwData);
+                    openmfc::detail::Virtual<53>(impl__AddItem_CMFCToolBarComboBoxButton__UEAA_JPEB_W_K_Z)(pCombo, pItem, dwData);
                 }
                 At<CString>(pCombo, kOffStrEdit) = peerText;
                 At<int>(pCombo, kOffSelIndex) = pCombo->FindItem(peerText);

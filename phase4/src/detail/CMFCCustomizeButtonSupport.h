@@ -2,6 +2,7 @@
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
+#include "detail/ClassTables.h"
 
 extern "C" CRuntimeClass* impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
@@ -9,8 +10,10 @@ extern "C" CRuntimeClass* impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__X
 namespace openmfc::detail::cmfccustomizebutton {
 
 struct CZButton final : CMFCToolBarMenuButton {
-    CZButton() = default;
-    CZButton(int command, const CString& caption) : m_nCommandID(command), m_str138(caption) {}
+    CZButton() { openmfc::detail::tables::InstallOnReturn(this, openmfc::detail::tables::of::CMFCCustomizeButton); }
+    CZButton(int command, const CString& caption) : m_nCommandID(command), m_str138(caption) {
+        openmfc::detail::tables::InstallOnReturn(this, openmfc::detail::tables::of::CMFCCustomizeButton);
+    }
     ~CZButton() override;
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ();

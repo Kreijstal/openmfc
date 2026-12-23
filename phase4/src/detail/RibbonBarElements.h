@@ -1,4 +1,5 @@
 #pragma once
+#include "detail/ClassTables.h"
 
 #include "detail/RibbonCategoryLayout.h"
 
@@ -9,6 +10,7 @@ extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDisp
 
 namespace openmfc::ribbon_bar {
 struct CaptionButton final : CMFCRibbonCaptionButton {
+    CaptionButton() { const detail::tables::InstallOnReturn installTable(this, detail::tables::of::CMFCRibbonCaptionButton); }
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonCaptionButton__SAPEAUCRuntimeClass__XZ();
     }
@@ -17,6 +19,7 @@ struct CaptionButton final : CMFCRibbonCaptionButton {
 
 struct ContextCaption final : CMFCRibbonContextCaption {
     ContextCaption(const wchar_t* name = nullptr, UINT context = 0, int categoryColor = 0) {
+        const detail::tables::InstallOnReturn installTable(this, detail::tables::of::CMFCRibbonContextCaption);
         color = categoryColor;
         id = context;
         SetText(name ? name : L"");

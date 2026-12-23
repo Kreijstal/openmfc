@@ -4,9 +4,11 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CWinAppSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CDocManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CDocManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDocManager);
     if (pThis) g_docManagerStates[reinterpret_cast<CDocManager*>(pThis)] = DocManagerState{};
     return pThis;
 }
@@ -19,6 +21,7 @@ extern "C" void MS_ABI impl__AddDocTemplate_CDocManager__UEAAXPEAVCDocTemplate__
     if (!pThis || !pTemplate) return;
     auto& templates = g_docManagerStates[pThis].templates;
     if (std::find(templates.begin(), templates.end(), pTemplate) == templates.end()) {
+        pTemplate->LoadTemplate();
         templates.push_back(pTemplate);
     }
 }

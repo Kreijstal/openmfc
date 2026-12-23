@@ -6,6 +6,7 @@
 #include "detail/VisualManagerDrawing.h"
 #include "detail/VisualManagerResources.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/VirtualCall.h"
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows7@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManagerWindows7__SAPEAVCObject__XZ() { return new CMFCVisualManagerWindows7(); }
@@ -338,7 +339,7 @@ extern "C" void MS_ABI impl__DrawNcText_CMFCVisualManagerWindows7__UEAAXPEAVCDC_
 
     if (rect.right > rect.left) {
         if (bGlass) {
-            impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+            openmfc::detail::Virtual<181>(impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z)(
                 pThis, pDC, strTitle, rect, dtFlags, nGlowSize, clrText);
         } else {
             W7SetTextColor(pDC, clrTitle);
@@ -645,7 +646,7 @@ extern "C" void MS_ABI impl__OnDrawRadioButton_CMFCVisualManagerWindows7__UEAAXP
     int bOn, int bHighlighted, int bPressed, int bEnabled)
 {
     if (!pThis) return;
-    impl__DrawRadioButton_CMFCBaseVisualManager__UEAAHPEAVCDC__VCRect__HHHH_Z(
+    openmfc::detail::Virtual<11>(impl__DrawRadioButton_CMFCBaseVisualManager__UEAAHPEAVCDC__VCRect__HHHH_Z)(
         pThis, pDC, rect, bHighlighted, bOn, bEnabled, bPressed);
 }
 
@@ -1161,7 +1162,7 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEA
         return;
     }
     if (!pThis) return;
-    impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<203>(impl__CleanUp_CMFCVisualManagerWindows7__UEAAXXZ)(pThis);
     impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(pThis);
     static_assert(sizeof(CMFCVisualManager) >= 0xf4 + sizeof(int),
                   "CMFCVisualManager +0xf4 lies inside OpenMFC's object");
@@ -1197,7 +1198,7 @@ extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerWindows7__SAXPEA
         static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pManager != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pManager, CMFCVisualManagerWindows7::GetThisClass())) {
-        impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ(
+        openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManagerWindows7__UEAAXXZ)(
             static_cast<CMFCVisualManagerWindows7*>(pManager));
     }
 }

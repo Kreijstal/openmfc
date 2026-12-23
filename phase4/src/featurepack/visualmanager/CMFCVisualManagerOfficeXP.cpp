@@ -5,6 +5,7 @@
 
 #include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/VirtualCall.h"
 // Read-only: the retail tasks-pane record layouts OnDrawTask /
 // OnDrawTasksGroupCaption below read (same set CMFCTasksPane.cpp includes).
 #include "detail/CMFCTasksPaneSupport.h"              // S_MfcFeature20Impl (retail CMFCTasksPane)
@@ -3014,7 +3015,8 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd);
+    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 
 
@@ -3343,7 +3345,7 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupCaption_CMFCVisualManagerOfficeXP__
     bool bShowIcon = false;
     if (g->m_hIcon != nullptr &&
         g->m_sizeIcon.cx < (rectGroup.right - rectGroup.left) - (rectGroup.bottom - rectGroup.top)) {
-        impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z(
+        openmfc::detail::Virtual<93>(impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z)(
             pThis, pDC, pGroup, 5, bIsHighlighted, bIsSelected, bCanCollapse);
         bShowIcon = true;
     }
@@ -3887,7 +3889,7 @@ extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManagerOf
             impl__GetThisClass_CMFCTasksPaneFrameWnd__SAPEAUCRuntimeClass__XZ()) != 0;
 
     const CObject* pPane = (pFrameWnd != nullptr)
-        ? static_cast<const CObject*>(static_cast<CWnd*>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pFrameWnd)))
+        ? static_cast<const CObject*>(static_cast<CWnd*>(openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pFrameWnd)))
         : nullptr;
     if (pPane != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
@@ -3993,7 +3995,7 @@ extern "C" void MS_ABI impl__OnHighlightMenuItem_CMFCVisualManagerOfficeXP__MEAA
     DC_Draw3dRect(pDC, rect, x.c138, x.c138);
 
     if (pclrText != nullptr) {
-        *pclrText = impl__GetHighlightedMenuItemTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarMenuButton___Z(
+        *pclrText = openmfc::detail::Virtual<39>(impl__GetHighlightedMenuItemTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarMenuButton___Z)(
             pThis, pButton);
     }
 }
@@ -4100,5 +4102,6 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEA
 
 void CMFCVisualManagerOfficeXP::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::OfficeXP, dc, bounds, index, active, tabs, false);
+    DrawTab(TabStyle::OfficeXP, dc, bounds, index, active, tabs);
+    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }

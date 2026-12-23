@@ -118,6 +118,7 @@
 #include <cwchar>
 #include <new>
 #include <objbase.h>
+#include "detail/ClassTables.h"
 
 // ---------------------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named; the parameter
@@ -687,6 +688,7 @@ void* const g_DRH_Vtbl[32] = {
 // (retail inlines the CStringList constructor: its vftable, zeroed node fields, block size 10).
 // Symbol: ??0CDataRecoveryHandler@@QEAA@KH@Z
 extern "C" void* MS_ABI impl___0CDataRecoveryHandler__QEAA_KH_Z(void* pThis, DWORD dwRestartManagerSupportFlags, int nAutosaveInterval) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDataRecoveryHandler);
     S_DRH* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DRH_Vtbl);
     DRM_Map* maps[5] = { &s->m_mapDocNameToAutosaveName, &s->m_mapDocNameToDocumentPtr, &s->m_mapDocNameToRestoreBool,

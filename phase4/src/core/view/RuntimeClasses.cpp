@@ -49,7 +49,7 @@
 
 extern "C" CObject* MS_ABI impl__CreateObject_CTabView__SAPEAVCObject__XZ();
 CRuntimeClass classCTabView = {
-    "CTabView", 15880, 0xFFFF, &impl__CreateObject_CTabView__SAPEAVCObject__XZ,
+    "CTabView", 15976, 0xFFFF, &impl__CreateObject_CTabView__SAPEAVCObject__XZ,
     &CView::GetThisClass, nullptr, nullptr
 };
 
@@ -74,8 +74,12 @@ CRuntimeClass classCTabView = {
 #define CONTROLBAR_KEYFRAME_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
+#define CONTROLBAR_KEYFRAME_DESC_CREATE(Cls, Size, Schema, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
 CONTROLBAR_KEYFRAME_DESC(CPreviewView, 536, 0xFFFF, &CScrollView::classCScrollView);
-CONTROLBAR_KEYFRAME_DESC(CPreviewViewEx, 5536, 0xFFFF, &classCPreviewView);
+CONTROLBAR_KEYFRAME_DESC_CREATE(CPreviewViewEx, 5536, 0xFFFF, &classCPreviewView);
 #undef CONTROLBAR_KEYFRAME_DESC
 
 #define CONTROLBAR_KEYFRAME_GETTERS(Cls, GetThisSym, GetRtSym) \

@@ -75,6 +75,7 @@
 #include <cstring>
 #include <ctime>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named;
@@ -441,7 +442,7 @@ inline bool IsOwnCWnd(const CWnd* pWnd) {
 inline void DestroyOwnedWindow(CWnd* pWnd) {
     if (pWnd == nullptr) return;
     if (IsOwnCWnd(pWnd)) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(pWnd);
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pWnd);
         return;
     }
     using DestroyFn = int (MS_ABI*)(CWnd*);
@@ -556,14 +557,14 @@ void CMFCToolBarDateTimeCtrl::Serialize(CArchive& archive) {
 
     const bool objectRecord = archive.GetObjectSchema() != UINT(-1);
     CMFCToolBarButton base;
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(&base, this);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(&base, this);
     base.Serialize(archive);
     int width = 0;
     DWORD style = 0, status = 0;
     archive >> width >> style >> status;
     const auto time = ReadArchivedTime(archive, objectRecord);
 
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &base);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(this, &base);
     m_iWidth = width;
     m_rect.right = m_rect.left + width;
     m_dwStyle = style;
@@ -746,7 +747,7 @@ extern "C" void* MS_ABI impl__CreateDateTimeCtrl_CMFCToolBarDateTimeCtrl__MEAAPE
     CWnd* pWnd = static_cast<CWnd*>(impl___0CWnd__QEAA_XZ(pStorage));
     if (g_ownCWndVptr == nullptr) g_ownCWndVptr = *reinterpret_cast<void**>(pWnd);
     At<bool>(pWnd, kOffImplMonthCtrlDisplayed) = false;
-    if (!impl__Create_CDateTimeCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z(pWnd, Style(pThis), pRect, pWndParent, Base(pThis)->m_nID)) {
+    if (!openmfc::detail::Virtual<91>(impl__Create_CDateTimeCtrl__UEAAHKAEBUtagRECT__PEAVCWnd__I_Z)(pWnd, Style(pThis), pRect, pWndParent, Base(pThis)->m_nID)) {
         DeleteOwnedWindow(pWnd);
         return nullptr;
     }
@@ -796,7 +797,7 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarDateTimeCtrl__UEAAXPEA
     ::InflateRect(&rect, -2, 0);
     rect.bottom = rect.top + GlobalTextHeightHorz() + kCtrlHeightExtra;
     CWnd* pWnd = static_cast<CWnd*>(
-        impl__CreateDateTimeCtrl_CMFCToolBarDateTimeCtrl__MEAAPEAVCMFCToolBarDateTimeCtrlImpl__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect));
+        openmfc::detail::Virtual<54>(impl__CreateDateTimeCtrl_CMFCToolBarDateTimeCtrl__MEAAPEAVCMFCToolBarDateTimeCtrlImpl__PEAVCWnd__AEBVCRect___Z)(pThis, pWndParent, &rect));
     WndDateTime(pThis) = pWnd;
     if (pWnd == nullptr) return;
 
@@ -857,7 +858,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarDateTimeCtrl__UEAAXPEAVCDC__AEBVC
     } else {
         clrText = GlobalColor(kGlobalDataClrBarText, COLOR_BTNTEXT);
     }
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
 
     RECT rectText;
     rectText.left   = (pRect->left + pRect->right - pBase->m_sizeText.cx) / 2;
@@ -930,8 +931,8 @@ extern "C" int MS_ABI impl__OnDrawOnCustomizeList_CMFCToolBarDateTimeCtrl__UEAAH
 extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCToolBarDateTimeCtrl__UEAAPEAUHBRUSH____PEAVCDC__I_Z(void* pThis, CDC* pDC, unsigned int nCtlColor) {
     (void)pThis; (void)nCtlColor;
     if (pDC != nullptr) {
-        impl__SetTextColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
-        impl__SetBkColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindow, COLOR_WINDOW));
+        openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
+        openmfc::detail::Virtual<13>(impl__SetBkColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindow, COLOR_WINDOW));
     }
     return GlobalWindowBrush();
 }
@@ -1002,7 +1003,7 @@ extern "C" void MS_ABI impl__OnAddToCustomizePage_CMFCToolBarDateTimeCtrl__UEAAX
     if (lst.Count() == 0) return;
     ObNode* pHead = lst.First();
     if (pHead == nullptr || !IsDateTimeButton(pHead->data)) return;
-    impl__CopyFrom_CMFCToolBarDateTimeCtrl__UEAAXAEBVCMFCToolBarButton___Z(pThis, static_cast<const CMFCToolBarButton*>(pHead->data));
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarDateTimeCtrl__UEAAXAEBVCMFCToolBarButton___Z)(pThis, static_cast<const CMFCToolBarButton*>(pHead->data));
 }
 
 // Retail (vftable slot 35 of 0x1803170a0 -> RVA 0x166be0, mfc140u), fully transcribed:
@@ -1017,7 +1018,7 @@ extern "C" void MS_ABI impl__OnShow_CMFCToolBarDateTimeCtrl__UEAAXH_Z(void* pThi
     if (!HasWindow(pWnd)) return;
     if (bShow != 0 && Horz(pThis) != 0) {
         impl__ShowWindow_CWnd__QEAAHH_Z(pWnd, SW_SHOWNOACTIVATE);
-        impl__OnMove_CMFCToolBarDateTimeCtrl__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<14>(impl__OnMove_CMFCToolBarDateTimeCtrl__UEAAXXZ)(pThis);
     } else {
         impl__ShowWindow_CWnd__QEAAHH_Z(pWnd, SW_HIDE);
     }
@@ -1122,7 +1123,7 @@ BOOL CMFCToolBarDateTimeCtrl::SetTime(SYSTEMTIME* system) {
             ? static_cast<BOOL>(::SendMessageW(m_pWndDateTime->m_hWnd, DTM_SETSYSTEMTIME, GDT_VALID,
                 reinterpret_cast<LPARAM>(system)))
             : PushControlTime(m_pWndDateTime, nullptr);
-        if (result) impl__NotifyCommand_CMFCToolBarDateTimeCtrl__UEAAHH_Z(this, DTN_DATETIMECHANGE);
+        if (result) openmfc::detail::Virtual<18>(impl__NotifyCommand_CMFCToolBarDateTimeCtrl__UEAAHH_Z)(this, DTN_DATETIMECHANGE);
         return result;
     }
     if (system) {

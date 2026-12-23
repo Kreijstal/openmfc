@@ -14,6 +14,8 @@
 #include "detail/PaneContainerLayout.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Retail object layout
@@ -287,6 +289,7 @@ inline const S_CListUINTNode* FindSiblingID(const S_CListUINT* pList, unsigned i
 // CDockablePane.cpp, CPaneDivider.cpp) read g_containerPanes / g_paneToContainer.
 extern "C" void* MS_ABI impl___0CPaneContainer__QEAA_PEAVCPaneContainerManager__PEAVCDockablePane__1PEAVCPaneDivider___Z(
     void* pThis, void* pManager, void* pFirstPane, void* pSecondPane, void* pDivider) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPaneContainer);
     if (pThis) {
         S_CPaneContainer* p = PC(pThis);
         p->m_pLeftPane = pFirstPane;
@@ -484,24 +487,24 @@ extern "C" int MS_ABI impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPa
         if (impl__IsPaneDividerHorz_CPaneContainer__IEBAHXZ(pThis)) {
             if (bVert) rect.bottom += nOffset; else rect.top += nOffset;
             RECT rectArg = rect;
-            impl__CalcAvailableSize_CPane__UEAA_AVCSize__VCRect___Z(
+            openmfc::detail::Virtual<182>(impl__CalcAvailableSize_CPane__UEAA_AVCSize__VCRect___Z)(
                 reinterpret_cast<CPane*>(pPane), &sizeAvail, &rectArg);
             return sizeAvail.cy;
         }
         if (bVert) rect.right += nOffset; else rect.left += nOffset;
         RECT rectArg = rect;
-        impl__CalcAvailableSize_CPane__UEAA_AVCSize__VCRect___Z(
+        openmfc::detail::Virtual<182>(impl__CalcAvailableSize_CPane__UEAA_AVCSize__VCRect___Z)(
             reinterpret_cast<CPane*>(pPane), &sizeAvail, &rectArg);
         return sizeAvail.cx;
     }
     if (pContainer != nullptr) {
         SIZE sizeAvail = {0, 0};
         if (impl__IsPaneDividerHorz_CPaneContainer__IEBAHXZ(pThis)) {
-            impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z(
+            openmfc::detail::Virtual<19>(impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z)(
                 pContainer, &sizeAvail, PackSize(0, nOffset), bVert);
             return sizeAvail.cy;
         }
-        impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z(
+        openmfc::detail::Virtual<19>(impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z)(
             pContainer, &sizeAvail, PackSize(nOffset, 0), bVert);
         return sizeAvail.cx;
     }
@@ -547,7 +550,7 @@ extern "C" void* MS_ABI impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V
         static_cast<unsigned long long>(sizeAdd) >> 32));
 
     RECT rect = {0, 0, 0, 0};
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(pThis, &rect, FALSE);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(pThis, &rect, FALSE);
 
     int left = rect.left, top = rect.top, right = rect.right, bottom = rect.bottom;
     if (bVert) {
@@ -559,7 +562,7 @@ extern "C" void* MS_ABI impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V
     }
 
     SIZE sizeMin = {0, 0};
-    impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(pThis, &sizeMin);
+    openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(pThis, &sizeMin);
 
     pRet->cx = cxAdd;
     pRet->cy = cyAdd;
@@ -662,7 +665,7 @@ extern "C" void MS_ABI impl__CalculateRecentSize_CPaneContainer__QEAAXXZ(void* p
     RECT rectThis = {0, 0, 0, 0};
     ::SetRectEmpty(&rectThis);
     const int bAll = CountsHiddenPanes(p);
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p, &rectThis, FALSE);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p, &rectThis, FALSE);
 
     RECT rectLeft = {0, 0, 0, 0};
     RECT rectRight = {0, 0, 0, 0};
@@ -677,8 +680,8 @@ extern "C" void MS_ABI impl__CalculateRecentSize_CPaneContainer__QEAAXXZ(void* p
     }
     if (p->m_pLeftPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pLeftPaneContainer) || bAll)) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pLeftPaneContainer, &rectLeft, FALSE);
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pLeftPaneContainer, &szLeft);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pLeftPaneContainer, &rectLeft, FALSE);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pLeftPaneContainer, &szLeft);
     }
     if (p->m_pRightPane != nullptr && (PaneIsVisible(p->m_pRightPane) || bAll)) {
         ::GetWindowRect(PaneHwnd(p->m_pRightPane), &rectRight);
@@ -686,8 +689,8 @@ extern "C" void MS_ABI impl__CalculateRecentSize_CPaneContainer__QEAAXXZ(void* p
     }
     if (p->m_pRightPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pRightPaneContainer) || bAll)) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pRightPaneContainer, &rectRight, FALSE);
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pRightPaneContainer, &szRight);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pRightPaneContainer, &rectRight, FALSE);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pRightPaneContainer, &szRight);
     }
     (void)szLeft;
     (void)szRight;
@@ -903,7 +906,7 @@ extern "C" void MS_ABI impl__DeletePane_CPaneContainer__UEAAXPEAVCDockablePane__
     S_CPaneContainer* p = PC(pThis);
 
     RECT rectThis = {0, 0, 0, 0};
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p, &rectThis, FALSE);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p, &rectThis, FALSE);
     RECT rectPane = {0, 0, 0, 0};
     if (pPane != nullptr) {
         ::GetWindowRect(PaneHwnd(pPane), &rectPane);
@@ -934,7 +937,7 @@ extern "C" void MS_ABI impl__DeletePane_CPaneContainer__UEAAXPEAVCDockablePane__
         if (pSurvivorPane != nullptr) {
             SIZE sizeMoved = {0, 0};
             RECT rectArg = rectThis;
-            impl__MovePane_CPane__UEAA_AVCSize__VCRect__HAEAPEAX_Z(
+            openmfc::detail::Virtual<172>(impl__MovePane_CPane__UEAA_AVCSize__VCRect__HAEAPEAX_Z)(
                 reinterpret_cast<CPane*>(pSurvivorPane), &sizeMoved, &rectArg, FALSE, &hdwp);
         } else if (pSurvivorChild != nullptr &&
                    !impl__IsEmpty_CPaneContainer__QEBAHXZ(pSurvivorChild)) {
@@ -942,7 +945,7 @@ extern "C" void MS_ABI impl__DeletePane_CPaneContainer__UEAAXPEAVCDockablePane__
             if (pDockSite != nullptr) {
                 impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pDockSite, &rectThis);
             }
-            impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(p, &rectThis, &hdwp, FALSE);
+            openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(p, &rectThis, &hdwp, FALSE);
         } else {
             S_CPaneContainer* pUp = p->m_pParentContainer;
             while (pUp != nullptr && impl__IsEmpty_CPaneContainer__QEBAHXZ(pUp)) {
@@ -954,10 +957,10 @@ extern "C" void MS_ABI impl__DeletePane_CPaneContainer__UEAAXPEAVCDockablePane__
                                             : (rectPane.right - rectPane.left);
                 const int nStep = kPaneDividerThickness + 2 * (nExtent + 1);
                 if (impl__IsLeftPartEmpty_CPaneContainer__QEBAHH_Z(pUp, FALSE)) {
-                    impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z(
+                    openmfc::detail::Virtual<15>(impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z)(
                         pUp, -nStep, bUpHorz == 0, 0, TRUE, &hdwp);
                 } else if (impl__IsRightPartEmpty_CPaneContainer__QEBAHH_Z(pUp, FALSE)) {
-                    impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z(
+                    openmfc::detail::Virtual<15>(impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z)(
                         pUp, nStep, bUpHorz == 0, 1, TRUE, &hdwp);
                 }
             }
@@ -1117,11 +1120,11 @@ extern "C" void MS_ABI impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(
     }
     if (p->m_pLeftPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pLeftPaneContainer) || bAll)) {
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pLeftPaneContainer, &szLeftCont);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pLeftPaneContainer, &szLeftCont);
     }
     if (p->m_pRightPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pRightPaneContainer) || bAll)) {
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pRightPaneContainer, &szRightCont);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pRightPaneContainer, &szRightCont);
     }
 
     const auto* divider = static_cast<const CPaneDivider*>(p->m_pSlider);
@@ -1186,7 +1189,7 @@ extern "C" void MS_ABI impl__GetMinSizeLeft_CPaneContainer__UEBAXAEAVCSize___Z(
     SIZE szCont = {0, 0};
     if (p->m_pLeftPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pLeftPaneContainer) || bAll)) {
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pLeftPaneContainer, &szCont);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pLeftPaneContainer, &szCont);
     }
     pSize->cx = MaxI(szPane.cx, szCont.cx);
     pSize->cy = MaxI(szPane.cy, szCont.cy);
@@ -1210,7 +1213,7 @@ extern "C" void MS_ABI impl__GetMinSizeRight_CPaneContainer__UEBAXAEAVCSize___Z(
     SIZE szCont = {0, 0};
     if (p->m_pRightPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pRightPaneContainer) || bAll)) {
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pRightPaneContainer, &szCont);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pRightPaneContainer, &szCont);
     }
     pSize->cx = MaxI(szPane.cx, szCont.cx);
     pSize->cy = MaxI(szPane.cy, szCont.cy);
@@ -1267,10 +1270,10 @@ extern "C" int MS_ABI impl__GetResizeStep_CPaneContainer__UEBAHXZ(const void* pT
         if (nStep <= nRight) nStep = nRight;
     }
     if (p->m_pLeftPaneContainer != nullptr) {
-        nStep = impl__GetResizeStep_CPaneContainer__UEBAHXZ(p->m_pLeftPaneContainer);
+        nStep = openmfc::detail::Virtual<9>(impl__GetResizeStep_CPaneContainer__UEBAHXZ)(p->m_pLeftPaneContainer);
     }
     if (p->m_pRightPaneContainer != nullptr) {
-        const int nRight = impl__GetResizeStep_CPaneContainer__UEBAHXZ(p->m_pRightPaneContainer);
+        const int nRight = openmfc::detail::Virtual<9>(impl__GetResizeStep_CPaneContainer__UEBAHXZ)(p->m_pRightPaneContainer);
         if (nStep <= nRight) nStep = nRight;
     }
     return nStep;
@@ -1358,12 +1361,12 @@ extern "C" void MS_ABI impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(
 
     if (p->m_pLeftPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pLeftPaneContainer) || bIgnoreVisibility || bAll)) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pLeftPaneContainer, &rectChild, FALSE);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pLeftPaneContainer, &rectChild, FALSE);
         ::UnionRect(pRect, pRect, &rectChild);
     }
     if (p->m_pRightPaneContainer != nullptr &&
         (impl__IsVisible_CPaneContainer__QEBAHXZ(p->m_pRightPaneContainer) || bIgnoreVisibility || bAll)) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pRightPaneContainer, &rectChild, FALSE);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pRightPaneContainer, &rectChild, FALSE);
         ::UnionRect(pRect, pRect, &rectChild);
     }
 }
@@ -1498,12 +1501,12 @@ extern "C" CDockablePane* MS_ABI impl__LoadTabbedPane_CPaneContainer__IEAAPEAVCD
     group->SetPaneAlignment(group->m_dwStyle & CBRS_ALIGN_ANY);
     group->m_pDockSite = reinterpret_cast<CDockSite*>(
         parent->IsKindOf(RUNTIME_CLASS(CFrameWnd)) ? parent : parent->GetParentFrame());
-    if (!impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagRECT__HIKKKPEAUCCreateContext___Z(
+    if (!openmfc::detail::Virtual<203>(impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagRECT__HIKKKPEAUCCreateContext___Z)(
             group, L"", parent, *static_cast<const RECT*>(group->m_rectSavedDockedRect),
             TRUE, UINT(-1), style | WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
             group->m_dwControlBarStyle, 0xf, nullptr) || !group->GetTabs())
         AfxThrowArchiveException(CArchiveException::badClass, nullptr);
-    impl__SerializeTabWindow_CBaseTabbedPane__UEAAXAEAVCArchive___Z(group, archive);
+    openmfc::detail::Virtual<248>(impl__SerializeTabWindow_CBaseTabbedPane__UEAAXAEAVCArchive___Z)(group, archive);
     siblingIds.AddTail(&savedIds);
     group->AutoDestroyWithWindow();
     return pane.release();
@@ -1567,12 +1570,12 @@ extern "C" void MS_ABI impl__Move_CPaneContainer__UEAAXVCPoint___Z(void* pThis, 
 
     if (p->m_pLeftPane != nullptr) {
         ::GetWindowRect(PaneHwnd(p->m_pLeftPane), &rect);
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             reinterpret_cast<CBasePane*>(p->m_pLeftPane), nullptr, x, y, 0, 0, nFlags, nullptr);
     }
     if (p->m_pLeftPaneContainer != nullptr) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pLeftPaneContainer, &rect, FALSE);
-        impl__Move_CPaneContainer__UEAAXVCPoint___Z(p->m_pLeftPaneContainer, point);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pLeftPaneContainer, &rect, FALSE);
+        openmfc::detail::Virtual<14>(impl__Move_CPaneContainer__UEAAXVCPoint___Z)(p->m_pLeftPaneContainer, point);
     }
 
     int cx = rect.right - rect.left;
@@ -1592,11 +1595,11 @@ extern "C" void MS_ABI impl__Move_CPaneContainer__UEAAXVCPoint___Z(void* pThis, 
     }
 
     if (p->m_pRightPane != nullptr) {
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             reinterpret_cast<CBasePane*>(p->m_pRightPane), nullptr, x + cx, y + cy, 0, 0, nFlags, nullptr);
     }
     if (p->m_pRightPaneContainer != nullptr) {
-        impl__Move_CPaneContainer__UEAAXVCPoint___Z(p->m_pRightPaneContainer, PackSize(x + cx, y + cy));
+        openmfc::detail::Virtual<14>(impl__Move_CPaneContainer__UEAAXVCPoint___Z)(p->m_pRightPaneContainer, PackSize(x + cx, y + cy));
     }
 }
 
@@ -1710,16 +1713,16 @@ extern "C" int MS_ABI impl__OnMoveInternalPaneDivider_CPaneContainer__UEAAHHAEAP
         PaneMinSize(p->m_pLeftPane, &szLeft);
     }
     if (p->m_pLeftPaneContainer != nullptr) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pLeftPaneContainer, &rectLeft, FALSE);
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pLeftPaneContainer, &szLeft);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pLeftPaneContainer, &rectLeft, FALSE);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pLeftPaneContainer, &szLeft);
     }
     if (p->m_pRightPane != nullptr) {
         ::GetWindowRect(PaneHwnd(p->m_pRightPane), &rectRight);
         PaneMinSize(p->m_pRightPane, &szRight);
     }
     if (p->m_pRightPaneContainer != nullptr) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p->m_pRightPaneContainer, &rectRight, FALSE);
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(p->m_pRightPaneContainer, &szRight);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p->m_pRightPaneContainer, &rectRight, FALSE);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(p->m_pRightPaneContainer, &szRight);
     }
 
     const HWND hwndSlider = PaneDividerHwnd(p->m_pSlider);
@@ -1753,18 +1756,18 @@ extern "C" int MS_ABI impl__OnMoveInternalPaneDivider_CPaneContainer__UEAAHHAEAP
     }
 
     if (p->m_pLeftPane != nullptr && phdwp != nullptr) {
-        *phdwp = impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
+        *phdwp = openmfc::detail::Virtual<143>(impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z)(
             reinterpret_cast<CBasePane*>(p->m_pLeftPane), &rectLeft, TRUE, *phdwp);
     }
     if (p->m_pLeftPaneContainer != nullptr) {
-        impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(p->m_pLeftPaneContainer, &rectLeft, phdwp, FALSE);
+        openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(p->m_pLeftPaneContainer, &rectLeft, phdwp, FALSE);
     }
     if (p->m_pRightPane != nullptr && phdwp != nullptr) {
-        *phdwp = impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
+        *phdwp = openmfc::detail::Virtual<143>(impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z)(
             reinterpret_cast<CBasePane*>(p->m_pRightPane), &rectRight, TRUE, *phdwp);
     }
     if (p->m_pRightPaneContainer != nullptr) {
-        impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(p->m_pRightPaneContainer, &rectRight, phdwp, FALSE);
+        openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(p->m_pRightPaneContainer, &rectRight, phdwp, FALSE);
     }
     return nOffset;
 }
@@ -1810,7 +1813,7 @@ extern "C" void MS_ABI impl__OnShowPane_CPaneContainer__UEAAXPEAVCDockablePane__
 
     CWnd* pDockSite = ManagerDockSite(p);
     RECT rect = {0, 0, 0, 0};
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(p, &rect, TRUE);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(p, &rect, TRUE);
     if (pDockSite != nullptr) {
         impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(pDockSite, &rect);
     }
@@ -1823,7 +1826,7 @@ extern "C" void MS_ABI impl__OnShowPane_CPaneContainer__UEAAXPEAVCDockablePane__
     }
 
     if (pOther != nullptr) {
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             reinterpret_cast<CBasePane*>(pOther), nullptr, rect.left, rect.top,
             rect.right - rect.left, rect.bottom - rect.top,
             SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
@@ -1835,7 +1838,7 @@ extern "C" void MS_ABI impl__OnShowPane_CPaneContainer__UEAAXPEAVCDockablePane__
     if (pChild == nullptr) return;
 
     void* hdwp = nullptr;
-    impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(pChild, &rect, &hdwp, TRUE);
+    openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(pChild, &rect, &hdwp, TRUE);
 }
 
 // Decoded from retail ?Release@CPaneContainer@@QEAAKXZ, entry RVA 0xa4cf0
@@ -1949,8 +1952,8 @@ int SplitSpan(const RECT& bounds, bool horizontal) {
 
 void SplitLimits(const S_CPaneContainer& node, int available, int& firstMin, int& firstMax) {
     SIZE first{}, second{};
-    impl__GetMinSizeLeft_CPaneContainer__UEBAXAEAVCSize___Z(&node, &first);
-    impl__GetMinSizeRight_CPaneContainer__UEBAXAEAVCSize___Z(&node, &second);
+    openmfc::detail::Virtual<7>(impl__GetMinSizeLeft_CPaneContainer__UEBAXAEAVCSize___Z)(&node, &first);
+    openmfc::detail::Virtual<8>(impl__GetMinSizeRight_CPaneContainer__UEBAXAEAVCSize___Z)(&node, &second);
     firstMin = (std::max)(0L, node.m_bDividerHorz ? first.cy : first.cx);
     const int secondMin = (std::max)(0L, node.m_bDividerHorz ? second.cy : second.cx);
     firstMax = available - secondMin;
@@ -2091,12 +2094,12 @@ extern "C" void MS_ABI impl__ResizePane_CPaneContainer__UEAAXHPEAVCPane__PEAV1_H
         }
         SIZE sizeMoved = {0, 0};
         RECT rectArg = rect;
-        impl__MovePane_CPane__UEAA_AVCSize__VCRect__HAEAPEAX_Z(
+        openmfc::detail::Virtual<172>(impl__MovePane_CPane__UEAA_AVCSize__VCRect__HAEAPEAX_Z)(
             reinterpret_cast<CPane*>(pPane), &sizeMoved, &rectArg, FALSE, phdwp);
         return;
     }
     if (pContainer != nullptr) {
-        impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z(
+        openmfc::detail::Virtual<15>(impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z)(
             pContainer, nOffset, bStretchHorz, bLeftBar, TRUE, phdwp);
     }
 }
@@ -2161,8 +2164,8 @@ extern "C" void MS_ABI impl__ResizePartOfPaneContainer_CPaneContainer__UEAAXHHAE
     S_CPaneContainer* pChild = bLeftPart ? p->m_pLeftPaneContainer : p->m_pRightPaneContainer;
     void* pPane = nullptr;
     if (pChild != nullptr) {
-        impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(pChild, &rect, FALSE);
-        impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(pChild, &sizeMin);
+        openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(pChild, &rect, FALSE);
+        openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(pChild, &sizeMin);
     } else {
         pPane = bLeftPart ? p->m_pLeftPane : p->m_pRightPane;
         if (pPane == nullptr) return;
@@ -2195,9 +2198,9 @@ extern "C" void MS_ABI impl__ResizePartOfPaneContainer_CPaneContainer__UEAAXHHAE
     }
 
     if (pChild != nullptr) {
-        impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(pChild, &rect, phdwp, FALSE);
+        openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(pChild, &rect, phdwp, FALSE);
     } else if (phdwp != nullptr) {
-        *phdwp = impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
+        *phdwp = openmfc::detail::Virtual<143>(impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z)(
             reinterpret_cast<CBasePane*>(pPane), &rect, FALSE, *phdwp);
     }
 }
@@ -2211,10 +2214,10 @@ extern "C" void MS_ABI impl__SaveTabbedPane_CPaneContainer__IEAAXAEAVCArchive__P
     auto* group = static_cast<CBaseTabbedPane*>(pane);
     if (!group->GetTabs() || !group->GetTabs()->GetTabsCount()) return;
     archive << -1;
-    impl__SaveSiblingBarIDs_CBaseTabbedPane__UEAAXAEAVCArchive___Z(group, archive);
+    openmfc::detail::Virtual<249>(impl__SaveSiblingBarIDs_CBaseTabbedPane__UEAAXAEAVCArchive___Z)(group, archive);
     archive.WriteObject(group);
     archive << impl__GetStyle_CWnd__QEBAKXZ(group);
-    impl__SerializeTabWindow_CBaseTabbedPane__UEAAXAEAVCArchive___Z(group, archive);
+    openmfc::detail::Virtual<248>(impl__SerializeTabWindow_CBaseTabbedPane__UEAAXAEAVCArchive___Z)(group, archive);
 }
 
 // Symbol: ?Serialize@CPaneContainer@@UEAAXAEAVCArchive@@@Z
@@ -2365,13 +2368,13 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CPaneContainer__UEAAXPEAVCD
 
     void* pSlider = impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pPane);
     if (pSlider != nullptr &&
-        impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(
+        openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(
             reinterpret_cast<const CBasePane*>(pPane), FALSE) == nullptr &&
         PaneDividerAutoHideMode(pSlider) != 0) {
         return;
     }
 
-    impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane___Z(
+    openmfc::detail::Virtual<5>(impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane___Z)(
         &reinterpret_cast<CPane*>(pPane)->m_recentDockInfo, pThis, nullptr);
 }
 
@@ -2388,7 +2391,7 @@ extern "C" int MS_ABI impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEA
     if (bStretchHorz && main && (::GetWindowLongPtrW(main->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL))
         nOffset = -nOffset;
     SIZE available{};
-    impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z(
+    openmfc::detail::Virtual<19>(impl__CalcAvailableSpace_CPaneContainer__UEAA_AVCSize__V2_H_Z)(
         node, &available, bStretchHorz ? PackSize(nOffset, 0) : PackSize(0, nOffset), bLeftBar);
     const int sign = nOffset < 0 ? -1 : 1;
     const int limit = bStretchHorz ? available.cx : available.cy;
@@ -2397,19 +2400,19 @@ extern "C" int MS_ABI impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEA
     auto* divider = static_cast<CPaneDivider*>(node->m_pSlider);
     const bool horizontal = impl__IsPaneDividerHorz_CPaneContainer__IEBAHXZ(node) != 0;
     auto resize = [&](bool first) {
-        impl__ResizePane_CPaneContainer__UEAAXHPEAVCPane__PEAV1_HHAEAPEAX_Z(node, step,
+        openmfc::detail::Virtual<17>(impl__ResizePane_CPaneContainer__UEAAXHPEAVCPane__PEAV1_HHAEAPEAX_Z)(node, step,
             first ? node->m_pLeftPane : node->m_pRightPane,
             first ? node->m_pLeftPaneContainer : node->m_pRightPaneContainer, bStretchHorz, bLeftBar, phdwp);
     };
     if (divider && horizontal != bool(bStretchHorz)) {
-        const int first = impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPane__PEAV1_H_Z(
+        const int first = openmfc::detail::Virtual<18>(impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPane__PEAV1_H_Z)(
             node, nOffset, node->m_pLeftPane, node->m_pLeftPaneContainer, bLeftBar);
-        const int second = impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPane__PEAV1_H_Z(
+        const int second = openmfc::detail::Virtual<18>(impl__CalcAvailablePaneSpace_CPaneContainer__UEAAHHPEAVCPane__PEAV1_H_Z)(
             node, nOffset, node->m_pRightPane, node->m_pRightPaneContainer, bLeftBar);
         const int delta = std::abs(first) == std::abs(second) ? sign * (std::abs(first) / 2 + 1) : step;
         if (bMoveSlider) {
             POINT move{bStretchHorz ? delta : 0, bStretchHorz ? 0 : delta};
-            impl__Move_CPaneDivider__UEAAXAEAVCPoint__H_Z(divider, &move, TRUE);
+            openmfc::detail::Virtual<157>(impl__Move_CPaneDivider__UEAAXAEAVCPoint__H_Z)(divider, &move, TRUE);
         }
         resize(!bLeftBar);
     } else {
@@ -2420,7 +2423,7 @@ extern "C" int MS_ABI impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEA
             if (horizontal) (bLeftBar ? bounds.right : bounds.left) += step;
             else (bLeftBar ? bounds.bottom : bounds.top) += step;
             ::MapWindowPoints(nullptr, ::GetParent(divider->m_hWnd), reinterpret_cast<POINT*>(&bounds), 2);
-            void* batch = impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(
+            void* batch = openmfc::detail::Virtual<143>(impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z)(
                 divider, &bounds, FALSE, phdwp ? *phdwp : nullptr);
             if (phdwp) *phdwp = batch;
         }

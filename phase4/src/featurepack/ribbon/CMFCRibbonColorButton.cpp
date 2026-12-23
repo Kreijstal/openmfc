@@ -4,6 +4,7 @@
 #include "detail/RibbonGallery.h"
 #include <commdlg.h>
 #include <oleacc.h>
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 using Colors = CList<COLORREF, COLORREF>;
@@ -71,7 +72,7 @@ void ResetGroups(ColorButton& self) {
     self.colors.RemoveAll();
     self.ranges.RemoveAll();
     self.grouped = FALSE;
-    impl__Clear_CMFCRibbonGallery__UEAAXXZ(&self);
+    openmfc::detail::Virtual<162>(impl__Clear_CMFCRibbonGallery__UEAAXXZ)(&self);
 }
 } // namespace
 
@@ -166,7 +167,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonColorButton__QEAA_XZ(void* pThis) {
 }
 // Symbol: ??1CMFCRibbonColorButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonColorButton__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<ColorButton*>(pThis)->~ColorButton();
+    if (pThis) static_cast<ColorButton*>(pThis)->ColorButton::~ColorButton();
 }
 
 // Symbol: ?AddColorsGroup@CMFCRibbonColorButton@@QEAAXPEB_WAEBV?$CList@KK@@H@Z

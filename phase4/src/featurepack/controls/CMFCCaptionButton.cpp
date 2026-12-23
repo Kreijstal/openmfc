@@ -42,7 +42,7 @@ CMenuImages::IMAGES_IDS CMFCCaptionButton::GetIconID(BOOL horizontal, BOOL maxim
     return static_cast<CMenuImages::IMAGES_IDS>(image);
 }
 
-void CMFCCaptionButton::OnDraw(CDC* dc, BOOL, BOOL horizontal, BOOL maximized, BOOL disabled) {
+void CMFCCaptionButton::OnDraw(CDC* dc, BOOL active, BOOL horizontal, BOOL maximized, BOOL disabled) {
     if (!dc || !dc->GetSafeHdc() || m_bHidden) return;
     const HDC hdc = dc->GetSafeHdc();
     CRect bounds = GetRect();
@@ -54,12 +54,8 @@ void CMFCCaptionButton::OnDraw(CDC* dc, BOOL, BOOL horizontal, BOOL maximized, B
         if (m_bPushed) flags |= DFCS_PUSHED;
         if (m_bFocused) flags |= DFCS_HOT;
         ::DrawFrameControl(hdc, bounds, DFC_CAPTION, flags);
-    } else if (image >= 0) {
-        if (m_bFocused || m_bPushed)
-            ::DrawEdge(hdc, bounds, m_bPushed ? BDR_SUNKENINNER : BDR_RAISEDINNER, BF_RECT);
-        const CSize natural(0, 0);
-        impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
-            dc, image, &bounds, inactive ? 1 : 0, &natural);
+    } else {
+        CMFCVisualManager::GetInstance()->OnDrawCaptionButton(dc, this, active, horizontal, maximized, inactive, image);
     }
 }
 

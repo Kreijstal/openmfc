@@ -9,6 +9,7 @@
 #include <commctrl.h>
 #include <memory>
 #include <new>
+#include "detail/ClassTables.h"
 
 using namespace openmfc::detail::cmfccustomizebutton;
 using namespace openmfc::detail::cmfccustomizemenubutton;
@@ -278,16 +279,18 @@ extern "C" void MS_ABI impl__OnDraw_CMFCCustomizeButton__UEAAXPEAVCDC__AEBVCRect
 
 // Symbol: ??1CMFCCustomizeButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCCustomizeButton__UEAA_XZ(CZButton* self) {
-    if (self) self->~CZButton();
+    if (self) self->CZButton::~CZButton();
 }
 
 // Symbol: ??0CMFCCustomizeButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCCustomizeButton__QEAA_XZ(void* storage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCCustomizeButton);
     return storage ? ::new(storage) CZButton : nullptr;
 }
 
 // Symbol: ??0CMFCCustomizeButton@@QEAA@HAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void* MS_ABI impl___0CMFCCustomizeButton__QEAA_HAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     void* storage, int command, const CString* text) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCCustomizeButton);
     return storage ? ::new(storage) CZButton(command, text ? *text : CString()) : nullptr;
 }

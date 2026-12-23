@@ -30,6 +30,7 @@
 // with (cx, cy) (ResizeFrameWindow) -- so +0x4f8 is OnFrameClose.
 //
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/VirtualCall.h"
 
 extern "C" int MS_ABI impl__Create_CControlFrameWnd__UEAAHPEB_W_Z(void*, const wchar_t*);
 extern "C" int MS_ABI impl__PreCreateWindow_CControlFrameWnd__UEAAHAEAUtagCREATESTRUCTW___Z(void*, CREATESTRUCTW&);
@@ -146,7 +147,7 @@ extern "C" void MS_ABI impl__OnClose_CControlFrameWnd__IEAAXXZ(void* pThis) {
         if (HasControlOverrides(control))
             reinterpret_cast<ThisOnlyVoidFn>(Vtbl(control)[0x4f8 / 8])(control);
         else
-            impl__OnFrameClose_COleControl__MEAAXXZ(control);
+            openmfc::detail::Virtual<159>(impl__OnFrameClose_COleControl__MEAAXXZ)(control);
     }
     reinterpret_cast<ThisOnlyIntFn>(Vtbl(pThis)[0xd0 / 8])(pThis);
 }

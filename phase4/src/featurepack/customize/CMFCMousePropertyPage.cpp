@@ -8,6 +8,8 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // CMFCMousePropertyPage -- the "Mouse" page of the feature-pack Customize
@@ -236,7 +238,7 @@ void LoadCommandDescription(void* pThis, unsigned int uiCmd) {
     S_MousePage* d = D(pThis);
     CFrameWnd* pParent = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(Wnd(pThis));
     if (pParent != nullptr && pParent->m_hWnd != nullptr) {
-        impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        openmfc::detail::Virtual<95>(impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
             pParent, uiCmd, &d->m_strCommandDescription);
     } else {
         d->m_strCommandDescription.Empty();
@@ -322,6 +324,7 @@ private:
 // implemented together.
 // Symbol: ??0CMFCMousePropertyPage@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCMousePropertyPage__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCMousePropertyPage);
     if (pThis == nullptr) return nullptr;
     S_MousePage* d = D(pThis);
     impl___0CPropertyPage__QEAA_IIK_Z(pThis, kIddPropPage4, 0, kPropSheetPageSize);
@@ -690,7 +693,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCMousePropertyPage__MEAAHXZ(void* pT
         ThrowInvalidArg();
         return TRUE;
     }
-    impl__FillAllCommandsList_CMFCToolBarsCustomizeDialog__UEBAXAEAVCListBox___Z(pParent, Wnd(d->m_wndListOfCommands));
+    openmfc::detail::Virtual<97>(impl__FillAllCommandsList_CMFCToolBarsCustomizeDialog__UEBAXAEAVCListBox___Z)(pParent, Wnd(d->m_wndListOfCommands));
 
     LVITEMW lvi = {};
     lvi.state = LVIS_SELECTED | LVIS_FOCUSED;

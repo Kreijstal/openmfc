@@ -6,6 +6,7 @@
 #include "detail/RibbonDrawSupport.h"
 #include "detail/RibbonCategoryLayout.h"
 #include "detail/CbarcoreSupport.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 extern "C" CMFCRibbonBaseElement* MS_ABI impl__FindByID_CMFCRibbonBar__QEBAPEAVCMFCRibbonBaseElement__IHH_Z(
@@ -30,7 +31,7 @@ CMFCRibbonBaseElement* RibbonCommandsListBoxItemData(void* list, int index) {
 
 CString ItemLabel(CMFCRibbonBaseElement* item) {
     if (rs::IsKindOf(item, "CMFCRibbonSeparator")) return CString(L"<Separator>");
-    impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(item);
+    openmfc::detail::Virtual<109>(impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ)(item);
     const auto text = item->ToolTip().IsEmpty() ? item->GetText() : item->ToolTip();
     CString label;
     for (int i = 0; i < text.GetLength(); ++i) {
@@ -74,7 +75,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonCommandsListBox__QEAA_PEAVCMFCRibbonBa
 
 // Symbol: ??1CMFCRibbonCommandsListBox@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonCommandsListBox__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<Commands*>(pThis)->~CMFCRibbonCommandsListBox();
+    if (pThis) static_cast<Commands*>(pThis)->CMFCRibbonCommandsListBox::~CMFCRibbonCommandsListBox();
 }
 
 // Symbol: ?AddCommand@CMFCRibbonCommandsListBox@@QEAAHPEAVCMFCRibbonBaseElement@@HH@Z
