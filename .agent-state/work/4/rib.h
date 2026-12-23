@@ -14,7 +14,7 @@ struct RIcon : CMFCRibbonGalleryIcon { RIcon(CMFCRibbonGallery* g = 0) : CMFCRib
 struct RDef : CMFCRibbonDefaultPanelButton { RDef(CMFCRibbonPanel* p) { m_pPanel = p; } BUTTON_USING(CMFCRibbonDefaultPanelButton) };
 struct RLaunch : CMFCRibbonLaunchButton { BUTTON_USING(CMFCRibbonLaunchButton) };
 struct RPanel : CMFCRibbonPanel { RPanel() : CMFCRibbonPanel(L"Panel") {} using CMFCRibbonPanel::m_bIsHighlighted; using CMFCRibbonPanel::m_bMenuMode; using CMFCRibbonPanel::m_pParentMenuBar; using CMFCRibbonPanel::m_bIsQATPopup; using CMFCRibbonPanel::m_pParent; using CMFCRibbonPanel::m_bFloatyMode; };
-struct RCat : CMFCRibbonCategory { using CMFCRibbonCategory::m_Tab; using CMFCRibbonCategory::m_bIsActive; using CMFCRibbonCategory::m_rect; };
+struct RCat : CMFCRibbonCategory { RCat(CMFCRibbonBar* b = 0, const wchar_t* n = L"cat") : CMFCRibbonCategory(b, n, 0u, 0u) {} using CMFCRibbonCategory::m_ScrollLeft; using CMFCRibbonCategory::m_ScrollRight; using CMFCRibbonCategory::m_Tab; using CMFCRibbonCategory::m_bIsActive; using CMFCRibbonCategory::m_rect; };
 struct RBar : CMFCRibbonBar { using CMFCRibbonBar::m_bIsTransparentCaption; using CMFCRibbonBar::m_rectCaption; using CMFCRibbonBar::m_rectCaptionText; using CMFCRibbonBar::m_dwHideFlags; using CMFCRibbonBar::m_Tabs; using CMFCRibbonBar::m_arCategories; using CMFCRibbonBar::m_nTabTruncateRatio; using CMFCRibbonBar::m_pActiveCategory; };
 struct RStatus : CMFCRibbonStatusBar { };
 template<class T> void Flags(T& b, int i) { b.m_bIsHighlighted = B(i, 0); b.m_bIsPressed = B(i, 1); b.m_bIsDisabled = B(i, 2); b.m_bIsChecked = B(i, 3); b.m_bIsDroppedDown = B(i, 4); b.m_bIsFocused = B(i, 5); }

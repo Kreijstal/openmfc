@@ -37,9 +37,9 @@ extern "C" void MS_ABI impl__EnsureVisible_CMFCOutlookBarPaneList__AEAAXH_Z(
     if (!button) return;
     RECT client{};
     ::GetClientRect(list->m_hWnd, &client);
+    if (client.bottom <= button->m_rect.Height()) return;   // no room for a button
 
-    // Scroll one button at a time. A button that is higher than the list is
-    // shown from its top.
+    // Scroll one button at a time.
     for (int steps = list->GetCount(); steps > 0; --steps) {
         const int first = list->m_iFirstVisibleButton;
         if (iButton < first) impl__ScrollUp_CMFCOutlookBarPane__IEAAXXZ(list);

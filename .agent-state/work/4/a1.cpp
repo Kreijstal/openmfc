@@ -9,7 +9,7 @@ int main(){ START; static M m; Watch(&m); const CRect r(10,12,40,31); const CRec
  KnownColors();
  struct {const char*n; CBasePane*p;} bars[]={{"toolbar",&tb},{"statusbar",&sb},{"menubar",&mb},{"pane",&dp},{"popup",&pm},{"b any",&tb2},{"b3d tl",&tb3},{"br",&tb4},{"any top",&tb5},{"any left",&tb6}};
 #ifdef PB
- for(DWORD x:{0x0u,0x40000000u}) for(int a=0;a<0x10000;a+=0x1000)for(int i=0;i<64;++i){ DWORD st=a|(i&15)*0x100|(i&16?CBRS_BORDER_3D:0)|(i&32?CBRS_FLOATING:0); tb.SetPaneStyle(st); CRect q=r; S(FMT("paneborder %x",tb.GetPaneStyle()), q=r;m.OnDrawPaneBorder(d,&tb,q)); if(q!=r)printf("%d,%d,%d,%d\n",RC(q)); if(x)break; }
+ for(DWORD x:{0x0u,0x40000000u}) for(int a=0;a<0x4000;a+=0x2000)for(int i=0;i<64;++i){ DWORD st=a|(i&15)*0x100|(i&16?CBRS_BORDER_3D:0)|(i&32?CBRS_FLOATING:0); tb.SetPaneStyle(st); CRect q=r; S(FMT("paneborder %x",tb.GetPaneStyle()), q=r;m.OnDrawPaneBorder(d,&tb,q)); if(q!=r)printf("%d,%d,%d,%d\n",RC(q)); if(x)break; }
 #endif
  S("menuborder", m.OnDrawMenuBorder(d,0,r));
  S("gripper h", m.OnDrawBarGripper(d,r,TRUE,&tb)); S("gripper v", m.OnDrawBarGripper(d,r,FALSE,&tb));

@@ -59,6 +59,7 @@ bool IsPageID(UINT id) { return id >= firstPageID && id < firstPageID + pageCoun
 
 // Values of afxbasepane.h and afxpane.h
 constexpr DWORD canFloat = 0x1;                // AFX_CBRS_FLOAT
+constexpr DWORD canResize = 0x4;               // AFX_CBRS_RESIZE
 constexpr DWORD regularTabs = 0x20;            // AFX_CBRS_REGULAR_TABS
 constexpr DWORD pageStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_GRIPPER | CBRS_HIDE_INPLACE;   // AFX_DEFAULT_TOOLBAR_STYLE
 constexpr auto changeNothing = static_cast<AFX_CS_STATUS>(0);     // CS_NOTHING
@@ -135,12 +136,16 @@ BOOL OutlookBar::CreateBar(LPCWSTR caption, CWnd* parent, const RECT& rect, UINT
     if (!impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagRECT__HIKKKPEAUCCreateContext___Z(
             this, caption, parent, rect, FALSE, id, style, regularTabs, controlBarStyle & ~canFloat, context))
         return FALSE;
+    CWnd* frame = GetDockSiteFrameWnd();
+    if (!frame) frame = GetParentFrame();
     auto* manager = impl__GetDockingManager_CGlobalUtils__QEAAPEAVCDockingManager__PEAVCWnd___Z(
-        reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), GetDockSiteFrameWnd());
+        reinterpret_cast<CGlobalUtils*>(impl__afxGlobalUtils__3VCGlobalUtils__A), frame);
     if (manager) impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(manager, this, TRUE, FALSE, FALSE);
-    if (style & WS_VISIBLE) {
+    if (controlBarStyle & canResize) {
         EnableDocking(CBRS_ALIGN_ANY);
         if (manager) impl__DockPaneUsingRTTI_CBasePane__QEAAXH_Z(this, FALSE);
+        // Docking does not show a hidden bar.
+        if (!(style & WS_VISIBLE) && ::GetWindowLongW(m_hWnd, GWL_STYLE) & WS_VISIBLE) ShowPane(FALSE, FALSE, FALSE);
     }
     return TRUE;
 }
@@ -248,6 +253,9 @@ void OutlookBar::GetTabArea(CRect& top, CRect& bottom) const {
 }
 
 AFX_CS_STATUS OutlookBar::GetDockingStatus(CPoint point, int sensitivity) {
+    // An empty bar attracts every page.
+    const auto* tabs = static_cast<const CMFCBaseTabCtrl*>(m_pTabWnd);
+    if (tabs && !tabs->GetVisibleTabsNum()) return delayedDockToTab;
     const int hit = HitTest(point, TRUE);
     CRect top, bottom;
     GetTabArea(top, bottom);

@@ -31,7 +31,7 @@ extern "C" void MS_ABI impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
     const wchar_t*, const wchar_t*);
 
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__RecalcLayout_CMFCOutlookBarTabCtrl__UEAAXXZ(void*);
 extern "C" void* MS_ABI impl__GetHandCursor_AFX_GLOBAL_DATA__QEAAPEAUHICON____XZ(void*);
 
 namespace {
@@ -39,6 +39,27 @@ namespace {
 constexpr UINT showMoreButtons = 0xf200;
 constexpr UINT showFewerButtons = 0xf201;
 constexpr UINT showOptions = 0xf202;
+
+// First command of the toolbar buttons, one for each page without a page button
+constexpr UINT firstPageCommand = 0xf203;
+
+int CaptionHeight() { return TextHeight() + 5; }
+
+// Adds an icon, an image of a list or an empty image.
+void AddToolbarImage(CMFCToolBarImages& images, SIZE size, HICON icon, HIMAGELIST list, int index) {
+    HICON copy = nullptr;
+    if (!icon && list && index >= 0) copy = ::ImageList_GetIcon(list, index, ILD_NORMAL);
+    if (!icon && !copy) {
+        const std::vector<BYTE> transparent((size.cx + 15) / 16 * 2 * size.cy, 0xff), black(transparent.size());
+        copy = ::CreateIcon(AfxGetInstanceHandle(), size.cx, size.cy, 1, 1, transparent.data(), black.data());
+    }
+    images.AddIcon(icon ? icon : copy, FALSE);
+    if (copy) ::DestroyIcon(copy);
+}
+
+void Recalculate(OutlookBarTabCtrl& tabs) {
+    openmfc::detail::Virtual<99>(impl__RecalcLayout_CMFCOutlookBarTabCtrl__UEAAXXZ)(static_cast<void*>(&tabs));
+}
 
 // Ends dragging the splitter above the page buttons.
 void StopTracking(OutlookBarTabCtrl& tabs) {
@@ -88,7 +109,7 @@ extern "C" int MS_ABI impl__Create_CMFCOutlookBarTabCtrl__UEAAHAEBVCRect__PEAVCW
     if (!tabs || !pParentWnd || !tabs->CWnd::Create(nullptr, L"", 0x56000000, rect, pParentWnd, nID))
         return FALSE;
     tabs->m_bHighLightTabs = TRUE;
-    tabs->Layout();
+    Recalculate(*tabs);
     return TRUE;
 }
 // Symbol: ?CreateObject@CMFCOutlookBarTabCtrl@@SAPEAVCObject@@XZ
@@ -129,7 +150,7 @@ extern "C" void MS_ABI impl__EnableScrollButtons_CMFCOutlookBarTabCtrl__QEAAXHHH
         }
         ::RedrawWindow(button->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     }
-    if (old != tabs->m_bEnableScrollButtons) tabs->Layout();
+    if (old != tabs->m_bEnableScrollButtons) Recalculate(*tabs);
 }
 // Symbol: ?FindTargetWnd@CMFCOutlookBarTabCtrl@@UEAAPEAVCWnd@@AEBVCPoint@@@Z
 extern "C" CWnd* MS_ABI impl__FindTargetWnd_CMFCOutlookBarTabCtrl__UEAAPEAVCWnd__AEBVCPoint___Z(
@@ -231,14 +252,8 @@ extern "C" int MS_ABI impl__OnCreate_CMFCOutlookBarTabCtrl__IEAAHPEAUtagCREATEST
     bar.m_bLargeIconsAreEnbaled = FALSE;
     if (!bar.m_hWnd && !bar.CreateEx(tabs, TBSTYLE_FLAT, 0x50402808, CRect(), 0xe800)) return -1;
     bar.m_bRouteCommandsViaFrame = FALSE;
-    bar.m_dwStyle &= ~0x200000u;
-    HDC dc = ::GetDC(tabs->m_hWnd);
-    TEXTMETRICW tm{};
-    if (dc) {
-        ::GetTextMetricsW(dc, &tm);
-        ::ReleaseDC(tabs->m_hWnd, dc);
-    }
-    tabs->m_nTabsHeight = (std::max)(16L, tm.tmHeight) + 8;
+    bar.SetPaneStyle(bar.GetPaneStyle() & ~(CBRS_GRIPPER | CBRS_BORDER_ANY));
+    tabs->m_nTabsHeight = (std::max)(CaptionHeight(), static_cast<int>(tabs->GetImageSize().cy) + 7);
     return 0;
 }
 // Symbol: ?OnDragEnter@CMFCOutlookBarTabCtrl@@MEAAKPEAVCOleDataObject@@KVCPoint@@@Z
@@ -370,7 +385,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCOutlookBarTabCtrl__IEAAXIHH_Z(
 {
     if (!pThis) return;
     (void)impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
-    static_cast<OutlookBarTabCtrl*>(pThis)->Layout();
+    Recalculate(*static_cast<OutlookBarTabCtrl*>(pThis));
 }
 // Symbol: ?OnToolbarCommand@CMFCOutlookBarTabCtrl@@IEAAXI@Z
 extern "C" void MS_ABI impl__OnToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXI_Z(
@@ -401,27 +416,32 @@ extern "C" void MS_ABI impl__RebuildToolBar_CMFCOutlookBarTabCtrl__IEAAXXZ(void*
         auto* info = tabs->GetTabInfo(i);
         if (!info || !info->m_bVisible || !info->m_rect.IsRectEmpty()) continue;
         bar.buttonTabs.Add(static_cast<int>(commands.size()), i);
-        commands.push_back(0xf203u + static_cast<UINT>(commands.size()));
+        commands.push_back(firstPageCommand + static_cast<UINT>(commands.size()));
     }
     if (!bar.SetButtons(commands.data(), static_cast<int>(commands.size()), TRUE)) return;
-    bar.EnableCustomizeButton(TRUE, -1, CString(), FALSE);
-    CSize size = tabs->m_toolbarImages.GetSafeHandle() ? tabs->m_sizeToolbarImage : tabs->GetImageSize();
+    bar.EnableCustomizeButton(TRUE, -1, L"Toolbar Options", FALSE);
+    const HIMAGELIST toolbarImages = tabs->m_toolbarImages.GetSafeHandle();
+    const HIMAGELIST images = toolbarImages ? toolbarImages : tabs->GetImageListHandle();
+    CSize size = toolbarImages ? tabs->m_sizeToolbarImage : tabs->GetImageSize();
     if (!size.cx || !size.cy) size = CSize(16, 16);
-    impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(&bar, SIZE{size.cx + 10, size.cy + 14}, size, TRUE);
-    HIMAGELIST images = tabs->m_toolbarImages.GetSafeHandle();
-    if (!images) images = tabs->GetImageListHandle();
+    impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(&bar, SIZE{size.cx + 6, size.cy + 14}, size, TRUE);
     if (bar.m_hWnd) ::SendMessageW(bar.m_hWnd, TB_SETIMAGELIST, 0, reinterpret_cast<LPARAM>(images));
-    for (int i = 0; i < bar.GetCount(); ++i) {
+
+    // The toolbar has a copy of each image in the order of its buttons. The
+    // window draws from the image list of the tabs.
+    bar.m_ImagesLocked.Clear();
+    bar.m_ImagesLocked.SetImageSize(size);
+    for (int i = 0; i < static_cast<int>(commands.size()); ++i) {
         auto* button = bar.GetButton(i);
-        const int tab = bar.buttonTabs.Lookup(i);
-        auto* info = tabs->GetTabInfo(tab);
+        const auto* info = tabs->GetTabInfo(bar.buttonTabs.Lookup(i));
         if (!button || !info) continue;
+        const int image = images && info->m_uiIcon != UINT(-1) ? static_cast<int>(info->m_uiIcon) : I_IMAGENONE;
+        AddToolbarImage(bar.m_ImagesLocked, size, toolbarImages ? nullptr : info->m_hIcon, images, image);
         button->m_strText = info->m_strText;
-        button->m_iImage = tabs->m_toolbarImages.GetSafeHandle() ? tab : static_cast<int>(info->m_uiIcon);
+        button->m_iImage = i;
         button->m_bLocked = TRUE;
         button->m_pWndParent = &bar;
-        if (bar.m_hWnd)
-            ::SendMessageW(bar.m_hWnd, TB_CHANGEBITMAP, button->m_nID, button->m_iImage);
+        if (bar.m_hWnd) ::SendMessageW(bar.m_hWnd, TB_CHANGEBITMAP, button->m_nID, image);
     }
     openmfc::detail::Virtual<147>(impl__OnUpdateCmdUI_CMFCOutlookBarToolBar__UEAAXPEAVCFrameWnd__H_Z)(&bar, nullptr, FALSE);
     bar.AdjustLayout();
@@ -464,7 +484,7 @@ extern "C" void MS_ABI impl__SetBorderSize_CMFCOutlookBarTabCtrl__QEAAXH_Z(
     auto* tabs = static_cast<OutlookBarTabCtrl*>(pThis);
     if (!tabs) return;
     tabs->m_nBorderSize = nSize;
-    tabs->Layout();
+    Recalculate(*tabs);
 }
 // Symbol: ?SetPageButtonTextAlign@CMFCOutlookBarTabCtrl@@QEAAXIH@Z
 extern "C" void MS_ABI impl__SetPageButtonTextAlign_CMFCOutlookBarTabCtrl__QEAAXIH_Z(
@@ -498,7 +518,7 @@ extern "C" int MS_ABI impl__SetToolbarImageList_CMFCOutlookBarTabCtrl__QEAAHIHK_
         }
     }
     ::DeleteObject(image);
-    if (success) tabs->Layout();
+    if (success) Recalculate(*tabs);
     return success;
 }
 // Symbol: ??0CMFCOutlookBarTabCtrl@@QEAA@XZ
@@ -513,14 +533,14 @@ extern "C" void MS_ABI impl___1CMFCOutlookBarTabCtrl__UEAA_XZ(void* pThis) {
 // Symbol: ?OnUpdateToolbarCommand@CMFCOutlookBarTabCtrl@@IEAAXPEAVCCmdUI@@@Z
 extern "C" void MS_ABI impl__OnUpdateToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXPEAVCCmdUI___Z(void* pThis, CCmdUI* ui) {
     if (!pThis || !ui) return;
-    if (ui->m_nID == 0xf200) ui->Enable(openmfc::detail::Virtual<186>(impl__CanShowMorePageButtons_CMFCOutlookBarTabCtrl__UEBAHXZ)(pThis));
-    if (ui->m_nID == 0xf201) ui->Enable(openmfc::detail::Virtual<187>(impl__CanShowFewerPageButtons_CMFCOutlookBarTabCtrl__UEBAHXZ)(pThis));
+    if (ui->m_nID == showMoreButtons) ui->Enable(openmfc::detail::Virtual<186>(impl__CanShowMorePageButtons_CMFCOutlookBarTabCtrl__UEBAHXZ)(pThis));
+    if (ui->m_nID == showFewerButtons) ui->Enable(openmfc::detail::Virtual<187>(impl__CanShowFewerPageButtons_CMFCOutlookBarTabCtrl__UEBAHXZ)(pThis));
 }
 
 void OpenMfcRefreshOutlookTabs(CMFCBaseTabCtrl* tabs, bool changed) {
     if (!tabs->IsKindOf(impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEAUCRuntimeClass__XZ())) return;
     if (changed) openmfc::detail::Virtual<157>(impl__OnChangeTabs_CMFCOutlookBarTabCtrl__UEAAXXZ)(tabs);
-    static_cast<OutlookBarTabCtrl*>(tabs)->Layout();
+    Recalculate(*static_cast<OutlookBarTabCtrl*>(tabs));
 }
 
 BOOL OutlookBarTabCtrl::Mode2003() const {
@@ -541,9 +561,7 @@ int OutlookBarTabCtrl::HitTab(CPoint point) const {
 
 void OutlookBarTabCtrl::ChangePageCount(int count) {
     m_nPageButtonsVisible = count;
-    m_bPageButtonsPainted = TRUE;
-    Layout();
-    m_bPageButtonsPainted = FALSE;
+    Recalculate(*this);
 }
 
 void OutlookBarTabCtrl::Layout() {
@@ -563,13 +581,13 @@ void OutlookBarTabCtrl::Layout() {
     int toolbarHeight = 0;
     if (modern) {
         const CSize size = m_toolbarImages.GetSafeHandle() ? m_sizeToolbarImage : GetImageSize();
-        toolbarHeight = (size.cy > 0 ? size.cy : 16) + 12;
+        toolbarHeight = (size.cy > 0 ? size.cy : 16) + static_cast<int>(12 * ImageScale());
         if (m_nPageButtonsVisible < 0 || m_nPageButtonsVisible > count) m_nPageButtonsVisible = count;
         const int room = bounds.bottom - bounds.top - height - toolbarHeight;
         m_nPageButtonsTotal = (std::min)(count, (std::max)(0, room / (2 * height)));
         const int shown = (std::min)(m_nPageButtonsTotal, m_nPageButtonsVisible);
         y = bounds.bottom - toolbarHeight - shown * height;
-        m_rcCaption = CRect(bounds.left, bounds.top + 3, bounds.right, bounds.top + height);
+        m_rcCaption = CRect(bounds.left, bounds.top + 3, bounds.right, bounds.top + 3 + CaptionHeight());
         m_rcScrollButtons = CRect(bounds.left, y - 8, bounds.right, y);
         m_rcPage.top = m_rcCaption.bottom;
         m_rcPage.bottom = m_rcScrollButtons.top;
@@ -721,13 +739,9 @@ BOOL OutlookBarTabCtrl::OnCommand(WPARAM wp, LPARAM lp) {
         return TRUE;
     }
     const auto command = LOWORD(wp);
-    if (command >= 0xf200 && command <= 0xf202) {
-        impl__OnToolbarCommand_CMFCOutlookBarTabCtrl__IEAAXI_Z(this, command);
-        return TRUE;
-    }
-    if (command >= 0xf203 && command - 0xf203 < m_toolbar.GetCount()) {
+    if (from && from == m_toolbar.m_hWnd && command >= firstPageCommand && command - firstPageCommand < m_toolbar.GetCount()) {
         return openmfc::detail::Virtual<252>(impl__OnSendCommand_CMFCOutlookBarToolBar__UEAAHPEBVCMFCToolBarButton___Z)(
-            &m_toolbar, m_toolbar.GetButton(command - 0xf203));
+            &m_toolbar, m_toolbar.GetButton(command - firstPageCommand));
     }
     return impl__OnCommand_CWnd__MEAAH_K_J_Z(this, wp, lp);
 }

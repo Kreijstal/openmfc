@@ -90,7 +90,7 @@ CWnd* PermanentWindow(HWND window) { return static_cast<CWnd*>(CWnd::FromHandleP
 CDockSite* SiteOf(const CPane& pane) { return reinterpret_cast<CDockSite*>(pane.m_pParentDockBar); }
 CDockingPanesRow* RowOf(const CPane& pane) { return reinterpret_cast<CDockingPanesRow*>(pane.m_pDockBarRow); }
 
-// Points and sizes arrive in one register.
+// Exported functions receive points and sizes by value, packed into a pointer.
 template<class Pair> Pair Unpack(void* packed) {
     Pair value;
     static_assert(sizeof value == sizeof packed);
@@ -136,12 +136,6 @@ void EndDragging(CPane& pane) {
 void SetVirtualBounds(CPane& pane, CSize size) {
     const CRect bounds = BoundsInParent(pane);
     pane.m_rectVirtual.SetRect(bounds.left, bounds.top, bounds.left + size.cx, bounds.top + size.cy);
-}
-
-// The frame has its documents in tabs or in tabbed groups.
-bool CanHoldTabbedDocuments(CWnd& frame) {
-    auto* main = As<CMDIFrameWndEx>(&frame);
-    return main && main->AreMDITabs(nullptr);
 }
 
 bool ReparentPane(HWND pane, HWND parent) {
@@ -330,12 +324,12 @@ extern "C" void MS_ABI impl__OnAfterFloat_CPane__UEAAXXZ(CPane* pThis) {
 }
 // Symbol: ?CalcRecentDockedRect@CPane@@QEAAXXZ
 extern "C" void MS_ABI impl__CalcRecentDockedRect_CPane__QEAAXXZ(CPane* pThis) {
+    if (!pThis->m_hWnd) impl__AfxThrowInvalidArgException__YAXXZ();
     CWnd* parent = SiteOf(*pThis);
     if (!parent) parent = pThis->GetDockSiteFrameWnd();
-    if (!parent) impl__AfxThrowInvalidArgException__YAXXZ();
     RECT bounds{};
     ::GetWindowRect(pThis->m_hWnd, &bounds);
-    ::MapWindowPoints(nullptr, parent->m_hWnd, Points(bounds), 2);
+    ::MapWindowPoints(nullptr, parent ? parent->m_hWnd : nullptr, Points(bounds), 2);
     pThis->m_recentDockInfo.m_layout.m_recentSliderInfo.m_rectDockedRect = bounds;
 }
 // Symbol: ?AdjustSizeImmediate@CPane@@UEAAXH@Z
@@ -470,9 +464,9 @@ extern "C" void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(
 
 // Symbol: ?CanBeTabbedDocument@CPane@@UEBAHXZ
 extern "C" int MS_ABI impl__CanBeTabbedDocument_CPane__UEBAHXZ(const CPane* pThis) {
-    auto* frame = pThis->GetDockSiteFrameWnd();
-    if (!frame) impl__AfxThrowInvalidArgException__YAXXZ();
-    return CanHoldTabbedDocuments(*frame) && pThis->GetEnabledAlignment() == CBRS_ALIGN_ANY;
+    if (!pThis->m_hWnd) impl__AfxThrowInvalidArgException__YAXXZ();
+    auto* frame = As<CMDIFrameWndEx>(pThis->GetDockSiteFrameWnd());
+    return frame && frame->CanConvertControlBarToMDIChild();
 }
 
 // Symbol: ?ConvertToTabbedDocument@CPane@@UEAAXH@Z
@@ -672,7 +666,7 @@ BOOL CPane::FloatPaneWindow(const RECT& requested, int method, bool show, CDocki
     ::SetWindowPos(pane, nullptr, 0, 0, client.right, client.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
     OnAfterChangeParent(previous);
     OnAfterFloat();
-    SetPaneStyle((GetPaneStyle() & (dockable ? ~CBRS_BORDER_ANY : ~0u)) | CBRS_FLOATING);
+    SetPaneStyle(GetPaneStyle() | CBRS_FLOATING);
     RecalcLayout();
 
     AddDockingPane(manager, this);
@@ -721,7 +715,7 @@ bool openmfc::detail::RestorePaneInFloatingFrame(
     }
     if (dockable) impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(dockable, nullptr);
     pane.m_pDockSite = reinterpret_cast<CDockSite*>(owner);
-    pane.m_dwStyle = (pane.m_dwStyle & ~CBRS_BORDER_ANY) | CBRS_FLOATING;
+    pane.m_dwStyle |= CBRS_FLOATING;
     pane.m_bRecentFloatingState = TRUE;
     auto& recent = pane.m_recentDockInfo.m_layout;
     recent.m_hRecentMiniFrame = frame.m_hWnd;
@@ -1158,7 +1152,10 @@ LRESULT CPane::OnDragCaptureChanged(WPARAM, LPARAM) {
 extern "C" void MS_ABI impl__OnNcDestroy_CPane__IEAAXXZ(CPane* pThis) { impl__OnNcDestroy_CWnd__IEAAXXZ(pThis); }
 
 // Symbol: ?OnPressCloseButton@CPane@@UEAAXXZ
-extern "C" void MS_ABI impl__OnPressCloseButton_CPane__UEAAXXZ(CPane* pThis) {}
+extern "C" void MS_ABI impl__OnPressCloseButton_CPane__UEAAXXZ(CPane* pThis) {
+    // A docked pane has no close button.
+    if (auto* mini = pThis->GetParentMiniFrame(FALSE)) mini->CloseMiniFrame();
+}
 
 // Symbol: ?OnProcessDblClk@CPane@@UEAAXXZ
 extern "C" void MS_ABI impl__OnProcessDblClk_CPane__UEAAXXZ(CPane* pThis) { pThis->StoreRecentDockSiteInfo(); }
@@ -1311,7 +1308,7 @@ extern "C" void MS_ABI impl__SetBorders_CPane__QEAAXHHHH_Z(
 
 // Symbol: ?SetBorders@CPane@@QEAAXPEBUtagRECT@@@Z
 extern "C" void MS_ABI impl__SetBorders_CPane__QEAAXPEBUtagRECT___Z(CPane* pThis, const RECT* lpRect) {
-    if (!lpRect) impl__AfxThrowInvalidArgException__YAXXZ();
+    if (!lpRect) return;
     impl__SetBorders_CPane__QEAAXHHHH_Z(pThis, lpRect->left, lpRect->top, lpRect->right, lpRect->bottom);
 }
 

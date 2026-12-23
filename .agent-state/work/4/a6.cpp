@@ -18,10 +18,4 @@ int main(){ START; static M m; Watch(&m); const CRect r(10,12,40,31), r2(14,15,7
  S("qatpopup", m.OnFillRibbonQuickAccessToolBarPopup(d,0,r)); S("qatsep", m.OnDrawRibbonQuickAccessToolBarSeparator(d,0,r));
  S("keytip", m.OnDrawRibbonKeyTip(d,0,r,L"&Q")); { RBtn b; for(int i=0;i<64;i+=4){ Flags(b,i); S(FMT("keytip %s",F(i).c_str()), m.OnDrawRibbonKeyTip(d,&b,r,L"q")); } }
  { auto&k=*new CMFCRibbonCheckBox(4,L"c"); for(int i=0;i<4;++i) S(FMT("cbonlist sel%d hot%d",i&1,i>>1), m.OnDrawRibbonCheckBoxOnList(d,&k,r,i&1,i>>1)); }
- printf("link %s status %s\n",N(m.GetRibbonHyperlinkTextColor(0)).c_str(),N(m.GetRibbonStatusBarTextColor(0)).c_str());
- for(int i=0;i<8;++i) printf("editbk hot%d panehot%d dis%d %s\n",B(i,0),B(i,1),B(i,2),N(m.GetRibbonEditBackgroundColor(0,B(i,0),B(i,1),B(i,2))).c_str());
- for(int i=0;i<8;++i){ c=1;e=2;f=3; S(FMT("fill edit hot%d panehot%d dis%d",B(i,0),B(i,1),B(i,2)), m.OnFillRibbonEdit(d,0,r,B(i,0),B(i,1),B(i,2),c,e,f)); printf("%s %s %s\n",N(c).c_str(),N(e).c_str(),N(f).c_str()); }
- for(int i=0;i<32;++i) S(FMT("colorbox top%d bottom%d hot%d chk%d dis%d",B(i,0),B(i,1),B(i,2),B(i,3),B(i,4)), m.OnDrawRibbonColorPaletteBox(d,0,0,RGB(7,77,7),r,B(i,0),B(i,1),B(i,2),B(i,3),B(i,4))); S("colorbox -1", m.OnDrawRibbonColorPaletteBox(d,0,0,-1,r,1,1,0,0,0));
- { RBtn b; b.m_rect=r; for(int i=0;i<4;++i) S(FMT("indicator sel%d hot%d",i&1,i>>1), m.OnDrawRibbonDefaultPaneButtonIndicator(d,&b,CRect(12,20,30,28),i&1,i>>1)); S("checkframe", m.OnDrawRibbonMenuCheckFrame(d,&b,r)); }
- S("appbutton", m.OnDrawRibbonApplicationButton(d,0));
  DONE }

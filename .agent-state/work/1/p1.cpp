@@ -7,7 +7,7 @@ BEGIN
   CRect r(0,0,100,50);
   p.SetBorders(1,2,3,4); p.Fields(); CRect b=p.GetBorders(); printf("%s\n",R(b).c_str());
   p.SetBorders(CRect(9,8,7,-6)); b=p.GetBorders(); printf("%ld %ld %ld %ld\n",b.left,b.top,b.right,b.bottom);
-  p.SetBorders(1,2,3,4);
+  T(p.SetBorders((LPCRECT)NULL)) p.Fields(); p.SetBorders(1,2,3,4);
   DWORD st[]={0,CBRS_ALIGN_TOP,CBRS_ALIGN_LEFT,CBRS_BORDER_LEFT,CBRS_BORDER_TOP,CBRS_BORDER_RIGHT,CBRS_BORDER_BOTTOM,CBRS_GRIPPER,CBRS_GRIPPER|CBRS_FLOATING,CBRS_GRIPPER|CBRS_ALIGN_TOP,CBRS_GRIPPER|CBRS_ALIGN_LEFT,CBRS_BORDER_3D,CBRS_BORDER_ANY|CBRS_GRIPPER,CBRS_FLOATING|CBRS_BORDER_ANY,CBRS_SIZE_DYNAMIC};
   g_log=0;
   for(DWORD s:st) for(int h=0;h<2;++h){ p.SetPaneStyle(s); CRect c(0,0,100,50); p.CalcInsideRect(c,h); printf("inside %lx h%d %ld %ld %ld %ld\n",s,h,c.left,c.top,c.right,c.bottom);} 

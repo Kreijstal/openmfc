@@ -10,7 +10,7 @@ struct MBar : CMFCOutlookBar {
         m_strBarName = a;
         if (!CBaseTabbedPane::Create(a, p, r, FALSE, id, s, AFX_CBRS_REGULAR_TABS, cs & ~AFX_CBRS_FLOAT, c)) return FALSE;
         auto* m = afxGlobalUtils.GetDockingManager(GetDockSiteFrameWnd()); if (m) m->AddPane(this);
-        if (s & WS_VISIBLE) { EnableDocking(CBRS_ALIGN_ANY); if (m) DockPaneUsingRTTI(FALSE); }
+        if (cs & AFX_CBRS_RESIZE) { EnableDocking(CBRS_ALIGN_ANY); if (m) DockPaneUsingRTTI(FALSE); }
         return TRUE;
     }
     int OnCreate(LPCREATESTRUCT cs) {
@@ -86,7 +86,7 @@ struct MBar : CMFCOutlookBar {
     }
     void OnPaint() { CPaintDC dc(this); CRect r; GetClientRect(r); CMFCVisualManager::GetInstance()->OnFillBarBackground(&dc, this, r, r); }
     BOOL FloatTab(CWnd* w, int n, AFX_DOCK_METHOD m, BOOL h) override { auto* t = GetUnderlyingWindow(); if (!t || (t->GetTabsNum() <= 1)) return FALSE; return CBaseTabbedPane::FloatTab(w, n, m, h); }
-    AFX_CS_STATUS GetDockingStatus(CPoint p, int sens) override { int n = sens;
+    AFX_CS_STATUS GetDockingStatus(CPoint p, int sens) override { if (m_pTabWnd && !m_pTabWnd->GetVisibleTabsNum()) return CS_DELAY_DOCK_TO_TAB; int n = sens;
         int hit = HitTest(p, TRUE); if (n < 0) n = 0; CRect a, b; GetTabArea(a, b); if (!a.IsRectEmpty()) a.bottom += n; if (!b.IsRectEmpty()) b.top -= n;
         if (a.PtInRect(p) || b.PtInRect(p) || hit == HTCAPTION) return CS_DELAY_DOCK_TO_TAB;
         AFX_CS_STATUS s = CBaseTabbedPane::GetDockingStatus(p, sens);

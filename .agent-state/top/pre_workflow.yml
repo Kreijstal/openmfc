@@ -1,0 +1,20 @@
+name: Application clients
+on:
+  push:
+    paths: ['tests/**', '.github/workflows/app_clients.yml']
+jobs:
+  diagnose:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - run: gh run download 51462054213 -n openmfc-dll -D clients
+      - shell: cmd
+        run: |
+          python tests/build_ui_clients.py --build clients --reference --client customize_dialog
+          exit /b 0

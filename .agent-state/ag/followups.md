@@ -75,4 +75,3 @@
 - COleControl colours without a site: ours BackColor 0x80000005, ForeColor 0x80000008; Microsoft's BackColor 0, ForeColor not stored
 - CProperty::ReadFromStream crashes with a huge VT_BSTR count, partly read values are uninitialised, Get crashes on a string/blob/vector without a value
 - CPropertySet.cpp kPropertySectionSize: use sizeof of a shared class; core/ole/PropExchange.h declares CPropExchange for the archive, bag, reset and async classes too
-- standard font/picture stored as a property set: check on real Windows

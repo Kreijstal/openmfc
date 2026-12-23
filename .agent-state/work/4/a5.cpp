@@ -31,5 +31,5 @@ int main(){ START; static M m; Watch(&m); const CRect r(10,12,40,31), r2(14,15,7
  printf("setrgn %d ncact %d ncpaint %d\n",m.OnSetWindowRegion(&fr,CSize(20,20)),m.OnNcActivate(&fr,1),m.OnNcPaint(&fr,CObList(),CRect(0,0,9,9)));
  for(int i=0;i<3;++i) printf("showall %d\n",m.GetShowAllMenuItemsHeight(0,CSize(i*5,i*7))); for(int i=0;i<3;++i) S(FMT("showall %d",i), m.OnDrawShowAllMenuItems(d,r,(M::AFX_BUTTON_STATE)i));
  { CMFCToolTipInfo ti; ti.m_bBoldLabel=77; for(UINT t:{0u,1u,(UINT)AFX_TOOLTIP_TYPE_RIBBON,(UINT)-1}) printf("tipinfo %d %d\n",m.GetToolTipInfo(ti,t),ti.m_bBoldLabel); COLORREF a=1,b=2; S("tip fill", m.OnFillToolTip(d,0,r,a,b)); printf("%s %s\n",N(a).c_str(),N(b).c_str()); }
- g.fontRegular.DeleteObject(); for(int i=0;i<2;++i) S("glass", printf("ret %d ",m.DrawTextOnGlass(d,L"Hello",r2,DT_CENTER|DT_VCENTER|DT_SINGLELINE,i*8,i?RGB(5,5,5):-1)));
+ for(int i=0;i<2;++i) S("glass", printf("ret %d ",m.DrawTextOnGlass(d,L"Hello",r2,DT_CENTER|DT_VCENTER|DT_SINGLELINE,i*8,i?RGB(5,5,5):-1)));
  DONE }

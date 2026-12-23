@@ -62,7 +62,10 @@ static int CALLBACK RecOne(HDC, HANDLETABLE*, const ENHMETARECORD* r, int, LPARA
     case EMR_EXTTEXTOUTW: { auto q = (EMREXTTEXTOUTW*)r; std::string t; const wchar_t* w = (const wchar_t*)((const char*)r + q->emrtext.offString); for (DWORD i = 0; i < q->emrtext.nChars; ++i) t += (char)w[i]; if (!q->emrtext.nChars && (q->emrtext.fOptions & ETO_OPAQUE)) sprintf(b, "solid %ld,%ld,%ld,%ld", q->emrtext.rcl.left, q->emrtext.rcl.top, q->emrtext.rcl.right, q->emrtext.rcl.bottom); else sprintf(b, "textout %ld,%ld '%s' options %lx clip %ld,%ld,%ld,%ld", q->emrtext.ptlReference.x, q->emrtext.ptlReference.y, t.c_str(), q->emrtext.fOptions, q->emrtext.rcl.left, q->emrtext.rcl.top, q->emrtext.rcl.right, q->emrtext.rcl.bottom); break; }
     case 116: { auto q = (EMRTRANSPARENTBLT*)r; unsigned h = 0; const DWORD* bits = (const DWORD*)((const char*)r + q->offBitsSrc); for (DWORD i = 0; i < q->cbBitsSrc / 4; ++i) h = h * 31 + (bits[i] & 0xffffff);
         auto& st = ImageStates(); int state = -1; if (st.count(h)) state = st[h]; if (state < 0) sprintf(b, "transblt %ld,%ld %ldx%ld from %ld,%ld bits %08x", q->xDest, q->yDest, q->cxDest, q->cyDest, q->xSrc, q->ySrc, h); else sprintf(b, "image %d state %d at %ld,%ld", state / 10, state % 10, q->xDest, q->yDest); break; }
+    case 114: { auto q = (EMRALPHABLEND*)r; unsigned h = 0; const DWORD* bits = (const DWORD*)((const char*)r + q->offBitsSrc); DWORD nn = q->cbBitsSrc / 4; for (DWORD i = 0; i < nn; ++i) h = h * 31 + bits[i]; auto bi = (const BITMAPINFOHEADER*)((const char*)r + q->offBmiSrc); int w = bi->biWidth; auto px = [&](int x, int y) { DWORD i = y * w + x; if (i >= nn) return std::string("?"); DWORD v = bits[i]; return N(RGB(GetBValue(v), GetGValue(v), GetRValue(v))) + (v >> 24 == 255 ? "" : "/" + std::to_string(v >> 24)); };
+        std::string t = "alphablend " + std::to_string(q->xDest) + "," + std::to_string(q->yDest) + " " + std::to_string(q->cxDest) + "x" + std::to_string(q->cyDest) + " center " + px(w / 2, q->cyDest / 2) + " edge " + px(w / 2, 0) + " " + px(w / 2, 1); sprintf(b, " bits %08x", h); s.out += "  " + t + b + "\n"; return 1; }
     case EMR_GDICOMMENT: { auto q = (EMRGDICOMMENT*)r; if (q->cbData < 200 && !memcmp(q->Data, "image", 5)) sprintf(b, "%.*s", (int)q->cbData, (char*)q->Data); else return 1; break; }
+    case 95: s.objects[r->dParm[0]] = "focuspen"; return 1;
     case EMR_SETROP2: sprintf(b, "rop2 %ld", r->dParm[0]); break;
     case EMR_SETTEXTALIGN: sprintf(b, "align %ld", r->dParm[0]); break;
     case EMR_INTERSECTCLIPRECT: sprintf(b, "clip %ld,%ld,%ld,%ld", r->dParm[0], r->dParm[1], r->dParm[2], r->dParm[3]); break;
@@ -99,6 +102,7 @@ inline void PrepareImages() {
 inline std::string& CallLog() { static std::string s; return s; }
 inline void LogSlot(int slot) { CallLog() += std::string(" ") + kSlots[slot]; }
 inline void Watch(CMFCVisualManager* m) {
+    struct Q : CMFCVisualManager { using CMFCVisualManager::m_pVisManager; }; Q::m_pVisManager = m;
     const int n = _countof(kSlots); void** old = *(void***)m; void** table = new void*[n + 1]; table[0] = old[-1]; ++table;
     BYTE* c = (BYTE*)VirtualAlloc(0, n * 64, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     for (int i = 0; i < n; ++i, c += 64) { BYTE* p = c; auto put = [&](std::initializer_list<int> v) { for (int b : v) *p++ = (BYTE)b; }; auto ptr = [&](void* v) { memcpy(p, &v, 8); p += 8; };
@@ -109,7 +113,7 @@ using DrawFn = std::function<void(CDC*)>;
 __declspec(noinline) inline void Call(const DrawFn& f, CDC* d) { f(d); }
 __declspec(noinline) inline bool Safe(const DrawFn& f, CDC* d) { __try { Call(f, d); return true; } __except (1) { return false; } }
 inline std::string Records(const DrawFn& f) {
-    CDC d; HDC h = CreateEnhMetaFile(0, 0, 0, 0); d.Attach(h); bool ok = Safe(f, &d); HENHMETAFILE m = CloseEnhMetaFile(d.Detach()); RecState s; EnumEnhMetaFile(0, m, (ENHMFENUMPROC)RecOne, &s, 0); DeleteEnhMetaFile(m); if (!ok) s.out += "  CRASH\n"; return s.out;
+    CDC d; HDC h = CreateEnhMetaFile(0, 0, 0, 0); d.Attach(h); HGDIOBJ of = SelectObject(h, GetGlobalData()->fontRegular.m_hObject); bool ok = Safe(f, &d); if (of) SelectObject(h, of); HENHMETAFILE m = CloseEnhMetaFile(d.Detach()); RecState s; EnumEnhMetaFile(0, m, (ENHMFENUMPROC)RecOne, &s, 0); DeleteEnhMetaFile(m); if (!ok) s.out += "  CRASH\n"; return s.out;
 }
 inline void LearnImages() {
     PrepareImages(); if (GetModuleHandleA("openmfc.dll")) return;
@@ -121,7 +125,7 @@ struct Canvas {
     ~Canvas() { dc.SelectObject(old); }
     unsigned Hash() { GdiFlush(); unsigned h = 17; for (int i = 0; i < cx * cy; ++i) h = h * 16777619u ^ (bits[i] & 0xffffff); return h; }
 };
-inline unsigned Pixels(const DrawFn& f) { Canvas p; Safe(f, &p.dc); return p.Hash(); }
+inline unsigned Pixels(const DrawFn& f) { Canvas p; HGDIOBJ of = SelectObject(p.dc.m_hDC, GetGlobalData()->fontRegular.m_hObject); Safe(f, &p.dc); if (of) SelectObject(p.dc.m_hDC, of); return p.Hash(); }
 inline void Show(const char* name, const DrawFn& f) { printf("%s ", name); CallLog().clear(); std::string r = Records(f); if (!CallLog().empty()) r = "  calls" + CallLog() + "\n" + r; printf("[%08x]\n%s", r.find("image ") == r.npos ? Pixels(f) : 0, r.c_str()); }
 inline unsigned HashText(const std::string& s) { unsigned h = 5; for (char c : s) h = h * 33 + (unsigned char)c; return h; }
 struct M : CMFCVisualManager { M() : CMFCVisualManager(TRUE) {} 
