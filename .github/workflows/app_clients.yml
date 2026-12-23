@@ -28,10 +28,10 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - run: gh run download 51393466948 -n openmfc-dll -D clients
+      - run: gh run download 51420221275 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          python tests/build_ui_clients.py --build clients --reference --client runtime_basics
+          python tests/build_ui_clients.py --build clients --client propertygrid_stubs
           cd clients
           exit /b 0
       - if: always()
