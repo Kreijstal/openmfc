@@ -191,6 +191,19 @@ void CheckCommands() {
     CHECK(Throws<COleDispatchException>([&] { target.GetNotSupported(); }) && Throws<COleDispatchException>([&] { target.SetNotSupported(); }));
 }
 
+class Listener : public CCmdTarget {
+public:
+    AFX_MODULE_STATE* seen = nullptr;
+    BOOL OnClicked() { seen = AfxGetModuleState(); return TRUE; }
+    BOOL OnRequest(BOOL*) { return TRUE; }
+    BOOL OnChanged() { return OnClicked(); }
+    DECLARE_EVENTSINK_MAP()
+};
+BEGIN_EVENTSINK_MAP(Listener, CCmdTarget)
+    ON_EVENT(Listener, 5, 1, Listener::OnClicked, VTS_NONE)
+    ON_PROPNOTIFY(Listener, 5, 4, Listener::OnRequest, Listener::OnChanged)
+END_EVENTSINK_MAP()
+
 void CheckEvents() {
     Target target;
     CComVariant two[] = {L"hi", 42L};
@@ -222,6 +235,18 @@ void CheckEvents() {
     ::SysFreeString(failure.bstrHelpFile);
     AFX_CMDHANDLERINFO info{};
     CHECK(target.OnEvent(5, &clicked, &info) == TRUE && info.pTarget == &target && info.pmf && target.Take().empty());
+    // Only events run in the module of the target, notifications in the one of the sender.
+    {
+        AFX_MODULE_STATE* const sender = AfxGetModuleState();
+        AFX_MODULE_STATE other(TRUE, AfxWndProc, _MFC_VER);
+        AfxSetModuleState(&other);
+        Listener listener;
+        AfxSetModuleState(sender);
+        AFX_EVENT event(AFX_EVENT::event, 1, &none), change(AFX_EVENT::propChanged, 4);
+        change.m_hResult = E_PENDING;
+        CHECK(listener.OnEvent(5, &event, nullptr) && listener.seen == &other && AfxGetModuleState() == sender);
+        CHECK(listener.OnEvent(5, &change, nullptr) && listener.seen == sender && change.m_hResult == S_OK);
+    }
     // Without support for controls nobody can send an event.
     CHECK(Throws<CInvalidArgException>([&] { target.OnCmdMsg(5, static_cast<int>(CN_EVENT), &clicked, nullptr); }));
 }
