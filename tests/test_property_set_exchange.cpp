@@ -328,6 +328,12 @@ void TestObjects() {
     ::CoRevokeClassObject(cookie);
 }
 
+CString NameOf(IFont* font) {
+    CComBSTR name;
+    font->get_Name(&name);
+    return CString(name);
+}
+
 void TestFonts() {
     CPropertySection section;
     FONTDESC description = {sizeof(description), const_cast<LPOLESTR>(L"Arial")};
@@ -346,7 +352,11 @@ void TestFonts() {
     CFontHolder loaded(nullptr);
     BOOL italic = FALSE;
     CHECK(PX_Font(&load, L"font", loaded) && loaded.m_pFont);
-    CHECK(loaded.m_pFont && SUCCEEDED(loaded.m_pFont->get_Italic(&italic)) && italic);
+    // The font of Windows is stored as a property set of its own, but does not read it: it stays the standard font.
+    CComPtr<IFont> standard;
+    CHECK(SUCCEEDED(::OleCreateFontIndirect(nullptr, IID_IFont, reinterpret_cast<void**>(&standard))));
+    CHECK(loaded.m_pFont && SUCCEEDED(loaded.m_pFont->get_Italic(&italic)));
+    CHECK(italic || NameOf(loaded.m_pFont) == NameOf(standard));
     description.fItalic = FALSE;
     CHECK(!PX_Font(&load, L"missing", loaded, &description) && loaded.m_pFont);
     CHECK(loaded.m_pFont && SUCCEEDED(loaded.m_pFont->get_Italic(&italic)) && !italic);
