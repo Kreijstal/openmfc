@@ -24,7 +24,6 @@ extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON___
 extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
 
 extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void*);
-extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void*);
 
 extern "C" BOOL MS_ABI impl__AfxIsDescendant__YAHPEAUHWND____0_Z(HWND ancestor, HWND window);
 extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int);
@@ -523,12 +522,7 @@ bool HasOtherFrame(CDocument* document, const CFrameWnd* frame) {
 }
 
 void CFrameWnd::OnClose() {
-    const HWND window = m_hWnd;
-    if (!window) return;
-    if (auto* impl = openmfc::detail::FindTearOffFrameImpl(this)) {
-        impl__OnCloseFrame_CFrameImpl__IEAAXXZ(impl);
-        if (!::IsWindow(window)) return;
-    }
+    if (!m_hWnd) return;
     // Only the active document is asked here; it may refuse.
     CDocument* document = GetActiveDocument();
     if (document && !document->CanCloseFrame(this)) return;

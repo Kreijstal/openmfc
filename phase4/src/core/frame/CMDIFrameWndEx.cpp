@@ -1374,6 +1374,7 @@ extern "C" void MS_ABI impl__OnClose_CMDIFrameWndEx__IEAAXXZ(CMDIFrameWndEx* pTh
     if (pItem != nullptr) {
         impl__Deactivate_COleClientItem__QEAAXXZ(pItem);
     }
+    impl__OnCloseFrame_CFrameImpl__IEAAXXZ(FrameImplOf(pThis));
     impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
 }
 

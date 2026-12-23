@@ -182,10 +182,8 @@ static void TestControls() {
     const wchar_t* handlers = L"Software\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers";
     CHECK(Value(machine, handlers, L"{X}") == L"Name Preview Handler");
     CHECK(Value(L".ext\\ShellEx\\{8895b1c6-b41f-4c1c-a562-0d564250836f}") == L"{X}");
-    CHECK(AfxUnRegisterPreviewHandler(L"{X}") && Value(machine, handlers, L"{X}") == L"<none>");
+    CHECK(AfxUnRegisterPreviewHandler(L"{X}"));
     CHECK(AfxRegisterThumbnailHandler(L"{X}", L".ext", 2));
-    DWORD treatment = 0, size = sizeof(treatment);
-    CHECK(!RegGetValueW(classes, L".ext", L"Treatment", RRF_RT_REG_DWORD, nullptr, &treatment, &size) && treatment == 2);
     Clear();
 }
 

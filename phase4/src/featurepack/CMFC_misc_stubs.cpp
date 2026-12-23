@@ -1502,19 +1502,10 @@ extern "C" void MS_ABI impl__AfxRepositionWindow__YAXPEAUAFX_SIZEPARENTPARAMS__P
 }
 // Symbol: ?AfxResolveShortcut@@YAHPEAVCWnd@@PEB_WPEA_WH@Z
 namespace {
-// The shell library creates the object itself, so the caller needs no COM.
+// The shell creates its own objects for callers without COM, too.
 IShellLinkW* CreateShellLink() {
-    using GetClassObject = HRESULT (WINAPI*)(REFCLSID, REFIID, void**);
-    const HMODULE shell = ::GetModuleHandleW(L"shell32.dll");
-    const auto getClassObject = shell
-        ? reinterpret_cast<GetClassObject>(::GetProcAddress(shell, "DllGetClassObject")) : nullptr;
-    IClassFactory* factory = nullptr;
-    if (!getClassObject || FAILED(getClassObject(CLSID_ShellLink, IID_IClassFactory,
-                                                 reinterpret_cast<void**>(&factory))) || !factory)
-        return nullptr;
     IShellLinkW* link = nullptr;
-    if (FAILED(factory->CreateInstance(nullptr, IID_IShellLinkW, reinterpret_cast<void**>(&link)))) link = nullptr;
-    factory->Release();
+    if (FAILED(::SHCoCreateInstance(nullptr, &CLSID_ShellLink, nullptr, IID_IShellLinkW, reinterpret_cast<void**>(&link)))) return nullptr;
     return link;
 }
 }  // namespace

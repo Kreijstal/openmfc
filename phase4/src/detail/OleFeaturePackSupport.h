@@ -44,6 +44,7 @@ public:
 
     // Message handlers shared by the exports of both classes.
     void HandleActivate(UINT state, CWnd* other, BOOL minimized);
+    void HandleClose();
     void HandleDestroy();
     void HandleContextHelp();
     LRESULT HandleIdleUpdate();
