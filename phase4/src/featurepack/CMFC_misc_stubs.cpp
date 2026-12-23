@@ -707,6 +707,17 @@ BOOL G2_MS_ABI g2_AfxPreviewCloseProc(CFrameWnd* pFrameWnd) {
 }
 } // namespace
 
+// Symbol: ??0CPrintPreviewState@@QEAA@XZ
+extern "C" void* MS_ABI impl___0CPrintPreviewState__QEAA_XZ(void* place) {
+    auto* state = static_cast<g2_PrintPreviewState*>(place);
+    if (!state) return nullptr;
+    *state = {};
+    state->nIDMainPane = AFX_IDW_PANE_FIRST;
+    state->dwStates = 2;   // AFX_CONTROLBAR_MASK(AFX_IDW_STATUS_BAR)
+    state->lpfnCloseProc = &g2_AfxPreviewCloseProc;
+    return state;
+}
+
 // Symbol: ?AFXPrintPreview@@YAXPEAVCView@@@Z
 // Transcribed from retail AFXPrintPreview (RVA 0xc0700, mfc140u):
 //     pState = operator new(0x30)                     // call ??2@YAPEAX_K@Z
@@ -741,14 +752,7 @@ BOOL G2_MS_ABI g2_AfxPreviewCloseProc(CFrameWnd* pFrameWnd) {
 extern "C" void MS_ABI impl__AFXPrintPreview__YAXPEAVCView___Z(CView* pView) {
     g2_PrintPreviewState* pState =
         static_cast<g2_PrintPreviewState*>(impl___2_YAPEAX_K_Z(sizeof(g2_PrintPreviewState)));
-    if (pState != nullptr) {
-        pState->nIDMainPane = 0xE900;
-        pState->dwStates = 2;
-        pState->lpfnCloseProc = &g2_AfxPreviewCloseProc;
-        pState->hMenu = nullptr;
-        pState->pViewActiveOld = nullptr;
-        pState->hAccelTable = nullptr;
-    }
+    impl___0CPrintPreviewState__QEAA_XZ(pState);
     if (!impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
             pView, 0x4112, pView, impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ(), pState)) {
         impl__AfxMessageBox__YAHIII_Z(0xF109, 0, static_cast<UINT>(-1));

@@ -1,6 +1,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/DockContextSupport.h"
 #include <cstdlib>
+#include "detail/ClassTables.h"
 
 extern "C" void* impl___2_YAPEAX_K_Z(size_t);
 extern "C" void impl___1CDockContext__UEAA_XZ(void*);
@@ -66,6 +67,7 @@ void* const g_DockContextVtbl[4] = {
 // dereferenced without a NULL test, as in retail.
 // Symbol: ??0CDockContext@@QEAA@PEAVCControlBar@@@Z
 extern "C" void* impl___0CDockContext__QEAA_PEAVCControlBar___Z(void* pThis, CControlBar* pBar) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDockContext);
     DockContext& c = Ctx(pThis);
     c.vfptr = g_DockContextVtbl;
     c.m_pBar = pBar;

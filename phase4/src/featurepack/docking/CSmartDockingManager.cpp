@@ -62,6 +62,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---- featurepack/docking/CSmartDockingHighlighterWnd.cpp (m_wndPlaceMarker).
 // Declarations follow the mangled names.  Except for the constructor, the
@@ -268,6 +270,7 @@ inline BOOL VIsPtIn(void* p, long long point) {                     // slot 10
 // deleting destructor).  m_dwEnabledAlignment and m_pCentralGroup are left
 // uninitialised, as in retail.
 extern "C" void* MS_ABI impl___0CSmartDockingManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingManager);
     SdManagerLayout* m = Mgr(pThis);
     m->m_bStarted = FALSE;
     m->m_bCreated = FALSE;
@@ -691,7 +694,7 @@ extern "C" void MS_ABI impl__Start_CSmartDockingManager__QEAAXPEAVCWnd___Z(void*
     if (pDockingWnd != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
             pDockingWnd, impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-        CWnd* pBar = static_cast<CWnd*>(impl__GetFirstVisiblePane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(pDockingWnd));
+        CWnd* pBar = static_cast<CWnd*>(openmfc::detail::Virtual<109>(impl__GetFirstVisiblePane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pDockingWnd));
         if (pBar != nullptr &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 pBar, impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ())) {

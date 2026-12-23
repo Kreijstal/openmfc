@@ -3,6 +3,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonMainPanel.h"
 #include "detail/RibbonAccessible.h"
+#include "detail/VirtualCall.h"
 
 using openmfc::ribbon_bar::ApplicationButton;
 namespace rs = openmfc::ribbon_side;
@@ -43,7 +44,7 @@ bool ApplicationButton::ShowMenu() {
     if (!bar || !bar->m_pMainCategory || rs::State(this).bIsDisabled) return false;
     auto* panel = bar->m_pMainCategory->GetPanel(0);
     if (!panel) return false;
-    if (rs::State(this).pPopupMenu) impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ(this);
+    if (rs::State(this).pPopupMenu) openmfc::detail::Virtual<104>(impl__ClosePopupMenu_CMFCRibbonButton__UEAAXXZ)(this);
     if (panel->IsKindOf(impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ())) {
         auto* main = static_cast<openmfc::ribbon_bar::MainPanel*>(panel);
         main->application = this;

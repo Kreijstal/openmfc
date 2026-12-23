@@ -2,6 +2,7 @@
 // one-based link identifiers follow the SDK's IOleUILinkInfo implementation.
 #include "detail/OlecoreSupport.h"
 #include "detail/OleStorage.h"
+#include "detail/ClassTables.h"
 
 using openmfc::detail::storage::Owner;
 using openmfc::detail::storage::Query;
@@ -190,6 +191,7 @@ const void* const kCOleUILinkInfoVtbl[12] = {
 
 // Symbol: ??0COleUILinkInfo@@QEAA@PEAVCOleClientItem@@@Z
 extern "C" void* MS_ABI impl___0COleUILinkInfo__QEAA_PEAVCOleClientItem___Z(void* pThis, void* pItem) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::COleUILinkInfo);
     S_COleUILinkInfo* self = Self(pThis);
     self->vptr = kCOleUILinkInfoVtbl;
     self->m_pItem = static_cast<COleClientItem*>(pItem);
@@ -202,6 +204,7 @@ extern "C" void* MS_ABI impl___0COleUILinkInfo__QEAA_PEAVCOleClientItem___Z(void
 }
 // Symbol: ??0COleUILinkInfo@@QEAA@PEAVCOleDocument@@@Z
 extern "C" void* MS_ABI impl___0COleUILinkInfo__QEAA_PEAVCOleDocument___Z(void* pThis, void* pDocument) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::COleUILinkInfo);
     S_COleUILinkInfo* self = Self(pThis);
     self->vptr = kCOleUILinkInfoVtbl;
     self->m_pDocument = static_cast<COleDocument*>(pDocument);

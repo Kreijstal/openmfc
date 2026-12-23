@@ -32,6 +32,7 @@
 #include "detail/DockingState.h"
 
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 extern "C" S_Csmartdockinginfo impl__m_SDParams_CDockingManager__1VCSmartDockingInfo__A;   // CDockingManager.cpp
 extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;                         // core/runtime/StaticData.cpp
@@ -76,7 +77,7 @@ inline int SdVisualManagerTheme() {
     CRuntimeClass* pVS2008 = impl__GetThisClass_CMFCVisualManagerVS2008__SAPEAUCRuntimeClass__XZ();
     if ((pOffice2007 != nullptr && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pVM, pOffice2007)) ||
         (pVS2008 != nullptr && impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pVM, pVS2008))) {
-        return impl__GetSmartDockingTheme_CMFCVisualManagerOffice2007__UEAA_AW4AFX_SMARTDOCK_THEME__XZ(pVM);
+        return openmfc::detail::Virtual<120>(impl__GetSmartDockingTheme_CMFCVisualManagerOffice2007__UEAA_AW4AFX_SMARTDOCK_THEME__XZ)(pVM);
     }
     return 1;
 }
@@ -100,15 +101,15 @@ inline void SdGetBaseGuideColors(unsigned long& clrBackground, unsigned long& cl
         SdVmIs(pVM, impl__GetThisClass_CMFCVisualManagerVS2005__SAPEAUCRuntimeClass__XZ()) ||
         SdVmIs(pVM, impl__GetThisClass_CMFCVisualManagerVS2008__SAPEAUCRuntimeClass__XZ()) ||
         SdVmIs(pVM, impl__GetThisClass_CMFCVisualManagerOffice2007__SAPEAUCRuntimeClass__XZ())) {
-        impl__GetSmartDockingBaseGuideColors_CMFCVisualManagerOffice2003__UEAAXAEAK0_Z(
+        openmfc::detail::Virtual<118>(impl__GetSmartDockingBaseGuideColors_CMFCVisualManagerOffice2003__UEAAXAEAK0_Z)(
             reinterpret_cast<CMFCVisualManagerOffice2003*>(pVM), clrBackground, clrBorder);
     } else if (SdVmIs(pVM, impl__GetThisClass_CMFCVisualManagerOfficeXP__SAPEAUCRuntimeClass__XZ()) ||
                SdVmIs(pVM, impl__GetThisClass_CMFCVisualManagerWindows__SAPEAUCRuntimeClass__XZ()) ||
                SdVmIs(pVM, impl__GetThisClass_CMFCVisualManagerWindows7__SAPEAUCRuntimeClass__XZ())) {
-        impl__GetSmartDockingBaseGuideColors_CMFCVisualManagerOfficeXP__MEAAXAEAK0_Z(
+        openmfc::detail::Virtual<118>(impl__GetSmartDockingBaseGuideColors_CMFCVisualManagerOfficeXP__MEAAXAEAK0_Z)(
             reinterpret_cast<CMFCVisualManagerOfficeXP*>(pVM), &clrBackground, &clrBorder);
     } else {
-        impl__GetSmartDockingBaseGuideColors_CMFCVisualManager__UEAAXAEAK0_Z(
+        openmfc::detail::Virtual<118>(impl__GetSmartDockingBaseGuideColors_CMFCVisualManager__UEAAXAEAK0_Z)(
             reinterpret_cast<CMFCVisualManager*>(pVM), clrBackground, clrBorder);
     }
 }

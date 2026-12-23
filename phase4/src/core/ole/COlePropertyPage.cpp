@@ -6,6 +6,7 @@
 #include "detail/OlecoreSupport.h"
 #include <cstddef>
 #include <cstdlib>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Retail layout (mfc140u.dll, all RVAs in this file are mfc140u RVAs unless
@@ -1033,7 +1034,7 @@ extern "C" void* MS_ABI impl__OnCtlColor_COlePropertyPage__IEAAPEAUHBRUSH____PEA
 extern "C" void MS_ABI impl__OnFinalRelease_COlePropertyPage__MEAAXXZ(COlePropertyPage* pThis) {
     if (!pThis) return;
     if (pThis->m_hWnd != nullptr) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(static_cast<CWnd*>(pThis));
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(static_cast<CWnd*>(pThis));
     }
     delete pThis;
 }
@@ -1434,11 +1435,11 @@ extern "C" long MS_ABI impl__Activate_XPropertyPage_COlePropertyPage__UEAAJPEAUH
     int bOK;
     LPVOID pTemplate = (t->m_hDialog != nullptr) ? ::LockResource(t->m_hDialog) : nullptr;
     if (pTemplate != nullptr) {
-        bOK = impl__CreateIndirect_CDialog__UEAAHPEAXPEAVCWnd___Z(
+        bOK = openmfc::detail::Virtual<93>(impl__CreateIndirect_CDialog__UEAAHPEAXPEAVCWnd___Z)(
             static_cast<CDialog*>(pPage), pTemplate,
             impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hWndParent));
     } else {
-        bOK = impl__Create_CDialog__UEAAHPEB_WPEAVCWnd___Z(
+        bOK = openmfc::detail::Virtual<92>(impl__Create_CDialog__UEAAHPEB_WPEAVCWnd___Z)(
             static_cast<CDialog*>(pPage), pPage->m_lpszTemplateName,
             impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hWndParent));
     }
@@ -1526,7 +1527,7 @@ extern "C" long MS_ABI impl__Apply_XPropertyPage_COlePropertyPage__UEAAJXZ(void*
 // Symbol: ?Deactivate@XPropertyPage@COlePropertyPage@@UEAAJXZ
 extern "C" long MS_ABI impl__Deactivate_XPropertyPage_COlePropertyPage__UEAAJXZ(void* pThis) {
     if (!pThis) return static_cast<long>(0x80004003L); // E_POINTER
-    impl__DestroyWindow_CWnd__UEAAHXZ(static_cast<CWnd*>(OuterFromPropPage(pThis)));
+    openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(static_cast<CWnd*>(OuterFromPropPage(pThis)));
     return S_OK;
 }
 
@@ -1584,7 +1585,7 @@ extern "C" long MS_ABI impl__GetPageInfo_XPropertyPage_COlePropertyPage__UEAAJPE
 extern "C" long MS_ABI impl__Help_XPropertyPage_COlePropertyPage__UEAAJPEB_W_Z(
     void* pThis, const wchar_t* pszHelpDir) {
     if (!pThis) return static_cast<long>(0x80004003L); // E_POINTER
-    int b = impl__OnHelp_COlePropertyPage__UEAAHPEB_W_Z(OuterFromPropPage(pThis), pszHelpDir);
+    int b = openmfc::detail::Virtual<103>(impl__OnHelp_COlePropertyPage__UEAAHPEB_W_Z)(OuterFromPropPage(pThis), pszHelpDir);
     return b ? S_OK : S_FALSE;
 }
 
@@ -1918,5 +1919,5 @@ extern "C" long MS_ABI impl__TranslateAcceleratorW_XPropertyPage_COlePropertyPag
     }
 
 deflt:
-    return impl__PreTranslateMessage_COlePropertyPage__MEAAHPEAUtagMSG___Z(pPage, pMsg) ? S_OK : S_FALSE;
+    return openmfc::detail::Virtual<69>(impl__PreTranslateMessage_COlePropertyPage__MEAAHPEAUtagMSG___Z)(pPage, pMsg) ? S_OK : S_FALSE;
 }

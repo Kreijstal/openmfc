@@ -1290,9 +1290,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CHtmlView__UEAAHPEAUtagMSG___Z(C
     for (CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
          pFrame != nullptr;
          pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pFrame)) {
-        int bHandled = impl__IsFrameWnd_CWnd__UEBAHXZ(pFrame)
-            ? impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pFrame, pMsg)
-            : impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(pFrame, pMsg);
+        int bHandled = pFrame->PreTranslateMessage(pMsg);
         if (bHandled) return TRUE;
     }
 

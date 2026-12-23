@@ -20,6 +20,7 @@
 #include <shellapi.h>
 #include <cwchar>
 #include <new>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -173,7 +174,7 @@ extern "C" CRichEditCntrItem* MS_ABI impl__GetSelectedItem_CRichEditView__QEBAPE
     if (result != S_OK || !object.poleobj) return nullptr;
     auto* doc = static_cast<CRichEditDoc*>(pThis->m_pDocument);
     if (auto* item = doc->LookupItem(object.poleobj)) return item;
-    return impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(doc, &object);
+    return doc->CreateClientItem(&object);
 }
 extern "C" long MS_ABI impl__InsertItem_CRichEditView__QEAAJPEAVCRichEditCntrItem___Z(CRichEditView*, CRichEditCntrItem*);
 
@@ -181,7 +182,7 @@ namespace {
 std::unique_ptr<CRichEditCntrItem> NewRichItem(CRichEditView* view) {
     auto* doc = static_cast<CRichEditDoc*>(view->m_pDocument);
     return std::unique_ptr<CRichEditCntrItem>(
-        impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(doc, nullptr));
+        doc->CreateClientItem(nullptr));
 }
 
 CRichEditCntrItem* InsertRichItem(CRichEditView* view, std::unique_ptr<CRichEditCntrItem>& item) {
@@ -1061,7 +1062,7 @@ extern "C" CRichEditCntrItem* MS_ABI impl__GetInPlaceActiveItem_CRichEditView__Q
     if (result != S_OK || !(object.dwFlags & REO_INPLACEACTIVE)) return nullptr;
     auto* doc = static_cast<CRichEditDoc*>(pThis->m_pDocument);
     if (auto* item = doc->LookupItem(object.poleobj)) return item;
-    return impl__CreateClientItem_CRichEditDoc__UEBAPEAVCRichEditCntrItem__PEAU_reobject___Z(doc, &object);
+    return doc->CreateClientItem(&object);
 }
 
 // Symbol: ?OnEditReplace@CRichEditView@@IEAAXXZ
@@ -1158,7 +1159,7 @@ extern "C" void MS_ABI impl__OnFormatFont_CRichEditView__IEAAXXZ(CRichEditView* 
     CFontDialog* pDlg = impl___0CFontDialog__QEAA_PEAUtagLOGFONTW__KPEAVCDC__PEAVCWnd___Z(
         reinterpret_cast<CFontDialog*>(dlgStorage), nullptr, CF_BOTH | CF_NOOEMFONTS, nullptr, nullptr);
     impl__FillInLogFont_CFontDialog__QEAAKAEBU_charformatw___Z(pDlg, reinterpret_cast<const CHARFORMATW*>(&cf));
-    if (impl__DoModal_CFontDialog__UEAA_JXZ(pDlg) == IDOK) {
+    if (openmfc::detail::Virtual<95>(impl__DoModal_CFontDialog__UEAA_JXZ)(pDlg) == IDOK) {
         impl__GetCharFormat_CFontDialog__QEBAXAEAU_charformatw___Z(pDlg, reinterpret_cast<CHARFORMATW*>(&cf));
         pThis->SetCharFormat(cf);
     }

@@ -27,13 +27,9 @@ extern "C" int MS_ABI impl__CreateEx_CToolBarCtrl__QEAAHKKAEBUtagRECT__PEAVCWnd_
     CWnd* pThis, unsigned long dwExStyle, unsigned long dwStyle, const RECT* rect, CWnd* pParentWnd, unsigned int nID) {
     if (!pThis || !pParentWnd) return FALSE;
     RECT rc = rect ? *rect : RECT{0, 0, 0, 0};
-    HWND hwnd = ::CreateWindowExW(dwExStyle, TOOLBARCLASSNAMEW, nullptr, dwStyle | WS_CHILD,
-                                  rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top,
-                                  pParentWnd->GetSafeHwnd(), (HMENU)(UINT_PTR)nID,
-                                  AfxGetInstanceHandle(), nullptr);
-    pThis->m_hWnd = hwnd;
-    if (hwnd) ::SendMessageW(hwnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
-    return hwnd != nullptr;
+    if (!pThis->CreateEx(dwExStyle, TOOLBARCLASSNAMEW, nullptr, dwStyle | WS_CHILD, rc, pParentWnd, nID)) return FALSE;
+    ::SendMessageW(pThis->m_hWnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
+    return TRUE;
 }
 // Symbol: ?GetDropTarget@CToolBarCtrl@@QEBAJPEAPEAUIDropTarget@@@Z
 extern "C" long MS_ABI impl__GetDropTarget_CToolBarCtrl__QEBAJPEAPEAUIDropTarget___Z(const CWnd* pThis, IDropTarget** ppDropTarget) {
@@ -53,7 +49,9 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CToolBarCtrl__UEBAPEAUCRu
 }
 // Symbol: ?GetThisClass@CToolBarCtrl@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CToolBarCtrl__SAPEAUCRuntimeClass__XZ() {
-    return CWnd::GetThisClass();
+    static CRuntimeClass runtimeClass = {
+        "CToolBarCtrl", 232, 0xFFFF, nullptr, &CWnd::GetThisClass, nullptr, nullptr};
+    return &runtimeClass;
 }
 // Symbol: ?OnCreate@CToolBarCtrl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CToolBarCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(CWnd* pThis, CREATESTRUCTW* lpCreateStruct) {

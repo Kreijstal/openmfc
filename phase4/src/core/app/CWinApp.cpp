@@ -155,14 +155,17 @@ extern "C" long MS_ABI impl__DelRegTree_CWinApp__QEAAJPEAUHKEY____AEBV__CStringT
     if (!hParentKey || !keyName) return ERROR_INVALID_PARAMETER;
     return ::RegDeleteTreeW(hParentKey, static_cast<const wchar_t*>(*keyName));
 }
+extern "C" int MS_ABI impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
+    CDocManager*, CString*, unsigned int, unsigned long, int, CDocTemplate*);
 // Symbol: ?DoPromptFileName@CWinApp@@QEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z
 extern "C" int MS_ABI impl__DoPromptFileName_CWinApp__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
-    CWinApp* pThis, CString* fileName, unsigned int, unsigned long flags, int bOpenFileDialog, CDocTemplate*) {
-    if (!fileName) return FALSE;
-    CFileDialog dlg(bOpenFileDialog, nullptr, static_cast<const wchar_t*>(*fileName), flags, nullptr, pThis ? pThis->m_pMainWnd : nullptr);
-    if (dlg.DoModal() != IDOK) return FALSE;
-    *fileName = dlg.GetPathName();
-    return TRUE;
+    CWinApp* pThis, CString* fileName, unsigned int idTitle, unsigned long flags, int bOpenFileDialog, CDocTemplate* pTemplate) {
+    if (!pThis || !fileName) return FALSE;
+    auto* manager = static_cast<CDocManager*>(pThis->m_pDocManager);
+    constexpr unsigned kPromptOffset = 15 * sizeof(void*);
+    const auto prompt = manager ? openmfc::detail::sdk::Callback(manager, kPromptOffset, &impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z)
+                                : &impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z;
+    return prompt(manager, fileName, idTitle, flags, bOpenFileDialog, pTemplate);
 }
 // Symbol: ?RegisterWithRestartManager@CWinApp@@UEAAJHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -200,6 +203,7 @@ extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__UEAAXPEAVCDocTemplate___Z(C
     if (!pThis || !pTemplate) return;
     auto& templates = g_appRuntimeStates[pThis].templates;
     if (std::find(templates.begin(), templates.end(), pTemplate) == templates.end()) {
+        pTemplate->LoadTemplate();
         templates.push_back(pTemplate);
     }
 }
@@ -348,7 +352,17 @@ extern "C" intptr_t MS_ABI impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog__
 }
 // Symbol: ?DoWaitCursor@CWinApp@@UEAAXH@Z
 extern "C" void MS_ABI impl__DoWaitCursor_CWinApp__UEAAXH_Z(CWinApp*, int code) {
-    ::SetCursor(code > 0 ? GetWaitCursorHandle() : GetArrowCursorHandle());
+    // 1 begins a wait, -1 ends one, 0 shows the cursor of the current state again.
+    static int waits = 0;
+    static HCURSOR previous = nullptr;
+    waits += code;
+    if (waits > 0) {
+        const HCURSOR cursor = ::SetCursor(GetWaitCursorHandle());
+        if (code > 0 && waits == 1) previous = cursor;
+    } else {
+        waits = 0;
+        ::SetCursor(previous ? previous : GetArrowCursorHandle());
+    }
 }
 // Symbol: ?EnableD2DSupport@CWinApp@@QEAAHW4D2D1_FACTORY_TYPE@@W4DWRITE_FACTORY_TYPE@@@Z
 extern "C" int MS_ABI impl__EnableD2DSupport_CWinApp__QEAAHW4D2D1_FACTORY_TYPE__W4DWRITE_FACTORY_TYPE___Z(CWinApp* pThis, int, int) {
@@ -370,9 +384,6 @@ extern "C" int MS_ABI impl__EnableTaskbarInteraction_CWinApp__QEAAHH_Z(CWinApp* 
 extern "C" CDataRecoveryHandler* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ(CWinApp* pThis) {
     if (!pThis) return nullptr;
     // The restart policy is sampled once, including a disabled policy.
-    static bool checked = false;
-    if (checked) return pThis->m_pDataRecoveryHandler;
-    checked = true;
     if (pThis->m_pDataRecoveryHandler) return pThis->m_pDataRecoveryHandler;
     const auto supportsRestart = Callback(pThis, 0x1c0,
         +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 1; });
@@ -451,12 +462,12 @@ extern "C" void MS_ABI impl__HtmlHelpW_CWinApp__UEAAX_KI_Z(
         if (htmlHelp) {
             htmlHelp(hwnd, pThis->m_pszHelpFilePath, command, data);
         } else {
-            impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(pThis, data, command);
+            pThis->WinHelpInternal(data, command);
         }
         if (owned) ::FreeLibrary(hhModule);
         return;
     }
-    impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(pThis, data, command);
+    pThis->WinHelpInternal(data, command);
 }
 // Symbol: ?InitLibId@CWinApp@@UEAAXXZ
 extern "C" void MS_ABI impl__InitLibId_CWinApp__UEAAXXZ(CWinApp* pThis) {
@@ -739,7 +750,7 @@ extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp* pThis,
 }
 // Symbol: ?WinHelpW@CWinApp@@UEAAX_KI@Z
 extern "C" void MS_ABI impl__WinHelpW_CWinApp__UEAAX_KI_Z(CWinApp* pThis, unsigned long long data, unsigned int command) {
-    impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(pThis, data, command);
+    pThis->WinHelpInternal(data, command);
 }
 // Symbol: ?ApplicationRecoveryCallback@CWinApp@@UEAAKPEAX@Z
 extern "C" unsigned long MS_ABI impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(CWinApp* pThis, void* pContext) {
@@ -756,6 +767,7 @@ BOOL CWinApp::OnIdle(LONG count) {
 }
 
 int CWinApp::InitApplication() {
+    LoadSysPolicies();
     return TRUE;
 }
 BOOL CWinApp::InitInstance() {

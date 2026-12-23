@@ -193,7 +193,7 @@ extern "C" void* MS_ABI impl___0CHtmlControlSite__QEAA_PEAVCOleControlContainer_
 // Symbol: ??1CHtmlControlSite@@UEAA@XZ
 extern "C" void MS_ABI impl___1CHtmlControlSite__UEAA_XZ(
     void* self) {
-    static_cast<CHtmlControlSite*>(self)->~CHtmlControlSite();
+    static_cast<CHtmlControlSite*>(self)->CHtmlControlSite::~CHtmlControlSite();
 }
 // Symbol: ?ShowContextMenu@XDocHostUIHandler@CHtmlControlSite@@UEAAJKPEAUtagPOINT@@PEAUIUnknown@@PEAUIDispatch@@@Z
 extern "C" HRESULT MS_ABI impl__ShowContextMenu_XDocHostUIHandler_CHtmlControlSite__UEAAJKPEAUtagPOINT__PEAUIUnknown__PEAUIDispatch___Z(

@@ -10,6 +10,7 @@
 #include <new>
 #include <filter.h>
 #include <propidl.h>
+#include "detail/ClassTables.h"
 
 // ===========================================================================
 // CMFCFilterChunkValueImpl -- the search-filter chunk/value pair of the
@@ -276,6 +277,7 @@ HRESULT SetScalar(void* pThis, const PROPERTYKEY* pkey, VARTYPE vt, T value, CHU
 // the CString, which points it at OpenMFC's nil string data.
 // Symbol: ??0CMFCFilterChunkValueImpl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCFilterChunkValueImpl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCFilterChunkValueImpl);
     S_FilterChunkValue* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_FilterChunkValueVtbl);
     new (&s->m_strValue) CString();

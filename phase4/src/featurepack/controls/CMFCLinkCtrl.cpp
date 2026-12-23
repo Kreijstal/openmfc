@@ -9,6 +9,7 @@
 #include <cwchar>
 #include <new>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls (definitions named on each line).
@@ -209,10 +210,10 @@ extern "C" void MS_ABI impl__OnDraw_CMFCLinkCtrl__MEAAXPEAVCDC__AEBVCRect__I_Z(
     HGDIOBJ hFontBefore = nullptr;   // deviation (see above)
     if (!s->m_bAlwaysUnderlineText && !s->m_bHover) {
         hFontBefore = ::GetCurrentObject(pDC->m_hDC, OBJ_FONT);
-        pOldFont = static_cast<CFont*>(impl__SelectFont_CMFCButton__MEAAPEAVCFont__PEAVCDC___Z(pThis, pDC));
+        pOldFont = static_cast<CFont*>(openmfc::detail::Virtual<101>(impl__SelectFont_CMFCButton__MEAAPEAVCFont__PEAVCDC___Z)(pThis, pDC));
     } else {
         EnsureGlobalDataInitialized();
-        pOldFont = impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, GlobalUnderlineFont());
+        pOldFont = openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, GlobalUnderlineFont());
         if (pOldFont == nullptr) { ThrowInvalidArg(); return; }
     }
 
@@ -220,7 +221,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCLinkCtrl__MEAAXPEAVCDC__AEBVCRect__I_Z(
     const COLORREF clrText = s->m_bHover   ? GlobalColor(kGdClrHotLinkHoveredText)
                            : s->m_bVisited ? GlobalColor(kGdClrHotLinkVisitedText)
                            :                 GlobalColor(kGdClrHotLinkNormalText);
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
     impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
 
     CString strLabel;
@@ -231,7 +232,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCLinkCtrl__MEAAXPEAVCDC__AEBVCRect__I_Z(
         s->m_bMultilineText ? DT_WORDBREAK : DT_SINGLELINE);
 
     if (pOldFont != nullptr) {
-        impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+        openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pOldFont);
     } else if (hFontBefore != nullptr && pDC->m_hDC != nullptr) {
         ::SelectObject(pDC->m_hDC, hFontBefore);             // deviation (see above)
     }
@@ -420,7 +421,7 @@ extern "C" CSize* MS_ABI impl__SizeToContent_CMFCLinkCtrl__UEAA_AVCSize__HH_Z(
     impl___0CClientDC__QEAA_PEAVCWnd___Z(pDC, W(pThis));
 
     EnsureGlobalDataInitialized();
-    CFont* pOldFont = impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, GlobalUnderlineFont());
+    CFont* pOldFont = openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, GlobalUnderlineFont());
     if (pOldFont == nullptr) {
         impl___1CClientDC__UEAA_XZ(pDC);
         ThrowInvalidArg();
@@ -455,7 +456,7 @@ extern "C" CSize* MS_ABI impl__SizeToContent_CMFCLinkCtrl__UEAA_AVCSize__HH_Z(
                                                        cxText, cyText, SWP_NOZORDER | SWP_NOACTIVATE);
         }
 
-        impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+        openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pOldFont);
         sizeText.cx = cxText;
         sizeText.cy = cyText;
     }

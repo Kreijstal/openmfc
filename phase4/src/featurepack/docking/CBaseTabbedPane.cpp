@@ -11,6 +11,7 @@
 #include <cstring>
 #include <utility>
 #include <vector>
+#include "detail/VirtualCall.h"
 
 static_assert(sizeof(CBaseTabbedPane) == 0x518);
 
@@ -195,7 +196,7 @@ extern "C" int MS_ABI impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(void*, 
 namespace {
 void ActivatePaneTab(CMFCBaseTabCtrl* tabs, int index) {
     if (tabs->IsKindOf(impl__GetThisClass_CMFCOutlookBarTabCtrl__SAPEAUCRuntimeClass__XZ()))
-        impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z(tabs, index);
+        openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCOutlookBarTabCtrl__UEAAHH_Z)(tabs, index);
     else if (tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)))
         static_cast<CMFCTabCtrl*>(tabs)->ActivateTab(index);
     else
@@ -209,7 +210,7 @@ BOOL CBaseTabbedPane::AddTab(CWnd* window, BOOL visible, BOOL activate, BOOL det
 
 BOOL CBaseTabbedPane::InsertTab(CWnd* window, int index, BOOL visible, BOOL activate, BOOL detachable) {
     if (!m_pTabWnd || !m_pTabWnd->m_hWnd || !window || window == this || !window->m_hWnd) return FALSE;
-    const int existing = impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(m_pTabWnd, window->m_hWnd);
+    const int existing = openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(m_pTabWnd, window->m_hWnd);
     if (existing >= 0) return ShowTab(window, visible, activate);
     const HWND oldParent = ::GetParent(window->m_hWnd);
     if (oldParent != m_pTabWnd->m_hWnd) {
@@ -229,7 +230,7 @@ BOOL CBaseTabbedPane::InsertTab(CWnd* window, int index, BOOL visible, BOOL acti
 
 BOOL CBaseTabbedPane::RemovePane(CWnd* window) {
     if (!m_pTabWnd || !window || !window->m_hWnd) return FALSE;
-    const int index = impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(m_pTabWnd, window->m_hWnd);
+    const int index = openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(m_pTabWnd, window->m_hWnd);
     if (!m_pTabWnd->RemoveTab(index)) return FALSE;
     if (::GetParent(window->m_hWnd) == m_pTabWnd->m_hWnd) {
         const HWND parent = ::GetParent(m_hWnd);
@@ -246,7 +247,7 @@ BOOL CBaseTabbedPane::RemovePane(CWnd* window) {
 
 BOOL CBaseTabbedPane::ShowTab(CWnd* window, BOOL show, BOOL activate) {
     if (!m_pTabWnd || !window || !window->m_hWnd) return FALSE;
-    const int index = impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(m_pTabWnd, window->m_hWnd);
+    const int index = openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(m_pTabWnd, window->m_hWnd);
     if (!m_pTabWnd->ShowTab(index, show, TRUE, FALSE)) return FALSE;
     if (show && activate) ActivatePaneTab(m_pTabWnd, index);
     return TRUE;
@@ -267,7 +268,7 @@ extern "C" int MS_ABI impl__SaveState_CPane__UEAAHPEB_WHI_Z(CPane*, const wchar_
 extern "C" void MS_ABI impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z(
     CBaseTabbedPane* group, int useTabIndexes) {
     if (group && group->GetTabs())
-        impl__ApplyRestoredTabInfo_CMFCBaseTabCtrl__UEAAXH_Z(group->GetTabs(), useTabIndexes);
+        openmfc::detail::Virtual<150>(impl__ApplyRestoredTabInfo_CMFCBaseTabCtrl__UEAAXH_Z)(group->GetTabs(), useTabIndexes);
 }
 
 // OpenMFC approximation: retail RVA 0x140c0 (mfc140u) tail-jumps to the full CBasePane::CanFloat body at RVA 0xc7c0 (mfc140u). The existing base thunk dispatches to CPane::CanFloat here (TRUE), so this preserves the local base-class behavior but not retail's docking checks.
@@ -287,7 +288,7 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z(
     std::vector<HWND> panes;
     for (int index = 0; index < tabs->GetTabsCount(); ++index) {
         if (activeOnly && index != tabs->GetActiveTab()) continue;
-        if (!impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(tabs, index)) continue;
+        if (!openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(tabs, index)) continue;
         auto* tab = tabs->GetTabWnd(index);
         if (tab && tab->IsKindOf(RUNTIME_CLASS(CDockablePane))) panes.push_back(tab->m_hWnd);
     }
@@ -367,7 +368,7 @@ extern "C" int MS_ABI impl__Dock_CBaseTabbedPane__MEAAHPEAVCBasePane__PEBUtagREC
         return impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
             pThis, pTargetBar, pRect, dockMethod);
     }
-    void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+    void* pMiniFrame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pThis, FALSE);
     const int nTabsNum = pTabs->GetTabsCount();
     BOOL bAllHaveRecent = TRUE;
     if (pMiniFrame != nullptr) {
@@ -395,36 +396,36 @@ extern "C" int MS_ABI impl__Dock_CBaseTabbedPane__MEAAHPEAVCBasePane__PEBUtagREC
         return impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
             pThis, pTargetBar, pRect, kDockMethodDblClick);
     }
-    impl__ShowPane_CDockablePane__UEAAXHHH_Z(pThis, FALSE, TRUE, FALSE);
+    openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(pThis, FALSE, TRUE, FALSE);
     int nNonDetachedCount = 0;
     for (int i = nTabsNum - 1; i >= 0; i--) {
         CWnd* pWnd = pTabs->GetTabWnd(i);
         CDockablePane* pBar = (pWnd != nullptr && pWnd->IsKindOf(RUNTIME_CLASS(CDockablePane)))
             ? static_cast<CDockablePane*>(pWnd) : nullptr;
-        const BOOL bVisible = impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(pTabs, i);
+        const BOOL bVisible = openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(pTabs, i);
         const BOOL bDetachable = pTabs->IsTabDetachable(i);
         if (pBar != nullptr && bVisible && bDetachable) {
             pTabs->RemoveTab(i, FALSE);
-            impl__EnableGripper_CDockablePane__UEAAXH_Z(pBar, TRUE);
-            impl__StoreRecentTabRelatedInfo_CDockablePane__MEAAXXZ(pBar);
-            impl__DockPane_CPane__UEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
+            openmfc::detail::Virtual<126>(impl__EnableGripper_CDockablePane__UEAAXH_Z)(pBar, TRUE);
+            openmfc::detail::Virtual<224>(impl__StoreRecentTabRelatedInfo_CDockablePane__MEAAXXZ)(pBar);
+            openmfc::detail::Virtual<128>(impl__DockPane_CPane__UEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
                 pBar, pBar, pRect, kDockMethodDblClick);
         } else {
             nNonDetachedCount++;
         }
     }
     if (nNonDetachedCount > 0) {
-        if (impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ(pTabs) == 0) {
-            impl__ShowPane_CDockablePane__UEAAXHHH_Z(pThis, FALSE, TRUE, FALSE);
+        if (openmfc::detail::Virtual<107>(impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ)(pTabs) == 0) {
+            openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(pThis, FALSE, TRUE, FALSE);
             return TRUE;
         }
         if (pTabs->GetActiveTab() == -1) {
             int iTab = -1;
-            impl__GetFirstVisibleTab_CBaseTabbedPane__UEAAPEAVCWnd__AEAH_Z(pThis, &iTab);
-            impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(pTabs, iTab);
+            openmfc::detail::Virtual<246>(impl__GetFirstVisibleTab_CBaseTabbedPane__UEAAPEAVCWnd__AEAH_Z)(pThis, &iTab);
+            openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z)(pTabs, iTab);
         }
-        impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(pTabs);
-        impl__ShowPane_CDockablePane__UEAAXHHH_Z(pThis, TRUE, TRUE, FALSE);
+        openmfc::detail::Virtual<99>(impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ)(pTabs);
+        openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(pThis, TRUE, TRUE, FALSE);
         return impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
             pThis, pTargetBar, pRect, kDockMethodDblClick);
     }
@@ -487,7 +488,7 @@ extern "C" int MS_ABI impl__FloatTab_CBaseTabbedPane__UEAAHPEAVCWnd__HW4AFX_DOCK
     CBaseTabbedPane* group, CWnd* window, int index, int method, int hide) {
     auto* tabs = group ? group->GetTabs() : nullptr;
     if (!tabs || !window || !window->IsKindOf(RUNTIME_CLASS(CPane))) return FALSE;
-    if (index < 0) index = impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(tabs, window->m_hWnd);
+    if (index < 0) index = openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(tabs, window->m_hWnd);
     if (tabs->GetTabWnd(index) != window || !tabs->IsTabDetachable(index)) return FALSE;
     auto* pane = static_cast<CPane*>(window);
     return pane->FloatPaneWindow(pane->m_recentDockInfo.m_layout.m_rectRecentFloatingRect, method, !hide);
@@ -500,7 +501,7 @@ extern "C" CWnd* MS_ABI impl__GetFirstVisibleTab_CBaseTabbedPane__UEAAPEAVCWnd__
     auto* tabs = pThis ? pThis->GetTabs() : nullptr;
     if (!tabs) return nullptr;
     for (int i = 0; i < tabs->GetTabsCount(); ++i) {
-        if (impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(tabs, i)) {
+        if (openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(tabs, i)) {
             if (pTabNumber) *pTabNumber = i;
             return tabs->GetTabWnd(i);
         }
@@ -525,10 +526,10 @@ extern "C" void MS_ABI impl__GetMinSize_CBaseTabbedPane__UEBAXAEAVCSize___Z(
     const CBaseTabbedPane* pThis, CSize* pSize) {
     if (pThis == nullptr || pSize == nullptr) return;
     if (impl__m_bHandleMinSize_CPane__2HA != 0 && pThis->GetTabs() != nullptr) {
-        CWnd* pWnd = impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ(pThis->GetTabs());
+        CWnd* pWnd = openmfc::detail::Virtual<134>(impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ)(pThis->GetTabs());
         if (pWnd != nullptr && pWnd->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
             if (pWnd->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
-                impl__GetMinSize_CBaseTabbedPane__UEBAXAEAVCSize___Z(
+                openmfc::detail::Virtual<158>(impl__GetMinSize_CBaseTabbedPane__UEBAXAEAVCSize___Z)(
                     static_cast<const CBaseTabbedPane*>(pWnd), pSize);
             } else {
                 *pSize = static_cast<const CDockablePane*>(pWnd)->m_sizeMin;
@@ -553,7 +554,7 @@ extern "C" HICON MS_ABI impl__GetPaneIcon_CBaseTabbedPane__UEAAPEAUHICON____H_Z(
     const WPARAM wParam = static_cast<WPARAM>(static_cast<INT_PTR>(bBigIcon));
     HICON hIcon = reinterpret_cast<HICON>(::SendMessageW(pThis->m_hWnd, WM_GETICON, wParam, 0));
     if (hIcon == nullptr && pThis->GetTabs() != nullptr) {
-        CWnd* pWnd = impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ(pThis->GetTabs());
+        CWnd* pWnd = openmfc::detail::Virtual<134>(impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ)(pThis->GetTabs());
         if (pWnd != nullptr)
             hIcon = reinterpret_cast<HICON>(::SendMessageW(pWnd->m_hWnd, WM_GETICON, wParam, 0));
     }
@@ -563,7 +564,7 @@ extern "C" HICON MS_ABI impl__GetPaneIcon_CBaseTabbedPane__UEAAPEAUHICON____H_Z(
 // Symbol: ?GetPaneList@CBaseTabbedPane@@UEAAXAEAVCObList@@PEAUCRuntimeClass@@@Z
 extern "C" void MS_ABI impl__GetPaneList_CBaseTabbedPane__UEAAXAEAVCObList__PEAUCRuntimeClass___Z(
     CBaseTabbedPane* pThis, CObList* pList, CRuntimeClass* pRTCFilter) {
-    auto* tabs = pThis ? pThis->GetTabs() : nullptr;
+    auto* tabs = pThis ? pThis->GetUnderlyingWindow() : nullptr;
     if (!tabs || !pList) return;
     for (int i = 0; i < tabs->GetTabsCount(); ++i) {
         auto* pane = tabs->GetTabWnd(i);
@@ -597,7 +598,7 @@ extern "C" int MS_ABI impl__LoadState_CBaseTabbedPane__MEAAHPEB_WHI_Z(
         const auto pages = state->tabs;
         for (const auto& page : pages)
             if (page.window && page.window->IsKindOf(RUNTIME_CLASS(CPane)))
-                impl__LoadState_CPane__UEAAHPEB_WHI_Z(static_cast<CPane*>(page.window), profile, index, id);
+                openmfc::detail::Virtual<141>(impl__LoadState_CPane__UEAAHPEB_WHI_Z)(static_cast<CPane*>(page.window), profile, index, id);
     }
     return TRUE;
 }
@@ -631,24 +632,25 @@ extern "C" __int64 MS_ABI impl__OnChangeActiveTab_CBaseTabbedPane__IEAA_J_K_J_Z(
     CString strLabel;
     CMFCTabCtrl* pTabs = pThis->GetTabs();
     if (pTabs != nullptr &&
-        impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+        openmfc::detail::Virtual<113>(impl__GetTabLabel_CMFCBaseTabCtrl__UEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
             pTabs, iTabNum, strLabel) &&
         TabbedPaneSetsCaptionText(pThis)) {
         impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pThis, strLabel.GetString());
     }
+    pThis->OnActivateTab(iTabNum);
     if (impl__m_bHandleMinSize_CPane__2HA != 0) {
-        void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, FALSE);
+        void* pMiniFrame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pThis, FALSE);
         if (pMiniFrame != nullptr) {
             if (static_cast<CObject*>(pMiniFrame)->IsKindOf(
                     impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ()))
-                impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(pMiniFrame);
+                openmfc::detail::Virtual<117>(impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ)(pMiniFrame);
             else
-                impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ(pMiniFrame);
+                openmfc::detail::Virtual<117>(impl__OnPaneRecalcLayout_CPaneFrameWnd__UEAAXXZ)(pMiniFrame);
         } else {
             void* pUtils = impl__afxGlobalUtils__3VCGlobalUtils__A;
             CDockingManager* pManager = impl__GetDockingManager_CGlobalUtils__QEAAPEAVCDockingManager__PEAVCWnd___Z(
                 static_cast<CGlobalUtils*>(pUtils),
-                static_cast<CWnd*>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(pThis)));
+                static_cast<CWnd*>(openmfc::detail::Virtual<105>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ)(pThis)));
             impl__ForceAdjustLayout_CGlobalUtils__QEAAXPEAVCDockingManager__HH_Z(pUtils, pManager, FALSE, FALSE);
         }
     }
@@ -727,7 +729,7 @@ extern "C" int MS_ABI impl__SaveState_CBaseTabbedPane__MEAAHPEB_WHI_Z(
     if (state) {
         for (const auto& tab : state->tabs)
             if (tab.window && tab.window->IsKindOf(RUNTIME_CLASS(CPane)) &&
-                !impl__SaveState_CPane__UEAAHPEB_WHI_Z(static_cast<CPane*>(tab.window), profile, index, id))
+                !openmfc::detail::Virtual<142>(impl__SaveState_CPane__UEAAHPEB_WHI_Z)(static_cast<CPane*>(tab.window), profile, index, id))
                 return FALSE;
     }
     return TRUE;
@@ -750,7 +752,7 @@ void CBaseTabbedPane::Serialize(CArchive& archive) {
 extern "C" void MS_ABI impl__SerializeTabWindow_CBaseTabbedPane__UEAAXAEAVCArchive___Z(
     CBaseTabbedPane* group, CArchive& archive) {
     if (group && group->GetTabs())
-        impl__Serialize_CMFCBaseTabCtrl__UEAAXAEAVCArchive___Z(group->GetTabs(), archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CMFCBaseTabCtrl__UEAAXAEAVCArchive___Z)(group->GetTabs(), archive);
 }
 
 // CBaseTabbedPane::SetAutoHideMode -- transcribed from retail mfc140u entry RVA 0x14110:
@@ -830,25 +832,25 @@ extern "C" CMFCAutoHideBar* MS_ABI impl__SetAutoHideMode_CBaseTabbedPane__UEAAPE
     const int nActiveTab = pTabs->GetActiveTab();
     const int nTabsNum = pTabs->GetTabsCount();
     std::vector<CDockablePane*> lstTmp;
-    impl__ShowPane_CDockablePane__UEAAXHHH_Z(pThis, FALSE, TRUE, FALSE);
+    openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(pThis, FALSE, TRUE, FALSE);
     int nNonDetachedCount = 0;
     CWnd* pDockSite = reinterpret_cast<CWnd*>(pThis->m_pDockSite);
     for (int i = nTabsNum - 1; i >= 0; i--) {
         CWnd* pWnd = pTabs->GetTabWnd(i);
         CDockablePane* pBar = (pWnd != nullptr && pWnd->IsKindOf(RUNTIME_CLASS(CDockablePane)))
             ? static_cast<CDockablePane*>(pWnd) : nullptr;
-        const BOOL bVisible = impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(pTabs, i);
+        const BOOL bVisible = openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(pTabs, i);
         const BOOL bDetachable = pTabs->IsTabDetachable(i);
         if (pBar != nullptr && bVisible && bDetachable) {
             pTabs->RemoveTab(i, FALSE);
-            impl__EnableGripper_CDockablePane__UEAAXH_Z(pBar, TRUE);
-            impl__StoreRecentTabRelatedInfo_CDockablePane__MEAAXXZ(pBar);
+            openmfc::detail::Virtual<126>(impl__EnableGripper_CDockablePane__UEAAXH_Z)(pBar, TRUE);
+            openmfc::detail::Virtual<224>(impl__StoreRecentTabRelatedInfo_CDockablePane__MEAAXXZ)(pBar);
             CWnd* pOldParent = CWnd::FromHandle(::GetParent(pBar->m_hWnd));
-            impl__OnBeforeChangeParent_CDockablePane__UEAAXPEAVCWnd__H_Z(pBar, pDockSite, FALSE);
+            openmfc::detail::Virtual<137>(impl__OnBeforeChangeParent_CDockablePane__UEAAXPEAVCWnd__H_Z)(pBar, pDockSite, FALSE);
             const HWND hSite = pDockSite != nullptr ? pDockSite->m_hWnd : nullptr;
             CWnd::FromHandle(::SetParent(pBar->m_hWnd, hSite));
             pBar->m_hWndOwner = hSite;
-            impl__OnAfterChangeParent_CDockablePane__UEAAXPEAVCWnd___Z(pBar, pOldParent);
+            openmfc::detail::Virtual<138>(impl__OnAfterChangeParent_CDockablePane__UEAAXPEAVCWnd___Z)(pBar, pOldParent);
             lstTmp.insert(lstTmp.begin(), pBar);
             if (i == nActiveTab) pActiveTabBar = pBar;
         } else {
@@ -860,7 +862,7 @@ extern "C" CMFCAutoHideBar* MS_ABI impl__SetAutoHideMode_CBaseTabbedPane__UEAAPE
     CMFCAutoHideBar* pAutoHideBar = nullptr;
     for (CDockablePane* pBar : lstTmp) {
         const BOOL bUseTimerForActive = (pBar == pActiveTabBar && bUseTimer) ? TRUE : FALSE;
-        pAutoHideBar = impl__SetAutoHideMode_CDockablePane__UEAAPEAVCMFCAutoHideBar__HKPEAV2_H_Z(
+        pAutoHideBar = openmfc::detail::Virtual<220>(impl__SetAutoHideMode_CDockablePane__UEAAPEAVCMFCAutoHideBar__HKPEAV2_H_Z)(
             pBar, TRUE, dwAlignment, nullptr, bUseTimerForActive);
         if (pAutoHideBar != nullptr) {
             CPane* pAHPane = reinterpret_cast<CPane*>(pAutoHideBar);
@@ -876,23 +878,23 @@ extern "C" CMFCAutoHideBar* MS_ABI impl__SetAutoHideMode_CBaseTabbedPane__UEAAPE
         CRect rect(0, 0, 0, 0);
         CWnd* pSite = reinterpret_cast<CWnd*>(pAHPane->m_pParentDockBar);
         if (pSite != nullptr && pSite->IsKindOf(impl__GetThisClass_CAutoHideDockSite__SAPEAUCRuntimeClass__XZ()))
-            impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z(pSite, &rect);
+            openmfc::detail::Virtual<168>(impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z)(pSite, &rect);
         else
-            impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z(pSite, &rect);
+            openmfc::detail::Virtual<168>(impl__RepositionPanes_CDockSite__UEAAXAEAVCRect___Z)(pSite, &rect);
     }
 
     CMFCAutoHideBar* pResult = pCurrAutoHideBar;
     if (nNonDetachedCount > 0) {
-        if (impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ(pTabs) == 0) {
-            impl__ShowPane_CDockablePane__UEAAXHHH_Z(pThis, FALSE, TRUE, FALSE);
+        if (openmfc::detail::Virtual<107>(impl__GetVisibleTabsNum_CMFCBaseTabCtrl__UEBAHXZ)(pTabs) == 0) {
+            openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(pThis, FALSE, TRUE, FALSE);
         } else {
             if (pTabs->GetActiveTab() == -1) {
                 int iTab = -1;
-                impl__GetFirstVisibleTab_CBaseTabbedPane__UEAAPEAVCWnd__AEAH_Z(pThis, &iTab);
-                impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(pTabs, iTab);
+                openmfc::detail::Virtual<246>(impl__GetFirstVisibleTab_CBaseTabbedPane__UEAAPEAVCWnd__AEAH_Z)(pThis, &iTab);
+                openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z)(pTabs, iTab);
             }
-            impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(pTabs);
-            impl__ShowPane_CDockablePane__UEAAXHHH_Z(pThis, TRUE, TRUE, FALSE);
+            openmfc::detail::Virtual<99>(impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ)(pTabs);
+            openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(pThis, TRUE, TRUE, FALSE);
             pResult = impl__SetAutoHideMode_CDockablePane__UEAAPEAVCMFCAutoHideBar__HKPEAV2_H_Z(
                 pThis, bMode, dwAlignment, pCurrAutoHideBar, bUseTimer);
         }

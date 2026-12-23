@@ -43,8 +43,12 @@
 #define VIEWS_RENDERTARGET_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
+#define VIEWS_RENDERTARGET_DESC_CREATE(Cls, Size, Schema, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
 VIEWS_RENDERTARGET_DESC(CSplitterWndEx, 384, 0xFFFF, &CSplitterWnd::classCSplitterWnd);
-VIEWS_RENDERTARGET_DESC(CMDITabProxyWnd, 240, 0xFFFF, &CWnd::classCWnd);
+VIEWS_RENDERTARGET_DESC_CREATE(CMDITabProxyWnd, 240, 0xFFFF, &CWnd::classCWnd);
 #undef VIEWS_RENDERTARGET_DESC
 
 #define VIEWS_RENDERTARGET_GETTERS(Cls, GetThisSym, GetRtSym) \

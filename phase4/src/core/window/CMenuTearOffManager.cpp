@@ -7,6 +7,7 @@
 
 #include <limits>
 #include <string>
+#include "detail/ClassTables.h"
 
 namespace {
 thread_local void* activeManager = nullptr;
@@ -116,6 +117,7 @@ void openmfc::detail::RetainTearOffID(UINT id, bool retain) {
 
 // Symbol: ??0CMenuTearOffManager@@QEAA@XZ
 extern "C" void MS_ABI impl___0CMenuTearOffManager__QEAA_XZ(void* self) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CMenuTearOffManager);
     if (self) g_menuTearOffStates[self] = MenuTearOffState();
 }
 // Symbol: ??1CMenuTearOffManager@@UEAA@XZ

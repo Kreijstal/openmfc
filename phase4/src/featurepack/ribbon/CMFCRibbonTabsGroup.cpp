@@ -4,6 +4,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/RibbonElementSideState.h"
 #include <oleacc.h>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonTabsGroup__SAPEAUCRuntimeClass__XZ();
 extern "C" void* MS_ABI impl__GetAccessibleDispatch_CMFCRibbonBar__QEAAPEAUIDispatch__XZ(CMFCRibbonBar*);
@@ -82,6 +84,7 @@ void OpenMfcUpdateTabs(CMFCRibbonBar& bar) {
 // Symbol: ??0CMFCRibbonTabsGroup@@QEAA@PEAVCMFCRibbonBaseElement@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_PEAVCMFCRibbonBaseElement___Z(
     void* pThis, CMFCRibbonBaseElement* element) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonTabsGroup);
     if (!pThis) return nullptr;
     auto* group = new (pThis) TabsGroup;
     if (rs::IsKindOf(element, "CMFCRibbonTab")) {
@@ -93,6 +96,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_PEAVCMFCRibbonBaseElem
 
 // Symbol: ??0CMFCRibbonTabsGroup@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonTabsGroup__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonTabsGroup);
     return pThis ? new (pThis) TabsGroup : nullptr;
 }
 
@@ -103,7 +107,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCRibbonTabsGroup__SAPEAVCObject
 
 // Symbol: ??1CMFCRibbonTabsGroup@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonTabsGroup__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<TabsGroup*>(pThis)->~TabsGroup();
+    if (pThis) static_cast<TabsGroup*>(pThis)->TabsGroup::~TabsGroup();
 }
 
 // Symbol: ?OnSetAccData@CMFCRibbonTabsGroup@@MEAAHJ@Z
@@ -112,7 +116,7 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(TabsGroup
     group->m_AccData = CAccessibilityData();
     auto* tab = group->Child(child);
     auto* parent = group->Parent();
-    return tab && parent && impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    return tab && parent && openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(
         tab, parent, group->m_AccData);
 }
 
@@ -145,7 +149,7 @@ extern "C" long MS_ABI impl__accDoDefaultAction_CMFCRibbonTabsGroup__MEAAJUtagVA
     if (!group || child.vt != VT_I4 || child.lVal < 0 || child.lVal > group->m_arButtons.GetCount()) return E_INVALIDARG;
     auto* tab = group->Child(child.lVal);
     if (!tab || !group->Parent()) return S_FALSE;
-    impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ(tab);
+    openmfc::detail::Virtual<89>(impl__OnAccDefaultAction_CMFCRibbonTab__UEAAXXZ)(tab);
     return S_OK;
 }
 
@@ -163,7 +167,7 @@ extern "C" long MS_ABI impl__accHitTest_CMFCRibbonTabsGroup__MEAAJJJPEAUtagVARIA
         const RECT rect = rs::Rect(group->m_arButtons[i]);
         if (::PtInRect(&rect, point)) {
             child->lVal = i + 1;
-            impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z(group, i + 1);
+            openmfc::detail::Virtual<44>(impl__OnSetAccData_CMFCRibbonTabsGroup__MEAAHJ_Z)(group, i + 1);
             break;
         }
     }
@@ -219,7 +223,7 @@ extern "C" long MS_ABI impl__get_accDefaultAction_CMFCRibbonTabsGroup__MEAAJUtag
     auto* tab = group->Child(child.lVal);
     if (!tab) return S_FALSE;
     child.lVal = CHILDID_SELF;
-    return impl__get_accDefaultAction_CMFCRibbonTab__UEAAJUtagVARIANT__PEAPEA_W_Z(tab, child, action);
+    return openmfc::detail::Virtual<35>(impl__get_accDefaultAction_CMFCRibbonTab__UEAAJUtagVARIANT__PEAPEA_W_Z)(tab, child, action);
 }
 
 // Symbol: ?get_accParent@CMFCRibbonTabsGroup@@MEAAJPEAPEAUIDispatch@@@Z

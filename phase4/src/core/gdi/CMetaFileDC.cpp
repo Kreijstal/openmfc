@@ -6,6 +6,7 @@
 #include "detail/GdicoreSupport.h"
 #include <cstddef>
 #include <cwchar>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Exported CMetaFileDC overrides (below the C++ members).
@@ -323,7 +324,7 @@ extern "C" CSize* MS_ABI impl__ScaleViewportExt_CMetaFileDC__UEAA_AVCSize__HHHH_
 // Symbol: ?SetAttribDC@CMetaFileDC@@UEAAXPEAUHDC__@@@Z
 extern "C" void MS_ABI impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(CMetaFileDC* pThis, HDC hDC) {
     if (hDC != pThis->m_hDC) pThis->m_hAttribDC = hDC;
-    if (pThis->m_hDC == pThis->m_hAttribDC) impl__ReleaseAttribDC_CDC__UEAAXXZ(pThis);
+    if (pThis->m_hDC == pThis->m_hAttribDC) openmfc::detail::Virtual<7>(impl__ReleaseAttribDC_CDC__UEAAXXZ)(pThis);
 }
 
 // CMetaFileDC::SetOutputDC -- the mfc140u export resolves (by ordinal) to RVA

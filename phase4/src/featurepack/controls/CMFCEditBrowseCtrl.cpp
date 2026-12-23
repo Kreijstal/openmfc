@@ -159,6 +159,8 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks for DLL-internal calls (BRIEFING §1: C++ methods exist only as their
@@ -346,31 +348,31 @@ inline bool HasOwnVptr(const void* p) {
 inline void* SlotOf(void* p, int slot) { return (*reinterpret_cast<void***>(p))[slot]; }
 
 inline void DispatchOnBrowse(void* p) {
-    if (HasOwnVptr(p)) { impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ(p); return; }
+    if (HasOwnVptr(p)) { openmfc::detail::Virtual<91>(impl__OnBrowse_CMFCEditBrowseCtrl__UEAAXXZ)(p); return; }
     using Fn = void (MS_ABI*)(void*);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnBrowse))(p);
 }
 inline void DispatchOnDrawBrowseButton(void* p, CDC* pDC, CRect rect, int bPressed, int bHot) {
     if (HasOwnVptr(p)) {
-        impl__OnDrawBrowseButton_CMFCEditBrowseCtrl__UEAAXPEAVCDC__VCRect__HH_Z(p, pDC, rect, bPressed, bHot);
+        openmfc::detail::Virtual<92>(impl__OnDrawBrowseButton_CMFCEditBrowseCtrl__UEAAXPEAVCDC__VCRect__HH_Z)(p, pDC, rect, bPressed, bHot);
         return;
     }
     using Fn = void (MS_ABI*)(void*, CDC*, CRect, int, int);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnDrawBrowseButton))(p, pDC, rect, bPressed, bHot);
 }
 inline void DispatchOnChangeLayout(void* p) {
-    if (HasOwnVptr(p)) { impl__OnChangeLayout_CMFCEditBrowseCtrl__UEAAXXZ(p); return; }
+    if (HasOwnVptr(p)) { openmfc::detail::Virtual<93>(impl__OnChangeLayout_CMFCEditBrowseCtrl__UEAAXXZ)(p); return; }
     using Fn = void (MS_ABI*)(void*);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnChangeLayout))(p);
 }
 inline void DispatchOnAfterUpdate(void* p) {
-    if (HasOwnVptr(p)) { impl__OnAfterUpdate_CMFCEditBrowseCtrl__UEAAXXZ(p); return; }
+    if (HasOwnVptr(p)) { openmfc::detail::Virtual<94>(impl__OnAfterUpdate_CMFCEditBrowseCtrl__UEAAXXZ)(p); return; }
     using Fn = void (MS_ABI*)(void*);
     reinterpret_cast<Fn>(SlotOf(p, kSlotOnAfterUpdate))(p);
 }
 inline int DispatchOnIllegalFileName(void* p, CString* pStr) {
     if (HasOwnVptr(p)) {
-        return impl__OnIllegalFileName_CMFCEditBrowseCtrl__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(p, pStr);
+        return openmfc::detail::Virtual<95>(impl__OnIllegalFileName_CMFCEditBrowseCtrl__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(p, pStr);
     }
     using Fn = int (MS_ABI*)(void*, CString*);
     return reinterpret_cast<Fn>(SlotOf(p, kSlotOnIllegalFileName))(p, pStr);
@@ -461,19 +463,19 @@ VmFamily VmFamilyOf(CMFCVisualManager* pVM) {
 int VmDrawBrowseButton(CMFCVisualManager* pVM, CDC* pDC, CRect rect, void* pEdit, int state, COLORREF* pClrText) {
     switch (VmFamilyOf(pVM)) {
     case kVmWindows:
-        return impl__OnDrawBrowseButton_CMFCVisualManagerWindows__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z(
+        return openmfc::detail::Virtual<113>(impl__OnDrawBrowseButton_CMFCVisualManagerWindows__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z)(
             reinterpret_cast<CMFCVisualManagerWindows*>(pVM), pDC, rect, pEdit, state, pClrText);
     case kVmOffice2003:
-        return impl__OnDrawBrowseButton_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z(
+        return openmfc::detail::Virtual<113>(impl__OnDrawBrowseButton_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z)(
             reinterpret_cast<CMFCVisualManagerOffice2003*>(pVM), pDC, rect, pEdit,
             static_cast<CMFCVisualManager::AFX_BUTTON_STATE>(state), *pClrText);
     case kVmOfficeXP:
-        return impl__OnDrawBrowseButton_CMFCVisualManagerOfficeXP__MEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z(
+        return openmfc::detail::Virtual<113>(impl__OnDrawBrowseButton_CMFCVisualManagerOfficeXP__MEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z)(
             reinterpret_cast<CMFCVisualManagerOfficeXP*>(pVM), pDC, rect, pEdit, state, pClrText);
     case kVmBase:
     default:
         if (pVM == nullptr) return TRUE;   // what the base thunk below returns for any non-NULL manager
-        return impl__OnDrawBrowseButton_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_1_AEAK_Z(
+        return openmfc::detail::Virtual<113>(impl__OnDrawBrowseButton_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_1_AEAK_Z)(
             pVM, pDC, rect, pEdit, state, pClrText);
     }
 }
@@ -522,6 +524,7 @@ static_assert((ILC_MASK | ILC_COLOR32) == 0x21 && (ILC_MASK | ILC_COLOR4) == 0x5
 // ??0CWnd@@ installs is recorded for the dispatch helpers (file header).
 // Symbol: ??0CMFCEditBrowseCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCEditBrowseCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCEditBrowseCtrl);
     if (pThis == nullptr) return pThis;
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -891,9 +894,9 @@ extern "C" void MS_ABI impl__OnDrawBrowseButton_CMFCEditBrowseCtrl__UEAAXPEAVCDC
         return;
     }
 
-    const COLORREF clrOld = impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+    const COLORREF clrOld = openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
     const int nOldMode = impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
-    CGdiObject* pOldFont = impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(pDC, DEFAULT_GUI_FONT);
+    CGdiObject* pOldFont = openmfc::detail::Virtual<11>(impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z)(pDC, DEFAULT_GUI_FONT);
     RECT rc = { rect.left, rect.top, rect.right, rect.bottom };
     ::InflateRect(&rc, -1, -2);
     ::OffsetRect(&rc, 0, -2);
@@ -901,9 +904,9 @@ extern "C" void MS_ABI impl__OnDrawBrowseButton_CMFCEditBrowseCtrl__UEAAXPEAVCDC
     CString str(L"...");
     impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, str.GetString(), str.GetLength(), &rc,
                                                    DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrOld);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrOld);
     impl__SetBkMode_CDC__QEAAHH_Z(pDC, nOldMode);
-    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, static_cast<CFont*>(pOldFont));
+    openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, static_cast<CFont*>(pOldFont));
 }
 
 // Retail (entry RVA 0x5f600, mfc140u; the WM_NCPAINT entry), fully transcribed:

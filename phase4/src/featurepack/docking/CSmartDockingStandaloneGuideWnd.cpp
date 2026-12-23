@@ -39,6 +39,8 @@
 #include "featurepack/docking/SmartDockingThemeSupport.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
@@ -129,6 +131,7 @@ const AFX_MSGMAP classCSmartDockingStandaloneGuideWnd_msgmap = {gbm_CSmartDockin
 
 // Symbol: ??0CSmartDockingStandaloneGuideWnd@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuideWnd__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingStandaloneGuideWnd);
     if (pThis == nullptr) return pThis;   // deviation: retail has no NULL check
     new (pThis) S_SdGuideWnd;
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -211,7 +214,7 @@ extern "C" int MS_ABI impl__Create_CSmartDockingStandaloneGuideWnd__QEAAHPEAUtag
                                                                           nullptr, nullptr, nullptr);
     int bResult;
     if (HasOwnVptr(pThis)) {
-        bResult = impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+        bResult = openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
             static_cast<CWnd*>(pThis), 0, lpszClass, L"", WS_POPUP, *pWndRect, pwndOwner, 0, nullptr);
     } else {
         bResult = reinterpret_cast<PFN_CreateExRect>(SlotAt(pThis, 0xc0))(
@@ -225,7 +228,7 @@ extern "C" int MS_ABI impl__Create_CSmartDockingStandaloneGuideWnd__QEAAHPEAUtag
     CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM != nullptr) {   // deviation: retail would create the default manager
         unsigned long clrBaseGroupBackground = 0;   // discarded, as in retail
-        impl__GetSmartDockingBaseGuideColors_CMFCVisualManager__UEAAXAEAK0_Z(
+        openmfc::detail::Virtual<118>(impl__GetSmartDockingBaseGuideColors_CMFCVisualManager__UEAAXAEAK0_Z)(
             pVM, clrBaseGroupBackground, self->m_clrFrame);
     }
     return bResult;

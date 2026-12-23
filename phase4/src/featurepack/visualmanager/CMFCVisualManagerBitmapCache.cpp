@@ -31,6 +31,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include "detail/ClassTables.h"
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls.  Each signature matches its definition in the tree.
@@ -306,6 +307,7 @@ typedef void* (MS_ABI* ScalarDeletingDtorFn)(void* pThis, unsigned int flags);
 // m_pData / m_nSize / m_nMaxSize / m_nGrowBy.
 // Symbol: ??0CMFCVisualManagerBitmapCache@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCVisualManagerBitmapCache__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCVisualManagerBitmapCache);
     S_BitmapCache* p = static_cast<S_BitmapCache*>(pThis);
     p->vfptr = g_BitmapCache_vtbl;
     p->m_Cache.vfptr = g_ItemArray_vtbl;

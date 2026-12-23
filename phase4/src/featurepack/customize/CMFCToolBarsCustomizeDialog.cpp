@@ -3,6 +3,8 @@
 
 #include "detail/CMFCToolBarsListPropertyPage.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // FindListStorage / GetCollectionStates: the header-only readers of the side table
 // in which OpenMFC's CObList / CStringList wrappers keep their contents
 // (OPENMFC_DECLARE_LIST_WRAPPER in include/openmfc/afx.h).  Only the find path is
@@ -767,6 +769,7 @@ struct StackMenu {
 // Symbol: ??0CMFCToolBarsCustomizeDialog@@QEAA@PEAVCFrameWnd@@HIPEAV?$CList@PEAUCRuntimeClass@@PEAU1@@@@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarsCustomizeDialog__QEAA_PEAVCFrameWnd__HIPEAV__CList_PEAUCRuntimeClass__PEAU1____Z(
     void* pThis, CFrameWnd* pWndParentFrame, int bAutoSetFromMenus, unsigned int uiFlags, void* plistCustomPages) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarsCustomizeDialog);
     if (pThis == nullptr) return nullptr;
     S_CustDlg* d = D(pThis);
 
@@ -1084,9 +1087,9 @@ extern "C" void MS_ABI impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAE
     if (pRTC == nullptr) { ThrowInvalidArg(); return; }
     CMFCToolBarButton* pNew = Btn(impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(pRTC));
     if (pNew == nullptr) { ThrowInvalidArg(); return; }
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(pNew, &button);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(pNew, &button);
     pNew->m_strText = strText;
-    if (bUserTool) impl__SetImage_CMFCToolBarButton__UEAAXH_Z(pNew, 0);
+    if (bUserTool) openmfc::detail::Virtual<50>(impl__SetImage_CMFCToolBarButton__UEAAXH_Z)(pNew, 0);
 
     bool bInserted = false;
     if (iInsertBefore != -1 && iInsertBefore >= 0 && iInsertBefore < ListCount(pList)) {
@@ -1220,7 +1223,7 @@ extern "C" void MS_ABI impl__ReplaceButton_CMFCToolBarsCustomizeDialog__QEAAXIAE
                     if (pBtn->m_nID != uiCmd) continue;
                     CMFCToolBarButton* pNew = Btn(impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(pRTC));
                     if (pNew == nullptr) continue;   // retail would fault on a NULL CreateObject result
-                    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(pNew, &button);
+                    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(pNew, &button);
                     if (pNew->m_strText.IsEmpty()) pNew->m_strText = pBtn->m_strText;
                     items->SetAt(posSave, pNew);
                     DeleteRuntimeObject(pBtn);
@@ -1485,7 +1488,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsCustomizeDialog__UEAAHXZ(vo
     impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pBtnHelp, L"");
 
     CSize size(0, 0);
-    impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z(pBtnHelp, &size, TRUE);
+    openmfc::detail::Virtual<94>(impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z)(pBtnHelp, &size, TRUE);
     impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(pBtnHelp, nullptr, rectClient.left + 8, rectCancel.top,
                                                  size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE);
     return bResult;
@@ -1518,7 +1521,7 @@ extern "C" int MS_ABI impl__OnCommand_CMFCToolBarsCustomizeDialog__MEAAH_K_J_Z(v
     switch (static_cast<unsigned short>(wParam)) {
     case IDCANCEL:
         if (ToolsPageBlocksClose(d)) return TRUE;
-        impl__DestroyWindow_CWnd__UEAAHXZ(Wnd(pThis));
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(Wnd(pThis));
         return TRUE;
     case IDHELP:
         SendCustomizeHelp(d);
@@ -1616,7 +1619,7 @@ extern "C" void MS_ABI impl__SetFrameCustMode_CMFCToolBarsCustomizeDialog__IEAAX
     ::LockWindowUpdate(nullptr);
 
     if (bCustMode == 0) {
-        CWnd* pActive = static_cast<CWnd*>(impl__GetActiveFrame_CFrameWnd__UEAAPEAV1_XZ(d->m_pParentFrame));
+        CWnd* pActive = static_cast<CWnd*>(openmfc::detail::Virtual<94>(impl__GetActiveFrame_CFrameWnd__UEAAPEAV1_XZ)(d->m_pParentFrame));
         if (pActive != nullptr) {
             ::PostMessage(WndHandle(pActive), WM_SETFOCUS, 0, 0);
         }
@@ -1789,7 +1792,7 @@ extern "C" void MS_ABI impl__AddMenuCommands_CMFCToolBarsCustomizeDialog__QEAAXP
             if (d->m_bAutoSetFromMenus != 0) {
                 if (bPopup) {
                     StackMenuButton btn(static_cast<unsigned int>(-1), MenuHandle(pSubMenu), -1, strText.GetString(), FALSE);
-                    impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z(btn.get(), uiTearOffId);
+                    openmfc::detail::Virtual<64>(impl__SetTearOff_CMFCToolBarMenuButton__UEAAXI_Z)(btn.get(), uiTearOffId);
                     impl__AddButton_CMFCToolBarsCustomizeDialog__QEAAXPEB_WAEBVCMFCToolBarButton__H_Z(pThis, strCategory.GetString(), btn.get(), -1);
                 }
                 CString strPath(lpszMenuPath != nullptr ? lpszMenuPath : L"");
@@ -2078,7 +2081,7 @@ BOOL OpenMfcEditToolbarImage(CWnd* parent, CBitmap& bitmap, int bits) {
         auto* table = *reinterpret_cast<EditImage const**>(sheet);
         if (table && !PointsIntoThisImage(table)) return table[105](sheet, parent, bitmap, bits);
     }
-    return impl__OnEditToolbarMenuImage_CMFCToolBarsCustomizeDialog__UEAAHPEAVCWnd__AEAVCBitmap__H_Z(
+    return openmfc::detail::Virtual<105>(impl__OnEditToolbarMenuImage_CMFCToolBarsCustomizeDialog__UEAAHPEAVCWnd__AEAVCBitmap__H_Z)(
         sheet, parent, &bitmap, bits);
 }
 

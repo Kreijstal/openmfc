@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FilecoreSupport.h"
+#include "detail/ClassTables.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -262,6 +263,7 @@ void CStdioFile::WriteString(const wchar_t* lpsz) {
 extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEAU_iobuf___Z(
     void* pThis, FILE* p0)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CStdioFile);
     if (!pThis) return nullptr;
     CStdioFile* p = new (pThis) CStdioFile();
     impl__CommonBaseInit_CStdioFile__IEAAXPEAU_iobuf__PEAVCAtlTransactionManager_ATL___Z(p, p0, nullptr);
@@ -275,6 +277,7 @@ extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEAU_iobuf___Z(
 extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEAVCAtlTransactionManager_ATL___Z(
     void* pThis, void* pTM)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CStdioFile);
     if (!pThis) return nullptr;
     return impl___0CStdioFile__QEAA_PEAU_iobuf___Z(pThis, nullptr);
 }
@@ -284,6 +287,7 @@ extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEAVCAtlTransactionManager_ATL_
 extern "C" void* MS_ABI impl___0CStdioFile__QEAA_PEB_WIPEAVCAtlTransactionManager_ATL___Z(
     void* pThis, const wchar_t* p0, unsigned int p1, void* pTM)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CStdioFile);
     if (!pThis) return nullptr;
     CStdioFile* p = new (pThis) CStdioFile();
     impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransactionManager_ATL___Z(p, p0, p1, pTM);

@@ -176,15 +176,14 @@ inline void CBString(void* pDX, int nIDC, CString* pv, bool exact) {
     HWND h = Ctrl(pDX, nIDC);
     if (!h) return;
     if (Saving(pDX)) {
-        int i = (int)::SendMessageW(h, CB_GETCURSEL, 0, 0);
-        if (i < 0) { *pv = L""; return; }
-        int len = (int)::SendMessageW(h, CB_GETLBTEXTLEN, i, 0);
-        wchar_t* b = pv->GetBuffer(len + 1);
-        ::SendMessageW(h, CB_GETLBTEXT, i, (LPARAM)b);
+        // The text of the box, which need not be in its list.
+        const int length = ::GetWindowTextLengthW(h);
+        ::GetWindowTextW(h, pv->GetBuffer(length + 1), length + 1);
         pv->ReleaseBuffer(-1);
     } else {
         int i = (int)::SendMessageW(h, exact ? CB_FINDSTRINGEXACT : CB_FINDSTRING, (WPARAM)-1, (LPARAM)pv->GetString());
-        ::SendMessageW(h, CB_SETCURSEL, (WPARAM)i, 0);
+        if (i >= 0) ::SendMessageW(h, CB_SETCURSEL, (WPARAM)i, 0);
+        else ::SetWindowTextW(h, pv->GetString());
     }
 }
 inline void LBString(void* pDX, int nIDC, CString* pv, bool exact) {
@@ -199,7 +198,7 @@ inline void LBString(void* pDX, int nIDC, CString* pv, bool exact) {
         pv->ReleaseBuffer(-1);
     } else {
         int i = (int)::SendMessageW(h, exact ? LB_FINDSTRINGEXACT : LB_FINDSTRING, (WPARAM)-1, (LPARAM)pv->GetString());
-        ::SendMessageW(h, LB_SETCURSEL, (WPARAM)i, 0);
+        if (i >= 0) ::SendMessageW(h, LB_SETCURSEL, (WPARAM)i, 0);
     }
 }
 

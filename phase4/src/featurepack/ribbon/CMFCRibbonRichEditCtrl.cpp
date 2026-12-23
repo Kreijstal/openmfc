@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/RibbonElementSideState.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 class CMFCRibbonRichEditCtrl;
@@ -120,7 +121,7 @@ extern "C" void* MS_ABI impl___0CMFCRibbonRichEditCtrl__QEAA_AEAVCMFCRibbonEdit_
 
 // Symbol: ??1CMFCRibbonRichEditCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonRichEditCtrl__UEAA_XZ(CMFCRibbonRichEditCtrl* edit) {
-    if (edit) edit->~CMFCRibbonRichEditCtrl();
+    if (edit) edit->CMFCRibbonRichEditCtrl::~CMFCRibbonRichEditCtrl();
 }
 
 // Symbol: ?OnChange@CMFCRibbonRichEditCtrl@@IEAAXXZ
@@ -135,7 +136,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd
     auto* bar = edit->owner->GetTopLevelRibbonBar();
     if (!bar) return;
     edit->contextMenu = TRUE;
-    impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z(bar, edit, point);
+    openmfc::detail::Virtual<212>(impl__OnEditContextMenu_CMFCRibbonBar__UEAAXPEAVCMFCRibbonRichEditCtrl__VCPoint___Z)(bar, edit, point);
     edit->contextMenu = FALSE;
 }
 
@@ -144,13 +145,13 @@ extern "C" void MS_ABI impl__OnKillFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd__
     CMFCRibbonRichEditCtrl* edit, CWnd*) {
     if (!edit || !edit->owner) return;
     const bool notify = rs::State(edit->owner).bIsFocused;
-    impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(edit->owner, FALSE);
+    openmfc::detail::Virtual<139>(impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z)(edit->owner, FALSE);
     if (edit->m_hWnd) {
         ::SendMessageW(edit->m_hWnd, EM_SETSEL, 0, 0);
         edit->oldText = edit->ReadText();
         OpenMfcRibbonEditChanged(edit->owner, edit->oldText);
     }
-    impl__Redraw_CMFCRibbonEdit__UEAAXXZ(edit->owner);
+    openmfc::detail::Virtual<112>(impl__Redraw_CMFCRibbonEdit__UEAAXXZ)(edit->owner);
     if (notify) OpenMfcRibbonEditNotify(edit->owner, true);
 }
 
@@ -159,7 +160,7 @@ extern "C" void MS_ABI impl__OnMouseLeave_CMFCRibbonRichEditCtrl__IEAAXXZ(CMFCRi
     if (!edit) return;
     edit->tracked = edit->highlighted = FALSE;
     if (edit->m_hWnd) ::InvalidateRect(edit->m_hWnd, nullptr, TRUE);
-    if (auto* parent = impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(edit->owner))
+    if (auto* parent = openmfc::detail::Virtual<43>(impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ)(edit->owner))
         ::SendMessageW(parent->GetSafeHwnd(), WM_MOUSELEAVE, 0, 0);
 }
 
@@ -172,8 +173,8 @@ extern "C" void MS_ABI impl__OnPaint_CMFCRibbonRichEditCtrl__IEAAXXZ(CMFCRibbonR
 extern "C" void MS_ABI impl__OnSetFocus_CMFCRibbonRichEditCtrl__IEAAXPEAVCWnd___Z(
     CMFCRibbonRichEditCtrl* edit, CWnd*) {
     if (!edit || !edit->owner) return;
-    impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z(edit->owner, TRUE);
-    impl__Redraw_CMFCRibbonEdit__UEAAXXZ(edit->owner);
+    openmfc::detail::Virtual<139>(impl__OnSetFocus_CMFCRibbonEdit__UEAAXH_Z)(edit->owner, TRUE);
+    openmfc::detail::Virtual<112>(impl__Redraw_CMFCRibbonEdit__UEAAXXZ)(edit->owner);
     edit->oldText = edit->ReadText();
 }
 

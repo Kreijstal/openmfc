@@ -6,6 +6,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonElementSideState.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -117,7 +118,7 @@ extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonStatusBarPane__MEAA
         *size = CSize(image.cx + 2 * margin.cx, image.cy + 2 * margin.cy);
         return size;
     }
-    impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z(pane, dc);
+    openmfc::detail::Virtual<98>(impl__OnCalcTextSize_CMFCRibbonStatusBarPane__MEAAXPEAVCDC___Z)(pane, dc);
     const auto text = pane->m_sizeTextRight;
     const CSize icon = pane->m_hIcon
         ? CSize(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON)) : CSize();

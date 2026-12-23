@@ -4,6 +4,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonGallery.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -453,7 +454,7 @@ extern "C" CString* MS_ABI impl__GetIconDescription_CMFCRibbonGallery__MEBA_AV__
     const CMFCRibbonGallery* pThis, CString* pResult, const CMFCRibbonGalleryIcon* pIcon) {
     if (!pResult) return nullptr;
     if (pThis && pIcon && pIcon->index >= -3 && pIcon->index < 0)
-        return impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+        return openmfc::detail::Virtual<51>(impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ)(
             pThis, pResult);
     return new (pResult) CString();
 }
@@ -563,8 +564,8 @@ extern "C" int MS_ABI impl__OnKey_CMFCRibbonGallery__MEAAHH_Z(
     CMFCRibbonGallery* pThis, int bIsMenuKey) {
     if (!pThis || rs::State(pThis).bIsDisabled) return FALSE;
     if (pThis->m_bIsDefaultCommand && !bIsMenuKey) return impl__OnKey_CMFCRibbonButton__MEAAHH_Z(pThis, FALSE);
-    if (rs::IsKindOf(pThis, "CMFCRibbonColorButton")) impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ(pThis);
-    else if (rs::IsKindOf(pThis, "CMFCRibbonUndoButton")) impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ(pThis);
+    if (rs::IsKindOf(pThis, "CMFCRibbonColorButton")) openmfc::detail::Virtual<81>(impl__OnShowPopupMenu_CMFCRibbonColorButton__MEAAXXZ)(pThis);
+    else if (rs::IsKindOf(pThis, "CMFCRibbonUndoButton")) openmfc::detail::Virtual<81>(impl__OnShowPopupMenu_CMFCRibbonUndoButton__MEAAXXZ)(pThis);
     else pThis->ShowPalette();
     return FALSE;
 }

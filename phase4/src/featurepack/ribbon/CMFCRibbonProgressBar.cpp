@@ -7,6 +7,7 @@
 #include "detail/MfccoreSupport.h"
 
 #include "detail/RibbonElementSideState.h"
+#include "detail/VirtualCall.h"
 
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
     CMFCRibbonBaseElement*, const CMFCRibbonBaseElement&);
@@ -45,7 +46,7 @@ void CMFCRibbonProgressBar::SetRange(int minimum, int maximum) {
 
 void CMFCRibbonProgressBar::SetPos(int position, BOOL redraw) {
     m_nPos = (std::min)(m_nMax, (std::max)(m_nMin, position));
-    if (redraw) impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ(this);
+    if (redraw) openmfc::detail::Virtual<112>(impl__Redraw_CMFCRibbonBaseElement__UEAAXXZ)(this);
 }
 
 void CMFCRibbonProgressBar::SetInfiniteMode(BOOL enabled) {

@@ -1183,11 +1183,9 @@ void RemoveOleControlState(COleControl* control);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-void AddDocumentItem(COleDocument* document, COleClientItem* item);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-void RemoveDocumentItem(COleDocument* document, COleClientItem* item);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {

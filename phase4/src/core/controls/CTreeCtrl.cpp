@@ -34,14 +34,14 @@ extern "C" CImageList* MS_ABI impl__CreateDragImage_CTreeCtrl__QEAAPEAVCImageLis
 extern "C" int MS_ABI impl__CreateEx_CTreeCtrl__QEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CTreeCtrl* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::CreateEx(dwExStyle, L"SysTreeView32", L"", dwStyle, pRect->left, pRect->top,
+    return static_cast<CWnd*>(pThis)->CreateEx(dwExStyle, L"SysTreeView32", L"", dwStyle, pRect->left, pRect->top,
         pRect->right - pRect->left, pRect->bottom - pRect->top,
         pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
 }
 // Symbol: ?GetCheck@CTreeCtrl@@QEBAHPEAU_TREEITEM@@@Z
 extern "C" int MS_ABI impl__GetCheck_CTreeCtrl__QEBAHPEAU_TREEITEM___Z(const CTreeCtrl* pThis, HTREEITEM hItem) {
     UINT state = (UINT)::SendMessageW(TreeCtrlHwnd(pThis), TVM_GETITEMSTATE, (WPARAM)hItem, TVIS_STATEIMAGEMASK);
-    return ((state >> 12) - 1) > 0 ? TRUE : FALSE;
+    return static_cast<int>(state >> 12) - 1;   // -1 without a check box
 }
 // Symbol: ?GetItemData@CTreeCtrl@@QEBA_KPEAU_TREEITEM@@@Z
 extern "C" uintptr_t MS_ABI impl__GetItemData_CTreeCtrl__QEBA_KPEAU_TREEITEM___Z(

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 extern "C" CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
 extern "C" void MS_ABI impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(CMFCPropertyGridCtrl*, COLORREF);
@@ -426,7 +427,7 @@ BOOL CMFCColorBar::OnSendCommand(const CMFCToolBarButton* item) {
             popup->Close();
         }
         if (parent) parent->UpdateColor(color);
-        else if (grid) impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z(grid, color);
+        else if (grid) openmfc::detail::Virtual<93>(impl__UpdateColor_CMFCPropertyGridCtrl__UEAAXK_Z)(grid, color);
         else if (ribbon) impl__UpdateColor_CMFCRibbonColorButton__QEAAXK_Z(ribbon, color);
         else if (owner && command && command != UINT(-1)) {
             colors::SetCommandColor(command, color);

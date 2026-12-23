@@ -14,6 +14,7 @@
 #include <cstdarg>
 #include <vector>
 #include "openmfc/afxstat_.h"
+#include "detail/VirtualCall.h"
 
 // Hand-written real implementations for header-defined classes that were one
 // export short of complete. Constructors placement-new into the caller-provided
@@ -1712,7 +1713,7 @@ BOOL CWnd::PaintWindowlessControls(CDC* p0)
 void CWnd::PrepareForHelp()
 {
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(this, impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-        impl__ExitHelpMode_CFrameWnd__UEAAXXZ(reinterpret_cast<CFrameWnd*>(this));
+        openmfc::detail::Virtual<111>(impl__ExitHelpMode_CFrameWnd__UEAAXXZ)(reinterpret_cast<CFrameWnd*>(this));
     }
     ::SendMessage(m_hWnd, WM_CANCELMODE, 0, 0);
     SendMessageToDescendants(m_hWnd, WM_CANCELMODE, 0, 0, TRUE, TRUE);
@@ -1983,5 +1984,5 @@ extern "C" void MS_ABI impl__WinHelpInternal_CWnd__UEAAX_KI_Z(CWnd* pThis, unsig
     if (!pThis) {
         return;
     }
-    impl__WinHelpW_CWnd__UEAAX_KI_Z(pThis, dwData, nCmd);
+    openmfc::detail::Virtual<33>(impl__WinHelpW_CWnd__UEAAX_KI_Z)(pThis, dwData, nCmd);
 }

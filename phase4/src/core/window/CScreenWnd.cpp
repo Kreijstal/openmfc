@@ -29,6 +29,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include "detail/VirtualCall.h"
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
@@ -148,7 +149,7 @@ extern "C" int MS_ABI impl__Create_CScreenWnd__UEAAHPEAVCMFCColorDialog___Z(void
     HCURSOR hCursor = ::LoadCursorW(hInst, MAKEINTRESOURCEW(kIdcAfxBarresColor));
     const wchar_t* lpszClass = impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
         CS_SAVEBITS, hCursor, reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1)), nullptr);
-    return impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z(
+    return openmfc::detail::Virtual<24>(impl__CreateEx_CWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAV1_IPEAX_Z)(
         static_cast<CWnd*>(pThis), WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW, lpszClass, L"",
         WS_POPUP | WS_VISIBLE, rect, nullptr, 0, nullptr);
 }

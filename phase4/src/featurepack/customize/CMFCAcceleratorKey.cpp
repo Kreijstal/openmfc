@@ -2,6 +2,7 @@
 // Sources: global_cmfcacceleratorkey.cpp
 
 #include "detail/CMFCAcceleratorKeySupport.h"
+#include "detail/ClassTables.h"
 
 // Layout used by the destructor body below (class is not declared in include/openmfc).
 static_assert(sizeof(S_Cmfcacceleratorkey) == 16, "CMFCAcceleratorKey size");
@@ -11,6 +12,7 @@ static_assert(offsetof(S_Cmfcacceleratorkey, m_lpAccel) == 8, "CMFCAcceleratorKe
 // Symbol: ??0CMFCAcceleratorKey@@QEAA@PEAUtagACCEL@@@Z
 extern "C" void* MS_ABI
 impl___0CMFCAcceleratorKey__QEAA_PEAUtagACCEL___Z(void* pThis, LPACCEL lpAccel) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCAcceleratorKey);
     S_Cmfcacceleratorkey* self = (S_Cmfcacceleratorkey*)pThis;
     self->vfptr    = (void*)&g_CMFCAcceleratorKey_vtbl[0];
     self->m_lpAccel = lpAccel;
@@ -19,6 +21,7 @@ impl___0CMFCAcceleratorKey__QEAA_PEAUtagACCEL___Z(void* pThis, LPACCEL lpAccel) 
 // Symbol: ??0CMFCAcceleratorKey@@QEAA@XZ
 extern "C" void* MS_ABI
 impl___0CMFCAcceleratorKey__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCAcceleratorKey);
     S_Cmfcacceleratorkey* self = (S_Cmfcacceleratorkey*)pThis;
     self->vfptr    = (void*)&g_CMFCAcceleratorKey_vtbl[0];
     self->m_lpAccel = NULL;

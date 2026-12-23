@@ -2,12 +2,14 @@
 // Sources: global_colecontrollock.cpp
 
 #include "detail/COleControlLockSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0COleControlLock@@QEAA@AEBU_GUID@@@Z
 // COleControlLock::COleControlLock(REFCLSID clsid)
 //   Copies the requested class id and clears the class-factory / lock-list
 //   pointers; the object begins life holding no lock.
 extern "C" void* MS_ABI impl___0COleControlLock__QEAA_AEBU_GUID___Z(void* pThis, const GUID* clsid) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::COleControlLock);
     S_Colecontrollock* self = (S_Colecontrollock*)pThis;
     self->vfptr = (void*)&g_COleControlLock_vtbl[0];
     if (clsid)

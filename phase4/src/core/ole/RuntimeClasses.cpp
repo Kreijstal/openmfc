@@ -76,9 +76,13 @@
 #define FRAMES_DOCS_PREVIEW_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
+#define FRAMES_DOCS_PREVIEW_DESC_CREATE(Cls, Size, Schema, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
 FRAMES_DOCS_PREVIEW_DESC(COleCntrFrameWndEx, 1352, 0xFFFF, &CFrameWnd::classCFrameWnd);
 FRAMES_DOCS_PREVIEW_DESC(COlePropertyPage, 512, 0xFFFF, &CDialog::classCDialog);
-FRAMES_DOCS_PREVIEW_DESC(CRichEditCntrItem, 256, 0x00000000, &COleClientItem::classCOleClientItem);
+static CRuntimeClass& classCRichEditCntrItem = CRichEditCntrItem::classCRichEditCntrItem;
 #undef FRAMES_DOCS_PREVIEW_DESC
 
 #define FRAMES_DOCS_PREVIEW_GETTERS(Cls, GetThisSym, GetRtSym) \
@@ -128,7 +132,7 @@ CRuntimeClass classCOleServerDocEx = {
     &_openmfc_gb_COleServerDocEx, nullptr, nullptr
 };
 
-OLED_DESC(COleObjectFactory,    136, &CCmdTarget::classCCmdTarget);
+static CRuntimeClass& classCOleObjectFactory = COleObjectFactory::classCOleObjectFactory;
 #undef OLED_DESC
 
 // Two exported getters per class via a macro; the literal "// Symbol:" marker
@@ -184,11 +188,15 @@ OLED_DESC(COleObjectFactory,    136, &CCmdTarget::classCCmdTarget);
 #define OF_DESC(Cls, Size, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
+#define OF_DESC_CREATE(Cls, Size, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), 0xFFFF, &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
 
 // OLE common dialogs (DECLARE_DYNAMIC) -> COleDialog.
-OF_DESC(COleInsertDialog,       1008, &COleDialog::classCOleDialog);
+static CRuntimeClass& classCOleInsertDialog = COleInsertDialog::classCOleInsertDialog;
 OF_DESC(COleLinksDialog,        432,  &COleDialog::classCOleDialog);
-OF_DESC(COlePasteSpecialDialog, 480,  &COleDialog::classCOleDialog);
+static CRuntimeClass& classCOlePasteSpecialDialog = COlePasteSpecialDialog::classCOlePasteSpecialDialog;
 OF_DESC(COlePropertiesDialog,   720,  &COleDialog::classCOleDialog);
 
 // Extended and classic in-place frames share the typed base descriptor.
@@ -198,7 +206,7 @@ CRuntimeClass classCOleIPFrameWndEx = {
     "COleIPFrameWndEx", 1936, 0xffff, &impl__CreateObject_COleIPFrameWndEx__SAPEAVCObject__XZ,
     &_openmfc_gb_COleIPFrameWndEx, nullptr, nullptr
 };
-OF_DESC(COleDocIPFrameWnd,      640,  COleIPFrameWnd::GetThisClass());
+OF_DESC_CREATE(COleDocIPFrameWnd,      640,  COleIPFrameWnd::GetThisClass());
 extern "C" CObject* AFXAPI impl__CreateObject_COleDocIPFrameWndEx__SAPEAVCObject__XZ();
 static CRuntimeClass* AFXAPI _openmfc_gb_COleDocIPFrameWndEx() { return &classCOleDocIPFrameWnd; }
 CRuntimeClass classCOleDocIPFrameWndEx = {

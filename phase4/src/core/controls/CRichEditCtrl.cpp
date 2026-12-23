@@ -79,7 +79,8 @@ BOOL CRichEditCtrl::SetParaFormat(const PARAFORMAT2& pf) {
 }
 BOOL CRichEditCtrl::SetSel(int nStartChar, int nEndChar) {
     if (!m_hWnd) return FALSE;
-    ::SendMessageW(m_hWnd, EM_SETSEL, nStartChar, nEndChar);
+    CHARRANGE range{nStartChar, nEndChar};
+    ::SendMessageW(m_hWnd, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&range));
     return TRUE;
 }
 void CRichEditCtrl::GetSel(int& nStartChar, int& nEndChar) const {
@@ -116,7 +117,7 @@ int CRichEditCtrl::LineFromChar(int nIndex) const {
 }
 int CRichEditCtrl::LineLength(int nLine) const {
     if (!m_hWnd) return 0;
-    return (int)::SendMessageW(m_hWnd, EM_LINELENGTH, LineIndex(nLine), 0);
+    return (int)::SendMessageW(m_hWnd, EM_LINELENGTH, nLine, 0);
 }
 int CRichEditCtrl::GetLineCount() const {
     if (!m_hWnd) return 0;

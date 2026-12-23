@@ -4618,11 +4618,15 @@ public:
     HRESULT GetDHtmlDocument(IHTMLDocument2** ppDocument) override;
 
     // IOleDocumentSite / IDocHostUIHandler
-    virtual HRESULT GetHostInfo(DOCHOSTUIINFO* pInfo);
-    virtual HRESULT GetOptionKeyPath(wchar_t** ppszKey, DWORD dwReserved);
-    virtual HRESULT TranslateUrl(DWORD dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut);
+    // The order of these functions is the order of the slots.
+    virtual BOOL CanAccessExternal();
+    virtual void OnBeforeNavigate(IDispatch* pDisp, const wchar_t* lpszURL);
+    virtual void OnNavigateComplete(IDispatch* pDisp, const wchar_t* lpszURL);
+    virtual void OnDocumentComplete(IDispatch* pDisp, const wchar_t* lpszURL);
+    virtual BOOL IsExternalDispatchSafe();
     virtual HRESULT ShowContextMenu(DWORD dwID, POINT* ppt, IUnknown* pcmdtReserved,
                                     IDispatch* pdispReserved);
+    virtual HRESULT GetHostInfo(DOCHOSTUIINFO* pInfo);
     virtual HRESULT ShowUI(DWORD dwID, IOleInPlaceActiveObject* pActiveObject,
                            IOleCommandTarget* pCommandTarget,
                            IOleInPlaceFrame* pFrame, IOleInPlaceUIWindow* pDoc);
@@ -4634,18 +4638,15 @@ public:
     virtual HRESULT ResizeBorder(LPCRECT prcBorder, IOleInPlaceUIWindow* pUIWindow,
                                   BOOL fRameWindow);
     virtual HRESULT TranslateAcceleratorW(LPMSG lpMsg, const GUID* pguidCmdGroup, DWORD nCmdID);
+    virtual HRESULT GetOptionKeyPath(wchar_t** ppszKey, DWORD dwReserved);
     virtual HRESULT GetDropTarget(IDropTarget* pDropTarget, IDropTarget** ppDropTarget);
     virtual HRESULT GetExternal(IDispatch** ppDispatch);
+    virtual HRESULT TranslateUrl(DWORD dwTranslate, wchar_t* pchURLIn, wchar_t** ppchURLOut);
     virtual HRESULT FilterDataObject(IDataObject* pDO, IDataObject** ppDORet);
-    virtual BOOL IsExternalDispatchSafe();
-    virtual BOOL CanAccessExternal();
     virtual BOOL CreateControlSite(COleControlContainer* pContainer,
                                        COleControlSite** ppSite, UINT nID, REFCLSID clsid);
 
     // Navigation events (virtual - override in derived class)
-    virtual void OnBeforeNavigate(IDispatch* pDisp, const wchar_t* lpszURL);
-    virtual void OnNavigateComplete(IDispatch* pDisp, const wchar_t* lpszURL);
-    virtual void OnDocumentComplete(IDispatch* pDisp, const wchar_t* lpszURL);
 
     // DHTML events
     virtual HRESULT OnDDXError(const wchar_t* lpszId, const wchar_t* lpszError);

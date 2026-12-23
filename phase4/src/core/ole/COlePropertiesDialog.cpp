@@ -7,6 +7,7 @@
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -156,7 +157,7 @@ COleClientItem* ObjInfoItem(void* pThis, unsigned long dwObject) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return nullptr;  // not reached: the thunk throws
     }
-    void* pos = impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ(pDoc);
+    void* pos = openmfc::detail::Virtual<71>(impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ)(pDoc);
     COleClientItem* pItem = nullptr;
     for (unsigned long i = 0; i < dwObject; ++i)
         pItem = static_cast<COleClientItem*>(static_cast<CDocItem*>(
@@ -252,7 +253,7 @@ intptr_t COlePropertiesDialog::DoModal() {
 extern "C" long MS_ABI impl__ConvertObject_XOleUIObjInfo_COlePropertiesDialog__UEAAJKAEBU_GUID___Z(
     void* pThis, unsigned long dwObject, const GUID* clsidNew) {
     COleClientItem* pItem = ObjInfoItem(pThis, dwObject);
-    if (!impl__ConvertTo_COleClientItem__UEAAHAEBU_GUID___Z(pItem, clsidNew)) {
+    if (!openmfc::detail::Virtual<27>(impl__ConvertTo_COleClientItem__UEAAHAEBU_GUID___Z)(pItem, clsidNew)) {
         impl__AfxMessageBox__YAHIII_Z(kAFX_IDP_FAILED_TO_CONVERT, MB_ICONEXCLAMATION,
                                       static_cast<UINT>(-1));
         return E_FAIL;
@@ -478,9 +479,9 @@ extern "C" long MS_ABI impl__SetViewInfo_XOleUIObjInfo_COlePropertiesDialog__UEA
     int nScale = nCurrentScale;
     int bRel = bRelativeToOrig;
     if (dvAspect != static_cast<unsigned long>(-1)) {
-        impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(
+        openmfc::detail::Virtual<29>(impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z)(
             pItem, kOLE_CHANGED_ASPECT, dvAspect);
-        impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z(
+        openmfc::detail::Virtual<23>(impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z)(
             pItem, static_cast<int>(dvAspect));
         if (dvAspect == DVASPECT_ICON) {
             nScale = 100;
@@ -493,11 +494,11 @@ extern "C" long MS_ABI impl__SetViewInfo_XOleUIObjInfo_COlePropertiesDialog__UEA
     if (hMetaPict) {
         (void)impl__SetIconicMetafile_COleClientItem__QEAAHPEAX_Z(pItem, hMetaPict);
         if (pItem->m_nDrawAspect == DVASPECT_ICON)
-            impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z(
+            openmfc::detail::Virtual<29>(impl__OnChange_COleClientItem__UEAAXW4OLE_NOTIFICATION__K_Z)(
                 pItem, kOLE_CHANGED, DVASPECT_ICON);
     }
     if (nScale != -1)
-        impl__OnApplyScale_COlePropertiesDialog__UEAAHPEAVCOleClientItem__HH_Z(
+        openmfc::detail::Virtual<101>(impl__OnApplyScale_COlePropertiesDialog__UEAAHPEAVCOleClientItem__HH_Z)(
             pDlg, pItem, nScale, bRel);
     return S_OK;
 }

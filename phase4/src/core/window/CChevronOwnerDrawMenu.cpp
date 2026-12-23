@@ -3,6 +3,7 @@
 
 #include "detail/CChevronOwnerDrawMenuSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
 
 // Implemented in manual_small_stub_implementations.cpp; this unit had a second, unlinked copy.
 // Symbol: ?DrawItem@CChevronOwnerDrawMenu@@UEAAXPEAUtagDRAWITEMSTRUCT@@@Z
@@ -10,6 +11,7 @@
 // Symbol: ??0CChevronOwnerDrawMenu@@QEAA@XZ
 extern "C" void* MS_ABI
 impl___0CChevronOwnerDrawMenu__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CChevronOwnerDrawMenu);
     S_Cchevronownerdrawmenu* self = (S_Cchevronownerdrawmenu*)pThis;
     self->vfptr        = (void*)&g_CChevronOwnerDrawMenu_vtbl[0];
     self->m_hMenu      = NULL;              // CMenu default

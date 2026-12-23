@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
+#include "detail/MenuFrame.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/CMFCColorButtonSupport.h"
@@ -12,6 +13,9 @@
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
+#include "detail/VirtualCall.h"
+
+extern "C" int impl__m_bAlwaysCallOwnerDraw_CMFCToolBarMenuButton__2HA;
 
 namespace {
 // AFX_GLOBAL_DATA: the one-time init gate at +0 and m_sizeSmallIcon at +0x1a0/+0x1a4
@@ -491,9 +495,13 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
 
     const int index = GetImage();
     if (!glyph.IsRectEmpty()) {
-        if (!customize && (m_nStyle & kMenuChecked)) {
+        const bool indexed = images && index >= 0 && index < images->GetCount();
+        if (m_pWndParent && (!indexed || impl__m_bAlwaysCallOwnerDraw_CMFCToolBarMenuButton__2HA) &&
+            openmfc::detail::menu::Frame(*m_pWndParent).DrawImage(dc, *this, glyph)) {
+            // The frame drew it.
+        } else if (!customize && (m_nStyle & kMenuChecked)) {
             PaintMenuCheck(hdc, glyph, m_bIsRadio != 0, ink);
-        } else if (images && index >= 0 && index < images->GetCount()) {
+        } else if (indexed) {
             if (disabled && grayDisabled)
                 images->Draw(dc, glyph.left, glyph.top + (std::max)(0, (glyph.Height() - cell.cy) / 2),
                              index, FALSE, TRUE);
@@ -859,7 +867,7 @@ extern "C" void MS_ABI impl__SaveBarState_CMFCToolBarMenuButton__UEAAXXZ(CMFCToo
         if (!MbIsKindOf(pUp, pPopupClass)) break;
         pMenu = pUp;
     }
-    impl__SaveState_CMFCPopupMenu__UEAAXXZ(pMenu);
+    openmfc::detail::Virtual<122>(impl__SaveState_CMFCPopupMenu__UEAAXXZ)(pMenu);
 }
 
 // Command objects follow the three scalar menu attributes in the archive.

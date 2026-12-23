@@ -4,6 +4,8 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonCategoryLayout.h"
 #include "detail/RibbonPanelPopup.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 extern "C" void* impl__m_pCurrent_CMFCRibbonMiniToolBar__1PEAV1_EA;
@@ -41,6 +43,7 @@ struct MiniToolBar final : rs::PanelPopup {
         // CMFCRibbonPanelMenuBar::m_bIsFloaty
         const BOOL active = TRUE;
         std::memcpy(bar + 0x1438, &active, sizeof(active));
+        openmfc::detail::tables::InstallOnReturn(this, openmfc::detail::tables::of::CMFCRibbonMiniToolBar);
     }
     ~MiniToolBar() override {
         if (auto hwnd = GetSafeHwnd()) ::DestroyWindow(hwnd);
@@ -124,7 +127,7 @@ LRESULT CALLBACK MiniToolBar::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM 
             state.bIsPressed = FALSE;
             if (!hit) break;
             if (!rs::Items(item).empty() && rs::IsKindOf(item, "CMFCRibbonButton")) {
-                impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ(static_cast<CMFCRibbonButton*>(item));
+                openmfc::detail::Virtual<81>(impl__OnShowPopupMenu_CMFCRibbonButton__MEAAXXZ)(static_cast<CMFCRibbonButton*>(item));
             } else {
                 impl__NotifyCommand_CMFCRibbonBaseElement__QEAAHH_Z(item, TRUE);
                 ::PostMessageW(hwnd, WM_CLOSE, 0, 0);
@@ -180,12 +183,13 @@ bool MiniToolBar::Show(int x, int y, bool withMenu) {
 
 // Symbol: ??0CMFCRibbonMiniToolBar@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonMiniToolBar__QEAA_XZ(void* memory) {
+    const openmfc::detail::tables::InstallOnReturn installTable(memory, openmfc::detail::tables::of::CMFCRibbonMiniToolBar);
     return new (memory) MiniToolBar();
 }
 
 // Symbol: ??1CMFCRibbonMiniToolBar@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonMiniToolBar__UEAA_XZ(MiniToolBar* self) {
-    if (self) self->~MiniToolBar();
+    if (self) self->MiniToolBar::~MiniToolBar();
 }
 
 // Symbol: ?CreateObject@CMFCRibbonMiniToolBar@@SAPEAVCObject@@XZ

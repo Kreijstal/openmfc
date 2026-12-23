@@ -1,4 +1,6 @@
 #include "openmfc/afxstat_.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // CMFCListCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -299,6 +301,7 @@ inline COLORREF ListBkColor(const void* pThis) {
 // ctor's stores (0x6e200) are repeated here because that thunk does not
 // perform them.
 extern "C" void* MS_ABI impl___0CMFCListCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCListCtrl);
     if (pThis == nullptr) return nullptr;
     impl___0CWnd__QEAA_XZ(pThis);
     ListCtrlLayout* s = L(pThis);
@@ -351,7 +354,7 @@ extern "C" void* MS_ABI impl___1CMFCListCtrl__UEAA_XZ(void* pThis) {
 extern "C" int MS_ABI impl__CompareProc_CMFCListCtrl__KAH_J00_Z(__int64 lParam1, __int64 lParam2, __int64 lParamSort) {
     void* pList = reinterpret_cast<void*>(lParamSort);
     if (pList == nullptr) return 0;
-    const int nRes = impl__OnCompareItems_CMFCListCtrl__UEAAH_J0H_Z(pList, lParam1, lParam2, L(pList)->m_iSortedColumn);
+    const int nRes = openmfc::detail::Virtual<94>(impl__OnCompareItems_CMFCListCtrl__UEAAH_J0H_Z)(pList, lParam1, lParam2, L(pList)->m_iSortedColumn);
     return L(pList)->m_bAscending ? nRes : -nRes;
 }
 
@@ -401,7 +404,7 @@ extern "C" void MS_ABI impl__InitHeader_CMFCListCtrl__MEAAXXZ(void* pThis) {
 //     return TRUE;
 extern "C" int MS_ABI impl__InitList_CMFCListCtrl__IEAAHXZ(void* pThis) {
     if (pThis == nullptr) return FALSE;
-    impl__InitHeader_CMFCListCtrl__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<98>(impl__InitHeader_CMFCListCtrl__MEAAXXZ)(pThis);
     impl__InitColors_CMFCListCtrl__IEAAXXZ(pThis);
     return TRUE;
 }
@@ -444,7 +447,7 @@ extern "C" void MS_ABI impl__OnColumnClick_CMFCListCtrl__IEAAXPEAUtagNMHDR__PEA_
         bAscending = nColumnState <= 0;
     }
     const BOOL bAdd = bShiftIsPressed && HeaderOf(pThis)->m_bMultipleSort;
-    impl__Sort_CMFCListCtrl__UEAAXHHH_Z(pThis, iColumn, bAscending, bAdd);
+    openmfc::detail::Virtual<93>(impl__Sort_CMFCListCtrl__UEAAXHHH_Z)(pThis, iColumn, bAscending, bAdd);
     if (pResult != nullptr) *pResult = 0;
 }
 
@@ -622,7 +625,7 @@ extern "C" void MS_ABI impl__OnStyleChanged_CMFCListCtrl__IEAAXHPEAUtagSTYLESTRU
     if (lpStyleStruct == nullptr) return;
     if ((lpStyleStruct->styleNew & LVS_REPORT) && !(lpStyleStruct->styleOld & LVS_REPORT)) {
         if (HeaderHWnd(pThis) == nullptr) {
-            impl__InitHeader_CMFCListCtrl__MEAAXXZ(pThis);
+            openmfc::detail::Virtual<98>(impl__InitHeader_CMFCListCtrl__MEAAXXZ)(pThis);
         }
     }
 }

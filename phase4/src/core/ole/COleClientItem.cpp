@@ -16,6 +16,7 @@
 #include <memory>
 #include <new>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxmfc.h"
@@ -306,8 +307,15 @@ extern "C" int MS_ABI impl__CreateCloneFrom_COleClientItem__QEAAHPEBV1__Z(
 extern "C" int MS_ABI impl__FinishCreate_COleClientItem__MEAAHJ_Z(
         COleClientItem* pThis, long hr) {
     if (!pThis) return FALSE;
+    bool failed = !pThis->m_lpObject;
+    try {
+        pThis->CheckGeneral(hr);
+    } catch (CException* error) {
+        error->Delete();
+        failed = true;
+    }
     pThis->m_scLast = hr;
-    if (FAILED(hr) || !pThis->m_lpObject) {
+    if (failed || FAILED(hr)) {
         pThis->COleClientItem::Release(OLECLOSE_NOSAVE);
         pThis->m_retailTail.m_nItemState = OLE_EMPTY;
         return FALSE;
@@ -970,10 +978,10 @@ COleClientItem::Auxiliary& COleClientItem::AuxiliaryState() const {
 COleClientItem::COleClientItem(COleDocument* pContainerDoc) {
     m_pDocument = pContainerDoc;
     GetClientItemState(this, true);
-    if (pContainerDoc) AddDocumentItem(pContainerDoc, this);
+    if (pContainerDoc) pContainerDoc->AddItem(this);
 }
 COleClientItem::~COleClientItem() {
-    if (GetDocument()) RemoveDocumentItem(GetDocument(), this);
+    if (GetDocument()) GetDocument()->RemoveItem(this);
     COleClientItem::Release(OLECLOSE_NOSAVE);
     RemoveClientItemState(this);
 }
@@ -1624,7 +1632,7 @@ extern "C" int MS_ABI impl__GetLinkSourceData_COleClientItem__IEAAHPEAUtagSTGMED
         if (FAILED(hrMk)) return FALSE;
     } else {
         IOleClientSite* pSite =
-            impl__GetClientSite_COleClientItem__MEAAPEAUIOleClientSite__XZ(pThis);
+            openmfc::detail::Virtual<50>(impl__GetClientSite_COleClientItem__MEAAPEAUIOleClientSite__XZ)(pThis);
         if (!pSite) return FALSE;
         if (FAILED(pSite->GetMoniker(OLEGETMONIKER_TEMPFORUSER,
                                      OLEWHICHMK_OBJFULL, &pmk))) {
@@ -1971,10 +1979,9 @@ extern "C" int MS_ABI impl__OnScrollBy_COleClientItem__MEAAHVCSize___Z(
     CSplitterWnd* pSplitter =
         impl__GetParentSplitter_CView__SAPEAVCSplitterWnd__PEBVCWnd__H_Z(pView, FALSE);
     if (pSplitter) {
-        return impl__DoScrollBy_CSplitterWnd__UEAAHPEAVCView__VCSize__H_Z(
-            pSplitter, pView, sizeExtent, TRUE);
+        return pSplitter->DoScrollBy(pView, CSize(static_cast<int>(sizeExtent), static_cast<int>(sizeExtent >> 32)), TRUE);
     }
-    return impl__OnScrollBy_CView__UEAAHVCSize__H_Z(pView, sizeExtent, TRUE);
+    return pView->OnScrollBy(CSize(static_cast<int>(sizeExtent), static_cast<int>(sizeExtent >> 32)), TRUE);
 }
 
 // Symbol: ?OnSetMenu@COleClientItem@@UEAAXPEAVCMenu@@PEAXPEAUHWND__@@@Z

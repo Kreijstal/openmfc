@@ -258,6 +258,7 @@ struct PopupMenuState {
     HWND parentWindow = nullptr;
     HWND commandWindow = nullptr;
     HWND previousFocus = nullptr;
+    HWND previousMenu = nullptr;
     CMFCToolBarMenuButton* parentButton = nullptr;
     CMFCPopupMenu* parentPopup = nullptr;
     CMFCPopupMenu* childPopup = nullptr;

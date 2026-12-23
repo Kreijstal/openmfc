@@ -22,6 +22,11 @@
 #include <cwchar>
 #include <new>   // placement new only
 #include <commctrl.h>   // ImageList_* (comctl32 is on the phase4 link line)
+#include "detail/VirtualCall.h"
+extern "C" void MS_ABI impl__AdjustLayout_CMFCTasksPaneToolBar__MEAAXXZ(void* pThis);
+extern "C" void MS_ABI impl__AdjustLocations_CMFCTasksPaneToolBar__MEAAXXZ(void* pThis);
+extern "C" int MS_ABI impl__OnUserToolTip_CMFCTasksPaneToolBar__MEBAHPEAVCMFCToolBarButton__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const void* pThis, void* pButtonArg, void* pStrTTText);
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCTasksPaneToolBar__KAPEBUAFX_MSGMAP__XZ();
 
 // ---------------------------------------------------------------------------
@@ -323,6 +328,14 @@ public:
         return impl__GetThisClass_CMFCTasksPaneToolBar__SAPEAUCRuntimeClass__XZ();
     }
     const AFX_MSGMAP* GetMessageMap() const override { return impl__GetThisMessageMap_CMFCTasksPaneToolBar__KAPEBUAFX_MSGMAP__XZ(); }
+    void AdjustLayout() override { impl__AdjustLayout_CMFCTasksPaneToolBar__MEAAXXZ(this); }
+    void AdjustLocations() override { impl__AdjustLocations_CMFCTasksPaneToolBar__MEAAXXZ(this); }
+    BOOL OnUserToolTip(CMFCToolBarButton* button, CString& text) const override {
+        return impl__OnUserToolTip_CMFCTasksPaneToolBar__MEBAHPEAVCMFCToolBarButton__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(this, button, &text);
+    }
+    BOOL AllowShowOnList() const override { return FALSE; }
+    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
+    BOOL IsButtonExtraSizeAvailable() const override { return FALSE; }
     CMFCToolBarButton* back = nullptr;
     CMFCToolBarButton* forward = nullptr;
 };
@@ -423,7 +436,7 @@ struct TaskHit {
         long long packed;
         std::memcpy(&packed, &pt, sizeof(pt));
         group = static_cast<TPGroup*>(
-            impl__GroupCaptionHitTest_CMFCTasksPane__MEBAPEAVCMFCTasksPaneTaskGroup__VCPoint___Z(pane, packed));
+            openmfc::detail::Virtual<251>(impl__GroupCaptionHitTest_CMFCTasksPane__MEBAPEAVCMFCTasksPaneTaskGroup__VCPoint___Z)(pane, packed));
         task = static_cast<TPTask*>(impl__TaskHitTest_CMFCTasksPane__IEBAPEAVCMFCTasksPaneTask__VCPoint___Z(pane, packed));
     }
 };
@@ -441,7 +454,7 @@ struct TaskHit {
 inline void RetailRefresh(CMFCTasksPane* pThis, unsigned int rdwFlags) {
     if (!pThis->m_hWnd) return;
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
     ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, rdwFlags);
 }
 
@@ -597,7 +610,7 @@ void* MS_ABI TpTaskDeletingDtor(void* p, unsigned int flags) {
     if (t->m_hwndTask != nullptr && t->m_bAutoDestroyWindow != 0) {
         CWnd* pWnd = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(t->m_hwndTask);
         if (pWnd != nullptr) {
-            impl__DestroyWindow_CWnd__UEAAHXZ(pWnd);
+            openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pWnd);
         } else {
             ::DestroyWindow(t->m_hwndTask);
         }
@@ -831,7 +844,7 @@ static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd @0x40");
 BOOL TpForceShowNavToolbar(const CMFCTasksPane* pThis) {
     const BOOL bIsAttached =
         impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(pThis) != nullptr;
-    void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, TRUE);
+    void* pMiniFrame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pThis, TRUE);
     const BOOL bNonTasksPaneMiniFrame =
         pMiniFrame != nullptr &&
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
@@ -931,10 +944,10 @@ extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPane__MEAAXI_Z(
     if (!pThis) return;
     switch (nHit) {
     case 0x17:
-        impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<234>(impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ)(pThis);
         break;
     case 0x18:
-        impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<235>(impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ)(pThis);
         break;
     case 0x19: {
         void* pBtn = impl__FindButtonByHit_CDockablePane__IEBAPEAVCMFCCaptionButton__I_Z(
@@ -942,7 +955,7 @@ extern "C" void MS_ABI impl__OnPressButtons_CMFCTasksPane__MEAAXI_Z(
         if (pBtn == nullptr) break;
         TP* self = View(pThis);
         self->m_bMenuBtnPressed = TRUE;
-        impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z(pThis, pBtn, pThis);
+        openmfc::detail::Virtual<237>(impl__OnPressOtherButton_CMFCTasksPane__UEAAXPEAVCMFCCaptionMenuButton__PEAVCWnd___Z)(pThis, pBtn, pThis);
         self->m_bMenuBtnPressed = FALSE;
         break;
     }
@@ -980,7 +993,7 @@ extern "C" void MS_ABI impl__OnForward_CMFCTasksPane__IEAAXXZ(
             return;
         }
     }
-    impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<235>(impl__OnPressForwardButton_CMFCTasksPane__UEAAXXZ)(pThis);
 }
 // CMFCTasksPane::OnHome -- retail (RVA 0x14b230) is a pure tail call to
 // vtable slot 0x760, which points at OnPressHomeButton; reproduced directly.
@@ -989,7 +1002,7 @@ extern "C" void MS_ABI impl__OnHome_CMFCTasksPane__IEAAXXZ(
     CMFCTasksPane* pThis)
 {
     if (!pThis) return;
-    impl__OnPressHomeButton_CMFCTasksPane__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<236>(impl__OnPressHomeButton_CMFCTasksPane__UEAAXXZ)(pThis);
 }
 // CMFCTasksPane::OnOther -- transcribed from mfc140u RVA 0x14b270, whose whole
 // body is `SetActivePage(CMFCPopupMenuBar::m_nLastCommandIndex)` (a tail jump
@@ -1006,7 +1019,7 @@ extern "C" void MS_ABI impl__OnOther_CMFCTasksPane__IEAAXXZ(
 extern "C" void MS_ABI impl__OnClose_CMFCTasksPane__IEAAXXZ(
     CMFCTasksPane* pThis)
 {
-    if (pThis) impl__ShowPane_CBasePane__UEAAXHHH_Z(pThis, FALSE, FALSE, FALSE);
+    if (pThis) openmfc::detail::Virtual<139>(impl__ShowPane_CBasePane__UEAAXHHH_Z)(pThis, FALSE, FALSE, FALSE);
 }
 // CMFCTasksPane::OnEraseBkgnd(CDC*) -- retail (RVA 0x3a60) is literally
 // `mov $0x1,%eax; ret` (always erase).
@@ -1051,7 +1064,7 @@ extern "C" void MS_ABI impl__OnSetFont_CMFCTasksPane__IEAAXPEAVCFont__H_Z(
         : nullptr;
     impl__CreateFonts_CMFCTasksPane__IEAAXXZ(pThis);
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
 }
 // Symbol: ?OnSetText@CMFCTasksPane@@IEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSetText_CMFCTasksPane__IEAAHPEB_W_Z(
@@ -1074,10 +1087,10 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCTasksPane__UEAAHJ_Z(
     ::ScreenToClient(pThis->m_hWnd, &pt);
     TaskHit hit(pThis, pt);
     if (hit.group) {
-        impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(hit.group, pThis, &data);
+        openmfc::detail::Virtual<5>(impl__SetACCData_CMFCTasksPaneTaskGroup__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(hit.group, pThis, &data);
         if (self->m_pClickedGroupCaption == hit.group) data.m_bAccState |= 0x200004;
     } else if (hit.task) {
-        impl__SetACCData_CMFCTasksPaneTask__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(hit.task, pThis, &data);
+        openmfc::detail::Virtual<5>(impl__SetACCData_CMFCTasksPaneTask__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(hit.task, pThis, &data);
         if (self->m_pClickedTask == hit.task) data.m_bAccState |= STATE_SYSTEM_FOCUSED;
     }
     return TRUE;
@@ -1136,7 +1149,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCTasksPane__IEAAXIVCPoint___Z(
         int groupIndex = -1, taskIndex = -1;
         if (impl__GetTaskLocation_CMFCTasksPane__QEBAHPEAVCMFCTasksPaneTask__AEAH1_Z(
                 pThis, task, &groupIndex, &taskIndex))
-            impl__OnClickTask_CMFCTasksPane__UEAAXHHI_K_Z(
+            openmfc::detail::Virtual<238>(impl__OnClickTask_CMFCTasksPane__UEAAXHHI_K_Z)(
                 pThis, groupIndex, taskIndex, task->m_uiCommandID, task->m_dwUserData);
     }
 }
@@ -1175,7 +1188,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCTasksPane__IEAAXIVCPoint___Z(
     } else if (!self->m_pClickedTask && !self->m_pClickedGroupCaption && ::GetCapture() == pThis->m_hWnd) {
         ::ReleaseCapture();
     }
-    impl__ShowCommandMessageString_CMFCTasksPane__UEAAXI_Z(pThis, hit.task ? hit.task->m_uiCommandID : UINT(-1));
+    openmfc::detail::Virtual<241>(impl__ShowCommandMessageString_CMFCTasksPane__UEAAXI_Z)(pThis, hit.task ? hit.task->m_uiCommandID : UINT(-1));
     ::UpdateWindow(pThis->m_hWnd);
 }
 // Symbol: ?OnMouseWheel@CMFCTasksPane@@IEAAHIFVCPoint@@@Z
@@ -1224,7 +1237,7 @@ extern "C" void MS_ABI impl__OnDrawTasks_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z
     const auto* page = ActivePage(pThis);
     HDC dc = pDC->m_hDC;
     const int saved = ::SaveDC(dc);
-    impl__OnFillBackground_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(pThis, pDC, rect);
+    openmfc::detail::Virtual<244>(impl__OnFillBackground_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z)(pThis, pDC, rect);
     ::SetBkMode(dc, TRANSPARENT);
     const TaskMetrics metrics(*self);
     auto* images = reinterpret_cast<CImageList*>(self->m_lstIcons);
@@ -1258,7 +1271,7 @@ extern "C" void MS_ABI impl__OnDrawTasks_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z
             ::DrawTextW(dc, RecordText(group->m_strName), -1, &label, DT_NOPREFIX | DT_END_ELLIPSIS | DT_SINGLELINE | DT_VCENTER);
         }
         if (::IsRectEmpty(&group->m_rectGroup)) continue;
-        impl__OnFillTasksGroupInterior_CMFCVisualManager__UEAAXPEAVCDC__VCRect__H_Z(
+        openmfc::detail::Virtual<94>(impl__OnFillTasksGroupInterior_CMFCVisualManager__UEAAXPEAVCDC__VCRect__H_Z)(
             CMFCVisualManager::GetInstance(), pDC, CRect(group->m_rectGroup), group->m_bIsSpecial);
         ::FrameRect(dc, &group->m_rectGroup, ::GetSysColorBrush(COLOR_3DSHADOW));
         for (auto* entry = HeadNode(TaskList(group)); entry; entry = entry->pNext) {
@@ -1293,7 +1306,7 @@ extern "C" void MS_ABI impl__OnFillBackground_CMFCTasksPane__MEAAXPEAVCDC__VCRec
 {
     if (!pThis || !pDC || !pDC->m_hDC) return;
     if (auto* manager = CMFCVisualManager::GetInstance())
-        impl__OnFillTasksPaneBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(manager, pDC, rect);
+        openmfc::detail::Virtual<91>(impl__OnFillTasksPaneBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z)(manager, pDC, rect);
     else
         ::FillRect(pDC->m_hDC, reinterpret_cast<RECT*>(&rect), ::GetSysColorBrush(COLOR_WINDOW));
 }
@@ -1303,7 +1316,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCTasksPane__IEAAXXZ(
 {
     if (!pThis || !pThis->m_hWnd) return;
     CPaintDC dc(pThis);
-    impl__DoPaint_CMFCTasksPane__MEAAXPEAVCDC___Z(pThis, &dc);
+    openmfc::detail::Virtual<155>(impl__DoPaint_CMFCTasksPane__MEAAXPEAVCDC___Z)(pThis, &dc);
 }
 // Symbol: ?OnCreate@CMFCTasksPane@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CMFCTasksPane__IEAAHPEAUtagCREATESTRUCTW___Z(
@@ -1312,7 +1325,7 @@ extern "C" int MS_ABI impl__OnCreate_CMFCTasksPane__IEAAHPEAUtagCREATESTRUCTW___
     if (!pThis || !::IsWindow(pThis->m_hWnd)) return -1;
     if (pThis->CDockablePane::OnCreate(static_cast<CREATESTRUCTW*>(lpCreateStruct)) == -1) return -1;
     auto* self = View(pThis);
-    impl__SetCaptionButtons_CMFCTasksPane__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<230>(impl__SetCaptionButtons_CMFCTasksPane__MEAAXXZ)(pThis);
     if (auto* tip = TasksTooltip(pThis)) {
         RECT empty{};
         for (UINT id = 4; id <= 6; ++id)
@@ -1407,7 +1420,7 @@ extern "C" void MS_ABI impl__OnSettingChange_CMFCTasksPane__IEAAXIPEB_W_Z(
 {
     if (!pThis) return;
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
 }
 // CMFCTasksPane::OnSize(UINT nType, int cx, int cy) -- transcribed from
 // mfc140u RVA 0x1447f0:
@@ -1721,7 +1734,7 @@ extern "C" int MS_ABI impl__AddWindow_CMFCTasksPane__QEAAHHPEAUHWND____HH_K_Z(
     TPTask* pTask = NewTask(pGroup, L"", -1, 0u, dwUserData, hwndTask, bAutoDestroyWindow, nWindowHeight);
     TaskList(pGroup)->AddTail(reinterpret_cast<CObject*>(pTask));
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
     return static_cast<int>(ListCount(TaskList(pGroup))) - 1;
 }
 
@@ -1824,7 +1837,7 @@ extern "C" void MS_ABI impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* 
     if ((self->m_bUseNavigationToolbar != 0 || TpForceShowNavToolbar(pThis)) &&
         ListCount(PageList(pThis)) > 1) {
         CSize size(0, 0);
-        impl__CalcFixedLayout_CMFCToolBar__UEAA_AVCSize__HH_Z(
+        openmfc::detail::Virtual<154>(impl__CalcFixedLayout_CMFCToolBar__UEAA_AVCSize__HH_Z)(
             reinterpret_cast<CMFCToolBar*>(pToolBar), &size, FALSE, TRUE);
         if (size.cy <= 0) size.cy = Toolbar(self).m_sizeCurButtonLocked.cy + 4;
         self->m_rectToolbar = rectClient;
@@ -1841,7 +1854,7 @@ extern "C" void MS_ABI impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* 
     }
 
     self->m_rectTasks = rectClient;
-    if (!self->m_nRowHeight) impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, TRUE);
+    if (!self->m_nRowHeight) openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, TRUE);
     impl__SetScrollSizes_CMFCTasksPane__IEAAXXZ(pThis);
 
     CWnd* pScrollVert = reinterpret_cast<CWnd*>(self->m_wndScrollVert);
@@ -1961,7 +1974,7 @@ extern "C" void MS_ABI impl__ChangeActivePage_CMFCTasksPane__IEAAXHH_Z(CMFCTasks
     impl__RebuildMenu_CMFCTasksPane__IEAAXXZ(pThis);
     self->m_nVertScrollOffset = 0;
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
     ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
     ::UpdateWindow(pThis->m_hWnd);
 }
@@ -2139,12 +2152,12 @@ extern "C" int MS_ABI impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(CMFCT
     toolbar.m_bRouteCommandsViaFrame = FALSE;
     SetNavigationImages(self);
     toolbar.m_Buttons.RemoveAll();
-    impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(&toolbar);
+    openmfc::detail::Virtual<214>(impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ)(&toolbar);
     toolbar.back = toolbar.forward = nullptr;
     // The feature-pack toolbar owns the buttons. The embedded list is also
     // exposed to the history and menu handlers and to SDK inline accessors.
     auto insert = [&](CMFCToolBarButton* button, BYTE style) {
-        if (impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z(&toolbar, button, -1) < 0) {
+        if (openmfc::detail::Virtual<210>(impl__InsertButton_CMFCToolBar__MEAAHPEAVCMFCToolBarButton__H_Z)(&toolbar, button, -1) < 0) {
             delete button;
             return false;
         }
@@ -2190,7 +2203,7 @@ extern "C" int MS_ABI impl__CreateNavigationToolbar_CMFCTasksPane__IEAAHXZ(CMFCT
     if (!populate()) {
         toolbar.DestroyWindow();
         toolbar.m_Buttons.RemoveAll();
-        impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ(&toolbar);
+        openmfc::detail::Virtual<214>(impl__RemoveAllButtons_CMFCToolBar__UEAAXXZ)(&toolbar);
         toolbar.back = toolbar.forward = nullptr;
         return FALSE;
     }
@@ -2206,7 +2219,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCTasksPane__MEAAXPEAVCDC___Z(CMFCTasksPa
     openmfc::detail::cmemdc::S_Cmemdc buffer{};
     impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(&buffer, pDC, pThis);
     auto* dc = buffer.m_bMemDC ? reinterpret_cast<CDC*>(&buffer.m_dcMem) : pDC;
-    impl__OnDrawTasks_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z(pThis, dc, CRect(rect));
+    openmfc::detail::Virtual<245>(impl__OnDrawTasks_CMFCTasksPane__MEAAXPEAVCDC__VCRect___Z)(pThis, dc, CRect(rect));
     impl___1CMemDC__UEAA_XZ(&buffer);
 }
 
@@ -2639,15 +2652,15 @@ extern "C" int MS_ABI impl__LoadState_CMFCTasksPane__UEAAHPEB_WHI_Z(CMFCTasksPan
     {
         TasksPaneSettingsStoreSP regSP;
         void* pStore = regSP.Create(FALSE, TRUE);
-        if (pStore == nullptr || !impl__Open_CSettingsStore__UEAAHPEB_W_Z(pStore, strSection.GetString())) return FALSE;
-        if (!impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z(pStore, L"Settings", &lpbData, &uiDataSize)) return FALSE;
+        if (pStore == nullptr || !openmfc::detail::Virtual<6>(impl__Open_CSettingsStore__UEAAHPEB_W_Z)(pStore, strSection.GetString())) return FALSE;
+        if (!openmfc::detail::Virtual<19>(impl__Read_CSettingsStore__UEAAHPEB_WPEAPEAEPEAI_Z)(pStore, L"Settings", &lpbData, &uiDataSize)) return FALSE;
         try {
             alignas(16) unsigned char fileStorage[sizeof(CMemFile)];
             CMemFile* pFile = static_cast<CMemFile*>(impl___0CMemFile__QEAA_PEAEII_Z(fileStorage, lpbData, uiDataSize, 0));
             alignas(16) unsigned char arStorage[sizeof(CArchive)];
             CArchive* pAr = static_cast<CArchive*>(impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(
                 arStorage, pFile, 1 /* CArchive::load */, 0x1000, nullptr));
-            impl__Serialize_CMFCTasksPane__UEAAXAEAVCArchive___Z(pThis, pAr);
+            openmfc::detail::Virtual<2>(impl__Serialize_CMFCTasksPane__UEAAXAEAVCArchive___Z)(pThis, pAr);
             impl___1CArchive__QEAA_XZ(pAr);
             impl___1CMemFile__UEAA_XZ(pFile);
         } catch (CException* e) {
@@ -2684,7 +2697,7 @@ extern "C" void MS_ABI impl__OnBack_CMFCTasksPane__IEAAXXZ(CMFCTasksPane* pThis)
             return;
         }
     }
-    impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<234>(impl__OnPressBackButton_CMFCTasksPane__UEAAXXZ)(pThis);
 }
 
 // CMFCTasksPane::OnCancel() -- transcribed from mfc140u RVA 0x149aa0:
@@ -2971,7 +2984,7 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCTasksPane__QEAAXH_Z(CMFCTasksPane*
     if (pThis == nullptr) return;
     if (pThis->m_hWnd == nullptr) return;
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
     if (bRedraw != 0) {
         ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr,
                        RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
@@ -3199,7 +3212,7 @@ extern "C" int MS_ABI impl__RemoveTask_CMFCTasksPane__QEAAHHHH_Z(CMFCTasksPane* 
     DeleteViaVtable(tnode->data);
     ListRemove(TaskList(pGroup), tnode);
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
     if (bRedraw != 0) {
         ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
     }
@@ -3377,17 +3390,17 @@ extern "C" int MS_ABI impl__SaveState_CMFCTasksPane__UEAAHPEB_WHI_Z(
             alignas(16) unsigned char arStorage[sizeof(CArchive)];
             CArchive* pAr = static_cast<CArchive*>(impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(
                 arStorage, pFile, 0 /* CArchive::store */, 0x1000, nullptr));
-            impl__Serialize_CMFCTasksPane__UEAAXAEAVCArchive___Z(pThis, pAr);
+            openmfc::detail::Virtual<2>(impl__Serialize_CMFCTasksPane__UEAAXAEAVCArchive___Z)(pThis, pAr);
             impl__Flush_CArchive__QEAAXXZ(pAr);
             impl___1CArchive__QEAA_XZ(pAr);
         }
-        const unsigned int nLen = static_cast<unsigned int>(impl__GetLength_CMemFile__UEBA_KXZ(pFile));
+        const unsigned int nLen = static_cast<unsigned int>(openmfc::detail::Virtual<15>(impl__GetLength_CMemFile__UEBA_KXZ)(pFile));
         unsigned char* pBuf = impl__Detach_CMemFile__QEAAPEAEXZ(pFile);
         if (pBuf != nullptr) {
             TasksPaneSettingsStoreSP regSP;
             void* pStore = regSP.Create(FALSE, FALSE);
-            if (pStore != nullptr && impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pStore, strSection.GetString()))
-                impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z(pStore, L"Settings", pBuf, nLen);
+            if (pStore != nullptr && openmfc::detail::Virtual<5>(impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z)(pStore, strSection.GetString()))
+                openmfc::detail::Virtual<12>(impl__Write_CSettingsStore__UEAAHPEB_WPEAEI_Z)(pStore, L"Settings", pBuf, nLen);
             std::free(pBuf);
         }
         impl___1CMemFile__UEAA_XZ(pFile);
@@ -3803,7 +3816,7 @@ extern "C" void MS_ABI impl__SetScrollSizes_CMFCTasksPane__IEAAXXZ(CMFCTasksPane
             h += self->m_rectToolbar.bottom - self->m_rectToolbar.top;
         }
         self->m_nVertScrollPage = (std::max)(0, h / self->m_nRowHeight - 1);
-        const int nRepos = impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, TRUE);
+        const int nRepos = openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, TRUE);
         int nTotal;
         if (nRepos != 0 && nRepos > h) {
             nTotal = nRepos / self->m_nRowHeight - 1;
@@ -3831,7 +3844,7 @@ extern "C" void MS_ABI impl__SetScrollSizes_CMFCTasksPane__IEAAXXZ(CMFCTasksPane
         si.nPos = self->m_nVertScrollOffset;
         // CWnd::SetScrollInfo(SB_VERT, &si, TRUE), dispatch transcribed (see above).
         CWnd* pBar = static_cast<CWnd*>(
-            impl__GetScrollBarCtrl_CMFCTasksPane__UEBAPEAVCScrollBar__H_Z(pThis, SB_VERT));
+            openmfc::detail::Virtual<32>(impl__GetScrollBarCtrl_CMFCTasksPane__UEBAPEAVCScrollBar__H_Z)(pThis, SB_VERT));
         HWND hWndTarget = pThis->m_hWnd;
         int nBarTarget = SB_VERT;
         if (pBar != nullptr) {
@@ -4041,7 +4054,7 @@ extern "C" int MS_ABI impl__ShowTask_CMFCTasksPane__QEAAHHHHH_Z(
     }
     pTask->m_bVisible = bShow;
     impl__AdjustScroll_CMFCTasksPane__IEAAXXZ(pThis);
-    impl__ReposTasks_CMFCTasksPane__MEAAHH_Z(pThis, FALSE);
+    openmfc::detail::Virtual<250>(impl__ReposTasks_CMFCTasksPane__MEAAHH_Z)(pThis, FALSE);
     if (bRedraw != 0) {
         ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr,
                        RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
@@ -4186,7 +4199,7 @@ extern "C" void MS_ABI impl__UpdateCaption_CMFCTasksPane__IEAAXXZ(CMFCTasksPane*
     const wchar_t* caption = self->m_strCaption;
     if (self->m_bUseNavigationToolbar == 0) {
         void* pTabbed = impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(pThis);
-        void* pMini = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, TRUE);
+        void* pMini = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pThis, TRUE);
         const BOOL bOtherFrame = pMini != nullptr &&
             !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 static_cast<const CObject*>(pMini), impl__GetThisClass_CMFCTasksPaneFrameWnd__SAPEAUCRuntimeClass__XZ());
@@ -4196,9 +4209,9 @@ extern "C" void MS_ABI impl__UpdateCaption_CMFCTasksPane__IEAAXXZ(CMFCTasksPane*
     impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(pThis, caption);
     impl__UpdateMenuButtonText_CMFCTasksPaneToolBar__QEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
         self->m_wndToolBar, &pPage->m_strName);
-    void* pMini = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(pThis, TRUE);
+    void* pMini = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(pThis, TRUE);
     if (pMini != nullptr)
         impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(static_cast<CWnd*>(pMini), nullptr, -1, -1, -1, -1, 0x37);
     else
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(pThis, nullptr, -1, -1, -1, -1, 0x37, nullptr);
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(pThis, nullptr, -1, -1, -1, -1, 0x37, nullptr);
 }

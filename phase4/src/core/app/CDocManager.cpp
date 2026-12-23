@@ -4,9 +4,11 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CWinAppSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CDocManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CDocManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDocManager);
     if (pThis) g_docManagerStates[reinterpret_cast<CDocManager*>(pThis)] = DocManagerState{};
     return pThis;
 }
@@ -19,6 +21,7 @@ extern "C" void MS_ABI impl__AddDocTemplate_CDocManager__UEAAXPEAVCDocTemplate__
     if (!pThis || !pTemplate) return;
     auto& templates = g_docManagerStates[pThis].templates;
     if (std::find(templates.begin(), templates.end(), pTemplate) == templates.end()) {
+        pTemplate->LoadTemplate();
         templates.push_back(pTemplate);
     }
 }
@@ -122,13 +125,50 @@ extern "C" void MS_ABI impl__CloseAllDocuments_CDocManager__UEAAXH_Z(CDocManager
 // Symbol: ?DoPromptFileName@CDocManager@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z
 extern "C" int MS_ABI impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
     CDocManager* pThis, CString* fileName, unsigned int idTitle, unsigned long flags, int bOpenFileDialog, CDocTemplate* pTemplate) {
-    (void)pTemplate;
-    (void)idTitle;
-    if (!pThis || !fileName) return FALSE;
-    CFileDialog dlg(
-        bOpenFileDialog, nullptr, static_cast<const wchar_t*>(*fileName), flags, nullptr, nullptr);
-    if (dlg.DoModal() != IDOK) return FALSE;
-    *fileName = dlg.GetPathName();
+    if (!fileName) return FALSE;
+    // The types of documents that the list offers, and all files at the end.
+    std::vector<CDocTemplate*> types;
+    if (pTemplate) types.push_back(pTemplate);
+    else if (pThis) types = g_docManagerStates[pThis].templates;
+    constexpr int kFilterName = 3, kFilterExtension = 4;   // CDocTemplate::DocStringIndex
+    std::wstring filter;
+    CString firstExtension;
+    const auto add = [&filter](const wchar_t* name, const wchar_t* pattern) {
+        filter.append(name).push_back(L'\0');
+        filter.append(pattern).push_back(L'\0');
+    };
+    for (auto* type : types) {
+        CString name, extension;
+        if (!type->GetDocString(extension, kFilterExtension) || extension.IsEmpty() ||
+            !type->GetDocString(name, kFilterName) || name.IsEmpty()) continue;
+        std::wstring pattern;
+        int start = 0;
+        for (CString part = extension.Tokenize(L";", start); !part.IsEmpty(); part = extension.Tokenize(L";", start)) {
+            if (part[0] != L'.') continue;
+            if (firstExtension.IsEmpty()) firstExtension = part.Mid(1);
+            if (!pattern.empty()) pattern += L';';
+            pattern += L'*';
+            pattern += part;
+        }
+        if (!pattern.empty()) add(name, pattern.c_str());
+    }
+    CString allFiles, title;
+    allFiles.LoadString(0xf002);   // AFX_IDS_ALLFILTER
+    add(allFiles, L"*.*");
+    title.LoadString(idTitle);
+
+    CFileDialog dialog(bOpenFileDialog, nullptr, nullptr, flags, nullptr, nullptr);
+    std::wstring name(static_cast<const wchar_t*>(*fileName));
+    name.resize((std::max)(name.size() + 1, static_cast<size_t>(MAX_PATH)));
+    auto& options = dialog.GetOFN();
+    options.lpstrFilter = filter.c_str();
+    options.nFilterIndex = 1;
+    options.lpstrTitle = title;
+    options.lpstrFile = name.data();
+    options.nMaxFile = static_cast<DWORD>(name.size());
+    if (!firstExtension.IsEmpty()) options.lpstrDefExt = firstExtension;
+    if (dialog.DoModal() != IDOK) return FALSE;
+    *fileName = name.c_str();
     return TRUE;
 }
 // Symbol: ?OnDDECommand@CDocManager@@UEAAHPEA_W@Z

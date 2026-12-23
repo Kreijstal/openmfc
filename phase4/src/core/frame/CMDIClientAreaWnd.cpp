@@ -126,6 +126,8 @@
 #include <cstddef>
 #include <cstring>
 #include <memory>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace openmfc { namespace detail { namespace cmdiclientarea {} } }
 
@@ -661,7 +663,7 @@ CWnd* TabWnd(const void* pTab, int index) {
     return pTab ? static_cast<const CMFCTabCtrl*>(pTab)->GetTabWnd(index) : nullptr;
 }
 int TabFromHwnd(const void* pTab, HWND hWnd) {
-    return impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(
+    return openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(
         static_cast<const CMFCBaseTabCtrl*>(static_cast<const CMFCTabCtrl*>(pTab)), hWnd);
 }
 
@@ -710,11 +712,7 @@ void FrameRecalcLayout(CFrameWnd* pFrame, BOOL bNotify) {
     if (pFrame == nullptr) {
         return;
     }
-    if (CMDIFrameWndEx* pEx = AsFrameEx(pFrame)) {
-        impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pEx, bNotify);
-    } else {
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrame, bNotify);
-    }
+    pFrame->RecalcLayout(bNotify);
 }
 
 } // namespace
@@ -747,6 +745,7 @@ void FrameRecalcLayout(CFrameWnd* pFrame, BOOL bNotify) {
 // header).
 // Symbol: ??0CMDIClientAreaWnd@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMDIClientAreaWnd__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMDIClientAreaWnd);
     if (pThis == nullptr) {
         return pThis;
     }
@@ -1479,7 +1478,7 @@ std::vector<CMDIChildWndEx*> CollectTabbedDocuments(S_CMDIClientAreaWnd& self) {
         auto* child = AsChildEx(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)));
         if (!child) continue;
         ::SetWindowSubclass(window, DocumentSubclass, documentSubclassId, reinterpret_cast<DWORD_PTR>(&self));
-        if (impl__CanShowOnMDITabs_CMDIChildWndEx__UEAAHXZ(child)) children.push_back(child);
+        if (openmfc::detail::Virtual<123>(impl__CanShowOnMDITabs_CMDIChildWndEx__UEAAHXZ)(child)) children.push_back(child);
     }
     return children;
 }
@@ -1502,8 +1501,7 @@ void SyncDocumentTab(const S_CMDIClientAreaWnd& self, CMFCTabCtrl& tabs, CMDIChi
         index = TabFromHwnd(&tabs, child.m_hWnd);
     }
     if (index < 0) return;
-    std::wstring label(::GetWindowTextLengthW(child.m_hWnd) + 1, L'\0');
-    label.resize(::GetWindowTextW(child.m_hWnd, label.data(), static_cast<int>(label.size())));
+    std::wstring label(child.GetFrameText().GetString());
     HICON icon = nullptr;
     if (self.m_mdiTabParams.m_bTabIcons) {
         icon = reinterpret_cast<HICON>(::SendMessageW(child.m_hWnd, WM_GETICON, ICON_SMALL, 0));
@@ -1611,7 +1609,7 @@ extern "C" void MS_ABI impl__ApplyParams_CMDIClientAreaWnd__AEAAXPEAVCMFCTabCtrl
     CMFCBaseTabCtrl* base = AsBaseTab(pTabGroup);
     const CMDITabInfo& params = self->m_mdiTabParams;
     impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(tab, params.m_style);
-    impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z(base, params.m_tabLocation);
+    openmfc::detail::Virtual<160>(impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z)(base, params.m_tabLocation);
     tab->SetCloseButton(params.m_bTabCloseButton);
     tab->EnableActiveTabCloseButton(params.m_bActiveTabCloseButton);
     impl__EnableTabDocumentsMenu_CMFCTabCtrl__QEAAXH_Z(tab, params.m_bDocumentMenu);
@@ -1633,10 +1631,16 @@ extern "C" void MS_ABI impl__CalcWindowRect_CMDIClientAreaWnd__MEAAXPEAUtagRECT_
     auto* self = Self(pThis);
     if (!self || !bounds || self->m_bDisableUpdateTabs) return;
     if (HWND client = WndHandle(self)) {
+        CRect previous;
+        ::GetWindowRect(client, previous);
+        ::MapWindowPoints(nullptr, ::GetParent(client), reinterpret_cast<POINT*>(static_cast<RECT*>(previous)), 2);
         ::SetWindowPos(client, nullptr, bounds->left, bounds->top, bounds->right - bounds->left,
             bounds->bottom - bounds->top, SWP_NOZORDER | SWP_NOACTIVATE);
         if (self->m_bIsMDITabbedGroup) LayoutDocumentGroups(*self);
         else LayoutDocumentTabs(*self);
+        auto* frame = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(client)));
+        if (frame && frame->IsKindOf(CMDIFrameWndEx::GetThisClass()))
+            static_cast<CMDIFrameWndEx*>(frame)->OnSizeMDIClient(previous, CRect(*bounds));
     }
     SelfWnd(self)->CWnd::CalcWindowRect(bounds, adjustType);
 }
@@ -1735,18 +1739,18 @@ extern "C" void* MS_ABI impl__CreateNewTabGroup_CMDIClientAreaWnd__AEAAPEAVCMFCT
     if (pos == nullptr) {
         return nullptr;
     }
-    void* pNew = impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z(pThis, nullptr);
+    void* pNew = openmfc::detail::Virtual<91>(impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z)(pThis, nullptr);
     if (pNew == nullptr) {
         return nullptr;   // deviation, see above
     }
     const int nAlign = bVertical ? kGroupVertAlign : kGroupHorzAlign;
     TabResizeMode(pTabGroup) = nAlign;
-    impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(static_cast<CMFCTabCtrl*>(pTabGroup));
+    openmfc::detail::Virtual<99>(impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ)(static_cast<CMFCTabCtrl*>(pTabGroup));
     ListInsertAfter(self->m_lstTabbedGroups, pos, pNew);
     PublishGroupList(*self);
     if (self->m_lstTabbedGroups.pNodeTail->data != pNew) {
         TabResizeMode(pNew) = nAlign;
-        impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(static_cast<CMFCTabCtrl*>(pNew));
+        openmfc::detail::Virtual<99>(impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ)(static_cast<CMFCTabCtrl*>(pNew));
     }
     self->m_groupAlignment = nAlign;
 
@@ -1863,7 +1867,7 @@ extern "C" void* MS_ABI impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabC
             impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::SetParent(WndHandle(pNew), WndHandle(pParent)));
         }
         impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(static_cast<CMFCTabCtrl*>(pNew), params.m_style);
-        impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z(AsBaseTab(pNew), params.m_tabLocation);
+        openmfc::detail::Virtual<160>(impl__SetLocation_CMFCBaseTabCtrl__UEAAXW4Location_1__Z)(AsBaseTab(pNew), params.m_tabLocation);
     }
     impl__ApplyParams_CMDIClientAreaWnd__AEAAXPEAVCMFCTabCtrl___Z(pThis, pNew);
     if (self->m_bIsMDITabbedGroup)
@@ -2358,7 +2362,7 @@ extern "C" __int64 MS_ABI impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J
     if (GlobalDataInt(kGlobalTaskbarFlag) == 0 || !self->m_bIsMDITabbedGroup) {
         return 0;
     }
-    if (!impl__IsTaskbarInteractionEnabled_CWinApp__UEAAHXZ(pApp)) {
+    if (!openmfc::detail::Virtual<66>(impl__IsTaskbarInteractionEnabled_CWinApp__UEAAHXZ)(pApp)) {
         return 0;
     }
     void* pTab = reinterpret_cast<void*>(lParam);
@@ -2536,10 +2540,10 @@ extern "C" HMENU MS_ABI impl__OnMDISetMenu_CMDIClientAreaWnd__IEAAPEAUHMENU____P
     HMENU hFrameMenu = nullptr;
     CMDIFrameWndEx* pFrame = AsFrameEx(impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(SelfWnd(self)));
     if (pFrame != nullptr && ::IsWindow(WndHandle(pFrame))
-        && !impl__OnSetMenu_CMDIFrameWndEx__MEAAHPEAUHMENU_____Z(pFrame, hmenuFrame)) {
+        && !openmfc::detail::Virtual<122>(impl__OnSetMenu_CMDIFrameWndEx__MEAAHPEAUHMENU_____Z)(pFrame, hmenuFrame)) {
         hFrameMenu = hmenuFrame;
     }
-    return reinterpret_cast<HMENU>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
+    return reinterpret_cast<HMENU>(openmfc::detail::Virtual<73>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z)(
         SelfWnd(self), WM_MDISETMENU, reinterpret_cast<WPARAM>(hFrameMenu), reinterpret_cast<LPARAM>(hmenuWindow)));
 }
 
@@ -2625,7 +2629,7 @@ extern "C" void MS_ABI impl__PreSubclassWindow_CMDIClientAreaWnd__MEAAXXZ(void* 
     if (self == nullptr) {
         return;
     }
-    impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z(pThis, self->m_wndTab);
+    openmfc::detail::Virtual<91>(impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z)(pThis, self->m_wndTab);
 }
 
 // CMDIClientAreaWnd::RemoveTabGroup — transcribed from retail entry RVA
@@ -2676,7 +2680,7 @@ extern "C" void MS_ABI impl__RemoveTabGroup_CMDIClientAreaWnd__QEAAXPEAVCMFCTabC
         CMFCTabCtrl* pLast = AsTabCtrl(self->m_lstTabbedGroups.pNodeTail->data);
         if (pLast != nullptr) {   // retail stores through NULL here
             TabResizeMode(pLast) = kGroupNoAlign;
-            impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(pLast);
+            openmfc::detail::Virtual<99>(impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ)(pLast);
         }
     }
     if (self->m_lstTabbedGroups.nCount <= 1) {
@@ -2821,7 +2825,7 @@ void WriteSessionWindows(CArchive& ar, S_CMDIClientAreaWnd& self, MdiSession& se
     std::vector<SessionDocument> windows;
     for (HWND hwnd = ::GetWindow(client, GW_CHILD); hwnd; hwnd = ::GetWindow(hwnd, GW_HWNDNEXT)) {
         auto* child = AsChildEx(static_cast<CWnd*>(CWnd::FromHandlePermanent(hwnd)));
-        if (!child || !impl__CanShowOnMDITabs_CMDIChildWndEx__UEAAHXZ(child)) continue;
+        if (!child || !openmfc::detail::Virtual<123>(impl__CanShowOnMDITabs_CMDIChildWndEx__UEAAHXZ)(child)) continue;
         auto document = CaptureSessionDocument(session, *child);
         if (!::GetWindowPlacement(hwnd, &document.placement)) continue;
         document.active = hwnd == active;
@@ -2928,7 +2932,7 @@ CMDIChildWndEx* ReopenSessionDocument(S_CMDIClientAreaWnd& self, const SessionDo
         if (!child) child = frame->CreateNewWindow(doc.path, doc.state);
     } else if (doc.paneId != -1) {
         auto* manager = openmfc::detail::mfccore::DockingManagerForMdiFrame(frame);
-        auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(manager, doc.paneId, TRUE);
+        auto* pane = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(manager, doc.paneId, TRUE);
         if (!pane) {
             auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetDlgItem(frame->m_hWnd, doc.paneId)));
             if (window && window->IsKindOf(RUNTIME_CLASS(CDockablePane))) pane = static_cast<CDockablePane*>(window);
@@ -3070,7 +3074,7 @@ void RestoreSession(S_CMDIClientAreaWnd& self, const MdiSession& session) {
     } else if (session.groups) {
         HWND fallback = nullptr;
         for (const auto& group : session.tabGroups) {
-            auto* tabs = static_cast<CMFCTabCtrl*>(impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z(&self, nullptr));
+            auto* tabs = static_cast<CMFCTabCtrl*>(openmfc::detail::Virtual<91>(impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z)(&self, nullptr));
             if (!tabs) break;
             const HWND current = RestoreSessionGroup(self, *tabs, group, true);
             if (tabs->GetTabsCount() == 0) {
@@ -3107,7 +3111,7 @@ extern "C" int MS_ABI impl__SaveState_CMDIClientAreaWnd__QEAAHPEB_WI_Z(void* pTh
     try {
         CMemFile file;
         CArchive archive(&file, CArchive::store | CArchive::bNoFlushOnDelete);
-        impl__Serialize_CMDIClientAreaWnd__UEAAXAEAVCArchive___Z(self, &archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CMDIClientAreaWnd__UEAAXAEAVCArchive___Z)(self, &archive);
         archive.Close();
         const auto size = file.GetLength();
         if (!size || size > maxMdiProfileBytes) return FALSE;
@@ -3139,7 +3143,7 @@ extern "C" int MS_ABI impl__LoadState_CMDIClientAreaWnd__QEAAHPEB_WI_Z(void* pTh
     try {
         CMemFile file(bytes.data(), size);
         CArchive archive(&file, CArchive::load | CArchive::bNoFlushOnDelete);
-        impl__Serialize_CMDIClientAreaWnd__UEAAXAEAVCArchive___Z(self, &archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CMDIClientAreaWnd__UEAAXAEAVCArchive___Z)(self, &archive);
         archive.Close();
         return TRUE;
     } catch (CException* error) {
@@ -3262,12 +3266,12 @@ extern "C" void MS_ABI impl__SetActiveTab_CMDIClientAreaWnd__QEAAXPEAUHWND_____Z
             impl__InvalidateTab_CMFCBaseTabCtrl__QEAAXH_Z(AsBaseTab(pActive), ActiveTab(pActive));
         }
         TabActiveInMDIGroup(pGroup) = TRUE;
-        impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(static_cast<CMFCTabCtrl*>(pGroup), iTab);
+        openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z)(static_cast<CMFCTabCtrl*>(pGroup), iTab);
         impl__InvalidateTab_CMFCBaseTabCtrl__QEAAXH_Z(AsBaseTab(pGroup), ActiveTab(pGroup));
     } else if (self->m_bTabIsVisible) {
         int iTab = TabFromHwnd(self->m_wndTab, hWnd);
         if (iTab >= 0) {
-            impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(EmbeddedTab(self), iTab);
+            openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z)(EmbeddedTab(self), iTab);
         }
     }
 }
@@ -3319,7 +3323,7 @@ extern "C" void MS_ABI impl__UpdateMDITabbedGroups_CMDIClientAreaWnd__QEAAXH_Z(v
     }
     if (children.empty()) return;
     if (!groups.pNodeHead) {
-        auto* tabs = impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z(self, nullptr);
+        auto* tabs = openmfc::detail::Virtual<91>(impl__CreateTabGroup_CMDIClientAreaWnd__UEAAPEAVCMFCTabCtrl__PEAV2__Z)(self, nullptr);
         if (!tabs) return;
         ListAddTail(groups, tabs);
         PublishGroupList(*self);

@@ -16,6 +16,7 @@
 #include "detail/WincoreSupport.h"
 #include <memory>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 // COleClientItem / COleServerDoc methods, wave 2 (ole-2). Every function here
 // was decoded from the retail mfc140u export (ordinal -> RVA -> objdump, see
@@ -1258,8 +1259,8 @@ extern "C" void MS_ABI impl__OnFileSaveCopyAs_COleServerDoc__IEAAXXZ(COleServerD
 // Symbol: ?OnFileUpdate@COleServerDoc@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileUpdate_COleServerDoc__IEAAXXZ(COleServerDoc* pThis) {
     if (!pThis) return;
-    impl__UpdateModifiedFlag_COleDocument__UEAAXXZ(pThis);
-    impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(pThis);
+    pThis->UpdateModifiedFlag();
+    openmfc::detail::Virtual<85>(impl__OnUpdateDocument_COleServerDoc__UEAAHXZ)(pThis);
 }
 
 // ---- sibling thunks used by the bodies below (each definition was read) ----
@@ -1631,7 +1632,7 @@ void COleServerDoc::OnShowControlBars(CFrameWnd* frame, BOOL show) {
         frame->ShowControlBar(bar, show, TRUE);
     }
     if (auto* manager = InPlaceDockManager(frame))
-        openmfc::detail::olecore::impl__ShowPanes_CDockingManager__UEAAHH_Z(manager, show);
+        openmfc::detail::Virtual<22>(impl__ShowPanes_CDockingManager__UEAAHH_Z)(manager, show);
 }
 
 // COleServerDoc::OnShowDocument(BOOL) — retail RVA 0x266790 (mfc140u),
@@ -1739,7 +1740,7 @@ extern "C" void MS_ABI impl__OnShowDocument_COleServerDoc__MEAAXH_Z(
             CView* pView = pThis->GetNextView(pos);
             CFrameWnd* pActive = nullptr;
             const auto close = [&](CFrameWnd* frame) {
-                impl__PreCloseFrame_CDocument__UEAAXPEAVCFrameWnd___Z(pThis, frame);
+                openmfc::detail::Virtual<57>(impl__PreCloseFrame_CDocument__UEAAXPEAVCFrameWnd___Z)(pThis, frame);
                 if (frame == pMainFrame) frame->ActivateFrame(SW_HIDE);
                 else frame->DestroyWindow();
             };
@@ -2521,7 +2522,7 @@ extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleServerDoc__UEAAJPEAUISt
     COleServerDoc* pThis = DocFromPart(pThisItf, kOff_m_xPersistStorage);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     try {
-        impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(pThis, static_cast<IStorage*>(pStg));
+        openmfc::detail::Virtual<103>(impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z)(pThis, static_cast<IStorage*>(pStg));
         return S_OK;
     } catch (CException* error) {
         return ProcessAndDelete(error);
@@ -2638,7 +2639,7 @@ extern "C" long MS_ABI impl__Load_XPersistStorage_COleServerDoc__UEAAJPEAUIStora
     long sc = S_OK;
     try {
         ++DeferErrorDepth(pThis);
-        impl__OnOpenEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(pThis, static_cast<IStorage*>(pStg));
+        openmfc::detail::Virtual<104>(impl__OnOpenEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z)(pThis, static_cast<IStorage*>(pStg));
     } catch (CException* error) {
         sc = ProcessAndDelete(error);
     } catch (...) {
@@ -2683,7 +2684,7 @@ extern "C" long MS_ABI impl__OnFrameWindowActivate_XOleInPlaceActiveObject_COleS
     COleServerDoc* pThis = DocFromPart(pThisItf, kOff_m_xOleInPlaceActiveObject);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     try {
-        impl__OnFrameWindowActivate_COleServerDoc__MEAAXH_Z(pThis, fActivate);
+        openmfc::detail::Virtual<98>(impl__OnFrameWindowActivate_COleServerDoc__MEAAXH_Z)(pThis, fActivate);
         return S_OK;
     } catch (CException* error) {
         if (error) error->Delete();

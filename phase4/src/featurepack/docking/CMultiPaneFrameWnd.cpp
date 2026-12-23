@@ -58,6 +58,7 @@
 #include <mutex>
 #include <new>
 #include <vector>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling exports.  Every declaration was located with grep before being
@@ -67,6 +68,7 @@
 // ---------------------------------------------------------------------------
 // CPaneFrameWnd (docking/CPaneFrameWnd.cpp unless noted; ctor/dtor in
 // docking/Thunks.cpp:1138 / :1163)
+extern "C" CString* impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(void*, CString*);
 extern "C" void* MS_ABI impl___0CPaneFrameWnd__QEAA_XZ(void* pThis);
 extern "C" void  MS_ABI impl___1CPaneFrameWnd__UEAA_XZ(void* pThis);
 extern "C" void  MS_ABI impl__AddPane_CPaneFrameWnd__UEAAXPEAVCBasePane___Z(void* pThis, void* pPane);
@@ -337,8 +339,8 @@ inline bool ManagerIsEmpty(void* pThis) {
 BOOL DockableCanAcceptPane(const CDockablePane* pThis, const void* pBar) {
     if (pThis == nullptr) return FALSE;
     if (AsDockable(const_cast<void*>(pBar)) == nullptr) return FALSE;
-    if (impl__IsDocked_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(pThis))) return TRUE;
-    return impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ(pThis) ? TRUE : FALSE;
+    if (openmfc::detail::Virtual<92>(impl__IsDocked_CBasePane__UEBAHXZ)(static_cast<const CBasePane*>(pThis))) return TRUE;
+    return openmfc::detail::Virtual<108>(impl__IsInFloatingMultiPaneFrameWnd_CDockablePane__UEBAHXZ)(pThis) ? TRUE : FALSE;
 }
 
 // Roll-up timer gate shared by OnSetRollUpTimer / OnKillRollUpTimer (0x92c70 /
@@ -402,7 +404,7 @@ const AFX_MSGMAP* CMultiPaneFrameWnd::GetMessageMap() const {
 
 void CMultiPaneFrameWnd::AddPane(CBasePane* pane) {
     if (!AsDockable(pane) || !ManagerIsEmpty(this)) return;
-    impl__AddPane_CPaneContainerManager__UEAAXPEAVCDockablePane___Z(GetContainerManager(), pane);
+    openmfc::detail::Virtual<9>(impl__AddPane_CPaneContainerManager__UEAAXPEAVCDockablePane___Z)(GetContainerManager(), pane);
     CPaneFrameWnd::AddPane(pane);
     AdjustLayout();
 }
@@ -414,12 +416,12 @@ void CMultiPaneFrameWnd::RemovePane(CBasePane* pane, BOOL destroy) {
 }
 
 CWnd* CMultiPaneFrameWnd::GetPane() const {
-    return static_cast<CWnd*>(impl__GetFirstPane_CPaneContainerManager__UEBAPEAVCBasePane__XZ(
+    return static_cast<CWnd*>(openmfc::detail::Virtual<30>(impl__GetFirstPane_CPaneContainerManager__UEBAPEAVCBasePane__XZ)(
         const_cast<void*>(GetContainerManager())));
 }
 
 CWnd* CMultiPaneFrameWnd::GetFirstVisiblePane() const {
-    return static_cast<CWnd*>(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ(
+    return static_cast<CWnd*>(openmfc::detail::Virtual<32>(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ)(
         const_cast<void*>(GetContainerManager())));
 }
 
@@ -427,7 +429,7 @@ void CMultiPaneFrameWnd::AdjustLayout() {
     RECT bounds{};
     if (!::GetClientRect(m_hWnd, &bounds)) return;
     void* batch = ::BeginDeferWindowPos(8);
-    impl__ResizePaneContainers_CPaneContainerManager__UEAAXVCRect__AEAPEAX_Z(GetContainerManager(), &bounds, &batch);
+    openmfc::detail::Virtual<16>(impl__ResizePaneContainers_CPaneContainerManager__UEAAXVCRect__AEAPEAX_Z)(GetContainerManager(), &bounds, &batch);
     if (batch) ::EndDeferWindowPos(static_cast<HDWP>(batch));
 }
 
@@ -436,7 +438,7 @@ int CMultiPaneFrameWnd::OnCreate(CREATESTRUCTW* create) {
 }
 
 void CMultiPaneFrameWnd::OnClose() {
-    impl__CloseMiniFrame_CMultiPaneFrameWnd__UEAAXXZ(this);
+    openmfc::detail::Virtual<139>(impl__CloseMiniFrame_CMultiPaneFrameWnd__UEAAXXZ)(this);
 }
 
 extern "C" void MS_ABI impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(void*);
@@ -451,7 +453,7 @@ void CMultiPaneFrameWnd::OnSize(UINT type, int, int) {
 
 LRESULT CMultiPaneFrameWnd::OnCaptionDoubleClick(WPARAM hit, LPARAM) {
     if (hit != HTCAPTION) return Default();
-    impl__OnDockToRecentPos_CMultiPaneFrameWnd__UEAAXXZ(this);
+    openmfc::detail::Virtual<104>(impl__OnDockToRecentPos_CMultiPaneFrameWnd__UEAAXXZ)(this);
     return 0;
 }
 
@@ -501,10 +503,7 @@ extern "C" void* MS_ABI impl__GetPane_CMultiPaneFrameWnd__UEBAPEAVCWnd__XZ(void*
 // Symbol: ?GetCaptionText@CMultiPaneFrameWnd@@UEAA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@XZ
 extern "C" CString* MS_ABI impl__GetCaptionText_CMultiPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
     void* pThis, CString* pRet) {
-    if (!pRet) return pRet;
-    pRet->Format(L"Pane group (%d)", static_cast<int>(
-        openmfc::detail::ContainerPanes(Mgr(pThis)).size()));
-    return pRet;
+    return impl__GetCaptionText_CPaneFrameWnd__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(pThis, pRet);
 }
 extern "C" void MS_ABI impl__CalcExpectedDockedRect_CGlobalUtils__QEAAXAEAVCPaneContainerManager__PEAVCWnd__VCPoint__AEAVCRect__AEAHPEAPEAVCDockablePane___Z(
     void*, void*, CWnd*, long long, RECT*, int*, void**);
@@ -566,10 +565,10 @@ extern "C" int MS_ABI impl__AddRecentPane_CMultiPaneFrameWnd__UEAAHPEAVCDockable
         impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(oldParent);
         impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(pBar, TRUE);
 
-        void* pAdded = impl__AddPaneToRecentPaneContainer_CPaneContainerManager__UEAAPEAVCDockablePane__PEAV2_PEAVCPaneContainer___Z(
+        void* pAdded = openmfc::detail::Virtual<10>(impl__AddPaneToRecentPaneContainer_CPaneContainerManager__UEAAPEAVCDockablePane__PEAV2_PEAVCPaneContainer___Z)(
             Mgr(pThis), pBar, pRecentContainer);
         if (pAdded != nullptr)
-            impl__OnShowPane_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane__H_Z(pThis, pAdded, TRUE);
+            openmfc::detail::Virtual<124>(impl__OnShowPane_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane__H_Z)(pThis, pAdded, TRUE);
     } else {
         void* pRecentTabContainer = impl__GetRecentTabContainer_CRecentDockSiteInfo__QEAAPEAVCPaneContainer__H_Z(
             pRecentInfo, FALSE);
@@ -584,19 +583,19 @@ extern "C" int MS_ABI impl__AddRecentPane_CMultiPaneFrameWnd__UEAAHPEAVCDockable
             ? static_cast<void*>(slots->leftPane)
             : static_cast<void*>(slots->rightPane);
         if (pTabTarget != nullptr) {
-            impl__AttachToTabWnd_CDockablePane__UEAAPEAV1_PEAV1_W4AFX_DOCK_METHOD__HPEAPEAV1__Z(
+            openmfc::detail::Virtual<213>(impl__AttachToTabWnd_CDockablePane__UEAAPEAV1_PEAV1_W4AFX_DOCK_METHOD__HPEAPEAV1__Z)(
                 static_cast<CDockablePane*>(pBar), static_cast<CDockablePane*>(pTabTarget),
                 kDockMethodDblClick, TRUE, nullptr);
-            impl__ShowPane_CDockablePane__UEAAXHHH_Z(
+            openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(
                 static_cast<CDockablePane*>(pTabTarget), TRUE, FALSE, TRUE);
-            impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+            openmfc::detail::Virtual<117>(impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
         } else {
-            void* pAdded = impl__AddPaneToRecentPaneContainer_CPaneContainerManager__UEAAPEAVCDockablePane__PEAV2_PEAVCPaneContainer___Z(
+            void* pAdded = openmfc::detail::Virtual<10>(impl__AddPaneToRecentPaneContainer_CPaneContainerManager__UEAAPEAVCDockablePane__PEAV2_PEAVCPaneContainer___Z)(
                 Mgr(pThis), pBar, pRecentTabContainer);
-            impl__OnShowPane_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane__H_Z(pThis, pAdded, TRUE);
+            openmfc::detail::Virtual<124>(impl__OnShowPane_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane__H_Z)(pThis, pAdded, TRUE);
         }
     }
-    impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
     return TRUE;
 }
 
@@ -619,7 +618,7 @@ extern "C" void MS_ABI impl__AdjustPaneFrames_CMultiPaneFrameWnd__UEAAXXZ(void* 
     for (ObNode* n = lst.First(); n != nullptr; n = n->pNext) {
         CDockablePane* p = AsDockable(n->data);
         if (p == nullptr) continue;
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             static_cast<CBasePane*>(p), nullptr, -1, -1, -1, -1, kSwpFrameChanged, nullptr);
     }
 }
@@ -665,11 +664,11 @@ extern "C" void MS_ABI impl__CheckGripperVisibility_CMultiPaneFrameWnd__UEAAXXZ(
     if (pThis == nullptr) return;
     HWND hwnd = FrameHwnd(pThis);
     if (hwnd == nullptr || !::IsWindowVisible(hwnd)) return;
-    if (impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ(Mgr(pThis)) == 1) {
-        CDockablePane* p = AsDockable(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ(Mgr(pThis)));
-        if (p != nullptr) impl__EnableGripper_CDockablePane__UEAAXH_Z(p, FALSE);
+    if (openmfc::detail::Virtual<23>(impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ)(Mgr(pThis)) == 1) {
+        CDockablePane* p = AsDockable(openmfc::detail::Virtual<32>(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ)(Mgr(pThis)));
+        if (p != nullptr) openmfc::detail::Virtual<126>(impl__EnableGripper_CDockablePane__UEAAXH_Z)(p, FALSE);
     } else {
-        impl__EnableGrippers_CPaneContainerManager__UEAAXH_Z(Mgr(pThis), TRUE);
+        openmfc::detail::Virtual<24>(impl__EnableGrippers_CPaneContainerManager__UEAAXH_Z)(Mgr(pThis), TRUE);
     }
 }
 
@@ -682,7 +681,7 @@ extern "C" void MS_ABI impl__CheckGripperVisibility_CMultiPaneFrameWnd__UEAAXXZ(
 // Static dispatch on both slots.
 // Signature corrected: the generated list dropped `this`.
 extern "C" void MS_ABI impl__CloseMiniFrame_CMultiPaneFrameWnd__UEAAXXZ(void* pThis) {
-    if (!pThis || !impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ(pThis)) return;
+    if (!pThis || !openmfc::detail::Virtual<138>(impl__OnCloseMiniFrame_CPaneFrameWnd__MEAAHXZ)(pThis)) return;
     auto* frame = static_cast<CMultiPaneFrameWnd*>(pThis);
     CGlobalUtils utils;
     auto* manager = utils.GetDockingManager(frame);
@@ -690,7 +689,7 @@ extern "C" void MS_ABI impl__CloseMiniFrame_CMultiPaneFrameWnd__UEAAXXZ(void* pT
         for (auto* pane : openmfc::detail::ContainerPanes(frame->GetContainerManager()))
             manager->HidePane(pane);
     } else {
-        impl__HideAll_CPaneContainerManager__UEAAXXZ(frame->GetContainerManager());
+        openmfc::detail::Virtual<25>(impl__HideAll_CPaneContainerManager__UEAAXXZ)(frame->GetContainerManager());
     }
     ::ShowWindow(frame->m_hWnd, SW_HIDE);
 }
@@ -716,7 +715,7 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CMultiPaneFrameWnd__UEAAXXZ
         for (ObNode* n = lst.First(); n != nullptr; n = n->pNext) {
             CDockablePane* p = AsDockable(n->data);
             if (p == nullptr) continue;
-            impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(p, FALSE);
+            openmfc::detail::Virtual<186>(impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z)(p, FALSE);
         }
     }
     HWND hwnd = FrameHwnd(pThis);
@@ -765,9 +764,9 @@ CDockablePane* DockMultiPaneDrop(CMultiPaneFrameWnd& source, CDockingManager* ma
             return openmfc::detail::MergeContainerTabs(*drop.pane, source.GetContainerManager());
         if (parent && parent->IsKindOf(CMultiPaneFrameWnd::GetThisClass())) {
             auto* mini = static_cast<CMultiPaneFrameWnd*>(parent);
-            if (impl__AddPaneContainerManager_CPaneContainerManager__UEAAHPEAVCDockablePane__KAEAV1_H_Z(
+            if (openmfc::detail::Virtual<6>(impl__AddPaneContainerManager_CPaneContainerManager__UEAAHPEAVCDockablePane__KAEAV1_H_Z)(
                     mini->GetContainerManager(), drop.pane, drop.alignment, source.GetContainerManager(), TRUE)) return first;
-        } else if (impl__DockPaneContainer_CDockablePane__UEAAHAEAVCPaneContainerManager__KW4AFX_DOCK_METHOD___Z(
+        } else if (openmfc::detail::Virtual<216>(impl__DockPaneContainer_CDockablePane__UEAAHAEAVCPaneContainerManager__KW4AFX_DOCK_METHOD___Z)(
                        drop.pane, source.GetContainerManager(), drop.alignment, method)) return first;
         return nullptr;
     }
@@ -777,7 +776,7 @@ CDockablePane* DockMultiPaneDrop(CMultiPaneFrameWnd& source, CDockingManager* ma
     auto* divider = impl__CreateDefaultPaneDivider_CDockablePane__SAPEAVCPaneDivider__KPEAVCWnd__PEAUCRuntimeClass___Z(
         drop.alignment, state->parentFrame, nullptr);
     if (!divider) return nullptr;
-    if (impl__AddPaneContainer_CPaneDivider__UEAAHAEAVCPaneContainerManager__H_Z(
+    if (openmfc::detail::Virtual<165>(impl__AddPaneContainer_CPaneDivider__UEAAHAEAVCPaneContainerManager__H_Z)(
             divider, source.GetContainerManager(), drop.outerEdge)) return first;
     divider->DestroyWindow();
     return nullptr;
@@ -807,10 +806,10 @@ CDockablePane* CommitMultiPanePreDock(CMultiPaneFrameWnd& source, CDockingManage
         const bool wasDragging = openmfc::detail::EndPaneFrameDockDrag(source);
         if (wasDragging && method == 1 && ::GetKeyState(VK_LBUTTON) < 0 && drop.change != DelayDockToTab) {
             if (auto* receiving = static_cast<CPaneFrameWnd*>(
-                    impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(docked, FALSE)))
+                    openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(docked, FALSE)))
                 receiving->BeginPaneDrag();
             else
-                impl__EnterDragMode_CPane__MEAAXH_Z(docked, FALSE);
+                openmfc::detail::Virtual<199>(impl__EnterDragMode_CPane__MEAAXH_Z)(docked, FALSE);
         }
         if (source.GetPane()) {
             CRect previous;
@@ -892,21 +891,21 @@ extern "C" int MS_ABI impl__DockPane_CMultiPaneFrameWnd__UEAAHPEAVCDockablePane_
         return TRUE;
     }
 
-    impl__UndockPane_CDockablePane__UEAAXH_Z(static_cast<CDockablePane*>(pBar), FALSE);
+    openmfc::detail::Virtual<146>(impl__UndockPane_CDockablePane__UEAAXH_Z)(static_cast<CDockablePane*>(pBar), FALSE);
     const HWND hOldParent = ::SetParent(AsWnd(pBar)->m_hWnd, FrameHwnd(pThis));
     (void)impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hOldParent);
 
-    const int bInserted = impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z(
+    const int bInserted = openmfc::detail::Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
         Mgr(pThis), pBar, pTarget, dwAlignment, nullptr, kDockMethodUnknown);
     if (bInserted) {
         impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(pBar, TRUE);
-        impl__CheckGripperVisibility_CMultiPaneFrameWnd__UEAAXXZ(pThis);
-        impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<100>(impl__CheckGripperVisibility_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
+        openmfc::detail::Virtual<117>(impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
         ::SendMessage(FrameHwnd(pThis), WM_NCPAINT, 0, 0);
     }
-    impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
     impl__SetFocus_CWnd__QEAAPEAV1_XZ(AsWnd(pBar));
-    impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<117>(impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
     return bInserted ? FALSE : TRUE;
 }
 
@@ -917,7 +916,7 @@ extern "C" void* MS_ABI impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDock
     void* pThis, int* wasDocked) {
     if (!wasDocked) return nullptr;
     *wasDocked = FALSE;
-    if (!impl__OnBeforeDock_CPaneFrameWnd__UEAAHXZ(pThis)) return nullptr;
+    if (!openmfc::detail::Virtual<105>(impl__OnBeforeDock_CPaneFrameWnd__UEAAHXZ)(pThis)) return nullptr;
     auto& source = *static_cast<CMultiPaneFrameWnd*>(pThis);
     auto* first = AsDockable(source.GetFirstVisiblePane());
     POINT point{};
@@ -927,7 +926,7 @@ extern "C" void* MS_ABI impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDock
     const auto drop = DockingTarget(manager, CPoint(point), impl__m_nDockSensitivity_CDockingManager__2HA,
         AllowedMultiPaneAlignment(source), first, first);
     auto* targetFrame = drop.pane ? static_cast<CPaneFrameWnd*>(
-        impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(drop.pane, FALSE)) : nullptr;
+        openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(drop.pane, FALSE)) : nullptr;
     if (targetFrame && (&source == targetFrame || !targetFrame->IsKindOf(CMultiPaneFrameWnd::GetThisClass())))
         return nullptr;
 
@@ -950,7 +949,7 @@ extern "C" void MS_ABI impl__DockRecentPaneToMainFrame_CMultiPaneFrameWnd__UEAAX
     (void)pThis;   // retail never reads `this`
     if (pBar == nullptr) return;
     impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(pBar, FALSE);
-    impl__DockPane_CPane__UEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
+    openmfc::detail::Virtual<128>(impl__DockPane_CPane__UEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
         static_cast<CPane*>(pBar), static_cast<CBasePane*>(pBar), nullptr, kDockMethodDblClick);
 }
 
@@ -988,7 +987,7 @@ extern "C" int MS_ABI impl__LoadState_CMultiPaneFrameWnd__UEAAHPEB_WI_Z(void* pT
     for (ObNode* n = lst.First(); n != nullptr; n = n->pNext) {
         CDockablePane* p = AsDockable(n->data);
         if (p == nullptr) continue;
-        impl__LoadState_CPane__UEAAHPEB_WHI_Z(static_cast<CPane*>(p), lpszProfileName, static_cast<int>(uiID), static_cast<unsigned int>(-1));
+        openmfc::detail::Virtual<141>(impl__LoadState_CPane__UEAAHPEB_WHI_Z)(static_cast<CPane*>(p), lpszProfileName, static_cast<int>(uiID), static_cast<unsigned int>(-1));
     }
     return TRUE;
 }
@@ -1035,8 +1034,8 @@ extern "C" __int64 MS_ABI impl__OnCheckEmptyState_CMultiPaneFrameWnd__IEAA_J_K_J
     }
     if (bDestroy) {
         impl__OnCancelMode_CPaneFrameWnd__IEAAXXZ(pThis);
-        impl__DestroyWindow_CWnd__UEAAHXZ(AsWnd(pThis));
-    } else if (impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ(Mgr(pThis)) == 0) {
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(AsWnd(pThis));
+    } else if (openmfc::detail::Virtual<23>(impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ)(Mgr(pThis)) == 0) {
         impl__ShowWindow_CWnd__QEAAHH_Z(AsWnd(pThis), SW_HIDE);
         impl__OnCancelMode_CPaneFrameWnd__IEAAXXZ(pThis);
     }
@@ -1055,7 +1054,7 @@ extern "C" __int64 MS_ABI impl__OnCheckEmptyState_CMultiPaneFrameWnd__IEAA_J_K_J
 extern "C" int MS_ABI impl__OnCreate_CMultiPaneFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(void* pThis, CREATESTRUCTW* lpCreateStruct) {
     if (pThis == nullptr) return -1;
     if (impl__OnCreate_CPaneFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, lpCreateStruct) == -1) return -1;
-    return impl__Create_CPaneContainerManager__UEAAHPEAVCWnd__PEAVCPaneDivider__PEAUCRuntimeClass___Z(
+    return openmfc::detail::Virtual<5>(impl__Create_CPaneContainerManager__UEAAHPEAVCWnd__PEAVCPaneDivider__PEAUCRuntimeClass___Z)(
         Mgr(pThis), pThis, nullptr, nullptr) ? 0 : -1;
 }
 
@@ -1075,7 +1074,7 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CMultiPaneFrameWnd__IEAAXPEAUtagMIN
 
 void CMultiPaneFrameWnd::OnGetMinMaxInfo(MINMAXINFO* limits) {
     CSize size;
-    impl__GetMinSize_CPaneContainerManager__UEAAXAEAVCSize___Z(GetContainerManager(), size);
+    openmfc::detail::Virtual<22>(impl__GetMinSize_CPaneContainerManager__UEAAXAEAVCSize___Z)(GetContainerManager(), size);
     CalcMinSize(size, limits);
     Default();
 }
@@ -1117,7 +1116,7 @@ extern "C" void MS_ABI impl__OnKillRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(void*
 // 8-byte aggregate in a register under MS_ABI, modelled as `long long`).
 extern "C" void MS_ABI impl__OnLButtonDblClk_CMultiPaneFrameWnd__IEAAXIVCPoint___Z(void* pThis, unsigned int, long long) {
     if (pThis == nullptr) return;
-    impl__OnDockToRecentPos_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<104>(impl__OnDockToRecentPos_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
 }
 
 // Symbol: ?OnPaneRecalcLayout@CMultiPaneFrameWnd@@UEAAXXZ
@@ -1147,11 +1146,11 @@ extern "C" void MS_ABI impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(void
     ::GetClientRect(hwnd, &rectClient);
     HDWP hdwp = ::BeginDeferWindowPos(20);
     void* pHdwp = hdwp;
-    impl__ResizePaneContainers_CPaneContainerManager__UEAAXVCRect__AEAPEAX_Z(Mgr(pThis), &rectClient, &pHdwp);
+    openmfc::detail::Virtual<16>(impl__ResizePaneContainers_CPaneContainerManager__UEAAXVCRect__AEAPEAX_Z)(Mgr(pThis), &rectClient, &pHdwp);
     ::EndDeferWindowPos(static_cast<HDWP>(pHdwp));
     if (impl__m_bHandleMinSize_CPane__2HA != 0) {
         CRect rectAvail(0, 0, 0, 0);
-        impl__GetAvailableSpace_CPaneContainerManager__UEBAXAEAVCRect___Z(Mgr(pThis), rectAvail);
+        openmfc::detail::Virtual<14>(impl__GetAvailableSpace_CPaneContainerManager__UEBAXAEAVCRect___Z)(Mgr(pThis), rectAvail);
         RECT rectWnd = {0, 0, 0, 0};
         ::GetWindowRect(hwnd, &rectWnd);
         int cx = (rectAvail.right - rectAvail.left) - (rectClient.right - rectClient.left);
@@ -1195,7 +1194,7 @@ extern "C" void MS_ABI impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(void
 // Signature corrected: the generated list dropped `this`.
 extern "C" void MS_ABI impl__OnSetFocus_CMultiPaneFrameWnd__IEAAXPEAVCWnd___Z(void* pThis, CWnd*) {
     if (pThis == nullptr) return;
-    CBasePane* pFirst = AsBasePane(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ(Mgr(pThis)));
+    CBasePane* pFirst = AsBasePane(openmfc::detail::Virtual<32>(impl__GetFirstVisiblePane_CPaneContainerManager__UEBAPEAVCWnd__XZ)(Mgr(pThis)));
     HWND hLast = LastFocused(pThis);
     if (hLast == nullptr) {
         if (pFirst != nullptr && ::IsWindow(pFirst->m_hWnd)) {
@@ -1205,7 +1204,7 @@ extern "C" void MS_ABI impl__OnSetFocus_CMultiPaneFrameWnd__IEAAXPEAVCWnd___Z(vo
         CDockablePane* pLast = AsDockable(impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hLast));
         int bLeft = 0;
         if (pLast != nullptr &&
-            impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(Mgr(pThis), pLast, &bLeft) != nullptr &&
+            openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(Mgr(pThis), pLast, &bLeft) != nullptr &&
             ::IsWindow(pLast->m_hWnd)) {
             impl__SetFocus_CWnd__QEAAPEAV1_XZ(static_cast<CWnd*>(pLast));
         } else if (pFirst != nullptr && ::IsWindow(pFirst->m_hWnd)) {
@@ -1266,16 +1265,16 @@ extern "C" void MS_ABI impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(void* 
 // Signature corrected: the generated list dropped `this`.
 extern "C" void MS_ABI impl__OnShowPane_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane__H_Z(void* pThis, void* pBar, int bShow) {
     if (pThis == nullptr) return;
-    impl__OnShowPane_CPaneContainerManager__UEAAHPEAVCDockablePane__H_Z(Mgr(pThis), pBar, bShow);
+    openmfc::detail::Virtual<20>(impl__OnShowPane_CPaneContainerManager__UEAAHPEAVCDockablePane__H_Z)(Mgr(pThis), pBar, bShow);
     if (bShow) {
         impl__ShowWindow_CWnd__QEAAHH_Z(AsWnd(pThis), SW_SHOWNOACTIVATE);
-        impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(pThis);
-    } else if (!impl__IsRootPaneContainerVisible_CPaneContainerManager__UEBAHXZ(Mgr(pThis))) {
+        openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
+    } else if (!openmfc::detail::Virtual<21>(impl__IsRootPaneContainerVisible_CPaneContainerManager__UEBAHXZ)(Mgr(pThis))) {
         impl__ShowWindow_CWnd__QEAAHH_Z(AsWnd(pThis), SW_HIDE);
-        impl__OnKillRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<128>(impl__OnKillRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
     }
-    impl__CheckGripperVisibility_CMultiPaneFrameWnd__UEAAXXZ(pThis);
-    impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<100>(impl__CheckGripperVisibility_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
+    openmfc::detail::Virtual<117>(impl__OnPaneRecalcLayout_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
     impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(AsWnd(pThis), nullptr, 0, 0, 0, 0, kSwpFrameChanged);
 }
 
@@ -1323,7 +1322,7 @@ extern "C" void* MS_ABI impl__PaneFromPoint_CMultiPaneFrameWnd__UEAAPEAVCBasePan
     int bCaption = FALSE;
     void* pointImage = nullptr;
     std::memcpy(&pointImage, &point, sizeof(pointImage));
-    return impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDockablePane__VCPoint__HHAEAH1_Z(
+    return openmfc::detail::Virtual<28>(impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDockablePane__VCPoint__HHAEAH1_Z)(
         Mgr(pThis), pointImage, nSensitivity, TRUE, &bIsTabArea, &bCaption);
 }
 
@@ -1347,11 +1346,11 @@ extern "C" void MS_ABI impl__RemoveNonValidPanes_CMultiPaneFrameWnd__UEAAXXZ(voi
 // already calls this export with (this, pOld, pNew)).
 extern "C" void MS_ABI impl__ReplacePane_CMultiPaneFrameWnd__UEAAXPEAVCBasePane__0_Z(void* pThis, void* pBarOrg, void* pBarReplaceWith) {
     if (pThis == nullptr) return;
-    if (impl__ReplacePane_CPaneContainerManager__UEAAHPEAVCDockablePane__0_Z(Mgr(pThis), pBarOrg, pBarReplaceWith) &&
+    if (openmfc::detail::Virtual<18>(impl__ReplacePane_CPaneContainerManager__UEAAHPEAVCDockablePane__0_Z)(Mgr(pThis), pBarOrg, pBarReplaceWith) &&
         pBarOrg && pBarReplaceWith && pBarOrg != pBarReplaceWith)
         openmfc::detail::ReplaceFloatingPaneRegistration(*static_cast<CPaneFrameWnd*>(pThis),
             *static_cast<CBasePane*>(pBarOrg), *static_cast<CBasePane*>(pBarReplaceWith));
-    impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<127>(impl__OnSetRollUpTimer_CMultiPaneFrameWnd__UEAAXXZ)(pThis);
 }
 
 // Symbol: ?SaveRecentFloatingState@CMultiPaneFrameWnd@@MEAAXXZ
@@ -1403,7 +1402,7 @@ extern "C" int MS_ABI impl__SaveState_CMultiPaneFrameWnd__UEAAHPEB_WI_Z(void* pT
     for (ObNode* n = lst.First(); n != nullptr; n = n->pNext) {
         CDockablePane* p = AsDockable(n->data);
         if (p == nullptr) continue;
-        impl__SaveState_CPane__UEAAHPEB_WHI_Z(static_cast<CPane*>(p), lpszProfileName, static_cast<int>(uiID), static_cast<unsigned int>(-1));
+        openmfc::detail::Virtual<142>(impl__SaveState_CPane__UEAAHPEB_WHI_Z)(static_cast<CPane*>(p), lpszProfileName, static_cast<int>(uiID), static_cast<unsigned int>(-1));
     }
     return TRUE;
 }
@@ -1417,7 +1416,7 @@ extern "C" void MS_ABI impl__Serialize_CMultiPaneFrameWnd__UEAAXAEAVCArchive___Z
 void CMultiPaneFrameWnd::Serialize(CArchive& archive) {
     CPaneFrameWnd::Serialize(archive);
     try {
-        impl__Serialize_CPaneContainerManager__UEAAXAEAVCArchive___Z(GetContainerManager(), archive);
+        openmfc::detail::Virtual<2>(impl__Serialize_CPaneContainerManager__UEAAXAEAVCArchive___Z)(GetContainerManager(), archive);
     } catch (...) {
         if (archive.IsLoading()) {
             DestroyPaneFrameWindow();
@@ -1437,7 +1436,7 @@ void RestoreFloatingTabs(CBaseTabbedPane& group, CDockingManager& manager) {
     if (const auto* tabState = FindTabCtrlState(group.GetTabs()); tabState && tabState->restoredTabs) {
         for (const auto& tab : *tabState->restoredTabs) {
             if (!tab.controlId || tab.controlId == -1) continue;
-            auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(&manager, tab.controlId, TRUE);
+            auto* pane = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(&manager, tab.controlId, TRUE);
             if (!pane || !pane->m_hWnd) continue;
             const HWND candidate = ::GetParent(::GetParent(pane->m_hWnd));
             if (candidate && candidate != group.m_hWnd &&
@@ -1445,7 +1444,7 @@ void RestoreFloatingTabs(CBaseTabbedPane& group, CDockingManager& manager) {
                 priorGroups.push_back(candidate);
         }
     }
-    impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z(&group, TRUE);
+    openmfc::detail::Virtual<247>(impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z)(&group, TRUE);
     for (const HWND candidate : priorGroups) {
         auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(candidate));
         if (!window || !window->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) continue;
@@ -1520,7 +1519,7 @@ extern "C" int MS_ABI impl__SetPreDockState_CMultiPaneFrameWnd__UEAAHW4AFX_PREDO
         if (request != PreDockRegular || !target ||
             openmfc::detail::ContainerPanes(source->GetContainerManager()).size() != 1) return TRUE;
         hidden = AsDockable(source->GetPane());
-        if (!hidden || !(impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ(hidden) & 2 /* DT_STANDARD */))
+        if (!hidden || !(openmfc::detail::Virtual<112>(impl__GetDockingMode_CBasePane__UEBA_AW4AFX_DOCK_TYPE__XZ)(hidden) & 2 /* DT_STANDARD */))
             return TRUE;
     }
     const DWORD allowed = hidden ? hidden->m_dwEnabledAlignment : AllowedMultiPaneAlignment(*source);
@@ -1549,8 +1548,8 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CMultiPaneFrameWnd__UEAAXPE
     CDockablePane* p = AsDockable(pBar);
     if (p == nullptr) return;
     int bLeft = TRUE;
-    void* pContainer = impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(Mgr(pThis), p, &bLeft);
-    impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane___Z(
+    void* pContainer = openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(Mgr(pThis), p, &bLeft);
+    openmfc::detail::Virtual<5>(impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane___Z)(
         &static_cast<CPane*>(p)->m_recentDockInfo, pContainer, nullptr);
 }
 
@@ -1565,7 +1564,7 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CMultiPaneFrameWnd__UEAAXPE
 extern "C" void MS_ABI impl__StoreRecentTabRelatedInfo_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane__0_Z(void* pThis, void* pDockingBar, void* pTabbedBar) {
     if (pThis == nullptr || pDockingBar == nullptr || pTabbedBar == nullptr) return;
     int bLeft = TRUE;
-    void* pContainer = impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(Mgr(pThis), pTabbedBar, &bLeft);
-    impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane___Z(
+    void* pContainer = openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(Mgr(pThis), pTabbedBar, &bLeft);
+    openmfc::detail::Virtual<5>(impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane___Z)(
         &static_cast<CPane*>(pDockingBar)->m_recentDockInfo, pContainer, pTabbedBar);
 }

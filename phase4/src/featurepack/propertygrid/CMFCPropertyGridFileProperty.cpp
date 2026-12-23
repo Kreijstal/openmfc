@@ -7,6 +7,8 @@
 #include <cstring>
 
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace {
 
@@ -81,6 +83,7 @@ extern "C" CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd* pThis);
 extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__0_KPEB_W_Z(
     void* pThis, const CString* name, const CString* value, unsigned long long data,
     const wchar_t* description) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyGridFileProperty);
     COleVariant varValue(value->GetString());
     impl___0CMFCPropertyGridProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCOleVariant__PEB_W_K222_Z(
         pThis, name, &varValue, description, data, nullptr, nullptr, nullptr);
@@ -102,6 +105,7 @@ extern "C" void* MS_ABI impl___0CMFCPropertyGridFileProperty__QEAA_AEBV__CString
     const wchar_t* defaultExtension, unsigned long dialogFlags,
     const wchar_t* filter, const wchar_t* initialDirectory,
     unsigned long long data) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyGridFileProperty);
     COleVariant varValue(value->GetString());
     impl___0CMFCPropertyGridProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCOleVariant__PEB_W_K222_Z(
         pThis, name, &varValue, initialDirectory, data, nullptr, nullptr, nullptr);
@@ -197,7 +201,7 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFileProperty__UEAAXVC
     }
     if (!bSkip && bUpdate) {
         COleVariant varPath(strPath.GetString());
-        impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(pProp, &varPath);
+        openmfc::detail::Virtual<47>(impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z)(pProp, &varPath);
     }
     impl__Redraw_CMFCPropertyGridProperty__QEAAXXZ(pProp);
     if (state && state->edit) ::SetFocus(state->edit->m_hWnd);

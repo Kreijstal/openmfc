@@ -5,6 +5,7 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonTextControls.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 extern "C" void MS_ABI impl__OnAfterChangeRect_CMFCRibbonBaseElement__UEAAXPEAVCDC___Z(
@@ -24,7 +25,7 @@ CMFCRibbonLabel::~CMFCRibbonLabel() = default;
 extern "C" CSize* MS_ABI impl__GetIntermediateSize_CMFCRibbonLabel__MEAA_AVCSize__PEAVCDC___Z(
     CMFCRibbonLabel* pThis, CSize* pRet, CDC* pDC) {
     if (!pThis || !pRet) return nullptr;
-    impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z(pThis, pDC);
+    openmfc::detail::Virtual<98>(impl__OnCalcTextSize_CMFCRibbonLabel__MEAAXPEAVCDC___Z)(pThis, pDC);
     const bool menu = rs::State(pThis).pParentMenu != nullptr;
     *pRet = CSize(pThis->m_sizeTextRight.cx + (menu ? 6 : 4),
                   pThis->m_sizeTextRight.cy + (menu ? 6 : 8));

@@ -26,6 +26,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition; the parameter lists
@@ -191,7 +193,7 @@ BOOL PopupInCommand(void* pPopup) {
 // goes to the exported thunk, which dispatches through OpenMFC's C++ virtual.
 void BarCloseDelayedSubMenu(void* pBar) {
     if (IsOwnObject(pBar)) {
-        impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ(static_cast<CMFCPopupMenuBar*>(pBar));
+        openmfc::detail::Virtual<274>(impl__CloseDelayedSubMenu_CMFCPopupMenuBar__UEAAXXZ)(static_cast<CMFCPopupMenuBar*>(pBar));
         return;
     }
     typedef void (MS_ABI* Fn)(void*);
@@ -238,6 +240,7 @@ void* MS_ABI DialogImplScalarDeletingDtor(void* pThis, unsigned int flags) {
 // below reads.)
 // Symbol: ??0CDialogImpl@@IEAA@AEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CDialogImpl__IEAA_AEAVCWnd___Z(void* pThis, void* pWnd) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogImpl);
     Self(pThis)->m_pDlg = static_cast<CWnd*>(pWnd);
     Self(pThis)->vfptr = DialogImplVfptr();
     return pThis;

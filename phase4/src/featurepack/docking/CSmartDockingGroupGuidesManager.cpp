@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
     UINT, HCURSOR, HBRUSH, HICON);
@@ -89,7 +91,7 @@ void GroupManager::Create(CWnd* owner) {
     const auto combined = static_cast<HRGN>(shape.GetSafeHandle());
     for (int i = firstGuide; i <= centerGuide; ++i) {
         auto& guide = guides[i - firstGuide];
-        impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCSmartDockingGroupGuidesManager___Z(
+        openmfc::detail::Virtual<12>(impl__Create_CSmartDockingGroupGuide__MEAAXW4SDMarkerPlace_CSmartDockingStandaloneGuide__PEAVCSmartDockingGroupGuidesManager___Z)(
             &guide, i, this);
         if (guide.m_Rgn_hObject)
             ::CombineRgn(combined, combined, guide.m_Rgn_hObject, RGN_OR);
@@ -134,7 +136,7 @@ void GroupManager::Destroy() {
     if (window.m_hWnd) window.DestroyWindow();
     window.m_pCentralGroup = nullptr;
     for (auto& guide : guides) {
-        impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ(&guide);
+        openmfc::detail::Virtual<13>(impl__DestroyImages_CSmartDockingGroupGuide__MEAAXXZ)(&guide);
         guide.m_pCentralGroup = nullptr;
     }
     base.DeleteObject();
@@ -177,12 +179,13 @@ void GroupManager::Draw(CDC& dc, CBrush& background, CBrush& border, const RECT&
     const int count = middle ? 5 : 4;
     for (int i = 0; i < count; ++i)
         if (guides[i].m_bVisible)
-            impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z(&guides[i], &dc, alpha);
+            openmfc::detail::Virtual<14>(impl__Draw_CSmartDockingGroupGuide__MEAAXAEAVCDC__H_Z)(&guides[i], &dc, alpha);
 }
 } // namespace
 
 // Symbol: ??0CSmartDockingGroupGuidesManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CSmartDockingGroupGuidesManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingGroupGuidesManager);
     return new (pThis) GroupManager();
 }
 // Symbol: ??1CSmartDockingGroupGuidesManager@@UEAA@XZ

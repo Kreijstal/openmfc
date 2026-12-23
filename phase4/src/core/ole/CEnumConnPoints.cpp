@@ -79,7 +79,7 @@ extern "C" void* MS_ABI impl___0CEnumConnPoints__QEAA_PEBXI_Z(
 }
 // Symbol: ??1CEnumConnPoints@@UEAA@XZ
 extern "C" void MS_ABI impl___1CEnumConnPoints__UEAA_XZ(ConnectionPoints* self) {
-    if (self) self->~ConnectionPoints();
+    if (self) self->ConnectionPoints::~ConnectionPoints();
 }
 // Symbol: ?AddConnPoint@CEnumConnPoints@@QEAAXPEAUIConnectionPoint@@@Z
 extern "C" void MS_ABI impl__AddConnPoint_CEnumConnPoints__QEAAXPEAUIConnectionPoint___Z(

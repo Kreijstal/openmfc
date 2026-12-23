@@ -1,6 +1,8 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/RibbonPanelSupport.h"
 #include "detail/RibbonDrawSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -62,6 +64,7 @@ CMFCRibbonButton* OpenMfcNewLaunchButton(CMFCRibbonPanel* panel) {
 
 // Symbol: ??0CMFCRibbonLaunchButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonLaunchButton__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonLaunchButton);
     return pThis ? new (pThis) LaunchButton() : nullptr;
 }
 // Symbol: ?CreateObject@CMFCRibbonLaunchButton@@SAPEAVCObject@@XZ
@@ -99,7 +102,7 @@ extern "C" void MS_ABI impl__OnClick_CMFCRibbonLaunchButton__UEAAXVCPoint___Z(
     if (!pThis) return;
     auto* button = static_cast<LaunchButton*>(pThis);
     if (auto* menu = rs::State(button).pParentMenu)
-        impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFCRibbonButton__VCPoint___Z(menu, button, point);
+        openmfc::detail::Virtual<278>(impl__OnClickButton_CMFCRibbonPanelMenuBar__UEAAXPEAVCMFCRibbonButton__VCPoint___Z)(menu, button, point);
     else {
         POINT pt;
         std::memcpy(&pt, &point, sizeof pt);

@@ -17,6 +17,7 @@
 #include <cstring>
 #include <cwchar>
 #include <commctrl.h>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling thunks used below.  BRIEFING S1: the C++ methods do not exist inside
@@ -566,7 +567,7 @@ extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
     const CString strClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:StatusBar");
     dwStyle |= WS_CLIPSIBLINGS;
 
-    if (!impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
+    if (!openmfc::detail::Virtual<23>(impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z)(
             pThis, static_cast<const wchar_t*>(strClass), nullptr, dwStyle, rect, pParentWnd, nID, nullptr)) {
         return FALSE;
     }
@@ -630,7 +631,7 @@ extern "C" void MS_ABI impl__DoPaint_CMFCStatusBar__MEAAXPEAVCDC___Z(CMFCStatusB
 
     RECT rectClip;
     ::SetRectEmpty(&rectClip);
-    impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z(pDC, &rectClip);
+    openmfc::detail::Virtual<22>(impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z)(pDC, &rectClip);
     RECT rectClient;
     ::SetRectEmpty(&rectClient);
     ::GetClientRect(pThis->m_hWnd, &rectClient);
@@ -949,7 +950,7 @@ extern "C" void MS_ABI impl__OnDrawPane_CMFCStatusBar__MEAAXPEAVCDC__PEAVCMFCSta
     } else if (pPane->lpszText != nullptr && pPane->cxText > 0) {
         COLORREF clrText;
         if (pVM != nullptr) {
-            clrText = impl__GetStatusBarPaneTextColor_CMFCVisualManager__UEAAKPEAVCMFCStatusBar__PEAVCMFCStatusBarPaneInfo___Z(
+            clrText = openmfc::detail::Virtual<26>(impl__GetStatusBarPaneTextColor_CMFCVisualManager__UEAAKPEAVCMFCStatusBar__PEAVCMFCStatusBarPaneInfo___Z)(
                 pVM, pThis, pPane);
         } else if (pPane->nStyle & kSBPS_DISABLED) {
             clrText = ::GetSysColor(COLOR_GRAYTEXT);

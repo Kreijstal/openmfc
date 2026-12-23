@@ -97,6 +97,8 @@
 #include "detail/MenuTearOffSupport.h"
 #include "detail/CMFCDropDownListBoxSupport.h"
 #include "detail/CMFCCustomizeMenuButtonSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // For the CObList side table: OpenMFC's list wrappers keep their contents in a
 // per-object state map (OPENMFC_DECLARE_LIST_WRAPPER, include/openmfc/afx.h), not in
 // the object's own bytes.  FindListStorage below is the header-only accessor for it.
@@ -140,6 +142,9 @@ extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;
 extern "C" CMFCPopupMenu* MS_ABI impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
 extern "C" void MS_ABI impl__Deactivate_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);
 extern "C" void MS_ABI impl__RedrawUnderlines_CMFCToolBar__SAXXZ();
+extern "C" void MS_ABI impl__RestoreFocus_CMFCToolBar__UEAAXXZ(CMFCToolBar*);
+extern "C" int MS_ABI impl__OnSysKeyDown_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(CMFCRibbonBar*, CFrameWnd*, unsigned long long, long long);
+extern "C" int MS_ABI impl__OnSysKeyUp_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(CMFCRibbonBar*, CFrameWnd*, unsigned long long, long long);
 extern "C" int MS_ABI impl__TranslateChar_CMFCToolBar__UEAAHI_Z(CMFCToolBar* pThis, unsigned int nChar);
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
 // CWnd
@@ -797,7 +802,7 @@ enum ToolBarSlot {
 
 BOOL ToolBarCreate(void* pBar, CWnd* pParentWnd, DWORD dwStyle, UINT nID) {
     if (IsOwnObject(pBar)) {
-        return impl__Create_CMFCToolBar__UEAAHPEAVCWnd__KI_Z(static_cast<CMFCToolBar*>(pBar), pParentWnd, dwStyle, nID);
+        return openmfc::detail::Virtual<202>(impl__Create_CMFCToolBar__UEAAHPEAVCWnd__KI_Z)(static_cast<CMFCToolBar*>(pBar), pParentWnd, dwStyle, nID);
     }
     typedef int (MS_ABI* Fn)(void*, CWnd*, DWORD, UINT);
     return VSlot<Fn>(pBar, kTbCreate)(pBar, pParentWnd, dwStyle, nID);
@@ -816,7 +821,7 @@ void ToolBarDelete(void* pBar) {
 
 BOOL ToolBarDestroyWindow(void* pBar) {
     if (IsOwnObject(pBar)) {
-        return impl__DestroyWindow_CWnd__UEAAHXZ(static_cast<CWnd*>(pBar));
+        return openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(static_cast<CWnd*>(pBar));
     }
     typedef int (MS_ABI* Fn)(void*);
     return VSlot<Fn>(pBar, kTbDestroyWindow)(pBar);
@@ -824,7 +829,7 @@ BOOL ToolBarDestroyWindow(void* pBar) {
 
 BOOL ToolBarLoadState(void* pBar, const wchar_t* lpszProfileName, int nIndex, UINT uiID) {
     if (IsOwnObject(pBar)) {
-        return impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(static_cast<CMFCToolBar*>(pBar), lpszProfileName, nIndex, uiID);
+        return openmfc::detail::Virtual<141>(impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z)(static_cast<CMFCToolBar*>(pBar), lpszProfileName, nIndex, uiID);
     }
     typedef int (MS_ABI* Fn)(void*, const wchar_t*, int, UINT);
     return VSlot<Fn>(pBar, kTbLoadState)(pBar, lpszProfileName, nIndex, uiID);
@@ -832,7 +837,7 @@ BOOL ToolBarLoadState(void* pBar, const wchar_t* lpszProfileName, int nIndex, UI
 
 BOOL ToolBarRemoveStateFromRegistry(void* pBar, const wchar_t* lpszProfileName, int nIndex, UINT uiID) {
     if (IsOwnObject(pBar)) {
-        return impl__RemoveStateFromRegistry_CMFCToolBar__UEAAHPEB_WHI_Z(
+        return openmfc::detail::Virtual<226>(impl__RemoveStateFromRegistry_CMFCToolBar__UEAAHPEB_WHI_Z)(
             static_cast<CMFCToolBar*>(pBar), lpszProfileName, nIndex, uiID);
     }
     typedef int (MS_ABI* Fn)(void*, const wchar_t*, int, UINT);
@@ -855,7 +860,7 @@ void ToolBarOrPaneStyle(void* pBar, DWORD dwAdd) {
 
 void ToolBarEnableDocking(void* pBar, DWORD dwAlignment) {
     if (IsOwnObject(pBar)) {
-        impl__EnableDocking_CMFCToolBar__UEAAXK_Z(static_cast<CMFCToolBar*>(pBar), dwAlignment);
+        openmfc::detail::Virtual<125>(impl__EnableDocking_CMFCToolBar__UEAAXK_Z)(static_cast<CMFCToolBar*>(pBar), dwAlignment);
         return;
     }
     typedef void (MS_ABI* Fn)(void*, DWORD);
@@ -867,7 +872,7 @@ void ToolBarEnableDocking(void* pBar, DWORD dwAlignment) {
 BOOL ToolBarFloatPane(void* pBar, const RECT& rectFloat, int dockMethod, bool bShow) {
     RECT rectCopy = rectFloat;
     if (IsOwnObject(pBar)) {
-        return impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_Z(static_cast<CPane*>(pBar), &rectCopy, dockMethod, bShow);
+        return openmfc::detail::Virtual<129>(impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_Z)(static_cast<CPane*>(pBar), &rectCopy, dockMethod, bShow);
     }
     typedef int (MS_ABI* Fn)(void*, RECT*, int, bool);
     return VSlot<Fn>(pBar, kTbFloatPane)(pBar, &rectCopy, dockMethod, bShow);
@@ -883,7 +888,7 @@ void* ToolBarGetParentDockSite(void* pBar) {
 
 void* ToolBarGetParentMiniFrame(void* pBar, BOOL bNoAssert) {
     if (IsOwnObject(pBar)) {
-        return impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(static_cast<CBasePane*>(pBar), bNoAssert);
+        return openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(static_cast<CBasePane*>(pBar), bNoAssert);
     }
     typedef void* (MS_ABI* Fn)(void*, int);
     return VSlot<Fn>(pBar, kTbGetParentMiniFrame)(pBar, bNoAssert);
@@ -893,7 +898,7 @@ void* ToolBarGetParentMiniFrame(void* pBar, BOOL bNoAssert) {
 // slot 161, +0x508 = ?RemovePane@CDockSite@@UEAAXPEAVCPane@@W4AFX_DOCK_METHOD@@@Z.
 void DockSiteRemovePane(void* pDockSite, void* pBar, int dockMethod) {
     if (IsOwnObject(pDockSite)) {
-        impl__RemovePane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD___Z(pDockSite, static_cast<CPane*>(pBar), dockMethod);
+        openmfc::detail::Virtual<161>(impl__RemovePane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD___Z)(pDockSite, static_cast<CPane*>(pBar), dockMethod);
         return;
     }
     typedef void (MS_ABI* Fn)(void*, void*, int);
@@ -907,9 +912,9 @@ void MiniFrameRemovePane(void* pMiniFrame, void* pBar, BOOL bDestroy, BOOL bNoDe
     if (IsOwnObject(pMiniFrame)) {
         if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 static_cast<const CObject*>(pMiniFrame), impl__GetThisClass_CMultiPaneFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-            impl__RemovePane_CMultiPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z(pMiniFrame, pBar, bDestroy, bNoDelayedDestroy);
+            openmfc::detail::Virtual<97>(impl__RemovePane_CMultiPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z)(pMiniFrame, pBar, bDestroy, bNoDelayedDestroy);
         } else {
-            impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z(pMiniFrame, pBar, bDestroy, bNoDelayedDestroy);
+            openmfc::detail::Virtual<97>(impl__RemovePane_CPaneFrameWnd__UEAAXPEAVCBasePane__HH_Z)(pMiniFrame, pBar, bDestroy, bNoDelayedDestroy);
         }
         return;
     }
@@ -1162,6 +1167,7 @@ extern "C" size_t MS_ABI openmfc_CFrameImpl_CopyFrameList(CFrameWnd** pOut, size
 // temporary caption-button objects are tracked separately in FrameImplExtra.
 // Symbol: ??0CFrameImpl@@QEAA@PEAVCFrameWnd@@@Z
 extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, CFrameWnd* pFrame) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CFrameImpl);
     if (pThis == nullptr) {
         return nullptr;
     }
@@ -1200,7 +1206,7 @@ extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, 
 // by AddTearOffToolbar from outside this file and are left to whoever added them.
 // Symbol: ??1CFrameImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CFrameImpl*>(pThis)->~CFrameImpl();
+    if (pThis) static_cast<CFrameImpl*>(pThis)->CFrameImpl::~CFrameImpl();
 }
 
 openmfc::detail::cbarcore::CFrameImpl::~CFrameImpl() {
@@ -1276,7 +1282,7 @@ BOOL DockManagerSmartDockingStarted(const CDockingManager* pDockManager) {
 // vftable +0x350 call returns 1.
 BOOL PaneIsDocked(CWnd* pPane) {
     if (IsOwnObject(pPane)) {
-        return impl__IsDocked_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(pPane));
+        return openmfc::detail::Virtual<92>(impl__IsDocked_CBasePane__UEBAHXZ)(static_cast<const CBasePane*>(pPane));
     }
     typedef int (MS_ABI* Fn)(const void*);
     return VSlot<Fn>(pPane, kTbIsDocked)(pPane);
@@ -1502,7 +1508,7 @@ extern "C" void MS_ABI impl__OnLoadFrame_CFrameImpl__IEAAXXZ(void* pThis) {
                 SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
     } else if (pRibbonBar != nullptr && pRibbonBar->m_hWnd != nullptr) {
-        impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ(pRibbonBar);
+        openmfc::detail::Virtual<134>(impl__RecalcLayout_CMFCRibbonBar__UEAAXXZ)(pRibbonBar);
     }
     if (pFrame != nullptr) {
         const BOOL bIsRTL = (impl__GetExStyle_CWnd__QEBAKXZ(pFrame) & WS_EX_LAYOUTRTL) != 0;
@@ -1557,10 +1563,12 @@ extern "C" void MS_ABI impl__SetMenuBar_CFrameImpl__IEAAXPEAVCMFCMenuBar___Z(voi
         state->second.menuBar = bar;
         impl->menuBar = bar;
     }
-    HWND hwnd = impl->frame ? impl->frame->GetSafeHwnd() : nullptr;
-    impl->defaultMenu = hwnd ? ::GetMenu(hwnd) : nullptr;
+    auto* frame = impl->frame && impl->frame->GetSafeHwnd() ? impl->frame : nullptr;
+    const CMenu* menu = frame ? frame->GetMenu() : nullptr;
+    impl->defaultMenu = menu ? menu->m_hMenu : nullptr;
     openmfc::detail::frame::SetMenuBarContents(bar, impl->defaultMenu, TRUE, FALSE);
-    if (hwnd) ::SetMenu(hwnd, nullptr);
+    if (frame) frame->SetMenu(nullptr);
+    bar->OnDefaultMenuLoaded(impl->defaultMenu);
     impl__SetDefaultMenuResId_CMFCMenuBar__QEAAXI_Z(bar, impl->defaultResource);
 }
 
@@ -1873,7 +1881,7 @@ extern "C" void MS_ABI impl__DeactivateMenu_CFrameImpl__IEAAXXZ(void* pThis) {
         impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ() != nullptr) {
         CMFCMenuBar* pMenuBar = MenuBar(pThis);
         if (pMenuBar != nullptr) {
-            impl__Deactivate_CMFCToolBar__UEAAXXZ(pMenuBar);
+            openmfc::detail::Virtual<218>(impl__Deactivate_CMFCToolBar__UEAAXXZ)(pMenuBar);
         }
     }
     CMFCRibbonBar* pRibbonBar = RibbonBar(pThis);
@@ -2348,7 +2356,7 @@ extern "C" void MS_ABI impl__LoadDockState_CFrameImpl__IEAAXPEB_W_Z(void* pThis,
         pDockManager = pExtra->pDockManager;
         nIDDefaultResource = pExtra->nIDDefaultResource;
     }
-    (void)impl__LoadState_CDockingManager__UEAAHPEB_WI_Z(pDockManager, lpszProfileName, nIDDefaultResource);
+    (void)openmfc::detail::Virtual<20>(impl__LoadState_CDockingManager__UEAAHPEB_WI_Z)(pDockManager, lpszProfileName, nIDDefaultResource);
 }
 
 // Transcribed from retail 0x64750 (which ignores `this` entirely):
@@ -2479,7 +2487,7 @@ extern "C" void MS_ABI impl__OnActivateApp_CFrameImpl__IEAAXH_Z(void* pThis, int
     if (OleInPlaceActive(pThis) != 0) {
         return;
     }
-    impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z(VisualManager(), OwnerFrame(pThis), bActive);
+    openmfc::detail::Virtual<129>(impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z)(VisualManager(), OwnerFrame(pThis), bActive);
     if (bActive) {
         return;
     }
@@ -2519,7 +2527,7 @@ extern "C" void MS_ABI impl__OnCompositionChanged_CFrameImpl__IEAAXXZ(void* pThi
     CMFCRibbonBar* pRibbonBar = RibbonBar(pThis);
     if (pRibbonBar != nullptr && ::IsWindowVisible(pRibbonBar->m_hWnd) &&
         pRibbonBar->m_bReplaceFrameCaption != 0) {
-        impl__DWMCompositionChanged_CMFCRibbonBar__UEAAXXZ(pRibbonBar);
+        openmfc::detail::Virtual<213>(impl__DWMCompositionChanged_CMFCRibbonBar__UEAAXXZ)(pRibbonBar);
     }
     impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(pThis);
 }
@@ -2750,14 +2758,14 @@ extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void* pThis, unsigne
         }
     }
     if (pRibbonBar != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pRibbonBar) & WS_VISIBLE) != 0) {
-        if (impl__TranslateChar_CMFCRibbonBar__UEAAHI_Z(pRibbonBar, nChar)) {
+        if (openmfc::detail::Virtual<215>(impl__TranslateChar_CMFCRibbonBar__UEAAHI_Z)(pRibbonBar, nChar)) {
             return TRUE;
         }
     }
     const BOOL bPrintPreview = pDockManager != nullptr && DockManagerIsPrintPreview(pDockManager);
     CMFCMenuBar* pMenuBar = MenuBar(pThis);
     if (!bPrintPreview && pMenuBar != nullptr && (impl__GetStyle_CWnd__QEBAKXZ(pMenuBar) & WS_VISIBLE) != 0) {
-        if (impl__TranslateChar_CMFCToolBar__UEAAHI_Z(pMenuBar, nChar)) {
+        if (openmfc::detail::Virtual<231>(impl__TranslateChar_CMFCToolBar__UEAAHI_Z)(pMenuBar, nChar)) {
             return TRUE;
         }
     }
@@ -2790,7 +2798,7 @@ extern "C" int MS_ABI impl__OnMenuChar_CFrameImpl__IEAAHI_Z(void* pThis, unsigne
         if (impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pToolBar) != pFrame) {
             continue;
         }
-        if (impl__TranslateChar_CMFCToolBar__UEAAHI_Z(pToolBar, nChar)) {
+        if (openmfc::detail::Virtual<231>(impl__TranslateChar_CMFCToolBar__UEAAHI_Z)(pToolBar, nChar)) {
             return TRUE;
         }
     }
@@ -2861,7 +2869,7 @@ extern "C" int MS_ABI impl__OnNcActivate_CFrameImpl__IEAAHH_Z(void* pThis, int b
     if (pFrame == nullptr || !::IsWindowVisible(pFrame->m_hWnd)) {
         return FALSE;
     }
-    const BOOL bRes = impl__OnNcActivate_CMFCVisualManager__UEAAHPEAVCWnd__H_Z(VisualManager(), pFrame, bActive);
+    const BOOL bRes = openmfc::detail::Virtual<131>(impl__OnNcActivate_CMFCVisualManager__UEAAHPEAVCWnd__H_Z)(VisualManager(), pFrame, bActive);
     BOOL bRibbonRedrawn = FALSE;
     if (bRes && pRibbonBar != nullptr && ::IsWindowVisible(pRibbonBar->m_hWnd) &&
         pRibbonBar->m_bReplaceFrameCaption != 0) {
@@ -3104,7 +3112,7 @@ extern "C" int MS_ABI impl__OnNcPaint_CFrameImpl__IEAAHXZ(void* pThis) {
         pSysButtons = SysButtons(extra);
         rectRedraw = extra.rectRedraw;
     }
-    return impl__OnNcPaint_CMFCVisualManager__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
+    return openmfc::detail::Virtual<130>(impl__OnNcPaint_CMFCVisualManager__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z)(
         VisualManager(), pFrame, *pSysButtons, CRect(rectRedraw));
 }
 
@@ -3267,7 +3275,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWP
         nSavedDisableRecalcLayout = impl__m_bDisableRecalcLayout_CDockingManager__2HA;
         impl__m_bDisableRecalcLayout_CDockingManager__2HA = 1;
     }
-    const int nResult = impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(
+    const int nResult = openmfc::detail::Virtual<128>(impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z)(
         VisualManager(), OwnerFrame(pThis), PackSize(lpwp->cx, lpwp->cy));
     {
         std::lock_guard<std::mutex> lock(g_frameImplExtraMutex);
@@ -3337,7 +3345,7 @@ extern "C" int MS_ABI impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(void* pThis
         if (list) {
             found = g_popupMenuStates.find(CMFCPopupMenu::GetSafeActivePopupMenu());
             if (found != g_popupMenuStates.end() && found->second.dropDownList &&
-                    found->second.dropDownList->EditWindow() == ::GetFocus()) return FALSE;
+                    focus != ::GetFocus() && found->second.dropDownList->EditWindow() == ::GetFocus()) return FALSE;
         }
         return TRUE;
     }
@@ -3721,7 +3729,7 @@ extern "C" void MS_ABI impl__SaveDockState_CFrameImpl__IEAAXPEB_W_Z(void* pThis,
         pDockManager = pExtra->pDockManager;
         nIDDefaultResource = pExtra->nIDDefaultResource;
     }
-    (void)impl__SaveState_CDockingManager__UEAAHPEB_WI_Z(pDockManager, lpszProfileName, nIDDefaultResource);
+    (void)openmfc::detail::Virtual<19>(impl__SaveState_CDockingManager__UEAAHPEB_WI_Z)(pDockManager, lpszProfileName, nIDDefaultResource);
 }
 
 namespace {
@@ -3850,7 +3858,7 @@ bool openmfc::detail::LoadTearOffProfile(CWinAppEx& app, void* impl, const wchar
     auto* manager = DockingManagerForFrame(owner);
     if (!manager) return profiles.empty();
     for (const auto& profile : profiles) {
-        auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(manager, profile.id, TRUE);
+        auto* pane = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(manager, profile.id, TRUE);
         if (pane && !IsManagedTearOffToolbar(*pane)) return false;
     }
     for (auto* bar : TearOffToolbars(impl)) {
@@ -3925,7 +3933,7 @@ extern "C" void MS_ABI impl__SaveUserToolbars_CFrameImpl__IEAAXH_Z(void* pThis, 
         if (bFrameBarsOnly && impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pToolBar) != pFrame) {
             continue;
         }
-        (void)impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(pToolBar, pProfile->GetString(), -1, static_cast<unsigned int>(-1));
+        (void)openmfc::detail::Virtual<142>(impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z)(pToolBar, pProfile->GetString(), -1, static_cast<unsigned int>(-1));
     }
     pProfile->~CString();
 }
@@ -3944,7 +3952,7 @@ extern "C" void MS_ABI impl__SetDockState_CFrameImpl__IEAAXAEBVCDockState___Z(vo
         pDockManager = pExtra != nullptr ? pExtra->pDockManager : nullptr;
     }
     if (pDockManager != nullptr) {
-        impl__SetDockState_CDockingManager__UEAAXXZ(pDockManager);
+        openmfc::detail::Virtual<21>(impl__SetDockState_CDockingManager__UEAAXXZ)(pDockManager);
     }
 }
 
@@ -4191,7 +4199,7 @@ extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis) {
     impl__GetCaptionRect_CFrameImpl__IEAA_AVCRect__XZ(pThis, &rectCaption);
     alignas(CSize) unsigned char sizeStorage[sizeof(CSize)];
     CSize* pSizeBtn = reinterpret_cast<CSize*>(sizeStorage);
-    impl__GetNcBtnSize_CMFCVisualManager__UEBA_AVCSize__H_Z(VisualManager(), pSizeBtn, FALSE);
+    openmfc::detail::Virtual<132>(impl__GetNcBtnSize_CMFCVisualManager__UEBA_AVCSize__H_Z)(VisualManager(), pSizeBtn, FALSE);
     const int cyCaption = rectCaption.bottom - rectCaption.top;
     const int cxBtn = pSizeBtn->cx;
     int cyBtn = pSizeBtn->cy;
@@ -4235,4 +4243,84 @@ void openmfc::detail::TrackTearOffToolbar(CFrameWnd& frame, CBasePane& pane, boo
     if (!impl) return;
     if (add) impl__AddTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___Z(impl, &pane);
     else impl__RemoveTearOffToolbar_CFrameImpl__IEAAXPEAVCBasePane___Z(impl, &pane);
+}
+
+namespace {
+CPoint MessagePoint(const MSG& message) {
+    POINT point{static_cast<short>(LOWORD(message.lParam)), static_cast<short>(HIWORD(message.lParam))};
+    // Messages of the client area count from the corner of their window.
+    if (message.message >= WM_MOUSEFIRST && message.message <= WM_MOUSELAST) ::ClientToScreen(message.hwnd, &point);
+    return point;
+}
+
+long long PackedMessagePoint(const MSG& message) {
+    const CPoint point = MessagePoint(message);
+    long long packed;
+    static_assert(sizeof(packed) == sizeof(point));
+    memcpy(&packed, &point, sizeof(packed));
+    return packed;
+}
+
+void ShowKeyboardCues() {
+    constexpr size_t kUnderline = 0x27c, kSystemUnderlines = 0x280;   // members of AFX_GLOBAL_DATA
+    EnsureGlobalDataInitialized();
+    if (GlobalDataInt(kSystemUnderlines) || GlobalDataInt(kUnderline)) return;
+    SetGlobalDataInt(kUnderline, TRUE);
+    impl__RedrawUnderlines_CMFCToolBar__SAXXZ();
+}
+
+// Alt or F10 moves the focus to the menu bar, and back.
+bool ToggleMenuBarFocus(const void* impl, WPARAM key) {
+    auto* bar = openmfc::detail::frame::HasVisibleMenuBar(impl) ? MenuBar(impl) : nullptr;
+    if (!bar || (key != VK_MENU && key != VK_F10)) return false;
+    if (key == VK_F10 && (::GetKeyState(VK_CONTROL) < 0 || ::GetKeyState(VK_SHIFT) < 0)) return false;
+    if (::GetFocus() == bar->m_hWnd) {
+        openmfc::detail::Virtual<218>(impl__Deactivate_CMFCToolBar__UEAAXXZ)(bar);
+        openmfc::detail::Virtual<219>(impl__RestoreFocus_CMFCToolBar__UEAAXXZ)(bar);
+    } else {
+        ::SetFocus(bar->m_hWnd);
+    }
+    return true;
+}
+}
+
+bool openmfc::detail::frame::HandleFrameInput(void* impl, const MSG& message) {
+    const int key = static_cast<int>(message.wParam);
+    auto* popup = CMFCPopupMenu::GetSafeActivePopupMenu();
+    auto* ribbon = RibbonBar(impl);
+    switch (message.message) {
+    case WM_SYSKEYDOWN:
+    case WM_CONTEXTMENU:
+        if (message.message == WM_SYSKEYDOWN && ribbon && impl__OnSysKeyDown_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
+                ribbon, OwnerFrame(impl), message.wParam, message.lParam)) return true;
+        ShowKeyboardCues();
+        if (popup && key == VK_MENU) {
+            ::SendMessageW(popup->GetSafeHwnd(), WM_CLOSE, 0, 0);
+            return true;
+        }
+        return impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(impl, key, nullptr) != FALSE;
+    case WM_KEYDOWN: {
+        MSG copy = message;
+        return !impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(&copy) &&
+            impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(impl, key, nullptr);
+    }
+    case WM_SYSKEYUP:
+        if (ribbon && impl__OnSysKeyUp_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
+                ribbon, OwnerFrame(impl), message.wParam, message.lParam)) return true;
+        return popup || ToggleMenuBarFocus(impl, message.wParam);
+    case WM_MOUSEMOVE:
+        return impl__ProcessMouseMove_CFrameImpl__IEAAHUtagPOINT___Z(impl, PackedMessagePoint(message)) != FALSE;
+    case WM_MOUSEWHEEL:
+        return impl__ProcessMouseWheel_CFrameImpl__IEAAH_K_J_Z(impl, message.wParam, message.lParam) != FALSE;
+    case WM_NCLBUTTONDOWN: case WM_NCLBUTTONUP:
+    case WM_NCRBUTTONDOWN: case WM_NCRBUTTONUP:
+    case WM_NCMBUTTONDOWN: case WM_NCMBUTTONUP:
+    case WM_LBUTTONDOWN:
+    case WM_RBUTTONDOWN: case WM_RBUTTONUP:
+    case WM_MBUTTONDOWN: case WM_MBUTTONUP:
+        // Closing a menu can destroy the window the click was meant for.
+        return impl__ProcessMouseClick_CFrameImpl__IEAAHIUtagPOINT__PEAUHWND_____Z(
+            impl, message.message, PackedMessagePoint(message), message.hwnd) || !::IsWindow(message.hwnd);
+    }
+    return false;
 }

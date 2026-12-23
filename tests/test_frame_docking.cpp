@@ -299,6 +299,70 @@ void CheckMenuKeys() {
     app.m_pMainWnd = nullptr;
 }
 
+// A menu never takes the focus. The frame passes the keys on to it.
+void CheckMenuKeyboard() {
+    Frame frame;
+    app.m_pMainWnd = &frame;
+    frame.Open();
+    HMENU bar = ::CreateMenu(), file = ::CreatePopupMenu(), more = ::CreatePopupMenu(), edit = ::CreatePopupMenu();
+    ::AppendMenu(file, MF_STRING, kFirst, L"&Open");
+    ::AppendMenu(file, MF_STRING, kDisabled, L"&Disabled");
+    ::AppendMenu(file, MF_POPUP, reinterpret_cast<UINT_PTR>(more), L"&More");
+    ::AppendMenu(more, MF_STRING, kFirst + 3, L"&Sub");
+    ::AppendMenu(edit, MF_STRING, kFirst + 4, L"&Undo");
+    ::AppendMenu(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(file), L"&File");
+    ::AppendMenu(bar, MF_POPUP, reinterpret_cast<UINT_PTR>(edit), L"&Edit");
+    CMFCMenuBar menu;
+    CHECK(menu.Create(&frame));
+    menu.CreateFromMenu(bar, TRUE, TRUE);
+    menu.EnableDocking(CBRS_ALIGN_ANY);
+    CHECK(frame.EnableDocking(CBRS_ALIGN_ANY));
+    frame.DockPane(&menu);
+    frame.Layout();
+    frame.ShowWindow(SW_SHOWNOACTIVATE);
+    frame.view.SetFocus();
+    CHECK(::GetFocus() == frame.view.m_hWnd);
+
+    const auto send = [](UINT message, WPARAM key) {
+        MSG input{::GetFocus(), message, key, 0};
+        return app.PreTranslateMessage(&input);
+    };
+    const auto selected = [](const wchar_t* text) {
+        auto* popup = CMFCPopupMenu::GetSafeActivePopupMenu();
+        auto* item = popup ? popup->GetSelItem() : nullptr;
+        return item && item->m_strText == text;
+    };
+    // Alt moves the focus to the menu bar and back.
+    CHECK(send(WM_SYSKEYUP, VK_MENU) && ::GetFocus() == menu.m_hWnd);
+    CHECK(send(WM_SYSKEYUP, VK_MENU) && ::GetFocus() == frame.view.m_hWnd);
+    // A menu opened by a key starts with its first item.
+    send(WM_SYSKEYUP, VK_MENU);
+    CHECK(send(WM_KEYDOWN, VK_DOWN) && selected(L"&Open") && ::GetFocus() == menu.m_hWnd);
+    // Left and Right go to the other menus.
+    CHECK(send(WM_KEYDOWN, VK_RIGHT) && selected(L"&Undo"));
+    CHECK(send(WM_KEYDOWN, VK_LEFT) && selected(L"&Open"));
+    // The frame has disabled a command. The keys reach it, but cannot carry it out.
+    auto* popup = CMFCPopupMenu::GetSafeActivePopupMenu();
+    CHECK(popup->GetMenuItem(1)->m_nStyle & TBBS_DISABLED);
+    CHECK(send(WM_KEYDOWN, VK_DOWN) && selected(L"&Disabled") && send(WM_KEYDOWN, VK_RETURN));
+    CHECK(CMFCPopupMenu::GetSafeActivePopupMenu() == popup);
+    CHECK(send(WM_KEYDOWN, 'M') && selected(L"&Sub") && CMFCPopupMenu::GetSafeActivePopupMenu() != popup);
+    CHECK(send(WM_KEYDOWN, VK_LEFT) && CMFCPopupMenu::GetSafeActivePopupMenu() == popup && selected(L"&More"));
+    // Escape closes the menu, and then leaves the menu bar.
+    CHECK(send(WM_KEYDOWN, VK_ESCAPE) && !CMFCPopupMenu::GetSafeActivePopupMenu() && ::GetFocus() == menu.m_hWnd);
+    CHECK(send(WM_KEYDOWN, VK_ESCAPE) && ::GetFocus() == frame.view.m_hWnd);
+
+    popup = new CMFCPopupMenu;
+    CHECK(popup->Create(&frame, 60, 60, file, FALSE, TRUE) && ::GetFocus() == frame.view.m_hWnd);
+    events.clear();
+    CHECK(send(WM_KEYDOWN, VK_DOWN) && selected(L"&Open"));
+    CHECK(send(WM_KEYDOWN, VK_RETURN) && !CMFCPopupMenu::GetSafeActivePopupMenu());
+    MSG command;
+    CHECK(::PeekMessage(&command, frame, WM_COMMAND, WM_COMMAND, PM_REMOVE) && command.wParam == kFirst);
+    CHECK(frame.DestroyWindow());
+    app.m_pMainWnd = nullptr;
+}
+
 void CheckBorders() {
     CGlobalUtils utils;
     const int padding = ::GetSystemMetrics(SM_CXPADDEDBORDER);
@@ -333,6 +397,7 @@ int main() {
     CheckRibbon();
     CheckClicks();
     CheckMenuKeys();
+    CheckMenuKeyboard();
     CheckBorders();
     CheckCreation();
     CMFCVisualManager::DestroyInstance();

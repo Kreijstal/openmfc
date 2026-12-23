@@ -1,7 +1,9 @@
 #include "CbarcoreSupport.h"
 
 IMPLEMENT_DYNAMIC(CToolBar, CControlBar)
-IMPLEMENT_DYNAMIC(CStatusBar, CControlBar)
+CRuntimeClass* AFXAPI CStatusBar::_GetBaseClass() { return CControlBar::GetThisClass(); }
+CRuntimeClass CStatusBar::classCStatusBar = {
+    "CStatusBar", 336, 0xFFFF, nullptr, &CStatusBar::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(CDialogBar, CControlBar)
 IMPLEMENT_DYNAMIC(CSplitterWnd, CWnd)
 void OpenMFC_CopyEditButtonState(CMFCToolBarEditBoxButton* dst, const CMFCToolBarEditBoxButton* src) {
@@ -170,7 +172,7 @@ std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;
 static CRuntimeClass* AFXAPI _openmfc_gb_g_cmdiClientAreaRuntimeClass() { return &CWnd::classCWnd; }
 CRuntimeClass g_cmdiClientAreaRuntimeClass = {
     "CMDIClientAreaWnd",
-    sizeof(void*),
+    16368,
     0xFFFF,
     nullptr,
     &_openmfc_gb_g_cmdiClientAreaRuntimeClass,

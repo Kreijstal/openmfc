@@ -25,9 +25,9 @@
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
 CONTROLBAR_KEYFRAME_DESC(CDockBar, 400, 0xFFFF, &CControlBar::classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(COleResizeBar, 408, 0xFFFF, &CControlBar::classCControlBar);
+static CRuntimeClass& classCOleResizeBar = COleResizeBar::classCOleResizeBar;
 CONTROLBAR_KEYFRAME_DESC(CReBar, 336, 0xFFFF, &CControlBar::classCControlBar);
-CONTROLBAR_KEYFRAME_DESC(CStatusBar, 336, 0xFFFF, &CControlBar::classCControlBar);
+static CRuntimeClass& classCStatusBar = CStatusBar::classCStatusBar;
 #undef CONTROLBAR_KEYFRAME_DESC
 
 #define CONTROLBAR_KEYFRAME_GETTERS(Cls, GetThisSym, GetRtSym) \

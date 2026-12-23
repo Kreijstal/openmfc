@@ -9,6 +9,7 @@
 #include <memory>
 #include <new>
 #include <vector>
+#include "detail/VirtualCall.h"
 
 static_assert(sizeof(CMFCAutoHideBar) == 0x458);
 static_assert(offsetof(CMFCAutoHideBar, m_lstAutoHideButtons) == 0x3f8);
@@ -174,7 +175,7 @@ void CMFCAutoHideBar::UpdateVisibleState() {
         if (m_bManagerOwned && m_pParentDockBar && size.cx > 0 && size.cy > 0) {
             ::SetWindowPos(m_hWnd, nullptr, 0, 0, size.cx, size.cy,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z(m_pParentDockBar, nullptr);
+            openmfc::detail::Virtual<168>(impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z)(m_pParentDockBar, nullptr);
         }
         InvalidateRect(nullptr, FALSE);
     }
@@ -205,10 +206,10 @@ void CMFCAutoHideBar::OnDestroy() {
         UnSetAutoHideMode(nullptr);
         if (m_pParentDockBar) {
             auto* site = reinterpret_cast<CAutoHideDockSite*>(m_pParentDockBar);
-            impl__RemovePane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD___Z(site, this, 0);
+            openmfc::detail::Virtual<161>(impl__RemovePane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD___Z)(site, this, 0);
             m_pParentDockBar = nullptr;
             if (site->m_lstControlBars.IsEmpty()) ::ShowWindow(site->m_hWnd, SW_HIDE);
-            else impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z(site, nullptr);
+            else openmfc::detail::Virtual<168>(impl__RepositionPanes_CAutoHideDockSite__UEAAXAEAVCRect___Z)(site, nullptr);
         }
     }
     CleanUpAutoHideButtons();

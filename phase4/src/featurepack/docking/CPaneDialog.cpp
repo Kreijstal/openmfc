@@ -49,6 +49,8 @@
 #include <atomic>
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---- sibling impl__ exports called below (definitions seen at the paths given) ----
 // featurepack/docking/Thunks.cpp:1121 / :1146
@@ -153,6 +155,7 @@ void EnsureGlobalData() {
 // the CDockablePane vptr the base ctor thunk installed (remembered for the dtor).
 // Symbol: ??0CPaneDialog@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CPaneDialog__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPaneDialog);
     impl___0CDockablePane__QEAA_XZ(pThis);
     void* vptr = nullptr;
     std::memcpy(&vptr, pThis, sizeof vptr);
@@ -232,7 +235,7 @@ extern "C" int MS_ABI impl__Create_CPaneDialog__QEAAHPEB_WPEAVCWnd__H0IIKK_Z(
     std::memcpy(static_cast<unsigned char*>(pThis) + kOffHWndOwner, &hOwner, sizeof hOwner);
 
     if (pBase->m_sizeDialog.cx != 0 || pBase->m_sizeDialog.cy != 0) {
-        impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z(
+        openmfc::detail::Virtual<144>(impl__SetWindowPos_CBasePane__UEAAPEAXPEBVCWnd__HHHHIPEAX_Z)(
             pBase, nullptr, -1, -1, pBase->m_sizeDialog.cx, pBase->m_sizeDialog.cy,
             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
     }
@@ -350,7 +353,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CPaneDialog__QEAAXIVCPoint___Z(
     std::memcpy(&screenArg, &ptScreen, sizeof ptScreen);
     void* clientArg = nullptr;
     std::memcpy(&clientArg, &point, sizeof point);
-    if (impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z(pPane, screenArg, TRUE) == HTCAPTION) {
+    if (openmfc::detail::Virtual<207>(impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z)(pPane, screenArg, TRUE) == HTCAPTION) {
         impl__OnLButtonDblClk_CDockablePane__IEAAXIVCPoint___Z(pPane, nFlags, clientArg);
     } else {
         impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pPane));
@@ -383,7 +386,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CPaneDialog__QEAAXIVCPoint___Z(
     void* clientArg = nullptr;
     std::memcpy(&clientArg, &point, sizeof point);
     const unsigned int nHit = static_cast<unsigned int>(
-        impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z(pPane, screenArg, TRUE));
+        openmfc::detail::Virtual<207>(impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z)(pPane, screenArg, TRUE));
     if (nHit <= 0x13u && ((0x80304u >> nHit) & 1u)) {
         impl__OnLButtonDown_CDockablePane__IEAAXIVCPoint___Z(pPane, nFlags, clientArg);
     } else {
@@ -458,7 +461,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CPaneDialog__QEAAXPEAUtagWINDOW
     CSize sizeMin(0, 0);
     sizeMin = pPane->m_sizeMin;
     auto isHorizontal = [pPane]() -> bool {
-        return (impl__GetCurrentAlignment_CBasePane__UEBAKXZ(pPane) & 0xA000UL /*CBRS_ORIENT_HORZ*/) != 0;
+        return (openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(pPane) & 0xA000UL /*CBRS_ORIENT_HORZ*/) != 0;
     };
     if (isHorizontal() && lpwndpos->cy < sizeMin.cy) {
         lpwndpos->cy = sizeMin.cy;

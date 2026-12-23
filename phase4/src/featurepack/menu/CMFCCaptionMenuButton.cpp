@@ -3,6 +3,7 @@
 
 #include "detail/CMFCCaptionMenuButtonSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
 
 static_assert(sizeof(S_Cmfccaptionmenubutton) == 72, "CMFCCaptionMenuButton layout");
 static_assert(offsetof(S_Cmfccaptionmenubutton, vfptr) == 0, "CMFCCaptionMenuButton vfptr offset");
@@ -10,6 +11,7 @@ static_assert(offsetof(S_Cmfccaptionmenubutton, vfptr) == 0, "CMFCCaptionMenuBut
 // Symbol: ??0CMFCCaptionMenuButton@@QEAA@IH@Z
 extern "C" void* MS_ABI
 impl___0CMFCCaptionMenuButton__QEAA_IH_Z(void* pThis, unsigned nHit, int bLeftAlign) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCCaptionMenuButton);
     S_Cmfccaptionmenubutton* self = (S_Cmfccaptionmenubutton*)pThis;
     InitDefaults(self);
     self->m_nHit       = nHit;
@@ -19,6 +21,7 @@ impl___0CMFCCaptionMenuButton__QEAA_IH_Z(void* pThis, unsigned nHit, int bLeftAl
 // Symbol: ??0CMFCCaptionMenuButton@@QEAA@XZ
 extern "C" void* MS_ABI
 impl___0CMFCCaptionMenuButton__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCCaptionMenuButton);
     InitDefaults((S_Cmfccaptionmenubutton*)pThis);
     return pThis;
 }

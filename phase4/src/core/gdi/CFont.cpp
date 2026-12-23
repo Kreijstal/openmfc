@@ -3,33 +3,23 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include <cstdlib>
 #include "detail/GdicoreSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 CFont::CFont() = default;
 
+extern "C" int MS_ABI impl__CreatePointFontIndirect_CFont__QEAAHPEBUtagLOGFONTW__PEAVCDC___Z(CFont*, const LOGFONTW*, CDC*);
 // CFont::CreatePointFont
 // Symbol: ?CreatePointFont@CFont@@QEAAHHPEB_WPEAVCDC@@@Z
 extern "C" int MS_ABI impl__CreatePointFont_CFont__QEAAHHPEB_WPEAVCDC___Z(
     CFont* pThis, int nPointSize, const wchar_t* lpszFaceName, CDC* pDC) {
     if (!pThis) return FALSE;
-
     LOGFONTW lf = {};
-    lf.lfHeight = -MulDiv(nPointSize,
-        pDC ? ::GetDeviceCaps(pDC->m_hDC, LOGPIXELSY) : 96,
-        720);
-    lf.lfWeight = FW_NORMAL;
-    if (lpszFaceName) {
-        wcsncpy(lf.lfFaceName, lpszFaceName, LF_FACESIZE - 1);
-        // Ensure null termination - wcsncpy doesn't guarantee it
-        lf.lfFaceName[LF_FACESIZE - 1] = L'\0';
-    }
-
-    if (pThis->m_hObject) {
-        ::DeleteObject(pThis->m_hObject);
-    }
-    pThis->m_hObject = ::CreateFontIndirectW(&lf);
-    return pThis->m_hObject != nullptr;
+    lf.lfCharSet = DEFAULT_CHARSET;   // symbol fonts are found by name
+    lf.lfHeight = nPointSize;
+    if (lpszFaceName) wcsncpy(lf.lfFaceName, lpszFaceName, LF_FACESIZE - 1);
+    return impl__CreatePointFontIndirect_CFont__QEAAHPEBUtagLOGFONTW__PEAVCDC___Z(pThis, &lf, pDC);
 }
 // CFont::CreatePointFontIndirect
 // Symbol: ?CreatePointFontIndirect@CFont@@QEAAHPEBUtagLOGFONTW@@PEAVCDC@@@Z
@@ -38,14 +28,17 @@ extern "C" int MS_ABI impl__CreatePointFontIndirect_CFont__QEAAHPEBUtagLOGFONTW_
     if (!pThis || !lpLogFont) return FALSE;
 
     LOGFONTW lf = *lpLogFont;
-    int dpiY = (pDC && pDC->m_hDC) ? ::GetDeviceCaps(pDC->m_hDC, LOGPIXELSY) : 96;
-    lf.lfHeight = -MulDiv(lf.lfHeight, dpiY, 720);
+    const bool screen = !pDC || !pDC->m_hAttribDC;
+    const HDC dc = screen ? ::GetDC(nullptr) : static_cast<HDC>(pDC->m_hAttribDC);
+    // Tenths of a point become the logical units of the device context.
+    POINT size{0, ::MulDiv(::GetDeviceCaps(dc, LOGPIXELSY), lf.lfHeight, 720)}, origin{};
+    ::DPtoLP(dc, &size, 1);
+    ::DPtoLP(dc, &origin, 1);
+    lf.lfHeight = -std::abs(size.y - origin.y);
+    if (screen) ::ReleaseDC(nullptr, dc);
 
-    if (pThis->m_hObject) {
-        ::DeleteObject(pThis->m_hObject);
-    }
-    pThis->m_hObject = ::CreateFontIndirectW(&lf);
-    return pThis->m_hObject != nullptr;
+    pThis->DeleteObject();
+    return pThis->Attach(::CreateFontIndirectW(&lf));
 }
 // Symbol: ?GetRuntimeClass@CFont@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" void* MS_ABI impl__GetRuntimeClass_CFont__UEBAPEAUCRuntimeClass__XZ(

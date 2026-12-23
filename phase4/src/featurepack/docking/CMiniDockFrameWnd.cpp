@@ -70,6 +70,7 @@
 #include <cstddef>
 #include <memory>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base thunks, declared with the signature their mangled name
@@ -295,7 +296,7 @@ extern "C" int MS_ABI impl__Create_CMiniDockFrameWnd__UEAAHPEAVCWnd__K_Z(void* p
     InRecalcLayout(pThis) = TRUE;
     DWORD dwStyle = kFrameStyleBase | (~(dwBarStyle << 9) & kMFS_MOVEFRAME);
     static_assert((kCBRS_SIZE_DYNAMIC << 9) == kMFS_MOVEFRAME, "shl $9 maps CBRS_SIZE_DYNAMIC onto MFS_MOVEFRAME");
-    if (!impl__CreateEx_CMiniFrameWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z(
+    if (!openmfc::detail::Virtual<115>(impl__CreateEx_CMiniFrameWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z)(
             static_cast<CMiniFrameWnd*>(pThis), 0, nullptr, L"", dwStyle, kRectDefault, pParent, 0)) {
         InRecalcLayout(pThis) = FALSE;
         return FALSE;
@@ -319,7 +320,7 @@ extern "C" int MS_ABI impl__Create_CMiniDockFrameWnd__UEAAHPEAVCWnd__K_Z(void* p
     }
 
     const DWORD dwDockStyle = (dwBarStyle & kCBRS_FLOAT_MULTI) | dwAlign | WS_CHILD | WS_VISIBLE;
-    if (!impl__Create_CDockBar__UEAAHPEAVCWnd__KI_Z(DockBar(pThis), pParent, dwDockStyle, kAFX_IDW_DOCKBAR_FLOAT)) {
+    if (!openmfc::detail::Virtual<108>(impl__Create_CDockBar__UEAAHPEAVCWnd__KI_Z)(DockBar(pThis), pParent, dwDockStyle, kAFX_IDW_DOCKBAR_FLOAT)) {
         InRecalcLayout(pThis) = FALSE;
         return FALSE;
     }

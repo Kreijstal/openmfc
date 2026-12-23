@@ -58,6 +58,8 @@
 #include "detail/CRecentPaneContainerInfoSupport.h"
 
 #include <cstdlib>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---- sibling thunks (all defined in the tree; signatures from their definitions)
 // docking/CRecentPaneContainerInfo.cpp
@@ -201,6 +203,7 @@ const void* const g_CRecentDockSiteInfo_vtbl[7] = {
 //   return this;
 // Symbol: ??0CRecentDockSiteInfo@@QEAA@PEAVCPane@@@Z
 extern "C" void* MS_ABI impl___0CRecentDockSiteInfo__QEAA_PEAVCPane___Z(void* pThis, void* pPane) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CRecentDockSiteInfo);
     S_RecentDockSiteInfo* s = Self(pThis);
     s->vfptr = const_cast<void*>(static_cast<const void*>(g_CRecentDockSiteInfo_vtbl));
     s->m_rectRecentFloatingRect = RECT{0, 0, 0, 0};
@@ -396,11 +399,11 @@ extern "C" void MS_ABI impl__SetInfo_CRecentDockSiteInfo__UEAAXHAEAV1__Z(void* p
     if (bForSlider) {
         s->m_dwRecentAlignmentToFrame = src->m_dwRecentAlignmentToFrame;
         s->m_hRecentDefaultSlider = src->m_hRecentDefaultSlider;
-        impl__SetInfo_CRecentPaneContainerInfo__UEAAXAEAV1__Z(&s->m_recentSliderInfo, &src->m_recentSliderInfo);
+        openmfc::detail::Virtual<6>(impl__SetInfo_CRecentPaneContainerInfo__UEAAXAEAV1__Z)(&s->m_recentSliderInfo, &src->m_recentSliderInfo);
     } else {
         s->m_rectRecentFloatingRect = src->m_rectRecentFloatingRect;
         s->m_hRecentMiniFrame = src->m_hRecentMiniFrame;
-        impl__SetInfo_CRecentPaneContainerInfo__UEAAXAEAV1__Z(&s->m_recentMiniFrameInfo, &src->m_recentMiniFrameInfo);
+        openmfc::detail::Virtual<6>(impl__SetInfo_CRecentPaneContainerInfo__UEAAXAEAV1__Z)(&s->m_recentMiniFrameInfo, &src->m_recentMiniFrameInfo);
     }
 }
 
@@ -466,7 +469,7 @@ extern "C" void MS_ABI impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneCo
 
     void* pDefaultSlider = impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(
         pTabbedBar != nullptr ? static_cast<const CDockablePane*>(pTabbedBar) : pBar);
-    void* pMiniFrame = impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z(
+    void* pMiniFrame = openmfc::detail::Virtual<140>(impl__GetParentMiniFrame_CBasePane__UEBAPEAVCPaneFrameWnd__H_Z)(
         static_cast<const CBasePane*>(pBar), FALSE);
 
     if (pMiniFrame != nullptr) {
@@ -478,7 +481,7 @@ extern "C" void MS_ABI impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneCo
             pOldMiniFrame = pOld;
         }
         s->m_hRecentMiniFrame = HwndOf(pMiniFrame);
-        impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z(
+        openmfc::detail::Virtual<5>(impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z)(
             &s->m_recentMiniFrameInfo, pRecentContainer, pBar, pTabbedBar);
         impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(
             static_cast<const CWnd*>(pMiniFrame), &s->m_recentMiniFrameInfo.m_rectDockedRect);
@@ -486,9 +489,9 @@ extern "C" void MS_ABI impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneCo
         if (pOldMiniFrame != nullptr)
             ::PostMessage(pOldMiniFrame->m_hWnd, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
     } else if (pDefaultSlider != nullptr) {
-        impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z(
+        openmfc::detail::Virtual<5>(impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z)(
             &s->m_recentSliderInfo, pRecentContainer, pBar, pTabbedBar);
-        void* pSite = impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ(static_cast<const CBasePane*>(pBar));
+        void* pSite = openmfc::detail::Virtual<105>(impl__GetDockSiteFrameWnd_CBasePane__UEBAPEAVCWnd__XZ)(static_cast<const CBasePane*>(pBar));
         if (pSite != nullptr)   // deviation: retail calls ScreenToClient unguarded
             impl__ScreenToClient_CWnd__QEBAXPEAUtagRECT___Z(
                 static_cast<const CWnd*>(pSite), &s->m_recentSliderInfo.m_rectDockedRect);
@@ -496,11 +499,11 @@ extern "C" void MS_ABI impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneCo
         // inside GetDefaultPaneDivider, so it is a CWnd (retail CPaneDivider
         // derives from CBasePane).
         s->m_hRecentDefaultSlider = HwndOf(pDefaultSlider);
-        s->m_dwRecentAlignmentToFrame = impl__GetCurrentAlignment_CBasePane__UEBAKXZ(
+        s->m_dwRecentAlignmentToFrame = openmfc::detail::Virtual<103>(impl__GetCurrentAlignment_CBasePane__UEBAKXZ)(
             static_cast<const CBasePane*>(pDefaultSlider));
     } else {
         s->m_hRecentMiniFrame = nullptr;
-        impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z(
+        openmfc::detail::Virtual<5>(impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z)(
             &s->m_recentMiniFrameInfo, nullptr, pBar, nullptr);
     }
 }

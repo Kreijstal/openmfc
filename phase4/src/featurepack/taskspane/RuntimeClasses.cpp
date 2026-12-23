@@ -20,7 +20,11 @@
 #define MFC_TOOLBARS_DESC(Cls, Size, Schema, BaseDesc) \
     static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
     CRuntimeClass class##Cls = { #Cls, (Size), (Schema), nullptr, &_openmfc_gb_##Cls, nullptr, nullptr }
-MFC_TOOLBARS_DESC(CMFCTasksPaneToolBar, 4960, 0x00000001, CMFCToolBar::GetThisClass());
+#define MFC_TOOLBARS_DESC_CREATE(Cls, Size, Schema, BaseDesc) \
+extern "C" CObject* MS_ABI impl__CreateObject_##Cls##__SAPEAVCObject__XZ(); \
+    static CRuntimeClass* AFXAPI _openmfc_gb_##Cls() { return (BaseDesc); } \
+    CRuntimeClass class##Cls = { #Cls, (Size), (Schema), &impl__CreateObject_##Cls##__SAPEAVCObject__XZ, &_openmfc_gb_##Cls, nullptr, nullptr }
+MFC_TOOLBARS_DESC_CREATE(CMFCTasksPaneToolBar, 4960, 0x00000001, CMFCToolBar::GetThisClass());
 #undef MFC_TOOLBARS_DESC
 
 #define MFC_TOOLBARS_GETTERS(Cls, GetThisSym, GetRtSym) \

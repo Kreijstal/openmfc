@@ -53,6 +53,7 @@
 #include <uxtheme.h>
 #include <vssym32.h>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Sibling / base thunks, declared with the signature their mangled name
@@ -409,6 +410,7 @@ private:
 static_assert(sizeof(CDockBar) == kSizeofCDockBar);
 
 CDockBar::CDockBar(BOOL floating) {
+    m_cxLeftBorder = m_cyTopBorder = m_cxRightBorder = m_cyBottomBorder = 0;
     tail.m_bFloating = floating;
     m_bAutoDelete = TRUE;
     Bars(this).SetAtGrow(0, nullptr);
@@ -704,7 +706,7 @@ extern "C" int MS_ABI impl__Create_CDockBar__UEAAHPEAVCWnd__KI_Z(void* pThis, CW
     RECT rect = {};
     ::SetRectEmpty(&rect);
     if (!impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
-            AsWnd(pThis), nullptr, nullptr, static_cast<DWORD>(dwStyle), rect, pParentWnd, nID, nullptr))
+            AsWnd(pThis), L"AfxControlBar140u", nullptr, static_cast<DWORD>(dwStyle), rect, pParentWnd, nID, nullptr))
         return FALSE;
     if (pParentWnd->IsFrameWnd()) {
         auto* frame = static_cast<CFrameWnd*>(pParentWnd);
@@ -1305,7 +1307,7 @@ extern "C" int MS_ABI impl__RemoveControlBar_CDockBar__QEAAHPEAVCControlBar__HH_
     if (pFrame == nullptr) return FALSE;   // deviation: retail would fault here
     if (t.m_bFloating && static_cast<CDockBar*>(pThis)->GetDockedVisibleCount() == 0) {   // vslot 109
         if (impl__GetDockedCount_CDockBar__QEBAHXZ(pThis) == 0) {
-            impl__DestroyWindow_CWnd__UEAAHXZ(pFrame);   // CWnd vslot 26
+            openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pFrame);   // CWnd vslot 26
             return TRUE;
         }
         impl__ShowWindow_CWnd__QEAAHH_Z(pFrame, SW_HIDE);

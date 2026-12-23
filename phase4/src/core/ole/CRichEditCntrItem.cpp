@@ -9,6 +9,7 @@
 #include <richole.h>
 #include <cstddef>
 #include <cstdlib>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -120,7 +121,7 @@ namespace {
 // window -- cases in which retail dereferences NULL.
 IRichEditOle* ItemRichEditOle(CRichEditCntrItem* pItem) {
     if (pItem == nullptr || pItem->m_pDocument == nullptr) return nullptr;
-    CRichEditView* pView = impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ(
+    CRichEditView* pView = openmfc::detail::Virtual<107>(impl__GetView_CRichEditDoc__UEBAPEAVCRichEditView__XZ)(
         static_cast<CRichEditDoc*>(pItem->m_pDocument));
     if (pView == nullptr) return nullptr;
     return pView->AcquireEditor();
@@ -298,14 +299,14 @@ extern "C" void MS_ABI impl__SetDrawAspect_CRichEditCntrItem__UEAAXW4tagDVASPECT
 extern "C" long MS_ABI impl__ShowContainerUI_CRichEditCntrItem__QEAAJH_Z(
     CRichEditCntrItem* pThis, int b) {
     if (!pThis) return E_NOTIMPL;
-    if (!impl__CanActivate_CRichEditCntrItem__UEAAHXZ(pThis))
+    if (!openmfc::detail::Virtual<37>(impl__CanActivate_CRichEditCntrItem__UEAAHXZ)(pThis))
         return E_NOTIMPL;
     if (b) {
-        impl__OnDeactivateUI_CRichEditCntrItem__UEAAXH_Z(pThis, FALSE);
+        openmfc::detail::Virtual<34>(impl__OnDeactivateUI_CRichEditCntrItem__UEAAXH_Z)(pThis, FALSE);
         pThis->OnDeactivate();
     } else {
         pThis->OnActivate();
-        impl__OnActivateUI_COleClientItem__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<39>(impl__OnActivateUI_COleClientItem__UEAAXXZ)(pThis);
     }
     return S_OK;
 }
@@ -322,5 +323,5 @@ static_assert(offsetof(REOBJECT, dvaspect) == 0x38, "REOBJECT::dvaspect must be 
 extern "C" void MS_ABI impl__SyncToRichEditObject_CRichEditCntrItem__QEAAXAEAU_reobject___Z(
     CRichEditCntrItem* pThis, REOBJECT& reo) {
     if (!pThis) return;
-    impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z(pThis, static_cast<int>(reo.dvaspect));
+    openmfc::detail::Virtual<23>(impl__SetDrawAspect_COleClientItem__UEAAXW4tagDVASPECT___Z)(pThis, static_cast<int>(reo.dvaspect));
 }

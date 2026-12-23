@@ -6,15 +6,15 @@ extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
 extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
 extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(CDocument*, CDC* dc, RECT* rect);
 
-IMPLEMENT_DYNCREATE(CDocument, CCmdTarget)
-IMPLEMENT_DYNCREATE(CScrollView, CView)
-IMPLEMENT_DYNCREATE(CFormView, CScrollView)
+IMPLEMENT_DYNAMIC(CDocument, CCmdTarget)
+IMPLEMENT_DYNAMIC(CScrollView, CView)
+IMPLEMENT_DYNAMIC(CFormView, CScrollView)
 IMPLEMENT_DYNCREATE(CEditView, CCtrlView)
 IMPLEMENT_DYNCREATE(CListView, CCtrlView)
 IMPLEMENT_DYNCREATE(CTreeView, CCtrlView)
 IMPLEMENT_DYNAMIC(CDocTemplate, CCmdTarget)
-IMPLEMENT_DYNCREATE(CSingleDocTemplate, CDocTemplate)
-IMPLEMENT_DYNCREATE(CMultiDocTemplate, CDocTemplate)
+IMPLEMENT_DYNAMIC(CSingleDocTemplate, CDocTemplate)
+IMPLEMENT_DYNAMIC(CMultiDocTemplate, CDocTemplate)
 extern "C" void MS_ABI impl__SetModifiedFlag_CDocument__UEAAXH_Z(
     CDocument* pThis, int bModified)
 {

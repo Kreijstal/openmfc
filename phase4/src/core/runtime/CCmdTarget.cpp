@@ -13,6 +13,7 @@
 #include "detail/InterfaceMapsSupport.h"
 #include "detail/CCmdTargetDispatchSupport.h"
 #include "detail/CCmdTargetEventsSupport.h"
+#include "detail/VirtualCall.h"
 
 // Declared rather than pulled in via detail/MfcExceptionsSupport.h: that header
 // drags in CException::classCException, which this translation unit must not
@@ -200,26 +201,18 @@ struct S_Notify {
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CCmdTarget__SAPEAUCRuntimeClass__XZ() {
     return &CCmdTarget::classCCmdTarget;
 }
+extern "C" void MS_ABI impl__DoWaitCursor_CWinApp__UEAAXH_Z(CWinApp*, int);
+namespace {
+void WaitCursor(int code) {
+    if (auto* app = AfxGetApp()) openmfc::detail::Virtual<48>(impl__DoWaitCursor_CWinApp__UEAAXH_Z)(app, code);
+}
+}
 // Symbol: ?BeginWaitCursor@CCmdTarget@@QEAAXXZ
-extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis) {
-    if (!pThis) return;
-    int& depth = g_waitCursorDepth[pThis];
-    ++depth;
-    ::SetCursor(GetWaitCursorHandle());
-}
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*) { WaitCursor(1); }
 // Symbol: ?EndWaitCursor@CCmdTarget@@QEAAXXZ
-extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis) {
-    if (!pThis) return;
-    int& depth = g_waitCursorDepth[pThis];
-    if (depth > 0) --depth;
-    if (depth == 0) ::SetCursor(GetArrowCursorHandle());
-}
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*) { WaitCursor(-1); }
 // Symbol: ?RestoreWaitCursor@CCmdTarget@@QEAAXXZ
-extern "C" void MS_ABI impl__RestoreWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis) {
-    if (!pThis) return;
-    const int depth = g_waitCursorDepth[pThis];
-    ::SetCursor(depth > 0 ? GetWaitCursorHandle() : GetArrowCursorHandle());
-}
+extern "C" void MS_ABI impl__RestoreWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*) { WaitCursor(0); }
 extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(CCmdTarget*,UINT,int,void*,void*);
 int CCmdTarget::OnCmdMsg(unsigned int nID,int nCode,void* pExtra,AFX_CMDHANDLERINFO* pHandlerInfo) {
     return impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this,nID,nCode,pExtra,pHandlerInfo);

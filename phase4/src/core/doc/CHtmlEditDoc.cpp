@@ -45,6 +45,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include <ocidl.h>
 #include <mshtml.h>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Thunks defined elsewhere in the tree (each definition located with grep;
 // parameter lists follow the mangled names).
@@ -138,7 +140,7 @@ const CDocument* AsDoc(const void* pThis) { return static_cast<const CDocument*>
 // this->GetView()  (retail: `call *0x230(vtbl)`).
 void* CallGetView(void* pThis) {
     if (IsOwnObject(pThis))
-        return impl__GetView_CHtmlEditDoc__UEBAPEAVCHtmlEditView__XZ(pThis);
+        return openmfc::detail::Virtual<70>(impl__GetView_CHtmlEditDoc__UEBAPEAVCHtmlEditView__XZ)(pThis);
     using Fn = void* (MS_ABI*)(void*);
     return VSlot<Fn>(pThis, kSlotDocGetView)(pThis);
 }
@@ -146,7 +148,7 @@ void* CallGetView(void* pThis) {
 // this->GetFirstViewPosition()  (retail: `call *0xe0(vtbl)`).
 void* CallGetFirstViewPosition(const void* pThis) {
     if (IsOwnObject(pThis))
-        return impl__GetFirstViewPosition_CDocument__UEBAPEAU__POSITION__XZ(AsDoc(pThis));
+        return openmfc::detail::Virtual<28>(impl__GetFirstViewPosition_CDocument__UEBAPEAU__POSITION__XZ)(AsDoc(pThis));
     using Fn = void* (MS_ABI*)(const void*);
     return VSlot<Fn>(pThis, kSlotDocGetFirstViewPosition)(pThis);
 }
@@ -154,7 +156,7 @@ void* CallGetFirstViewPosition(const void* pThis) {
 // this->GetNextView(pos)  (retail: `call *0xe8(vtbl)`, rdx = &pos).
 CView* CallGetNextView(const void* pThis, void** pPos) {
     if (IsOwnObject(pThis))
-        return impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAU__POSITION___Z(AsDoc(pThis), pPos);
+        return openmfc::detail::Virtual<29>(impl__GetNextView_CDocument__UEBAPEAVCView__AEAPEAU__POSITION___Z)(AsDoc(pThis), pPos);
     using Fn = CView* (MS_ABI*)(const void*, void**);
     return VSlot<Fn>(pThis, kSlotDocGetNextView)(pThis, pPos);
 }
@@ -162,7 +164,7 @@ CView* CallGetNextView(const void* pThis, void** pPos) {
 // this->SetTitle(lpszTitle)  (retail: `call *0xb8(vtbl)`).
 void CallSetTitle(void* pThis, const wchar_t* lpszTitle) {
     if (IsOwnObject(pThis)) {
-        impl__SetTitle_CDocument__UEAAXPEB_W_Z(AsDoc(pThis), lpszTitle);
+        openmfc::detail::Virtual<23>(impl__SetTitle_CDocument__UEAAXPEB_W_Z)(AsDoc(pThis), lpszTitle);
         return;
     }
     using Fn = void (MS_ABI*)(void*, const wchar_t*);
@@ -172,7 +174,7 @@ void CallSetTitle(void* pThis, const wchar_t* lpszTitle) {
 // this->SetModifiedFlag(bModified)  (retail: `call *0xd8(vtbl)`).
 void CallSetModifiedFlag(void* pThis, int bModified) {
     if (IsOwnObject(pThis)) {
-        impl__SetModifiedFlag_CDocument__UEAAXH_Z(AsDoc(pThis), bModified);
+        openmfc::detail::Virtual<27>(impl__SetModifiedFlag_CDocument__UEAAXH_Z)(AsDoc(pThis), bModified);
         return;
     }
     using Fn = void (MS_ABI*)(void*, int);
@@ -182,7 +184,7 @@ void CallSetModifiedFlag(void* pThis, int bModified) {
 // this->OnDocumentEvent(deEvent)  (retail: `call *0x1b0(vtbl)`).
 void CallOnDocumentEvent(void* pThis, int deEvent) {
     if (IsOwnObject(pThis)) {
-        impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(AsDoc(pThis), deEvent);
+        openmfc::detail::Virtual<54>(impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z)(AsDoc(pThis), deEvent);
         return;
     }
     using Fn = void (MS_ABI*)(void*, int);
@@ -192,7 +194,7 @@ void CallOnDocumentEvent(void* pThis, int deEvent) {
 // pView->GetStartDocument()  (retail: `call *0x4b8(vtbl)` on the view).
 const wchar_t* CallGetStartDocument(void* pView) {
     if (IsOwnObject(pView))
-        return impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ(pView);
+        return openmfc::detail::Virtual<151>(impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ)(pView);
     using Fn = const wchar_t* (MS_ABI*)(void*);
     return VSlot<Fn>(pView, kSlotViewGetStartDocument)(pView);
 }
@@ -237,6 +239,7 @@ void ReleasePair(IPersistStreamInit* pPSI, IHTMLDocument2* pDoc) {
 // No vptr store (AFX_NOVTABLE); the client's derived constructor installs its own.
 // Symbol: ??0CHtmlEditDoc@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CHtmlEditDoc__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CHtmlEditDoc);
     impl___0CDocument__QEAA_XZ(AsDoc(pThis));
     return pThis;
 }
@@ -422,7 +425,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_CHtmlEditDoc__UEAAHPEB_W_Z(void* pThi
     alignas(CFile) unsigned char fileStorage[sizeof(CFile)];
     impl___0CFile__QEAA_XZ(fileStorage);
     CFile* pFile = reinterpret_cast<CFile*>(fileStorage);
-    if (impl__Open_CFile__UEAAHPEB_WIPEAVCFileException___Z(pFile, lpszPathName, kSaveOpenFlags, nullptr)) {
+    if (openmfc::detail::Virtual<11>(impl__Open_CFile__UEAAHPEB_WIPEAVCFileException___Z)(pFile, lpszPathName, kSaveOpenFlags, nullptr)) {
         alignas(CArchive) unsigned char arStorage[sizeof(CArchive)];
         impl___0CArchive__QEAA_PEAVCFile__IHPEAX_Z(arStorage, pFile, kArchiveStore, kArchiveBufSize, nullptr);
         CArchive* pAr = reinterpret_cast<CArchive*>(arStorage);

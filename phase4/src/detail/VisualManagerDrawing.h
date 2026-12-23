@@ -5,7 +5,7 @@ namespace openmfc::detail::visual {
 enum class TabStyle { Classic, OfficeXP, VS2005, VS2008 };
 
 void DrawTab(TabStyle style, CDC* dc, CRect bounds, int index, BOOL active,
-             const CMFCBaseTabCtrl* tabs, bool content);
+             const CMFCBaseTabCtrl* tabs);
 void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active,
                     const CMFCBaseTabCtrl* tabs, COLORREF text);
 void EraseTabs(TabStyle style, CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs,

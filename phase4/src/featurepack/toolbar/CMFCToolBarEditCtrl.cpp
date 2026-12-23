@@ -51,6 +51,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls (definitions named on each line; parameter lists are
@@ -148,6 +150,7 @@ CContextMenuManager* CurrentContextMenuManager() {
 // its own virtual-dispatch helpers.
 // Symbol: ??0CMFCToolBarEditCtrl@@QEAA@AEAVCMFCToolBarEditBoxButton@@@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarEditCtrl__QEAA_AEAVCMFCToolBarEditBoxButton___Z(void* pThis, void* pButton) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarEditCtrl);
     if (pThis == nullptr) return pThis;
     impl___0CMFCEditBrowseCtrl__QEAA_XZ(pThis);
     std::memcpy(Bytes(pThis) + kOffButtonEdit, &pButton, sizeof pButton);
@@ -210,7 +213,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCToolBarEditCtrl__IEAAXPEAVCWnd__V
                 HMENU hPopup = ::GetSubMenu(hMenu, 0);
                 if (hPopup != nullptr) {
                     if (CContextMenuManager* pManager = CurrentContextMenuManager()) {
-                        impl__ShowPopupMenu_CContextMenuManager__UEAAPEAVCMFCPopupMenu__PEAUHMENU____HHPEAVCWnd__HHH_Z(
+                        openmfc::detail::Virtual<5>(impl__ShowPopupMenu_CContextMenuManager__UEAAPEAVCMFCPopupMenu__PEAUHMENU____HHPEAVCWnd__HHH_Z)(
                             pManager, hPopup, x, y, pWndParent, FALSE, TRUE, FALSE);
                     } else {
                         ::TrackPopupMenu(hPopup, TPM_CENTERALIGN, x, y, 0,

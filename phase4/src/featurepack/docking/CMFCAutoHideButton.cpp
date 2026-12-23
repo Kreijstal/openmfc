@@ -7,6 +7,7 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include "detail/VirtualCall.h"
 
 extern "C" void AFXAPI impl__SetAutoHideParents_CDockablePane__QEAAXPEAVCMFCAutoHideBar__PEAVCMFCAutoHideButton___Z(
     CDockablePane*, void*, void*);
@@ -133,17 +134,17 @@ void CMFCAutoHideButton::Move(int offset) {
 
 void CMFCAutoHideButton::ShowAttachedWindow(BOOL show) {
     if (m_pAutoHideWindow && !!::IsWindowVisible(m_pAutoHideWindow->m_hWnd) != !!show)
-        impl__Slide_CDockablePane__UEAAXHH_Z(m_pAutoHideWindow, show, TRUE);
+        openmfc::detail::Virtual<211>(impl__Slide_CDockablePane__UEAAXHH_Z)(m_pAutoHideWindow, show, TRUE);
     if (m_pParentBar) m_pParentBar->SetActiveInGroup(show);
 }
 
 void CMFCAutoHideButton::UnSetAutoHideMode(CDockablePane* firstInGroup) {
     if (m_pAutoHideWindow)
-        impl__UnSetAutoHideMode_CDockablePane__UEAAXPEAV1__Z(m_pAutoHideWindow, firstInGroup);
+        openmfc::detail::Virtual<218>(impl__UnSetAutoHideMode_CDockablePane__UEAAXPEAV1__Z)(m_pAutoHideWindow, firstInGroup);
 }
 
 void CMFCAutoHideButton::OnFillBackground(CDC* dc, CRect rect) {
-    impl__OnFillAutoHideButtonBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z(
+    openmfc::detail::Virtual<110>(impl__OnFillAutoHideButtonBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z)(
         CMFCVisualManager::GetInstance(), dc, rect, this);
 }
 
@@ -167,7 +168,7 @@ void CMFCAutoHideButton::OnDraw(CDC* dc) {
     ::IntersectClipRect(handle, content.left, content.top, content.right, content.bottom);
     ::SelectObject(handle, TabFont(IsHorizontal()));
     ::SetBkMode(handle, TRANSPARENT);
-    ::SetTextColor(handle, impl__GetAutoHideButtonTextColor_CMFCVisualManager__UEAAKPEAVCMFCAutoHideButton___Z(
+    ::SetTextColor(handle, openmfc::detail::Virtual<112>(impl__GetAutoHideButtonTextColor_CMFCVisualManager__UEAAKPEAVCMFCAutoHideButton___Z)(
         CMFCVisualManager::GetInstance(), this));
     if (icon) {
         const int width = ::GetSystemMetrics(SM_CXSMICON);

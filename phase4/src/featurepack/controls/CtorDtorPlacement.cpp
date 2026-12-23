@@ -12,6 +12,7 @@
 #include "openmfc/afxinet.h"
 #include "openmfc/afxsock.h"
 #include <new>
+#include "detail/ClassTables.h"
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
 #else
@@ -23,13 +24,17 @@ extern "C" void* MS_ABI impl___0CMFCCaptionButton__QEAA_XZ(void* pThis) { return
 // Symbol: ??0CMFCDesktopAlertWnd@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCDesktopAlertWnd__QEAA_XZ(void* pThis) { return new (pThis) CMFCDesktopAlertWnd(); }
 // Symbol: ??0CMFCHeaderCtrl@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CMFCHeaderCtrl__QEAA_XZ(void* pThis) { return new (pThis) CMFCHeaderCtrl(); }
+extern "C" void* MS_ABI impl___0CMFCHeaderCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCHeaderCtrl);
+    return new (pThis) CMFCHeaderCtrl(); }
 // Symbol: ??0CVSListBox@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CVSListBox__QEAA_XZ(void* pThis) { return new (pThis) CVSListBox(); }
 // Symbol: ??0CVSListBoxBase@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CVSListBoxBase__IEAA_XZ(void* pThis) { return new (pThis) CVSListBoxBase(); }
 // Symbol: ??0CVSListBoxEditCtrl@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CVSListBoxEditCtrl__QEAA_XZ(void* pThis) { return new (pThis) CVSListBoxEditCtrl(); }
+extern "C" void* MS_ABI impl___0CVSListBoxEditCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CVSListBoxEditCtrl);
+    return new (pThis) CVSListBoxEditCtrl(); }
 // Symbol: ??1CMFCCaptionButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCCaptionButton__UEAA_XZ(void* pThis) { static_cast<CMFCCaptionButton*>(pThis)->CMFCCaptionButton::~CMFCCaptionButton(); }
 // Symbol: ??1CMFCDesktopAlertWnd@@UEAA@XZ

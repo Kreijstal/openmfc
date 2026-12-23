@@ -21,6 +21,8 @@
 
 #include <cstddef>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // core/window/CWnd.cpp -- CWnd thunks used on the embedded m_wndBmp window.
 extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow);
@@ -221,6 +223,7 @@ inline void VInitImages(void* pThis, void* params) {
 // The vftable is this file's MSVC-layout table (above); m_Rgn is OpenMFC's own
 // CRgn, constructed in place.
 extern "C" void* MS_ABI impl___0CSmartDockingStandaloneGuide__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingStandaloneGuide);
     SdStandaloneGuideLayout* g = Guide(pThis);
     g->vfptr = const_cast<VSlot*>(g_SdStandaloneGuideVtbl);
     g->m_nSideNo = -1;
@@ -373,7 +376,7 @@ extern "C" CObject* MS_ABI impl__CreateObject_CSmartDockingStandaloneGuide__SAPE
 // dynamic type is exactly that class, so the thunk is called directly.
 extern "C" void MS_ABI impl__Destroy_CSmartDockingStandaloneGuide__UEAAXXZ(void* pThis) {
     if (::IsWindow(WndBmpHwnd(pThis))) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(WndBmp(pThis));
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(WndBmp(pThis));
     }
 }
 

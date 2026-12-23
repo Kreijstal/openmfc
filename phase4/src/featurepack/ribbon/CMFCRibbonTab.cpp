@@ -6,6 +6,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonBarElements.h"
 #include "detail/RibbonState.h"
+#include "detail/VirtualCall.h"
 
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 extern "C" void MS_ABI impl__CopyFrom_CMFCRibbonBaseElement__UEAAXAEBV1__Z(
@@ -102,7 +103,7 @@ CMFCRibbonTab* HitTab(CMFCRibbonBar& bar, CPoint point) {
 void DrawTabs(CMFCRibbonBar& bar, CDC& dc) {
     for (int i = 0; i < bar.GetCategoryCount(); ++i) {
         if (auto* tab = CategoryTab(bar.GetCategory(i)); tab && State(tab).bIsVisible)
-            impl__OnDraw_CMFCRibbonTab__UEAAXPEAVCDC___Z(tab, &dc);
+            openmfc::detail::Virtual<97>(impl__OnDraw_CMFCRibbonTab__UEAAXPEAVCDC___Z)(tab, &dc);
     }
 }
 } // namespace openmfc::ribbon_side
@@ -183,10 +184,10 @@ class TabAccessible final : public RibbonAccessible {
         if (!Connected()) return RPC_E_DISCONNECTED;
         if (child.vt != VT_I4) return E_INVALIDARG;
         if (auto* element = Child(child.lVal))
-            return impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+            return openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(
                 element, bar, data) ? S_OK : S_FALSE;
         if (child.lVal != CHILDID_SELF) return E_INVALIDARG;
-        return impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+        return openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonTabsGroup__MEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(
             bar->m_Tabs, bar, data) ? S_OK : S_FALSE;
     }
 
@@ -217,7 +218,7 @@ public:
         if (!result) return E_POINTER;
         *result = nullptr;
         if (!Connected()) return RPC_E_DISCONNECTED;
-        if (!tab) return impl__get_accParent_CMFCRibbonTabsGroup__MEAAJPEAPEAUIDispatch___Z(bar->m_Tabs, result);
+        if (!tab) return openmfc::detail::Virtual<22>(impl__get_accParent_CMFCRibbonTabsGroup__MEAAJPEAPEAUIDispatch___Z)(bar->m_Tabs, result);
         *result = new (std::nothrow) TabAccessible(bar, nullptr);
         return *result ? S_OK : E_OUTOFMEMORY;
     }
@@ -255,13 +256,13 @@ public:
     }
     HRESULT STDMETHODCALLTYPE accNavigate(long direction, VARIANT start, VARIANT* out) override {
         if (!Connected()) return RPC_E_DISCONNECTED;
-        return tab ? impl__accNavigate_CMFCRibbonTab__UEAAJJUtagVARIANT__PEAU2__Z(tab, direction, start, out)
-                   : impl__accNavigate_CMFCRibbonTabsGroup__MEAAJJUtagVARIANT__PEAU2__Z(bar->m_Tabs, direction, start, out);
+        return tab ? openmfc::detail::Virtual<38>(impl__accNavigate_CMFCRibbonTab__UEAAJJUtagVARIANT__PEAU2__Z)(tab, direction, start, out)
+                   : openmfc::detail::Virtual<38>(impl__accNavigate_CMFCRibbonTabsGroup__MEAAJJUtagVARIANT__PEAU2__Z)(bar->m_Tabs, direction, start, out);
     }
     HRESULT STDMETHODCALLTYPE accHitTest(long x, long y, VARIANT* out) override {
         if (!Connected()) return RPC_E_DISCONNECTED;
-        return tab ? impl__accHitTest_CMFCRibbonTab__UEAAJJJPEAUtagVARIANT___Z(tab, x, y, out)
-                   : impl__accHitTest_CMFCRibbonTabsGroup__MEAAJJJPEAUtagVARIANT___Z(bar->m_Tabs, x, y, out);
+        return tab ? openmfc::detail::Virtual<39>(impl__accHitTest_CMFCRibbonTab__UEAAJJJPEAUtagVARIANT___Z)(tab, x, y, out)
+                   : openmfc::detail::Virtual<39>(impl__accHitTest_CMFCRibbonTabsGroup__MEAAJJJPEAUtagVARIANT___Z)(bar->m_Tabs, x, y, out);
     }
     HRESULT STDMETHODCALLTYPE accDoDefaultAction(VARIANT child) override {
         if (!Connected()) return RPC_E_DISCONNECTED;

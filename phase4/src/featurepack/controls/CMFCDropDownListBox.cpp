@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -261,7 +263,7 @@ void DropDownListBox::OnChooseItem(UINT command) {
     const int index = static_cast<int>(kFirstListCommand - command);
     using Choose = void (MS_ABI *)(void*, int);
     if (const auto choose = RibbonOverride<Choose>(ribbonCombo, 0x550)) choose(ribbonCombo, index);
-    else impl__OnSelectItem_CMFCRibbonComboBox__UEAAXH_Z(ribbonCombo, index);
+    else openmfc::detail::Virtual<170>(impl__OnSelectItem_CMFCRibbonComboBox__UEAAXH_Z)(ribbonCombo, index);
 }
 
 void DropDownListBox::OnDrawItem(CDC* dc, CMFCToolBarMenuButton* item, BOOL hot) {
@@ -293,11 +295,13 @@ CSize DropDownListBox::OnGetItemSize(CDC* dc, CMFCToolBarMenuButton* item, CSize
 
 // Symbol: ??0CMFCDropDownListBox@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCDropDownListBox);
     return pThis ? new (pThis) DropDownListBox() : nullptr;
 }
 
 // Symbol: ??0CMFCDropDownListBox@@QEAA@PEAVCMFCRibbonComboBox@@@Z
 extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_PEAVCMFCRibbonComboBox___Z(void* pThis, void* combo) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCDropDownListBox);
     auto* list = static_cast<DropDownListBox*>(impl___0CMFCDropDownListBox__QEAA_XZ(pThis));
     if (list && combo) {
         list->ribbonCombo = combo;
@@ -309,6 +313,7 @@ extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_PEAVCMFCRibbonComboBox
 
 // Symbol: ??0CMFCDropDownListBox@@QEAA@PEAVCWnd@@@Z
 extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_PEAVCWnd___Z(void* pThis, CWnd* edit) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCDropDownListBox);
     auto* list = static_cast<DropDownListBox*>(impl___0CMFCDropDownListBox__QEAA_XZ(pThis));
     if (list) list->edit = edit;
     return list;
@@ -317,6 +322,7 @@ extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_PEAVCWnd___Z(void* pTh
 // Symbol: ??0CMFCDropDownListBox@@QEAA@PEB_WPEAVCMFCDropDownToolBar@@@Z
 extern "C" void* MS_ABI impl___0CMFCDropDownListBox__QEAA_PEB_WPEAVCMFCDropDownToolBar___Z(
     void* pThis, const wchar_t* name, void* toolbar) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCDropDownListBox);
     (void)name;
     (void)toolbar;
     return impl___0CMFCDropDownListBox__QEAA_XZ(pThis);

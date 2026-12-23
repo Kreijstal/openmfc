@@ -3,11 +3,13 @@
 
 #include "detail/CMFCPropertySheetCategoryInfoSupport.h"
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CMFCPropertySheetCategoryInfo@@QEAA@PEB_WHHPEBV0@AEAVCMFCPropertySheet@@@Z
 extern "C" void* MS_ABI impl___0CMFCPropertySheetCategoryInfo__QEAA_PEB_WHHPEBV0_AEAVCMFCPropertySheet___Z(
     void* pThis, const wchar_t* lpszName, int nIcon, int nSelectedItem,
     const void* pParentCategory, void* pPropSheet) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertySheetCategoryInfo);
     std::memset(pThis, 0, kSizeof_CMFCPropertySheetCategoryInfo);
     // Store name pointer (caller owns the string).
     // Offset 8 (after vfptr): m_strName

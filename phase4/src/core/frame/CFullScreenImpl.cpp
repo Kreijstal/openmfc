@@ -3,10 +3,12 @@
 
 #include "detail/FrameImplSupport.h"
 #include "detail/CFullScreenImplSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CFullScreenImpl@@QEAA@PEAVCFrameImpl@@@Z
 extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* pThis, void* pFrameImpl)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CFullScreenImpl);
     S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
     self->vfptr = const_cast<void*>(reinterpret_cast<const void*>(&g_CFullScreenImpl_vtbl[0]));
     SetRectEmpty(&self->m_rectFullScreenWindow);

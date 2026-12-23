@@ -5,6 +5,7 @@
 #include "openmfc/afxole.h"
 #include <cstdlib>
 #include <utility>
+#include "detail/VirtualCall.h"
 extern "C" void AFXAPI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void AFXAPI impl__AfxPostQuitMessage__YAXH_Z(int);
 namespace {
@@ -48,7 +49,7 @@ extern "C" void AFXAPI OpenMfcDestroyCWndMembers(CWnd* self) {
     if(self->m_hWnd && identity!=&impl__wndBottom_CWnd__2V1_B &&
         identity!=&impl__wndNoTopMost_CWnd__2V1_B && identity!=&impl__wndTop_CWnd__2V1_B &&
         identity!=&impl__wndTopMost_CWnd__2V1_B)
-        impl__DestroyWindow_CWnd__UEAAHXZ(self);
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(self);
     if(self->m_pCtrlCont)DeleteMember(self->m_pCtrlCont);
     if(self->m_pCtrlSite && Field<CWnd*>(self->m_pCtrlSite,0x50)==self)
         Field<CWnd*>(self->m_pCtrlSite,0x50)=nullptr;

@@ -4,6 +4,8 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonBarElements.h"
 #include <oleacc.h>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 using namespace openmfc::ribbon_bar;
@@ -47,6 +49,7 @@ CMFCRibbonContextCaption::~CMFCRibbonContextCaption() {}
 // Symbol: ??0CMFCRibbonContextCaption@@IEAA@PEB_WIW4AFX_RibbonCategoryColor@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonContextCaption__IEAA_PEB_WIW4AFX_RibbonCategoryColor___Z(
     void* pThis, const wchar_t* pName, unsigned int nContextID, int color) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonContextCaption);
     return pThis ? ::new (pThis) ContextCaption(pName, nContextID, color) : nullptr;
 }
 // Symbol: ?CreateObject@CMFCRibbonContextCaption@@SAPEAVCObject@@XZ
@@ -107,7 +110,7 @@ extern "C" int MS_ABI impl__OnSetAccData_CMFCRibbonContextCaption__MEAAHJ_Z(
     if (!self) return FALSE;
     self->m_AccData = CAccessibilityData();
     auto* tab = Tab(self->Child(child));
-    return tab && impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
+    return tab && openmfc::detail::Virtual<45>(impl__SetACCData_CMFCRibbonTab__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z)(
         tab, self->GetTopLevelRibbonBar(), self->m_AccData);
 }
 

@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <memory>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rb = openmfc::ribbon_bar;
 namespace rs = openmfc::ribbon_side;
@@ -97,13 +99,13 @@ void RibbonCollector::CollectBaseElement(const CMFCRibbonBaseElement& element,
     GetID(element, target.m_ID);
     target.m_strText = element.GetText();
     if (flags & UpdateToolInfo)
-        impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ(const_cast<CMFCRibbonBaseElement*>(&element));
+        openmfc::detail::Virtual<109>(impl__UpdateTooltipInfo_CMFCRibbonBaseElement__UEAAXXZ)(const_cast<CMFCRibbonBaseElement*>(&element));
     alignas(CString) BYTE buffer[sizeof(CString)];
-    auto* tooltip = impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    auto* tooltip = openmfc::detail::Virtual<50>(impl__GetToolTipText_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ)(
         &element, reinterpret_cast<CString*>(buffer));
     target.m_strToolTip = *tooltip;
     tooltip->~CString();
-    auto* description = impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+    auto* description = openmfc::detail::Virtual<51>(impl__GetDescription_CMFCRibbonBaseElement__UEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ)(
         &element, reinterpret_cast<CString*>(buffer));
     target.m_strDescription = *description;
     description->~CString();
@@ -439,6 +441,7 @@ void ri::Collect(const CMFCRibbonBar& bar, ri::RI_CMFCRibbonInfo& info, DWORD fl
 // Symbol: ??0CMFCRibbonCollector@@QEAA@AEAVCMFCRibbonInfo@@K@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonCollector__QEAA_AEAVCMFCRibbonInfo__K_Z(
     void* storage, ri::RI_CMFCRibbonInfo& info, DWORD flags) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCRibbonCollector);
     return storage ? new (storage) RibbonCollector(info, flags) : nullptr;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstring>
+#include "detail/ClassTables.h"
 extern "C" const AFX_MSGMAP* impl__GetThisMessageMap_CMFCRibbonPanelMenu__KAPEBUAFX_MSGMAP__XZ();
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
@@ -13,7 +14,10 @@ struct PanelPopup : CMFCPopupMenu {
     BOOL forceClose = FALSE;
 
     template<typename Init, typename... Args>
-    explicit PanelPopup(Init init, Args... args) { init(bar, args...); }
+    explicit PanelPopup(Init init, Args... args) {
+        init(bar, args...);
+        openmfc::detail::tables::InstallOnReturn(this, openmfc::detail::tables::of::CMFCRibbonPanelMenu);
+    }
     CRuntimeClass* GetRuntimeClass() const override {
         return impl__GetThisClass_CMFCRibbonPanelMenu__SAPEAUCRuntimeClass__XZ();
     }

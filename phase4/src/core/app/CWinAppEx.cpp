@@ -10,6 +10,7 @@
 #include "detail/SdkVirtual.h"
 #include "detail/CWinAppSupport.h"
 #include <memory>
+#include "detail/VirtualCall.h"
 
 extern "C" unsigned int MS_ABI impl__GetViewDblClickCommand_CMouseManager__QEBAIH_Z(
     const void* pThis, int viewId);
@@ -562,7 +563,7 @@ BOOL CWinAppEx::LoadState(const wchar_t* section, void* impl) {
         {
             LayoutLock pause;
             ForEachToolbar(m_bLoadSaveFrameBarsOnly ? frame : nullptr, [&](CMFCToolBar* bar) {
-                impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z(bar, path, -1, UINT(-1));
+                openmfc::detail::Virtual<141>(impl__LoadState_CMFCToolBar__UEAAHPEB_WHI_Z)(bar, path, -1, UINT(-1));
             });
             if (m_bLoadUserToolbars) impl__LoadUserToolbars_CFrameImpl__IEAAXXZ(impl);
             impl__LoadTearOffMenus_CFrameImpl__IEAAXXZ(impl);
@@ -609,7 +610,7 @@ BOOL CWinAppEx::SaveState(const wchar_t* section, void* impl) {
         frame->SaveBarState(classic);
         impl__SaveDockState_CFrameImpl__IEAAXPEB_W_Z(impl, path);
         ForEachToolbar(m_bLoadSaveFrameBarsOnly ? frame : nullptr, [&](CMFCToolBar* bar) {
-            impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z(bar, path, -1, UINT(-1));
+            openmfc::detail::Virtual<142>(impl__SaveState_CMFCToolBar__UEAAHPEB_WHI_Z)(bar, path, -1, UINT(-1));
         });
         impl__SaveUserToolbars_CFrameImpl__IEAAXH_Z(impl, m_bLoadSaveFrameBarsOnly);
         impl__SaveTearOffMenus_CFrameImpl__IEAAXH_Z(impl, m_bLoadSaveFrameBarsOnly);

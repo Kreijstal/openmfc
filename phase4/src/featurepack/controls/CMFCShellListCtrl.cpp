@@ -1,4 +1,6 @@
 #include "openmfc/afxstat_.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // CMFCShellListCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -308,6 +310,7 @@ HWND ParentHWndViaFromHandle(const void* pThis) {
 // nothing, so the CWnd part -- m_hWnd included -- is left exactly as the
 // client's memory was; reported as a headerRequest against CMFCListCtrl.cpp.)
 extern "C" void* MS_ABI impl___0CMFCShellListCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCShellListCtrl);
     if (pThis == nullptr) return nullptr;
     impl___0CMFCListCtrl__QEAA_XZ(pThis);
     ShellListCtrlLayout* s = L(pThis);
@@ -350,7 +353,7 @@ extern "C" void MS_ABI impl__SetItemTypes_CMFCShellListCtrl__QEAAXK_Z(void* pThi
     const bool bHasWnd = HWndOf(pThis) != nullptr;
     s->m_nTypes = nTypes;
     if (bHasWnd) {
-        impl__Refresh_CMFCShellListCtrl__UEAAJXZ(pThis);
+        openmfc::detail::Virtual<99>(impl__Refresh_CMFCShellListCtrl__UEAAJXZ)(pThis);
     }
 }
 
@@ -359,7 +362,7 @@ extern "C" void MS_ABI impl__SetItemTypes_CMFCShellListCtrl__QEAAXK_Z(void* pThi
 // item -- `return DisplayFolder((LPAFX_SHELLITEMINFO)NULL)` -- devirtualized (1).
 extern "C" long MS_ABI impl__Refresh_CMFCShellListCtrl__UEAAJXZ(void* pThis) {
     if (pThis == nullptr) return E_FAIL;
-    return impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pThis, nullptr);
+    return openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pThis, nullptr);
 }
 
 // Symbol: ?GetRelatedTree@CMFCShellListCtrl@@IEBAPEAVCMFCShellTreeCtrl@@XZ
@@ -499,9 +502,9 @@ extern "C" long MS_ABI impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHEL
     if (s->m_psfCurFolder != nullptr) {
         WaitCursorScope wait;
         ::SendMessage(hWnd, WM_SETREDRAW, FALSE, 0);
-        hr = impl__EnumObjects_CMFCShellListCtrl__MEAAJPEAUIShellFolder__PEFAU_ITEMIDLIST___Z(pThis, s->m_psfCurFolder, s->m_pidlCurFQ);
+        hr = openmfc::detail::Virtual<108>(impl__EnumObjects_CMFCShellListCtrl__MEAAJPEAUIShellFolder__PEFAU_ITEMIDLIST___Z)(pThis, s->m_psfCurFolder, s->m_pidlCurFQ);
         if (impl__GetStyle_CWnd__QEBAKXZ(static_cast<const CWnd*>(pThis)) & LVS_REPORT) {
-            impl__Sort_CMFCListCtrl__UEAAXHHH_Z(pThis, 0, TRUE, FALSE);
+            openmfc::detail::Virtual<93>(impl__Sort_CMFCListCtrl__UEAAXHHH_Z)(pThis, 0, TRUE, FALSE);
         }
         ::SendMessage(hWnd, WM_SETREDRAW, TRUE, 0);
         ::RedrawWindow(hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
@@ -605,14 +608,14 @@ extern "C" long MS_ABI impl__DisplayParentFolder_CMFCShellListCtrl__UEAAJXZ(void
     if (r < 0) return E_FAIL;
     HRESULT hr;
     if (r == 0) {
-        hr = impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pThis, &info);
+        hr = openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pThis, &info);
     } else {
         IShellFolder* psfDesktop = nullptr;
         hr = ::SHGetDesktopFolder(&psfDesktop);
         if (SUCCEEDED(hr)) {
             info.pParentFolder = psfDesktop;
             info.pidlRel = info.pidlFQ;
-            hr = impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pThis, &info);
+            hr = openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pThis, &info);
             psfDesktop->Release();
         }
     }
@@ -686,7 +689,7 @@ extern "C" long MS_ABI impl__EnumObjects_CMFCShellListCtrl__MEAAJPEAUIShellFolde
         lvi.lParam = reinterpret_cast<LPARAM>(pInfo);
         // lvi.iItem deliberately left at 0 (see the transcription above).
         const int nCount = static_cast<int>(::SendMessage(hWnd, LVM_GETITEMCOUNT, 0, 0));
-        lvi.iImage = impl__OnGetItemIcon_CMFCShellListCtrl__UEAAHHPEAU_AFX_SHELLITEMINFO___Z(pThis, nCount, pInfo);
+        lvi.iImage = openmfc::detail::Virtual<105>(impl__OnGetItemIcon_CMFCShellListCtrl__UEAAHHPEAU_AFX_SHELLITEMINFO___Z)(pThis, nCount, pInfo);
         ULONG dwAttr = SFGAO_DISPLAYATTRMASK;
         LPCITEMIDLIST pidlAttr = pidlRel;
         pParentFolder->GetAttributesOf(1, &pidlAttr, &dwAttr);
@@ -705,7 +708,7 @@ extern "C" long MS_ABI impl__EnumObjects_CMFCShellListCtrl__MEAAJPEAUIShellFolde
             const int nCols = static_cast<int>(::SendMessage(HeaderHWnd(pThis), HDM_GETITEMCOUNT, 0, 0));
             for (int i = 0; i < nCols; i++) {
                 CString str;
-                impl__OnGetItemText_CMFCShellListCtrl__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HHPEAU_AFX_SHELLITEMINFO___Z(
+                openmfc::detail::Virtual<104>(impl__OnGetItemText_CMFCShellListCtrl__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__HHPEAU_AFX_SHELLITEMINFO___Z)(
                     pThis, &str, iItem, i, pInfo);
                 LVITEMW lviText;
                 std::memset(&lviText, 0, sizeof(lviText));
@@ -746,11 +749,11 @@ extern "C" int MS_ABI impl__InitList_CMFCShellListCtrl__IEAAHXZ(void* pThis) {
                   reinterpret_cast<LPARAM>(impl__GetShellImageList_CMFCShellListCtrl__IEAAPEAU_IMAGELIST__H_Z(pThis, TRUE)));
     ::SendMessage(hWnd, LVM_SETIMAGELIST, LVSIL_SMALL,
                   reinterpret_cast<LPARAM>(impl__GetShellImageList_CMFCShellListCtrl__IEAAPEAU_IMAGELIST__H_Z(pThis, FALSE)));
-    impl__OnSetColumns_CMFCShellListCtrl__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<103>(impl__OnSetColumns_CMFCShellListCtrl__UEAAXXZ)(pThis);
     if (s->m_psfCurFolder == nullptr) {
         ShellItemInfo info = { nullptr, nullptr, nullptr };
         if (SUCCEEDED(::SHGetSpecialFolderLocation(nullptr, CSIDL_DESKTOP, &info.pidlFQ))) {
-            impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pThis, &info);
+            openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pThis, &info);
             EnsureShellAllocator();
             if (info.pidlFQ != nullptr) {
                 ::CoTaskMemFree(info.pidlFQ);
@@ -847,7 +850,7 @@ namespace {
 void ShellListDefaultAction(void* pThis, __int64* pResult) {
     const int iItem = static_cast<int>(::SendMessage(HWndOf(pThis), LVM_GETNEXTITEM, static_cast<WPARAM>(-1), LVNI_FOCUSED));
     if (iItem != -1) {
-        impl__DoDefault_CMFCShellListCtrl__MEAAXH_Z(pThis, iItem);
+        openmfc::detail::Virtual<109>(impl__DoDefault_CMFCShellListCtrl__MEAAXH_Z)(pThis, iItem);
     }
     if (pResult != nullptr) *pResult = 0;
 }
@@ -920,7 +923,7 @@ extern "C" void MS_ABI impl__DoDefault_CMFCShellListCtrl__MEAAXH_Z(void* pThis, 
     LPCITEMIDLIST pidlAttr = pInfo->pidlRel;
     psf->GetAttributesOf(1, &pidlAttr, &dwAttr);
     if (dwAttr & SFGAO_FOLDER) {
-        impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pThis, pInfo);
+        openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pThis, pInfo);
     } else {
         IContextMenu* pcm = nullptr;
         LPCITEMIDLIST pidlUI = pInfo->pidlRel;
@@ -1109,12 +1112,12 @@ extern "C" CString* MS_ABI impl__OnGetItemText_CMFCShellListCtrl__UEAA_AV__CStri
         CString* pStr = new (pRet) CString();
         if (iColumn == 1) {
             if (!(fs.m_attribute & (FILE_ATTRIBUTE_DIRECTORY | 0x08))) {   // CFile::directory | CFile::volume
-                impl__OnFormatFileSize_CMFCShellListCtrl__UEAAX_JAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+                openmfc::detail::Virtual<106>(impl__OnFormatFileSize_CMFCShellListCtrl__UEAAX_JAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
                     pThis, static_cast<__int64>(fs.m_size), pStr);
             }
         } else {
             const __int64 mtime = static_cast<__int64>(fs.m_mtime);
-            impl__OnFormatFileDate_CMFCShellListCtrl__UEAAXAEBVCTime_ATL__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____3__Z(
+            openmfc::detail::Virtual<107>(impl__OnFormatFileDate_CMFCShellListCtrl__UEAAXAEBVCTime_ATL__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____3__Z)(
                 pThis, &mtime, pStr);
         }
         return pStr;
@@ -1471,7 +1474,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCShellListCtrl__IEAAXPEAVCWnd__VCP
                             LPCITEMIDLIST pidlAttr = pInfo->pidlRel;
                             s->m_psfCurFolder->GetAttributesOf(1, &pidlAttr, &dwAttr);
                             if (dwAttr & SFGAO_FOLDER) {
-                                impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pThis, pInfo);
+                                openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pThis, pInfo);
                                 bDone = true;
                             }
                         }

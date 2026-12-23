@@ -14,6 +14,7 @@
 #include <olectl.h>
 #include <deque>
 #include <utility>
+#include "detail/VirtualCall.h"
 
 // COleControl methods that the corrected retail member layout makes
 // implementable for real. Every function here was decoded from the retail
@@ -356,7 +357,7 @@ unsigned int ParentToClientLocal(const COleControl* pThis, const RECT* lprcBound
                                  POINT* pPoint, int bHitTest)
 {
     long dx = 0, dy = 0;
-    impl__GetClientOffset_COleControl__UEBAXPEAJ0_Z(pThis, &dx, &dy);
+    openmfc::detail::Virtual<149>(impl__GetClientOffset_COleControl__UEBAXPEAJ0_Z)(pThis, &dx, &dy);
 
     unsigned int nHit = 0;
     if (bHitTest && lprcBounds != nullptr && pPoint != nullptr &&
@@ -740,7 +741,7 @@ HWND CtlParkingWindow()
         try {
             window = new CtlParkingWnd;
             RegisterParkingWindowClass();
-            impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(
+            openmfc::detail::Virtual<25>(impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z)(
                 window, 0x84, L"AfxOleControl140u", nullptr, WS_CHILD | WS_VISIBLE,
                 -1000, -1000, 1, 1, ::GetDesktopWindow(), nullptr, nullptr);
         } catch (CException* error) {
@@ -1164,7 +1165,7 @@ extern "C" void MS_ABI impl__ClientToParent_COleControl__UEBAXPEBUtagRECT__PEAUt
     long offX = 0, offY = 0;
     // Retail dispatches through the virtual GetClientOffset; the base-class
     // implementation (this file) is the OpenMFC one.
-    impl__GetClientOffset_COleControl__UEBAXPEAJ0_Z(pThis, &offX, &offY);
+    openmfc::detail::Virtual<149>(impl__GetClientOffset_COleControl__UEBAXPEAJ0_Z)(pThis, &offX, &offY);
     lpPoint->x += lpRect->left + offX;
     lpPoint->y += lpRect->top + offY;
 }
@@ -1185,7 +1186,7 @@ extern "C" void MS_ABI impl__GetClientRect_COleControl__UEBAXPEAUtagRECT___Z(
     if (!pThis || !lpRect) return;
     if (pThis->m_bInPlaceActive && pThis->m_bInPlaceSiteWndless) {
         long offX = 0, offY = 0;
-        impl__GetClientOffset_COleControl__UEBAXPEAJ0_Z(pThis, &offX, &offY);
+        openmfc::detail::Virtual<149>(impl__GetClientOffset_COleControl__UEBAXPEAJ0_Z)(pThis, &offX, &offY);
         RECT rc = { pThis->m_rcPos.left, pThis->m_rcPos.top,
                     pThis->m_rcPos.right, pThis->m_rcPos.bottom };
         ::OffsetRect(&rc, -offX, -offY);
@@ -3215,7 +3216,7 @@ extern "C" void MS_ABI impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_
             // COleControl virtual is absent from OpenMFC's declaration, so use
             // the base thunk instead of indexing the incompatible vtable.
             // Derived ClientToParent overrides are therefore not honored.
-            impl__ClientToParent_COleControl__UEBAXPEBUtagRECT__PEAUtagPOINT___Z(
+            openmfc::detail::Virtual<151>(impl__ClientToParent_COleControl__UEBAXPEBUtagRECT__PEAUtagPOINT___Z)(
                 pThis, reinterpret_cast<const RECT*>(&pThis->m_rcPos), &offset);
             ::CopyRect(&rc, lpRect);
             ::OffsetRect(&rc, offset.x, offset.y);
@@ -3391,7 +3392,7 @@ extern "C" const void* MS_ABI impl__GetEventMapEntry_COleControl__IEBAPEBUAFX_EV
 {
     if (!lpszName) return nullptr;
     const EventMap* pMap = static_cast<const EventMap*>(
-        impl__GetEventMap_COleControl__MEBAPEBUAFX_EVENTMAP__XZ(pThis));
+        openmfc::detail::Virtual<154>(impl__GetEventMap_COleControl__MEBAPEBUAFX_EVENTMAP__XZ)(pThis));
     unsigned int dwIndex = 1;   // low word = entry index, high word = map depth
     while (pMap != nullptr) {
         for (const EventMapEntry* pEntry = pMap->lpEntries;
@@ -3638,7 +3639,7 @@ extern "C" int MS_ABI impl__GetMetafileData_COleControl__IEAAHPEAUtagFORMATETC__
     } close{dc, originalVtable};
     if (!impl__Attach_CDC__QEAAHPEAUHDC_____Z(&dc, ::CreateMetaFileW(nullptr))) return FALSE;
     HDC attributes = W4_OleCreateDC(lpFormatEtc->ptd);
-    impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, attributes);
+    openmfc::detail::Virtual<5>(impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z)(&dc, attributes);
     SIZE pixels = CtlHimetricToPixel(pThis->m_cxExtent, pThis->m_cyExtent);
     CRect rect(0, 0, pixels.cx, pixels.cy);
     if (dc.m_hDC != dc.m_hAttribDC) ::SetMapMode(dc.m_hDC, MM_ANISOTROPIC);
@@ -3646,9 +3647,9 @@ extern "C" int MS_ABI impl__GetMetafileData_COleControl__IEAAHPEAUtagFORMATETC__
     CPoint point;
     CSize size;
     impl__SetWindowOrg_CDC__QEAA_AVCPoint__HH_Z(&dc, &point, 0, 0);
-    impl__SetWindowExt_CDC__UEAA_AVCSize__HH_Z(&dc, &size, pixels.cx, pixels.cy);
+    openmfc::detail::Virtual<20>(impl__SetWindowExt_CDC__UEAA_AVCSize__HH_Z)(&dc, &size, pixels.cx, pixels.cy);
     impl__DrawMetafile_COleControl__IEAAXPEAVCDC__AEAVCRect___Z(pThis, &dc, rect);
-    impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, nullptr);
+    openmfc::detail::Virtual<5>(impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z)(&dc, nullptr);
     ::DeleteDC(attributes);
     HMETAFILE metafile = ::CloseMetaFile(impl__Detach_CDC__QEAAPEAUHDC____XZ(&dc));
     if (!metafile) return FALSE;
@@ -4014,14 +4015,14 @@ extern "C" const CString* MS_ABI impl__InternalGetText_COleControl__QEAAAEBV__CS
     // the control's vtable, so a derived override is honoured. OpenMFC has no
     // vtable slot for either, so the base implementations are called directly.
     if (pThis->m_hWnd && CtlVirt<BOOL (MS_ABI*)(COleControl*)>(pThis, 0x468)(pThis)) {
-        LRESULT lLen = impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
+        LRESULT lLen = openmfc::detail::Virtual<73>(impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z)(
             pThis, WM_GETTEXTLENGTH, 0, 0);
         int nLen = static_cast<int>(lLen) + 1;
         if (nLen > 0) {
             wchar_t* psz = pThis->m_strText.GetBuffer(nLen);
             if (psz) {
                 psz[0] = L'\0';
-                impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(
+                openmfc::detail::Virtual<73>(impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z)(
                     pThis, WM_GETTEXT, static_cast<WPARAM>(nLen),
                     reinterpret_cast<LPARAM>(psz));
                 pThis->m_strText.ReleaseBuffer();
@@ -4304,7 +4305,7 @@ extern "C" int MS_ABI impl__OnGetViewRect_COleControl__UEAAHKPEAU_RECTL___Z(
     // Deviation: retail reaches OnGetViewExtent through vtable slot 0x3d8, so a
     // derived override is honoured; OpenMFC has no such slot, so the base
     // implementation is called directly.
-    impl__OnGetViewExtent_COleControl__UEAAHKJPEAUtagDVTARGETDEVICE__PEAUtagSIZE___Z(
+    openmfc::detail::Virtual<123>(impl__OnGetViewExtent_COleControl__UEAAHKJPEAUtagDVTARGETDEVICE__PEAUtagSIZE___Z)(
         pThis, dwAspect, -1, nullptr, &size);
     prcViewRect->left   = 0;
     prcViewRect->top    = 0;
@@ -4414,7 +4415,7 @@ extern "C" void MS_ABI impl__OnInactiveMouseMove_COleControl__UEAAXPEBUtagRECT__
     if (!pThis) return;
     POINT pt = { x, y };
     ParentToClientLocal(pThis, pRectBounds, &pt, FALSE);
-    impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(
+    openmfc::detail::Virtual<72>(impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z)(
         pThis, WM_MOUSEMOVE, static_cast<WPARAM>(grfKeyState),
         PackLParam(pt.x, pt.y), nullptr);
 }
@@ -4449,7 +4450,7 @@ extern "C" int MS_ABI impl__OnInactiveSetCursor_COleControl__UEAAHPEBUtagRECT__J
         ParentToClientLocal(pThis, pRectBounds, &pt, TRUE);
 
     LRESULT lResult = 0;
-    impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(
+    openmfc::detail::Virtual<72>(impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z)(
         pThis, WM_SETCURSOR, static_cast<WPARAM>(nHitTest),
         static_cast<LPARAM>(static_cast<long>(dwMouseMsg)), &lResult);
 
@@ -4876,7 +4877,7 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_COleControl__IEAA_JVCPoint___Z(
     ::ScreenToClient(pThis->m_hWnd, &ptClient);
 
     RECT rc = { 0, 0, 0, 0 };
-    impl__GetClientRect_COleControl__UEBAXPEAUtagRECT___Z(pThis, &rc);
+    openmfc::detail::Virtual<91>(impl__GetClientRect_COleControl__UEBAXPEAUtagRECT___Z)(pThis, &rc);
     if (::PtInRect(&rc, ptClient)) return HTCLIENT;
 
     ::GetWindowRect(pThis->m_hWnd, &rc);
@@ -5196,7 +5197,7 @@ extern "C" void MS_ABI impl__OnPaint_COleControl__IEAAXPEAVCDC___Z(
     }
 
     CRect rcClient(0, 0, 0, 0);
-    impl__GetClientRect_COleControl__UEBAXPEAUtagRECT___Z(pThis, rcClient);
+    openmfc::detail::Virtual<91>(impl__GetClientRect_COleControl__UEBAXPEAUtagRECT___Z)(pThis, rcClient);
 
     if (pDC != nullptr) {
         const int nSave = impl__SaveDC_CDC__QEAAHXZ(pDC);
@@ -6365,9 +6366,9 @@ extern "C" long MS_ABI impl__Draw_XViewObject_COleControl__UEAAJKJPEAXPEAUtagDVT
             HDC hAttrib = hicTargetDev != nullptr ? hicTargetDev : W4_OleCreateDC(ptd);
             CMetaFileDC dc;
             impl__Attach_CDC__QEAAHPEAUHDC_____Z(&dc, hdcDraw);
-            impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, hAttrib);
+            openmfc::detail::Virtual<5>(impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z)(&dc, hAttrib);
             impl__DrawMetafile_COleControl__IEAAXPEAVCDC__AEAVCRect___Z(pThis, &dc, rc);
-            impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, nullptr);
+            openmfc::detail::Virtual<5>(impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z)(&dc, nullptr);
             impl__Detach_CDC__QEAAPEAUHDC____XZ(&dc);
             if (hicTargetDev == nullptr) ::DeleteDC(hAttrib);
         } else {

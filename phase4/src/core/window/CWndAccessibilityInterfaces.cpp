@@ -1,6 +1,7 @@
 #include "detail/CWndAccessibilityProtocol.h"
 #include <cstddef>
 #include "detail/InterfaceMapsSupport.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // CWnd::XAccessible / CWnd::XAccessibleServer -- the BEGIN_INTERFACE_PART
@@ -111,14 +112,14 @@ extern "C" long MS_ABI impl__GetIDsOfNames_XAccessible_CWnd__UEAAJAEBU_GUID__PEA
 // Symbol: ?get_accParent@XAccessible@CWnd@@UEAAJPEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accParent_XAccessible_CWnd__UEAAJPEAPEAUIDispatch___Z(void* pThis, void** ppdispParent) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
-    return impl__get_accParent_CWnd__UEAAJPEAPEAUIDispatch___Z(pWnd, ppdispParent);
+    return pWnd->get_accParent(reinterpret_cast<IDispatch**>(ppdispParent));
 }
 
 // Retail mfc140u RVA 0x28f8e0: pThis->get_accChildCount(pcountChildren), slot 41 (+0x148).
 // Symbol: ?get_accChildCount@XAccessible@CWnd@@UEAAJPEAJ@Z
 extern "C" long MS_ABI impl__get_accChildCount_XAccessible_CWnd__UEAAJPEAJ_Z(void* pThis, long* pcountChildren) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
-    return impl__get_accChildCount_CWnd__UEAAJPEAJ_Z(pWnd, pcountChildren);
+    return pWnd->get_accChildCount(pcountChildren);
 }
 
 // Retail mfc140u RVA 0x28f940: pThis->get_accChild(varChild, ppdispChild), slot 42 (+0x150).
@@ -126,7 +127,7 @@ extern "C" long MS_ABI impl__get_accChildCount_XAccessible_CWnd__UEAAJPEAJ_Z(voi
 extern "C" long MS_ABI impl__get_accChild_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z(void* pThis, VARIANT varChild, void** ppdispChild) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accChild_CWnd__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z(pWnd, &varCopy, ppdispChild);
+    return pWnd->get_accChild(varCopy, reinterpret_cast<IDispatch**>(ppdispChild));
 }
 
 // Retail mfc140u RVA 0x28f9c0: pThis->get_accName(varChild, pszName), slot 43 (+0x158).
@@ -134,7 +135,7 @@ extern "C" long MS_ABI impl__get_accChild_XAccessible_CWnd__UEAAJUtagVARIANT__PE
 extern "C" long MS_ABI impl__get_accName_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, VARIANT varChild, wchar_t** pszName) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accName_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(pWnd, &varCopy, pszName);
+    return pWnd->get_accName(varCopy, pszName);
 }
 
 // Retail mfc140u RVA 0x28fa40: pThis->get_accValue(varChild, pszValue), slot 44 (+0x160).
@@ -142,7 +143,7 @@ extern "C" long MS_ABI impl__get_accName_XAccessible_CWnd__UEAAJUtagVARIANT__PEA
 extern "C" long MS_ABI impl__get_accValue_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, VARIANT varChild, wchar_t** pszValue) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(pWnd, &varCopy, pszValue);
+    return pWnd->get_accValue(varCopy, pszValue);
 }
 
 // Retail mfc140u RVA 0x28fac0: pThis->get_accDescription(varChild, pszDescription), slot 45 (+0x168).
@@ -150,7 +151,7 @@ extern "C" long MS_ABI impl__get_accValue_XAccessible_CWnd__UEAAJUtagVARIANT__PE
 extern "C" long MS_ABI impl__get_accDescription_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, VARIANT varChild, wchar_t** pszDescription) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accDescription_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(pWnd, &varCopy, pszDescription);
+    return pWnd->get_accDescription(varCopy, pszDescription);
 }
 
 // Retail mfc140u RVA 0x28fb40: pThis->get_accRole(varChild, pvarRole), slot 46 (+0x170).
@@ -158,7 +159,7 @@ extern "C" long MS_ABI impl__get_accDescription_XAccessible_CWnd__UEAAJUtagVARIA
 extern "C" long MS_ABI impl__get_accRole_XAccessible_CWnd__UEAAJUtagVARIANT__PEAU3__Z(void* pThis, VARIANT varChild, VARIANT* pvarRole) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accRole_CWnd__UEAAJUtagVARIANT__PEAU2__Z(pWnd, &varCopy, pvarRole);
+    return pWnd->get_accRole(varCopy, pvarRole);
 }
 
 // Retail mfc140u RVA 0x28fbc0: pThis->get_accState(varChild, pvarState), slot 47 (+0x178).
@@ -166,7 +167,7 @@ extern "C" long MS_ABI impl__get_accRole_XAccessible_CWnd__UEAAJUtagVARIANT__PEA
 extern "C" long MS_ABI impl__get_accState_XAccessible_CWnd__UEAAJUtagVARIANT__PEAU3__Z(void* pThis, VARIANT varChild, VARIANT* pvarState) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accState_CWnd__UEAAJUtagVARIANT__PEAU2__Z(pWnd, &varCopy, pvarState);
+    return pWnd->get_accState(varCopy, pvarState);
 }
 
 // Retail mfc140u RVA 0x28fc40: pThis->get_accHelp(varChild, pszHelp), slot 48 (+0x180).
@@ -174,7 +175,7 @@ extern "C" long MS_ABI impl__get_accState_XAccessible_CWnd__UEAAJUtagVARIANT__PE
 extern "C" long MS_ABI impl__get_accHelp_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, VARIANT varChild, wchar_t** pszHelp) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accHelp_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(pWnd, &varCopy, pszHelp);
+    return pWnd->get_accHelp(varCopy, pszHelp);
 }
 
 // Retail mfc140u RVA 0x28fcc0: pThis->get_accHelpTopic(pszHelpFile, varChild, pidTopic), slot 49 (+0x188).
@@ -182,7 +183,7 @@ extern "C" long MS_ABI impl__get_accHelp_XAccessible_CWnd__UEAAJUtagVARIANT__PEA
 extern "C" long MS_ABI impl__get_accHelpTopic_XAccessible_CWnd__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z(void* pThis, wchar_t** pszHelpFile, VARIANT varChild, long* pidTopic) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accHelpTopic_CWnd__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z(pWnd, pszHelpFile, &varCopy, pidTopic);
+    return pWnd->get_accHelpTopic(pszHelpFile, varCopy, pidTopic);
 }
 
 // Retail mfc140u RVA 0x28fd40: pThis->get_accKeyboardShortcut(varChild, pszKeyboardShortcut), slot 50 (+0x190).
@@ -190,21 +191,21 @@ extern "C" long MS_ABI impl__get_accHelpTopic_XAccessible_CWnd__UEAAJPEAPEA_WUta
 extern "C" long MS_ABI impl__get_accKeyboardShortcut_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, VARIANT varChild, wchar_t** pszKeyboardShortcut) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accKeyboardShortcut_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(pWnd, &varCopy, pszKeyboardShortcut);
+    return pWnd->get_accKeyboardShortcut(varCopy, pszKeyboardShortcut);
 }
 
 // Retail mfc140u RVA 0x28fdc0: pThis->get_accFocus(pvarChild), slot 51 (+0x198).
 // Symbol: ?get_accFocus@XAccessible@CWnd@@UEAAJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__get_accFocus_XAccessible_CWnd__UEAAJPEAUtagVARIANT___Z(void* pThis, VARIANT* pvarChild) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
-    return impl__get_accFocus_CWnd__UEAAJPEAUtagVARIANT___Z(pWnd, pvarChild);
+    return pWnd->get_accFocus(pvarChild);
 }
 
 // Retail mfc140u RVA 0x28fe20: pThis->get_accSelection(pvarChildren), slot 52 (+0x1a0).
 // Symbol: ?get_accSelection@XAccessible@CWnd@@UEAAJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__get_accSelection_XAccessible_CWnd__UEAAJPEAUtagVARIANT___Z(void* pThis, VARIANT* pvarChildren) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
-    return impl__get_accSelection_CWnd__UEAAJPEAUtagVARIANT___Z(pWnd, pvarChildren);
+    return pWnd->get_accSelection(pvarChildren);
 }
 
 // Retail mfc140u RVA 0x28fe80: pThis->get_accDefaultAction(varChild, pszDefaultAction), slot 53 (+0x1a8).
@@ -212,7 +213,7 @@ extern "C" long MS_ABI impl__get_accSelection_XAccessible_CWnd__UEAAJPEAUtagVARI
 extern "C" long MS_ABI impl__get_accDefaultAction_XAccessible_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, VARIANT varChild, wchar_t** pszDefaultAction) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__get_accDefaultAction_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(pWnd, &varCopy, pszDefaultAction);
+    return pWnd->get_accDefaultAction(varCopy, pszDefaultAction);
 }
 
 // Retail mfc140u RVA 0x28ff00: pThis->accSelect(flagsSelect, varChild), slot 54 (+0x1b0).
@@ -220,7 +221,7 @@ extern "C" long MS_ABI impl__get_accDefaultAction_XAccessible_CWnd__UEAAJUtagVAR
 extern "C" long MS_ABI impl__accSelect_XAccessible_CWnd__UEAAJJUtagVARIANT___Z(void* pThis, long flagsSelect, VARIANT varChild) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__accSelect_CWnd__UEAAJJUtagVARIANT___Z(pWnd, flagsSelect, &varCopy);
+    return pWnd->accSelect(flagsSelect, varCopy);
 }
 
 // Retail mfc140u RVA 0x28ff80: pThis->accLocation(pxLeft, pyTop, pcxWidth, pcyHeight, varChild), slot 55 (+0x1b8).
@@ -228,7 +229,7 @@ extern "C" long MS_ABI impl__accSelect_XAccessible_CWnd__UEAAJJUtagVARIANT___Z(v
 extern "C" long MS_ABI impl__accLocation_XAccessible_CWnd__UEAAJPEAJ000UtagVARIANT___Z(void* pThis, long* pxLeft, long* pyTop, long* pcxWidth, long* pcyHeight, VARIANT varChild) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__accLocation_CWnd__UEAAJPEAJ000UtagVARIANT___Z(pWnd, pxLeft, pyTop, pcxWidth, pcyHeight, &varCopy);
+    return pWnd->accLocation(pxLeft, pyTop, pcxWidth, pcyHeight, varCopy);
 }
 
 // Retail mfc140u RVA 0x290010: pThis->accNavigate(navDir, varStart, pvarEndUpAt), slot 56 (+0x1c0).
@@ -236,14 +237,14 @@ extern "C" long MS_ABI impl__accLocation_XAccessible_CWnd__UEAAJPEAJ000UtagVARIA
 extern "C" long MS_ABI impl__accNavigate_XAccessible_CWnd__UEAAJJUtagVARIANT__PEAU3__Z(void* pThis, long navDir, VARIANT varStart, VARIANT* pvarEndUpAt) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varStart;
-    return impl__accNavigate_CWnd__UEAAJJUtagVARIANT__PEAU2__Z(pWnd, navDir, &varCopy, pvarEndUpAt);
+    return pWnd->accNavigate(navDir, varCopy, pvarEndUpAt);
 }
 
 // Retail mfc140u RVA 0x290090: pThis->accHitTest(xLeft, yTop, pvarChild), slot 57 (+0x1c8).
 // Symbol: ?accHitTest@XAccessible@CWnd@@UEAAJJJPEAUtagVARIANT@@@Z
 extern "C" long MS_ABI impl__accHitTest_XAccessible_CWnd__UEAAJJJPEAUtagVARIANT___Z(void* pThis, long xLeft, long yTop, VARIANT* pvarChild) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
-    return impl__accHitTest_CWnd__UEAAJJJPEAUtagVARIANT___Z(pWnd, xLeft, yTop, pvarChild);
+    return pWnd->accHitTest(xLeft, yTop, pvarChild);
 }
 
 // Retail mfc140u RVA 0x2900f0: pThis->accDoDefaultAction(varChild), slot 58 (+0x1d0).
@@ -251,7 +252,7 @@ extern "C" long MS_ABI impl__accHitTest_XAccessible_CWnd__UEAAJJJPEAUtagVARIANT_
 extern "C" long MS_ABI impl__accDoDefaultAction_XAccessible_CWnd__UEAAJUtagVARIANT___Z(void* pThis, VARIANT varChild) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__accDoDefaultAction_CWnd__UEAAJUtagVARIANT___Z(pWnd, &varCopy);
+    return pWnd->accDoDefaultAction(varCopy);
 }
 
 // Retail mfc140u RVA 0x290160 (XAccessible vftable slot 26; unnamed in the u
@@ -260,7 +261,7 @@ extern "C" long MS_ABI impl__accDoDefaultAction_XAccessible_CWnd__UEAAJUtagVARIA
 extern "C" long MS_ABI impl__put_accName_XAccessible_CWnd__UEAAJUtagVARIANT__PEA_W_Z(void* pThis, VARIANT varChild, wchar_t* szName) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z(pWnd, &varCopy, szName);
+    return pWnd->put_accName(varCopy, szName);
 }
 
 // Retail mfc140u RVA 0x2901e0 (XAccessible vftable slot 27; unnamed in the u
@@ -269,7 +270,7 @@ extern "C" long MS_ABI impl__put_accName_XAccessible_CWnd__UEAAJUtagVARIANT__PEA
 extern "C" long MS_ABI impl__put_accValue_XAccessible_CWnd__UEAAJUtagVARIANT__PEA_W_Z(void* pThis, VARIANT varChild, wchar_t* szValue) {
     CWnd* pWnd = OuterFromXAccessible(pThis);
     VARIANT varCopy = varChild;
-    return impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z(pWnd, &varCopy, szValue);
+    return pWnd->put_accValue(varCopy, szValue);
 }
 
 // --- IDispatch::Invoke of XAccessible ---------------------------------------
@@ -603,7 +604,7 @@ extern "C" long MS_ABI impl__Invoke_XAccessible_CWnd__UEAAJJAEBU_GUID__KGPEAUtag
 // Symbol: ?SetProxy@XAccessibleServer@CWnd@@UEAAJPEAUIAccessibleProxy@@@Z
 extern "C" long MS_ABI impl__SetProxy_XAccessibleServer_CWnd__UEAAJPEAUIAccessibleProxy___Z(void* pThis, void* pProxy) {
     CWnd* pWnd = OuterFromXAccessibleServer(pThis);
-    return impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z(pWnd, pProxy);
+    return openmfc::detail::Virtual<61>(impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z)(pWnd, pProxy);
 }
 
 // Retail mfc140u RVA 0x2903e0: `if (phWnd == NULL) return E_POINTER;` then

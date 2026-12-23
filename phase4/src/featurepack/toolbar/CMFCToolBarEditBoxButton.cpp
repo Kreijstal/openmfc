@@ -70,6 +70,7 @@
 #include <cstdint>
 #include <cstring>
 #include <new>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition in the file named;
@@ -420,7 +421,7 @@ inline bool IsOwnCWnd(const CWnd* pWnd) {
 inline void DestroyOwnedWindow(CWnd* pWnd) {
     if (pWnd == nullptr) return;
     if (IsOwnCWnd(pWnd)) {
-        impl__DestroyWindow_CWnd__UEAAHXZ(pWnd);
+        openmfc::detail::Virtual<26>(impl__DestroyWindow_CWnd__UEAAHXZ)(pWnd);
         return;
     }
     using DestroyFn = int (MS_ABI*)(CWnd*);
@@ -616,7 +617,7 @@ CString CMFCToolBarEditBoxButton::GetContentsAll(UINT uiCmd) {
 extern "C" int MS_ABI impl__SetContentsAll_CMFCToolBarEditBoxButton__SAHIAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(unsigned int uiCmd, const CString* pContents) {
     CMFCToolBarEditBoxButton* pButton = impl__GetByCmd_CMFCToolBarEditBoxButton__SAPEAV1_I_Z(uiCmd);
     if (pButton == nullptr) return 0;
-    impl__SetContents_CMFCToolBarEditBoxButton__UEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pButton, pContents);
+    openmfc::detail::Virtual<54>(impl__SetContents_CMFCToolBarEditBoxButton__UEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(pButton, pContents);
     return 1;
 }
 BOOL CMFCToolBarEditBoxButton::SetContentsAll(UINT uiCmd, const CString& sContents) {
@@ -659,7 +660,7 @@ void CMFCToolBarEditBoxButton::Serialize(CArchive& archive) {
     }
 
     CMFCToolBarButton base;
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(&base, this);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(&base, this);
     base.Serialize(archive);
     int width = 0;
     DWORD style = 0;
@@ -669,7 +670,7 @@ void CMFCToolBarEditBoxButton::Serialize(CArchive& archive) {
     openmfc::detail::ReadToolBarControlText(archive, contents);
     archive >> menu;
 
-    impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z(this, &base);
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarButton__UEAAXAEBV1__Z)(this, &base);
     Style(this) = style;
     MenuResID(this) = menu;
     StrContents(this) = contents;
@@ -678,7 +679,7 @@ void CMFCToolBarEditBoxButton::Serialize(CArchive& archive) {
         ::SetWindowTextW(edit->m_hWnd, contents.GetString());
         ChangingText(this) = FALSE;
     }
-    impl__OnSize_CMFCToolBarEditBoxButton__UEAAXH_Z(this, width);
+    openmfc::detail::Virtual<15>(impl__OnSize_CMFCToolBarEditBoxButton__UEAAXH_Z)(this, width);
 }
 
 // Symbol: ?Serialize@CMFCToolBarEditBoxButton@@UEAAXAEAVCArchive@@@Z
@@ -702,7 +703,7 @@ extern "C" void MS_ABI impl__OnAddToCustomizePage_CMFCToolBarEditBoxButton__UEAA
     if (lst.Count() == 0) return;
     ObNode* pHead = lst.First();
     if (pHead == nullptr || pHead->data == nullptr) return;
-    impl__CopyFrom_CMFCToolBarEditBoxButton__UEAAXAEBVCMFCToolBarButton___Z(pThis, static_cast<const CMFCToolBarButton*>(pHead->data));
+    openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarEditBoxButton__UEAAXAEBVCMFCToolBarButton___Z)(pThis, static_cast<const CMFCToolBarButton*>(pHead->data));
 }
 
 // ===========================================================================
@@ -812,7 +813,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCToolBarEditBoxButton__UEAAXH_Z(CMFCToolB
     if (!pThis) return;
     Width(pThis) = iSize;
     pThis->m_rect.right = pThis->m_rect.left + iSize;
-    impl__OnMove_CMFCToolBarEditBoxButton__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<14>(impl__OnMove_CMFCToolBarEditBoxButton__UEAAXXZ)(pThis);
 }
 
 void CMFCToolBarEditBoxButton::OnMove() {
@@ -842,7 +843,7 @@ extern "C" void MS_ABI impl__OnShow_CMFCToolBarEditBoxButton__UEAAXH_Z(CMFCToolB
     if (!HasWindow(pEdit)) return;
     if (bShow != 0) {
         impl__ShowWindow_CWnd__QEAAHH_Z(pEdit, SW_SHOWNOACTIVATE);
-        impl__OnMove_CMFCToolBarEditBoxButton__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<14>(impl__OnMove_CMFCToolBarEditBoxButton__UEAAXXZ)(pThis);
     } else {
         impl__ShowWindow_CWnd__QEAAHH_Z(pEdit, SW_HIDE);
     }
@@ -979,10 +980,10 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarEditBoxButton__UEAAXPE
     ::InflateRect(&rect, -3, -1);
     rect.bottom = rect.top + GlobalTextHeightHorz();
 
-    CEdit* pEdit = impl__CreateEdit_CMFCToolBarEditBoxButton__UEAAPEAVCEdit__PEAVCWnd__AEBVCRect___Z(pThis, pWndParent, &rect);
+    CEdit* pEdit = openmfc::detail::Virtual<53>(impl__CreateEdit_CMFCToolBarEditBoxButton__UEAAPEAVCEdit__PEAVCWnd__AEBVCRect___Z)(pThis, pWndParent, &rect);
     WndEdit(pThis) = pEdit;
     if (pEdit == nullptr) return;
-    impl__OnMove_CMFCToolBarEditBoxButton__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<14>(impl__OnMove_CMFCToolBarEditBoxButton__UEAAXXZ)(pThis);
     ::SendMessage(pEdit->m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(GlobalRegularFont()), TRUE);
 
     CString strText;
@@ -1071,8 +1072,8 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CMFCToolBarEditBoxButton__UEAAPEAUHBRU
 {
     (void)pThis; (void)nCtlColor;
     if (pDC != nullptr) {
-        impl__SetTextColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
-        impl__SetBkColor_CDC__UEAAKK_Z(pDC, GlobalColor(kGlobalDataClrWindow, COLOR_WINDOW));
+        openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindowText, COLOR_WINDOWTEXT));
+        openmfc::detail::Virtual<13>(impl__SetBkColor_CDC__UEAAKK_Z)(pDC, GlobalColor(kGlobalDataClrWindow, COLOR_WINDOW));
     }
     return GlobalWindowBrush();
 }
@@ -1119,10 +1120,10 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarEditBoxButton__UEAAXPEAVCDC__AEBV
     const int bDisabled = (bCustomizeMode != 0) ? (IsEditableInline(pThis) ? 0 : 1)
                                                 : (((pThis->m_nStyle & kTbbsDisabled) != 0) ? 1 : 0);
     RECT rectBorder = { 0, 0, 0, 0 };
-    impl__GetEditBorder_CMFCToolBarEditBoxButton__UEAAXAEAVCRect___Z(pThis, &rectBorder);
+    openmfc::detail::Virtual<55>(impl__GetEditBorder_CMFCToolBarEditBoxButton__UEAAXAEAVCRect___Z)(pThis, &rectBorder);
     const int bIsHighlighted = (impl__m_bFlat_CMFCToolBarEditBoxButton__1HA != 0 && IsHotEdit(pThis) == 0) ? 0 : 1;
     if (CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA)) {
-        impl__OnDrawEditBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCToolBarEditBoxButton___Z(
+        openmfc::detail::Virtual<31>(impl__OnDrawEditBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCToolBarEditBoxButton___Z)(
             pVM, pDC, CRect(rectBorder), bDisabled, bIsHighlighted, pThis);
     }
     if (pThis->m_bTextBelow != 0 && bHorz != 0 && pThis->m_strText.GetLength() != 0) {
@@ -1130,7 +1131,7 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarEditBoxButton__UEAAXPEAVCDC__AEBV
         if (bDisabled) clrText = GlobalColor(kGlobalDataClrGrayedText, COLOR_GRAYTEXT);
         else if (bHighlight != 0) clrText = impl__GetHotTextColor_CMFCToolBar__SAKXZ();
         else clrText = GlobalColor(kGlobalDataClrBtnText, COLOR_BTNTEXT);
-        impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+        openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
         RECT rectText = *pRect;
         rectText.top = (pRect->bottom - pThis->m_sizeText.cy + rectBorder.bottom) / 2;
         impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, static_cast<const wchar_t*>(pThis->m_strText),
@@ -1203,7 +1204,7 @@ extern "C" int MS_ABI impl__NotifyCommand_CMFCToolBarEditBoxButton__UEAAHH_Z(CMF
             if (!IsEditBoxButton(pObj)) continue;
             CMFCToolBarEditBoxButton* pOther = static_cast<CMFCToolBarEditBoxButton*>(pObj);
             if (pOther == pThis) continue;
-            impl__SetContents_CMFCToolBarEditBoxButton__UEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pOther, &StrContents(pThis));
+            openmfc::detail::Virtual<54>(impl__SetContents_CMFCToolBarEditBoxButton__UEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(pOther, &StrContents(pThis));
         }
     }
     return ChangingText(pThis) == 0 ? 1 : 0;

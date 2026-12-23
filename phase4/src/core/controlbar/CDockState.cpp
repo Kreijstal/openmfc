@@ -45,6 +45,7 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/ClassTables.h"
 
 // ---------------------------------------------------------------------------
 // Sibling thunks, declared with the signature their mangled name describes; every
@@ -180,6 +181,7 @@ void* const kDockStateVtbl[5] = {
 // (IAT 0x1802c6bd8 -> USER32!GetSystemMetrics.)  Retail really stores the virtual-screen
 // WIDTH/HEIGHT as right/bottom, not left+width; that is transcribed as-is.
 extern "C" void* MS_ABI impl___0CDockState__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDockState);
     auto* s = ::new (pThis) DockStateLayout;
     s->vfptr = const_cast<void**>(kDockStateVtbl);
     s->m_dwVersion = 2;
@@ -308,10 +310,10 @@ extern "C" void MS_ABI impl__LoadState_CDockState__QEAAXPEB_W_Z(void* pThis, con
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     wchar_t szSection[256];
     FormatSummarySection(szSection, lpszProfileName);
-    const int nBars = static_cast<int>(impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z(pApp, szSection, L"Bars", 0));
+    const int nBars = static_cast<int>(pApp->GetProfileInt(szSection, L"Bars", 0));
     SIZE size;
-    size.cx = static_cast<LONG>(impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z(pApp, szSection, L"ScreenCX", 0));
-    size.cy = static_cast<LONG>(impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z(pApp, szSection, L"ScreenCY", 0));
+    size.cx = static_cast<LONG>(pApp->GetProfileInt(szSection, L"ScreenCX", 0));
+    size.cy = static_cast<LONG>(pApp->GetProfileInt(szSection, L"ScreenCY", 0));
     impl__SetScreenSize_CDockState__QEAAXAEAVCSize___Z(pThis, &size);
     impl__Clear_CDockState__QEAAXXZ(pThis);
     for (int i = 0; i < nBars; ++i) {
@@ -353,10 +355,10 @@ extern "C" void MS_ABI impl__SaveState_CDockState__QEAAXPEB_W_Z(void* pThis, con
     CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     wchar_t szSection[256];
     FormatSummarySection(szSection, lpszProfileName);
-    impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(pApp, szSection, L"Bars", nIndex);
+    pApp->WriteProfileInt(szSection, L"Bars", nIndex);
     const SIZE size = DeviceSize(s);
-    impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(pApp, szSection, L"ScreenCX", size.cx);
-    impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(pApp, szSection, L"ScreenCY", size.cy);
+    pApp->WriteProfileInt(szSection, L"ScreenCX", size.cx);
+    pApp->WriteProfileInt(szSection, L"ScreenCY", size.cy);
 }
 
 // Symbol: ?ScalePoint@CDockState@@QEAAXAEAVCPoint@@@Z

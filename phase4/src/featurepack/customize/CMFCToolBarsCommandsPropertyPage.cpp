@@ -2,6 +2,8 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // FindListStorage: the header-only reader of the side table in which
 // OpenMFC's CObList keeps its nodes (deviation (4)).
 #include "detail/FilecoreSupport.h"
@@ -246,6 +248,7 @@ inline bool StringGreater(const CString& a, const CString& b) {
 // so it is implemented with the rest.
 // Symbol: ??0CMFCToolBarsCommandsPropertyPage@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarsCommandsPropertyPage__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarsCommandsPropertyPage);
     if (pThis == nullptr) return nullptr;
     S_CmdsPage* d = D(pThis);
     impl___0CPropertyPage__QEAA_IIK_Z(pThis, kIddPropPage1, 0, kPropSheetPageSize);
@@ -327,7 +330,7 @@ extern "C" void MS_ABI impl__OnChangeSelButton_CMFCToolBarsCommandsPropertyPage_
         } else {
             CFrameWnd* pParent = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(Wnd(pThis));
             if (pParent != nullptr && pParent->m_hWnd != nullptr) {
-                impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+                openmfc::detail::Virtual<95>(impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(
                     pParent, pButton->m_nID, &d->m_strButtonDescription);
             }
         }

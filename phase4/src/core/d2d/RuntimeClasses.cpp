@@ -51,7 +51,7 @@ D2D_DESC(CD2DGradientBrush,       96,  &classCD2DBrush);
 D2D_DESC(CD2DBitmapBrush,         64,  &classCD2DBrush);
 D2D_DESC(CD2DPathGeometry,        40,  &classCD2DGeometry);
 D2D_DESC(CD2DLinearGradientBrush, 120, &classCD2DGradientBrush);
-D2D_DESC(CD2DRadialGradientBrush, 128, &classCD2DGradientBrush);
+D2D_DESC(CD2DRadialGradientBrush, 128, &classCD2DBrush);
 #undef D2D_DESC
 
 // Two exported getters per class. Defined via a macro because each pair is

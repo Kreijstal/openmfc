@@ -39,6 +39,8 @@
 #include <new>
 #include <vector>
 #include "detail/CbarcoreSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---- Feature Pack sub-objects of the retail in-place frame -----------------
 // Both retail frames construct a CFrameImpl at this+0x298 and a
@@ -254,14 +256,14 @@ BEGIN_MESSAGE_MAP(FeaturePackInPlaceFrame, COleIPFrameWnd)
 END_MESSAGE_MAP()
 
 CBasePane* openmfc::detail::olecore::FeaturePackInPlaceFrame::FindPane(UINT id) {
-    return impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(&m_dockManager, id, TRUE);
+    return openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(&m_dockManager, id, TRUE);
 }
 
 BOOL openmfc::detail::olecore::FeaturePackInPlaceFrame::TogglePane(UINT id) {
     auto* pane = FindPane(id);
     if (!pane) return FALSE;
     const BOOL show = (::GetWindowLongW(pane->m_hWnd, GWL_STYLE) & WS_VISIBLE) == 0;
-    impl__ShowPane_CBasePane__UEAAXHHH_Z(pane, show, FALSE, FALSE);
+    openmfc::detail::Virtual<139>(impl__ShowPane_CBasePane__UEAAXHHH_Z)(pane, show, FALSE, FALSE);
     return TRUE;
 }
 
@@ -522,6 +524,7 @@ extern "C" void MS_ABI impl__OnUpdatePaneMenu_COleIPFrameWndEx__IEAAXPEAVCCmdUI_
 
 // Symbol: ??0COleIPFrameWndEx@@IEAA@XZ
 extern "C" void* MS_ABI impl___0COleIPFrameWndEx__IEAA_XZ(void* storage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::COleIPFrameWndEx);
     using namespace openmfc::detail::olecore;
     if (!storage) return nullptr;
     ::new (storage) FeaturePackInPlaceFrame(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ());
@@ -560,7 +563,7 @@ extern "C" void MS_ABI impl__AdjustDockingLayout_COleIPFrameWndEx__UEAAXPEAX_Z(v
 // Symbol: ?CreateObject@COleIPFrameWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_COleIPFrameWndEx__SAPEAVCObject__XZ() {
     using namespace openmfc::detail::olecore;
-    return new FeaturePackInPlaceFrame(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ());
+    return static_cast<CObject*>(impl___0COleIPFrameWndEx__IEAA_XZ(::operator new(sizeof(FeaturePackInPlaceFrame))));
 }
 
 // Symbol: ?DockPane@COleIPFrameWndEx@@QEAAXPEAVCBasePane@@IPEBUtagRECT@@@Z
@@ -733,7 +736,7 @@ extern "C" __int64 MS_ABI impl__OnMenuChar_COleIPFrameWndEx__IEAA_JIIPEAVCMenu__
 // so the direct thunk call reaches the same function.
 // Symbol: ?OnMoveMiniFrame@COleIPFrameWndEx@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__OnMoveMiniFrame_COleIPFrameWndEx__UEAAHPEAVCWnd___Z(void* pThis, void* pFrame) {
-    return impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(
+    return openmfc::detail::Virtual<17>(impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z)(
         IpfxDockManager(pThis), static_cast<CWnd*>(pFrame));
 }
 
@@ -753,7 +756,7 @@ extern "C" __int64 MS_ABI impl__OnSetMenu_COleIPFrameWndEx__IEAA_J_K_J_Z(
     impl__OnSetMenu_COleIPFrameWndEx__IEAAHPEAUHMENU_____Z(
         pThis, reinterpret_cast<HMENU>(static_cast<std::uintptr_t>(wParam)));
     if (IpfxIsOwnObject(pThis))
-        return static_cast<__int64>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
+        return static_cast<__int64>(openmfc::detail::Virtual<73>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z)(
             static_cast<IpfxFrame*>(pThis), 0x0230, 0, static_cast<LPARAM>(lParam)));
     typedef LRESULT (MS_ABI* Fn_DefWindowProc)(void*, UINT, WPARAM, LPARAM);
     return static_cast<__int64>(IpfxVSlot<Fn_DefWindowProc>(pThis, 0x248)(
@@ -780,7 +783,7 @@ extern "C" int MS_ABI impl__OnSetMenu_COleIPFrameWndEx__IEAAHPEAUHMENU_____Z(voi
         return FALSE;
     if (hMenu != nullptr) {
         if (IpfxIsOwnObject(pMenuBar)) {
-            impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z(pMenuBar, hMenu, FALSE, FALSE);
+            openmfc::detail::Virtual<271>(impl__CreateFromMenu_CMFCMenuBar__UEAAXPEAUHMENU____HH_Z)(pMenuBar, hMenu, FALSE, FALSE);
         } else {
             typedef void (MS_ABI* Fn_CreateFromMenu)(void*, HMENU, int, int);
             IpfxVSlot<Fn_CreateFromMenu>(pMenuBar, 0x878)(pMenuBar, hMenu, FALSE, FALSE);
@@ -803,7 +806,7 @@ void openmfc::detail::olecore::FeaturePackInPlaceFrame::OnSetPreviewMode(BOOL pr
 
 // Symbol: ?OnShowPanes@COleIPFrameWndEx@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnShowPanes_COleIPFrameWndEx__UEAAHH_Z(FeaturePackInPlaceFrame* frame, BOOL show) {
-    return frame && openmfc::detail::olecore::impl__ShowPanes_CDockingManager__UEAAHH_Z(&frame->m_dockManager, show);
+    return frame && openmfc::detail::Virtual<22>(impl__ShowPanes_CDockingManager__UEAAHH_Z)(&frame->m_dockManager, show);
 }
 
 // COleIPFrameWndEx::OnToolbarContextMenu(WPARAM, LPARAM) — export ordinal
@@ -846,7 +849,7 @@ extern "C" void* MS_ABI impl__PaneFromPoint_COleIPFrameWndEx__QEBAPEAVCBasePane_
     const void* pThis, unsigned long long pt, int nSensitivity, bool bExactBar, void* pRTCBarType) {
     const CPoint point(static_cast<int>(static_cast<unsigned int>(pt & 0xffffffffULL)),
                        static_cast<int>(static_cast<unsigned int>(pt >> 32)));
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z(
+    return openmfc::detail::Virtual<6>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z)(
         IpfxDockManager(pThis), point, nSensitivity, bExactBar,
         static_cast<CRuntimeClass*>(pRTCBarType), FALSE, nullptr);
 }
@@ -860,7 +863,7 @@ extern "C" void* MS_ABI impl__PaneFromPoint_COleIPFrameWndEx__QEBAPEAVCBasePane_
     const void* pThis, unsigned long long pt, int nSensitivity, unsigned long* dwAlignment, void* pRTCBarType) {
     const CPoint point(static_cast<int>(static_cast<unsigned int>(pt & 0xffffffffULL)),
                        static_cast<int>(static_cast<unsigned int>(pt >> 32)));
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z(
+    return openmfc::detail::Virtual<5>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z)(
         IpfxDockManager(pThis), point, nSensitivity, dwAlignment,
         static_cast<CRuntimeClass*>(pRTCBarType), nullptr);
 }
@@ -921,7 +924,7 @@ extern "C" void MS_ABI impl__ShowPane_COleIPFrameWndEx__QEAAXPEAVCBasePane__HHH_
     void* pThis, void* pPane, int bShow, int bDelay, int bActivate) {
     (void)pThis;
     if (!pPane) return;
-    impl__ShowPane_CBasePane__UEAAXHHH_Z(pPane, bShow, bDelay, bActivate);
+    openmfc::detail::Virtual<139>(impl__ShowPane_CBasePane__UEAAXHHH_Z)(pPane, bShow, bDelay, bActivate);
 }
 
 // COleIPFrameWndEx::ShowPopupMenu(CMFCPopupMenu*) -- mfc140u RVA 0x954a0 (shared body):

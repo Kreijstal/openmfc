@@ -4,9 +4,11 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CPtrListSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CPtrList@@QEAA@_J@Z
 extern "C" OpenMFC_CPtrList* MS_ABI impl___0CPtrList__QEAA__J_Z(OpenMFC_CPtrList* pThis, INT_PTR nBlockSize) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPtrList);
     if (pThis == nullptr) return nullptr;
     new (pThis) OpenMFC_CPtrList(nBlockSize);
     return pThis;

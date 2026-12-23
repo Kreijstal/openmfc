@@ -1,6 +1,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/RibbonPanelSupport.h"
 #include "detail/RibbonDrawSupport.h"
+#include "detail/ClassTables.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -18,6 +19,7 @@ struct DefaultPanelButton final : CMFCRibbonButton {
     explicit DefaultPanelButton(CMFCRibbonPanel* parent = nullptr, HICON image = nullptr)
         : icon(image), panel(parent) {
         if (panel) SetText(panel->GetName());
+        openmfc::detail::tables::InstallOnReturn(this, openmfc::detail::tables::of::CMFCRibbonDefaultPanelButton);
     }
 
     CRuntimeClass* GetRuntimeClass() const override {
@@ -63,6 +65,7 @@ CMFCRibbonButton* OpenMfcNewDefaultPanelButton(CMFCRibbonPanel* panel, HICON ico
 // Symbol: ??0CMFCRibbonDefaultPanelButton@@QEAA@PEAVCMFCRibbonPanel@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonDefaultPanelButton__QEAA_PEAVCMFCRibbonPanel___Z(
     void* pThis, void* pPanel) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonDefaultPanelButton);
     return pThis ? new (pThis) DefaultPanelButton(static_cast<CMFCRibbonPanel*>(pPanel)) : nullptr;
 }
 // Symbol: ?CopyFrom@CMFCRibbonDefaultPanelButton@@UEAAXAEBVCMFCRibbonBaseElement@@@Z

@@ -2,19 +2,23 @@
 // Sources: global_cmfcpropertysheet.cpp
 
 #include "detail/CMFCPropertySheetSupport.h"
+#include "detail/ClassTables.h"
 
 // Symbol: ??0CMFCPropertySheet@@QEAA@IPEAVCWnd@@I@Z
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_IPEAVCWnd__I_Z(
     void* pThis, unsigned int nIDCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertySheet);
     return InitBase_Cmfcpropertysheet(pThis, nIDCaption, pParentWnd, iSelectPage);
 }
 // Symbol: ??0CMFCPropertySheet@@QEAA@PEB_WPEAVCWnd@@I@Z
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_PEB_WPEAVCWnd__I_Z(
     void* pThis, const wchar_t* pszCaption, CWnd* pParentWnd, unsigned int iSelectPage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertySheet);
     return InitBase_Cmfcpropertysheet(pThis, pszCaption, pParentWnd, iSelectPage);
 }
 // Symbol: ??0CMFCPropertySheet@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCPropertySheet__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertySheet);
     return InitBase_Cmfcpropertysheet(pThis);
 }
 // Symbol: ??1CMFCPropertySheet@@UEAA@XZ

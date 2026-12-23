@@ -3,6 +3,7 @@
 #include "detail/CMFCToolBarImagesSupport.h"
 #include <algorithm>
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 extern "C" UINT impl__m_uiShowBarDelay_CMFCDropDownToolbarButton__2IA;
 extern "C" BOOL impl__m_bLargeIcons_CMFCToolBar__1HA;
@@ -276,7 +277,7 @@ BOOL CMFCDropDownToolbarButton::ExportToMenuButton(CMFCToolBarMenuButton& button
     }
     button.m_nID = 0;
     button.m_strText = m_strName;
-    impl__SetImage_CMFCToolBarButton__UEAAXH_Z(&button, -1);
+    openmfc::detail::Virtual<50>(impl__SetImage_CMFCToolBarButton__UEAAXH_Z)(&button, -1);
     button.m_bImage = FALSE;
     button.CreateFromMenu(menu);
     ::DestroyMenu(menu);

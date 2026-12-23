@@ -1,4 +1,6 @@
 #include "openmfc/afxstat_.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // CMFCShellTreeCtrl — OpenMFC implementation.
 // Sources: manual_small_stub_implementations.cpp
 
@@ -274,6 +276,7 @@ inline HTREEITEM TreeNext(HWND hWnd, UINT nCode, HTREEITEM hItem) {
 // class, and whatever the CWnd constructor thunk installs at +0x00 is left
 // alone.
 extern "C" void* MS_ABI impl___0CMFCShellTreeCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCShellTreeCtrl);
     if (pThis == nullptr) return nullptr;
     impl___0CWnd__QEAA_XZ(pThis);
     ShellTreeCtrlLayout* s = L(pThis);
@@ -408,15 +411,15 @@ extern "C" int MS_ABI impl__GetRootItems_CMFCShellTreeCtrl__IEAAHXZ(void* pThis)
     pItem->pParentFolder = nullptr;
 
     CString strItem;
-    impl__OnGetItemText_CMFCShellTreeCtrl__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAU_AFX_SHELLITEMINFO___Z(
+    openmfc::detail::Virtual<91>(impl__OnGetItemText_CMFCShellTreeCtrl__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAU_AFX_SHELLITEMINFO___Z)(
         pThis, &strItem, pItem);
 
     TVINSERTSTRUCTW tvInsert;
     std::memset(&tvInsert, 0, sizeof(tvInsert));
     tvInsert.item.mask = TVIF_TEXT | TVIF_IMAGE | TVIF_SELECTEDIMAGE | TVIF_PARAM | TVIF_CHILDREN;
     tvInsert.item.pszText = const_cast<wchar_t*>(strItem.GetString());
-    tvInsert.item.iImage = impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z(pThis, pItem, FALSE);
-    tvInsert.item.iSelectedImage = impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z(pThis, pItem, TRUE);
+    tvInsert.item.iImage = openmfc::detail::Virtual<92>(impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z)(pThis, pItem, FALSE);
+    tvInsert.item.iSelectedImage = openmfc::detail::Virtual<92>(impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z)(pThis, pItem, TRUE);
     tvInsert.item.cChildren = 1;
     tvInsert.item.lParam = reinterpret_cast<LPARAM>(pItem);
     tvInsert.hInsertAfter = TVI_LAST;
@@ -476,7 +479,7 @@ extern "C" int MS_ABI impl__GetChildItems_CMFCShellTreeCtrl__IEAAHPEAU_TREEITEM_
         ::SendMessage(hWnd, WM_SETREDRAW, TRUE, 0);
         return FALSE;
     }
-    impl__EnumObjects_CMFCShellTreeCtrl__MEAAJPEAU_TREEITEM__PEAUIShellFolder__PEFAU_ITEMIDLIST___Z(pThis, hParentItem, psfFolder, pItem->pidlFQ);
+    openmfc::detail::Virtual<93>(impl__EnumObjects_CMFCShellTreeCtrl__MEAAJPEAU_TREEITEM__PEAUIShellFolder__PEFAU_ITEMIDLIST___Z)(pThis, hParentItem, psfFolder, pItem->pidlFQ);
     TVSORTCB tvscb;
     tvscb.hParent = hParentItem;
     tvscb.lpfnCompare = reinterpret_cast<PFNTVCOMPARE>(impl__CompareProc_CMFCShellTreeCtrl__KAH_J00_Z);
@@ -553,11 +556,11 @@ extern "C" long MS_ABI impl__EnumObjects_CMFCShellTreeCtrl__MEAAJPEAU_TREEITEM__
         tvInsert.item.lParam = reinterpret_cast<LPARAM>(pItem);
 
         CString strItem;
-        impl__OnGetItemText_CMFCShellTreeCtrl__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAU_AFX_SHELLITEMINFO___Z(
+        openmfc::detail::Virtual<91>(impl__OnGetItemText_CMFCShellTreeCtrl__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAU_AFX_SHELLITEMINFO___Z)(
             pThis, &strItem, pItem);
         tvInsert.item.pszText = const_cast<wchar_t*>(strItem.GetString());
-        tvInsert.item.iImage = impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z(pThis, pItem, FALSE);
-        tvInsert.item.iSelectedImage = impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z(pThis, pItem, TRUE);
+        tvInsert.item.iImage = openmfc::detail::Virtual<92>(impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z)(pThis, pItem, FALSE);
+        tvInsert.item.iSelectedImage = openmfc::detail::Virtual<92>(impl__OnGetItemIcon_CMFCShellTreeCtrl__UEAAHPEAU_AFX_SHELLITEMINFO__H_Z)(pThis, pItem, TRUE);
 
         ULONG ulAttrs = SFGAO_HASSUBFOLDER | SFGAO_FOLDER | SFGAO_FILESYSANCESTOR | SFGAO_DISPLAYATTRMASK | SFGAO_CANRENAME;
         LPCITEMIDLIST pidlAttr = pidlTemp;
@@ -892,7 +895,7 @@ extern "C" int MS_ABI impl__OnChildNotify_CMFCShellTreeCtrl__UEAAHI_K_JPEA_J_Z(v
                                                                              TreeNext(hWnd, TVGN_CARET, nullptr)));
                     BOOL* pListNoNotify = reinterpret_cast<BOOL*>(static_cast<unsigned char*>(pList) + kListNoNotifyOffset);
                     *pListNoNotify = TRUE;
-                    impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z(pList, pItem);
+                    openmfc::detail::Virtual<100>(impl__DisplayFolder_CMFCShellListCtrl__UEAAJPEAU_AFX_SHELLITEMINFO___Z)(pList, pItem);
                     *pListNoNotify = FALSE;
                     return TRUE;
                 }

@@ -8,6 +8,8 @@
 #include <cstring>
 #include <cwchar>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace {
 // Retail members past the 0x160-byte base (afxpropertygridctrl.h:356 order:
@@ -80,6 +82,7 @@ extern "C" void MS_ABI impl__ResetOriginalValue_CMFCPropertyGridProperty__UEAAXX
 extern "C" void* MS_ABI impl___0CMFCPropertyGridFontProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAUtagLOGFONTW__KPEB_W_KK_Z(
     void* pThis, const CString* name, LOGFONTW* lf, unsigned long dwFontDialogFlags,
     const wchar_t* text, unsigned long long data, unsigned long color) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCPropertyGridFontProperty);
     COleVariant faceName(lf->lfFaceName);
     impl___0CMFCPropertyGridProperty__QEAA_AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBVCOleVariant__PEB_W_K222_Z(
         static_cast<CMFCPropertyGridProperty*>(pThis), name, &faceName, text,
@@ -171,21 +174,21 @@ extern "C" void MS_ABI impl__OnClickButton_CMFCPropertyGridFontProperty__UEAAXVC
     if (t->m_Color != static_cast<COLORREF>(-1)) {
         pDlg->m_cf.rgbColors = t->m_Color;
     }
-    if (impl__DoModal_CFontDialog__UEAA_JXZ(pDlg) == IDOK) {
+    if (openmfc::detail::Virtual<95>(impl__DoModal_CFontDialog__UEAA_JXZ)(pDlg) == IDOK) {
         impl__GetCurrentFont_CFontDialog__QEAAXPEAUtagLOGFONTW___Z(pDlg, &t->m_lf);
         t->m_Color = pDlg->m_cf.rgbColors;
         if (std::memcmp(&lfPrev, &t->m_lf, offsetof(LOGFONTW, lfFaceName)) != 0 ||
             std::wcscmp(lfPrev.lfFaceName, t->m_lf.lfFaceName) != 0 ||
             nColorPrev != t->m_Color) {
-            impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z(
+            openmfc::detail::Virtual<95>(impl__OnPropertyChanged_CMFCPropertyGridCtrl__UEBAXPEAVCMFCPropertyGridProperty___Z)(
                 reinterpret_cast<CMFCPropertyGridCtrl*>(pWndList), pProp);
         }
         alignas(CString) unsigned char strStorage[sizeof(CString)];
-        CString* pStrFont = impl__FormatProperty_CMFCPropertyGridFontProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ(
+        CString* pStrFont = openmfc::detail::Virtual<11>(impl__FormatProperty_CMFCPropertyGridFontProperty__UEAA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__XZ)(
             pThis, reinterpret_cast<CString*>(strStorage));
         {
             COleVariant varFont(pStrFont->GetString());
-            impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z(pProp, &varFont);
+            openmfc::detail::Virtual<47>(impl__SetValue_CMFCPropertyGridProperty__UEAAXAEBVCOleVariant___Z)(pProp, &varFont);
         }
         pStrFont->~CString();
     }

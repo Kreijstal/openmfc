@@ -4,6 +4,8 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include "detail/RibbonMainPanel.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 using openmfc::ribbon_bar::MainPanelButton;
 namespace rs = openmfc::ribbon_side;
@@ -20,7 +22,7 @@ extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualMana
 
 namespace {
 bool IsMainPanel(void* pThis) {
-    auto* panel = impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ(
+    auto* panel = openmfc::detail::Virtual<78>(impl__GetParentPanel_CMFCRibbonBaseElement__UEBAPEAVCMFCRibbonPanel__XZ)(
         static_cast<CMFCRibbonBaseElement*>(pThis));
     return panel && panel->IsKindOf(impl__GetThisClass_CMFCRibbonMainPanel__SAPEAUCRuntimeClass__XZ());
 }
@@ -30,17 +32,19 @@ bool IsMainPanel(void* pThis) {
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WH_Z(
     void* pThis, UINT id, const wchar_t* text, int image) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonMainPanelButton);
     return pThis ? new (pThis) MainPanelButton(id, text, image, -1) : nullptr;
 }
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@IPEB_WPEAUHICON__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_IPEB_WPEAUHICON_____Z(
     void* pThis, UINT id, const wchar_t* text, HICON icon) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonMainPanelButton);
     return pThis ? new (pThis) MainPanelButton(id, text, icon) : nullptr;
 }
 
 // Symbol: ??1CMFCRibbonMainPanelButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonMainPanelButton__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<MainPanelButton*>(pThis)->~MainPanelButton();
+    if (pThis) static_cast<MainPanelButton*>(pThis)->MainPanelButton::~MainPanelButton();
 }
 
 // Symbol: ?CreateObject@CMFCRibbonMainPanelButton@@SAPEAVCObject@@XZ
@@ -71,13 +75,14 @@ extern "C" unsigned long MS_ABI impl__OnFillBackground_CMFCRibbonMainPanelButton
     auto* manager = CMFCVisualManager::GetInstance();
     if (!manager) return CLR_INVALID;
     if (rs::IsOwnObject(manager))
-        return impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
+        return openmfc::detail::Virtual<148>(impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z)(
             manager, pDC, pThis);
     return rs::VSlot<COLORREF (*)(void*, CDC*, CMFCRibbonButton*)>(manager, 0x4a0)(manager, pDC, pThis);
 }
 
 // Symbol: ??0CMFCRibbonMainPanelButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonMainPanelButton__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonMainPanelButton);
     return pThis ? new (pThis) MainPanelButton : nullptr;
 }
 

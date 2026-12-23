@@ -19,6 +19,8 @@
 #include <optional>
 #include <unordered_set>
 #include <cstdlib>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Retail CPaneContainerManager instance layout
@@ -355,7 +357,7 @@ void DestroySplitDivider(S_CPaneContainer& node) {
     auto* divider = static_cast<CPaneDivider*>(node.m_pSlider);
     if (!divider) return;
     node.m_pSlider = nullptr;
-    impl__RemovePaneDivider_CPaneContainerManager__UEAAXPEAVCPaneDivider___Z(node.m_pContainerManager, divider);
+    openmfc::detail::Virtual<35>(impl__RemovePaneDivider_CPaneContainerManager__UEAAXPEAVCPaneDivider___Z)(node.m_pContainerManager, divider);
     if (divider->m_hWnd) divider->DestroyWindow();
 }
 
@@ -520,6 +522,7 @@ void* DynDowncast(void* p, CRuntimeClass* pRTC) {
 // the scalar members is what makes every body below that reads m_pRootContainer
 // and friends safe -- before this the object was left entirely uninitialised.
 extern "C" void* MS_ABI impl___0CPaneContainerManager__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPaneContainerManager);
     if (pThis == nullptr) return pThis;
     std::memset(pThis, 0, kSizeCPaneContainerManager);
     Field<INT_PTR>(pThis, kOffLstControlBars + 0x30) = 10;  // m_lstControlBars.m_nBlockSize
@@ -658,14 +661,14 @@ extern "C" int MS_ABI impl__AddPaneAndPaneDivider_CPaneContainerManager__IEAAHPE
 
     int first = FALSE;
     auto* parent = static_cast<S_CPaneContainer*>(
-        impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+        openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
             pThis, pBarOriginal, &first));
     auto* host = static_cast<CWnd*>(Field<void*>(pThis, kOffDockSite));
     auto* target = static_cast<CDockablePane*>(pBarOriginal);
     auto* pane = static_cast<CDockablePane*>(pBarToInsert);
     if (!parent || !host || !host->m_hWnd || !pane->m_hWnd || !target->m_hWnd ||
         ::GetParent(target->m_hWnd) != host->m_hWnd ||
-        impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+        openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
             pThis, pane, nullptr)) return FALSE;
 
     RECT bounds{};
@@ -717,7 +720,7 @@ extern "C" int MS_ABI impl__AddPaneAndPaneDivider_CPaneContainerManager__IEAAHPE
         if (outer) order(g_dividerPanes[outer]);
     }
     impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(pane, outer ? outer->m_hWnd : nullptr);
-    impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(node, &bounds, nullptr, TRUE);
+    openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(node, &bounds, nullptr, TRUE);
     return TRUE;
 }
 
@@ -789,7 +792,7 @@ public:
     ~PaneTreeCopy() {
         for (const auto& node : nodes) {
             if (!node.replacement) continue;
-            impl__RemovePaneDivider_CPaneContainerManager__UEAAXPEAVCPaneDivider___Z(
+            openmfc::detail::Virtual<35>(impl__RemovePaneDivider_CPaneContainerManager__UEAAXPEAVCPaneDivider___Z)(
                 node.original->m_pContainerManager, node.replacement);
             node.replacement->DestroyWindow();
         }
@@ -917,7 +920,7 @@ bool TransferPaneTree(void* destination, void* source, CDockablePane* target, DW
     RECT bounds{};
     if (target) {
         parent = static_cast<S_CPaneContainer*>(
-            impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+            openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
                 destination, target, &leading));
         if (!parent || !::GetWindowRect(target->m_hWnd, &bounds) || ::GetParent(target->m_hWnd) != to->m_hWnd)
             return false;
@@ -1065,7 +1068,7 @@ bool TransferPaneTree(void* destination, void* source, CDockablePane* target, DW
         RefreshDividerPanes(divider);
         if (manager) manager->RecalcLayout();
     } else {
-        impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(attached, &bounds, nullptr, TRUE);
+        openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(attached, &bounds, nullptr, TRUE);
     }
     return true;
 }
@@ -1106,7 +1109,7 @@ extern "C" int MS_ABI impl__AddPaneContainerManagerToDockablePane_CPaneContainer
     void* pThis, void* pTargetControlBar, void* pSrcManager) {
     auto* target = static_cast<CDockablePane*>(pTargetControlBar);
     return target && pThis != pSrcManager && ContainerHasPane(pThis, target) &&
-        impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+        openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
             pThis, target, nullptr) && MergeContainerTabs(*target, pSrcManager);
 }
 
@@ -1211,7 +1214,7 @@ extern "C" void* MS_ABI impl__AddPaneToRecentPaneContainer_CPaneContainerManager
             root, pRecentContainer, findByContainer));
     auto* host = Field<CWnd*>(pThis, kOffDockSite);
     if (!node || !host || !host->m_hWnd) return nullptr;
-    if (void* present = impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+    if (void* present = openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
             pThis, pane, nullptr)) return present == node ? pane : nullptr;
 
     auto* outer = Field<CPaneDivider*>(pThis, kOffDefaultSlider);
@@ -1505,7 +1508,7 @@ extern "C" int MS_ABI impl__CheckForMiniFrameAndCaption_CPaneContainerManager__U
     auto* frame = static_cast<CMultiPaneFrameWnd*>(DynDowncast(
         Field<CWnd*>(pThis, kOffDockSite), CMultiPaneFrameWnd::GetThisClass()));
     if (!frame || !::IsWindowVisible(frame->m_hWnd) ||
-        impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ(pThis) != 1) return FALSE;
+        openmfc::detail::Virtual<23>(impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ)(pThis) != 1) return FALSE;
     POINT cursor;
     std::memcpy(&cursor, &point, sizeof(cursor));
     if (!PaneFrameCaptionContains(*frame, CPoint(cursor))) return FALSE;
@@ -1534,7 +1537,7 @@ extern "C" int MS_ABI impl__AddPaneAndPaneContainer_CPaneContainerManager__IEAAH
     }
     int first = FALSE;
     auto* parent = static_cast<S_CPaneContainer*>(
-        impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+        openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
             manager, target, &first));
     auto* host = Field<CWnd*>(manager, kOffDockSite);
     if (!parent || !host || !host->m_hWnd || !target->m_hWnd || ::GetParent(target->m_hWnd) != host->m_hWnd)
@@ -1552,8 +1555,8 @@ extern "C" int MS_ABI impl__AddPaneAndPaneContainer_CPaneContainerManager__IEAAH
     CSize minCurrent, minInserted;
     if (!::GetWindowRect(target->m_hWnd, &current)) return FALSE;
     target->GetMinSize(minCurrent);
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(incoming, inserted, FALSE);
-    impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(incoming, minInserted);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(incoming, inserted, FALSE);
+    openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(incoming, minInserted);
     ::MapWindowPoints(nullptr, host->m_hWnd, reinterpret_cast<POINT*>(&current), 2);
     ::MapWindowPoints(nullptr, host->m_hWnd, reinterpret_cast<POINT*>(&inserted), 2);
     const auto packed = [](CSize size) {
@@ -1592,8 +1595,8 @@ extern "C" int MS_ABI impl__AddPaneAndPaneContainer_CPaneContainerManager__IEAAH
                 InsertInPaneOrder(g_dividerPanes[outer], order, pane);
         }
     }
-    impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z(target, &current, TRUE, nullptr);
-    impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(incoming, inserted, nullptr, TRUE);
+    openmfc::detail::Virtual<143>(impl__MoveWindow_CBasePane__UEAAPEAXAEBVCRect__HPEAX_Z)(target, &current, TRUE, nullptr);
+    openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(incoming, inserted, nullptr, TRUE);
     ::BringWindowToTop(divider->m_hWnd);
     return TRUE;
 }
@@ -1712,7 +1715,7 @@ extern "C" void* MS_ABI impl__CreatePaneDivider_CPaneContainerManager__IEAAPEAVC
     auto* divider = static_cast<CPaneDivider*>(object.get());
     UINT id = nID < 0 ? 1U : static_cast<UINT>(nID);
     while (::GetDlgItem(host->m_hWnd, id)) ++id;
-    if (!impl__CreateEx_CPaneDivider__UEAAHKKAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+    if (!openmfc::detail::Virtual<172>(impl__CreateEx_CPaneDivider__UEAAHKKAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z)(
             divider, 0, dwStyle, *pRect, host, id, nullptr)) return nullptr;
     divider->m_dividerData.pContainerManager = pThis;
     {
@@ -1752,7 +1755,7 @@ extern "C" int MS_ABI impl__DoesAllowDynInsertBefore_CPaneContainerManager__UEBA
     for (void* obj : *panes) {
         void* p = DynDowncast(obj, pBasePaneClass);
         if (p == nullptr) continue;
-        if (impl__CanFloat_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(p))) return TRUE;
+        if (openmfc::detail::Virtual<117>(impl__CanFloat_CBasePane__UEBAHXZ)(static_cast<const CBasePane*>(p))) return TRUE;
     }
     return FALSE;
 }
@@ -1785,7 +1788,7 @@ extern "C" int MS_ABI impl__DoesContainFloatingPane_CPaneContainerManager__UEAAH
     for (void* obj : *panes) {
         void* p = DynDowncast(obj, pBasePaneClass);
         if (p == nullptr) continue;
-        if (impl__CanFloat_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(p))) return TRUE;
+        if (openmfc::detail::Virtual<117>(impl__CanFloat_CBasePane__UEBAHXZ)(static_cast<const CBasePane*>(p))) return TRUE;
     }
     return FALSE;
 }
@@ -1808,7 +1811,7 @@ extern "C" void MS_ABI impl__EnableGrippers_CPaneContainerManager__UEAAXH_Z(void
     if (panes == nullptr) return;
     for (void* obj : *panes) {
         void* p = DynDowncast(obj, pDockableClass);
-        if (p != nullptr) impl__EnableGripper_CDockablePane__UEAAXH_Z(p, bEnable);
+        if (p != nullptr) openmfc::detail::Virtual<126>(impl__EnableGripper_CDockablePane__UEAAXH_Z)(p, bEnable);
     }
 }
 
@@ -1864,7 +1867,7 @@ extern "C" void MS_ABI impl__GetWindowRect_CPaneContainerManager__UEBAXAEAVCRect
     if (pThis == nullptr) return;
     const void* pRoot = Field<void*>(pThis, kOffRootContainer);
     if (pRoot == nullptr) return;
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(pRoot, rect, FALSE);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(pRoot, rect, FALSE);
 }
 
 extern "C" void MS_ABI impl__GetAvailableSpace_CPaneContainerManager__UEBAXAEAVCRect___Z(
@@ -1892,7 +1895,7 @@ extern "C" void MS_ABI impl__GetAvailableSpace_CPaneContainerManager__UEBAXAEAVC
             ::UnionRect(&rectOccupied, &rectOccupied, &rectTmp);
         }
     }
-    impl__GetWindowRect_CPaneContainerManager__UEBAXAEAVCRect___Z(pThis, rect);
+    openmfc::detail::Virtual<13>(impl__GetWindowRect_CPaneContainerManager__UEBAXAEAVCRect___Z)(pThis, rect);
     ::SubtractRect(rect, rect, &rectOccupied);
 }
 
@@ -1915,7 +1918,7 @@ LONG DividerThickness(const RECT& groupBounds, DWORD side) {
 
 LONG DefaultDividerMinimum(const S_CPaneContainer& root, DWORD side) {
     CSize minimum(0, 0);
-    impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(&root, minimum);
+    openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(&root, minimum);
     return IsVerticalDefaultDivider(side) ? minimum.cx : minimum.cy;
 }
 
@@ -1927,7 +1930,7 @@ bool GetUnregisteredDividerResize(const S_CPaneContainer& root, const CPaneDivid
     if (!::GetClientRect(parent, &client)) return false;
 
     CRect boundsOnScreen(0, 0, 0, 0);
-    impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z(&root, boundsOnScreen, FALSE);
+    openmfc::detail::Virtual<5>(impl__GetWindowRect_CPaneContainer__UEBAXAEAVCRect__H_Z)(&root, boundsOnScreen, FALSE);
     if (boundsOnScreen.IsRectEmpty()) return false;
     resize.bounds = *static_cast<const RECT*>(boundsOnScreen);
     ::MapWindowPoints(nullptr, parent, reinterpret_cast<POINT*>(&resize.bounds), 2);
@@ -1991,7 +1994,7 @@ bool ApplyUnregisteredDividerResize(S_CPaneContainer& root, CPaneDivider& divide
         break;
     }
     const HWND window = divider.m_hWnd;
-    impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(&root, &bounds, hdwp, TRUE);
+    openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(&root, &bounds, hdwp, TRUE);
     constexpr UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
     if (hdwp && *hdwp)
         *hdwp = ::DeferWindowPos(static_cast<HDWP>(*hdwp), window, nullptr,
@@ -2020,7 +2023,7 @@ extern "C" void MS_ABI impl__GetMinMaxOffset_CPaneContainerManager__UEAAXPEAVCPa
                 low = -low;
                 high = -high;
             }
-            step = impl__GetResizeStep_CPaneContainer__UEBAHXZ(node);
+            step = openmfc::detail::Virtual<9>(impl__GetResizeStep_CPaneContainer__UEBAHXZ)(node);
         }
     }
     if (pMinOffset) *pMinOffset = low;
@@ -2043,7 +2046,7 @@ extern "C" void MS_ABI impl__GetMinSize_CPaneContainerManager__UEAAXAEAVCSize___
     size.cy = 0;
     if (pThis == nullptr) return;
     void* pRoot = Field<void*>(pThis, kOffRootContainer);
-    if (pRoot != nullptr) impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z(pRoot, size);
+    if (pRoot != nullptr) openmfc::detail::Virtual<6>(impl__GetMinSize_CPaneContainer__UEBAXAEAVCSize___Z)(pRoot, size);
 }
 
 // Symbol: ?GetNodeCount@CPaneContainerManager@@QEBAHXZ
@@ -2221,7 +2224,7 @@ extern "C" int MS_ABI impl__IsRootPaneContainerVisible_CPaneContainerManager__UE
 extern "C" void MS_ABI impl__NotifyPaneDivider_CPaneContainerManager__QEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     void* pSlider = Field<void*>(pThis, kOffDefaultSlider);
-    if (pSlider != nullptr) impl__NotifyAboutRelease_CPaneDivider__UEAAXXZ(pSlider);
+    if (pSlider != nullptr) openmfc::detail::Virtual<170>(impl__NotifyAboutRelease_CPaneDivider__UEAAXXZ)(pSlider);
 }
 
 // Symbol: ?FreeReleasedPaneContainer@CPaneContainer@@IEAAXXZ
@@ -2315,7 +2318,7 @@ extern "C" int MS_ABI impl__OnShowPane_CPaneContainerManager__UEAAHPEAVCDockable
     if (pRoot != nullptr) {
         impl__CheckPaneDividerVisibility_CPaneContainer__QEAAXXZ(pRoot);
     }
-    return impl__IsRootPaneContainerVisible_CPaneContainerManager__UEBAHXZ(pThis);
+    return openmfc::detail::Virtual<21>(impl__IsRootPaneContainerVisible_CPaneContainerManager__UEBAHXZ)(pThis);
 }
 
 // Symbol: ?PaneFromPoint@CPaneContainerManager@@UEAAPEAVCDockablePane@@VCPoint@@HHAEAH1@Z
@@ -2428,12 +2431,12 @@ extern "C" void* MS_ABI impl__PaneFromPoint_CPaneContainerManager__UEAAPEAVCDock
             return p;
         }
 
-        if (impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z(p, point, TRUE) == HTCAPTION) {
+        if (openmfc::detail::Virtual<207>(impl__HitTest_CDockablePane__UEAAHVCPoint__H_Z)(p, point, TRUE) == HTCAPTION) {
             if (pbCaption != nullptr) *pbCaption = TRUE;
             return p;
         }
 
-        rect.top    += impl__GetCaptionHeight_CDockablePane__UEBAHXZ(p);
+        rect.top    += openmfc::detail::Virtual<107>(impl__GetCaptionHeight_CDockablePane__UEBAHXZ)(p);
         rect.bottom += rectTabAreaBottom.top - rectTabAreaBottom.bottom;
         if (!::PtInRect(&rect, pt)) continue;
 
@@ -2580,7 +2583,7 @@ extern "C" int MS_ABI impl__RemovePaneFromPaneContainer_CPaneContainerManager__U
     if (pThis == nullptr || Field<void*>(pThis, kOffRootContainer) == nullptr) return FALSE;
 
     int bLeftBar = FALSE;
-    void* pContainer = impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+    void* pContainer = openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
         pThis, pControlBar, &bLeftBar);
     if (pContainer == nullptr) return FALSE;
 
@@ -2660,7 +2663,7 @@ extern "C" int MS_ABI impl__RemovePaneFromPaneContainer_CPaneContainerManager__U
         }
         CollapseSplit(node);
         if (auto* root = Root(pThis); !::IsRectEmpty(&root->m_rect74))
-            impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(root, &root->m_rect74, nullptr, TRUE);
+            openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(root, &root->m_rect74, nullptr, TRUE);
     }
     return TRUE;
 }
@@ -2699,7 +2702,7 @@ extern "C" int MS_ABI impl__ReplacePane_CPaneContainerManager__UEAAHPEAVCDockabl
         }
     }
     int bLeftBar = FALSE;
-    void* pContainer = impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+    void* pContainer = openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
         pThis, pBarOld, &bLeftBar);
     auto* node = static_cast<S_CPaneContainer*>(pContainer);
     if (node) SetLeaf(*node, bLeftBar != FALSE, pBarNew);
@@ -2720,14 +2723,14 @@ extern "C" int MS_ABI impl__ReplacePane_CPaneContainerManager__UEAAHPEAVCDockabl
 
 bool openmfc::detail::DetachContainerPane(void* manager, CDockablePane& pane) {
     return ContainerHasPane(manager, &pane) &&
-        impl__ReplacePane_CPaneContainerManager__UEAAHPEAVCDockablePane__0_Z(manager, &pane, nullptr);
+        openmfc::detail::Virtual<18>(impl__ReplacePane_CPaneContainerManager__UEAAHPEAVCDockablePane__0_Z)(manager, &pane, nullptr);
 }
 
 void openmfc::detail::AttachDividerPane(CPaneDivider* divider, CDockablePane* pane) {
     void* manager = divider->m_dividerData.pContainerManager;
     auto* root = Root(manager);
     if (!root || !pane) return;
-    if (impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+    if (openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
             manager, pane, nullptr)) return;
     S_CPaneContainer* recent = nullptr;
     {
@@ -2736,7 +2739,7 @@ void openmfc::detail::AttachDividerPane(CPaneDivider* divider, CDockablePane* pa
             found != PaneReservations().end() && found->second.manager == manager) recent = found->second.container;
     }
     if (recent) {
-        if (impl__AddPaneToRecentPaneContainer_CPaneContainerManager__UEAAPEAVCDockablePane__PEAV2_PEAVCPaneContainer___Z(
+        if (openmfc::detail::Virtual<10>(impl__AddPaneToRecentPaneContainer_CPaneContainerManager__UEAAPEAVCDockablePane__PEAV2_PEAVCPaneContainer___Z)(
                 manager, pane, recent)) return;
         ForgetDividerPane(*pane);
     }
@@ -2760,7 +2763,7 @@ void openmfc::detail::AttachDividerPane(CPaneDivider* divider, CDockablePane* pa
 
 void openmfc::detail::ResizeDividerPanes(CPaneDivider* divider, const RECT& bounds) {
     if (auto* root = divider ? Root(divider->m_dividerData.pContainerManager) : nullptr)
-        impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(root, &bounds, nullptr, TRUE);
+        openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(root, &bounds, nullptr, TRUE);
 }
 
 bool openmfc::detail::DividerHasVisiblePanes(const CPaneDivider* divider) {
@@ -2790,7 +2793,7 @@ extern "C" void MS_ABI impl__ResizePaneContainers_CPaneContainerManager__UEAAXIH
     void* pRoot = Field<void*>(pThis, kOffRootContainer);
     if (pRoot == nullptr) return;
     const int bStretchHorz = (nSide - 1u) <= 1u ? TRUE : FALSE;
-    impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z(
+    openmfc::detail::Virtual<15>(impl__StretchPaneContainer_CPaneContainer__UEAAHHHHHAEAPEAX_Z)(
         pRoot, bExpand ? nOffset : -nOffset, bStretchHorz, TRUE, TRUE, phdwp);
 }
 
@@ -2809,7 +2812,7 @@ extern "C" void MS_ABI impl__ResizePaneContainers_CPaneContainerManager__UEAAXVC
     void* pRoot = Field<void*>(pThis, kOffRootContainer);
     if (pRoot == nullptr) return;
     RECT rectCopy = pRect ? *pRect : RECT{0, 0, 0, 0};
-    impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z(pRoot, &rectCopy, phdwp, FALSE);
+    openmfc::detail::Virtual<20>(impl__Resize_CPaneContainer__UEAAXVCRect__AEAPEAXH_Z)(pRoot, &rectCopy, phdwp, FALSE);
 }
 
 namespace {
@@ -2875,7 +2878,7 @@ void WriteContainer(const S_CPaneContainer& node, CArchive& ar, unsigned depth, 
     const int dividerId = divider && divider->m_hWnd && !divider->m_dividerData.bDefaultDivider
         ? ::GetDlgCtrlID(divider->m_hWnd) : 0;
     ar << dividerId;
-    if (dividerId) impl__Serialize_CPaneDivider__UEAAXAEAVCArchive___Z(divider, ar);
+    if (dividerId) openmfc::detail::Virtual<2>(impl__Serialize_CPaneDivider__UEAAXAEAVCArchive___Z)(divider, ar);
     for (auto* child : {node.m_pLeftPaneContainer, node.m_pRightPaneContainer}) {
         ar << int(child != nullptr);
         if (child) WriteContainer(*child, ar, depth + 1, remaining);
@@ -3065,7 +3068,7 @@ extern "C" void MS_ABI impl__Serialize_CPaneContainerManager__UEAAXAEAVCArchive_
             const auto found = groups.find(id);
             if (found != groups.end()) AddUniquePane(ordered, found->second);
         } else if (const auto found = panes.find(id); found != panes.end()) {
-            auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(docking, id, TRUE);
+            auto* pane = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(docking, id, TRUE);
             if (pane && pane->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
                 found->second->pane = static_cast<CDockablePane*>(pane);
                 AddUniquePane(ordered, pane);
@@ -3173,9 +3176,9 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CPaneContainerManager__UEAA
     void* pThis, void* pBar) {
     if (pThis == nullptr) return;
     int bLeftBar = TRUE;
-    void* pContainer = impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(
+    void* pContainer = openmfc::detail::Virtual<37>(impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z)(
         pThis, pBar, &bLeftBar);
     if (pContainer != nullptr) {
-        impl__StoreRecentDockSiteInfo_CPaneContainer__UEAAXPEAVCDockablePane___Z(pContainer, pBar);
+        openmfc::detail::Virtual<13>(impl__StoreRecentDockSiteInfo_CPaneContainer__UEAAXPEAVCDockablePane___Z)(pContainer, pBar);
     }
 }

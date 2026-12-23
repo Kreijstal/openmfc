@@ -23,7 +23,7 @@ import build_msvc
 KNOWN_GAPS = set('''
 CDHtmlEventSink CDockablePane CDockingManager CMDIChildWndEx CMDIFrameWndEx CMFCHeaderCtrl
 CMFCPropertyGridCtrl CMFCPropertyGridProperty CMFCTasksPaneTask
-CMFCTasksPaneTaskGroup COleMessageFilter COleObjectFactory COleTemplateServer
+CMFCTasksPaneTaskGroup
 '''.split())
 
 PUBLIC = '''afxwin afxext afxcmn afxole afxodlgs afxdisp afxcontrolbars afxhtml afxinet afxsock afxdb

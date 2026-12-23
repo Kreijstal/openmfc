@@ -2,6 +2,7 @@
 #include "detail/CWndAccessibilityProtocol.h"
 #include <atomic>
 #include <new>
+#include "detail/VirtualCall.h"
 
 using namespace openmfc::detail::accessibility;
 namespace {
@@ -140,7 +141,7 @@ extern "C" long MS_ABI impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z(
     *result = 0;
     // Windows can zero-extend the 32-bit object ID into LPARAM on x64.
     if (static_cast<LONG>(objectID) != OBJID_CLIENT) return E_FAIL;
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = openmfc::detail::Virtual<39>(impl__EnsureStdObj_CWnd__UEAAJXZ)(window);
     if (FAILED(hr)) return hr;
     IAccessibleProxy* proxy = window->m_pProxy;
     if (proxy) proxy->AddRef();
@@ -167,7 +168,7 @@ LONGLONG CWnd::OnGetObject(ULONGLONG wParam, LONGLONG objectID) {
     if (!m_hWnd) return 0;
     if (m_bEnableActiveAccessibility) {
         __int64 result = 0;
-        if (SUCCEEDED(impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z(this, wParam, objectID, &result)))
+        if (SUCCEEDED(CreateAccessibleProxy(wParam, objectID, &result)))
             return result;
     }
     return static_cast<LONGLONG>(::DefWindowProcW(m_hWnd, WM_GETOBJECT,

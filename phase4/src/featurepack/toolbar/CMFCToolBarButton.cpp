@@ -15,6 +15,7 @@
 
 #include <memory>
 #include <string>
+#include "detail/VirtualCall.h"
 
 static_assert(sizeof(CMFCToolBarButton) == 0x88, "retail CMFCToolBarButton size");
 static_assert(offsetof(CMFCToolBarButton, m_bUserButton) == 0x08, "m_bUserButton @0x08");
@@ -101,14 +102,14 @@ HWND VGetHwnd(const CMFCToolBarButton* p) {
 }
 void VGetMessageString(const CFrameWnd* p, UINT nID, CString& str) {
     if (IsOwnObject(p)) {
-        impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(p, nID, &str);
+        openmfc::detail::Virtual<95>(impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(p, nID, &str);
         return;
     }
     typedef void (MS_ABI* Fn)(const CFrameWnd*, UINT, CString*);
     VSlot<Fn>(p, 0x2f8 / 8)(p, nID, &str);
 }
 CFrameWnd* VGetActiveFrame(CFrameWnd* p) {
-    if (IsOwnObject(p)) return impl__GetActiveFrame_CFrameWnd__UEAAPEAV1_XZ(p);
+    if (IsOwnObject(p)) return openmfc::detail::Virtual<94>(impl__GetActiveFrame_CFrameWnd__UEAAPEAV1_XZ)(p);
     typedef CFrameWnd* (MS_ABI* Fn)(CFrameWnd*);
     return VSlot<Fn>(p, 0x2f0 / 8)(p);
 }
@@ -118,7 +119,7 @@ CFrameWnd* VGetActiveFrame(CFrameWnd* p) {
 // through the AfxGetThread / GetMainWnd thunks (customize/CMFCWindowsManagerDialog.cpp).
 CWnd* MainWnd() {
     CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-    return pThread != nullptr ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread) : nullptr;
+    return pThread != nullptr ? openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread) : nullptr;
 }
 
 // CMFCVisualManager::GetInstance() (inline, outlined at 0x9774): the exported
@@ -680,7 +681,9 @@ void CMFCToolBarButton::OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* 
     if (label && !text.IsRectEmpty()) {
         if (pressed) text.OffsetRect(1, 1);
         ::SetBkMode(hdc, TRANSPARENT);
-        ::SetTextColor(hdc, ::GetSysColor(disabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
+        auto* visual = ToolbarPaintManager();
+        ::SetTextColor(hdc, visual ? visual->GetToolbarButtonTextColor(this, state)
+                                   : ::GetSysColor(disabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT));
         if (horizontal) {
             const UINT layout = below ? DT_CENTER | DT_WORDBREAK : DT_SINGLELINE | DT_VCENTER |
                 (indexed || userTool ? DT_LEFT : DT_CENTER);
@@ -689,7 +692,7 @@ void CMFCToolBarButton::OnDraw(CDC* dc, const CRect& bounds, CMFCToolBarImages* 
             PaintVerticalToolbarText(hdc, text, *this, hideCues);
         }
     }
-    if (drawBorder && !disabled && state != CMFCVisualManager::ButtonsIsRegular) {
+    if (drawBorder && !disabled && state != CMFCVisualManager::ButtonsIsRegular && HaveHotBorder()) {
         if (auto* visual = ToolbarPaintManager()) {
             visual->OnDrawButtonBorder(dc, this, bounds, state);
         } else {

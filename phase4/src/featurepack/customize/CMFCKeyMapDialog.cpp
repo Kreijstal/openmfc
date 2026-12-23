@@ -2,6 +2,8 @@
 // Sources: manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 // FindListStorage: the header-only reader of the side table in which
 // OpenMFC's CObList keeps its nodes (see CategoryButtons below).
 #include "detail/FilecoreSupport.h"
@@ -444,6 +446,7 @@ inline void SortKeyList(S_KeyMapDlg* d) {
 // Symbol: ??0CMFCKeyMapDialog@@QEAA@PEAVCFrameWnd@@H@Z
 extern "C" void* MS_ABI impl___0CMFCKeyMapDialog__QEAA_PEAVCFrameWnd__H_Z(
     void* pThis, CFrameWnd* pWndParentFrame, int bEnablePrint) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCKeyMapDialog);
     if (pThis == nullptr) return nullptr;
     S_KeyMapDlg* d = D(pThis);
     impl___0CDialogEx__QEAA_IPEAVCWnd___Z(static_cast<CDialogEx*>(pThis), kIddKeyMap, pWndParentFrame);
@@ -551,7 +554,7 @@ extern "C" void MS_ABI impl__CopyKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) {
          nItem >= 0;
          nItem = static_cast<int>(::SendMessage(hList, LVM_GETNEXTITEM, static_cast<WPARAM>(static_cast<INT_PTR>(nItem)), nFlags))) {
         alignas(CString) unsigned char storage[sizeof(CString)];
-        CString* pItem = impl__FormatItem_CMFCKeyMapDialog__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+        CString* pItem = openmfc::detail::Virtual<105>(impl__FormatItem_CMFCKeyMapDialog__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z)(
             pThis, reinterpret_cast<CString*>(storage), nItem);
         strText += *pItem + L"\r\n";
         pItem->~CString();
@@ -659,7 +662,7 @@ extern "C" CString* MS_ABI impl__GetCommandKeys_CMFCKeyMapDialog__MEBA_AV__CStri
 extern "C" void MS_ABI impl__OnCopy_CMFCKeyMapDialog__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     impl__SetFocus_CWnd__QEAAPEAV1_XZ(Wnd(D(pThis)->m_KeymapList));
-    impl__CopyKeyMap_CMFCKeyMapDialog__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<101>(impl__CopyKeyMap_CMFCKeyMapDialog__MEAAXXZ)(pThis);
 }
 
 // Retail (RVA 0x76130, mfc140u), fully transcribed:
@@ -689,8 +692,8 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCKeyMapDialog__IEAAXXZ(void* pThis) {
         void* pReg = impl__Create_CSettingsStoreSP__QEAAAEAVCSettingsStore__HH_Z(regSP, FALSE, FALSE);
         if (pReg != nullptr) {
             CString strPath = RegPlacementPath(pApp);
-            if (impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z(pReg, strPath.GetString())) {
-                impl__Write_CSettingsStore__UEAAHPEB_WAEBVCRect___Z(pReg, kRegRect, &rectPosition);
+            if (openmfc::detail::Virtual<5>(impl__CreateKey_CSettingsStore__UEAAHPEB_W_Z)(pReg, strPath.GetString())) {
+                openmfc::detail::Virtual<13>(impl__Write_CSettingsStore__UEAAHPEB_WAEBVCRect___Z)(pReg, kRegRect, &rectPosition);
             }
         }
         if (regSP[0] != nullptr) {
@@ -777,7 +780,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCKeyMapDialog__MEAAHXZ(void* pThis) 
     (void)impl__OnInitDialog_CDialog__UEAAHXZ(static_cast<CDialog*>(pThis));
 
     if (CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ()) {
-        CWnd* pMainWnd = impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread);
+        CWnd* pMainWnd = openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread);
         if (pMainWnd != nullptr && (impl__GetExStyle_CWnd__QEBAKXZ(pMainWnd) & WS_EX_LAYOUTRTL) != 0) {
             impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(pWnd, 0, WS_EX_LAYOUTRTL, 0);
         }
@@ -801,7 +804,7 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCKeyMapDialog__MEAAHXZ(void* pThis) 
         impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(Wnd(d->m_ButtonPrint), L"");
         impl__SetTooltip_CMFCButton__QEAAXPEB_W_Z(reinterpret_cast<CMFCButton*>(d->m_ButtonPrint), strTooltip.GetString());
         CSize size;
-        impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z(d->m_ButtonPrint, &size, FALSE);
+        openmfc::detail::Virtual<94>(impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z)(d->m_ButtonPrint, &size, FALSE);
         std::memcpy(d->m_ButtonPrint + kOffButtonDrawFocus, &noFocus, sizeof noFocus);
     } else {
         impl__ShowWindow_CWnd__QEAAHH_Z(Wnd(d->m_ButtonPrint), SW_HIDE);
@@ -813,12 +816,12 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCKeyMapDialog__MEAAHXZ(void* pThis) 
     impl__SetTooltip_CMFCButton__QEAAXPEB_W_Z(reinterpret_cast<CMFCButton*>(d->m_ButtonCopy), strTooltip.GetString());
     {
         CSize size;
-        impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z(d->m_ButtonCopy, &size, FALSE);
+        openmfc::detail::Virtual<94>(impl__SizeToContent_CMFCButton__UEAA_AVCSize__H_Z)(d->m_ButtonCopy, &size, FALSE);
     }
     std::memcpy(d->m_ButtonCopy + kOffButtonDrawFocus, &noFocus, sizeof noFocus);
 
-    impl__OnSetColumns_CMFCKeyMapDialog__MEAAXXZ(pThis);
-    impl__SetColumnsWidth_CMFCKeyMapDialog__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<106>(impl__OnSetColumns_CMFCKeyMapDialog__MEAAXXZ)(pThis);
+    openmfc::detail::Virtual<108>(impl__SetColumnsWidth_CMFCKeyMapDialog__MEAAXXZ)(pThis);
 
     // (document-template loop: see DEVIATIONS above)
 
@@ -859,8 +862,8 @@ extern "C" int MS_ABI impl__OnInitDialog_CMFCKeyMapDialog__MEAAHXZ(void* pThis) 
         bool bOK = false;
         if (pReg != nullptr) {
             CString strPath = RegPlacementPath(pApp);
-            bOK = impl__Open_CSettingsStore__UEAAHPEB_W_Z(pReg, strPath.GetString()) &&
-                  impl__Read_CSettingsStore__UEAAHPEB_WAEAVCRect___Z(pReg, kRegRect, &rectPosition);
+            bOK = openmfc::detail::Virtual<6>(impl__Open_CSettingsStore__UEAAHPEB_W_Z)(pReg, strPath.GetString()) &&
+                  openmfc::detail::Virtual<20>(impl__Read_CSettingsStore__UEAAHPEB_WAEAVCRect___Z)(pReg, kRegRect, &rectPosition);
         }
         if (bOK) {
             RECT rectScreen = { 0, 0, 0, 0 };
@@ -912,7 +915,7 @@ extern "C" void MS_ABI impl__OnInsertItem_CMFCKeyMapDialog__MEAAXPEAVCMFCToolBar
 
     {
         alignas(CString) unsigned char storage[sizeof(CString)];
-        CString* pKeys = impl__GetCommandKeys_CMFCKeyMapDialog__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__I_Z(
+        CString* pKeys = openmfc::detail::Virtual<109>(impl__GetCommandKeys_CMFCKeyMapDialog__MEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__I_Z)(
             pThis, reinterpret_cast<CString*>(storage), pButton->m_nID);
         ListSetItemText(d, iItem, 1, pKeys->GetString());
         pKeys->~CString();
@@ -921,7 +924,7 @@ extern "C" void MS_ABI impl__OnInsertItem_CMFCKeyMapDialog__MEAAXPEAVCMFCToolBar
     CString strDescr;
     CFrameWnd* pParent = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(Wnd(pThis));
     if (pParent != nullptr && pParent->m_hWnd != nullptr) {
-        impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pParent, pButton->m_nID, &strDescr);
+        openmfc::detail::Virtual<95>(impl__GetMessageString_CFrameWnd__UEBAXIAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z)(pParent, pButton->m_nID, &strDescr);
     }
     ListSetItemText(d, iItem, 2, strDescr.GetString());
 }
@@ -960,7 +963,7 @@ extern "C" int MS_ABI impl__OnNotify_CMFCKeyMapDialog__MEAAH_K_JPEA_J_Z(
 extern "C" void MS_ABI impl__OnPrint_CMFCKeyMapDialog__IEAAXXZ(void* pThis) {
     if (pThis == nullptr) return;
     impl__SetFocus_CWnd__QEAAPEAV1_XZ(Wnd(D(pThis)->m_KeymapList));
-    impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<102>(impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ)(pThis);
 }
 
 // Retail (RVA 0x75b00, mfc140u), fully transcribed:
@@ -1103,7 +1106,7 @@ extern "C" void MS_ABI impl__OnSelchangeCategory_CMFCKeyMapDialog__IEAAXXZ(void*
             CMFCToolBarButton* pButton = static_cast<CMFCToolBarButton*>(items->GetNext(pos));
             if (pButton == nullptr) { ThrowInvalidArg(); return; }
             if (pButton->m_nID != 0 && pButton->m_nID != static_cast<UINT>(-1)) {
-                impl__OnInsertItem_CMFCKeyMapDialog__MEAAXPEAVCMFCToolBarButton__H_Z(pThis, pButton, nItem++);
+                openmfc::detail::Virtual<107>(impl__OnInsertItem_CMFCKeyMapDialog__MEAAXPEAVCMFCToolBarButton__H_Z)(pThis, pButton, nItem++);
             }
         }
     }
@@ -1243,7 +1246,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCKeyMapDialog__IEAAXIHH_Z(void* pThis, un
     impl__SetWindowPos_CWnd__QEAAHPEBV1_HHHHI_Z(Wnd(d->m_KeymapList), nullptr, -1, -1,
                                                rectList.right - rectList.left, rectList.bottom - rectList.top,
                                                SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
-    impl__SetColumnsWidth_CMFCKeyMapDialog__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<108>(impl__SetColumnsWidth_CMFCKeyMapDialog__MEAAXXZ)(pThis);
 }
 
 // Retail (RVA 0x75880, mfc140u), fully transcribed:
@@ -1286,7 +1289,7 @@ extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) 
     CPrintDialog* pDlgPrint = impl___0CPrintDialog__QEAA_HKPEAVCWnd___Z(
         reinterpret_cast<CPrintDialog*>(dlgStorage), FALSE, PD_ALLPAGES | PD_RETURNDC | PD_NOSELECTION, nullptr);
     if (pDlgPrint != nullptr) {
-        if (impl__DoModal_CPrintDialog__UEAA_JXZ(pDlgPrint) == IDOK && pDlgPrint->m_pd.hDC != nullptr) {
+        if (openmfc::detail::Virtual<95>(impl__DoModal_CPrintDialog__UEAA_JXZ)(pDlgPrint) == IDOK && pDlgPrint->m_pd.hDC != nullptr) {
             DCView dc = { nullptr, static_cast<HDC>(pDlgPrint->m_pd.hDC), static_cast<HDC>(pDlgPrint->m_pd.hDC), FALSE };
             CDC* pDC = reinterpret_cast<CDC*>(&dc);
 
@@ -1301,19 +1304,19 @@ extern "C" void MS_ABI impl__PrintKeyMap_CMFCKeyMapDialog__MEAAXXZ(void* pThis) 
             ::StartPage(dc.m_hDC);
 
             int nPage = 1;
-            int y = impl__OnPrintHeader_CMFCKeyMapDialog__MEBAHAEAVCDC__HH_Z(pThis, pDC, nPage, cxPage);
+            int y = openmfc::detail::Virtual<103>(impl__OnPrintHeader_CMFCKeyMapDialog__MEBAHAEAVCDC__HH_Z)(pThis, pDC, nPage, cxPage);
             const UINT nFlags = nItemsSelected != 0 ? LVNI_SELECTED : LVNI_ALL;
             for (int nItem = static_cast<int>(::SendMessage(hList, LVM_GETNEXTITEM, static_cast<WPARAM>(-1), nFlags));
                  nItem >= 0;
                  nItem = static_cast<int>(::SendMessage(hList, LVM_GETNEXTITEM, static_cast<WPARAM>(static_cast<INT_PTR>(nItem)), nFlags))) {
-                const int cyItem = impl__OnPrintItem_CMFCKeyMapDialog__MEBAHAEAVCDC__HHHH_Z(pThis, pDC, nItem, y, cxPage, TRUE);
+                const int cyItem = openmfc::detail::Virtual<104>(impl__OnPrintItem_CMFCKeyMapDialog__MEBAHAEAVCDC__HHHH_Z)(pThis, pDC, nItem, y, cxPage, TRUE);
                 if (y + cyItem > cyPage) {
                     ::EndPage(dc.m_hDC);
                     ::StartPage(dc.m_hDC);
                     nPage++;
-                    y = impl__OnPrintHeader_CMFCKeyMapDialog__MEBAHAEAVCDC__HH_Z(pThis, pDC, nPage, cxPage);
+                    y = openmfc::detail::Virtual<103>(impl__OnPrintHeader_CMFCKeyMapDialog__MEBAHAEAVCDC__HH_Z)(pThis, pDC, nPage, cxPage);
                 }
-                y += impl__OnPrintItem_CMFCKeyMapDialog__MEBAHAEAVCDC__HHHH_Z(pThis, pDC, nItem, y, cxPage, FALSE);
+                y += openmfc::detail::Virtual<104>(impl__OnPrintItem_CMFCKeyMapDialog__MEBAHAEAVCDC__HHHH_Z)(pThis, pDC, nItem, y, cxPage, FALSE);
             }
 
             ::EndPage(dc.m_hDC);

@@ -8,6 +8,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/MDIClientSupport.h"
 #include "detail/CMFCCaptionBarSupport.h"
+#include "detail/VirtualCall.h"
 
 // OpenMFC — CMDIFrameWndEx methods (wave1_other-3, revised; 2026-09-14
 // implementation pass on the remaining stubs).
@@ -527,9 +528,9 @@ CContextMenuManager* CurrentContextMenuManager() {
 // reached (deviation shared by every virtual call in this file).
 void DispatchShowPane(CBasePane* pBar, int bShow, int bDelay, int bActivate) {
     if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pBar, impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ())) {
-        impl__ShowPane_CDockablePane__UEAAXHHH_Z(reinterpret_cast<CDockablePane*>(pBar), bShow, bDelay, bActivate);
+        openmfc::detail::Virtual<139>(impl__ShowPane_CDockablePane__UEAAXHHH_Z)(reinterpret_cast<CDockablePane*>(pBar), bShow, bDelay, bActivate);
     } else {
-        impl__ShowPane_CBasePane__UEAAXHHH_Z(pBar, bShow, bDelay, bActivate);
+        openmfc::detail::Virtual<139>(impl__ShowPane_CBasePane__UEAAXHHH_Z)(pBar, bShow, bDelay, bActivate);
     }
 }
 
@@ -671,8 +672,8 @@ extern "C" int MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(CDockingManager*
 // Symbol: ?OnShowPanes@CMDIFrameWndEx@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnShowPanes_CMDIFrameWndEx__UEAAHH_Z(CMDIFrameWndEx* pThis, int bShow) {
     if (!pThis) return FALSE;
-    const int shown = impl__ShowPanes_CDockingManager__UEAAHH_Z(DockManagerOf(pThis), bShow);
-    impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+    const int shown = openmfc::detail::Virtual<22>(impl__ShowPanes_CDockingManager__UEAAHH_Z)(DockManagerOf(pThis), bShow);
+    openmfc::detail::Virtual<116>(impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
     return shown;
 }
 // Symbol: ?OnToolbarCreateNew@CMDIFrameWndEx@@IEAA_J_K_J@Z
@@ -768,13 +769,13 @@ extern "C" int MS_ABI impl__OnShowMDITabContextMenu_CMDIFrameWndEx__UEAAHVCPoint
     HWND hWndFrame = WndHandle(pThis);
     const int x = static_cast<int>(static_cast<unsigned long long>(point) & 0xffffffffu);
     const int y = static_cast<int>(static_cast<unsigned long long>(point) >> 32);
-    UINT nCmd = impl__TrackPopupMenu_CContextMenuManager__UEAAIPEAUHMENU____HHPEAVCWnd__H_Z(
+    UINT nCmd = openmfc::detail::Virtual<7>(impl__TrackPopupMenu_CContextMenuManager__UEAAIPEAUHMENU____HHPEAVCWnd__H_Z)(
         pManager, hMenu, x, y, pThis, FALSE);
     if (::IsWindow(hWndFrame) && nCmd == nTabbedDocumentCmd) {
         CMDIChildWnd* pActive = impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(pThis, nullptr);
         if (pActive != nullptr &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pActive, impl__GetThisClass_CMDIChildWndEx__SAPEAUCRuntimeClass__XZ())) {
-            impl__TabbedDocumentToControlBar_CMDIFrameWndEx__UEAAHPEAVCMDIChildWndEx___Z(
+            openmfc::detail::Virtual<120>(impl__TabbedDocumentToControlBar_CMDIFrameWndEx__UEAAHPEAVCMDIChildWndEx___Z)(
                 pThis, static_cast<CMDIChildWndEx*>(pActive));
         }
     }
@@ -786,7 +787,7 @@ extern "C" void MS_ABI impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(
     CMDIFrameWndEx* pThis) {
     if (!pThis) return;
     auto* item = static_cast<COleClientItem*>(
-        impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis));
+        openmfc::detail::Virtual<141>(impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ)(pThis));
     if (item && item->m_retailTail.m_pInPlaceFrame) {
         item->m_retailTail.m_pInPlaceFrame->OnRecalcLayout();
         auto* view = item->m_retailTail.m_pView;
@@ -795,7 +796,7 @@ extern "C" void MS_ABI impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(
             pThis->MDIGetActive() == parent && item->m_retailTail.m_pInPlaceFrame)
             item->m_retailTail.m_pInPlaceFrame->OnRecalcLayout();
     }
-    impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ(pThis);
+    openmfc::detail::Virtual<134>(impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ)(pThis);
 }
 // CMDIFrameWndEx::AddDockSite() — this export has no entry in either RVA map
 // (the maps keep one name per address and this body is ICF-folded), but the
@@ -835,7 +836,7 @@ extern "C" void MS_ABI impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ(CMDIFrameW
 // Symbol: ?AdjustDockingLayout@CMDIFrameWndEx@@UEAAXPEAX@Z
 extern "C" void MS_ABI impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(
     CMDIFrameWndEx* pThis, void* pParam) {
-    if (pThis) impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(DockManagerOf(pThis), pParam);
+    if (pThis) openmfc::detail::Virtual<16>(impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z)(DockManagerOf(pThis), pParam);
 }
 CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) {
     if (!pane || pane->IsAutoHideMode() || !::IsWindow(pane->m_hWnd) || !::IsWindow(m_hWndMDIClient))
@@ -909,7 +910,7 @@ CMDIChildWndEx* CMDIFrameWndEx::CreateNewWindow(const wchar_t* name, CObject*) {
         }
     }
 
-    auto* document = impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_WH_Z(AfxGetApp(), name, TRUE);
+    auto* document = AfxGetApp()->OpenDocumentFile(name);
     if (!document) return nullptr;
     for (auto pos = document->GetFirstViewPosition(); pos;) {
         auto* view = document->GetNextView(pos);
@@ -980,7 +981,7 @@ extern "C" void MS_ABI impl__OnUpdatePaneMenu_CMDIFrameWndEx__IEAAXPEAVCCmdUI___
 
 void CMDIFrameWndEx::OnUpdatePaneMenu(CCmdUI* ui) {
     if (!ui) return;
-    auto* pane = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
+    auto* pane = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(
         DockManagerOf(this), ui->m_nID, TRUE);
     if (pane) ui->SetCheck(::IsWindowVisible(pane->m_hWnd));
     else ui->ContinueRouting();
@@ -1109,7 +1110,7 @@ extern "C" void MS_ABI impl__EnableWindowsDialog_CMDIFrameWndEx__QEAAXIIHH_Z(
 extern "C" void* MS_ABI impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(
     CMDIFrameWndEx* pThis) {
     if (!pThis) return nullptr;
-    CFrameWnd* pFrame = impl__GetActiveFrame_CMDIFrameWnd__UEAAPEAVCFrameWnd__XZ(pThis);
+    CFrameWnd* pFrame = pThis->GetActiveFrame();
     if (pFrame == nullptr) {
         return nullptr;
     }
@@ -1123,13 +1124,13 @@ extern "C" void* MS_ABI impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleC
         !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pDoc, impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ())) {
         return nullptr;
     }
-    return impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(pDoc, pView);
+    return openmfc::detail::Virtual<70>(impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z)(pDoc, pView);
 }
 
 // Symbol: ?GetPane@CMDIFrameWndEx@@QEAAPEAVCBasePane@@I@Z
 extern "C" void* MS_ABI impl__GetPane_CMDIFrameWndEx__QEAAPEAVCBasePane__I_Z(
     CMDIFrameWndEx* pThis, unsigned int nID) {
-    return pThis ? impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(DockManagerOf(pThis), nID, TRUE) : nullptr;
+    return pThis ? openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(DockManagerOf(pThis), nID, TRUE) : nullptr;
 }
 
 // CMDIFrameWndEx::GetRegisteredWithTaskBarMDIChildCount() — retail entry RVA
@@ -1289,7 +1290,7 @@ extern "C" void MS_ABI impl__OnActivate_CMDIFrameWndEx__IEAAXIPEAVCWnd__H_Z(
 extern "C" void MS_ABI impl__OnActivateApp_CMDIFrameWndEx__IEAAXHK_Z(
     CMDIFrameWndEx* pThis, int bActive, unsigned long dwThreadID) {
     if (!pThis) return;
-    impl__OnActivateFrame_CDockingManager__UEAAXH_Z(DockManagerOf(pThis), bActive);
+    openmfc::detail::Virtual<24>(impl__OnActivateFrame_CDockingManager__UEAAXH_Z)(DockManagerOf(pThis), bActive);
     impl__OnActivateApp_CFrameImpl__IEAAXH_Z(FrameImplOf(pThis), bActive);
 }
 
@@ -1318,7 +1319,7 @@ extern "C" __int64 MS_ABI impl__OnAfterTaskbarActivate_CMDIFrameWndEx__IEAA_J_K_
     CMDIFrameWndEx* pThis, unsigned __int64 wParam, __int64 lParam) {
     (void)wParam;
     if (!pThis) return 0;
-    impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+    openmfc::detail::Virtual<116>(impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
     pThis->RecalcLayout(TRUE);
     if (pThis->m_hWnd != nullptr) {
         ::SetWindowPos(pThis->m_hWnd, nullptr, -1, -1, -1, -1,
@@ -1369,7 +1370,7 @@ extern "C" __int64 MS_ABI impl__OnChangeVisualManager_CMDIFrameWndEx__IEAA_J_K_J
 // Symbol: ?OnClose@CMDIFrameWndEx@@IEAAXXZ
 extern "C" void MS_ABI impl__OnClose_CMDIFrameWndEx__IEAAXXZ(CMDIFrameWndEx* pThis) {
     if (!pThis) return;
-    void* pItem = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis);
+    void* pItem = openmfc::detail::Virtual<141>(impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ)(pThis);
     if (pItem != nullptr) {
         impl__Deactivate_COleClientItem__QEAAXXZ(pItem);
     }
@@ -1496,10 +1497,10 @@ extern "C" void MS_ABI impl__OnContextMenu_CMDIFrameWndEx__IEAAXPEAVCWnd__VCPoin
     }
     ::ScreenToClient(tabs->m_hWnd, &pt);
     CPoint local(pt.x, pt.y);
-    const int index = impl__GetTabFromPoint_CMFCTabCtrl__UEBAHAEAVCPoint___Z(tabs, local);
+    const int index = openmfc::detail::Virtual<136>(impl__GetTabFromPoint_CMFCTabCtrl__UEBAHAEAVCPoint___Z)(tabs, local);
     if (index < 0) return;
     tabs->SetActiveTab(index);
-    impl__OnShowMDITabContextMenu_CMDIFrameWndEx__UEAAHVCPoint__KH_Z(pThis, point,
+    openmfc::detail::Virtual<118>(impl__OnShowMDITabContextMenu_CMDIFrameWndEx__UEAAHVCPoint__KH_Z)(pThis, point,
         impl__GetMDITabsContextMenuAllowedItems_CMDIClientAreaWnd__QEAAKXZ(area), FALSE);
 }
 
@@ -1676,7 +1677,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMDIFrameWndEx__IEAAXIVCPoint___Z(
 // Symbol: ?OnMoveMiniFrame@CMDIFrameWndEx@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__OnMoveMiniFrame_CMDIFrameWndEx__UEAAHPEAVCWnd___Z(
     CMDIFrameWndEx* pThis, CWnd* pFrame) {
-    return pThis && impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(DockManagerOf(pThis), pFrame);
+    return pThis && openmfc::detail::Virtual<17>(impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z)(DockManagerOf(pThis), pFrame);
 }
 
 // Symbol: ?OnNcActivate@CMDIFrameWndEx@@IEAAHH@Z
@@ -1744,7 +1745,7 @@ extern "C" void MS_ABI impl__OnNcPaint_CMDIFrameWndEx__IEAAXXZ(CMDIFrameWndEx* p
 // Symbol: ?OnPaneCheck@CMDIFrameWndEx@@IEAAHI@Z
 extern "C" int MS_ABI impl__OnPaneCheck_CMDIFrameWndEx__IEAAHI_Z(CMDIFrameWndEx* pThis, unsigned int nID) {
     if (!pThis) return FALSE;
-    CBasePane* pBar = impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(DockManagerOf(pThis), nID, TRUE);
+    CBasePane* pBar = openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(DockManagerOf(pThis), nID, TRUE);
     if (pBar == nullptr) {
         return FALSE;
     }
@@ -1795,13 +1796,13 @@ extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(
 // Symbol: ?OnSetMenu@CMDIFrameWndEx@@MEAAHPEAUHMENU__@@@Z
 extern "C" int MS_ABI impl__OnSetMenu_CMDIFrameWndEx__MEAAHPEAUHMENU_____Z(CMDIFrameWndEx* pThis, HMENU hMenu) {
     if (!pThis) return FALSE;
-    auto* active = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(pThis);
+    auto* active = openmfc::detail::Virtual<141>(impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ)(pThis);
     if (active && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(active)) return FALSE;
     auto* impl = FrameImplOf(pThis);
     auto* ribbon = RibbonBarOf(pThis);
     if (ribbon && ((impl__GetStyle_CWnd__QEBAKXZ(ribbon) & WS_VISIBLE) ||
                    openmfc::detail::frame::IsFullScreen(impl))) {
-        impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z(pThis, nullptr);
+        openmfc::detail::Virtual<30>(impl__SetMenu_CFrameWnd__UEAAHPEAVCMenu___Z)(pThis, nullptr);
         impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(
             ribbon, impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(pThis, nullptr));
         return TRUE;
@@ -1842,8 +1843,8 @@ void CMDIFrameWndEx::OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState)
     if (pState != nullptr) {
         memcpy(reinterpret_cast<unsigned char*>(pState) + 0x10, &saved, sizeof(saved));
     }
-    impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(this, nullptr);
-    impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(this, TRUE);
+    openmfc::detail::Virtual<116>(impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z)(this, nullptr);
+    openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z)(this, TRUE);
     CMFCRibbonBar* pRibbon = RibbonBarOf(this);
     if (pRibbon != nullptr && pRibbon->m_bReplaceFrameCaption != 0) {
         ::PostMessage(m_hWnd, impl__AFX_WM_POSTSETPREVIEWFRAME__3IA,
@@ -1912,7 +1913,7 @@ extern "C" void MS_ABI impl__OnSize_CMDIFrameWndEx__IEAAXIHH_Z(CMDIFrameWndEx* p
     S_CMDIFrameWndExTail* tail = Tail(pThis);
     if (tail->m_bClosing != 0) {
         if (nType != SIZE_MINIMIZED) {
-            impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pThis, TRUE);
+            openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z)(pThis, TRUE);
         }
         return;
     }
@@ -1930,21 +1931,21 @@ extern "C" void MS_ABI impl__OnSize_CMDIFrameWndEx__IEAAXIHH_Z(CMDIFrameWndEx* p
         wp.flags = SWP_FRAMECHANGED;
         impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWPOS___Z(pImpl, &wp);
     }
-    impl__OnActivateFrame_CDockingManager__UEAAXH_Z(DockManagerOf(pThis), tail->m_bIsMinimized == 0 ? TRUE : FALSE);
+    openmfc::detail::Virtual<24>(impl__OnActivateFrame_CDockingManager__UEAAXH_Z)(DockManagerOf(pThis), tail->m_bIsMinimized == 0 ? TRUE : FALSE);
     if (tail->m_bIsMinimized == 0 && nType != SIZE_MAXIMIZED && tail->m_bWasMaximized == 0) {
-        impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+        openmfc::detail::Virtual<116>(impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
         if (nType != SIZE_MINIMIZED) {
-            impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pThis, TRUE);
+            openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z)(pThis, TRUE);
         }
         BOOL bDragFullWindows = FALSE;
         ::SystemParametersInfo(SPI_GETDRAGFULLWINDOWS, 0, &bDragFullWindows, 0);
         if (bDragFullWindows == 0) {
-            impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pThis, TRUE);
+            openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z)(pThis, TRUE);
         }
     } else if (nType != SIZE_MINIMIZED) {
-        impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pThis, TRUE);
+        openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z)(pThis, TRUE);
         if (nType == SIZE_MAXIMIZED || (nType == SIZE_RESTORED && tail->m_bWasMaximized != 0)) {
-            impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(pThis, TRUE);
+            openmfc::detail::Virtual<96>(impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z)(pThis, TRUE);
         }
         tail->m_bWasMaximized = (nType == SIZE_MAXIMIZED) ? TRUE : FALSE;
     } else {
@@ -2001,7 +2002,7 @@ extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWndEx__UEAAXPEAUHMENU___
 void CMDIFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) {
     impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(this, hMenuAlt);
     if (!openmfc::detail::frame::HasVisibleMenuBar(FrameImplOf(this))) return;
-    auto* item = impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ(this);
+    auto* item = openmfc::detail::Virtual<141>(impl__GetInPlaceActiveItem_CMDIFrameWndEx__MEAAPEAVCOleClientItem__XZ)(this);
     SetMenu(item && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(item)
         ? CMenu::FromHandle(hMenuAlt) : nullptr);
 }
@@ -2086,7 +2087,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanged_CMDIFrameWndEx__IEAAXPEAUtagWIND
 extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CMDIFrameWndEx__QEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass___Z(
     const CMDIFrameWndEx* pThis, unsigned long long point, int nSensitivity, bool bExactBar, CRuntimeClass* pRTCBarType) {
     if (!pThis) return nullptr;
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z(
+    return openmfc::detail::Virtual<6>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z)(
         DockManagerOf(const_cast<CMDIFrameWndEx*>(pThis)),
         CPoint(static_cast<int>(static_cast<std::int32_t>(point & 0xffffffffULL)),
                static_cast<int>(static_cast<std::int32_t>(point >> 32))),
@@ -2102,7 +2103,7 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CMDIFrameWndEx__QEBAPEAVCBasePa
 extern "C" CBasePane* MS_ABI impl__PaneFromPoint_CMDIFrameWndEx__QEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass___Z(
     const CMDIFrameWndEx* pThis, unsigned long long point, int nSensitivity, unsigned long* pdwAlignment, CRuntimeClass* pRTCBarType) {
     if (!pThis) return nullptr;
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z(
+    return openmfc::detail::Virtual<5>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z)(
         DockManagerOf(const_cast<CMDIFrameWndEx*>(pThis)),
         CPoint(static_cast<int>(point & 0xffffffffu), static_cast<int>(point >> 32)), nSensitivity, pdwAlignment,
         pRTCBarType, nullptr);
@@ -2193,110 +2194,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWndEx__UEAAHPEAUtagMSG_
     if (pMsg == nullptr) {
         return impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
     }
-    void* pImpl = FrameImplOf(pThis);
-    CMFCRibbonBar* pRibbon = RibbonBarOf(pThis);
-    const UINT message = pMsg->message;
-    switch (message) {
-    case WM_SYSKEYDOWN:
-    case WM_CONTEXTMENU: {
-        if (message == WM_SYSKEYDOWN && pRibbon != nullptr &&
-            impl__OnSysKeyDown_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
-                pRibbon, pThis, static_cast<unsigned long long>(pMsg->wParam), static_cast<long long>(pMsg->lParam))) {
-            return TRUE;
-        }
-        EnsureGlobalDataInitialized();
-        if (GlobalDataInt(0x280) == 0) {        // m_bSysUnderlineKeyboardShortcuts
-            if (GlobalDataInt(0x27c) == 0) {    // m_bUnderlineKeyboardShortcuts
-                SetGlobalDataInt(0x27c, 1);
-                impl__RedrawUnderlines_CMFCToolBar__SAXXZ();
-            }
-        }
-        CMFCPopupMenu* pActive = impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ();
-        if (pActive != nullptr && pMsg->wParam == VK_MENU) {
-            ::SendMessage(WndHandle(pActive), WM_CLOSE, 0, 0);
-            return TRUE;
-        }
-        if (impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(pImpl, static_cast<int>(pMsg->wParam), nullptr)) {
-            return TRUE;
-        }
-        break;
-    }
-    case WM_KEYDOWN: {
-        if (!impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(pMsg) &&
-            impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(pImpl, static_cast<int>(pMsg->wParam), nullptr)) {
-            return TRUE;
-        }
-        // VK_ESCAPE: retail's full-screen restore, smart-docking cancel and
-        // CPaneDivider capture-cancel arms are not reproducible here (see the
-        // deviations above); the base dispatch follows either way.
-        break;
-    }
-    case WM_NCLBUTTONDOWN:
-    case WM_NCLBUTTONUP:
-    case WM_NCRBUTTONDOWN:
-    case WM_NCRBUTTONUP:
-    case WM_NCMBUTTONDOWN:
-    case WM_NCMBUTTONUP: {
-        long long pt = PackPoint(static_cast<short>(LOWORD(pMsg->lParam)), static_cast<short>(HIWORD(pMsg->lParam)));
-        if (impl__ProcessMouseClick_CFrameImpl__IEAAHIUtagPOINT__PEAUHWND_____Z(pImpl, message, pt, pMsg->hwnd)) {
-            return TRUE;
-        }
-        break;
-    }
-    case WM_SYSKEYUP: {
-        if (pRibbon != nullptr &&
-            impl__OnSysKeyUp_CMFCRibbonBar__QEAAHPEAVCFrameWnd___K_J_Z(
-                pRibbon, pThis, static_cast<unsigned long long>(pMsg->wParam), static_cast<long long>(pMsg->lParam))) {
-            return TRUE;
-        }
-        // The VK_CONTROL / VK_SHIFT key states and the IME open status retail
-        // samples here feed only the menu-bar focus arm, which is unreachable in
-        // this tree (m_Impl.+0x110 is NULL); they are dropped with it (imm32 is
-        // not on the DLL's link line either).
-        if (impl__GetSafeActivePopupMenu_CMFCPopupMenu__SAPEAV1_XZ() != nullptr) {
-            return TRUE;
-        }
-        break;
-    }
-    case WM_MOUSEMOVE: {
-        POINT pt = { static_cast<short>(LOWORD(pMsg->lParam)), static_cast<short>(HIWORD(pMsg->lParam)) };
-        CWnd* pWnd = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(pMsg->hwnd);
-        if (pWnd != nullptr) {
-            ::ClientToScreen(WndHandle(pWnd), &pt);
-        }
-        if (impl__ProcessMouseMove_CFrameImpl__IEAAHUtagPOINT___Z(pImpl, PackPoint(pt.x, pt.y))) {
-            return TRUE;
-        }
-        break;
-    }
-    case WM_LBUTTONDOWN:
-    case WM_RBUTTONDOWN:
-    case WM_RBUTTONUP:
-    case WM_MBUTTONDOWN:
-    case WM_MBUTTONUP: {
-        POINT pt = { static_cast<short>(LOWORD(pMsg->lParam)), static_cast<short>(HIWORD(pMsg->lParam)) };
-        CWnd* pWnd = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(pMsg->hwnd);
-        if (pWnd != nullptr && ::IsWindow(pMsg->hwnd)) {
-            ::ClientToScreen(WndHandle(pWnd), &pt);
-        }
-        if (impl__ProcessMouseClick_CFrameImpl__IEAAHIUtagPOINT__PEAUHWND_____Z(pImpl, message, PackPoint(pt.x, pt.y), pMsg->hwnd)) {
-            return TRUE;
-        }
-        if (!::IsWindow(pMsg->hwnd)) {
-            return TRUE;
-        }
-        break;
-    }
-    case WM_MOUSEWHEEL: {
-        if (impl__ProcessMouseWheel_CFrameImpl__IEAAH_K_J_Z(
-                pImpl, static_cast<unsigned long long>(pMsg->wParam), static_cast<long long>(pMsg->lParam))) {
-            return TRUE;
-        }
-        break;
-    }
-    default:
-        break;
-    }
+    if (openmfc::detail::frame::HandleFrameInput(FrameImplOf(pThis), *pMsg)) return TRUE;
     return impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 
@@ -2354,10 +2252,10 @@ extern "C" void MS_ABI impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(CMDIFrameWndE
     }
     extra->bInRecalcLayout = TRUE;
     if (Tail(pThis)->m_bIsMinimized == 0) {
-        impl__RecalcLayout_CDockingManager__UEAAXH_Z(reinterpret_cast<CDockingManager*>(extra->pDockManager), bNotify);
+        openmfc::detail::Virtual<15>(impl__RecalcLayout_CDockingManager__UEAAXH_Z)(reinterpret_cast<CDockingManager*>(extra->pDockManager), bNotify);
         extra->bInRecalcLayout = FALSE;
         impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pThis, bNotify);
-        impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ(pThis);
+        openmfc::detail::Virtual<134>(impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ)(pThis);
     }
     extra->bInRecalcLayout = FALSE;
 }
@@ -2394,7 +2292,7 @@ extern "C" void MS_ABI impl__RegisterAllMDIChildrenWithTaskbar_CMDIFrameWndEx__Q
         }
         CMDIChildWndEx* pChild = static_cast<CMDIChildWndEx*>(pWnd);
         if (bRegister) {
-            impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(pChild, nullptr);
+            openmfc::detail::Virtual<120>(impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z)(pChild, nullptr);
         } else {
             impl__UnregisterTaskbarTab_CMDIChildWndEx__QEAAXH_Z(pChild, FALSE);
         }
@@ -2453,7 +2351,7 @@ extern "C" void MS_ABI impl__ShowPane_CMDIFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
     if (pBar == nullptr) return;
     DispatchShowPane(pBar, bShow, bDelay, bActivate);
     if (pThis && !bDelay && pBar->IsKindOf(RUNTIME_CLASS(CMFCCaptionBar)))
-        impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+        openmfc::detail::Virtual<116>(impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
 }
 
 // CMDIFrameWndEx::ShowPopupMenu(CMFCPopupMenu*) — retail entry RVA 0x88bd0
@@ -2575,7 +2473,7 @@ extern "C" int MS_ABI impl__ShowPopupMenu_CMDIFrameWndEx__IEAAHPEAVCMFCPopupMenu
             return TRUE;
         }
     }
-    return impl__OnShowPopupMenu_CMDIFrameWndEx__UEAAHPEAVCMFCPopupMenu___Z(pThis, pMenuPopup);
+    return openmfc::detail::Virtual<123>(impl__OnShowPopupMenu_CMDIFrameWndEx__UEAAHPEAVCMFCPopupMenu___Z)(pThis, pMenuPopup);
 }
 
 void OpenMfcShowWindowsDialog(CMDIFrameWndEx*, BOOL);

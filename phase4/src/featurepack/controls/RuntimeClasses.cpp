@@ -75,7 +75,7 @@ MFC_MISC_CTRLS_DESC(CMFCShellTreeCtrl, 256, 0xFFFF, &CTreeCtrl::classCTreeCtrl);
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCStandardColorsPropertyPage__SAPEAVCObject__XZ();
 CRuntimeClass classCMFCStandardColorsPropertyPage = {"CMFCStandardColorsPropertyPage", 1048, 0xFFFF,
     &impl__CreateObject_CMFCStandardColorsPropertyPage__SAPEAVCObject__XZ, &CPropertyPage::GetThisClass, nullptr, nullptr};
-MFC_MISC_CTRLS_DESC(CMFCStatusBar, 1056, 0xFFFF, &CPane::classCPane);
+static CRuntimeClass& classCMFCStatusBar = CMFCStatusBar::classCMFCStatusBar;
 #undef MFC_MISC_CTRLS_DESC
 
 #define MFC_MISC_CTRLS_GETTERS(Cls, GetThisSym, GetRtSym) \

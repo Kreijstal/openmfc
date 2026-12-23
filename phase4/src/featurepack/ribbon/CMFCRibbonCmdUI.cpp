@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCRibbonCmdUISupport.h"
 #include "detail/RibbonElementSideState.h"
+#include "detail/ClassTables.h"
 
 namespace rs = openmfc::ribbon_side;
 
@@ -102,6 +103,7 @@ extern "C" void MS_ABI impl__SetText_CMFCRibbonCmdUI__UEAAXPEB_W_Z(void* pThis, 
 // Symbol: ??0CMFCRibbonCmdUI@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonCmdUI__QEAA_XZ(void* pThis)
 {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonCmdUI);
     S_Cmfcribboncmdui* p = static_cast<S_Cmfcribboncmdui*>(pThis);
     p->vfptr             = reinterpret_cast<void*>(const_cast<void**>(&g_CMFCRibbonCmdUI_vtbl[0]));
     p->m_nID             = 0;

@@ -175,6 +175,16 @@ void TestProfile(CWinApp& app) {
 }
 }
 
+#ifndef OPENMFC_NATIVE_DOCK
+// Dock states use the virtual profile functions of the application.
+UINT ReadProfile(CWinApp* app, LPCWSTR section, LPCWSTR entry, int value) {
+    return app->CWinApp::GetProfileInt(section, entry, value);
+}
+BOOL WriteProfile(CWinApp* app, LPCWSTR section, LPCWSTR entry, int value) {
+    return app->CWinApp::WriteProfileInt(section, entry, value);
+}
+#endif
+
 int main() {
     static_assert(sizeof(CControlBarInfo) == 0x78 && sizeof(CDockState) == 0x60);
     TestRecords();
@@ -191,10 +201,16 @@ int main() {
     DeleteFileW(path);
 #else
     // The DLL's process-local profile store uses the current app as its key.
+    // The archive library has no constructor for it, so the test provides the
+    // virtual functions that are used.
+    const void* functions[40]{};
+    functions[33] = reinterpret_cast<const void*>(&ReadProfile);    // GetProfileInt
+    functions[34] = reinterpret_cast<const void*>(&WriteProfile);   // WriteProfileInt
     auto* module = AfxGetModuleState();
     auto* previous = module->m_pCurrentWinApp;
     alignas(CWinApp) unsigned char appIdentity[sizeof(CWinApp)]{};
     auto* app = reinterpret_cast<CWinApp*>(appIdentity);
+    *reinterpret_cast<const void* const**>(appIdentity) = functions;
     module->m_pCurrentWinApp = app;
     TestProfile(*app);
     module->m_pCurrentWinApp = previous;

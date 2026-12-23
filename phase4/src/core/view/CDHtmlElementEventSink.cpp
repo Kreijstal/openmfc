@@ -51,6 +51,7 @@
 #include <cwchar>
 #include <ocidl.h>
 #include <oleauto.h>
+#include "detail/ClassTables.h"
 
 // ---------------------------------------------------------------------------------------
 // Cross-file thunks.  Each was grepped to its definition; parameter lists follow the
@@ -219,6 +220,7 @@ HRESULT DHEES_AtlUnadvise(IUnknown* pUnkCP, const IID& iid, DWORD dw) {
 // Symbol: ??0CDHtmlElementEventSink@@QEAA@PEAVCDHtmlEventSink@@PEAUIDispatch@@@Z
 extern "C" void* MS_ABI impl___0CDHtmlElementEventSink__QEAA_PEAVCDHtmlEventSink__PEAUIDispatch___Z(
     void* pThis, void* pEventSink, void* pDispatch) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDHtmlElementEventSink);
     S_DHEES* s = Self(pThis);
     s->vfptr = const_cast<void**>(g_DHEES_Vtbl);
     s->m_spunkElem = nullptr;

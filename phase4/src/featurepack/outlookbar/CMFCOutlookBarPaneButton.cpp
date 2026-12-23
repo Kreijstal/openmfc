@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <new>
+#include "detail/VirtualCall.h"
 
 using openmfc::detail::sdk::Callback;
 using ButtonState = CMFCVisualManager::AFX_BUTTON_STATE;
@@ -63,23 +64,23 @@ constexpr unsigned kExtraBorderSlot = 0x290;
 CSize* MS_ABI BuiltInExtraBorder(const CMFCVisualManager* manager, CSize* size) {
     *size = CSize(0, 0);
     if (manager->IsKindOf(impl__GetThisClass_CMFCVisualManagerWindows__SAPEAUCRuntimeClass__XZ()))
-        impl__GetButtonExtraBorder_CMFCVisualManagerWindows__UEBA_AVCSize__XZ(
+        openmfc::detail::Virtual<82>(impl__GetButtonExtraBorder_CMFCVisualManagerWindows__UEBA_AVCSize__XZ)(
             static_cast<const CMFCVisualManagerWindows*>(manager), size);
     return size;
 }
 
 void MS_ABI BuiltInFill(CMFCVisualManager* manager, CDC* dc, CMFCToolBarButton* button, CRect rect, ButtonState state) {
     if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows)))
-        impl__OnFillButtonInterior_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        openmfc::detail::Virtual<35>(impl__OnFillButtonInterior_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             static_cast<CMFCVisualManagerWindows*>(manager), dc, button, rect, state);
     else if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008)))
-        impl__OnFillButtonInterior_CMFCVisualManagerVS2008__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        openmfc::detail::Virtual<35>(impl__OnFillButtonInterior_CMFCVisualManagerVS2008__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             manager, dc, button, rect, state);
     else if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2003)))
-        impl__OnFillButtonInterior_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        openmfc::detail::Virtual<35>(impl__OnFillButtonInterior_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             static_cast<CMFCVisualManagerOffice2003*>(manager), dc, button, rect, state);
     else if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)))
-        impl__OnFillButtonInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        openmfc::detail::Virtual<35>(impl__OnFillButtonInterior_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             static_cast<CMFCVisualManagerOfficeXP*>(manager), dc, button, rect, state);
     // The default manager leaves the interior of an Outlook button alone.
 }
@@ -106,7 +107,7 @@ void MS_ABI BuiltInBorder(CMFCVisualManager* manager, CDC* dc, CMFCToolBarButton
         return;
     }
     if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP))) {
-        impl__OnDrawButtonBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        openmfc::detail::Virtual<36>(impl__OnDrawButtonBorder_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             static_cast<CMFCVisualManagerOfficeXP*>(manager), dc, button, rect, state);
         return;
     }
@@ -117,10 +118,10 @@ void MS_ABI BuiltInBorder(CMFCVisualManager* manager, CDC* dc, CMFCToolBarButton
 
 COLORREF MS_ABI BuiltInTextColor(CMFCVisualManager* manager, CMFCToolBarButton* button, ButtonState state) {
     if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows)))
-        return impl__GetToolbarButtonTextColor_CMFCVisualManagerWindows__UEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        return openmfc::detail::Virtual<47>(impl__GetToolbarButtonTextColor_CMFCVisualManagerWindows__UEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             static_cast<CMFCVisualManagerWindows*>(manager), button, state);
     if (manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)))
-        return impl__GetToolbarButtonTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+        return openmfc::detail::Virtual<47>(impl__GetToolbarButtonTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
             static_cast<CMFCVisualManagerOfficeXP*>(manager), button, state);
     const bool disabled = !impl__m_bCustomizeMode_CMFCToolBar__1HA && (button->m_nStyle & kDisabled);
     return GetGlobalColor(disabled ? GlobalColor::BtnFace : GlobalColor::Window);

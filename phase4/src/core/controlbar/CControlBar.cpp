@@ -30,6 +30,7 @@
 #include <cstddef>
 #include <cstring>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 extern "C" void HandleByDefault();
 
 // ---------------------------------------------------------------------------
@@ -624,7 +625,7 @@ extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CControlBar__QEAA_J_K_J_Z(CCon
         if (pDockBar == nullptr || (impl__GetStyle_CWnd__QEBAKXZ(pDockBar) & WS_VISIBLE)) {
             CWnd* pOwner = GetOwnerWnd(pThis);
             CFrameWnd* pTarget = nullptr;
-            if (pOwner != nullptr && impl__IsFrameWnd_CWnd__UEBAHXZ(pOwner)) {   // CWnd vslot 86
+            if (pOwner != nullptr && openmfc::detail::Virtual<86>(impl__IsFrameWnd_CWnd__UEBAHXZ)(pOwner)) {   // CWnd vslot 86
                 pTarget = static_cast<CFrameWnd*>(pOwner);
             } else {
                 pTarget = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);

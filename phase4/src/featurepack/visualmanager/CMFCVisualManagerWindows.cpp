@@ -7,6 +7,7 @@
 #include <uxtheme.h>
 #include <vssym32.h>
 #include "detail/MfccoreSupport.h"
+#include "detail/VirtualCall.h"
 
 // Symbol: ?CreateObject@CMFCVisualManagerWindows@@SAPEAVCObject@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCCaptionBar__SAPEAUCRuntimeClass__XZ();
@@ -538,7 +539,7 @@ extern "C" void MS_ABI impl__OnDrawCaptionButtonIcon_CMFCVisualManagerWindows__U
 extern "C" void MS_ABI impl__OnDrawCheckBoxEx_CMFCVisualManagerWindows__UEAAXPEAVCDC__VCRect__HHHH_Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CRect rect, int nState, int bHighlighted, int bPressed, int bEnabled)
 {
-    if (!impl__DrawCheckBox_CMFCBaseVisualManager__UEAAHPEAVCDC__VCRect__HHHH_Z(
+    if (!openmfc::detail::Virtual<10>(impl__DrawCheckBox_CMFCBaseVisualManager__UEAAHPEAVCDC__VCRect__HHHH_Z)(
             pThis, pDC, rect, bHighlighted, nState, bEnabled, bPressed)) {
         impl__OnDrawCheckBoxEx_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHHH_Z(
             pThis, pDC, rect, nState, bHighlighted, bPressed, bEnabled);
@@ -1108,7 +1109,7 @@ extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualMan
 extern "C" void MS_ABI impl__OnFillMenuImageRect_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
     CMFCVisualManagerWindows* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, int state)
 {
-    impl__OnFillButtonInterior_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z(
+    openmfc::detail::Virtual<35>(impl__OnFillButtonInterior_CMFCVisualManagerWindows__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_CMFCVisualManager___Z)(
         pThis, pDC, pButton, rect, state);
 }
 

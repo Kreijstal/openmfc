@@ -14,6 +14,7 @@
 #include "openmfc/afxmfc.h"
 
 #include <new>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -1280,7 +1281,7 @@ extern "C" void MS_ABI impl__SendMnemonic_COleControlSite__QEAAXPEAUtagMSG___Z(
     COleControlSite* pThis, MSG* pMsg) {
     if (!pThis) return;
     if (!(SiteMiscStatus(pThis) & OLEMISC_NOUIACTIVATE)) {
-        impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ(pThis);
+        openmfc::detail::Virtual<46>(impl__SetFocus_COleControlSite__UEAAPEAVCWnd__XZ)(pThis);
     }
     IOleControl* pControl = SiteQueryObject<IOleControl>(pThis, IID_IOleControl);
     if (!pControl) return;
@@ -1371,7 +1372,7 @@ extern "C" CWnd* MS_ABI impl__SetFocus_COleControlSite__UEAAPEAVCWnd__PEAUtagMSG
     }
     CWnd* pOldFocus = CWnd::FromHandle(::GetFocus());
     if (!(dwMisc & OLEMISC_INVISIBLEATRUNTIME)) {
-        if (SUCCEEDED(impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z(pThis, OLEIVERB_UIACTIVATE, pMsg)) &&
+        if (SUCCEEDED(openmfc::detail::Virtual<25>(impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z)(pThis, OLEIVERB_UIACTIVATE, pMsg)) &&
             pThis->m_pCtrlCont) {
             SetOccContainerFocusSite(pThis->m_pCtrlCont, pThis);
         }
@@ -1416,7 +1417,7 @@ extern "C" int MS_ABI impl__SetWindowPos_COleControlSite__UEAAHPEBVCWnd__HHHHI_Z
     unsigned int nFlags) {
     if (!pThis) return FALSE;
     if (nFlags & SWP_HIDEWINDOW) {
-        impl__ShowWindow_COleControlSite__UEAAHH_Z(pThis, SW_HIDE);
+        openmfc::detail::Virtual<42>(impl__ShowWindow_COleControlSite__UEAAHH_Z)(pThis, SW_HIDE);
     }
     if ((nFlags & (SWP_NOSIZE | SWP_NOMOVE)) != (SWP_NOSIZE | SWP_NOMOVE)) {
         const RECT& rect = SiteRect(pThis);
@@ -1424,10 +1425,10 @@ extern "C" int MS_ABI impl__SetWindowPos_COleControlSite__UEAAHPEBVCWnd__HHHHI_Z
         const int my  = (nFlags & SWP_NOMOVE) ? rect.top : y;
         const int mcx = (nFlags & SWP_NOSIZE) ? (rect.right - rect.left) : cx;
         const int mcy = (nFlags & SWP_NOSIZE) ? (rect.bottom - rect.top) : cy;
-        impl__MoveWindow_COleControlSite__UEAAXHHHH_Z(pThis, mx, my, mcx, mcy);
+        openmfc::detail::Virtual<40>(impl__MoveWindow_COleControlSite__UEAAXHHHH_Z)(pThis, mx, my, mcx, mcy);
     }
     if (nFlags & SWP_SHOWWINDOW) {
-        impl__ShowWindow_COleControlSite__UEAAHH_Z(pThis, SW_SHOW);
+        openmfc::detail::Virtual<42>(impl__ShowWindow_COleControlSite__UEAAHH_Z)(pThis, SW_SHOW);
     }
     nFlags = (nFlags & ~static_cast<unsigned int>(SWP_SHOWWINDOW | SWP_HIDEWINDOW)) |
              SWP_NOSIZE | SWP_NOMOVE;
@@ -1488,7 +1489,7 @@ extern "C" int MS_ABI impl__ShowWindow_COleControlSite__UEAAHH_Z(COleControlSite
     default:                bDoVerb = false; break;
     }
     if (bDoVerb) {
-        impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z(pThis, nVerb, nullptr);
+        openmfc::detail::Virtual<25>(impl__DoVerb_COleControlSite__UEAAJJPEAUtagMSG___Z)(pThis, nVerb, nullptr);
     }
     return bWasVisible;
 }

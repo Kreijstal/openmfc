@@ -44,6 +44,7 @@
 #include <algorithm>
 #include <type_traits>
 #include <new>
+#include "detail/VirtualCall.h"
 
 namespace {
 
@@ -179,7 +180,7 @@ extern "C" void MS_ABI impl__DockPane_COleCntrFrameWndEx__QEAAXPEAVCBasePane__IP
     void* pThis, CBasePane* pBar, unsigned int nDockBarID, const RECT* lpRect) {
     if (pThis == nullptr) return;   // deviation: retail has no guard
     impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(DockMgr(pThis), pBar, nDockBarID, lpRect);
-    impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+    openmfc::detail::Virtual<115>(impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
 }
 
 // COleCntrFrameWndEx::DockPaneLeftOf(CPane*, CPane*) -- retail (RVA 0x94bd0):
@@ -215,7 +216,7 @@ extern "C" int MS_ABI impl__EnableDocking_COleCntrFrameWndEx__QEAAHK_Z(void* pTh
 // Symbol: ?GetPane@COleCntrFrameWndEx@@QEAAPEAVCBasePane@@I@Z
 extern "C" CBasePane* MS_ABI impl__GetPane_COleCntrFrameWndEx__QEAAPEAVCBasePane__I_Z(void* pThis, unsigned int nID) {
     if (pThis == nullptr) return nullptr;   // deviation: retail has no guard
-    return impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(DockMgr(pThis), nID, TRUE);
+    return openmfc::detail::Virtual<11>(impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z)(DockMgr(pThis), nID, TRUE);
 }
 
 // COleCntrFrameWndEx::InsertPane(CBasePane*, CBasePane*, BOOL) -- retail (RVA 0x94c60):
@@ -274,7 +275,7 @@ extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_COleCntrFrameWndEx__IEAAXXZ(void*
 // Symbol: ?OnMoveMiniFrame@COleCntrFrameWndEx@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__OnMoveMiniFrame_COleCntrFrameWndEx__UEAAHPEAVCWnd___Z(void* pThis, CWnd* pFrame) {
     if (pThis == nullptr) return FALSE;   // deviation: retail has no guard
-    return impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(DockMgr(pThis), pFrame);
+    return openmfc::detail::Virtual<17>(impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z)(DockMgr(pThis), pFrame);
 }
 
 // COleCntrFrameWndEx::OnShowPanes(BOOL) -- retail (RVA 0x94fe0):
@@ -295,8 +296,8 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_COleCntrFrameWndEx__UEAAHPEAVCWnd___
 // Symbol: ?OnShowPanes@COleCntrFrameWndEx@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnShowPanes_COleCntrFrameWndEx__UEAAHH_Z(void* pThis, int bShow) {
     if (pThis == nullptr) return FALSE;   // deviation: retail has no guard
-    const int bResult = impl__ShowPanes_CDockingManager__UEAAHH_Z(DockMgr(pThis), bShow);
-    impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+    const int bResult = openmfc::detail::Virtual<22>(impl__ShowPanes_CDockingManager__UEAAHH_Z)(DockMgr(pThis), bShow);
+    openmfc::detail::Virtual<115>(impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
     return bResult;
 }
 
@@ -309,7 +310,7 @@ extern "C" void MS_ABI impl__OnSize_COleCntrFrameWndEx__IEAAXIHH_Z(void* pThis, 
     if (pThis == nullptr) return;   // deviation: retail has no guard
     impl__OnSize_CFrameWnd__IEAAXIHH_Z(static_cast<CFrameWnd*>(pThis), nType, cx, cy);
     if (nType != SIZE_MINIMIZED) {
-        impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+        openmfc::detail::Virtual<115>(impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
     }
 }
 
@@ -333,7 +334,7 @@ extern "C" void MS_ABI impl__OnSizing_COleCntrFrameWndEx__IEAAXIPEAUtagRECT___Z(
     ::CopyRect(&rcNew, pRect);
     if ((rcWnd.right - rcWnd.left) != (rcNew.right - rcNew.left) ||
         (rcWnd.bottom - rcWnd.top) != (rcNew.bottom - rcNew.top)) {
-        impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+        openmfc::detail::Virtual<115>(impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
     }
 }
 
@@ -346,7 +347,7 @@ extern "C" void MS_ABI impl__OnSizing_COleCntrFrameWndEx__IEAAXIPEAUtagRECT___Z(
 extern "C" CBasePane* MS_ABI impl__PaneFromPoint_COleCntrFrameWndEx__QEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass___Z(
     const void* pThis, CPoint point, int nSensitivity, bool bExactBar, CRuntimeClass* pRTCBarType) {
     if (pThis == nullptr) return nullptr;   // deviation: retail has no guard
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z(
+    return openmfc::detail::Virtual<6>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__H_NPEAUCRuntimeClass__HPEBV2__Z)(
         DockMgr(const_cast<void*>(pThis)), point, nSensitivity, bExactBar ? 1 : 0, pRTCBarType, FALSE, nullptr);
 }
 
@@ -357,7 +358,7 @@ extern "C" CBasePane* MS_ABI impl__PaneFromPoint_COleCntrFrameWndEx__QEBAPEAVCBa
 extern "C" CBasePane* MS_ABI impl__PaneFromPoint_COleCntrFrameWndEx__QEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass___Z(
     const void* pThis, CPoint point, int nSensitivity, unsigned long* pdwAlignment, CRuntimeClass* pRTCBarType) {
     if (pThis == nullptr) return nullptr;   // deviation: retail has no guard
-    return impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z(
+    return openmfc::detail::Virtual<5>(impl__PaneFromPoint_CDockingManager__UEBAPEAVCBasePane__VCPoint__HAEAKPEAUCRuntimeClass__PEBV2__Z)(
         DockMgr(const_cast<void*>(pThis)), point, nSensitivity, pdwAlignment, pRTCBarType, nullptr);
 }
 
@@ -391,7 +392,7 @@ extern "C" void MS_ABI impl__RemovePaneFromDockManager_COleCntrFrameWndEx__QEAAX
     if (pThis == nullptr) return;   // deviation: retail has no guard
     impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEAVCBasePane__HHH0_Z(
         DockMgr(pThis), pBar, bDestroy, bAdjustLayout, bAutoHide, pBarReplacement);
-    impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z(pThis, nullptr);
+    openmfc::detail::Virtual<115>(impl__AdjustDockingLayout_COleCntrFrameWndEx__UEAAXPEAX_Z)(pThis, nullptr);
 }
 
 // COleCntrFrameWndEx::ShowPane(CBasePane*, BOOL, BOOL, BOOL) -- retail: export
@@ -412,5 +413,5 @@ extern "C" void MS_ABI impl__ShowPane_COleCntrFrameWndEx__QEAAXPEAVCBasePane__HH
     void* pThis, CBasePane* pBar, int bShow, int bDelay, int bActivate) {
     (void)pThis;
     if (pBar == nullptr) return;
-    impl__ShowPane_CBasePane__UEAAXHHH_Z(pBar, bShow, bDelay, bActivate);
+    openmfc::detail::Virtual<139>(impl__ShowPane_CBasePane__UEAAXHHH_Z)(pBar, bShow, bDelay, bActivate);
 }

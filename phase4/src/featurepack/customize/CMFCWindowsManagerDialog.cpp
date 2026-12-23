@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCWindowsManagerDialog__KAPEBUAFX_MSGMAP__XZ();
 
 // ===========================================================================
@@ -317,7 +319,7 @@ inline T GlobalData(std::size_t off) {
 // retail.
 CWnd* MainWnd() {
     CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-    return pThread != nullptr ? impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ(pThread) : nullptr;
+    return pThread != nullptr ? openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread) : nullptr;
 }
 
 } // namespace
@@ -334,6 +336,7 @@ CWnd* MainWnd() {
 // Symbol: ??0CMFCWindowsManagerDialog@@QEAA@PEAVCMDIFrameWndEx@@H@Z
 extern "C" void* MS_ABI impl___0CMFCWindowsManagerDialog__QEAA_PEAVCMDIFrameWndEx__H_Z(
     void* pThis, CMDIFrameWndEx* pMDIFrame, int bHelpButton) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCWindowsManagerDialog);
     return pThis ? ::new(pThis) S_WndMgrDlg(pMDIFrame, bHelpButton) : nullptr;
 }
 
@@ -682,7 +685,7 @@ extern "C" void MS_ABI impl__OnDrawItem_CMFCWindowsManagerDialog__IEAAXHPEAUtagD
         ::FillRect(pDC->m_hDC, &rect, hbr);
     }
     impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrText);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrText);
 
     CString strText;
     impl__GetText_CListBox__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -824,9 +827,9 @@ extern "C" void MS_ABI impl__OnSave_CMFCWindowsManagerDialog__IEAAXXZ(void* pThi
             !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pWnd, impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ())) {
             continue;
         }
-        CDocument* pDoc = impl__GetActiveDocument_CFrameWnd__UEAAPEAVCDocument__XZ(static_cast<CFrameWnd*>(pWnd));
+        CDocument* pDoc = openmfc::detail::Virtual<93>(impl__GetActiveDocument_CFrameWnd__UEAAPEAVCDocument__XZ)(static_cast<CFrameWnd*>(pWnd));
         if (pDoc != nullptr) {
-            impl__DoFileSave_CDocument__UEAAHXZ(pDoc);
+            openmfc::detail::Virtual<59>(impl__DoFileSave_CDocument__UEAAHXZ)(pDoc);
         }
     }
     impl__FillWindowList_CMFCWindowsManagerDialog__IEAAXXZ(pThis);

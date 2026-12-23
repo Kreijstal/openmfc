@@ -3,6 +3,7 @@
 #include "detail/ViewrichSupport.h"
 #include <mshtml.h>
 #include <docobj.h>
+#include "detail/VirtualCall.h"
 
 // Thunks defined elsewhere in the tree (definitions verified by grep).
 extern "C" int MS_ABI impl__Create_CHtmlView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
@@ -116,7 +117,7 @@ Fn VSlot(const void* pObject, int nSlot) {
 // this->GetStartDocument()  (retail: `call *0x4b8(vtbl)`).
 const wchar_t* CallGetStartDocument(void* pThis) {
     if (IsOwnObject(pThis))
-        return impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ(pThis);
+        return openmfc::detail::Virtual<151>(impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ)(pThis);
     using Fn = const wchar_t* (MS_ABI*)(void*);
     return VSlot<Fn>(pThis, kSlotGetStartDocument)(pThis);
 }
@@ -125,7 +126,7 @@ const wchar_t* CallGetStartDocument(void* pThis) {
 unsigned int CallGetDHtmlCommandMapping(void* pThis, unsigned int nID, int* bHasExecFunc,
                                         unsigned int* uiElemType) {
     if (IsOwnObject(pThis))
-        return impl__GetDHtmlCommandMapping_CHtmlEditView__UEAAIIAEAHAEAI_Z(pThis, nID, bHasExecFunc, uiElemType);
+        return openmfc::detail::Virtual<152>(impl__GetDHtmlCommandMapping_CHtmlEditView__UEAAIIAEAHAEAI_Z)(pThis, nID, bHasExecFunc, uiElemType);
     using Fn = unsigned int (MS_ABI*)(void*, unsigned int, int*, unsigned int*);
     return VSlot<Fn>(pThis, kSlotGetDHtmlCommandMapping)(pThis, nID, bHasExecFunc, uiElemType);
 }
@@ -133,7 +134,7 @@ unsigned int CallGetDHtmlCommandMapping(void* pThis, unsigned int nID, int* bHas
 // this->ExecHandler(nID)  (retail: `call *0x4c8(vtbl)`).
 int CallExecHandler(void* pThis, unsigned int nID) {
     if (IsOwnObject(pThis))
-        return impl__ExecHandler_CHtmlEditView__UEAAHI_Z(pThis, nID);
+        return openmfc::detail::Virtual<153>(impl__ExecHandler_CHtmlEditView__UEAAHI_Z)(pThis, nID);
     using Fn = int (MS_ABI*)(void*, unsigned int);
     return VSlot<Fn>(pThis, kSlotExecHandler)(pThis, nID);
 }

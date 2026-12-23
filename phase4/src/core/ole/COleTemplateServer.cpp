@@ -15,7 +15,6 @@ void COleTemplateServer::ConnectTemplate(REFCLSID clsid, CDocTemplate* pDocTempl
     m_pRuntimeClass = nullptr;
     m_bMultiInstance = bMultiInstance;
     m_pDocTemplate = pDocTemplate;
-    COleObjectFactory::ConnectTemplate(this);
 }
 BOOL COleTemplateServer::Register() {
     return COleObjectFactory::Register();

@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include "detail/ClassTables.h"
 
 // ===========================================================================
 // CMFCToolBarsOptionsPropertyPage -- the "Options" page of the feature-pack
@@ -216,6 +217,7 @@ inline void HideAndDisable(unsigned char* storage) {
 // DEVIATION: the vftable stores are deviation (1); `this` guard (4).
 // Symbol: ??0CMFCToolBarsOptionsPropertyPage@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarsOptionsPropertyPage__QEAA_H_Z(void* pThis, int bIsMenuBarExist) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarsOptionsPropertyPage);
     if (pThis == nullptr) return nullptr;
     S_OptionsPage* d = D(pThis);
     impl___0CPropertyPage__QEAA_IIK_Z(pThis, kIddPropPage6, 0, 0x68);

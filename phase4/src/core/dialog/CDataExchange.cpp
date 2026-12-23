@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks defined elsewhere in the tree (every one grep-verified to have a
@@ -286,7 +287,7 @@ void SiteSetProperty(void* pSite, long dispid, unsigned short vt, ...)
     va_start(args, vt);
     char* pArgList = nullptr;
     std::memcpy(&pArgList, &args, sizeof(pArgList));   // an MS-x64 va_list is a char*
-    impl__SetPropertyV_COleControlSite__UEAAXJGPEAD_Z(pSite, dispid, vt, pArgList);
+    openmfc::detail::Virtual<27>(impl__SetPropertyV_COleControlSite__UEAAXJGPEAD_Z)(pSite, dispid, vt, pArgList);
     va_end(args);
 }
 // ENSURE(pDX); pSite = pDX->PrepareOleCtrl(nIDC); ENSURE(pSite);  -- the
@@ -313,7 +314,7 @@ void OleCtrlGetPropertyRO(void* pDX, int nIDC, long dispid, unsigned short vt, v
     if (!self->m_bSaveAndValidate) return;
     void* pSite = impl__PrepareOleCtrl_CDataExchange__QEAAPEAVCOleControlSite__H_Z(self, nIDC);
     if (pSite == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, vt, pv);
+    openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, vt, pv);
 }
 
 } // namespace
@@ -725,7 +726,7 @@ extern "C" void MS_ABI impl__DDX_OCBool__YAXPEAVCDataExchange__HJAEAH_Z(void* pD
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_BOOL, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_BOOL, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_BOOL, *pValue);
 }
@@ -743,7 +744,7 @@ extern "C" void MS_ABI impl__DDX_OCColor__YAXPEAVCDataExchange__HJAEAK_Z(void* p
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_I4, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I4, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_I4, static_cast<long>(*pValue));
 }
@@ -761,7 +762,7 @@ extern "C" void MS_ABI impl__DDX_OCFloat__YAXPEAVCDataExchange__HJAEAM_Z(void* p
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_R4, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_R4, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_R4, static_cast<double>(*pValue));
 }
@@ -772,7 +773,7 @@ extern "C" void MS_ABI impl__DDX_OCFloat__YAXPEAVCDataExchange__HJAEAN_Z(void* p
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_R8, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_R8, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_R8, *pValue);
 }
@@ -796,7 +797,7 @@ extern "C" void MS_ABI impl__DDX_OCInt__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_I4, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I4, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_I4, static_cast<long>(*pValue));
 }
@@ -808,7 +809,7 @@ extern "C" void MS_ABI impl__DDX_OCInt__YAXPEAVCDataExchange__HJAEAJ_Z(void* pDX
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_I4, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I4, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_I4, *pValue);
 }
@@ -832,7 +833,7 @@ extern "C" void MS_ABI impl__DDX_OCShort__YAXPEAVCDataExchange__HJAEAF_Z(void* p
     S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate)
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_I2, pValue);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I2, pValue);
     else
         SiteSetProperty(pSite, dispid, VT_I2, static_cast<int>(*pValue));
 }
@@ -858,7 +859,7 @@ extern "C" void MS_ABI impl__DDX_OCText__YAXPEAVCDataExchange__HJAEAV__CStringT_
     void* pSite = PrepareOleSite(self, nIDC);
     if (self->m_bSaveAndValidate) {
         BSTR bstr = nullptr;
-        impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(pSite, dispid, VT_BSTR, &bstr);
+        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_BSTR, &bstr);
         value->Assign(bstr ? bstr : L"");
         if (bstr) ::SysFreeString(bstr);
     } else {

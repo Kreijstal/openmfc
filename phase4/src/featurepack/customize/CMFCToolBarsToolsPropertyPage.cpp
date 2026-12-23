@@ -2,6 +2,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/ToolsPropertyPage.h"
+#include "detail/ClassTables.h"
 
 extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 extern "C" void MS_ABI impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(void*, int, void*);
@@ -194,6 +195,7 @@ void ToolsPage::OnInitialDirectoryOptions() { InsertOption(initialDirButton.m_nM
 
 // Symbol: ??0CMFCToolBarsToolsPropertyPage@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCToolBarsToolsPropertyPage__QEAA_XZ(void* self) {
+    const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CMFCToolBarsToolsPropertyPage);
     return self ? new (self) ToolsPage : nullptr;
 }
 // Symbol: ??1CMFCToolBarsToolsPropertyPage@@UEAA@XZ

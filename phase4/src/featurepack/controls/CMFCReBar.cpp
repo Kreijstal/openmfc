@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // Two classes live in this file, neither of which is declared in OpenMFC's
@@ -306,7 +308,7 @@ inline unsigned int& BandInfoSizeOf(void* p) { return At<unsigned int>(p, kOffRe
 // this->DefWindowProc(...), vtable slot 73 (+0x248) in retail; CWnd's body is
 // what the CMFCReBar vftable holds there.
 inline __int64 RbDefWindowProc(void* pThis, unsigned int msg, unsigned __int64 wParam, __int64 lParam) {
-    return impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(AsWnd(pThis), msg, wParam, lParam);
+    return openmfc::detail::Virtual<73>(impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z)(AsWnd(pThis), msg, wParam, lParam);
 }
 
 inline int IsKindOfPane(const CWnd* p) {
@@ -345,7 +347,7 @@ unsigned long ComCtlVersionPacked() {
 int BandChildIsVisible(HWND hwndChild) {
     CWnd* pWnd = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(hwndChild);
     if (pWnd != nullptr && IsKindOfPane(pWnd)) {
-        return impl__IsVisible_CBasePane__UEBAHXZ(static_cast<const CBasePane*>(pWnd)) ? 1 : 0;
+        return openmfc::detail::Virtual<97>(impl__IsVisible_CBasePane__UEBAHXZ)(static_cast<const CBasePane*>(pWnd)) ? 1 : 0;
     }
     return (::GetWindowLongW(hwndChild, GWL_STYLE) & WS_VISIBLE) ? 1 : 0;
 }
@@ -389,7 +391,7 @@ int AddMFCToolBar(void* pThis, CWnd* pBar, REBARBANDINFOW* pRBBI) {
     if (IsKindOfPane(pBar)) {
         const int bHorz = (AsBasePane(pThis)->m_dwStyle & kCbrsOrientHorz) ? 1 : 0;
         if (IsKindOfToolBar(pBar)) {
-            impl__CalcFixedLayout_CMFCToolBar__UEAA_AVCSize__HH_Z(static_cast<CMFCToolBar*>(pBar), &size, FALSE, bHorz);
+            openmfc::detail::Virtual<154>(impl__CalcFixedLayout_CMFCToolBar__UEAA_AVCSize__HH_Z)(static_cast<CMFCToolBar*>(pBar), &size, FALSE, bHorz);
         } else {
             // CBasePane::CalcFixedLayout (afxbasepane.h, inline):
             //   cx = bStretch && bHorz ? 32767 : 0;  cy = bStretch && !bHorz ? 32767 : 0;
@@ -407,7 +409,7 @@ int AddMFCToolBar(void* pThis, CWnd* pBar, REBARBANDINFOW* pRBBI) {
                                         reinterpret_cast<__int64>(pRBBI)) ? TRUE : FALSE;
     CFrameWnd* pFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(AsWnd(pThis));
     if (pFrame != nullptr) {
-        impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrame, TRUE);
+        openmfc::detail::Virtual<96>(impl__RecalcLayout_CFrameWnd__UEAAXH_Z)(pFrame, TRUE);
     }
     return bResult;
 }
@@ -504,6 +506,7 @@ CMFCToolBarImages* ImagesForState(int state) {
 // the C++ CPane vtable the CPane ctor thunk installs stays in place.
 // Symbol: ??0CMFCReBar@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCReBar__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCReBar);
     if (pThis == nullptr) return nullptr;
     impl___0CPane__IEAA_XZ(pThis);
     impl___0CMFCControlBarImpl__QEAA_PEAVCPane___Z(ImplOf(pThis), pThis);
@@ -728,7 +731,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCReBar__IEAAHPEAVCDC___Z(void* pThis
 extern "C" void MS_ABI impl__OnHeightChange_CMFCReBar__IEAAXPEAUtagNMHDR__PEA_J_Z(void* pThis, NMHDR* pNMHDR, __int64* pResult) {
     (void)pNMHDR;
     if (pThis == nullptr) return;
-    impl__AdjustDockingLayout_CBasePane__UEAAXPEAX_Z(AsBasePane(pThis), nullptr);
+    openmfc::detail::Virtual<156>(impl__AdjustDockingLayout_CBasePane__UEAAXPEAX_Z)(AsBasePane(pThis), nullptr);
     if (pResult != nullptr) *pResult = 0;
 }
 
@@ -828,7 +831,7 @@ extern "C" void MS_ABI impl__OnRecalcParent_CMFCReBar__IEAAXXZ(void* pThis) {
         impl__AfxThrowInvalidArgException__YAXXZ();
         return;   // not reached: the thunk throws
     }
-    impl__RecalcLayout_CFrameWnd__UEAAXH_Z(pFrame, TRUE);
+    openmfc::detail::Virtual<96>(impl__RecalcLayout_CFrameWnd__UEAAXH_Z)(pFrame, TRUE);
 }
 
 // Retail (RVA 0xd06c0, mfc140u; the RB_SHOWBAND entry), fully transcribed:
@@ -904,9 +907,9 @@ extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCReBar__UEBA_JVCPoint__PEAUtagT
         return -1;   // not reached: the thunk throws
     }
     if (IsKindOfToolBar(pWnd)) {
-        return impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(static_cast<const CMFCToolBar*>(pWnd), point, pTI);
+        return openmfc::detail::Virtual<31>(impl__OnToolHitTest_CMFCToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z)(static_cast<const CMFCToolBar*>(pWnd), point, pTI);
     }
-    return impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(pWnd, point, pTI);
+    return openmfc::detail::Virtual<31>(impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z)(pWnd, point, pTI);
 }
 
 // Retail (RVA 0xd0d50, mfc140u): `jmp ?UpdateDialogControls@CWnd@@QEAAXPEAVCCmdTarget@@H@Z`

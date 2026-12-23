@@ -1,6 +1,7 @@
 // Command frequency tracking used by recently-used menu filtering.
 #include "detail/CMFCCmdUsageCountSupport.h"
 #include <new>
+#include "detail/ClassTables.h"
 
 using openmfc::detail::CommandUsageCount;
 extern "C" std::int32_t impl__m_bCustomizeMode_CMFCToolBar__1HA;
@@ -8,6 +9,7 @@ extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 
 // Symbol: ??0CMFCCmdUsageCount@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCCmdUsageCount__QEAA_XZ(void* storage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCCmdUsageCount);
     return storage ? new (storage) CommandUsageCount : nullptr;
 }
 // Symbol: ??1CMFCCmdUsageCount@@UEAA@XZ

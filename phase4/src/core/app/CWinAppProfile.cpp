@@ -130,8 +130,8 @@ extern "C" int MS_ABI impl__GetProfileBinary_CWinApp__UEAAHPEB_W0PEAPEAEPEAI_Z(
         return TRUE;
     }
     if (pThis->m_pszProfileName) {
-        wchar_t text[4096];
-        DWORD chars = ::GetPrivateProfileStringW(section, entry, L"", text, 4096, pThis->m_pszProfileName);
+        const CString text = pThis->GetProfileStringW(section, entry, L"");
+        const DWORD chars = text.GetLength();
         if (!chars || chars % 2 != 0) return FALSE;
         auto buffer = std::make_unique<BYTE[]>(chars / 2);
         // MFC's INI representation stores the low nibble first as A..P.
@@ -212,7 +212,7 @@ extern "C" int MS_ABI impl__WriteProfileBinary_CWinApp__UEAAHPEB_W0PEAEI_Z(
             text += static_cast<wchar_t>(L'A' + (data[i] & 15));
             text += static_cast<wchar_t>(L'A' + (data[i] >> 4));
         }
-        return ::WritePrivateProfileStringW(section, entry, text.c_str(), pThis->m_pszProfileName);
+        return pThis->WriteProfileStringW(section, entry, text.c_str());
     }
     std::vector<unsigned char> blob;
     if (data && bytes != 0) blob.assign(data, data + bytes);

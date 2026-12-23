@@ -13,6 +13,7 @@
 #include "detail/PaneContainerLayout.h"
 #include "detail/RibbonGallery.h"
 #include "detail/RibbonTextControls.h"
+#include "detail/VirtualCall.h"
 
 namespace {
 
@@ -210,11 +211,11 @@ extern "C" int MS_ABI impl__CanBeAttached_CPaneContainerManager__UEBAHXZ(const v
 extern "C" int MS_ABI impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ(const void*);
 
 BOOL CDockablePane::IsHideInAutoHideMode() const { return impl__m_bHideInAutoHideMode_CDockablePane__2HA; }
-BOOL CMultiPaneFrameWnd::CanBeAttached() const { return impl__CanBeAttached_CPaneContainerManager__UEBAHXZ(GetContainerManager()); }
+BOOL CMultiPaneFrameWnd::CanBeAttached() const { return openmfc::detail::Virtual<33>(impl__CanBeAttached_CPaneContainerManager__UEBAHXZ)(GetContainerManager()); }
 int CMultiPaneFrameWnd::GetPaneCount() const {
     return static_cast<int>(openmfc::detail::ContainerPanes(GetContainerManager()).size());
 }
-int CMultiPaneFrameWnd::GetVisiblePaneCount() const { return impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ(GetContainerManager()); }
+int CMultiPaneFrameWnd::GetVisiblePaneCount() const { return openmfc::detail::Virtual<23>(impl__GetVisiblePaneCount_CPaneContainerManager__UEBAHXZ)(GetContainerManager()); }
 
 BOOL CMFCPopupMenuBar::AllowSelectDisabled() const { return impl__m_bHighlightDisabledItems_CMFCMenuBar__1HA; }
 CSize CMFCPopupMenuBar::GetCurrentMenuImageSize() const {

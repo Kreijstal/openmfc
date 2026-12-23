@@ -7,6 +7,7 @@
 #include "detail/VisualManagerResources.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/OfficeVisualSupport.h"
+#include "detail/VirtualCall.h"
 
 // OpenMFC: CMFCVisualManagerOffice2007 ribbon/status-bar drawing overrides
 // (Wave 2, feature-36).
@@ -2521,7 +2522,7 @@ extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualMana
     CMFCVisualManagerOffice2007* pThis, CDC* pDC, CMFCRibbonButton* pButton)
 {
     if (!pThis) return 0;
-    return impl__OnFillRibbonButton_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
+    return openmfc::detail::Virtual<144>(impl__OnFillRibbonButton_CMFCVisualManagerOffice2007__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z)(
         pThis, pDC, pButton);
 }
 
@@ -2673,7 +2674,7 @@ extern "C" int MS_ABI impl__OnSetWindowRegion_CMFCVisualManagerOffice2007__UEAAH
 extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(CMFCVisualManagerOffice2007* pThis)
 {
     if (!pThis) return;
-    impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ(pThis);
+    openmfc::detail::Virtual<204>(impl__CleanUp_CMFCVisualManagerOffice2007__MEAAXXZ)(pThis);
     impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__UEAAXXZ(AsOffice2003(pThis));
 }
 
@@ -2704,7 +2705,7 @@ extern "C" void MS_ABI impl__SetResourceHandle_CMFCVisualManagerOffice2007__SAXP
         static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pManager != nullptr &&
         impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pManager, CMFCVisualManagerOffice2007::GetThisClass())) {
-        impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ(
+        openmfc::detail::Virtual<14>(impl__OnUpdateSystemColors_CMFCVisualManagerOffice2007__UEAAXXZ)(
             static_cast<CMFCVisualManagerOffice2007*>(pManager));
     }
 }

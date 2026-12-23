@@ -2,6 +2,7 @@
 // Sources: global_cmfccontrolbarimpl.cpp
 
 #include "detail/CMFCControlBarImplSupport.h"
+#include "detail/ClassTables.h"
 
 // -------------------------------------------------------------------------
 // Constructor: CMFCControlBarImpl::CMFCControlBarImpl(CPane* pBar)
@@ -15,6 +16,7 @@ extern "C" void* MS_ABI impl___0CMFCControlBarImpl__QEAA_PEAVCPane___Z(void* pTh
 extern "C" void MS_ABI impl___1CMFCControlBarImpl__UEAA_XZ(void* pThis);
 // Symbol: ??0CMFCControlBarImpl@@QEAA@PEAVCPane@@@Z
 extern "C" void* MS_ABI impl___0CMFCControlBarImpl__QEAA_PEAVCPane___Z(void* pThis, void* pBar) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCControlBarImpl);
     S_Cmfccontrolbarimpl* self = reinterpret_cast<S_Cmfccontrolbarimpl*>(pThis);
     self->vfptr  = reinterpret_cast<void*>(const_cast<void**>(&g_CMFCControlBarImpl_vtbl[0]));
     self->m_pBar = pBar;

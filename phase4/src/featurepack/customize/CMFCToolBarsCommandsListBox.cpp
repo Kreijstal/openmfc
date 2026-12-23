@@ -5,6 +5,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ===========================================================================
 // CMFCToolBarsCommandsListBox -- the owner-draw command list on the
@@ -167,13 +169,13 @@ Fn VSlot(const void* pObject, int nSlot) {
 }
 int VOnDrawOnCustomizeList(void* pButton, CDC* pDC, const RECT* pRect, int bSelected) {   // vslot 29 (+0xe8)
     if (IsOwnObject(pButton))
-        return impl__OnDrawOnCustomizeList_CMFCToolBarButton__UEAAHPEAVCDC__AEBVCRect__H_Z(pButton, pDC, pRect, bSelected);
+        return openmfc::detail::Virtual<29>(impl__OnDrawOnCustomizeList_CMFCToolBarButton__UEAAHPEAVCDC__AEBVCRect__H_Z)(pButton, pDC, pRect, bSelected);
     typedef int (MS_ABI* Fn)(void*, CDC*, const RECT*, int);
     return VSlot<Fn>(pButton, 29)(pButton, pDC, pRect, bSelected);
 }
 int VPrepareDrag(void* pButton, COleDataSource* pSrc) {                                     // vslot 5 (+0x28)
     if (IsOwnObject(pButton))
-        return impl__PrepareDrag_CMFCToolBarButton__UEAAHAEAVCOleDataSource___Z(pButton, pSrc);
+        return openmfc::detail::Virtual<5>(impl__PrepareDrag_CMFCToolBarButton__UEAAHAEAVCOleDataSource___Z)(pButton, pSrc);
     typedef int (MS_ABI* Fn)(void*, COleDataSource*);
     return VSlot<Fn>(pButton, 5)(pButton, pSrc);
 }
@@ -190,6 +192,7 @@ int VPrepareDrag(void* pButton, COleDataSource* pSrc) {                         
 // work list (its previous body only returned pThis), but the destructor below
 // tears down the CListBox base, which requires the CWnd part the ctor builds.
 extern "C" void* MS_ABI impl___0CMFCToolBarsCommandsListBox__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarsCommandsListBox);
     impl___0CWnd__QEAA_XZ(pThis);
     std::memcpy(&s_cwndVptr, pThis, sizeof s_cwndVptr);
     S_CmdsListBox* d = D(pThis);
@@ -239,7 +242,7 @@ extern "C" void MS_ABI impl__DrawItem_CMFCToolBarsCommandsListBox__UEAAXPEAUtagD
         static_cast<const CListBox*>(static_cast<CWnd*>(pThis)), static_cast<int>(lpDIS->itemID), pButtonText);
     CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM != nullptr)
-        impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z(pVM, pDC, CRect(rect), FALSE);
+        openmfc::detail::Virtual<80>(impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z)(pVM, pDC, CRect(rect), FALSE);
     VOnDrawOnCustomizeList(pButton, pDC, &rect,
                            (lpDIS->itemState & (ODS_SELECTED | ODS_FOCUS)) == (ODS_SELECTED | ODS_FOCUS));
     *pButtonText = strText;
@@ -275,7 +278,7 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCToolBarsCommandsListBox__IEAAHPEAVC
     ::GetClientRect(Hwnd(pThis), &rc);
     CMFCVisualManager* pVM = static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
     if (pVM != nullptr) {
-        impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z(pVM, pDC, CRect(rc), FALSE);
+        openmfc::detail::Virtual<80>(impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z)(pVM, pDC, CRect(rc), FALSE);
     }
     return TRUE;
 }

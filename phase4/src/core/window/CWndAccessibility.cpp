@@ -27,7 +27,7 @@ extern "C" long MS_ABI impl__EnsureStdObj_CWnd__UEAAJXZ(CWnd* pThis) {
 extern "C" long MS_ABI impl__accNavigate_CWnd__UEAAJJUtagVARIANT__PEAU2__Z(void* pThis, long p0, void* p1, void* p2) {
     if (!pThis || !(p1 && p2)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->accNavigate(p0, *static_cast<VARIANT*>(p1), static_cast<VARIANT*>(p2));
 }
@@ -36,7 +36,7 @@ extern "C" long MS_ABI impl__accNavigate_CWnd__UEAAJJUtagVARIANT__PEAU2__Z(void*
 extern "C" long MS_ABI impl__accDoDefaultAction_CWnd__UEAAJUtagVARIANT___Z(void* pThis, void* p0) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->accDoDefaultAction(*static_cast<VARIANT*>(p0));
 }
@@ -45,7 +45,7 @@ extern "C" long MS_ABI impl__accDoDefaultAction_CWnd__UEAAJUtagVARIANT___Z(void*
 extern "C" long MS_ABI impl__accHitTest_CWnd__UEAAJJJPEAUtagVARIANT___Z(void* pThis, long p0, long p1, void* p2) {
     if (!pThis || !(p2)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->accHitTest(p0, p1, static_cast<VARIANT*>(p2));
 }
@@ -54,7 +54,7 @@ extern "C" long MS_ABI impl__accHitTest_CWnd__UEAAJJJPEAUtagVARIANT___Z(void* pT
 extern "C" long MS_ABI impl__accLocation_CWnd__UEAAJPEAJ000UtagVARIANT___Z(void* pThis, void* p0, void* p1, void* p2, void* p3, void* p4) {
     if (!pThis || !(p0 && p1 && p2 && p3 && p4)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->accLocation(static_cast<long*>(p0), static_cast<long*>(p1), static_cast<long*>(p2), static_cast<long*>(p3), *static_cast<VARIANT*>(p4));
 }
@@ -63,7 +63,7 @@ extern "C" long MS_ABI impl__accLocation_CWnd__UEAAJPEAJ000UtagVARIANT___Z(void*
 extern "C" long MS_ABI impl__accSelect_CWnd__UEAAJJUtagVARIANT___Z(void* pThis, long p0, void* p1) {
     if (!pThis || !(p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->accSelect(p0, *static_cast<VARIANT*>(p1));
 }
@@ -72,7 +72,7 @@ extern "C" long MS_ABI impl__accSelect_CWnd__UEAAJJUtagVARIANT___Z(void* pThis, 
 extern "C" long MS_ABI impl__get_accChildCount_CWnd__UEAAJPEAJ_Z(void* pThis, void* p0) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accChildCount(static_cast<long*>(p0));
 }
@@ -81,7 +81,7 @@ extern "C" long MS_ABI impl__get_accChildCount_CWnd__UEAAJPEAJ_Z(void* pThis, vo
 extern "C" long MS_ABI impl__get_accChild_CWnd__UEAAJUtagVARIANT__PEAPEAUIDispatch___Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accChild(*static_cast<VARIANT*>(p0), static_cast<IDispatch**>(p1));
 }
@@ -90,7 +90,7 @@ extern "C" long MS_ABI impl__get_accChild_CWnd__UEAAJUtagVARIANT__PEAPEAUIDispat
 extern "C" long MS_ABI impl__get_accDefaultAction_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accDefaultAction(*static_cast<VARIANT*>(p0), static_cast<BSTR*>(p1));
 }
@@ -99,7 +99,7 @@ extern "C" long MS_ABI impl__get_accDefaultAction_CWnd__UEAAJUtagVARIANT__PEAPEA
 extern "C" long MS_ABI impl__get_accDescription_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accDescription(*static_cast<VARIANT*>(p0), static_cast<BSTR*>(p1));
 }
@@ -108,7 +108,7 @@ extern "C" long MS_ABI impl__get_accDescription_CWnd__UEAAJUtagVARIANT__PEAPEA_W
 extern "C" long MS_ABI impl__get_accFocus_CWnd__UEAAJPEAUtagVARIANT___Z(void* pThis, void* p0) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accFocus(static_cast<VARIANT*>(p0));
 }
@@ -117,7 +117,7 @@ extern "C" long MS_ABI impl__get_accFocus_CWnd__UEAAJPEAUtagVARIANT___Z(void* pT
 extern "C" long MS_ABI impl__get_accHelp_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accHelp(*static_cast<VARIANT*>(p0), static_cast<BSTR*>(p1));
 }
@@ -126,7 +126,7 @@ extern "C" long MS_ABI impl__get_accHelp_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void
 extern "C" long MS_ABI impl__get_accHelpTopic_CWnd__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z(void* pThis, void* p0, void* p1, void* p2) {
     if (!pThis || !(p0 && p1 && p2)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accHelpTopic(static_cast<BSTR*>(p0), *static_cast<VARIANT*>(p1), static_cast<long*>(p2));
 }
@@ -135,7 +135,7 @@ extern "C" long MS_ABI impl__get_accHelpTopic_CWnd__UEAAJPEAPEA_WUtagVARIANT__PE
 extern "C" long MS_ABI impl__get_accKeyboardShortcut_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accKeyboardShortcut(*static_cast<VARIANT*>(p0), static_cast<BSTR*>(p1));
 }
@@ -144,7 +144,7 @@ extern "C" long MS_ABI impl__get_accKeyboardShortcut_CWnd__UEAAJUtagVARIANT__PEA
 extern "C" long MS_ABI impl__get_accName_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accName(*static_cast<VARIANT*>(p0), static_cast<BSTR*>(p1));
 }
@@ -153,7 +153,7 @@ extern "C" long MS_ABI impl__get_accName_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void
 extern "C" long MS_ABI impl__get_accParent_CWnd__UEAAJPEAPEAUIDispatch___Z(void* pThis, void* p0) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accParent(static_cast<IDispatch**>(p0));
 }
@@ -162,7 +162,7 @@ extern "C" long MS_ABI impl__get_accParent_CWnd__UEAAJPEAPEAUIDispatch___Z(void*
 extern "C" long MS_ABI impl__get_accRole_CWnd__UEAAJUtagVARIANT__PEAU2__Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accRole(*static_cast<VARIANT*>(p0), static_cast<VARIANT*>(p1));
 }
@@ -171,7 +171,7 @@ extern "C" long MS_ABI impl__get_accRole_CWnd__UEAAJUtagVARIANT__PEAU2__Z(void* 
 extern "C" long MS_ABI impl__get_accSelection_CWnd__UEAAJPEAUtagVARIANT___Z(void* pThis, void* p0) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accSelection(static_cast<VARIANT*>(p0));
 }
@@ -180,7 +180,7 @@ extern "C" long MS_ABI impl__get_accSelection_CWnd__UEAAJPEAUtagVARIANT___Z(void
 extern "C" long MS_ABI impl__get_accState_CWnd__UEAAJUtagVARIANT__PEAU2__Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accState(*static_cast<VARIANT*>(p0), static_cast<VARIANT*>(p1));
 }
@@ -189,7 +189,7 @@ extern "C" long MS_ABI impl__get_accState_CWnd__UEAAJUtagVARIANT__PEAU2__Z(void*
 extern "C" long MS_ABI impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0 && p1)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->get_accValue(*static_cast<VARIANT*>(p0), static_cast<BSTR*>(p1));
 }
@@ -198,7 +198,7 @@ extern "C" long MS_ABI impl__get_accValue_CWnd__UEAAJUtagVARIANT__PEAPEA_W_Z(voi
 extern "C" long MS_ABI impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->put_accName(*static_cast<VARIANT*>(p0), static_cast<BSTR>(p1));
 }
@@ -207,7 +207,7 @@ extern "C" long MS_ABI impl__put_accName_CWnd__UEAAJUtagVARIANT__PEA_W_Z(void* p
 extern "C" long MS_ABI impl__put_accValue_CWnd__UEAAJUtagVARIANT__PEA_W_Z(void* pThis, void* p0, void* p1) {
     if (!pThis || !(p0)) return E_POINTER;
     CWnd* window = static_cast<CWnd*>(pThis);
-    HRESULT hr = impl__EnsureStdObj_CWnd__UEAAJXZ(window);
+    HRESULT hr = window->EnsureStdObj();
     if (FAILED(hr)) return hr;
     return window->m_pStdObject->put_accValue(*static_cast<VARIANT*>(p0), static_cast<BSTR>(p1));
 }

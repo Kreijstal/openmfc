@@ -64,6 +64,7 @@
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
+#include "detail/VirtualCall.h"
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -189,13 +190,13 @@ extern "C" int MS_ABI impl__Create_CMFCShadowWnd__UEAAHXZ(void* pThis) {
 
     void* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(
         ::GetParent(At<HWND>(pOwner, kOffHWnd)));
-    if (!impl__CreateEx_CMiniFrameWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z(
+    if (!openmfc::detail::Virtual<115>(impl__CreateEx_CMiniFrameWnd__UEAAHKPEB_W0KAEBUtagRECT__PEAVCWnd__I_Z)(
             pThis, WS_EX_LAYERED | WS_EX_TOOLWINDOW, szClassName, L"", WS_POPUP, rectDummy,
             pParent, 0)) {
         return FALSE;
     }
 
-    impl__Create_CMFCShadowRenderer__UEAAHHKHH_Z(
+    openmfc::detail::Virtual<13>(impl__Create_CMFCShadowRenderer__UEAAHHKHH_Z)(
         static_cast<char*>(pThis) + kOffShadow, At<int>(pThis, kOffDepth), RGB(0x5a, 0x5a, 0x5a), 0, 50);
     return TRUE;
 }
@@ -270,7 +271,7 @@ extern "C" void MS_ABI impl__OnSize_CMFCShadowWnd__IEAAXIHH_Z(void* pThis, unsig
     HGDIOBJ hBmpOld = ::SelectObject(hdcMem, hbmp);
 
     RECT rect = {0, 0, cx, cy};   // CRect(CPoint(0, 0), size)
-    impl__Draw_CMFCShadowRenderer__UEAAXPEAVCDC__VCRect__IE_Z(
+    openmfc::detail::Virtual<6>(impl__Draw_CMFCShadowRenderer__UEAAXPEAVCDC__VCRect__IE_Z)(
         static_cast<char*>(pThis) + kOffShadow, impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(hdcMem),
         &rect, 0, 255);
 

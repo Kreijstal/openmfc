@@ -46,6 +46,7 @@
 
 #include <cstddef>
 #include <new>
+#include "detail/ClassTables.h"
 
 extern "C" CPaintDC* MS_ABI impl___0CPaintDC__QEAA_PEAVCWnd___Z(CPaintDC* pThis, CWnd* pWnd);   // core/gdi/CPaintDC.cpp
 extern "C" void MS_ABI impl___1CPaintDC__UEAA_XZ(CPaintDC* pThis);                             // core/gdi/CPaintDC.cpp
@@ -91,6 +92,7 @@ SmartDockingGroupWindow::SmartDockingGroupWindow() {
 
 // Symbol: ??0CSmartDockingGroupGuidesWnd@@IEAA@XZ
 extern "C" void* MS_ABI impl___0CSmartDockingGroupGuidesWnd__IEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingGroupGuidesWnd);
     return new (pThis) SmartDockingGroupWindow();
 }
 

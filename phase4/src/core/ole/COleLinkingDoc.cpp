@@ -79,6 +79,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/CommandLineInfo.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
+#include "detail/VirtualCall.h"
 
 //=============================================================================
 // Sibling implementations this unit calls.  Every one of these is an export
@@ -861,12 +862,12 @@ extern "C" long MS_ABI impl__Load_XPersistFile_COleLinkingDoc__UEAAJPEB_WK_Z(
     ++Extra(pThis)->nDeferErrors;
 
     const int bUserCtrl = impl__AfxOleGetUserCtrl__YAHXZ();
-    if (!impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z(pThis, lpszFileName)) {
+    if (!openmfc::detail::Virtual<33>(impl__OnOpenDocument_COleLinkingDoc__UEAAHPEB_W_Z)(pThis, lpszFileName)) {
         impl__AfxOleSetUserCtrl__YAXH_Z(bUserCtrl);
         return E_FAIL;
     }
     impl__SendInitialUpdate_CDocument__QEAAXXZ(pThis);
-    impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(pThis, lpszFileName, FALSE);
+    openmfc::detail::Virtual<24>(impl__SetPathName_COleDocument__UEAAXPEB_WH_Z)(pThis, lpszFileName, FALSE);
     impl__AfxOleSetUserCtrl__YAXH_Z(bUserCtrl);
     return impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(pThis, S_OK);
 }
@@ -897,7 +898,7 @@ extern "C" long MS_ABI impl__Save_XPersistFile_COleLinkingDoc__UEAAJPEB_WH_Z(
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     ++Extra(pThis)->nDeferErrors;
     pThis->m_bRemember = fRemember;
-    impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z(pThis, lpszFileName);
+    openmfc::detail::Virtual<34>(impl__OnSaveDocument_COleLinkingDoc__UEAAHPEB_W_Z)(pThis, lpszFileName);
     return impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(pThis, S_OK);
 }
 
@@ -915,7 +916,7 @@ extern "C" long MS_ABI impl__SaveCompleted_XPersistFile_COleLinkingDoc__UEAAJPEB
     COleLinkingDoc* pThis = DocFromPersistFile(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     if (lpszFileName != nullptr)
-        impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(pThis, lpszFileName, FALSE);
+        openmfc::detail::Virtual<24>(impl__SetPathName_COleDocument__UEAAXPEB_WH_Z)(pThis, lpszFileName, FALSE);
     return S_OK;
 }
 
@@ -1041,7 +1042,7 @@ extern "C" long MS_ABI impl__GetObjectW_XOleItemContainer_COleLinkingDoc__UEAAJP
     long sc = 0x800401E5L;                                      // MK_E_NOOBJECT
 
     COleClientItem* pItem =
-        impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(pThis, lpszItem);
+        openmfc::detail::Virtual<83>(impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z)(pThis, lpszItem);
     if (pItem != nullptr) {
         LPOLEOBJECT lpObject = pItem->GetObject();
         if (!lpObject) return MK_E_NOOBJECT;
@@ -1057,7 +1058,7 @@ extern "C" long MS_ABI impl__GetObjectW_XOleItemContainer_COleLinkingDoc__UEAAJP
         return sc;
     }
 
-    (void)impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z(pThis, lpszItem);
+    (void)openmfc::detail::Virtual<82>(impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z)(pThis, lpszItem);
     return sc;
 }
 
@@ -1079,13 +1080,13 @@ extern "C" long MS_ABI impl__IsRunning_XOleItemContainer_COleLinkingDoc__UEAAJPE
     COleLinkingDoc* pThis = DocFromItemContainer(pThisItf);
     openmfc::detail::CmdTargetModuleScope state(pThis->m_pModuleState);
     COleClientItem* pItem =
-        impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(pThis, lpszItem);
+        openmfc::detail::Virtual<83>(impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z)(pThis, lpszItem);
     if (pItem != nullptr) {
         auto* object = pItem->GetObject();
         return object && ::OleIsRunning(object) ? S_OK : S_FALSE;
     }
 
-    if (impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z(pThis, lpszItem) != nullptr)
+    if (openmfc::detail::Virtual<82>(impl__OnGetLinkedItem_COleLinkingDoc__MEAAPEAVCOleServerItem__PEB_W_Z)(pThis, lpszItem) != nullptr)
         return S_OK;
     return 0x800401E5L;                                         // MK_E_NOOBJECT
 }
@@ -1174,7 +1175,7 @@ extern "C" long MS_ABI impl__GetObjectStorage_XOleItemContainer_COleLinkingDoc__
     COleLinkingDoc* pThis = DocFromItemContainer(pThisItf);
     openmfc::detail::CmdTargetModuleScope module(pThis->m_pModuleState);
     COleClientItem* pItem =
-        impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z(pThis, lpszItem);
+        openmfc::detail::Virtual<83>(impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAPEAVCOleClientItem__PEB_W_Z)(pThis, lpszItem);
     const auto* state = pItem ? openmfc::detail::olecore::FindClientItemState(pItem) : nullptr;
     auto* storage = state ? state->storage : nullptr;
     if (!storage) return MK_E_NOSTORAGE;

@@ -5,6 +5,11 @@
 
 #include "detail/OlecoreSupport.h"
 
+extern "C" DWORD MS_ABI impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
+extern "C" DWORD MS_ABI impl__InternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget*);
+extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
+
 // Export wrappers (placement-new the C++ ctors above; matches .def aliases).
 // Symbol: ??0COleObjectFactory@@QEAA@AEBU_GUID@@PEAUCRuntimeClass@@HPEB_W@Z
 // Ordinal: 850
@@ -55,26 +60,14 @@ extern "C" HRESULT MS_ABI impl__RequestLicKey_XClassFactory_COleObjectFactory__U
     return pThis->XClassFactory::RequestLicKey(dwReserved, pbstrKey);
 }
 COleObjectFactory::COleObjectFactory()
-    : m_pRuntimeClass(nullptr), m_bMultiInstance(FALSE), m_strProgID(L""),
-      m_dwRegister(0), m_pTemplate(nullptr),
-      m_xClassFactory(this) {
-    memset(&m_clsid, 0, sizeof(m_clsid));
-    memset(_oleobjectfactory_padding, 0, sizeof(_oleobjectfactory_padding));
-    AddOleObjectFactory(this);
-}
+    : COleObjectFactory(CLSID{}, nullptr, FALSE, FALSE, nullptr) {}
 COleObjectFactory::COleObjectFactory(REFCLSID clsid, CRuntimeClass* pRuntimeClass,
                                       BOOL bMultiInstance, const wchar_t* lpszProgID)
-    : m_clsid(clsid), m_pRuntimeClass(pRuntimeClass),
-      m_bMultiInstance(bMultiInstance), m_strProgID(lpszProgID ? lpszProgID : L""),
-      m_dwRegister(0), m_pTemplate(nullptr),
-      m_xClassFactory(this) {
-    memset(_oleobjectfactory_padding, 0, sizeof(_oleobjectfactory_padding));
-    AddOleObjectFactory(this);
-}
+    : COleObjectFactory(clsid, pRuntimeClass, bMultiInstance, FALSE, lpszProgID) {}
 COleObjectFactory::COleObjectFactory(REFCLSID clsid, CRuntimeClass* pRuntimeClass,
                                       BOOL bMultiInstance, BOOL bFreeOnRelease,
                                       const wchar_t* lpszProgID)
-    : COleObjectFactory() {
+    : m_pNextFactory(nullptr), m_bOAT(3 /* OAT_DISPATCH_OBJECT */) {
     CommonConstruct(clsid, pRuntimeClass, bMultiInstance, bFreeOnRelease, lpszProgID);
 }
 COleObjectFactory::~COleObjectFactory() {
@@ -84,13 +77,17 @@ COleObjectFactory::~COleObjectFactory() {
 void COleObjectFactory::CommonConstruct(REFCLSID clsid, CRuntimeClass* pRuntimeClass,
                                          BOOL bMultiInstance, BOOL bFreeOnRelease,
                                          const wchar_t* lpszProgID) {
+    // Afx_FactoryFlags: threads may use the object, or the factory goes with it.
     (void)bFreeOnRelease;
+    m_dwRegister = 0;
     m_clsid = clsid;
     m_pRuntimeClass = pRuntimeClass;
     m_bMultiInstance = bMultiInstance;
-    m_strProgID = lpszProgID ? lpszProgID : L"";
-    m_dwRegister = 0;
-    m_pTemplate = nullptr;
+    m_nFlags = 0;
+    m_lpszProgID = lpszProgID;   // the caller keeps the text
+    m_bLicenseChecked = FALSE;
+    m_bLicenseValid = FALSE;
+    m_bRegistered = FALSE;
     AddOleObjectFactory(this);
 }
 BOOL COleObjectFactory::Register() {
@@ -152,14 +149,14 @@ BOOL COleObjectFactory::OnVerifyFile(LPCTSTR lpszFileName) {
     return lpszFileName && *lpszFileName;
 }
 BOOL COleObjectFactory::UpdateRegistry(BOOL bRegister) {
-    if (m_strProgID.IsEmpty()) return FALSE;
+    if (!m_lpszProgID || !*m_lpszProgID) return FALSE;
 
     wchar_t clsidText[64] = {};
     if (StringFromGUID2(m_clsid, clsidText, 64) == 0) return FALSE;
 
     CString clsidKey = CString(L"CLSID\\") + clsidText;
     if (!bRegister) {
-        LONG progResult = RegDeleteTreeW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(m_strProgID));
+        LONG progResult = RegDeleteTreeW(HKEY_CLASSES_ROOT, m_lpszProgID);
         LONG clsidResult = RegDeleteTreeW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(clsidKey));
         return (progResult == ERROR_SUCCESS || progResult == ERROR_FILE_NOT_FOUND) &&
                (clsidResult == ERROR_SUCCESS || clsidResult == ERROR_FILE_NOT_FOUND);
@@ -167,7 +164,7 @@ BOOL COleObjectFactory::UpdateRegistry(BOOL bRegister) {
 
     BOOL success = TRUE;
     HKEY hKey = nullptr;
-    if (RegCreateKeyExW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(m_strProgID), 0, nullptr,
+    if (RegCreateKeyExW(HKEY_CLASSES_ROOT, m_lpszProgID, 0, nullptr,
                         REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | KEY_CREATE_SUB_KEY, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
         HKEY hClsid = nullptr;
         if (RegCreateKeyExW(hKey, L"CLSID", 0, nullptr, REG_OPTION_NON_VOLATILE,
@@ -186,7 +183,7 @@ BOOL COleObjectFactory::UpdateRegistry(BOOL bRegister) {
 
     if (RegCreateKeyExW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(clsidKey), 0, nullptr,
                         REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | KEY_CREATE_SUB_KEY, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
-        const wchar_t* progID = static_cast<const wchar_t*>(m_strProgID);
+        const wchar_t* progID = m_lpszProgID;
         RegSetValueExW(hKey, nullptr, 0, REG_SZ,
                        reinterpret_cast<const BYTE*>(progID),
                        static_cast<DWORD>((wcslen(progID) + 1) * sizeof(wchar_t)));
@@ -204,9 +201,6 @@ BOOL COleObjectFactory::UpdateRegistry(BOOL bRegister) {
     }
     return success;
 }
-void COleObjectFactory::ConnectTemplate(COleTemplateServer* pTemplate) {
-    m_pTemplate = pTemplate;
-}
 BOOL COleObjectFactory::VerifyUserLicense() {
     return TRUE;
 }
@@ -221,8 +215,8 @@ BOOL COleObjectFactory::GetLicenseKey(DWORD dwReserved, BSTR* pbstrKey) {
     }
     return FALSE;
 }
-COleObjectFactory::XClassFactory::XClassFactory(COleObjectFactory* pOuter)
-    : m_pOuter(pOuter), m_refCount(0), m_lockCount(0) {
+COleObjectFactory* COleObjectFactory::XClassFactory::Outer() {
+    return reinterpret_cast<COleObjectFactory*>(reinterpret_cast<char*>(this) - offsetof(COleObjectFactory, m_xClassFactory));
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::QueryInterface(REFIID riid, void** ppv) {
     if (!ppv) return E_POINTER;
@@ -239,42 +233,40 @@ STDMETHODIMP COleObjectFactory::XClassFactory::CreateInstance(
     IUnknown* pUnkOuter, REFIID riid, void** ppv) {
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
-    if (pUnkOuter) return CLASS_E_NOAGGREGATION;
-    if (!m_pOuter) return E_UNEXPECTED;
+    if (pUnkOuter && !IsEqualIID(riid, IID_IUnknown)) return CLASS_E_NOAGGREGATION;
 
-    CCmdTarget* pObject = m_pOuter->OnCreateObject();
+    CCmdTarget* pObject = Outer()->OnCreateObject();
     if (!pObject) return E_OUTOFMEMORY;
-
-    // CCmdTarget-derived objects in this implementation do not yet expose
-    // COM interfaces through their interface map. Return E_NOINTERFACE.
-    // Real MFC would walk the object's GetInterfaceMap() to find the
-    // matching COM identity (e.g. nested X* class) and QI from it.
-    (void)riid;
-    delete pObject;
-    return E_NOINTERFACE;
+    if (pUnkOuter) {
+        if (!pObject->m_xInnerUnknown) {   // needs EnableAggregation
+            impl__InternalRelease_CCmdTarget__QEAAKXZ(pObject);
+            return CLASS_E_NOAGGREGATION;
+        }
+        pObject->m_pOuterUnknown = pUnkOuter;
+    }
+    // The caller gets the only reference.
+    const HRESULT result = impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(pObject, &riid, ppv);
+    impl__InternalRelease_CCmdTarget__QEAAKXZ(pObject);
+    return result;
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::LockServer(BOOL fLock) {
-    if (fLock)
-        InterlockedIncrement(&m_lockCount);
-    else
-        InterlockedDecrement(&m_lockCount);
+    if (fLock) impl__AfxOleLockApp__YAXXZ();
+    else impl__AfxOleUnlockApp__YAXXZ();
     return S_OK;
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::GetLicInfo(LICINFO* pLicInfo) {
     if (!pLicInfo) return E_POINTER;
     memset(pLicInfo, 0, sizeof(*pLicInfo));
-    if (!m_pOuter) return E_UNEXPECTED;
-    if (m_pOuter->VerifyUserLicense()) {
+    if (Outer()->VerifyUserLicense()) {
         pLicInfo->fLicVerified = TRUE;
-        pLicInfo->fRuntimeKeyAvail = m_pOuter->GetLicenseKey(0, nullptr) ? TRUE : FALSE;
+        pLicInfo->fRuntimeKeyAvail = Outer()->GetLicenseKey(0, nullptr) ? TRUE : FALSE;
     }
     return S_OK;
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::RequestLicKey(
     DWORD dwReserved, BSTR* pbstrKey) {
     if (!pbstrKey) return E_POINTER;
-    if (!m_pOuter) return E_UNEXPECTED;
-    return m_pOuter->GetLicenseKey(dwReserved, pbstrKey) ? S_OK : E_FAIL;
+    return Outer()->GetLicenseKey(dwReserved, pbstrKey) ? S_OK : E_FAIL;
 }
 STDMETHODIMP COleObjectFactory::XClassFactory::CreateInstanceLic(
     IUnknown* pUnkOuter, IUnknown* pUnkReserved, REFIID riid,
@@ -282,11 +274,10 @@ STDMETHODIMP COleObjectFactory::XClassFactory::CreateInstanceLic(
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
     if (pUnkOuter) return CLASS_E_NOAGGREGATION;
-    if (!m_pOuter) return E_UNEXPECTED;
     (void)pUnkReserved;
 
     // Verify license key
-    if (!m_pOuter->VerifyLicenseKey(bstrKey))
+    if (!Outer()->VerifyLicenseKey(bstrKey))
         return CLASS_E_NOTLICENSED;
 
     return CreateInstance(nullptr, riid, ppv);
@@ -308,8 +299,8 @@ extern "C" int MS_ABI impl__AfxOleRegisterServerClass__YAHAEBU_GUID__PEB_W11W4OL
 extern "C" void MS_ABI impl__UpdateRegistry_COleObjectFactory__QEAAXPEB_W_Z(
     COleObjectFactory* pThis, const wchar_t* lpszProgID) {
     if (lpszProgID == nullptr) {
-        if (pThis->m_strProgID.IsEmpty()) return;
-        lpszProgID = static_cast<const wchar_t*>(pThis->m_strProgID);
+        if (!pThis->m_lpszProgID || !*pThis->m_lpszProgID) return;
+        lpszProgID = pThis->m_lpszProgID;
     }
     impl__AfxOleRegisterServerClass__YAHAEBU_GUID__PEB_W11W4OLE_APPTYPE__PEAPEB_W3H1_Z(
         &pThis->m_clsid, lpszProgID, lpszProgID, lpszProgID, 3, nullptr, nullptr, 0,

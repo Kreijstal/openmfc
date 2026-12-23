@@ -45,25 +45,9 @@ extern "C" int MS_ABI impl__CreateEx_CHotKeyCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__
         return FALSE;
     }
 
-    const RECT* rect = static_cast<const RECT*>(pRect);
-    HWND parentWnd = static_cast<CWnd*>(pParentWnd)->GetSafeHwnd();
-    if (parentWnd == nullptr) {
-        return FALSE;
-    }
-
-    HWND hWnd = ::CreateWindowExW(
-        dwExStyle, HOTKEY_CLASSW, nullptr,
-        nStyles | WS_CHILD,
-        rect->left, rect->top,
-        rect->right - rect->left,
-        rect->bottom - rect->top,
-        parentWnd, (HMENU)(UINT_PTR)nID,
-        AfxGetInstanceHandle(), nullptr);
-    if (hWnd == nullptr) {
-        return FALSE;
-    }
-
-    static_cast<CWnd*>(pThis)->m_hWnd = hWnd;
+    auto* window = static_cast<CWnd*>(pThis);
+    if (!window->CreateEx(dwExStyle, HOTKEY_CLASSW, nullptr, nStyles | WS_CHILD, *static_cast<const RECT*>(pRect),
+                          static_cast<CWnd*>(pParentWnd), nID)) return FALSE;
     auto& state = EnsureCHotKeyCtrlState(pThis);
     state.m_virtualKey = 0;
     state.m_modifierFlags = 0;
@@ -95,8 +79,8 @@ extern "C" void MS_ABI impl__GetHotKey_CHotKeyCtrl__QEBAXAEAG0_Z(
     }
 
     const LRESULT hotkey = ::SendMessageW(pWnd->GetSafeHwnd(), HKM_GETHOTKEY, 0, 0);
-    const unsigned short virtualKey = static_cast<unsigned short>(LOWORD(static_cast<unsigned long>(hotkey)));
-    const unsigned short modifierFlags = static_cast<unsigned short>(HIWORD(static_cast<unsigned long>(hotkey)));
+    const unsigned short virtualKey = static_cast<unsigned short>(LOBYTE(hotkey));
+    const unsigned short modifierFlags = static_cast<unsigned short>(HIBYTE(hotkey));
     state.m_virtualKey = virtualKey;
     state.m_modifierFlags = modifierFlags;
     if (pVirtualKey != nullptr) {

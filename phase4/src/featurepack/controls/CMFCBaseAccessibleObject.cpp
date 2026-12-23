@@ -2,6 +2,7 @@
 // Sources: global_cmfcbaseaccessibleobject.cpp, manual_small_stub_implementations.cpp
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
+#include "detail/ClassTables.h"
 
 // OpenMFC: CMFCBaseAccessibleObject exports, transcribed from the retail
 // mfc140u.dll (14.51.36231, x64) by disassembling each export's body (the
@@ -418,6 +419,7 @@ struct AccForward {
 // until it is implemented.  Deviation: the pThis guard.
 // Symbol: ??0CMFCBaseAccessibleObject@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCBaseAccessibleObject__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCBaseAccessibleObject);
     if (pThis == nullptr) return pThis;
     // CCmdTarget::CCmdTarget, 0x1de3f0
     Member<void*>(pThis, kOff_m_pModuleState)    = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();

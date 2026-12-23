@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include "detail/VirtualCall.h"
 
 //=============================================================================
 // Retail decoding notes.
@@ -301,7 +302,7 @@ constexpr int kWinXpThemeBlue = 1;
 
 inline int VS08_StandardWindowsTheme(void* pThis)
 {
-    return impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ(pThis);
+    return openmfc::detail::Virtual<12>(impl__GetStandardWindowsTheme_CMFCBaseVisualManager__UEAA_AW4WinXpTheme_1_XZ)(pThis);
 }
 
 //--------------------------------------------------------------------------
@@ -431,7 +432,7 @@ VS08Palette VS08_Palette(void* pThis)
     std::memset(&p, 0, sizeof p);
 
     if (VS08_RichColorDesktop()) {
-        const COLORREF window     = impl__GetWindowColor_CMFCVisualManagerOffice2003__MEBAKXZ(pThis);
+        const COLORREF window     = openmfc::detail::Virtual<198>(impl__GetWindowColor_CMFCVisualManagerOffice2003__MEBAKXZ)(pThis);
         const COLORREF clrBarFace = GD_clrBarFace();
         const COLORREF clrHilite  = GD_clrHilite();
         p.c110 = VS08_Blend255(window, 0xdb, clrBarFace, 0x24);
@@ -449,7 +450,7 @@ VS08Palette VS08_Palette(void* pThis)
             p.c138 = clrHilite;
         }
 
-        const COLORREF base = impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ(pThis);
+        const COLORREF base = openmfc::detail::Virtual<200>(impl__GetBaseThemeColor_CMFCVisualManagerOffice2003__UEAAKXZ)(pThis);
         p.c21c = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_BTNFACE), 0.93, 2, 1);
         p.c220 = impl__SmartMixColors_CDrawingManager__SAKKKNHH_Z(base, ::GetSysColor(COLOR_WINDOW), 1.0, 1, 4);
         p.c248 = p.c118;
@@ -718,7 +719,8 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VC
     void* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::VS2008, pDC, rectTab, iTab, bIsActive, pTabWnd, true);
+    DrawTab(TabStyle::VS2008, pDC, rectTab, iTab, bIsActive, pTabWnd);
+    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 
 // Symbol: ?OnDrawTabResizeBar@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@PEAVCMFCBaseTabCtrl@@HVCRect@@PEAVCBrush@@PEAVCPen@@@Z
@@ -929,7 +931,7 @@ extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualMan
                       "the stack buffer must hold OpenMFC's CMFCToolBarMenuButton");
         impl___0CMFCToolBarMenuButton__QEAA_XZ(dummy);
         const unsigned long clrText =
-            impl__GetHighlightedMenuItemTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarMenuButton___Z(
+            openmfc::detail::Virtual<39>(impl__GetHighlightedMenuItemTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarMenuButton___Z)(
                 pThis, reinterpret_cast<CMFCToolBarButton*>(dummy));
         impl___1CMFCToolBarMenuButton__UEAA_XZ(dummy);
         return clrText;
@@ -1021,7 +1023,7 @@ extern "C" void MS_ABI impl__OnHighlightMenuItem_CMFCVisualManagerVS2008__UEAAXP
     }
 
     const unsigned long clrText =
-        impl__GetHighlightedMenuItemTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarMenuButton___Z(
+        openmfc::detail::Virtual<39>(impl__GetHighlightedMenuItemTextColor_CMFCVisualManagerOfficeXP__MEAAKPEAVCMFCToolBarMenuButton___Z)(
             pThis, pButton);
     if (pclrText != nullptr) *pclrText = clrText;
 
@@ -1102,5 +1104,6 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAX
 
 void CMFCVisualManagerVS2008::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::VS2008, dc, bounds, index, active, tabs, false);
+    DrawTab(TabStyle::VS2008, dc, bounds, index, active, tabs);
+    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }

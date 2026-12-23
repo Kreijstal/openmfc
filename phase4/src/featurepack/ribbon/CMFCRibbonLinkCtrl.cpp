@@ -4,6 +4,8 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/RibbonTextControls.h"
 #include <shellapi.h>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 namespace rs = openmfc::ribbon_side;
 extern "C" int MS_ABI impl__SetACCData_CMFCRibbonButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(
@@ -18,17 +20,19 @@ void CMFCRibbonLinkCtrl::LoadLinkIcon() {
 // Symbol: ??0CMFCRibbonLinkCtrl@@QEAA@IPEB_W0@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonLinkCtrl__QEAA_IPEB_W0_Z(
     void* memory, UINT id, LPCWSTR caption, LPCWSTR link) {
+    const openmfc::detail::tables::InstallOnReturn installTable(memory, openmfc::detail::tables::of::CMFCRibbonLinkCtrl);
     return new (memory) CMFCRibbonLinkCtrl(id, caption, link);
 }
 
 // Symbol: ??0CMFCRibbonLinkCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonLinkCtrl__QEAA_XZ(void* memory) {
+    const openmfc::detail::tables::InstallOnReturn installTable(memory, openmfc::detail::tables::of::CMFCRibbonLinkCtrl);
     return new (memory) CMFCRibbonLinkCtrl();
 }
 
 // Symbol: ??1CMFCRibbonLinkCtrl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonLinkCtrl__UEAA_XZ(CMFCRibbonLinkCtrl* self) {
-    if (self) self->~CMFCRibbonLinkCtrl();
+    if (self) self->CMFCRibbonLinkCtrl::~CMFCRibbonLinkCtrl();
 }
 
 // Symbol: ?CopyFrom@CMFCRibbonLinkCtrl@@UEAAXAEBVCMFCRibbonBaseElement@@@Z
@@ -61,7 +65,7 @@ extern "C" CSize* MS_ABI impl__GetRegularSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__
     if (!self || !result) return nullptr;
     const auto& state = rs::State(self);
     if (state.bCompactMode || state.bQuickAccessMode)
-        return impl__GetCompactSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z(self, result, dc);
+        return openmfc::detail::Virtual<65>(impl__GetCompactSize_CMFCRibbonLinkCtrl__UEAA_AVCSize__PEAVCDC___Z)(self, result, dc);
     const auto size = rs::ControlTextSize(self, dc);
     *result = CSize(size.cx + 6, size.cy + 6);
     return result;

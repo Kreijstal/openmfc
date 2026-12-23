@@ -10,6 +10,7 @@
 #include <cstring>
 #include <memory>
 #include <unordered_map>
+#include "detail/ClassTables.h"
 
 extern "C" SIZE impl__m_sizeDragSensitivity_CDockablePane__1VCSize__A;
 extern "C" int impl__m_bTabsAlwaysTop_CTabbedPane__2HA;
@@ -296,6 +297,7 @@ void openmfc::detail::UpdateDockDragPreview(CMFCDragFrameImpl& frame, bool showF
 
 // Symbol: ??0CMFCDragFrameImpl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCDragFrameImpl__QEAA_XZ(void* storage) {
+    const openmfc::detail::tables::InstallOnReturn installTable(storage, openmfc::detail::tables::of::CMFCDragFrameImpl);
     if (!storage) return nullptr;
     auto& drag = *static_cast<DragFrameLayout*>(storage);
     // This compact type dispatches its exports directly.

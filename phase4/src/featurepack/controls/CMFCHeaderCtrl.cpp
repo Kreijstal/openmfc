@@ -9,6 +9,7 @@
 #include <cwchar>
 
 #include "detail/CMemDCSupport.h"   // S_Cmemdc / CDC_S views + the CMemDC thunk declarations (windows.h only)
+#include "detail/VirtualCall.h"
 
 #ifndef MS_ABI
 #  if defined(__GNUC__) || defined(__clang__)
@@ -728,7 +729,7 @@ extern "C" void MS_ABI impl__OnFillBackground_CMFCHeaderCtrl__MEAAXPEAVCDC___Z(v
     ::GetClientRect(HwndOf(pThis), &rectClient);
     void* pVM = VisualManager();
     if (pVM == nullptr) return;     // deviation (3): retail would create the default manager
-    impl__OnFillHeaderCtrlBackground_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__VCRect___Z(
+    openmfc::detail::Virtual<87>(impl__OnFillHeaderCtrlBackground_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__VCRect___Z)(
         pVM, pThis, pDC, rectClient);
 }
 
@@ -740,7 +741,7 @@ extern "C" void MS_ABI impl__OnDrawSortArrow_CMFCHeaderCtrl__MEAAXPEAVCDC__VCRec
     if (pThis == nullptr) return;   // deviation: retail has no NULL check
     void* pVM = VisualManager();
     if (pVM == nullptr) return;     // deviation (3)
-    impl__OnDrawHeaderCtrlSortArrow_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__AEAVCRect__H_Z(
+    openmfc::detail::Virtual<89>(impl__OnDrawHeaderCtrlSortArrow_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__AEAVCRect__H_Z)(
         pVM, pThis, pDC, &rectArrow, L(pThis)->m_bAscending);
 }
 
@@ -808,7 +809,7 @@ extern "C" void MS_ABI impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__H
 
     void* pVM = VisualManager();
     if (pVM != nullptr) {           // deviation (3): retail would create the default manager
-        impl__OnDrawHeaderCtrlBorder_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__AEAVCRect__HH_Z(
+        openmfc::detail::Virtual<88>(impl__OnDrawHeaderCtrlBorder_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__AEAVCRect__HH_Z)(
             pVM, pThis, pDC, &rect, bIsPressed, bIsHighlighted);
     }
 
@@ -827,7 +828,7 @@ extern "C" void MS_ABI impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__H
         const int dy = static_cast<int>(static_cast<double>(rectArrow.right - rectArrow.left) * -0.134);
         ::InflateRect(&rectArrow, 0, dy);
         d->m_bAscending = nSortVal > 0 ? TRUE : FALSE;
-        impl__OnDrawSortArrow_CMFCHeaderCtrl__MEAAXPEAVCDC__VCRect___Z(pThis, pDC, rectArrow);   // retail: vslot 96 (deviation 1)
+        openmfc::detail::Virtual<96>(impl__OnDrawSortArrow_CMFCHeaderCtrl__MEAAXPEAVCDC__VCRect___Z)(pThis, pDC, rectArrow);   // retail: vslot 96 (deviation 1)
     }
 
     HDITEMW hdItem;
@@ -905,17 +906,17 @@ extern "C" void* MS_ABI impl__SelectFont_CMFCHeaderCtrl__IEAAPEAVCFont__PEAVCDC_
     const HeaderCtrlLayout* d = L(pThis);
     if (d->m_hFont != nullptr) {
         void* pFont = impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(d->m_hFont);
-        return impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pFont);
+        return openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pFont);
     }
     if (d->m_bIsDlgControl != 0) {
-        return impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(pDC, DEFAULT_GUI_FONT);
+        return openmfc::detail::Virtual<11>(impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z)(pDC, DEFAULT_GUI_FONT);
     }
     EnsureGlobalDataInitialized();
     // Deviation (4): retail passes the CFont object embedded in afxGlobalData;
     // its handle is read here (falling back to the stock GUI font while the
     // block is unpopulated) and wrapped through CGdiObject::FromHandle.
     void* pRegular = impl__FromHandle_CGdiObject__SAPEAV1_PEAX_Z(GD_fontRegular());
-    return impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pRegular);
+    return openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pRegular);
 }
 
 // Symbol: ?OnPaint@CMFCHeaderCtrl@@IEAAXXZ
@@ -986,10 +987,10 @@ extern "C" void MS_ABI impl__OnPaint_CMFCHeaderCtrl__IEAAXXZ(void* pThis) {
     RECT rectClient = {0, 0, 0, 0};
     ::GetClientRect(hWnd, &rectClient);
 
-    impl__OnFillBackground_CMFCHeaderCtrl__MEAAXPEAVCDC___Z(pThis, pDC);          // retail: vslot 95 (deviation 1)
+    openmfc::detail::Virtual<95>(impl__OnFillBackground_CMFCHeaderCtrl__MEAAXPEAVCDC___Z)(pThis, pDC);          // retail: vslot 95 (deviation 1)
     void* pOldFont = impl__SelectFont_CMFCHeaderCtrl__IEAAPEAVCFont__PEAVCDC___Z(pThis, pDC);
     EnsureGlobalDataInitialized();
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, GD_clrBtnText());                        // retail: CDC vslot 14 (deviation 2)
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, GD_clrBtnText());                        // retail: CDC vslot 14 (deviation 2)
     impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
 
     RECT rect = {0, 0, 0, 0};
@@ -1012,7 +1013,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCHeaderCtrl__IEAAXXZ(void* pThis) {
 
         HRGN hRgnClip = ::CreateRectRgnIndirect(&rectItem);                      // deviation (5): raw HRGN
         DcSelectClipRgn(pDC, hRgnClip);                                          // retail: CDC::SelectClipRgn (0x2a2e20)
-        impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__HH_Z(
+        openmfc::detail::Virtual<94>(impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__HH_Z)(
             pThis, pDC, i, rectItem, bIsPressed, d->m_nHighlightedItem == i ? TRUE : FALSE);   // retail: vslot 94
         DcSelectClipRgn(pDC, nullptr);                                           // retail: CDC::SelectClipRgn(NULL)
         if (rectItem.right > xMax) xMax = rectItem.right;
@@ -1026,9 +1027,9 @@ extern "C" void MS_ABI impl__OnPaint_CMFCHeaderCtrl__IEAAXXZ(void* pThis) {
         rectItem.left = xMax;
         rectItem.right = rect.right + 1;
     }
-    impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__HH_Z(pThis, pDC, -1, rectItem, FALSE, FALSE);   // retail: vslot 94
+    openmfc::detail::Virtual<94>(impl__OnDrawItem_CMFCHeaderCtrl__MEAAXPEAVCDC__HVCRect__HH_Z)(pThis, pDC, -1, rectItem, FALSE, FALSE);   // retail: vslot 94
 
-    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);               // retail: CDC vslot 12
+    openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pOldFont);               // retail: CDC vslot 12
 
     impl___1CMemDC__UEAA_XZ(pMemDC);
     // ~CPaintDC -- retail dtor 0x2a3dd0: ::EndPaint(m_hWnd, &m_ps), CDC::Detach, ~CDC.

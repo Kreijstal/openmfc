@@ -5,6 +5,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
 
 // Retail layout offsets used by CopyTo (RVA 0x4ed80 mfc140u).
 static_assert(offsetof(S_Csmartdockinginfo, cx) == 0x08, "m_sizeTotal +0x08");
@@ -19,6 +20,7 @@ static_assert(offsetof(S_Csmartdockinginfo, m_bIsAlphaMarkers) == 0x58, "+0x58")
 // Symbol: ??0CSmartDockingInfo@@QEAA@XZ
 // CSmartDockingInfo::CSmartDockingInfo()
 extern "C" void* MS_ABI impl___0CSmartDockingInfo__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CSmartDockingInfo);
     S_Csmartdockinginfo* p = static_cast<S_Csmartdockinginfo*>(pThis);
     p->vfptr = static_cast<void*>(const_cast<void**>(&g_CSmartDockingInfo_vtbl[0]));
 

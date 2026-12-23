@@ -1,5 +1,6 @@
 #include "MfccoreSupport.h"
 #include "MenuTearOffSupport.h"
+#include "detail/VirtualCall.h"
 
 IMPLEMENT_DYNCREATE(CMFCVisualManager, CObject)
 IMPLEMENT_DYNCREATE(CMFCVisualManagerOffice2003, CMFCVisualManagerOfficeXP)
@@ -67,7 +68,9 @@ void SetPropertyGridOwnerRecursive(CMFCPropertyGridProperty* pProp, CMFCProperty
     }
 }
 IMPLEMENT_DYNAMIC(CMFCPropertyGridProperty, CObject)
-IMPLEMENT_DYNAMIC(CMFCPropertyGridCtrl, CWnd)
+CRuntimeClass* AFXAPI CMFCPropertyGridCtrl::_GetBaseClass() { return CWnd::GetThisClass(); }
+CRuntimeClass CMFCPropertyGridCtrl::classCMFCPropertyGridCtrl = {
+    "CMFCPropertyGridCtrl", 1720, 0xFFFF, nullptr, &CMFCPropertyGridCtrl::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(CMFCTasksPaneTask, CObject)
 IMPLEMENT_DYNAMIC(CMFCTasksPane, CDockablePane)
 IMPLEMENT_SERIAL(CPaneFrameWnd, CWnd, 0x80000002)
@@ -80,7 +83,9 @@ IMPLEMENT_DYNAMIC(CContextMenuManager, CObject)
 IMPLEMENT_DYNAMIC(CKeyboardManager, CObject)
 IMPLEMENT_DYNAMIC(CTooltipManager, CObject)
 IMPLEMENT_DYNAMIC(CWinAppEx, CWinApp)
-IMPLEMENT_DYNAMIC(CMFCStatusBar, CPane)
+CRuntimeClass* AFXAPI CMFCStatusBar::_GetBaseClass() { return CPane::GetThisClass(); }
+CRuntimeClass CMFCStatusBar::classCMFCStatusBar = {
+    "CMFCStatusBar", 1056, 0xFFFF, nullptr, &CMFCStatusBar::_GetBaseClass, nullptr, nullptr};
 IMPLEMENT_DYNAMIC(CMFCRibbonCaptionButton, CMFCRibbonBaseElement)
 IMPLEMENT_DYNAMIC(CMFCRibbonCategoryScroll, CMFCRibbonButton)
 IMPLEMENT_DYNAMIC(CMFCRibbonContextCaption, CObject)
@@ -320,33 +325,33 @@ CMFCToolBarButton* CloneToolBarButton(const CMFCToolBarButton& button) {
     }
     if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarFontComboBox))) {
         auto* cloned = new (std::nothrow) CMFCToolBarFontComboBox;
-        if (cloned) impl__CopyFrom_CMFCToolBarFontComboBox__MEAAXAEBVCMFCToolBarButton___Z(cloned, &button);
+        if (cloned) openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarFontComboBox__MEAAXAEBVCMFCToolBarButton___Z)(cloned, &button);
         return cloned;
     }
     if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarFontSizeComboBox))) {
         auto* cloned = new (std::nothrow) CMFCToolBarFontSizeComboBox;
         if (cloned) {
-            impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z(cloned, &button);
+            openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z)(cloned, &button);
             cloned->m_nLogVert = static_cast<const CMFCToolBarFontSizeComboBox&>(button).m_nLogVert;
         }
         return cloned;
     }
     if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarComboBoxButton))) {
         auto* cloned = new (std::nothrow) CMFCToolBarComboBoxButton();
-        if (cloned) impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z(cloned, &button);
+        if (cloned) openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarComboBoxButton__UEAAXAEBVCMFCToolBarButton___Z)(cloned, &button);
         return cloned;
     }
     if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarEditBoxButton))) {
         auto* cloned = new (std::nothrow) CMFCToolBarEditBoxButton();
         if (cloned) {
-            impl__CopyFrom_CMFCToolBarEditBoxButton__UEAAXAEBVCMFCToolBarButton___Z(cloned, &button);
+            openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarEditBoxButton__UEAAXAEBVCMFCToolBarButton___Z)(cloned, &button);
             OpenMFC_CopyEditButtonState(cloned, static_cast<const CMFCToolBarEditBoxButton*>(&button));
         }
         return cloned;
     }
     if (button.IsKindOf(RUNTIME_CLASS(CMFCToolBarDateTimeCtrl))) {
         auto* cloned = new (std::nothrow) CMFCToolBarDateTimeCtrl;
-        if (cloned) impl__CopyFrom_CMFCToolBarDateTimeCtrl__UEAAXAEBVCMFCToolBarButton___Z(cloned, &button);
+        if (cloned) openmfc::detail::Virtual<7>(impl__CopyFrom_CMFCToolBarDateTimeCtrl__UEAAXAEBVCMFCToolBarButton___Z)(cloned, &button);
         return cloned;
     }
     return new (std::nothrow) CMFCToolBarButton(button);

@@ -10,6 +10,7 @@
 #include <cwchar>
 #include <cstdlib>
 #include <cstring>
+#include "detail/ClassTables.h"
 
 // CMFCRibbonInfoLoader is not declared in include/openmfc. Its constructor
 // (RVA 0x10c6b0, mfc140u) places m_Info at +0x08 and clears m_hInstance at
@@ -129,6 +130,7 @@ void loader_gd_init() {
 // Symbol: ??0CMFCRibbonInfoLoader@@QEAA@AEAVCMFCRibbonInfo@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonInfoLoader__QEAA_AEAVCMFCRibbonInfo___Z(
     void* pThis, void* info) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonInfoLoader);
     // Retail RVA 0x10c6b0 (mfc140u) stores m_Info at +0x08, installs its
     // vftable, and clears m_hInstance at +0x10 (local equivalent table, see
     // loader_vftable).

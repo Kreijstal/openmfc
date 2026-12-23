@@ -8,6 +8,7 @@
 #include "openmfc/afxdisp.h"
 #include "openmfc/afxmfc.h"
 #include <utility>
+#include "detail/VirtualCall.h"
 
 using namespace openmfc::detail::olecore;
 using namespace openmfc::detail::storage;
@@ -252,7 +253,7 @@ struct Recording {
     HDC attributes = nullptr;
     HMETAFILE Finish() {
         if (!dc.m_hDC) return nullptr;
-        impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&dc, nullptr);
+        openmfc::detail::Virtual<5>(impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z)(&dc, nullptr);
         return ::CloseMetaFile(impl__Detach_CDC__QEAAPEAUHDC____XZ(&dc));
     }
     ~Recording() {
@@ -273,7 +274,7 @@ BOOL COleServerItem::GetMetafileData(FORMATETC* format, STGMEDIUM* medium) {
         ::DeleteMetaFile(::CloseMetaFile(handle));
         return FALSE;
     }
-    impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z(&recording.dc, recording.attributes);
+    openmfc::detail::Virtual<5>(impl__SetAttribDC_CMetaFileDC__UEAAXPEAUHDC_____Z)(&recording.dc, recording.attributes);
     const auto aspect = static_cast<DVASPECT>(format->dwAspect);
     CSize size(0, 0);
     if (!OnDrawEx(&recording.dc, aspect, size)) return FALSE;

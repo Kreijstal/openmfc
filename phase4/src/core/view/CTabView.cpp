@@ -6,6 +6,7 @@
 #include "detail/WindowCreationSupport.h"
 #include "openmfc/afxmfc.h"
 #include <new>
+#include "detail/VirtualCall.h"
 
 extern "C" int MS_ABI impl__OnCreate_CView__IEAAHPEAUtagCREATESTRUCTW___Z(CView*, CREATESTRUCTW*);
 extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(CView*, CWnd*, UINT, UINT);
@@ -96,7 +97,7 @@ extern "C" CView* MS_ABI impl__GetActiveView_CTabView__QEBAPEAVCView__XZ(const C
 
 // Symbol: ?SetActiveView@CTabView@@QEAAHH@Z
 extern "C" int MS_ABI impl__SetActiveView_CTabView__QEAAHH_Z(CTabView* self, int index) {
-    return impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(&self->m_wndTabs, index);
+    return openmfc::detail::Virtual<135>(impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z)(&self->m_wndTabs, index);
 }
 
 // Symbol: ?RemoveView@CTabView@@QEAAHH@Z
@@ -168,7 +169,7 @@ extern "C" int MS_ABI impl__OnMouseActivate_CTabView__IEAAHPEAVCWnd__II_Z(CTabVi
 // Symbol: ?OnPrintClient@CTabView@@IEAA_JPEAVCDC@@I@Z
 extern "C" __int64 MS_ABI impl__OnPrintClient_CTabView__IEAA_JPEAVCDC__I_Z(CTabView* self, CDC* pDC, unsigned int flags) {
     if (flags & PRF_CLIENT)
-        impl__OnDraw_CMFCTabCtrl__UEAAXPEAVCDC___Z(&self->m_wndTabs, pDC);
+        openmfc::detail::Virtual<184>(impl__OnDraw_CMFCTabCtrl__UEAAXPEAVCDC___Z)(&self->m_wndTabs, pDC);
     return 0;
 }
 

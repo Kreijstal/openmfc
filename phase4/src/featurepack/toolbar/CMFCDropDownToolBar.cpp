@@ -1,6 +1,7 @@
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCDropDownSupport.h"
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 extern "C" BOOL impl__m_bCustomizeMode_CMFCToolBar__1HA;
 extern "C" void MS_ABI impl__OnChangeHot_CMFCToolBar__UEAAXH_Z(CMFCToolBar*, int);
@@ -47,7 +48,7 @@ void CMFCDropDownToolBar::OnMouseMove(UINT, CPoint point) {
         ::InvalidateRect(m_hWnd, next->m_rect, TRUE);
     }
     ::UpdateWindow(m_hWnd);
-    impl__OnChangeHot_CMFCToolBar__UEAAXH_Z(this, index);
+    openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCToolBar__UEAAXH_Z)(this, index);
 }
 
 void CMFCDropDownToolBar::OnLButtonUp(UINT flags, CPoint point) {

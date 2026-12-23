@@ -77,6 +77,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // Sibling thunks, each declared with the signature its mangled name describes;
 // the file that defines each one (with a // Symbol: marker) is named.
@@ -186,26 +188,26 @@ HBITMAP ChildOnGetIconicLivePreviewBitmap(CMDIChildWndEx* p, int bIsMDIChildActi
 int ChildOnTaskbarTabThumbnailStretch(CMDIChildWndEx* p, HBITMAP hDst, const CRect& rDst,
                                       HBITMAP hSrc, const CRect& rSrc) {
     if (VptrInThisModule(p)) {
-        return impl__OnTaskbarTabThumbnailStretch_CMDIChildWndEx__UEAAHPEAUHBITMAP____AEBVCRect__01_Z(
+        return openmfc::detail::Virtual<130>(impl__OnTaskbarTabThumbnailStretch_CMDIChildWndEx__UEAAHPEAUHBITMAP____AEBVCRect__01_Z)(
             p, hDst, rDst, hSrc, rSrc);
     }
     return reinterpret_cast<PFN_ThumbnailStretch>(SlotAt(p, 0x410))(
         p, hDst, reinterpret_cast<const RECT*>(&rDst), hSrc, reinterpret_cast<const RECT*>(&rSrc));
 }
 CWnd* ChildGetTaskbarPreviewWnd(CMDIChildWndEx* p) {
-    if (VptrInThisModule(p)) return impl__GetTaskbarPreviewWnd_CMDIChildWndEx__UEAAPEAVCWnd__XZ(p);
+    if (VptrInThisModule(p)) return openmfc::detail::Virtual<131>(impl__GetTaskbarPreviewWnd_CMDIChildWndEx__UEAAPEAVCWnd__XZ)(p);
     return reinterpret_cast<PFN_GetPreviewWnd>(SlotAt(p, 0x418))(p);
 }
 void ChildOnPressTaskbarThmbnailCloseButton(CMDIChildWndEx* p) {
     if (VptrInThisModule(p)) {
-        impl__OnPressTaskbarThmbnailCloseButton_CMDIChildWndEx__UEAAXXZ(p);
+        openmfc::detail::Virtual<132>(impl__OnPressTaskbarThmbnailCloseButton_CMDIChildWndEx__UEAAXXZ)(p);
         return;
     }
     reinterpret_cast<PFN_Void0>(SlotAt(p, 0x420))(p);
 }
 void ChildOnTaskbarTabThumbnailActivate(CMDIChildWndEx* p, unsigned int nState, CWnd* pWndOther, int bMinimized) {
     if (VptrInThisModule(p)) {
-        impl__OnTaskbarTabThumbnailActivate_CMDIChildWndEx__UEAAXIPEAVCWnd__H_Z(p, nState, pWndOther, bMinimized);
+        openmfc::detail::Virtual<133>(impl__OnTaskbarTabThumbnailActivate_CMDIChildWndEx__UEAAXIPEAVCWnd__H_Z)(p, nState, pWndOther, bMinimized);
         return;
     }
     reinterpret_cast<PFN_ThumbnailActivate>(SlotAt(p, 0x428))(p, nState, pWndOther, bMinimized);
@@ -213,14 +215,14 @@ void ChildOnTaskbarTabThumbnailActivate(CMDIChildWndEx* p, unsigned int nState, 
 int ChildOnTaskbarTabThumbnailMouseActivate(CMDIChildWndEx* p, CWnd* pDesktopWnd,
                                             unsigned int nHitTest, unsigned int message) {
     if (VptrInThisModule(p)) {
-        return impl__OnTaskbarTabThumbnailMouseActivate_CMDIChildWndEx__UEAAHPEAVCWnd__II_Z(
+        return openmfc::detail::Virtual<134>(impl__OnTaskbarTabThumbnailMouseActivate_CMDIChildWndEx__UEAAHPEAVCWnd__II_Z)(
             p, pDesktopWnd, nHitTest, message);
     }
     return reinterpret_cast<PFN_ThumbnailMouseAct>(SlotAt(p, 0x430))(p, pDesktopWnd, nHitTest, message);
 }
 void ChildActivateTopLevelFrame(CMDIChildWndEx* p) {
     if (VptrInThisModule(p)) {
-        impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(p);
+        openmfc::detail::Virtual<138>(impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ)(p);
         return;
     }
     reinterpret_cast<PFN_Void0>(SlotAt(p, 0x450))(p);
@@ -233,11 +235,11 @@ void WndOnDrawIconicThumbnailOrLivePreview(CWnd* pWnd, CDC* pDC, const CRect& re
     if (VptrInThisModule(pWnd)) {
         if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                 pWnd, impl__GetThisClass_CHtmlView__SAPEAUCRuntimeClass__XZ())) {
-            impl__OnDrawIconicThumbnailOrLivePreview_CHtmlView__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z(
+            openmfc::detail::Virtual<38>(impl__OnDrawIconicThumbnailOrLivePreview_CHtmlView__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z)(
                 pWnd, pDC, &rcCopy, size, bIsThumbnail, pbAlphaChannelSet);
             return;
         }
-        impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z(
+        openmfc::detail::Virtual<38>(impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z)(
             pWnd, pDC, rect, CSize(cx, cy), bIsThumbnail, pbAlphaChannelSet);
         return;
     }
@@ -363,6 +365,7 @@ HBITMAP Create32bppDib(int nWidth, int nHeight, void** ppBits) {
 // retail has no NULL check.
 // Symbol: ??0CMDITabProxyWnd@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMDITabProxyWnd__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMDITabProxyWnd);
     if (pThis == nullptr) return pThis;
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);

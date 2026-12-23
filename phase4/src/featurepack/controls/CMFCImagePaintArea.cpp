@@ -3,6 +3,7 @@
 #include "detail/CMFCImageEditorSupport.h"
 #include <cstring>
 #include "detail/MessageMapEntries.h"
+#include "detail/VirtualCall.h"
 
 OPENMFC_BEGIN_MESSAGE_MAP(CMFCImagePaintArea, CWnd)
     ON_WM_LBUTTONDOWN()
@@ -576,7 +577,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMFCImagePaintArea__IEAAXIVCPoint___Z(
         }
         CGdiObject* pOldBitmap = SelectGdi(p, SafeHandle(p->m_pBitmap));
         CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(&p->m_memDC, &p->m_penDraw);
-        CGdiObject* pOldBrush = impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(&p->m_memDC, NULL_BRUSH);
+        CGdiObject* pOldBrush = openmfc::detail::Virtual<11>(impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z)(&p->m_memDC, NULL_BRUSH);
         if (p->m_Mode == kModeRect)
             ::Rectangle(p->m_memDC.m_hDC, rd.left, rd.top, rd.right, rd.bottom);
         else
@@ -675,7 +676,7 @@ extern "C" void MS_ABI impl__OnMouseMove_CMFCImagePaintArea__IEAAXIVCPoint___Z(
     auto* pDC = &clientDC;
     ::IntersectClipRect(pDC->m_hDC, rectDraw.left, rectDraw.top, rectDraw.right, rectDraw.bottom);
     CPen* pOldPen = impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(pDC, &p->m_penStretch);
-    CGdiObject* pOldBrush = impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z(pDC, NULL_BRUSH);
+    CGdiObject* pOldBrush = openmfc::detail::Virtual<11>(impl__SelectStockObject_CDC__UEAAPEAVCGdiObject__H_Z)(pDC, NULL_BRUSH);
     const int nOldROP = impl__SetROP2_CDC__QEAAHH_Z(pDC, R2_NOT);
 
     for (int pass = 0; pass < 2; ++pass) {

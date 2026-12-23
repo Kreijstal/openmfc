@@ -6,6 +6,7 @@
 #include "detail/ViewMessageMap.h"
 
 #include <cstddef>
+#include "detail/ClassTables.h"
 
 // The class is opaque in include/openmfc. This local view records the retail
 // destructor's embedded CMFCAcceleratorKey at +0xf8 and the enclosing size.
@@ -189,6 +190,7 @@ extern "C" void MS_ABI impl__SetAccelFlag_CMFCAcceleratorKeyAssignCtrl__IEAAXEH_
 // the helper and base construction plus data initialization are retained.
 // Symbol: ??0CMFCAcceleratorKeyAssignCtrl@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCAcceleratorKeyAssignCtrl__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCAcceleratorKeyAssignCtrl);
     if (!pThis) return pThis;
     auto* s = reinterpret_cast<S_AccelKeyAssignCtrlDtor*>(pThis);
     impl___0CWnd__QEAA_XZ(pThis);

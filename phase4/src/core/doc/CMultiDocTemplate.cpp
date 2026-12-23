@@ -83,10 +83,14 @@ extern "C" void MS_ABI impl__SetDefaultTitle_CMultiDocTemplate__UEAAXPEAVCDocume
     CMultiDocTemplate* pThis, CDocument* pDoc)
 {
     if (!pThis || !pDoc) return;
+    // A type with a name numbers its documents.
     CString name, title;
-    if (!pThis->CDocTemplate::GetDocString(name, kDocName) || name.IsEmpty()) name = L"Untitled";
-    title.Format(L"%s%u", name.GetString(), ++pThis->m_nUntitledCount);
-    pDoc->CDocument::SetTitle(title.GetString());
+    if (pThis->GetDocString(name, kDocName) && !name.IsEmpty()) {
+        title.Format(L"%s%u", name.GetString(), ++pThis->m_nUntitledCount);
+    } else if (!title.LoadString(0xf003)) {   // AFX_IDS_UNTITLED
+        title = L"Untitled";
+    }
+    pDoc->SetTitle(title);
 }
 // Symbol: ?GetRuntimeClass@CMultiDocTemplate@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMultiDocTemplate__UEBAPEAUCRuntimeClass__XZ(const CMultiDocTemplate*) { return &CMultiDocTemplate::classCMultiDocTemplate; }

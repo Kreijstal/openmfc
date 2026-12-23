@@ -4,6 +4,7 @@
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "detail/RibbonSerialization.h"
 #include "detail/RibbonElementSideState.h"
+#include "detail/ClassTables.h"
 
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonUndoButton__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__SelectItem_CMFCRibbonGallery__QEAAXH_Z(CMFCRibbonGallery*, int);
@@ -138,23 +139,26 @@ LRESULT CALLBACK TrackUndoHighlight(HWND window, UINT msg, WPARAM wp, LPARAM lp,
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WHH@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WHH_Z(
     void* pThis, UINT id, const wchar_t* text, int smallIndex, int largeIndex) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonUndoButton);
     return pThis ? new (pThis) UndoButton(id, text, smallIndex, largeIndex) : nullptr;
 }
 
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@IPEB_WPEAUHICON__@@@Z
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_IPEB_WPEAUHICON_____Z(
     void* pThis, UINT id, const wchar_t* text, HICON icon) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonUndoButton);
     return pThis ? new (pThis) UndoButton(id, text, -1, -1, icon) : nullptr;
 }
 
 // Symbol: ??0CMFCRibbonUndoButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCRibbonUndoButton__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCRibbonUndoButton);
     return pThis ? new (pThis) UndoButton() : nullptr;
 }
 
 // Symbol: ??1CMFCRibbonUndoButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCRibbonUndoButton__UEAA_XZ(UndoButton* pThis) {
-    if (pThis) pThis->~UndoButton();
+    if (pThis) pThis->UndoButton::~UndoButton();
 }
 
 // Symbol: ?AddUndoAction@CMFCRibbonUndoButton@@QEAAXPEB_W@Z

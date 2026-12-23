@@ -51,6 +51,8 @@
 #include <cstddef>
 #include <cstring>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 // ---------------------------------------------------------------------------
 // Thunks this file calls (definitions named on each line; parameter lists are
@@ -222,7 +224,7 @@ HWND ButtonGetHwnd(CMFCToolBarComboBoxButton* b) {
 // m_combo.NotifyCommand(iNotifyCode) -- vslot 0x90 (18).  Base: the export.
 int ButtonNotifyCommand(CMFCToolBarComboBoxButton* b, int iNotifyCode) {
     if (!VptrInThisModule(b)) return reinterpret_cast<PFN_NotifyCommand>(SlotAt(b, 0x90))(b, iNotifyCode);
-    return impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z(b, iNotifyCode);
+    return openmfc::detail::Virtual<18>(impl__NotifyCommand_CMFCToolBarComboBoxButton__UEAAHH_Z)(b, iNotifyCode);
 }
 // new (pOut) CString(m_combo.GetPrompt()) -- vslot 0x1e8 (61).  Base: the header
 // inline, which returns an empty CString.  pOut is uninitialised storage; the
@@ -280,6 +282,7 @@ void* g_ownVptr = nullptr;
 // destructor can restore it (mirroring retail's own vptr store there).
 // Symbol: ??0CMFCToolBarComboBoxEdit@@QEAA@AEAVCMFCToolBarComboBoxButton@@@Z
 extern "C" void* MS_ABI impl___0CMFCToolBarComboBoxEdit__QEAA_AEAVCMFCToolBarComboBoxButton___Z(void* pThis, void* pButton) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCToolBarComboBoxEdit);
     if (pThis == nullptr) return pThis;
     impl___0CWnd__QEAA_XZ(pThis);
     if (g_ownVptr == nullptr) g_ownVptr = *static_cast<void**>(pThis);
@@ -358,7 +361,7 @@ extern "C" void MS_ABI impl__OnContextMenu_CMFCToolBarComboBoxEdit__IEAAXPEAVCWn
                 HMENU hPopup = ::GetSubMenu(hMenu, 0);
                 if (hPopup != nullptr) {
                     if (CContextMenuManager* pManager = CurrentContextMenuManager()) {
-                        impl__ShowPopupMenu_CContextMenuManager__UEAAPEAVCMFCPopupMenu__PEAUHMENU____HHPEAVCWnd__HHH_Z(
+                        openmfc::detail::Virtual<5>(impl__ShowPopupMenu_CContextMenuManager__UEAAPEAVCMFCPopupMenu__PEAUHMENU____HHPEAVCWnd__HHH_Z)(
                             pManager, hPopup, x, y, pWndParent, FALSE, TRUE, FALSE);
                     } else {
                         ::TrackPopupMenu(hPopup, TPM_CENTERALIGN, x, y, 0,
@@ -497,9 +500,9 @@ extern "C" void MS_ABI impl__OnPaint_CMFCToolBarComboBoxEdit__IEAAXXZ(void* pThi
     EnsureGlobalDataInitialized();
     COLORREF clrGrayedText = 0;
     std::memcpy(&clrGrayedText, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + kGlobalDataClrGrayedText, sizeof clrGrayedText);
-    impl__SetTextColor_CDC__UEAAKK_Z(pDC, clrGrayedText);
+    openmfc::detail::Virtual<14>(impl__SetTextColor_CDC__UEAAKK_Z)(pDC, clrGrayedText);
     EnsureGlobalDataInitialized();
-    CFont* pOldFont = impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(
+    CFont* pOldFont = openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(
         pDC, static_cast<CFont*>(GlobalGdiObject(kGlobalDataFontRegular)));
     ::InflateRect(&rect, -1, -1);
     {
@@ -507,7 +510,7 @@ extern "C" void MS_ABI impl__OnPaint_CMFCToolBarComboBoxEdit__IEAAXXZ(void* pThi
         impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(pDC, static_cast<const wchar_t*>(prompt.Str()),
             prompt.Str().GetLength(), &rect, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     }
-    impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z(pDC, pOldFont);
+    openmfc::detail::Virtual<12>(impl__SelectObject_CDC__UEAAPEAVCFont__PEAV2__Z)(pDC, pOldFont);
     impl___1CPaintDC__UEAA_XZ(pDC);
 }
 
@@ -700,5 +703,5 @@ bool openmfc::detail::AttachToolBarComboEditor(CEdit& edit) {
 extern "C" int MS_ABI impl__PreTranslateMessage_CMFCToolBarComboBoxEdit__UEAAHPEAUtagMSG___Z(void* edit, MSG* message) {
     if (!edit || !message) return FALSE;
     if (HandleComboEditorInput(edit, message)) return TRUE;
-    return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(W(edit), message);
+    return openmfc::detail::Virtual<69>(impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z)(W(edit), message);
 }

@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <new>
+#include "detail/ClassTables.h"
+#include "detail/VirtualCall.h"
 
 using namespace openmfc::detail::cmfccustomizemenubutton;
 
@@ -176,7 +178,7 @@ BOOL CZMenuButton::OnClickMenuItem() {
         auto* original = static_cast<CMFCToolBarButton*>(defaults.GetAt(defaults.FindIndex(m_uiIndex)));
         if (!original) return FALSE;
         const int pos = m_uiIndex < toolbar->GetCount() ? static_cast<int>(m_uiIndex) : -1;
-        const int inserted = impl__InsertButton_CMFCToolBar__UEAAHAEBVCMFCToolBarButton___J_Z(toolbar, original, pos);
+        const int inserted = openmfc::detail::Virtual<211>(impl__InsertButton_CMFCToolBar__UEAAHAEBVCMFCToolBarButton___J_Z)(toolbar, original, pos);
         if (inserted < 0) return FALSE;
         auto* parent = m_pWndParent;
         if (parent && parent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar)))
@@ -191,7 +193,7 @@ BOOL CZMenuButton::OnClickMenuItem() {
             }
         }
         m_uiIndex = static_cast<UINT>(inserted);
-        if (m_bAddSpr) impl__InsertSeparator_CMFCToolBar__UEAAH_J_Z(toolbar, inserted + 1);
+        if (m_bAddSpr) openmfc::detail::Virtual<212>(impl__InsertSeparator_CMFCToolBar__UEAAH_J_Z)(toolbar, inserted + 1);
         m_bExist = m_bShow = TRUE;
         PresentCommands().Add(static_cast<int>(original->m_nID), TRUE);
     }
@@ -242,17 +244,19 @@ extern "C" int MS_ABI impl__OnClickMenuItem_CMFCCustomizeMenuButton__MEAAHXZ(
 }
 // Symbol: ??0CMFCCustomizeMenuButton@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMFCCustomizeMenuButton__QEAA_XZ(void* pThis) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCCustomizeMenuButton);
     return pThis ? ::new(pThis) CZMenuButton : nullptr;
 }
 // Symbol: ??0CMFCCustomizeMenuButton@@QEAA@IPEAUHMENU__@@HPEB_WH@Z
 extern "C" void* MS_ABI impl___0CMFCCustomizeMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(
     void* pThis, unsigned int uiID, HMENU hMenu, int image,
     const wchar_t* text, int userButton) {
+    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CMFCCustomizeMenuButton);
     return pThis ? ::new(pThis) CZMenuButton(uiID, hMenu, image, text, userButton) : nullptr;
 }
 // Symbol: ??1CMFCCustomizeMenuButton@@UEAA@XZ
 extern "C" void MS_ABI impl___1CMFCCustomizeMenuButton__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CZMenuButton*>(pThis)->~CZMenuButton();
+    if (pThis) static_cast<CZMenuButton*>(pThis)->CZMenuButton::~CZMenuButton();
 }
 
 // Symbol: ?OnDraw@CMFCCustomizeMenuButton@@MEAAXPEAVCDC@@AEBVCRect@@PEAVCMFCToolBarImages@@HHHHH@Z

@@ -19,7 +19,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSliderCtrl__SAPEAUCRuntimeC
 extern "C" int MS_ABI impl__CreateEx_CSliderCtrl__UEAAHKKAEBUtagRECT__PEAVCWnd__I_Z(
     CSliderCtrl* pThis, DWORD dwExStyle, DWORD dwStyle, const RECT* pRect, CWnd* pParentWnd, UINT nID) {
     if (!pThis || !pRect) return FALSE;
-    return pThis->CWnd::CreateEx(dwExStyle, L"msctls_trackbar32", L"", dwStyle, pRect->left, pRect->top,
+    return static_cast<CWnd*>(pThis)->CreateEx(dwExStyle, L"msctls_trackbar32", L"", dwStyle, pRect->left, pRect->top,
                            pRect->right - pRect->left, pRect->bottom - pRect->top,
                            pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr, (HMENU)(uintptr_t)nID, nullptr);
 }
@@ -36,7 +36,9 @@ extern "C" void MS_ABI impl__GetRange_CSliderCtrl__QEBAXAEAH0_Z(
 extern "C" void MS_ABI impl__SetRange_CSliderCtrl__QEAAXHHH_Z(
     CSliderCtrl* pThis, int nMin, int nMax, int bRedraw) {
     if (!pThis || !pThis->m_hWnd) return;
-    ::SendMessageW(pThis->m_hWnd, TBM_SETRANGE, bRedraw ? TRUE : FALSE, MAKELPARAM(nMin, nMax));
+    // TBM_SETRANGE would cut the values to 16 bits.
+    ::SendMessageW(pThis->m_hWnd, TBM_SETRANGEMIN, bRedraw, nMin);
+    ::SendMessageW(pThis->m_hWnd, TBM_SETRANGEMAX, bRedraw, nMax);
 }
 // Symbol: ?GetSelection@CSliderCtrl@@QEBAXAEAH0@Z
 extern "C" void MS_ABI impl__GetSelection_CSliderCtrl__QEBAXAEAH0_Z(
