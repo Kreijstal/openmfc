@@ -235,10 +235,12 @@ private:
 };
 
 // A filled rectangle with an outline of one pixel.
-void Box(CDC* dc, const CRect& rect, HPEN outline, HGDIOBJ fill) {
+void Box(CDC* dc, const CRect& rect, HPEN outline, HGDIOBJ fill, bool rounded = false) {
     const HDC target = dc->GetSafeHdc();
     const HGDIOBJ pen = ::SelectObject(target, outline), brush = ::SelectObject(target, fill);
-    ::Rectangle(target, rect.left, rect.top, rect.right, rect.bottom);
+    // On Windows the smallest rounding leaves out the pixels at the corners. Wine draws them.
+    if (rounded) ::RoundRect(target, rect.left, rect.top, rect.right, rect.bottom, 2, 2);
+    else ::Rectangle(target, rect.left, rect.top, rect.right, rect.bottom);
     ::SelectObject(target, brush);
     ::SelectObject(target, pen);
 }
@@ -816,7 +818,7 @@ extern "C" void MS_ABI impl__OnDrawMenuScrollButton_CMFCVisualManagerOfficeXP__M
     DrawImage(pDC, bIsScrollDown ? ArrowDown : ArrowUp, rect);
     if (bIsHighlited) {
         rect.DeflateRect(1, 1);
-        Box(pDC, rect, SolidPen(Global().clrBarShadow), ::GetStockObject(NULL_BRUSH));
+        Box(pDC, rect, SolidPen(Global().clrBarShadow), ::GetStockObject(NULL_BRUSH), true);
     }
 }
 
@@ -909,11 +911,11 @@ extern "C" unsigned long MS_ABI impl__OnDrawPaneCaption_CMFCVisualManagerOfficeX
     int bActive, CRect rectCaption, CRect /*rectButtons*/)
 {
     if (!bActive) {
-        Box(pDC, rectCaption, SolidPen(Global().clrBarShadow), Global().brBarFace.GetSafeHandle());
+        Box(pDC, rectCaption, SolidPen(Global().clrBarShadow), Global().brBarFace.GetSafeHandle(), true);
         return Global().clrBarText;
     }
     rectCaption.InflateRect(1, 1);
-    Box(pDC, rectCaption, SolidPen(Global().clrBarLight), Global().brActiveCaption.GetSafeHandle());
+    Box(pDC, rectCaption, SolidPen(Global().clrBarLight), Global().brActiveCaption.GetSafeHandle(), true);
     return Global().clrCaptionText;
 }
 

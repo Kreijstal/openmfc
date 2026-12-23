@@ -1,20 +1,6 @@
 #include "ole_test_control.h"
 #include <msdatsrc.h>
 #include <cstring>
-#include <cstring>
-#include <cstdio>
-#include <dbghelp.h>
-namespace diag {
-inline LONG CALLBACK Report(EXCEPTION_POINTERS* info) {
-    if (info->ExceptionRecord->ExceptionCode != 0xc0000005) return 0;
-    void* frames[40]; const int count = ::CaptureStackBackTrace(0, 40, frames, nullptr);
-    std::printf("DIAG crash at %p kind %llx address %llx\n", info->ExceptionRecord->ExceptionAddress, (unsigned long long)info->ExceptionRecord->ExceptionInformation[0], (unsigned long long)info->ExceptionRecord->ExceptionInformation[1]);
-    for (int i = 0; i < count; ++i) { HMODULE m = nullptr; char name[MAX_PATH] = ""; ::GetModuleHandleExA(6, (LPCSTR)frames[i], &m); ::GetModuleFileNameA(m, name, MAX_PATH); const char* s = std::strrchr(name, '\\'); std::printf("DIAG   %s+%llx\n", s ? s + 1 : name, (unsigned long long)((char*)frames[i] - (char*)m)); }
-    std::fflush(stdout); return 0;
-}
-struct Install { Install() { ::AddVectoredExceptionHandler(1, Report); } }; inline Install install;
-}
-
 
 namespace {
 
