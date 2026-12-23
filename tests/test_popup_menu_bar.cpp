@@ -117,9 +117,13 @@ struct Bar : CMFCPopupMenuBar {
     void add(const Item& item) { CMFCPopupMenuBar::InsertButton(item, -1); }
     void select(int index) { m_iHighlighted = index; }
     void cursor(int index) {
-        CPoint point = index < 0 ? CPoint(-30, -30) : center(index);
-        ClientToScreen(&point);
-        SetCursorPos(point.x, point.y);
+        CPoint point(600, 500), now;   // outside the frame
+        if (index >= 0) {
+            point = center(index);
+            ClientToScreen(&point);
+        }
+        // Windows does not always move the pointer at once.
+        for (int i = 0; i < 50 && !(::SetCursorPos(point.x, point.y) && ::GetCursorPos(&now) && now == point); ++i) ::Sleep(20);
     }
     void move(int index) { cursor(index); OnMouseMove(0, center(index)); }
 
