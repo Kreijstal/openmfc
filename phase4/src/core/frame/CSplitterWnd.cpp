@@ -497,9 +497,16 @@ void CSplitterWnd::RecalcLayout() {
                           vScroll, m_pRowInfo[r].nCurSize - box);
         }
         for (int c = 0; c < m_nCols; ++c)
-            for (int r = 0; r < m_nRows; ++r)
-                mover.Move(::GetDlgItem(m_hWnd, IdFromRowCol(r, c)), m_cxBorder + columns.Offset(c), m_cyBorder + rows.Offset(r),
-                           m_pColInfo[c].nCurSize, m_pRowInfo[r].nCurSize);
+            for (int r = 0; r < m_nRows; ++r) {
+                const HWND pane = ::GetDlgItem(m_hWnd, IdFromRowCol(r, c));
+                CRect place(CPoint(m_cxBorder + columns.Offset(c), m_cyBorder + rows.Offset(r)),
+                            CSize(m_pColInfo[c].nCurSize, m_pRowInfo[r].nCurSize));
+                // A nested splitter and a pane with a sunken edge cover the border of this splitter.
+                const auto* nested = static_cast<CWnd*>(CWnd::FromHandlePermanent(pane));
+                if ((nested && nested->IsKindOf(RUNTIME_CLASS(CSplitterWnd))) ||
+                    (::GetWindowLongPtrW(pane, GWL_EXSTYLE) & WS_EX_CLIENTEDGE)) place.InflateRect(m_cxBorder, m_cyBorder);
+                mover.Move(pane, place.left, place.top, place.Width(), place.Height());
+            }
     }
     DrawAllSplitBars(nullptr, inside.right, inside.bottom);
 }

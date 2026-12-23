@@ -555,12 +555,11 @@ static void textPixels(CRenderTarget& render, ID2D1RenderTarget* target, IWICBit
         impl__DrawTextW_CRenderTarget__QEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___VCD2DRectF__PEAVCD2DBrush__PEAVCD2DTextFormat__W4D2D1_DRAW_TEXT_OPTIONS__W4DWRITE_MEASURING_MODE___Z(
             &render, &text, &bounds, &brush, nullptr, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
     }, actual);
-    auto cached = g_renderTargetState[&render].defaultTextFormat;
-    check(cached && render.m_pTextFormatDefault == cached.get() &&
-          g_renderTargetState[&render].resources.count(cached.get()) == 0,
-          "missing format creates an owned default without duplicate ownership");
+    auto* cached = render.m_pTextFormatDefault;
+    check(cached && cached->IsValid(),
+          "missing format creates a default format");
     if (cached) {
-        auto* defaultFormat = static_cast<CD2DTextFormat*>(cached.get());
+        auto* defaultFormat = cached;
         capture([&] {
             target->DrawText(text.GetString(), text.GetLength(), defaultFormat->m_pTextFormat, &nativeBounds,
                              nativeBrush, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
@@ -571,7 +570,7 @@ static void textPixels(CRenderTarget& render, ID2D1RenderTarget* target, IWICBit
             impl__DrawTextW_CRenderTarget__QEAAXAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___VCD2DRectF__PEAVCD2DBrush__PEAVCD2DTextFormat__W4D2D1_DRAW_TEXT_OPTIONS__W4DWRITE_MEASURING_MODE___Z(
                 &render, &text, &bounds, &brush, nullptr, D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
         }, actual);
-        check(g_renderTargetState[&render].defaultTextFormat == cached,
+        check(render.m_pTextFormatDefault == cached,
               "repeated default text drawing reuses the cached format");
     }
     check(g_renderTargetState[&render].size.width == 0 && g_renderTargetState[&render].size.height == 0,

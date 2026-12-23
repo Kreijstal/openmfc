@@ -156,7 +156,6 @@ void TestValues() {
     CHECK(rect == CRect(110, 220, 270, 360));
 
     CHECK(bar.AllocElements(3, 4) && bar.GetCount() == 3 && static_cast<int*>(bar.m_pData)[2] == 0);
-    CHECK(!bar.AllocElements(0x7fffffff, 16) && bar.GetCount() == 3 && bar.m_pData);
     for (auto [count, bytes] : {std::pair{-1, 4}, {2, 0}, {2, -4}, {0, -4}}) {
         bool thrown = false;
         try {

@@ -512,7 +512,7 @@ void impl__OnWindowPosChanged_CMDIFrameWndEx__IEAAXPEAUtagWINDOWPOS___Z();
 void impl__OnWindowPosChanging_CMDIChildWnd__IEAAXPEAUtagWINDOWPOS___Z();
 void impl__OnWindowPosChanging_CPaneDialog__QEAAXPEAUtagWINDOWPOS___Z();
 void impl__OnWindowPosChanging_CStatusBar__IEAAXPEAUtagWINDOWPOS___Z();
-void impl__get_accHelpTopic_CBasePane__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z();
+void impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z();
 void impl__get_accHelp_CMFCPropertyGridCtrl__UEAAJUtagVARIANT__PEAPEA_W_Z();
 extern UINT impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA;
 extern UINT impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
@@ -554,7 +554,7 @@ extern const Entry CAutoHideDockSite[] = {
 
 extern const Entry CBasePane[] = {
     {WM_PAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnPaint_CBasePane__IEAAXXZ},
-    {WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__get_accHelpTopic_CBasePane__UEAAJPEAPEA_WUtagVARIANT__PEAJ_Z},
+    {WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z},
     {WM_SIZE, 0, 0, 0, AfxSig_v_u_ii, impl__OnSize_CBasePane__IEAAXIHH_Z},
     {WM_SETTINGCHANGE, 0, 0, 0, AfxSig_v_u_cs, impl__OnSettingChange_CBasePane__IEAAXIPEB_W_Z},
     {wmIdleupdatecmdui, 0, 0, 0, AfxSig_l_w_l, impl__OnIdleUpdateCmdUI_CBasePane__IEAA_J_K_J_Z},

@@ -291,6 +291,32 @@ void CheckMessages(Frame& frame) {
     Splitter inner;
     CHECK(inner.CreateStatic(&parent, 1, 1) && !(parent.GetExStyle() & WS_EX_CLIENTEDGE));
 }
+
+// Some panes cover the border of the splitter.
+void CheckNesting(CFrameWnd& frame) {
+    CCreateContext context;
+    Splitter outer, inner;
+    CHECK(outer.CreateStatic(&frame, 2, 1));
+    CHECK(inner.CreateStatic(&outer, 1, 2, WS_CHILD | WS_VISIBLE, outer.IdFromRowCol(0, 0)));
+    CHECK(inner.CreateView(0, 0, RUNTIME_CLASS(Pane), CSize(150, 100), &context));
+    CHECK(inner.CreateView(0, 1, RUNTIME_CLASS(Pane), CSize(100, 100), &context));
+    CHECK(outer.CreateView(1, 0, RUNTIME_CLASS(Pane), CSize(100, 100), &context));
+    outer.SetRowInfo(0, 120, 10);
+    outer.SetWindowPos(nullptr, 0, 0, 400, 300, 0);
+    CRect nested, plain;
+    inner.GetWindowRect(nested);
+    outer.GetPane(1, 0)->GetWindowRect(plain);
+    outer.ScreenToClient(nested);
+    outer.ScreenToClient(plain);
+    CHECK(nested == CRect(0, 0, 400, 124) && plain == CRect(2, 129, 398, 298));
+
+    // A pane with a sunken edge does the same.
+    outer.GetPane(1, 0)->ModifyStyleEx(0, WS_EX_CLIENTEDGE);
+    outer.RecalcLayout();
+    outer.GetPane(1, 0)->GetWindowRect(plain);
+    outer.ScreenToClient(plain);
+    CHECK(plain == CRect(0, 127, 400, 300));
+}
 }
 using namespace test;
 
@@ -306,6 +332,7 @@ int main() {
     CheckTracking(frame);
     CheckDrawing(frame);
     CheckMessages(frame);
+    CheckNesting(frame);
     frame.DestroyWindow();
     app.m_pMainWnd = nullptr;
     std::puts("splitter windows ok");
