@@ -8,9 +8,24 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <cstring>
+#include <cstdio>
+#include <dbghelp.h>
+namespace diag {
+inline LONG CALLBACK Report(EXCEPTION_POINTERS* info) {
+    if (info->ExceptionRecord->ExceptionCode != 0xc0000005) return 0;
+    void* frames[40]; const int count = ::CaptureStackBackTrace(0, 40, frames, nullptr);
+    std::printf("DIAG crash at %p kind %llx address %llx\n", info->ExceptionRecord->ExceptionAddress, (unsigned long long)info->ExceptionRecord->ExceptionInformation[0], (unsigned long long)info->ExceptionRecord->ExceptionInformation[1]);
+    for (int i = 0; i < count; ++i) { HMODULE m = nullptr; char name[MAX_PATH] = ""; ::GetModuleHandleExA(6, (LPCSTR)frames[i], &m); ::GetModuleFileNameA(m, name, MAX_PATH); const char* s = std::strrchr(name, '\\'); std::printf("DIAG   %s+%llx\n", s ? s + 1 : name, (unsigned long long)((char*)frames[i] - (char*)m)); }
+    std::fflush(stdout); return 0;
+}
+struct Install { Install() { ::AddVectoredExceptionHandler(1, Report); } }; inline Install install;
+}
+
 
 namespace {
-#define CHECK(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
+#define CHECK_(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
+#define CHECK(...) do { std::printf("DIAG line %d\n", __LINE__); CHECK_((__VA_ARGS__)); } while (0)
 
 using Info = CMFCRibbonInfo;
 using Parser = Info::XRibbonInfoParser;
