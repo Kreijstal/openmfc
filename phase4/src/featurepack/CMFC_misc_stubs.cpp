@@ -1,19 +1,24 @@
-// Auto-generated remaining non-class stub implementations
-// Kept intentionally grouped to ensure ABI coverage while class-specific
-// source placement is unresolved.
-#include <cstddef>
-#include <cwchar>
-#include <cstring>
-#include <cstdlib>
-#include <iterator>
-#include <string>
+// Exported functions and objects that belong to no class: registration of OLE
+// servers and controls, menu merging, URLs, window classes, global objects.
 #include <windows.h>
 #include <objbase.h>
 #include <ocidl.h>
+#include <prsht.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+
+#include <cstdlib>
+#include <cstring>
+#include <cwchar>
+#include <iterator>
+#include <new>
+#include <string>
+
 #include "openmfc/afxwin.h"
 #include "detail/CWinAppSupport.h"
 #include "detail/RecoveryHandler.h"
-#include "detail/SdkVirtual.h"
+#include "detail/VirtualCall.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/OlecoreSupport.h"
 #include "detail/SynccoreSupport.h"
@@ -22,490 +27,11 @@
 #include "detail/AuxDataSupport.h"
 #include "detail/InetcoreSupport.h"
 #include "openmfc/afxmfc.h"
+#include "openmfc/afxdll_.h"
 #include "openmfc/afxstat_.h"
-#include <prsht.h>
-// Harvested layout of CControlSiteFactoryMgr (size 0x48 = 72, confirmed
-// against the retail allocation size in mfc140u!<site factory mgr factory>
-// RVA 0x238540: `mov ecx, 0x48; call operator new`).
+#include "detail/COleControlLockSupport.h"
 #include "detail/CControlSiteFactoryMgrSupport.h"
-#include <new>
-extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
-extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
-
-#ifdef __GNUC__
-  #define G2_MS_ABI __attribute__((ms_abi))
-#else
-  #define G2_MS_ABI
-#endif
-
-// Defined lower down in this file. The OLE registrar helpers below need the
-// per-user registration flag, and this DLL's functions exist only as impl__
-// thunks, so go through the thunk rather than through a C++ declaration.
-extern "C" int G2_MS_ABI impl__AfxGetPerUserRegistration__YAHXZ();
-extern "C" int G2_MS_ABI impl__AfxOleInprocRegisterHelper__YAHPEAUHKEY____0H_Z(HKEY, HKEY, int);
-extern "C" int G2_MS_ABI impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
-    const wchar_t* const*, const wchar_t* const*, int, int, HKEY);
-extern "C" int G2_MS_ABI impl__AfxOleUnregisterHelper__YAHPEBQEB_W0HPEAUHKEY_____Z(
-    const wchar_t* const*, const wchar_t* const*, int, HKEY);
-
-namespace {
-
-// ---------------------------------------------------------------------------
-// Shared support for the AfxOle*Register* family.  Everything here is
-// transcribed from the retail mfc140 (RVAs cited per function); the tables
-// below are the DLL's own .rdata tables read back through the same pointer
-// arrays it indexes with OLE_APPTYPE.
-//
-// A registrar table is a NULL-terminated array of pointers to *double*
-// strings: each entry is  key '\0' value '\0'  -- e.g. _T("CLSID\\%1\0%5").
-// The value is taken from the memory immediately after the key, not from the
-// next array slot (mfc140 computes it as lpszKey + lstrlen(lpszKey) + 1,
-// RVA 0x26326d).  %1..%9 in either half are replaced by rgszSymbols[0..8].
-// ---------------------------------------------------------------------------
-
-// HKEY_CLASSES_ROOT, or HKCU\Software\Classes when the process asked for
-// per-user registration via AfxSetPerUserRegistration.  mfc140 does this one
-// level down, inside AfxRegSetValue/AfxRegQueryValue/AfxRegDeleteKey, which
-// rewrite an HKEY_CLASSES_ROOT root into HKEY_CURRENT_USER plus a
-// "Software\Classes\" key prefix (RVA 0x1f307c).
-HKEY g2_OleRegRoot(HKEY hkeyRoot, bool* pbCloseIt) {
-    *pbCloseIt = false;
-    if (hkeyRoot == nullptr)
-        hkeyRoot = HKEY_CLASSES_ROOT;
-    if (hkeyRoot == HKEY_CLASSES_ROOT && impl__AfxGetPerUserRegistration__YAHXZ()) {
-        HKEY hKey = nullptr;
-        if (::RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\Classes", 0, nullptr,
-                               REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, nullptr,
-                               &hKey, nullptr) == ERROR_SUCCESS) {
-            *pbCloseIt = true;
-            return hKey;
-        }
-    }
-    return hkeyRoot;
-}
-
-// Small fixed string builder. Deliberately not std::wstring: this DLL links
-// no libstdc++ string out-of-line code.
-struct g2_Str {
-    enum { kMax = 1024 };
-    wchar_t sz[kMax];
-    unsigned int len;
-    g2_Str() : len(0) { sz[0] = L'\0'; }
-    void Empty() { len = 0; sz[0] = L'\0'; }
-    void Add(const wchar_t* p) {
-        if (p == nullptr) return;
-        while (*p != L'\0' && len + 1 < kMax) sz[len++] = *p++;
-        sz[len] = L'\0';
-    }
-    void AddCh(wchar_t c) { if (len + 1 < kMax) { sz[len++] = c; sz[len] = L'\0'; } }
-    bool IsEmpty() const { return len == 0; }
-};
-
-// AfxFormatStrings (RVA 0x1cbca0), the substituter these tables are run
-// through: '%' followed by '1'..'9' selects rgszSymbols[0..8] and '%' followed
-// by 'A'..'Z' continues the range at [9..34]; an index at or past nSymbols
-// emits '?'; a NULL symbol contributes nothing; anything else (including a
-// second '%') is copied verbatim.
-void g2_OleSubst(g2_Str& str, const wchar_t* lpsz, const wchar_t* const* rgszSymbols, int nSymbols) {
-    str.Empty();
-    if (lpsz == nullptr || rgszSymbols == nullptr) return;
-    for (const wchar_t* p = lpsz; *p != L'\0'; ++p) {
-        int i = -1;
-        if (*p == L'%') {
-            if (p[1] >= L'1' && p[1] <= L'9')      i = static_cast<int>(p[1] - L'1');
-            else if (p[1] >= L'A' && p[1] <= L'Z') i = static_cast<int>(p[1] - L'8');
-        }
-        if (i < 0) {
-            str.AddCh(*p);
-            continue;
-        }
-        ++p;
-        if (i >= nSymbols)
-            str.AddCh(L'?');
-        else
-            str.Add(rgszSymbols[i]);
-    }
-}
-
-// Create lpszKey under hRoot and set its default value -- the ::RegSetValue
-// semantics AfxRegSetValue is built on (RVA 0x1f30ed passes the key as
-// ::RegSetValue's lpSubKey, so the key is created and its *default* value is
-// what gets written).
-LONG g2_OleSetKey(HKEY hRoot, const wchar_t* lpszKey, const wchar_t* lpszValue) {
-    HKEY hKey = nullptr;
-    LONG lRes = ::RegCreateKeyExW(hRoot, lpszKey, 0, nullptr, REG_OPTION_NON_VOLATILE,
-                                   KEY_WRITE, nullptr, &hKey, nullptr);
-    if (lRes != ERROR_SUCCESS)
-        return lRes;
-    if (lpszValue != nullptr) {
-        lRes = ::RegSetValueExW(hKey, nullptr, 0, REG_SZ,
-                                 reinterpret_cast<const BYTE*>(lpszValue),
-                                 static_cast<DWORD>((std::wcslen(lpszValue) + 1) * sizeof(wchar_t)));
-    }
-    ::RegCloseKey(hKey);
-    return lRes;
-}
-
-// Delete lpszKey, then every parent it leaves empty.  Transcribed from the
-// unregister worker at RVA 0x220c04: open the key, enumerate one subkey, and
-// stop if there is one -- a key that still has children survives and that is
-// not an error -- otherwise delete it and continue with the parent.
-void g2_OleDeleteKey(HKEY hRoot, wchar_t* pszKey) {
-    while (pszKey[0] != L'\0') {
-        HKEY hKey = nullptr;
-        if (::RegOpenKeyExW(hRoot, pszKey, 0, KEY_ENUMERATE_SUB_KEYS, &hKey) != ERROR_SUCCESS)
-            break;
-        wchar_t szSub[MAX_PATH];
-        DWORD cchSub = MAX_PATH;
-        LONG lEnum = ::RegEnumKeyExW(hKey, 0, szSub, &cchSub, nullptr, nullptr, nullptr, nullptr);
-        ::RegCloseKey(hKey);
-        if (lEnum == ERROR_SUCCESS)
-            break;  // still has subkeys
-        if (::RegDeleteKeyW(hRoot, pszKey) != ERROR_SUCCESS)
-            break;
-        wchar_t* pSlash = nullptr;
-        for (wchar_t* p = pszKey; *p != L'\0'; ++p)
-            if (*p == L'\\') pSlash = p;
-        if (pSlash == nullptr)
-            break;
-        *pSlash = L'\0';
-    }
-}
-
-// mfc140 picks between two overwrite tables per OLE_APPTYPE by testing
-// AfxGetModuleState()->m_bDLL (RVA 0x262db2): an EXE server is registered with
-// LocalServer32 + InprocHandler32, a DLL server with InProcServer32.
-// OpenMFC's AFX_MODULE_STATE (detail/RegcoreSupport.h) carries no m_bDLL, so
-// ask the module that is being registered: its PE characteristics say whether
-// the image is a DLL, which is what m_bDLL records.
-bool g2_ModuleIsDll(HINSTANCE hInst) {
-    HMODULE hMod = hInst != nullptr ? reinterpret_cast<HMODULE>(hInst) : ::GetModuleHandleW(nullptr);
-    if (hMod == nullptr) return false;
-    const IMAGE_DOS_HEADER* pDos = reinterpret_cast<const IMAGE_DOS_HEADER*>(hMod);
-    if (pDos->e_magic != IMAGE_DOS_SIGNATURE) return false;
-    const IMAGE_NT_HEADERS* pNt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
-        reinterpret_cast<const BYTE*>(hMod) + pDos->e_lfanew);
-    if (pNt->Signature != IMAGE_NT_SIGNATURE) return false;
-    return (pNt->FileHeader.Characteristics & IMAGE_FILE_DLL) != 0;
-}
-
-// --- default registrar tables, per OLE_APPTYPE -----------------------------
-// Read out of retail mfc140's .rdata through the pointer arrays it indexes at
-// RVA 0x33bb60 (register + EXE overwrite) and 0x33bbf0 (DLL overwrite),
-// entry order preserved.
-// %1 CLSID text  %2 ProgID (class name)  %3 quoted module path
-// %4 short type name  %5 long type name  %6 app name  %7 icon index
-// %8 local filter name  %9 local filter extension
-
-const wchar_t* const g2_rgRegInplaceServer[] = {  // 0x33be60
-    L"%2\0%5",
-    L"%2\\Insertable\0",
-    L"%2\\protocol\\StdFileEditing\\verb\\0\0&Edit",
-    L"CLSID\\%1\0%5",
-    L"CLSID\\%1\\Verb\\0\0&Edit,0,2",
-    L"CLSID\\%1\\Verb\\1\0&Open,0,2",
-    L"CLSID\\%1\\Insertable\0",
-    L"CLSID\\%1\\AuxUserType\\2\0%4",
-    L"CLSID\\%1\\AuxUserType\\3\0%6",
-    L"CLSID\\%1\\MiscStatus\0" L"32",
-    nullptr
-};
-const wchar_t* const g2_rgRegServer[] = {  // 0x33be10 -- no second verb
-    L"%2\0%5",
-    L"%2\\Insertable\0",
-    L"%2\\protocol\\StdFileEditing\\verb\\0\0&Edit",
-    L"CLSID\\%1\0%5",
-    L"CLSID\\%1\\Verb\\0\0&Edit,0,2",
-    L"CLSID\\%1\\Insertable\0",
-    L"CLSID\\%1\\AuxUserType\\2\0%4",
-    L"CLSID\\%1\\AuxUserType\\3\0%6",
-    L"CLSID\\%1\\MiscStatus\0" L"32",
-    nullptr
-};
-const wchar_t* const g2_rgRegContainer[] = {  // 0x33bd80
-    L"%2\0%5",
-    L"CLSID\\%1\0%5",
-    nullptr
-};
-const wchar_t* const g2_rgRegDispatch[] = {  // 0x33bc40
-    L"%2\0%5",
-    L"CLSID\\%1\0%5",
-    nullptr
-};
-const wchar_t* const g2_rgRegDocObject[] = {  // 0x33bd10
-    L"%2\0%5",
-    L"%2\\Insertable\0",
-    L"%2\\protocol\\StdFileEditing\\verb\\0\0&Edit",
-    L"CLSID\\%1\0%5",
-    L"CLSID\\%1\\Verb\\0\0&Edit,0,2",
-    L"CLSID\\%1\\Verb\\1\0&Open,0,2",
-    L"CLSID\\%1\\Insertable\0",
-    L"CLSID\\%1\\AuxUserType\\2\0%4",
-    L"CLSID\\%1\\AuxUserType\\3\0%6",
-    L"CLSID\\%1\\MiscStatus\0" L"32",
-    L"CLSID\\%1\\DocObject\0" L"0",
-    L"%2\\DocObject\0" L"0",
-    L"CLSID\\%1\\Printable\0",
-    nullptr
-};
-
-const wchar_t* const g2_rgOvrServerExe[] = {  // 0x33bcd0 -- OAT_(INPLACE_)SERVER, EXE
-    L"%2\\CLSID\0%1",
-    L"%2\\protocol\\StdFileEditing\\server\0%3",
-    L"CLSID\\%1\\ProgID\0%2",
-    L"CLSID\\%1\\InprocHandler32\0ole32.dll",
-    L"CLSID\\%1\\LocalServer32\0%3",
-    L"CLSID\\%1\\DefaultIcon\0%3,%7",
-    nullptr
-};
-const wchar_t* const g2_rgOvrServerDll[] = {  // 0x33bd98 -- OAT_(INPLACE_)SERVER, DLL
-    L"%2\\CLSID\0%1",
-    L"%2\\protocol\\StdFileEditing\\server\0%3",
-    L"CLSID\\%1\\ProgID\0%2",
-    L"CLSID\\%1\\InProcServer32\0%3",
-    L"CLSID\\%1\\DefaultIcon\0%3,%7",
-    nullptr
-};
-const wchar_t* const g2_rgOvrContainer[] = {  // 0x33bc58 -- same for EXE and DLL
-    L"%2\\CLSID\0%1",
-    L"CLSID\\%1\\ProgID\0%2",
-    L"CLSID\\%1\\InprocHandler32\0ole32.dll",
-    L"CLSID\\%1\\LocalServer32\0%3",
-    L"CLSID\\%1\\DefaultIcon\0%3,%7",
-    nullptr
-};
-const wchar_t* const g2_rgOvrDispatchExe[] = {  // 0x33bca8
-    L"%2\\CLSID\0%1",
-    L"CLSID\\%1\\ProgID\0%2",
-    L"CLSID\\%1\\InprocHandler32\0ole32.dll",
-    L"CLSID\\%1\\LocalServer32\0%3",
-    nullptr
-};
-const wchar_t* const g2_rgOvrDispatchDll[] = {  // 0x33bc88
-    L"%2\\CLSID\0%1",
-    L"CLSID\\%1\\ProgID\0%2",
-    L"CLSID\\%1\\InProcServer32\0%3",
-    nullptr
-};
-const wchar_t* const g2_rgOvrDocObject[] = {  // 0x33bbb0 -- same for EXE and DLL
-    L"%2\\CLSID\0%1",
-    L"%2\\protocol\\StdFileEditing\\server\0%3",
-    L"CLSID\\%1\\ProgID\0%2",
-    L"CLSID\\%1\\InprocHandler32\0ole32.dll",
-    L"CLSID\\%1\\LocalServer32\0%3",
-    L"CLSID\\%1\\DefaultIcon\0%3,%7",
-    L"CLSID\\%1\\DefaultExtension\0%9, %8",
-    nullptr
-};
-
-// OAT_UNKNOWN (-1) and OAT_DOC_OBJECT_CONTAINER (5) are outside the retail
-// arrays; mfc140's register overload indexes past their end, we take no
-// default table instead (its unregister overload rejects them outright).
-void g2_OleServerTables(int nAppType, bool bDll, const wchar_t* const** ppReg,
-                        const wchar_t* const** ppOvr) {
-    *ppReg = nullptr;
-    *ppOvr = nullptr;
-    switch (nAppType) {
-    case 0:  // OAT_INPLACE_SERVER
-        *ppReg = g2_rgRegInplaceServer;
-        *ppOvr = bDll ? g2_rgOvrServerDll : g2_rgOvrServerExe;
-        break;
-    case 1:  // OAT_SERVER
-        *ppReg = g2_rgRegServer;
-        *ppOvr = bDll ? g2_rgOvrServerDll : g2_rgOvrServerExe;
-        break;
-    case 2:  // OAT_CONTAINER
-        *ppReg = g2_rgRegContainer;
-        *ppOvr = g2_rgOvrContainer;
-        break;
-    case 3:  // OAT_DISPATCH_OBJECT
-        *ppReg = g2_rgRegDispatch;
-        *ppOvr = bDll ? g2_rgOvrDispatchDll : g2_rgOvrDispatchExe;
-        break;
-    case 4:  // OAT_DOC_OBJECT_SERVER
-        *ppReg = g2_rgRegDocObject;
-        *ppOvr = g2_rgOvrDocObject;
-        break;
-    default:
-        break;
-    }
-}
-
-// %7 is the icon index formatted with "%d", but mfc140 validates it first: it
-// calls ExtractIcon(hModule, <unquoted module path>, nIconIndex) and falls
-// back to 0 when nothing comes back (RVA 0x2629f4).  shell32 is not in this
-// DLL's import list, so probe for it the way the other optional-DLL uses in
-// this file do.
-bool g2_OleHasIcon(HINSTANCE hInst, const wchar_t* pszPath, int nIconIndex) {
-    typedef HICON (WINAPI *ExtractIconFn)(HINSTANCE, LPCWSTR, UINT);
-    HMODULE hShell = ::GetModuleHandleW(L"shell32.dll");
-    if (hShell == nullptr) hShell = ::LoadLibraryW(L"shell32.dll");
-    if (hShell == nullptr) return true;  // cannot check: keep the caller's index
-    ExtractIconFn pfnExtractIcon = reinterpret_cast<ExtractIconFn>(
-        reinterpret_cast<void*>(::GetProcAddress(hShell, "ExtractIconW")));
-    if (pfnExtractIcon == nullptr) return true;
-    HICON hIcon = pfnExtractIcon(hInst, pszPath, static_cast<UINT>(nIconIndex));
-    if (hIcon == nullptr) return false;
-    ::DestroyIcon(hIcon);
-    return true;
-}
-
-// %9: the caller's extension, or -- when it did not supply one -- the
-// extension embedded in the local filter name, so that
-// "Foo Document (*.foo)" yields ".foo" (mfc140 does this with three
-// Find/Mid/Left steps, RVA 0x262aa6).
-void g2_OleFilterExt(g2_Str& str, const wchar_t* pszExt, const wchar_t* pszFilterName) {
-    str.Empty();
-    if (pszExt != nullptr && pszExt[0] != L'\0') {
-        str.Add(pszExt);
-        return;
-    }
-    if (pszFilterName == nullptr || pszFilterName[0] == L'\0') return;
-    const wchar_t* pOpen = std::wcschr(pszFilterName, L'(');
-    if (pOpen == nullptr) return;
-    const wchar_t* pDot = std::wcschr(pOpen + 1, L'.');
-    if (pDot == nullptr) return;
-    const wchar_t* pClose = std::wcschr(pDot, L')');
-    if (pClose == nullptr) return;
-    for (const wchar_t* p = pDot; p < pClose; ++p)
-        str.AddCh(*p);
-}
-
-// Builds the %1..%9 symbol table shared by AfxOleRegisterServerClass and
-// AfxOleUnregisterServerClass (the retail builder at RVA 0x262880) and runs
-// the register table then the overwrite table through the matching helper.
-// mfc140 skips the second table when the first one failed and returns the
-// last helper's result (RVA 0x262e5e), which is what the caller sees.
-int g2_OleServerClass(const GUID* pclsid, const wchar_t* lpszClassName,
-                      const wchar_t* lpszShortTypeName, const wchar_t* lpszLongTypeName,
-                      int nAppType, const wchar_t** rglpszRegister,
-                      const wchar_t** rglpszOverwrite, int nIconIndex,
-                      const wchar_t* lpszLocalFilterName,
-                      const wchar_t* lpszLocalFilterExt, bool bRegister) {
-    // AfxOleUnregisterServerClass rejects an out-of-range OLE_APPTYPE before
-    // it does anything else (RVA 0x262ec5).
-    if (!bRegister && (nAppType < 0 || nAppType > 4))
-        return FALSE;
-    if (pclsid == nullptr)
-        return FALSE;
-
-    wchar_t szClsid[64] = {};
-    if (::StringFromGUID2(*pclsid, szClsid, 64) == 0)
-        return FALSE;
-
-    HINSTANCE hInst = AfxGetInstanceHandle();
-    wchar_t szModule[MAX_PATH] = {};
-    ::GetModuleFileNameW(hInst, szModule, MAX_PATH);
-    g2_Str strPath;  // %3 is the module path *in quotes*
-    strPath.AddCh(L'"');
-    strPath.Add(szModule);
-    strPath.AddCh(L'"');
-
-    // %6: AFX_MODULE_STATE::m_lpszCurrentAppName in mfc140; OpenMFC keeps the
-    // same string on the application object.
-    CWinApp* pApp = AfxGetApp();
-    const wchar_t* pszAppName = (pApp != nullptr && pApp->m_pszAppName != nullptr)
-                                    ? pApp->m_pszAppName : L"";
-
-    wchar_t szIcon[16] = {};
-    int nIcon = nIconIndex;
-    if (nIcon != 0 && !g2_OleHasIcon(hInst, szModule, nIcon))
-        nIcon = 0;
-    std::swprintf(szIcon, 16, L"%d", nIcon);
-
-    g2_Str strExt;
-    g2_OleFilterExt(strExt, lpszLocalFilterExt, lpszLocalFilterName);
-
-    // Ten slots, nine filled -- mfc140 allocates 0x50 bytes and passes 10.
-    const wchar_t* rgszSymbols[10];
-    rgszSymbols[0] = szClsid;
-    rgszSymbols[1] = lpszClassName;
-    rgszSymbols[2] = strPath.sz;
-    rgszSymbols[3] = lpszShortTypeName;
-    rgszSymbols[4] = lpszLongTypeName;
-    rgszSymbols[5] = pszAppName;
-    rgszSymbols[6] = szIcon;
-    rgszSymbols[7] = lpszLocalFilterName;
-    rgszSymbols[8] = strExt.sz;
-    rgszSymbols[9] = nullptr;
-
-    const wchar_t* const* pReg = nullptr;
-    const wchar_t* const* pOvr = nullptr;
-    g2_OleServerTables(nAppType, g2_ModuleIsDll(hInst), &pReg, &pOvr);
-    if (rglpszRegister != nullptr)  pReg = rglpszRegister;
-    if (rglpszOverwrite != nullptr) pOvr = rglpszOverwrite;
-
-    int nResult = TRUE;
-    if (bRegister) {
-        // The "register" table only fills in keys that are not there yet;
-        // the "overwrite" table always wins.
-        if (pReg != nullptr)
-            nResult = impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
-                pReg, rgszSymbols, 10, FALSE, HKEY_CLASSES_ROOT);
-        if (nResult && pOvr != nullptr)
-            nResult = impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
-                pOvr, rgszSymbols, 10, TRUE, HKEY_CLASSES_ROOT);
-    } else {
-        if (pReg != nullptr)
-            nResult = impl__AfxOleUnregisterHelper__YAHPEBQEB_W0HPEAUHKEY_____Z(
-                pReg, rgszSymbols, 10, HKEY_CLASSES_ROOT);
-        if (nResult && pOvr != nullptr)
-            nResult = impl__AfxOleUnregisterHelper__YAHPEBQEB_W0HPEAUHKEY_____Z(
-                pOvr, rgszSymbols, 10, HKEY_CLASSES_ROOT);
-    }
-    return nResult;
-}
-
-// The two tables AfxOleRegisterControlClass runs, relative to the ProgID key
-// and to the CLSID key it has just created (retail tables at RVA 0x345a90 and
-// 0x345a40; both are applied with bReplace=TRUE).  The leading entry of each
-// has an empty key, i.e. it writes the root key's own default value.
-const wchar_t* const g2_rgCtlProgID[] = {
-    L"\0%1",            // <ProgID> = type name
-    L"CLSID\0%2",
-    nullptr
-};
-const wchar_t* const g2_rgCtlClsid[] = {
-    L"\0%1",            // CLSID\{clsid} = type name
-    L"ProgID\0%2",
-    L"InprocServer32\0%3",
-    L"ToolboxBitmap32\0%3, %4",
-    L"MiscStatus\0" L"0",
-    L"MiscStatus\\1\0%5",
-    L"Control\0",
-    L"TypeLib\0%6",
-    L"Version\0%7",
-    nullptr
-};
-
-}  // namespace
-
-// The file's own MS_ABI macro is defined below this region, so the teardown
-// hooks' thunk declarations use their own copy of the attribute.
-#ifdef __GNUC__
-  #define G3_MS_ABI __attribute__((ms_abi))
-#else
-  #define G3_MS_ABI
-#endif
-
-// Thunks used by the module-teardown hooks (AfxWinTerm, AfxReleaseD2DRefs,
-// ControlBarCleanUp). This DLL's C++ methods exist only as extern "C" impl__
-// thunks, so the teardown paths must go through the thunk, never through the
-// class. Definitions:
-//   phase4/src/core/d2d/_AFX_D2D_STATE.cpp       AfxGetD2DState
-//   phase4/src/core/d2d/_AFX_D2D_STATE.cpp       _AFX_D2D_STATE::ReleaseD2DRefs
-//   phase4/src/featurepack/toolbar/CMFCToolBarImages.cpp CMFCToolBarImages::CleanUp
-//   phase4/src/featurepack/visualmanager/CMFCVisualManager.cpp DestroyInstance
-extern "C" void MS_ABI impl__AfxTermThread__YAXPEAUHINSTANCE_____Z(HINSTANCE);
-// AfxUnregisterWndClasses is NOT declared here on purpose:
-// both are defined in this same file above AfxWinTerm (the file is ordered by
-// symbol name), so a prologue declaration would only add a second, separately
-// maintained copy of their parameter lists to keep in sync.
-extern "C" void* G3_MS_ABI impl__AfxGetD2DState__YAPEAV_AFX_D2D_STATE__XZ();
-extern "C" void G3_MS_ABI impl__ReleaseD2DRefs__AFX_D2D_STATE__QEAAXXZ(void* pThis);
-extern "C" void G3_MS_ABI impl__CleanUp_CMFCToolBarImages__SAXXZ();
-extern "C" void G3_MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int bAutoDestroyOnly);
-
+#include "detail/ControlBarLayoutSupport.h"
 
 #ifndef MS_ABI
   #ifdef __GNUC__
@@ -515,264 +41,562 @@ extern "C" void G3_MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int bA
   #endif
 #endif
 
-// Thunks used by this group's implementations (this DLL defines its C++
-// methods only as extern "C" impl__ thunks -- see the file header comment).
-extern "C" void  MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wchar_t*, const wchar_t*);
+// The global objects at the end of this file serve the static objects of the
+// other files.
+#pragma warning(disable : 4073)
+#pragma init_seg(lib)
+
+extern "C" {
+BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
+void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
+void MS_ABI impl__AfxTermThread__YAXPEAUHINSTANCE_____Z(HINSTANCE);
+int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*);
+int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(UINT, LPWSTR, UINT);
+int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT prompt, UINT type, UINT help);
+int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject*, HGDIOBJ);
+unsigned long MS_ABI impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(CWinApp*, void*);
+void MS_ABI impl__CleanUp_CMFCToolBarImages__SAXXZ();
+void MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int onlyAutoDestroy);
+void MS_ABI impl__CleanUp_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+void* MS_ABI impl___0AFX_GLOBAL_DATA__QEAA_XZ(void*);
+void MS_ABI impl___1AFX_GLOBAL_DATA__QEAA_XZ(void*);
+int MS_ABI impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
+    const DLGTEMPLATE*, CString* face, WORD* size);
+int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
+    CView*, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, void* state);
+CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ();
+CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ();
+void MS_ABI impl__OnPreviewClose_CPreviewView__IEAAXXZ(void*);
+void* MS_ABI impl___0COleControlLock__QEAA_AEBU_GUID___Z(void*, const GUID*);
+int MS_ABI impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
+    const wchar_t* const*, const wchar_t* const*, int, int, HKEY);
+void MS_ABI impl___1COleControlLock__UEAA_XZ(void*);
+extern unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern IMAGE_DOS_HEADER __ImageBase;
+}
 
 COccManager* OpenMfcSetOccManager(COccManager* requested);
 extern "C" void* g4_g_pOccManager = nullptr;
 
 namespace {
+int perUserRegistration = 0;
+LONG globalsReferences = 0;
 
-// --- AFX_SIZEPARENTPARAMS -------------------------------------------------
-// Layout taken verbatim from MFC's own afxpriv.h (VS2022 atlmfc):
-//     struct AFX_SIZEPARENTPARAMS
-//     { HDWP hDWP; RECT rect; SIZE sizeTotal; BOOL bStretch; };
-// Only hDWP (offset 0) is touched by AfxRepositionWindow, so the rest is
-// carried purely for documentation.
-struct g4_AFX_SIZEPARENTPARAMS {
-    HDWP hDWP;
-    RECT rect;
-    SIZE sizeTotal;
-    BOOL bStretch;
+AFX_MODULE_STATE& Module() { return *impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ(); }
+
+DWORD TextBytes(const wchar_t* text) {
+    return static_cast<DWORD>((std::wcslen(text) + 1) * sizeof(wchar_t));
+}
+
+CString LoadText(UINT id) {
+    wchar_t text[256]{};
+    return impl__AfxLoadString__YAHIPEA_WI_Z(id, text, 256) ? CString(text) : CString();
+}
+
+CString ClassIdText(const GUID& id) {
+    wchar_t text[40]{};
+    ::StringFromGUID2(id, text, 40);
+    return CString(text);
+}
+
+CString ModulePath(HINSTANCE module) {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        const DWORD length = ::GetModuleFileNameW(module, path.data(), static_cast<DWORD>(path.size()));
+        if (length < path.size()) return CString(path.c_str(), static_cast<int>(length));
+        path.resize(path.size() * 2);
+    }
+}
+
+// --- Registry ---------------------------------------------------------------
+
+// A key below a root. With registration for the current user only, the classes
+// of that user take the place of HKEY_CLASSES_ROOT.
+struct KeyPath {
+    HKEY root;
+    CString path;
+
+    KeyPath(HKEY where, const wchar_t* name) : root(where), path(name) {
+        if (where != HKEY_CLASSES_ROOT || !perUserRegistration) return;
+        root = HKEY_CURRENT_USER;
+        path = CString(L"Software\\Classes\\") + name;
+    }
 };
 
+class RegistryKey {
+public:
+    RegistryKey() = default;
+    RegistryKey(HKEY parent, const wchar_t* name) { Create(parent, name); }
+    ~RegistryKey() { if (key_) ::RegCloseKey(key_); }
+    RegistryKey(const RegistryKey&) = delete;
+    RegistryKey& operator=(const RegistryKey&) = delete;
+
+    bool Create(HKEY parent, const wchar_t* name) {
+        const KeyPath key(parent, name);
+        if (::RegCreateKeyW(key.root, key.path, &key_) != ERROR_SUCCESS) key_ = nullptr;
+        return key_ != nullptr;
+    }
+    bool Open(HKEY parent, const wchar_t* name, REGSAM access) {
+        const KeyPath key(parent, name);
+        if (::RegOpenKeyExW(key.root, key.path, 0, access, &key_) != ERROR_SUCCESS) key_ = nullptr;
+        return key_ != nullptr;
+    }
+    bool Set(const wchar_t* name, const wchar_t* text) const {
+        return ::RegSetValueExW(key_, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(text),
+                                TextBytes(text)) == ERROR_SUCCESS;
+    }
+    bool SetSubKey(const wchar_t* name, const wchar_t* text) const {
+        RegistryKey sub(key_, name);
+        return sub && sub.Set(nullptr, text);
+    }
+    explicit operator bool() const { return key_ != nullptr; }
+    operator HKEY() const { return key_; }
+
+private:
+    HKEY key_ = nullptr;
+};
+
+LONG DeleteTree(HKEY parent, const wchar_t* name) {
+    const KeyPath key(parent, name);
+    HKEY tree = nullptr;
+    LONG result = ::RegOpenKeyExW(key.root, key.path, 0, KEY_READ | KEY_WRITE | DELETE, &tree);
+    if (result != ERROR_SUCCESS) return result;
+    result = ::RegDeleteTreeW(tree, nullptr);
+    ::RegCloseKey(tree);
+    return result == ERROR_SUCCESS ? ::RegDeleteKeyW(key.root, key.path) : result;
+}
+
+bool DeleteClassTree(const wchar_t* name) {
+    const LONG result = DeleteTree(HKEY_CLASSES_ROOT, name);
+    return result == ERROR_SUCCESS || result == ERROR_FILE_NOT_FOUND || result == ERROR_PATH_NOT_FOUND;
+}
+
+// Deletes a key of HKEY_CLASSES_ROOT and then each parent that has no other
+// key below it.
+void DeleteKeyAndEmptyParents(CString name) {
+    while (!name.IsEmpty()) {
+        const KeyPath key(HKEY_CLASSES_ROOT, name);
+        if (::RegDeleteKeyW(key.root, key.path) != ERROR_SUCCESS) return;
+        const int end = name.ReverseFind(L'\\');
+        if (end < 0) return;
+        name = name.Left(end);
+    }
+}
+
+// Texts for the placeholders %1 to %9 of a registration table.
+struct Symbols {
+    const wchar_t* const* texts;
+    int count;
+
+    CString Expand(const wchar_t* pattern) const {
+        CString result;
+        for (; *pattern; ++pattern) {
+            if (*pattern != L'%' || pattern[1] < L'1' || pattern[1] > L'9') {
+                result += *pattern;
+                continue;
+            }
+            const int index = *++pattern - L'1';
+            if (index >= count) result += L'?';
+            else if (texts[index]) result += texts[index];
+        }
+        return result;
+    }
+};
+
+bool WriteEntry(HKEY root, const CString& name, const CString& value, bool replace) {
+    if (root == HKEY_CLASSES_ROOT && name.IsEmpty()) return true;
+    const KeyPath key(root, name);
+    if (!replace) {
+        HKEY present = nullptr;
+        if (::RegOpenKeyExW(key.root, key.path, 0, KEY_READ, &present) == ERROR_SUCCESS) {
+            ::RegCloseKey(present);
+            return true;
+        }
+    }
+    return ::RegSetValueW(key.root, key.path, REG_SZ, value,
+                          value.GetLength() * static_cast<DWORD>(sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
+// The entries of a server, by kind of application. Entries that describe the
+// type for the user stay as they are when the key exists already; the others
+// say where the server is and are always written.
+enum : unsigned {
+    inPlace = 1 << 0, embedding = 1 << 1, container = 1 << 2, automation = 1 << 3, docObject = 1 << 4,
+    servers = inPlace | embedding | docObject,
+    everyKind = servers | container | automation
+};
+enum class Host { Any, Program, Library };
+
+struct ServerEntry {
+    unsigned kinds;
+    bool replace;
+    Host host;
+    const wchar_t* key;
+    const wchar_t* value;
+};
+constexpr ServerEntry serverEntries[] = {
+    {everyKind, false, Host::Any, L"%2", L"%5"},
+    {servers, false, Host::Any, L"%2\\Insertable", L""},
+    {servers, false, Host::Any, L"%2\\protocol\\StdFileEditing\\verb\\0", L"&Edit"},
+    {everyKind, false, Host::Any, L"CLSID\\%1", L"%5"},
+    {servers, false, Host::Any, L"CLSID\\%1\\Insertable", L""},
+    {servers, false, Host::Any, L"CLSID\\%1\\Verb\\0", L"&Edit,0,2"},
+    {inPlace | docObject, false, Host::Any, L"CLSID\\%1\\Verb\\1", L"&Open,0,2"},
+    {servers, false, Host::Any, L"CLSID\\%1\\AuxUserType\\2", L"%4"},
+    {servers, false, Host::Any, L"CLSID\\%1\\AuxUserType\\3", L"%6"},
+    {servers, false, Host::Any, L"CLSID\\%1\\MiscStatus", L"32"},
+    {docObject, false, Host::Any, L"%2\\DocObject", L"0"},
+    {docObject, false, Host::Any, L"CLSID\\%1\\DocObject", L"0"},
+    {docObject, false, Host::Any, L"CLSID\\%1\\Printable", L""},
+
+    {everyKind, true, Host::Any, L"%2\\CLSID", L"%1"},
+    {everyKind, true, Host::Any, L"CLSID\\%1\\ProgID", L"%2"},
+    {servers, true, Host::Any, L"%2\\protocol\\StdFileEditing\\server", L"%3"},
+    {everyKind, true, Host::Program, L"CLSID\\%1\\LocalServer32", L"%3"},
+    {everyKind, true, Host::Program, L"CLSID\\%1\\InprocHandler32", L"ole32.dll"},
+    {everyKind, true, Host::Library, L"CLSID\\%1\\InProcServer32", L"%3"},
+    {servers | container, true, Host::Any, L"CLSID\\%1\\DefaultIcon", L"%3,%7"},
+    {docObject, true, Host::Any, L"CLSID\\%1\\DefaultExtension", L"%9, %8"},
+};
+
+template<class Action>
+bool ForEachServerEntry(int kind, bool replace, Action action) {
+    const unsigned mask = 1u << kind;
+    // Containers and document object servers are programs in any case.
+    const bool library = Module().m_bDLL && !(mask & (container | docObject));
+    for (const auto& entry : serverEntries) {
+        if (!(entry.kinds & mask) || entry.replace != replace) continue;
+        if (entry.host != Host::Any && (entry.host == Host::Library) != library) continue;
+        if (!action(entry)) return false;
+    }
+    return true;
+}
+constexpr bool IsServerKind(int kind) { return kind >= 0 && kind <= 4; }
+
+// "Drawing (*.drw)" gives ".drw".
+CString ExtensionInFilter(const CString& filter) {
+    const int open = filter.Find(L'(');
+    if (open < 0) return {};
+    const int dot = filter.Find(L'.', open);
+    if (dot < 0) return {};
+    const int close = filter.Find(L')', dot);
+    return close < 0 ? CString() : filter.Mid(dot, close - dot);
+}
+
+int ExistingIcon(const wchar_t* path, int index) {
+    const HICON icon = ::ExtractIconW(Module().m_hCurrentInstanceHandle, path, static_cast<UINT>(index));
+    if (!icon) return 0;
+    if (index != -1) ::DestroyIcon(icon);   // -1 asks for the number of icons
+    return index;
+}
+
+int RegisterServer(const GUID* id, const wchar_t* className, const wchar_t* shortName,
+                   const wchar_t* longName, int kind, const wchar_t* const* texts,
+                   const wchar_t* const* places, int iconIndex, const wchar_t* filterName,
+                   const wchar_t* filterExtension) {
+    if (!id || (!IsServerKind(kind) && (!texts || !places))) return FALSE;
+
+    const CString idText = ClassIdText(*id);
+    const CString path = ModulePath(Module().m_hCurrentInstanceHandle);
+    const CString quoted = CString(L"\"") + path + L"\"";
+    CString icon;
+    icon.Format(L"%d", ExistingIcon(path, iconIndex));
+    const CString filter(filterName);
+    CString extension(filterExtension);
+    if (extension.IsEmpty()) extension = ExtensionInFilter(filter);
+
+    const wchar_t* const list[] = {idText, className, quoted, shortName, longName,
+                                   Module().m_lpszCurrentAppName, icon, filter, extension};
+    const Symbols symbols{list, static_cast<int>(std::size(list))};
+    const auto write = [&](const wchar_t* const* table, bool replace) {
+        if (table)
+            return impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
+                table, list, symbols.count, replace, HKEY_CLASSES_ROOT) != FALSE;
+        return ForEachServerEntry(kind, replace, [&](const ServerEntry& entry) {
+            return WriteEntry(HKEY_CLASSES_ROOT, symbols.Expand(entry.key),
+                              symbols.Expand(entry.value), replace);
+        });
+    };
+    return write(texts, false) && write(places, true);
+}
+
+// Flags of the functions that register controls.
+constexpr int afxRegInsertable = 1, afxRegApartmentThreading = 2, afxRegFreeThreading = 4;
+
+const wchar_t* ThreadingModel(int flags) {
+    switch (flags & (afxRegApartmentThreading | afxRegFreeThreading)) {
+    case afxRegApartmentThreading: return L"Apartment";
+    case afxRegFreeThreading: return L"Free";
+    case afxRegApartmentThreading | afxRegFreeThreading: return L"Both";
+    default: return nullptr;
+    }
+}
+
+// --- Controls that the program has locked ------------------------------------
+
+S_Colecontrollock* AsLock(COleControlLock* lock) { return reinterpret_cast<S_Colecontrollock*>(lock); }
+
+void ReleaseLock(COleControlLock* lock) {
+    Module().m_lockList.Remove(lock);
+    impl___1COleControlLock__UEAA_XZ(lock);
+    ::operator delete(lock);
+}
+
+// --- Bitmaps of disabled buttons ----------------------------------------------
+
+class MemoryDC {
+public:
+    explicit MemoryDC(HDC like) : dc_(::CreateCompatibleDC(like)) {}
+    ~MemoryDC() {
+        if (old_) ::SelectObject(dc_, old_);
+        ::DeleteDC(dc_);
+    }
+    MemoryDC(const MemoryDC&) = delete;
+    MemoryDC& operator=(const MemoryDC&) = delete;
+    bool Select(HBITMAP bitmap) {
+        const HGDIOBJ old = bitmap ? ::SelectObject(dc_, bitmap) : nullptr;
+        if (old && !old_) old_ = old;
+        return old != nullptr;
+    }
+    operator HDC() const { return dc_; }
+
+private:
+    HDC dc_;
+    HGDIOBJ old_ = nullptr;
+};
+
+// A picture with a monochrome mask. The mask is 1 where the picture has the
+// color of its top left pixel or is white, but not both.
+class MaskedPicture {
+public:
+    MaskedPicture(HDC like, const CBitmap& bitmap)
+        : picture_(like), maskDC_(like) {
+        BITMAP info{};
+        if (!::GetObjectW(bitmap.m_hObject, sizeof(info), &info)) return;
+        width_ = info.bmWidth;
+        height_ = info.bmHeight;
+        mask_.handle = ::CreateBitmap(width_, height_, 1, 1, nullptr);
+        if (!picture_.Select(static_cast<HBITMAP>(bitmap.m_hObject)) || !maskDC_.Select(mask_.handle)) return;
+        const COLORREF old = ::SetBkColor(picture_, ::GetPixel(picture_, 0, 0));
+        ::BitBlt(maskDC_, 0, 0, width_, height_, picture_, 0, 0, SRCCOPY);
+        ::SetBkColor(picture_, RGB(255, 255, 255));
+        ::BitBlt(maskDC_, 0, 0, width_, height_, picture_, 0, 0, SRCINVERT);
+        ::SetBkColor(picture_, old);
+        valid_ = true;
+    }
+
+    explicit operator bool() const { return valid_; }
+    int Width() const { return width_; }
+    int Height() const { return height_; }
+
+    void DrawGray(HDC dc, int x, int y, COLORREF background) const {
+        const RECT area{x, y, x + width_, y + height_};
+        ::SetBkColor(dc, background);
+        ::ExtTextOutW(dc, 0, 0, ETO_OPAQUE, &area, nullptr, 0, nullptr);
+        ::SetBkColor(dc, RGB(255, 255, 255));   // callers find the device context like this
+        // An engraved look: the light edge first, one pixel to the lower right.
+        const COLORREF oldText = ::SetTextColor(dc, RGB(0, 0, 0));
+        Emboss(dc, x + 1, y + 1, COLOR_BTNHIGHLIGHT);
+        Emboss(dc, x, y, COLOR_BTNSHADOW);
+        ::SetTextColor(dc, oldText);
+    }
+
+    void DrawDithered(HDC dc, int x, int y, COLORREF first, COLORREF second) const {
+        const WORD rows[8] = {0x5555, 0xaaaa, 0x5555, 0xaaaa, 0x5555, 0xaaaa, 0x5555, 0xaaaa};
+        const HBITMAP checks = ::CreateBitmap(8, 8, 1, 1, rows);
+        const HBRUSH brush = ::CreatePatternBrush(checks);
+        const COLORREF oldText = ::SetTextColor(dc, first), oldBack = ::SetBkColor(dc, second);
+        const RECT area{x, y, x + width_, y + height_};
+        ::FillRect(dc, &area, brush);
+        ::DeleteObject(brush);
+        ::DeleteObject(checks);
+        // Inverting twice restores the pattern except where the mask clears it.
+        ::SetTextColor(dc, RGB(0, 0, 0));
+        ::SetBkColor(dc, RGB(255, 255, 255));
+        ::BitBlt(dc, x, y, width_, height_, picture_, 0, 0, SRCINVERT);
+        ::BitBlt(dc, x, y, width_, height_, maskDC_, 0, 0, SRCAND);
+        ::BitBlt(dc, x, y, width_, height_, picture_, 0, 0, SRCINVERT);
+        ::SetTextColor(dc, oldText);
+        ::SetBkColor(dc, oldBack);
+    }
+
+private:
+    void Emboss(HDC dc, int x, int y, int systemColor) const {
+        constexpr DWORD brushWhereMaskIsBlack = 0x00B8074A;
+        const HBRUSH brush = ::CreateSolidBrush(::GetSysColor(systemColor));
+        const HGDIOBJ oldBrush = ::SelectObject(dc, brush);
+        ::BitBlt(dc, x, y, width_, height_, maskDC_, 0, 0, brushWhereMaskIsBlack);
+        ::SelectObject(dc, oldBrush);
+        ::DeleteObject(brush);
+    }
+
+    struct OwnedBitmap {
+        HBITMAP handle = nullptr;
+        ~OwnedBitmap() { if (handle) ::DeleteObject(handle); }
+    };
+    OwnedBitmap mask_;   // before the device context that selects it
+    MemoryDC picture_;
+    MemoryDC maskDC_;
+    int width_ = 0, height_ = 0;
+    bool valid_ = false;
+};
+
+template<class Draw>
+void DrawIntoNewBitmap(const CBitmap* source, CBitmap* result, Draw draw) {
+    if (!source || !result) return;
+    const MaskedPicture picture(nullptr, *source);
+    if (!picture) return;
+    BITMAP info{};
+    ::GetObjectW(source->m_hObject, sizeof(info), &info);
+    const HBITMAP bitmap = ::CreateBitmap(info.bmWidth, info.bmHeight, info.bmPlanes, info.bmBitsPixel, nullptr);
+    if (!bitmap) return;
+    {
+        MemoryDC dc(nullptr);
+        if (dc.Select(bitmap)) draw(picture, dc);
+    }
+    result->DeleteObject();
+    impl__Attach_CGdiObject__QEAAHPEAX_Z(result, bitmap);
+}
+
+// --- URLs ----------------------------------------------------------------------
+
+constexpr DWORD unknownService = 0x1000;
+
+// The AFX_INET_SERVICE_ values.
+DWORD ServiceOfScheme(INTERNET_SCHEME scheme) {
+    switch (scheme) {
+    case INTERNET_SCHEME_FTP: return 1;
+    case INTERNET_SCHEME_GOPHER: return 2;
+    case INTERNET_SCHEME_HTTP: return 3;
+    case INTERNET_SCHEME_HTTPS: return 0x100b;
+    case INTERNET_SCHEME_FILE: return 0x1001;
+    case INTERNET_SCHEME_MAILTO: return 0x1002;
+    case INTERNET_SCHEME_NEWS: return 0x1006;
+    default: return unknownService;
+    }
+}
+struct UrlPart {
+    CString* text;
+    int size;
+};
+
+bool SplitUrl(const wchar_t* url, DWORD& service, INTERNET_PORT& port, DWORD flags,
+              UrlPart host, UrlPart object, UrlPart user, UrlPart password) {
+    service = unknownService;
+    if (!url) return false;
+
+    // Escape sequences are resolved after the URL has been split.
+    const DWORD splitFlags = flags & ICU_DECODE ? ICU_ESCAPE : 0;
+    flags &= ~static_cast<DWORD>(ICU_DECODE);
+    std::wstring canonical(INTERNET_MAX_URL_LENGTH, L'\0');
+    DWORD length = static_cast<DWORD>(canonical.size());
+    if (!::InternetCanonicalizeUrlW(url, canonical.data(), &length, flags)) {
+        if (::GetLastError() != ERROR_INSUFFICIENT_BUFFER) return false;
+        canonical.resize(length + 1);
+        length = static_cast<DWORD>(canonical.size());
+        if (!::InternetCanonicalizeUrlW(url, canonical.data(), &length, flags)) return false;
+    }
+
+    URL_COMPONENTSW parts{};
+    parts.dwStructSize = sizeof(parts);
+    const auto receive = [](UrlPart part, LPWSTR& buffer, DWORD& size) {
+        if (!part.text) return;
+        buffer = part.text->GetBuffer(part.size);
+        size = static_cast<DWORD>(part.size);
+    };
+    // The object includes the text after '?' and '#'.
+    receive(host, parts.lpszHostName, parts.dwHostNameLength);
+    receive(object, parts.lpszUrlPath, parts.dwUrlPathLength);
+    receive(user, parts.lpszUserName, parts.dwUserNameLength);
+    receive(password, parts.lpszPassword, parts.dwPasswordLength);
+    const bool split = ::InternetCrackUrlW(canonical.c_str(), 0, splitFlags, &parts) != FALSE;
+    for (const UrlPart& part : {host, object, user, password})
+        if (part.text) part.text->ReleaseBuffer();
+    if (!split) return false;
+
+    service = ServiceOfScheme(parts.nScheme);
+    port = parts.nPort;
+    return true;
+}
 }  // namespace
 
-// g5: MS_ABI is only #defined below this region, so the ODBC field-exchange
-// helpers declare their own copy of it.
-#ifdef __GNUC__
-  #define G5_MS_ABI __attribute__((ms_abi))
-#else
-  #define G5_MS_ABI
-#endif
-// Field status bits (afxdb.h in real MFC): 0x01 dirty, 0x02 null.
-namespace { const unsigned char g5_kFieldFlagNull = 0x02; }
-// Defined in phase4/src/core/db/CRecordset.cpp; returns the recordset's current
-// per-field status byte for the 0-based field index.
-extern "C" unsigned char G5_MS_ABI impl__GetFieldStatus_CRecordset__QEAAEK_Z(void* pRecordset, unsigned long dwField);
-
-
-// The file-wide MS_ABI macro is defined below this region, so declare a
-// private one for the thunk prototypes needed here.
-#ifdef __GNUC__
-  #define G6_MS_ABI __attribute__((ms_abi))
-#else
-  #define G6_MS_ABI
-#endif
-
-// AfxGetApp has no linkable C++ definition inside this DLL; the only
-// definition is the exported thunk in phase4/src/detail/RegcoreSupport.cpp.
-extern "C" CWinApp* G6_MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
-
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-extern "C" LRESULT MS_ABI impl__WindowProc_CWnd__MEAA_JI_K_J_Z(CWnd* pThis, UINT message, WPARAM wParam, LPARAM lParam);
-// Internal method thunks. This DLL defines its C++ methods ONLY as extern "C"
-// impl__ thunks -- the class declarations in the public headers exist so client
-// code compiles, but there is no C++ method symbol to link against from inside
-// the DLL. Internal call sites must therefore go through the thunk, not through
-// the method. (CWnd::DeleteTempMap and CWnd::Attach are the exception: they have
-// real C++ definitions in core/window.)
-extern "C" int MS_ABI impl__Attach_CGdiObject__QEAAHPEAX_Z(CGdiObject* pThis, HGDIOBJ hObject);
-extern "C" void MS_ABI impl__DeleteTempMap_CDC__SAXXZ();
-extern "C" void MS_ABI impl__DeleteTempMap_CGdiObject__SAXXZ();
-extern "C" int MS_ABI impl__ReadBool_CTagManager__QEAAHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAH_Z(
-    void* self, const CString* tag, int* value);
-extern "C" unsigned long MS_ABI impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z(CWinApp*, void*);
-
-namespace {
-int g_bPerUserRegistration = 0;
-
-// Reference count for AfxGlobalsAddRef/Release.
-LONG g_afxGlobalsRefCount = 0;
-
-}
 // Symbol: ?AFXGetParentFrame@@YAPEAVCFrameWnd@@PEBVCWnd@@@Z
 extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd* pWnd) {
     return pWnd ? pWnd->GetParentFrame() : nullptr;
 }
 // Symbol: ?AFXGetRegPath@@YA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEB_W0@Z
-// CString AFXGetRegPath(LPCTSTR lpszPostFix, LPCTSTR lpszProfileName)
-// Signature rewritten: the generator expanded the by-value CStringT return
-// into a (void*, void**, void*) triplet, so both real arguments were being
-// read from R9/stack instead of RDX/R8. On x64 MSVC a by-value class return
-// is a hidden first parameter in RCX holding caller-allocated storage, and the
-// callee returns that same pointer in RAX -- which is what this now does.
-// Behaviour: with an explicit non-empty lpszProfileName the profile name IS
-// the whole path; otherwise the path is built from the running CWinApp as
-// "SOFTWARE\\<m_pszRegistryKey>\\<m_pszProfileName>\\<lpszPostFix>\\".
-// Real MFC raises an invalid-argument exception when lpszPostFix is NULL or
-// when the app has no registry key / profile name; this returns the best-effort
-// path instead, matching how the rest of this DLL handles precondition misuse.
 extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W0_Z(
     CString* pRet, const wchar_t* lpszPostFix, const wchar_t* lpszProfileName) {
-    if (!pRet) {
-        return pRet;
+    if (!lpszPostFix) AfxThrowInvalidArgException();
+    CString path(lpszProfileName);
+    if (path.IsEmpty()) {
+        const auto* app = AfxGetApp();
+        if (!app || !app->m_pszRegistryKey || !app->m_pszProfileName) AfxThrowInvalidArgException();
+        path = L"SOFTWARE\\";
+        for (const wchar_t* part : {static_cast<const wchar_t*>(app->m_pszRegistryKey),
+                                    static_cast<const wchar_t*>(app->m_pszProfileName), lpszPostFix}) {
+            // An empty company name leaves out its level.
+            if (part == app->m_pszRegistryKey && !*part) continue;
+            path += part;
+            path += L'\\';
+        }
     }
-    new (pRet) CString();
-
-    if (lpszProfileName != nullptr && *lpszProfileName != L'\0') {
-        *pRet = lpszProfileName;
-        return pRet;
-    }
-
-    CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-    const wchar_t* pszRegistryKey = pApp ? pApp->m_pszRegistryKey : nullptr;
-    const wchar_t* pszProfileName = pApp ? pApp->m_pszProfileName : nullptr;
-
-    *pRet = L"SOFTWARE\\";
-    if (pszRegistryKey != nullptr && *pszRegistryKey != L'\0') {
-        *pRet += pszRegistryKey;
-        *pRet += L"\\";
-    }
-    if (pszProfileName != nullptr) {
-        *pRet += pszProfileName;
-    }
-    *pRet += L"\\";
-    if (lpszPostFix != nullptr) {
-        *pRet += lpszPostFix;
-    }
-    *pRet += L"\\";
-    return pRet;
+    return ::new (pRet) CString(path);
 }
 // Symbol: ?AFXPlaySystemSound@@YAXH@Z
 extern "C" void MS_ABI impl__AFXPlaySystemSound__YAXH_Z(int p0) {
     ::MessageBeep(static_cast<UINT>(p0));
 }
-// --- AFXPrintPreview support ---------------------------------------------
-// Callees, each defined in the tree (file noted); signatures from the mangled
-// names.
-extern "C" int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
-    CView* pThis, unsigned int nIDResource, CView* pPrintView, CRuntimeClass* pPreviewViewClass,
-    void* pState);                                                               // core/view/CView.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ();  // core/view/RuntimeClasses.cpp
-extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType, UINT nIDHelp);  // core/collections/Globals.cpp
-extern "C" CWnd* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const CWnd* pThis, int nID);        // core/window/CWnd.cpp
-extern "C" void MS_ABI impl__OnPreviewClose_CPreviewView__IEAAXXZ(void* pThis);                 // core/view/CPreviewView.cpp
-extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);                                 // detail/MemcoreSupport.cpp
-extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                                          // detail/MemcoreSupport.cpp
-
+// Symbol: ??0CPrintPreviewState@@QEAA@XZ
 namespace {
-// CPrintPreviewState as declared in MSVC 14.51 atlmfc/include/afxext.h:1143
-// (six members, sizeof 0x30). The offsets below are the ones retail's inlined
-// constructor writes in AFXPrintPreview (RVA 0xc0700, mfc140u): +0x00, +0x08,
-// +0x10, +0x18, +0x20, +0x28, allocation size 0x30.
-struct g2_PrintPreviewState {
-    UINT nIDMainPane;
-    HMENU hMenu;
-    DWORD dwStates;
-    CView* pViewActiveOld;
-    BOOL (G2_MS_ABI* lpfnCloseProc)(CFrameWnd* pFrameWnd);   // CALLBACK == ms_abi on x64
-    HACCEL hAccelTable;
+struct PrintPreviewState {
+    UINT mainPane;
+    HMENU menu;
+    DWORD visibleBars;
+    CView* activeView;
+    BOOL (CALLBACK* close)(CFrameWnd*);
+    HACCEL accelerators;
 };
-static_assert(offsetof(g2_PrintPreviewState, nIDMainPane) == 0x00, "nIDMainPane@0x00");
-static_assert(offsetof(g2_PrintPreviewState, hMenu) == 0x08, "hMenu@0x08");
-static_assert(offsetof(g2_PrintPreviewState, dwStates) == 0x10, "dwStates@0x10");
-static_assert(offsetof(g2_PrintPreviewState, pViewActiveOld) == 0x18, "pViewActiveOld@0x18");
-static_assert(offsetof(g2_PrintPreviewState, lpfnCloseProc) == 0x20, "lpfnCloseProc@0x20");
-static_assert(offsetof(g2_PrintPreviewState, hAccelTable) == 0x28, "hAccelTable@0x28");
-static_assert(sizeof(g2_PrintPreviewState) == 0x30, "CPrintPreviewState is 0x30 bytes");
 
-// _AfxPreviewCloseProc -- the non-exported close proc whose address retail's
-// CPrintPreviewState constructor stores in lpfnCloseProc (RVA 0x2802a0,
-// mfc140u). Transcribed whole:
-//     rcx = pFrameWnd->GetDlgItem(0xE900 /*AFX_IDW_PANE_FIRST*/);  // call 0x2a9390
-//     call 0x2809d0 (rcx)        // CPreviewView::OnPreviewClose
-//     return FALSE;
-// 0x2809d0 has no entry in the mfc140u export map; it is identified as
-// OnPreviewClose by its body: it destroys and NULLs this+0x178 (m_pToolBar,
-// vtable slot 0xd0/8), stores this+0x1e8 into (this+0x210)->+0x18
-// (m_pPreviewInfo->m_nCurPage = m_nCurrentPage) and ends with the virtual call
-// at slot 0x370/8 on this+0x130 with (this+0x140, this+0x210, a zeroed
-// 8-byte point, this) -- the argument shape of
-// m_pOrigView->OnEndPrintPreview(m_pPreviewDC, m_pPreviewInfo, CPoint(0,0),
-// this). Cross-checked: ?OnPreviewClose@CPreviewView@@IEAAXXZ is at RVA
-// 0x27ee60 in mfc140.dll (the ANSI twin), and that body matches 0x2809d0
-// (mfc140u) instruction for instruction apart from rip-relative
-// displacements. The repo's CPreviewView.cpp already maps OnPreviewClose to
-// the same address. Note the repo's impl__OnPreviewClose_CPreviewView is
-// itself still a no-op stub (core/view/CPreviewView.cpp:294), so this proc
-// currently closes nothing.
-// Retail does not null-check the GetDlgItem result before the call; neither
-// does this.
-BOOL G2_MS_ABI g2_AfxPreviewCloseProc(CFrameWnd* pFrameWnd) {
-    CWnd* pView = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(reinterpret_cast<CWnd*>(pFrameWnd), 0xE900);
-    impl__OnPreviewClose_CPreviewView__IEAAXXZ(pView);
+// The frame calls this instead of closing while it shows a preview.
+BOOL CALLBACK CloseFramePreview(CFrameWnd* frame) {
+    const HWND pane = ::GetDlgItem(frame->m_hWnd, AFX_IDW_PANE_FIRST);
+    auto* view = static_cast<CWnd*>(CWnd::FromHandlePermanent(pane));
+    if (view && view->IsKindOf(impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ()))
+        impl__OnPreviewClose_CPreviewView__IEAAXXZ(view);
     return FALSE;
 }
-} // namespace
-
-// Symbol: ??0CPrintPreviewState@@QEAA@XZ
+}  // namespace
 extern "C" void* MS_ABI impl___0CPrintPreviewState__QEAA_XZ(void* place) {
-    auto* state = static_cast<g2_PrintPreviewState*>(place);
-    if (!state) return nullptr;
-    *state = {};
-    state->nIDMainPane = AFX_IDW_PANE_FIRST;
-    state->dwStates = 2;   // AFX_CONTROLBAR_MASK(AFX_IDW_STATUS_BAR)
-    state->lpfnCloseProc = &g2_AfxPreviewCloseProc;
-    return state;
+    if (!place) return nullptr;
+    constexpr UINT statusBar = 0xe801, firstBar = 0xe800;
+    return ::new (place) PrintPreviewState{
+        AFX_IDW_PANE_FIRST, nullptr, 1u << (statusBar - firstBar), nullptr, &CloseFramePreview, nullptr};
 }
-
 // Symbol: ?AFXPrintPreview@@YAXPEAVCView@@@Z
-// Transcribed from retail AFXPrintPreview (RVA 0xc0700, mfc140u):
-//     pState = operator new(0x30)                     // call ??2@YAPEAX_K@Z
-//     if (pState) { inlined CPrintPreviewState ctor:
-//         nIDMainPane = 0xE900 (AFX_IDW_PANE_FIRST); dwStates = 2;
-//         lpfnCloseProc = _AfxPreviewCloseProc (RVA 0x2802a0);
-//         hMenu = pViewActiveOld = hAccelTable = NULL }
-//     if (!pView->DoPrintPreview(0x4112, pView,        // call 0x27fda0, non-virtual
-//                                RUNTIME_CLASS(CPreviewViewEx), pState)) {
-//         AfxMessageBox(0xF109 /*AFX_IDP_COMMAND_FAILURE*/, 0, (UINT)-1);
-//         operator delete(pState, 0x30);
-//     }
-// 0x4112 == 16658 == IDD_AFXBAR_RES_PRINT_PREVIEW (atlmfc afxribbonres.h:160).
-// The CRuntimeClass retail passes (RVA 0x2f98a8, mfc140u) was checked: its
-// m_lpszClassName is "CPreviewViewEx" and m_nObjectSize 0x15a0; here it is
-// obtained through CPreviewViewEx::GetThisClass, which returns that class's
-// descriptor. On success DoPrintPreview owns pState: in retail the preview
-// view keeps it at +0x170 and ~CPreviewView (RVA 0x280430, mfc140u) frees it
-// with the 0x30-byte sized delete.
-// KNOWN GAP IN THE CALLEE, not in this transcription: this repo's
-// DoPrintPreview (core/view/CView.cpp:100) is a simplified body that ignores
-// its pState and pPreviewViewClass arguments -- it only hides pThis and shows
-// pPrintView, which here are the same view, and returns TRUE for a non-null
-// view. So on this tree's success path pState is never freed (0x30 bytes per
-// call) and g2_AfxPreviewCloseProc is never invoked; both resolve once
-// DoPrintPreview is implemented for real.
-// Deviations: retail's operator new is MFC's throwing allocator; this uses the
-// DLL's own exported operator new/delete thunks (malloc/free-backed), so an
-// allocation failure passes NULL on exactly as retail's null-checked path
-// would. Retail frees with the sized delete (RVA 0x2b77b0, a jmp to
-// ??_V@YAXPEAX@Z); the unsized delete thunk is the matching free here.
 extern "C" void MS_ABI impl__AFXPrintPreview__YAXPEAVCView___Z(CView* pView) {
-    g2_PrintPreviewState* pState =
-        static_cast<g2_PrintPreviewState*>(impl___2_YAPEAX_K_Z(sizeof(g2_PrintPreviewState)));
-    impl___0CPrintPreviewState__QEAA_XZ(pState);
-    if (!impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
-            pView, 0x4112, pView, impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ(), pState)) {
-        impl__AfxMessageBox__YAHIII_Z(0xF109, 0, static_cast<UINT>(-1));
-        impl___3_YAXPEAX_Z(pState);
-    }
+    if (!pView) return;
+    constexpr UINT previewDialog = 16658;     // IDD_AFXBAR_RES_PRINT_PREVIEW
+    constexpr UINT commandFailed = 0xf109;    // AFX_IDP_COMMAND_FAILURE
+
+    // The preview view owns the state from here on, unless it cannot start.
+    void* const storage = ::operator new(sizeof(PrintPreviewState));
+    void* const state = impl___0CPrintPreviewState__QEAA_XZ(storage);
+    if (impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
+            pView, previewDialog, pView, impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ(), state))
+        return;
+    impl__AfxMessageBox__YAHIII_Z(commandFailed, MB_OK, static_cast<UINT>(-1));
+    ::operator delete(storage);
 }
 // Symbol: ?AFXSoundThreadProc@@YAXPEAX@Z
 extern "C" void MS_ABI impl__AFXSoundThreadProc__YAXPEAX_Z(void* p0) {
-    // Async worker that plays a system sound; matches the sibling
-    // AFXPlaySystemSound(int) implementation above (MessageBeep with the
-    // sound id), just invoked off a worker thread with the id passed as the
-    // raw pointer value rather than an int argument.
+    // The argument of the thread is the number of the sound.
     ::MessageBeep(static_cast<UINT>(reinterpret_cast<uintptr_t>(p0)));
 }
 // Symbol: ?AfxApplicationRecoveryWrapper@@YAKPEAX@Z
 extern "C" unsigned long MS_ABI impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z(void* p0) {
     auto* app = AfxGetApp();
-    if (!app) return 0;
-    return openmfc::detail::sdk::Callback(app, 0x1b8,
-        impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z)(app, p0);
+    return app ? openmfc::detail::Virtual<55>(impl__ApplicationRecoveryCallback_CWinApp__UEAAKPEAX_Z)(app, p0) : 0;
 }
 // Symbol: ?AfxAutosaveTimerProc@@YAXPEAUHWND__@@I_KK@Z
 extern "C" void MS_ABI impl__AfxAutosaveTimerProc__YAXPEAUHWND____I_KK_Z(HWND, UINT, UINT_PTR, DWORD) {
@@ -791,53 +615,48 @@ extern "C" void MS_ABI impl__AfxCheckError__YAXJ_Z(long p0) {
     }
 }
 // Symbol: ?AfxConnectionAdvise@@YAHPEAUIUnknown@@AEBU_GUID@@0HPEAK@Z
+namespace {
+IConnectionPoint* FindConnectionPoint(IUnknown* source, const GUID* iid) {
+    IConnectionPointContainer* container = nullptr;
+    if (!source || !iid || FAILED(source->QueryInterface(IID_IConnectionPointContainer,
+                                                         reinterpret_cast<void**>(&container))) || !container)
+        return nullptr;
+    IConnectionPoint* point = nullptr;
+    if (FAILED(container->FindConnectionPoint(*iid, &point))) point = nullptr;
+    container->Release();
+    return point;
+}
+}  // namespace
 extern "C" int MS_ABI impl__AfxConnectionAdvise__YAHPEAUIUnknown__AEBU_GUID__0HPEAK_Z(
     IUnknown* pUnkSrc, const GUID* iid, IUnknown* pUnkSink, int bRefCount, unsigned long* pdwCookie) {
-    (void)bRefCount;
-    if (!pUnkSrc || !iid || !pUnkSink || !pdwCookie) return FALSE;
-    IConnectionPointContainer* pCPC = nullptr;
-    if (FAILED(pUnkSrc->QueryInterface(IID_IConnectionPointContainer, (void**)&pCPC))) return FALSE;
-    IConnectionPoint* pCP = nullptr;
-    HRESULT hr = pCPC->FindConnectionPoint(*iid, &pCP);
-    pCPC->Release();
-    if (FAILED(hr)) return FALSE;
-    hr = pCP->Advise(pUnkSink, pdwCookie);
-    pCP->Release();
-    return SUCCEEDED(hr);
+    if (!pUnkSink || !pdwCookie) return FALSE;
+    IConnectionPoint* point = FindConnectionPoint(pUnkSrc, iid);
+    if (!point) return FALSE;
+    const bool connected = SUCCEEDED(point->Advise(pUnkSink, pdwCookie));
+    point->Release();
+    // The caller can ask that the connection does not keep the sink alive.
+    if (connected && !bRefCount) pUnkSink->Release();
+    return connected;
 }
 // Symbol: ?AfxConnectionUnadvise@@YAHPEAUIUnknown@@AEBU_GUID@@0HK@Z
 extern "C" int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(
     IUnknown* pUnkSrc, const GUID* iid, IUnknown* pUnkSink, int bRefCount, unsigned long dwCookie) {
-    (void)pUnkSink;
-    (void)bRefCount;
-    if (!pUnkSrc || !iid) return FALSE;
-    IConnectionPointContainer* pCPC = nullptr;
-    if (FAILED(pUnkSrc->QueryInterface(IID_IConnectionPointContainer, (void**)&pCPC))) return FALSE;
-    IConnectionPoint* pCP = nullptr;
-    HRESULT hr = pCPC->FindConnectionPoint(*iid, &pCP);
-    pCPC->Release();
-    if (FAILED(hr)) return FALSE;
-    hr = pCP->Unadvise(dwCookie);
-    pCP->Release();
-    return SUCCEEDED(hr);
+    IConnectionPoint* point = FindConnectionPoint(pUnkSrc, iid);
+    if (!point) return FALSE;
+    // Gives back the reference that AfxConnectionAdvise has taken away.
+    const bool addReference = !bRefCount && pUnkSink;
+    if (addReference) pUnkSink->AddRef();
+    const bool disconnected = SUCCEEDED(point->Unadvise(dwCookie));
+    if (!disconnected && addReference) pUnkSink->Release();
+    point->Release();
+    return disconnected;
 }
 // Symbol: ?AfxCoreInitModule@@YAXXZ
 extern "C" void MS_ABI impl__AfxCoreInitModule__YAXXZ() {
-    // STUB: needs the core DLL's own AFX_EXTENSION_MODULE (retail static 0x3c3a28,
-    // filled by mfc140u's DllMain); this tree has neither DllMain nor that static.
-    // Retail AfxCoreInitModule (RVA 0x2af4b0, mfc140u):
-    //     p = operator new(0x80);                       // sizeof(CDynLinkLibrary)
-    //     if (p) CDynLinkLibrary::CDynLinkLibrary(p, coreDLL /* 0x3c3a28 */, TRUE);  // 0x2ae800
-    //     p->+0x60 = NULL;
-    //     pModuleState = AfxGetModuleState();           // 0x133930
-    //     pAppState    = AfxGetAppModuleState();        // 0x133900
-    //     if (pModuleState->m_appLangDLL == NULL)       // +0x98
-    //         pModuleState->m_appLangDLL = pAppState->m_appLangDLL;
-    // The CDynLinkLibrary constructor (core/runtime/CDynLinkLibrary.cpp) and the
-    // m_appLangDLL member (detail/RegcoreSupport.h) now exist; chaining a library
-    // built from an all-zero AFX_EXTENSION_MODULE (NULL hModule/hResource, no class
-    // list) onto m_libraryList would make AfxFindResourceHandle search a NULL module,
-    // which is worse than not registering one.
+    // Makes the classes and resources of this library known to the calling DLL.
+    // The library list of the module keeps the object.
+    const auto self = reinterpret_cast<HINSTANCE>(&__ImageBase);
+    (new CDynLinkLibrary(self, self))->m_bSystem = TRUE;
 }
 // Symbol: ?AfxCreateDC@@YAPEAUHDC__@@PEAX0@Z
 extern "C" void* MS_ABI impl__AfxCreateDC__YAPEAUHDC____PEAX0_Z(void* p0, void* p1) {
@@ -878,65 +697,10 @@ extern "C" int MS_ABI impl__AfxCustomLogFont__YAHIPEAUtagLOGFONTW___Z(
     return TRUE;
 }
 // Symbol: ?AfxDelRegTreeHelper@@YAJPEAUHKEY__@@AEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@PEAVCAtlTransactionManager@3@@Z
-// LONG AFXAPI AfxDelRegTreeHelper(HKEY hParentKey, const CString& strKeyName,
-//                                 CAtlTransactionManager* pTM)
-// Signature rewritten: the generator expanded the single `const CString&`
-// (one pointer at the ABI level) into a (const void*, void**, void*) triplet,
-// which pushed the transaction-manager pointer off R8 onto the stack. The
-// three real arguments are RCX/RDX/R8.
-// Recursively deletes strKeyName and everything under it, the way SHDeleteKey
-// does: open with KEY_READ|KEY_WRITE, repeatedly enumerate subkey 0 and recurse
-// into it, then RegDeleteKey the now-empty key. HKEY_CLASSES_ROOT is redirected
-// to HKEY_CURRENT_USER\\Software\\Classes when per-user registration is on.
-// The CAtlTransactionManager argument is accepted for ABI compatibility and
-// forwarded down the recursion, but not otherwise honoured: OpenMFC has no
-// CAtlTransactionManager (grepped -- only the CFile/CFileFind/CStdioFile
-// constructors take one, and they ignore it too), so the plain ADVAPI32
-// registry calls are used instead of the transacted wrappers.
 extern "C" long MS_ABI impl__AfxDelRegTreeHelper__YAJPEAUHKEY____AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCAtlTransactionManager_3__Z(
     HKEY hParentKey, const CString* pstrKeyName, void* pTM) {
-    // Guard mirrors CWinApp::DelRegTree in phase4/src/core/app/CWinApp.cpp;
-    // real MFC has no such check and simply faults / fails the open.
-    if (hParentKey == nullptr || pstrKeyName == nullptr) {
-        return ERROR_INVALID_PARAMETER;
-    }
-
-    CString strKeyName(*pstrKeyName);
-    if (hParentKey == HKEY_CLASSES_ROOT && impl__AfxGetPerUserRegistration__YAHXZ()) {
-        CString strRedirected(L"Software\\Classes\\");
-        strRedirected += strKeyName;
-        strKeyName = strRedirected;
-        hParentKey = HKEY_CURRENT_USER;
-    }
-
-    HKEY hKey = nullptr;
-    LONG lRes = ::RegOpenKeyExW(hParentKey, strKeyName.GetString(), 0,
-                                KEY_READ | KEY_WRITE, &hKey);
-    if (lRes != ERROR_SUCCESS) {
-        return lRes;
-    }
-
-    for (;;) {
-        wchar_t szBuffer[MAX_PATH];
-        lRes = ::RegEnumKeyW(hKey, 0, szBuffer, MAX_PATH);
-        if (lRes != ERROR_SUCCESS) {
-            break;
-        }
-        CString strChild(szBuffer);
-        lRes = impl__AfxDelRegTreeHelper__YAJPEAUHKEY____AEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEAVCAtlTransactionManager_3__Z(
-            hKey, &strChild, pTM);
-        if (lRes != ERROR_SUCCESS) {
-            break;
-        }
-    }
-
-    // The subtree is gone once enumeration runs dry (or the key turned out not
-    // to be enumerable at all), so the key itself can go.
-    if (lRes == ERROR_NO_MORE_ITEMS || lRes == ERROR_BADKEY) {
-        lRes = ::RegDeleteKeyW(hParentKey, strKeyName.GetString());
-    }
-    ::RegCloseKey(hKey);
-    return lRes;
+    (void)pTM;
+    return pstrKeyName ? DeleteTree(hParentKey, *pstrKeyName) : ERROR_INVALID_PARAMETER;
 }
 // Symbol: ?AfxDeleteObject@@YAXPEAPEAX@Z
 extern "C" void MS_ABI impl__AfxDeleteObject__YAXPEAPEAX_Z(void** p0) {
@@ -947,12 +711,7 @@ extern "C" void MS_ABI impl__AfxDeleteObject__YAXPEAPEAX_Z(void** p0) {
 }
 // Symbol: ?AfxDllCanUnloadNow@@YAJXZ
 extern "C" long MS_ABI impl__AfxDllCanUnloadNow__YAJXZ() {
-    // Approximate real MFC behavior: unloadable when the OLE server lock
-    // count (maintained by AfxOleLockApp/AfxOleUnlockApp; see
-    // detail/OlecoreSupport.{h,cpp}) has dropped to zero. We don't
-    // separately track outstanding object-instance counts, so this is a
-    // conservative approximation of the real S_OK/S_FALSE decision.
-    return (openmfc::detail::olecore::g_nOleLockCount == 0) ? S_OK : S_FALSE;
+    return openmfc::detail::olecore::g_nOleLockCount ? S_FALSE : S_OK;
 }
 // Symbol: ?AfxDllGetClassObject@@YAJAEBU_GUID@@0PEAPEAX@Z
 extern "C" long MS_ABI impl__AfxDllGetClassObject__YAJAEBU_GUID__0PEAPEAX_Z(const void* /*struct*/* p0, const void* /*struct*/* p1, void** p2) {
@@ -961,127 +720,45 @@ extern "C" long MS_ABI impl__AfxDllGetClassObject__YAJAEBU_GUID__0PEAPEAX_Z(cons
     if (!p0 || !p1) return E_INVALIDARG;
     const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
     const IID& riid = *reinterpret_cast<const IID*>(p1);
-    // Walk the real registered-factory list: COleObjectFactory instances
-    // add themselves to g_oleObjectFactories on construction (see
-    // detail/OlecoreSupport.{h,cpp} and core/ole/COleObjectFactory.cpp).
     for (COleObjectFactory* pFactory : openmfc::detail::olecore::g_oleObjectFactories) {
-        if (pFactory && IsEqualCLSID(pFactory->GetClassID(), clsid)) {
+        if (pFactory && IsEqualCLSID(pFactory->GetClassID(), clsid))
             return pFactory->m_xClassFactory.QueryInterface(riid, p2);
-        }
     }
     return CLASS_E_CLASSNOTAVAILABLE;
 }
 // Symbol: ?AfxDoRegisterMFCControlClass@@YAXPEB_W0@Z
 extern "C" void MS_ABI impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(const wchar_t* p0, const wchar_t* p1) {
-    // Superclass an existing (system) window class pszBaseClass under a new
-    // name pszClassName, the same technique MFC uses to register its
-    // FeaturePack control classes on top of common controls.
-    const wchar_t* pszClassName = p0;
-    const wchar_t* pszBaseClass = p1;
-    if (!pszClassName || !pszClassName[0] || !pszBaseClass || !pszBaseClass[0]) {
-        return;
-    }
-    WNDCLASSEXW wc = {};
-    wc.cbSize = sizeof(wc);
-    // Already registered under the new name? Nothing to do.
-    if (::GetClassInfoExW(nullptr, pszClassName, &wc)) {
-        return;
-    }
-    HINSTANCE hInst = ::GetModuleHandleW(nullptr);
-    wc.cbSize = sizeof(wc);
-    if (!::GetClassInfoExW(nullptr, pszBaseClass, &wc) &&
-        !::GetClassInfoExW(hInst, pszBaseClass, &wc)) {
-        return;
-    }
-    wc.lpszClassName = pszClassName;
-    wc.hInstance = hInst;
-    ::RegisterClassExW(&wc);
+    // A copy of a system window class under the name of a library control.
+    if (!p0 || !*p0 || !p1 || !*p1) return;
+    const HINSTANCE program = ::GetModuleHandleW(nullptr);
+    WNDCLASSEXW window{sizeof(window)};
+    if (::GetClassInfoExW(program, p0, &window)) return;
+    window.cbSize = sizeof(window);
+    if (!::GetClassInfoExW(program, p1, &window)) return;
+    window.lpszClassName = p0;
+    window.hInstance = program;
+    ::RegisterClassExW(&window);
 }
 // Symbol: ?AfxDrawDitheredBitmap@@YAXPEAVCDC@@HHAEBVCBitmap@@KK@Z
 extern "C" void MS_ABI impl__AfxDrawDitheredBitmap__YAXPEAVCDC__HHAEBVCBitmap__KK_Z(void* /*class*/* p0, int p1, int p2, const void* /*class*/* p3, unsigned long p4, unsigned long p5) {
-    // Builds the same ordered-dither image as AfxGetDitheredBitmap (see its
-    // comment below) and blits it at (x, y). The logic is duplicated rather
-    // than calling that sibling function directly because GCC does not
-    // accept a block-scope `extern "C"` forward declaration (verified: it is
-    // a hard syntax error, not just non-portable), and a file-scope
-    // declaration is off-limits for this shard.
-    CDC* pDC = reinterpret_cast<CDC*>(p0);
-    const CBitmap* pSrc = reinterpret_cast<const CBitmap*>(p3);
-    if (pDC == nullptr || pDC->GetSafeHdc() == nullptr || pSrc == nullptr) return;
-    HBITMAP hSrc = reinterpret_cast<HBITMAP>(pSrc->GetSafeHandle());
-    if (hSrc == nullptr) return;
-    BITMAP bm{};
-    if (::GetObjectW(hSrc, sizeof(bm), &bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return;
-
-    HDC hSrcDC = ::CreateCompatibleDC(pDC->GetSafeHdc());
-    HDC hDstDC = ::CreateCompatibleDC(pDC->GetSafeHdc());
-    HBITMAP hDstBmp = ::CreateCompatibleBitmap(pDC->GetSafeHdc(), bm.bmWidth, bm.bmHeight);
-    if (hSrcDC != nullptr && hDstDC != nullptr && hDstBmp != nullptr) {
-        HGDIOBJ hOldSrc = ::SelectObject(hSrcDC, hSrc);
-        HGDIOBJ hOldDst = ::SelectObject(hDstDC, hDstBmp);
-        const COLORREF clr1 = static_cast<COLORREF>(p4);
-        const COLORREF clr2 = static_cast<COLORREF>(p5);
-        for (int y = 0; y < bm.bmHeight; ++y) {
-            for (int x = 0; x < bm.bmWidth; ++x) {
-                COLORREF c = ::GetPixel(hSrcDC, x, y);
-                unsigned lum = (GetRValue(c) * 30u + GetGValue(c) * 59u + GetBValue(c) * 11u) / 100u;
-                unsigned threshold = ((x + y) & 1) != 0 ? 170u : 85u;
-                ::SetPixel(hDstDC, x, y, (lum < threshold) ? clr1 : clr2);
-            }
-        }
-        ::SelectObject(hSrcDC, hOldSrc);
-        ::SelectObject(hDstDC, hOldDst);
-        ::BitBlt(pDC->GetSafeHdc(), p1, p2, bm.bmWidth, bm.bmHeight, hDstDC, 0, 0, SRCCOPY);
-    }
-    if (hDstBmp != nullptr) ::DeleteObject(hDstBmp);
-    if (hSrcDC != nullptr) ::DeleteDC(hSrcDC);
-    if (hDstDC != nullptr) ::DeleteDC(hDstDC);
+    const auto* dc = reinterpret_cast<const CDC*>(p0);
+    const auto* source = reinterpret_cast<const CBitmap*>(p3);
+    if (!dc || !source) return;
+    if (const MaskedPicture picture{dc->GetSafeHdc(), *source})
+        picture.DrawDithered(dc->GetSafeHdc(), p1, p2, p4, p5);
 }
 // Symbol: ?AfxDrawGrayBitmap@@YAXPEAVCDC@@HHAEBVCBitmap@@K@Z
 extern "C" void MS_ABI impl__AfxDrawGrayBitmap__YAXPEAVCDC__HHAEBVCBitmap__K_Z(void* /*class*/* p0, int p1, int p2, const void* /*class*/* p3, unsigned long p4) {
-    // Builds the same grayscale image as AfxGetGrayBitmap (see its comment
-    // below) and blits it at (x, y). Logic duplicated for the same reason
-    // documented in AfxDrawDitheredBitmap above.
-    CDC* pDC = reinterpret_cast<CDC*>(p0);
-    const CBitmap* pSrc = reinterpret_cast<const CBitmap*>(p3);
-    if (pDC == nullptr || pDC->GetSafeHdc() == nullptr || pSrc == nullptr) return;
-    HBITMAP hSrc = reinterpret_cast<HBITMAP>(pSrc->GetSafeHandle());
-    if (hSrc == nullptr) return;
-    BITMAP bm{};
-    if (::GetObjectW(hSrc, sizeof(bm), &bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return;
-
-    HDC hSrcDC = ::CreateCompatibleDC(pDC->GetSafeHdc());
-    HDC hDstDC = ::CreateCompatibleDC(pDC->GetSafeHdc());
-    HBITMAP hDstBmp = ::CreateCompatibleBitmap(pDC->GetSafeHdc(), bm.bmWidth, bm.bmHeight);
-    if (hSrcDC != nullptr && hDstDC != nullptr && hDstBmp != nullptr) {
-        HGDIOBJ hOldSrc = ::SelectObject(hSrcDC, hSrc);
-        HGDIOBJ hOldDst = ::SelectObject(hDstDC, hDstBmp);
-        const COLORREF crMask = static_cast<COLORREF>(p4);
-        for (int y = 0; y < bm.bmHeight; ++y) {
-            for (int x = 0; x < bm.bmWidth; ++x) {
-                COLORREF c = ::GetPixel(hSrcDC, x, y);
-                if (c == crMask) {
-                    ::SetPixel(hDstDC, x, y, c);
-                    continue;
-                }
-                BYTE lum = static_cast<BYTE>((GetRValue(c) * 30u + GetGValue(c) * 59u + GetBValue(c) * 11u) / 100u);
-                ::SetPixel(hDstDC, x, y, RGB(lum, lum, lum));
-            }
-        }
-        ::SelectObject(hSrcDC, hOldSrc);
-        ::SelectObject(hDstDC, hOldDst);
-        ::BitBlt(pDC->GetSafeHdc(), p1, p2, bm.bmWidth, bm.bmHeight, hDstDC, 0, 0, SRCCOPY);
-    }
-    if (hDstBmp != nullptr) ::DeleteObject(hDstBmp);
-    if (hSrcDC != nullptr) ::DeleteDC(hSrcDC);
-    if (hDstDC != nullptr) ::DeleteDC(hDstDC);
+    const auto* dc = reinterpret_cast<const CDC*>(p0);
+    const auto* source = reinterpret_cast<const CBitmap*>(p3);
+    if (!dc || !source) return;
+    if (const MaskedPicture picture{dc->GetSafeHdc(), *source})
+        picture.DrawGray(dc->GetSafeHdc(), p1, p2, p4);
 }
 // Symbol: ?AfxEnableControlContainer@@YAXPEAVCOccManager@@@Z
-// AfxEnableControlContainer(COccManager* pOccManager)
 extern "C" void MS_ABI impl__AfxEnableControlContainer__YAXPEAVCOccManager___Z(void* pOccManager) {
     g4_g_pOccManager = OpenMfcSetOccManager(static_cast<COccManager*>(pOccManager));
 }
-extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*);
 // Symbol: ?AfxEndDeferRegisterClass@@YAHJ@Z
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long requested) {
     auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
@@ -1126,7 +803,6 @@ extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long requested) {
         module->m_fRegisteredClasses |= 0x10;
     return (module->m_fRegisteredClasses & pending) == pending;
 }
-
 // Symbol: ?AfxEnumMetaFileProc@@YAHPEAUHDC__@@PEAUtagHANDLETABLE@@PEAUtagMETARECORD@@H_J@Z
 extern "C" int MS_ABI impl__AfxEnumMetaFileProc__YAHPEAUHDC____PEAUtagHANDLETABLE__PEAUtagMETARECORD__H_J_Z(void* /*struct*/* p0, void* /*struct*/* p1, void* /*struct*/* p2, int p3, __int64 p4) {
     (void)p4;
@@ -1136,322 +812,115 @@ extern "C" int MS_ABI impl__AfxEnumMetaFileProc__YAHPEAUHDC____PEAUtagHANDLETABL
 }
 // Symbol: ?AfxFindMessageEntry@@YAPEBUAFX_MSGMAP_ENTRY@@PEBU1@III@Z
 extern "C" void* MS_ABI impl__AfxFindMessageEntry__YAPEBUAFX_MSGMAP_ENTRY__PEBU1_III_Z(const void* /*struct*/* p0, unsigned int p1, unsigned int p2, unsigned int p3) {
-    const AFX_MSGMAP_ENTRY* lpEntry = reinterpret_cast<const AFX_MSGMAP_ENTRY*>(p0);
-    if (!lpEntry) return nullptr;
-    UINT nMsg = p1;
-    UINT nCode = p2;
-    UINT nID = p3;
-    while (lpEntry->nSig != AfxSig_end) {
-        if (lpEntry->nMessage == nMsg && lpEntry->nCode == nCode &&
-            nID >= lpEntry->nID && nID <= lpEntry->nLastID) {
-            return const_cast<AFX_MSGMAP_ENTRY*>(lpEntry);
-        }
-        ++lpEntry;
+    const auto* entry = reinterpret_cast<const AFX_MSGMAP_ENTRY*>(p0);
+    for (; entry && entry->nSig != AfxSig_end; ++entry) {
+        if (entry->nMessage == p1 && entry->nCode == p2 && p3 >= entry->nID && p3 <= entry->nLastID)
+            return const_cast<AFX_MSGMAP_ENTRY*>(entry);
     }
     return nullptr;
 }
-// String resource lookup lives in core/runtime/AfxFindResourceHandle.cpp.
 // Symbol: ?AfxGetClassIDFromString@@YAJPEB_WPEAU_GUID@@@Z
 extern "C" long MS_ABI impl__AfxGetClassIDFromString__YAJPEB_WPEAU_GUID___Z(const wchar_t* p0, void* /*struct*/* p1) {
     if (!p0 || !p1) return E_INVALIDARG;
-    CLSID* pclsid = reinterpret_cast<CLSID*>(p1);
-    HRESULT hr = ::CLSIDFromString(p0, pclsid);
-    if (FAILED(hr)) {
-        // Not a "{...}" string form -- try it as a ProgID.
-        hr = ::CLSIDFromProgID(p0, pclsid);
-    }
-    return hr;
+    auto* id = reinterpret_cast<CLSID*>(p1);
+    return *p0 == L'{' ? ::CLSIDFromString(p0, id) : ::CLSIDFromProgID(p0, id);
 }
-
 // Symbol: ?AfxGetDitheredBitmap@@YAXAEBVCBitmap@@PEAV1@KK@Z
 extern "C" void MS_ABI impl__AfxGetDitheredBitmap__YAXAEBVCBitmap__PEAV1_KK_Z(const void* /*class*/* p0, void* /*class*/* p1, unsigned long p2, unsigned long p3) {
-    // NOTE: this reproduces the *effect* (a same-size ordered-dither copy of
-    // the source bitmap blended between the two given colors) rather than
-    // MFC's exact undocumented pixel algorithm, which isn't recoverable from
-    // this repo. Uses a 2-level checkerboard (Bayer-style) ordered dither on
-    // source luminance between crColor1 (p2) and crColor2 (p3).
-    const CBitmap* pSrc = reinterpret_cast<const CBitmap*>(p0);
-    CBitmap* pDst = reinterpret_cast<CBitmap*>(p1);
-    if (pSrc == nullptr || pDst == nullptr) return;
-    HBITMAP hSrc = reinterpret_cast<HBITMAP>(pSrc->GetSafeHandle());
-    if (hSrc == nullptr) return;
-    BITMAP bm{};
-    if (::GetObjectW(hSrc, sizeof(bm), &bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return;
-
-    HDC hScreenDC = ::GetDC(nullptr);
-    HDC hSrcDC = ::CreateCompatibleDC(hScreenDC);
-    HDC hDstDC = ::CreateCompatibleDC(hScreenDC);
-    HBITMAP hDstBmp = ::CreateCompatibleBitmap(hScreenDC, bm.bmWidth, bm.bmHeight);
-    if (hSrcDC != nullptr && hDstDC != nullptr && hDstBmp != nullptr) {
-        HGDIOBJ hOldSrc = ::SelectObject(hSrcDC, hSrc);
-        HGDIOBJ hOldDst = ::SelectObject(hDstDC, hDstBmp);
-        const COLORREF clr1 = static_cast<COLORREF>(p2);
-        const COLORREF clr2 = static_cast<COLORREF>(p3);
-        for (int y = 0; y < bm.bmHeight; ++y) {
-            for (int x = 0; x < bm.bmWidth; ++x) {
-                COLORREF c = ::GetPixel(hSrcDC, x, y);
-                unsigned lum = (GetRValue(c) * 30u + GetGValue(c) * 59u + GetBValue(c) * 11u) / 100u;
-                unsigned threshold = ((x + y) & 1) != 0 ? 170u : 85u;
-                ::SetPixel(hDstDC, x, y, (lum < threshold) ? clr1 : clr2);
-            }
-        }
-        ::SelectObject(hSrcDC, hOldSrc);
-        ::SelectObject(hDstDC, hOldDst);
-        pDst->DeleteObject();
-        impl__Attach_CGdiObject__QEAAHPEAX_Z(pDst, hDstBmp);
-    } else if (hDstBmp != nullptr) {
-        ::DeleteObject(hDstBmp);
-    }
-    if (hSrcDC != nullptr) ::DeleteDC(hSrcDC);
-    if (hDstDC != nullptr) ::DeleteDC(hDstDC);
-    ::ReleaseDC(nullptr, hScreenDC);
+    DrawIntoNewBitmap(reinterpret_cast<const CBitmap*>(p0), reinterpret_cast<CBitmap*>(p1),
+        [=](const MaskedPicture& picture, HDC dc) { picture.DrawDithered(dc, 0, 0, p2, p3); });
 }
 // Symbol: ?AfxGetDlgItemStartFromHWND@@YAPEAUHWND__@@HPEAU1@@Z
 extern "C" void* MS_ABI impl__AfxGetDlgItemStartFromHWND__YAPEAUHWND____HPEAU1__Z(int p0, void* /*struct*/* p1) {
-    return reinterpret_cast<void*>(::GetDlgItem(reinterpret_cast<HWND>(p1), p0));
+    // Several controls can have the same number: search from this one on.
+    HWND window = reinterpret_cast<HWND>(p1);
+    while (window && ::GetDlgCtrlID(window) != p0) window = ::GetWindow(window, GW_HWNDNEXT);
+    return window;
 }
 // Symbol: ?AfxGetGrayBitmap@@YAXAEBVCBitmap@@PEAV1@K@Z
 extern "C" void MS_ABI impl__AfxGetGrayBitmap__YAXAEBVCBitmap__PEAV1_K_Z(const void* /*class*/* p0, void* /*class*/* p1, unsigned long p2) {
-    // Per-pixel luminance grayscale copy of the source bitmap into the
-    // destination bitmap, sized identically to the source. crMask (p2) is
-    // treated as a transparency/mask color that is copied through unchanged
-    // (this mirrors the common MFC pattern of masking a designated color
-    // out of gray/disabled toolbar image conversions); it isn't a byte-exact
-    // reproduction of MFC's internal disabled-icon algorithm.
-    const CBitmap* pSrc = reinterpret_cast<const CBitmap*>(p0);
-    CBitmap* pDst = reinterpret_cast<CBitmap*>(p1);
-    if (pSrc == nullptr || pDst == nullptr) return;
-    HBITMAP hSrc = reinterpret_cast<HBITMAP>(pSrc->GetSafeHandle());
-    if (hSrc == nullptr) return;
-    BITMAP bm{};
-    if (::GetObjectW(hSrc, sizeof(bm), &bm) == 0 || bm.bmWidth <= 0 || bm.bmHeight <= 0) return;
-
-    HDC hScreenDC = ::GetDC(nullptr);
-    HDC hSrcDC = ::CreateCompatibleDC(hScreenDC);
-    HDC hDstDC = ::CreateCompatibleDC(hScreenDC);
-    HBITMAP hDstBmp = ::CreateCompatibleBitmap(hScreenDC, bm.bmWidth, bm.bmHeight);
-    if (hSrcDC != nullptr && hDstDC != nullptr && hDstBmp != nullptr) {
-        HGDIOBJ hOldSrc = ::SelectObject(hSrcDC, hSrc);
-        HGDIOBJ hOldDst = ::SelectObject(hDstDC, hDstBmp);
-        const COLORREF crMask = static_cast<COLORREF>(p2);
-        for (int y = 0; y < bm.bmHeight; ++y) {
-            for (int x = 0; x < bm.bmWidth; ++x) {
-                COLORREF c = ::GetPixel(hSrcDC, x, y);
-                if (c == crMask) {
-                    ::SetPixel(hDstDC, x, y, c);
-                    continue;
-                }
-                BYTE lum = static_cast<BYTE>((GetRValue(c) * 30u + GetGValue(c) * 59u + GetBValue(c) * 11u) / 100u);
-                ::SetPixel(hDstDC, x, y, RGB(lum, lum, lum));
-            }
-        }
-        ::SelectObject(hSrcDC, hOldSrc);
-        ::SelectObject(hDstDC, hOldDst);
-        pDst->DeleteObject();
-        impl__Attach_CGdiObject__QEAAHPEAX_Z(pDst, hDstBmp);
-    } else if (hDstBmp != nullptr) {
-        ::DeleteObject(hDstBmp);
-    }
-    if (hSrcDC != nullptr) ::DeleteDC(hSrcDC);
-    if (hDstDC != nullptr) ::DeleteDC(hDstDC);
-    ::ReleaseDC(nullptr, hScreenDC);
+    DrawIntoNewBitmap(reinterpret_cast<const CBitmap*>(p0), reinterpret_cast<CBitmap*>(p1),
+        [=](const MaskedPicture& picture, HDC dc) { picture.DrawGray(dc, 0, 0, p2); });
 }
 // Symbol: ?AfxGetInProcServer@@YAHPEB_WAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" int MS_ABI impl__AfxGetInProcServer__YAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(const wchar_t* p0, void* /*class*/* p1, void** p2, void* p3) {
-    (void)p2;
-    (void)p3;
-    // p1 is the raw pointer that lands in the reference argument's ABI
-    // slot. CString and CStringT<wchar_t,...> share the single-pointer
-    // CSimpleStringT layout (see detail/CStringTSupport.h), so it aliases
-    // a CString* directly -- no extra indirection despite the "void**"
-    // spelling the auto-generated signature gives it.
-    CString* pStrDllPath = reinterpret_cast<CString*>(p1);
-    if (!pStrDllPath) return FALSE;
-    pStrDllPath->Empty();
-    if (!p0 || !*p0) return FALSE;
-
-    CLSID clsid;
-    if (FAILED(::CLSIDFromProgID(p0, &clsid)) && FAILED(::CLSIDFromString(p0, &clsid)))
+extern "C" int MS_ABI impl__AfxGetInProcServer__YAHPEB_WAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const wchar_t* classId, CString* path) {
+    if (!classId || !path) return FALSE;
+    RegistryKey server;
+    if (!server.Open(HKEY_CLASSES_ROOT, CString(L"CLSID\\") + classId + L"\\InProcServer32", KEY_QUERY_VALUE))
         return FALSE;
-
-    wchar_t clsidText[64] = {};
-    if (::StringFromGUID2(clsid, clsidText, 64) == 0) return FALSE;
-
-    CString keyPath = CString(L"CLSID\\") + clsidText + L"\\InProcServer32";
-    HKEY hKey = nullptr;
-    if (::RegOpenKeyExW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(keyPath), 0, KEY_QUERY_VALUE, &hKey) != ERROR_SUCCESS)
+    wchar_t text[MAX_PATH + 1]{};
+    DWORD size = MAX_PATH * sizeof(wchar_t), type = 0;
+    if (::RegQueryValueExW(server, nullptr, nullptr, &type, reinterpret_cast<BYTE*>(text), &size) != ERROR_SUCCESS ||
+        (type != REG_SZ && type != REG_EXPAND_SZ))
         return FALSE;
-
-    wchar_t path[MAX_PATH] = {};
-    DWORD cb = sizeof(path);
-    DWORD type = 0;
-    LONG res = ::RegQueryValueExW(hKey, nullptr, nullptr, &type, reinterpret_cast<BYTE*>(path), &cb);
-    ::RegCloseKey(hKey);
-    if (res != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ)) return FALSE;
-
-    *pStrDllPath = path;
+    *path = text;
     return TRUE;
 }
 // Symbol: ?AfxGetInternetHandleType@@YAKPEAX@Z
 extern "C" unsigned long MS_ABI impl__AfxGetInternetHandleType__YAKPEAX_Z(void* p0) {
-    // InternetQueryOptionW(hInternet, INTERNET_OPTION_HANDLE_TYPE, &dwType, &cb)
-    // A block-scope `extern "C"` declaration is not legal C++ (linkage-specifications
-    // are namespace-scope only), so resolve the wininet.dll entry point dynamically
-    // instead of adding a file-scope #include/declaration.
-    typedef int (WINAPI *PFN_InternetQueryOptionW)(void*, unsigned long, void*, unsigned long*);
-    static PFN_InternetQueryOptionW s_pfnInternetQueryOptionW = nullptr;
-    if (!s_pfnInternetQueryOptionW) {
-        HMODULE hWinInet = ::LoadLibraryW(L"wininet.dll");
-        if (hWinInet) {
-            s_pfnInternetQueryOptionW = reinterpret_cast<PFN_InternetQueryOptionW>(
-                ::GetProcAddress(hWinInet, "InternetQueryOptionW"));
-        }
-    }
-    if (!p0 || !s_pfnInternetQueryOptionW) return 0;
-    unsigned long dwType = 0;
-    unsigned long cb = sizeof(dwType);
-    const unsigned long kInternetOptionHandleType = 9; // INTERNET_OPTION_HANDLE_TYPE
-    if (!s_pfnInternetQueryOptionW(p0, kInternetOptionHandleType, &dwType, &cb)) return 0;
-    return dwType;
+    DWORD type = 0, size = sizeof(type);
+    if (!p0 || !::InternetQueryOptionW(p0, INTERNET_OPTION_HANDLE_TYPE, &type, &size)) return unknownService;
+    return type;
 }
 // Symbol: ?AfxGetModuleFileName@@YAXPEAUHINSTANCE__@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" void MS_ABI impl__AfxGetModuleFileName__YAXPEAUHINSTANCE____AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void* /*struct*/* p0, void* /*class*/* p1, void** p2, void* p3) {
-    // p1 is the real CString& (single pointer, matches CStringT<wchar_t> ABI layout).
-    // p2/p3 are demangler artifacts from splitting the CStringT<> template into a
-    // bogus (void*, void**, void*) triplet; the CString ref here is the LAST real
-    // parameter so nothing else is shifted by the artifact slots. Never read p2/p3.
-    (void)p2; (void)p3;
-    CString* pStrFileName = reinterpret_cast<CString*>(p1);
-    if (!pStrFileName) return;
-    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(p0);
-    wchar_t buf[32768];
-    DWORD len = ::GetModuleFileNameW(hInst, buf, 32768);
-    if (len == 0) { pStrFileName->Empty(); return; }
-    *pStrFileName = buf;
+extern "C" void MS_ABI impl__AfxGetModuleFileName__YAXPEAUHINSTANCE____AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    HINSTANCE module, CString* name) {
+    if (name) *name = ModulePath(module);
 }
 // Symbol: ?AfxGetModuleShortFileName@@YAXPEAUHINSTANCE__@@AEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" void MS_ABI impl__AfxGetModuleShortFileName__YAXPEAUHINSTANCE____AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(void* /*struct*/* p0, void* /*class*/* p1, void** p2, void* p3) {
-    // See AfxGetModuleFileName above: p1 is the real CString&, p2/p3 are artifacts
-    // of the CStringT<> template being the last (and only) reference parameter.
-    (void)p2; (void)p3;
-    CString* pStrShortName = reinterpret_cast<CString*>(p1);
-    if (!pStrShortName) return;
-    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(p0);
-    wchar_t buf[MAX_PATH];
-    DWORD len = ::GetModuleFileNameW(hInst, buf, MAX_PATH);
-    if (len == 0) { pStrShortName->Empty(); return; }
-    wchar_t shortBuf[MAX_PATH];
-    DWORD shortLen = ::GetShortPathNameW(buf, shortBuf, MAX_PATH);
-    if (shortLen == 0 || shortLen >= MAX_PATH) {
-        *pStrShortName = buf; // fall back to the long name
-    } else {
-        *pStrShortName = shortBuf;
-    }
+extern "C" void MS_ABI impl__AfxGetModuleShortFileName__YAXPEAUHINSTANCE____AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    HINSTANCE module, CString* name) {
+    if (!name) return;
+    *name = ModulePath(module);
+    wchar_t shortName[MAX_PATH];
+    const DWORD length = ::GetShortPathNameW(*name, shortName, MAX_PATH);
+    if (length && length < MAX_PATH) *name = shortName;
 }
 // Symbol: ?AfxGetPerUserRegistration@@YAHXZ
 extern "C" int MS_ABI impl__AfxGetPerUserRegistration__YAHXZ() {
-    return g_bPerUserRegistration;
+    return perUserRegistration;
 }
-namespace {
-// Retail keeps the cached property-sheet font in a CProcessLocal<_AFX_PROPPAGEFONTINFO>
-// (0x3c4138; the 0x18-byte object built by the factory at 0x1de3b0: vfptr, LPTSTR
-// m_pszFaceName at +0x8, WORD m_wSize at +0x10, both zeroed).  Only the two data
-// members are observable, so a process-wide file-local static holds them here.
-struct G7_PropPageFontInfo { wchar_t* m_pszFaceName; WORD m_wSize; };
-G7_PropPageFontInfo g7_propPageFontInfo = { nullptr, 0 };
-
-// EnumFontFamiliesExW callback, RVA 0x1de120: `if (lParam) *(BOOL*)lParam = TRUE; return 0;`
-int CALLBACK G7_FontFoundProc(const LOGFONTW*, const TEXTMETRICW*, DWORD, LPARAM lParam) {
-    if (lParam) *reinterpret_cast<BOOL*>(lParam) = TRUE;
-    return 0;
-}
-}  // namespace
-extern "C" int MS_ABI impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
-    const DLGTEMPLATE* tmpl, CString* fontName, unsigned short* fontSize);
 // Symbol: ?AfxGetPropSheetFont@@YAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAGH@Z
-// BOOL AfxGetPropSheetFont(CString& strFace, WORD& wSize, BOOL bWizard), retail RVA
-// 0x1de130 (mfc140u).  On first use it reads the font of comctl32's own property-sheet
-// dialog template (RT_DIALOG 1006, or 1020 for a wizard) and caches it:
-//   * Japanese UI language (GetUserDefaultUILanguage() & 0x3ff == 0x11) with an
-//     installed "MS UI Gothic" (EnumFontFamiliesExW, DEFAULT_CHARSET): the template is
-//     first looked up with FindResourceExW(..., wLanguage 0xfc11);
-//   * otherwise / on failure FindResourceW(hInst, id, RT_DIALOG);
-//   * LoadResource -> CDialogTemplate::GetFont (0x21a2f0) fills strFace / wSize.
-// The (possibly unchanged) strFace is then copied into a GlobalAlloc(GPTR) buffer and wSize
-// cached.  Every call ends with strFace = cached face, wSize = cached size and returns
-// wSize != 0xFFFF.  Error paths: the size overflow raises AtlThrow(0x80070216); a NULL
-// GlobalAlloc or wcscpy_s ENOMEM raises a memory exception, any other wcscpy_s failure
-// except STRUNCATE an invalid-argument exception (0x227720 / 0x2276c0).
+namespace {
+// The font in the template with which the system creates property sheets.
+struct PropertySheetFont {
+    CString face;
+    WORD size = 0;
+    bool found = false;
+
+    explicit PropertySheetFont(bool wizard) {
+        constexpr WORD sheetTemplate = 1006, wizardTemplate = 1020;
+        const HMODULE controls = ::GetModuleHandleW(L"comctl32.dll");
+        if (!controls) return;
+        const HRSRC resource = ::FindResourceW(
+            controls, MAKEINTRESOURCEW(wizard ? wizardTemplate : sheetTemplate), RT_DIALOG);
+        const HGLOBAL data = resource ? ::LoadResource(controls, resource) : nullptr;
+        const auto* dialog = data ? static_cast<const DLGTEMPLATE*>(::LockResource(data)) : nullptr;
+        found = dialog &&
+            impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
+                dialog, &face, &size);
+    }
+};
+}  // namespace
 extern "C" int MS_ABI impl__AfxGetPropSheetFont__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAGH_Z(
     CString* pStrFace, WORD* pwSize, int bWizard) {
-    G7_PropPageFontInfo* pFontInfo = &g7_propPageFontInfo;
-    if (pFontInfo->m_wSize == 0) {
-        HINSTANCE hInst = ::GetModuleHandleW(L"comctl32.dll");
-        if (hInst != nullptr) {
-            const WORD wId = bWizard ? 0x3fc : 0x3ee;   // IDD_WIZARD / IDD_PROPSHEET
-            HRSRC hResource = nullptr;
-            if ((::GetUserDefaultUILanguage() & 0x3ff) == LANG_JAPANESE) {
-                LOGFONTW lf;
-                std::memset(&lf, 0, sizeof(lf));
-                const wchar_t* kFace = L"MS UI Gothic";
-                if (std::wcslen(kFace) >= LF_FACESIZE) AfxThrowInvalidArgException();
-                const errno_t e = wcscpy_s(lf.lfFaceName, LF_FACESIZE, kFace);
-                if (e != 0) {
-                    if (e == ENOMEM) AfxThrowMemoryException();
-                    if (e != STRUNCATE) AfxThrowInvalidArgException();
-                }
-                lf.lfCharSet = DEFAULT_CHARSET;
-                BOOL bFound = FALSE;
-                HDC hDC = ::GetDC(nullptr);
-                if (hDC != nullptr) {
-                    ::EnumFontFamiliesExW(hDC, &lf, &G7_FontFoundProc, reinterpret_cast<LPARAM>(&bFound), 0);
-                    ::ReleaseDC(nullptr, hDC);
-                }
-                if (bFound)
-                    hResource = ::FindResourceExW(hInst, RT_DIALOG, MAKEINTRESOURCEW(wId), 0xfc11);
-            }
-            if (hResource == nullptr)
-                hResource = ::FindResourceW(hInst, MAKEINTRESOURCEW(wId), RT_DIALOG);
-            if (hResource != nullptr) {
-                HGLOBAL hTemplate = ::LoadResource(hInst, hResource);
-                if (hTemplate != nullptr)
-                    impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
-                        static_cast<const DLGTEMPLATE*>(static_cast<void*>(hTemplate)), pStrFace, pwSize);
-            }
-        }
-        const unsigned long long cch = static_cast<unsigned long long>(static_cast<unsigned>(pStrFace->GetLength() + 1));
-        // AtlThrow(0x80070216) (0x333c): not E_OUTOFMEMORY, so it raises AfxThrowOleException (0x25f2c0).
-        if (cch * 2 > 0xffffffffull) AfxThrowOleException(static_cast<LONG>(0x80070216));
-        pFontInfo->m_pszFaceName = static_cast<wchar_t*>(::GlobalAlloc(GPTR, static_cast<SIZE_T>(cch * 2)));
-        if (pFontInfo->m_pszFaceName == nullptr) AfxThrowMemoryException();
-        const errno_t e = wcscpy_s(pFontInfo->m_pszFaceName, static_cast<rsize_t>(pStrFace->GetLength() + 1),
-                                   static_cast<const wchar_t*>(*pStrFace));
-        if (e != 0) {
-            if (e == ENOMEM) AfxThrowMemoryException();
-            if (e != STRUNCATE) AfxThrowInvalidArgException();
-        }
-        pFontInfo->m_wSize = *pwSize;
+    // The first caller decides which template is read.
+    static const PropertySheetFont font(bWizard != FALSE);
+    if (font.found) {
+        if (pStrFace) *pStrFace = font.face;
+        if (pwSize) *pwSize = font.size;
     }
-    // CSimpleStringT::SetString(psz, wcslen(psz)) (0x2e30); a NULL face gives length 0.
-    const wchar_t* psz = pFontInfo->m_pszFaceName;
-    pStrFace->SetString(psz, psz ? static_cast<int>(std::wcslen(psz)) : 0);
-    *pwSize = pFontInfo->m_wSize;
-    return pFontInfo->m_wSize != 0xFFFF;
+    return TRUE;
 }
 // Symbol: ?AfxGlobalsAddRef@@YAXXZ
-// Real MFC increments a process-wide refcount shared with AfxGlobalsRelease,
-// gating first-time global-data construction on the 0->1 transition.
-// OpenMFC's shared global state (CProcessLocalObject, etc.) already
-// lazy-constructs itself independently via its own guards, so there is no
-// separate one-time construction step for this refcount to gate; it still
-// tracks the ref count itself, using g_afxGlobalsRefCount (declared near
-// the top of this file).
 extern "C" void MS_ABI impl__AfxGlobalsAddRef__YAXXZ() {
-    ::InterlockedIncrement(&g_afxGlobalsRefCount);
+    ::InterlockedIncrement(&globalsReferences);
 }
 // Symbol: ?AfxGlobalsRelease@@YAXXZ
+extern "C" void MS_ABI impl__ControlBarCleanUp__YAXXZ();
 extern "C" void MS_ABI impl__AfxGlobalsRelease__YAXXZ() {
-    ::InterlockedDecrement(&g_afxGlobalsRefCount);
+    if (::InterlockedDecrement(&globalsReferences) == 0) impl__ControlBarCleanUp__YAXXZ();
 }
 // Symbol: ?AfxHtmlHelp@@YAPEAUHWND__@@PEAU1@PEB_WI_K@Z
 extern "C" void* MS_ABI impl__AfxHtmlHelp__YAPEAUHWND____PEAU1_PEB_WI_K_Z(void* /*struct*/* p0, const wchar_t* p1, unsigned int p2, unsigned __int64 p3) {
@@ -1472,46 +941,53 @@ extern "C" void* MS_ABI impl__AfxHtmlHelp__YAPEAUHWND____PEAU1_PEB_WI_K_Z(void* 
 }
 // Symbol: ?AfxInitCurrentStateApp@@YAHXZ
 extern "C" int MS_ABI impl__AfxInitCurrentStateApp__YAHXZ() {
-    // Honest, minimal reading: report whether app-level module state has
-    // already come up (an app object exists), rather than fabricating a
-    // default CWinApp construction path OpenMFC has no infrastructure for.
-    return AfxGetApp() != nullptr;
+    CWinApp* app = Module().m_pCurrentWinApp;
+    if (!app || app->InitInstance()) return TRUE;
+    app->ExitInstance();
+    return FALSE;
 }
 // Symbol: ?AfxInitExtensionModule@@YAHAEAUAFX_EXTENSION_MODULE@@PEAUHINSTANCE__@@@Z
+namespace {
+// The classes of this library are in the list of the program too, after those
+// that an extension DLL has just added.
+bool IsLibraryClass(const CRuntimeClass* type) {
+    HMODULE owner = nullptr;
+    return ::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                reinterpret_cast<const wchar_t*>(type), &owner) &&
+        owner == reinterpret_cast<HMODULE>(&__ImageBase);
+}
+}  // namespace
 extern "C" int MS_ABI impl__AfxInitExtensionModule__YAHAEAUAFX_EXTENSION_MODULE__PEAUHINSTANCE_____Z(void* /*struct*/* p0, void* /*struct*/* p1) {
-    // Mirrors the real afxext.h AFX_EXTENSION_MODULE layout (also mirrored
-    // in detail/COleControlModuleSupport.h, not included here): BOOL
-    // bInitialized; HMODULE hModule; HMODULE hResourceModule;
-    // CRuntimeClass* pFirstSharedClass; COleObjectFactory* pFirstSharedFactory.
-    struct LocalExtModule {
-        int   bInitialized;
-        void* hModule;
-        void* hResourceModule;
-        void* pFirstSharedClass;
-        void* pFirstSharedFactory;
-    };
-    auto* pState = reinterpret_cast<LocalExtModule*>(p0);
-    if (!pState) return 0;
-    if (pState->bInitialized) return 0;
-    pState->bInitialized = 1;
-    pState->hModule = p1;
-    pState->hResourceModule = p1;
-    // OpenMFC has no per-module shared runtime-class/factory registration
-    // list to chain the extension module onto, so these honestly stay null
-    // (no shared classes/factories registered) rather than being faked up.
-    pState->pFirstSharedClass = nullptr;
-    pState->pFirstSharedFactory = nullptr;
-    return 1;
+    auto& extension = *reinterpret_cast<AFX_EXTENSION_MODULE*>(p0);
+    if (extension.bInitialized) return TRUE;
+    extension.bInitialized = TRUE;
+    extension.hModule = extension.hResource = reinterpret_cast<HINSTANCE>(p1);
+
+    // What the static objects of the DLL have registered moves over to it.
+    auto& module = Module();
+    CRuntimeClass* const first = module.m_classList.GetHead();
+    CRuntimeClass* rest = first;
+    if (first != module.m_pClassInit && !(first && IsLibraryClass(first))) {
+        rest = module.m_pClassInit;
+        if (!rest)
+            for (rest = first; rest && !IsLibraryClass(rest); ) rest = rest->m_pNextClass;
+    }
+    extension.pFirstSharedClass = rest == first ? nullptr : first;
+    module.m_classList.m_pHead = rest;
+
+    COleObjectFactory* const factory = module.m_factoryList.GetHead();
+    extension.pFirstSharedFactory = factory == module.m_pFactoryInit ? nullptr : factory;
+    module.m_factoryList.m_pHead = module.m_pFactoryInit;
+    return TRUE;
 }
 // Symbol: ?AfxInitNetworkAddressControl@@YAHXZ
 extern "C" int MS_ABI impl__AfxInitNetworkAddressControl__YAHXZ() {
-    // ICC_NETWORK_CLASS (0x00004000) is not defined by the mingw-w64
-    // commctrl.h shipped in this toolchain, so define it locally.
-    const DWORD kICC_NETWORK_CLASS = 0x00004000;
-    INITCOMMONCONTROLSEX icc = {};
-    icc.dwSize = sizeof(icc);
-    icc.dwICC = kICC_NETWORK_CLASS;
-    return ::InitCommonControlsEx(&icc) ? TRUE : FALSE;
+    auto& module = Module();
+    if (!module.m_bInitNetworkAddressControlCalled) {
+        module.m_bInitNetworkAddressControl = ::InitNetworkAddressControl();
+        module.m_bInitNetworkAddressControlCalled = TRUE;
+    }
+    return module.m_bInitNetworkAddressControl;
 }
 // Symbol: ?AfxInitRichEdit2@@YAHXZ
 extern "C" int MS_ABI impl__AfxInitRichEdit2__YAHXZ() {
@@ -1544,62 +1020,18 @@ extern "C" int MS_ABI impl__AfxInitRichEdit__YAHXZ() {
     return s_hMod ? TRUE : FALSE;
 }
 // Symbol: ?AfxInternetStatusCallback@@YAXPEAX_KK0K@Z
-// Mangled param order (PEAX, _K, K, 0=PEAX, K) matches the real WinInet
-// INTERNET_STATUS_CALLBACK signature exactly: (HINTERNET hInternet,
-// DWORD_PTR dwContext, DWORD dwInternetStatus, LPVOID lpvStatusInformation,
-// DWORD dwStatusInformationLength). Forward straight to the existing
-// implementation in InetcoreSupport.h.
 extern "C" void MS_ABI impl__AfxInternetStatusCallback__YAXPEAX_KK0K_Z(void* p0, unsigned __int64 p1, unsigned long p2, void* p3, unsigned long p4) {
-    openmfc::detail::inetcore::WinInetStatusCallback(
-        reinterpret_cast<HINTERNET>(p0),
-        static_cast<DWORD_PTR>(p1),
-        static_cast<DWORD>(p2),
-        p3,
-        static_cast<DWORD>(p4));
+    openmfc::detail::inetcore::WinInetStatusCallback(static_cast<HINTERNET>(p0), p1, p2, p3, p4);
 }
-
 // Symbol: ?AfxIsMFCToolBar@@YAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__AfxIsMFCToolBar__YAHPEAVCWnd___Z(void* /*class*/* p0) {
-    // pWnd != nullptr && pWnd->IsKindOf(RUNTIME_CLASS(CMFCToolBar)).
-    // afxmfc.h (which declares CMFCToolBar and its "classCMFCToolBar" RTTI
-    // descriptor) is not part of this file's include set, and adding it (or
-    // a forward extern "C" declaration of the impl__IsKindOf_CObject__.../
-    // impl__GetThisClass_CMFCToolBar__... thunks other files use for this
-    // same check, e.g. CMFCOutlookBarPaneButton.cpp) would need a new
-    // file-scope declaration, which this shard avoids. GCC also rejects a
-    // block-scope `extern "C"` forward declaration outright (verified: hard
-    // syntax error), so that route is not available either.
-    // CObject::IsKindOf()/CRuntimeClass::IsDerivedFrom() are already fully
-    // inline in afx.h (already included via afxwin.h), so instead walk the
-    // live CRuntimeClass chain from the window's actual GetRuntimeClass()
-    // and match by class name -- functionally equivalent to IsKindOf(),
-    // without needing any new declaration.
-    CWnd* pWnd = reinterpret_cast<CWnd*>(p0);
-    if (pWnd == nullptr) return 0;
-    for (const CRuntimeClass* pClass = pWnd->GetRuntimeClass(); pClass != nullptr;
-         pClass = pClass->m_pfnGetBaseClass ? pClass->m_pfnGetBaseClass() : nullptr) {
-        if (pClass->m_lpszClassName != nullptr &&
-            std::strcmp(pClass->m_lpszClassName, "CMFCToolBar") == 0) {
-            return 1;
-        }
-    }
-    return 0;
+    const auto* window = reinterpret_cast<const CWnd*>(p0);
+    if (!window) AfxThrowInvalidArgException();
+    return window->IsKindOf(CMFCToolBar::GetThisClass());
 }
 // Symbol: ?AfxIsModuleDll@@YAHXZ
 extern "C" int MS_ABI impl__AfxIsModuleDll__YAHXZ() {
-    HMODULE hMod = nullptr;
-    if (!::GetModuleHandleExW(
-            GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            reinterpret_cast<LPCWSTR>(&impl__AfxIsModuleDll__YAHXZ),
-            &hMod) || hMod == nullptr) {
-        return 0;
-    }
-    auto* base = reinterpret_cast<BYTE*>(hMod);
-    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
-    if (dos->e_magic != IMAGE_DOS_SIGNATURE) return 0;
-    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
-    if (nt->Signature != IMAGE_NT_SIGNATURE) return 0;
-    return (nt->FileHeader.Characteristics & IMAGE_FILE_DLL) ? 1 : 0;
+    return Module().m_bDLL;
 }
 // Symbol: ?AfxLoadLangResourceDLL@@YAPEAUHINSTANCE__@@PEB_W0@Z
 extern "C" void* MS_ABI impl__AfxLoadLangResourceDLL__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t* p0, const wchar_t* p1) {
@@ -1615,58 +1047,60 @@ extern "C" int MS_ABI impl__AfxLoadString__YAHIPEADI_Z(unsigned int nID, char* l
     return ::LoadStringA(AfxGetResourceHandle(), nID, lpszBuf, nMaxBuf);
 }
 // Symbol: ?AfxMergeMenus@@YAPEAUHMENU__@@PEAU1@0PEAJHH@Z
-// Retail mfc140u 0x25f410 uses top-level separators to advance by two OLE
-// groups. A nested Help merge returns the borrowed submenu to unmerge.
 extern "C" HMENU MS_ABI impl__AfxMergeMenus__YAPEAUHMENU____PEAU1_0PEAJHH_Z(
     HMENU shared, HMENU source, LONG* widths, int group, BOOL mergeHelp) {
-    if (!::IsMenu(shared) || !::IsMenu(source) || !widths || (group != 0 && group != 1))
-        return nullptr;
-
-    int position = group == 1 ? widths[0] : 0;
-    int inserted = 0;
+    // The shared menu has six groups. Container and server take turns; a
+    // separator in the source menu ends one of its groups.
+    constexpr int groups = 6, serverHelp = 5;
+    const auto startOf = [&](int which) {
+        int position = 0;
+        for (int i = 0; i < which && i < groups; ++i) position += widths[i];
+        return position;
+    };
+    HMENU containerHelp = nullptr;
     HMENU mergedHelp = nullptr;
-    const int count = ::GetMenuItemCount(source);
-    for (int i = 0; i < count && group < 6; ++i) {
-        wchar_t title[256]{};
-        MENUITEMINFOW item{};
-        item.cbSize = sizeof(item);
-        item.fMask = MIIM_ID | MIIM_SUBMENU | MIIM_STATE | MIIM_FTYPE | MIIM_STRING |
-                     MIIM_DATA | MIIM_BITMAP | MIIM_CHECKMARKS;
-        item.dwTypeData = title;
-        item.cch = static_cast<UINT>(std::size(title) - 1);
-        if (!::GetMenuItemInfoW(source, i, TRUE, &item)) continue;
+    int position = startOf(groups);
+    const auto enter = [&](int which) {
+        group = which;
+        if (which < groups) position = startOf(which);
+        if (which == serverHelp && mergeHelp && widths[serverHelp] == 1)
+            containerHelp = ::GetSubMenu(shared, position);
+        if (which >= 0 && which < groups) widths[which] = 0;
+    };
 
-        if (!item.hSubMenu && (item.fType & MFT_SEPARATOR)) {
-            widths[group] = inserted;
-            inserted = 0;
-            if (group < 5 && widths[group + 1] > 0) position += widths[group + 1];
-            group += 2;
+    enter(group);
+    const int count = ::GetMenuItemCount(source);
+    for (int i = 0; i < count; ++i) {
+        const HMENU popup = ::GetSubMenu(source, i);
+        const UINT state = ::GetMenuState(source, i, MF_BYPOSITION);
+        if (!popup && (state & MF_SEPARATOR)) {
+            enter(group + 2);
             continue;
         }
+        wchar_t text[256]{};
+        if (!::GetMenuStringW(source, i, text, static_cast<int>(std::size(text)), MF_BYPOSITION)) continue;
 
-        if (mergeHelp && !mergedHelp && group == 5 && widths[5] == 1 && item.hSubMenu) {
-            if (HMENU help = ::GetSubMenu(shared, position)) {
-                const auto* module = reinterpret_cast<const BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ());
-                const auto* app = *reinterpret_cast<const wchar_t* const*>(module + 0x20);
-                std::wstring label = app && *app ? std::wstring(app) + L" " : std::wstring{};
-                label += title;
-                if (::AppendMenuW(help, MF_POPUP, reinterpret_cast<UINT_PTR>(item.hSubMenu), label.c_str())) {
-                    widths[5] = 0;
-                    ++widths[4];
-                    mergedHelp = item.hSubMenu;
-                }
-                continue;
-            }
+        if (popup && containerHelp && !mergedHelp) {
+            // The help of the server becomes a part of the container's.
+            CString title(Module().m_lpszCurrentAppName);
+            title += L' ';
+            title += text;
+            ::AppendMenuW(containerHelp, MF_STRING | MF_POPUP, reinterpret_cast<UINT_PTR>(popup), title);
+            mergedHelp = popup;
+            continue;
         }
-
-        if (item.hSubMenu && ::GetMenuItemCount(item.hSubMenu) == 0) continue;
-        if (!item.hSubMenu && !title[0]) continue;
-        if (::InsertMenuItemW(shared, position, TRUE, &item)) {
-            ++position;
-            ++inserted;
-        }
+        if (popup && ::GetMenuItemCount(popup) == 0) continue;
+        // The upper byte of the state of a popup is the number of its items.
+        const UINT flags = MF_BYPOSITION | (popup ? (state & 0xff) | MF_POPUP : state);
+        ::InsertMenuW(shared, position++, flags,
+                      popup ? reinterpret_cast<UINT_PTR>(popup) : ::GetMenuItemID(source, i), text);
+        if (group >= 0 && group < groups) ++widths[group];
     }
-    if (!mergedHelp && group < 6) widths[group] = inserted;
+    if (mergedHelp) {
+        // The common help menu counts as the container's.
+        widths[serverHelp] = 0;
+        ++widths[serverHelp - 1];
+    }
     return mergedHelp;
 }
 // Symbol: ?AfxOleCanExitApp@@YAHXZ
@@ -1682,68 +1116,18 @@ extern "C" int MS_ABI impl__AfxOleInit__YAHXZ() {
     return impl__AfxOleInit();
 }
 // Symbol: ?AfxOleInprocRegisterHelper@@YAHPEAUHKEY__@@0H@Z
-// Decoded: int AfxOleInprocRegisterHelper(HKEY hkeyProgID, HKEY hkeyClassID,
-//                                          int nRegFlags)
-// PEAUHKEY__@@ = HKEY, 0 = back-reference to it, H = int.
-// Transcribed from retail mfc140, RVA 0x2638c0: the Insertable keys are
-// created first, the ThreadingModel value second, and a failure in the second
-// step removes the keys the first one added.
 extern "C" int MS_ABI impl__AfxOleInprocRegisterHelper__YAHPEAUHKEY____0H_Z(
     HKEY hkeyProgID, HKEY hkeyClassID, int nRegFlags) {
-    const bool bInsertable = (nRegFlags & 0x0001) != 0;  // afxRegInsertable
-    BOOL bResult = TRUE;
-
-    if (bInsertable) {
-        // Valueless keys under both the ProgID and the CLSID key.
-        HKEY hkeySub = nullptr;
-        if (::RegCreateKeyExW(hkeyProgID, L"Insertable", 0, nullptr, REG_OPTION_NON_VOLATILE,
-                               KEY_ALL_ACCESS, nullptr, &hkeySub, nullptr) == ERROR_SUCCESS) {
-            ::RegCloseKey(hkeySub);
-            hkeySub = nullptr;
-            if (::RegCreateKeyExW(hkeyClassID, L"Insertable", 0, nullptr, REG_OPTION_NON_VOLATILE,
-                                   KEY_ALL_ACCESS, nullptr, &hkeySub, nullptr) == ERROR_SUCCESS)
-                ::RegCloseKey(hkeySub);
-            else
-                bResult = FALSE;
-        } else {
-            bResult = FALSE;
-        }
+    const bool insertable = (nRegFlags & afxRegInsertable) != 0;
+    if (insertable && (!hkeyProgID || !hkeyClassID)) return FALSE;
+    if (const wchar_t* model = ThreadingModel(nRegFlags)) {
+        // Programs need no threading model, so only DLLs report its absence.
+        RegistryKey server;
+        const bool written = hkeyClassID && server.Open(hkeyClassID, L"InprocServer32", KEY_SET_VALUE) &&
+            server.Set(L"ThreadingModel", model);
+        if (!written && Module().m_bDLL) return FALSE;
     }
-
-    if (bResult) {
-        // afxRegApartmentThreading / afxRegFreeThreading, on the InprocServer32
-        // key the class must already have.
-        const wchar_t* pszModel = nullptr;
-        if ((nRegFlags & 0x0006) == 0x0006)    pszModel = L"Both";
-        else if ((nRegFlags & 0x0004) != 0)    pszModel = L"Free";
-        else if ((nRegFlags & 0x0002) != 0)    pszModel = L"Apartment";
-
-        if (pszModel != nullptr) {
-            HKEY hkeyServer = nullptr;
-            if (::RegOpenKeyExW(hkeyClassID, L"InprocServer32", 0, KEY_WRITE,
-                                 &hkeyServer) == ERROR_SUCCESS) {
-                LONG lRes = ::RegSetValueExW(hkeyServer, L"ThreadingModel", 0, REG_SZ,
-                                              reinterpret_cast<const BYTE*>(pszModel),
-                                              static_cast<DWORD>((std::wcslen(pszModel) + 1) * sizeof(wchar_t)));
-                ::RegCloseKey(hkeyServer);
-                if (lRes != ERROR_SUCCESS) bResult = FALSE;
-            } else if (!g2_ModuleIsDll(AfxGetInstanceHandle())) {
-                // No inproc server and none expected: mfc140 checks
-                // AfxGetModuleState()->m_bDLL here (RVA 0x263a64) and reports
-                // success for an EXE module.
-                return TRUE;
-            } else {
-                bResult = FALSE;
-            }
-        }
-    }
-
-    if (!bResult && bInsertable) {
-        // Undo the Insertable keys, as the retail code does at RVA 0x263a7f.
-        ::RegDeleteKeyW(hkeyClassID, L"Insertable");
-        ::RegDeleteKeyW(hkeyProgID, L"Insertable");
-    }
-    return bResult;
+    return !insertable || (RegistryKey(hkeyProgID, L"Insertable") && RegistryKey(hkeyClassID, L"Insertable"));
 }
 // Symbol: ?AfxOleLockApp@@YAXXZ
 extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ() {
@@ -1752,268 +1136,112 @@ extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ() {
 // Symbol: ?AfxOleLockControl@@YAHAEBU_GUID@@@Z
 extern "C" int MS_ABI impl__AfxOleLockControl__YAHAEBU_GUID___Z(const void* /*struct*/* p0) {
     if (!p0) return FALSE;
-    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
-    IClassFactory* pcf = nullptr;
-    HRESULT hr = ::CoGetClassObject(clsid, CLSCTX_INPROC_SERVER, nullptr, IID_IClassFactory,
-                                     reinterpret_cast<void**>(&pcf));
-    if (FAILED(hr) || !pcf) return FALSE;
-    hr = pcf->LockServer(TRUE);
-    pcf->Release();
-    return SUCCEEDED(hr) ? TRUE : FALSE;
+    const auto& id = *reinterpret_cast<const CLSID*>(p0);
+    IClassFactory* factory = nullptr;
+    if (FAILED(::CoGetClassObject(id, CLSCTX_INPROC, nullptr, IID_IClassFactory,
+                                  reinterpret_cast<void**>(&factory))) || !factory)
+        return FALSE;
+    if (FAILED(factory->LockServer(TRUE))) {
+        factory->Release();
+        return FALSE;
+    }
+    auto* lock = static_cast<COleControlLock*>(
+        impl___0COleControlLock__QEAA_AEBU_GUID___Z(::operator new(sizeof(S_Colecontrollock)), &id));
+    AsLock(lock)->m_pClassFactory = factory;
+    Module().m_lockList.AddHead(lock);
+    return TRUE;
 }
 // Symbol: ?AfxOleLockControl@@YAHPEB_W@Z
 extern "C" int MS_ABI impl__AfxOleLockControl__YAHPEB_W_Z(const wchar_t* p0) {
-    if (!p0) return FALSE;
-    CLSID clsid;
-    if (FAILED(::CLSIDFromProgID(p0, &clsid))) return FALSE;
-    return impl__AfxOleLockControl__YAHAEBU_GUID___Z(reinterpret_cast<const void**>(&clsid));
+    CLSID id;
+    return SUCCEEDED(impl__AfxGetClassIDFromString__YAJPEB_WPEAU_GUID___Z(p0, reinterpret_cast<void**>(&id))) &&
+        impl__AfxOleLockControl__YAHAEBU_GUID___Z(reinterpret_cast<const void**>(&id));
 }
 // Symbol: ?AfxOleOnReleaseAllObjects@@YAXXZ
 extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
-    // Called when AfxOleUnlockApp drops the OLE object count to zero (see
-    // AfxOleLockApp/AfxOleUnlockApp and detail/OlecoreSupport.cpp's
-    // g_nOleLockCount): terminate the application unless the user has taken
-    // control of it, which is what the AfxOleSetUserCtrl/AfxOleGetUserCtrl
-    // flag records.
-    if (impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl) return;
-    CWinThread* pThread = AfxGetThread();
-    if (!pThread) return;
-    CWnd* pMainWnd = pThread->m_pMainWnd;
-    if (pMainWnd == nullptr || pMainWnd->m_hWnd == nullptr) {
-        // In-process server with no main window: there is no application to
-        // shut down, and the host unloads us through AfxOleCanExitApp
-        // instead. Nothing to do.
-        return;
-    }
-    if (::IsWindow(pMainWnd->m_hWnd)) {
-        ::PostMessageW(pMainWnd->m_hWnd, WM_CLOSE, 0, 0);
-    }
-    // Safe to call twice and before any object was ever locked: a second
-    // WM_CLOSE on an already-destroyed window is filtered by the IsWindow
-    // check above.
+    // A server that the user has not taken over ends with its last object.
+    if (Module().m_bUserCtrl) return;
+    const CWinThread* thread = AfxGetThread();
+    const CWnd* window = thread ? thread->m_pMainWnd : nullptr;
+    if (window && ::IsWindow(window->m_hWnd)) ::PostMessageW(window->m_hWnd, WM_CLOSE, 0, 0);
 }
 // Symbol: ?AfxOleRegisterControlClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@PEB_WIIHK1GG@Z
-// Decoded: int AfxOleRegisterControlClass(HINSTANCE hInstance, REFCLSID clsid,
-//     LPCTSTR pszProgID, UINT idTypeName, UINT idBitmap, int nRegFlags,
-//     DWORD dwMiscStatus, REFGUID tlid, WORD wVerMajor, WORD wVerMinor)
-// The generated list had the right arity; the two "const void**" slots are
-// AEBU_GUID@@ / its back-reference 1, i.e. one pointer each.
-// Retail body at RVA 0x1f22d0: it creates the ProgID and CLSID\{clsid} keys
-// and then runs two registrar tables against them with bReplace=TRUE, before
-// handing both keys to AfxOleInprocRegisterHelper.
 extern "C" int MS_ABI impl__AfxOleRegisterControlClass__YAHPEAUHINSTANCE____AEBU_GUID__PEB_WIIHK1GG_Z(
     HINSTANCE hInstance, const GUID* pclsid, const wchar_t* pszProgID,
     unsigned int idTypeName, unsigned int idBitmap, int nRegFlags,
     unsigned long dwMiscStatus, const GUID* ptlid,
     unsigned short wVerMajor, unsigned short wVerMinor) {
-    if (pclsid == nullptr || ptlid == nullptr || pszProgID == nullptr)
-        return FALSE;
+    if (!pclsid || !ptlid) return FALSE;
+    const CString id = ClassIdText(*pclsid);
+    const CString path = ModulePath(hInstance);
+    CString name = LoadText(idTypeName);
+    if (name.IsEmpty()) name = id;
+    CString bitmap, status, version;
+    bitmap.Format(L"%s, %d", path.GetString(), static_cast<int>(idBitmap));
+    status.Format(L"%d", static_cast<int>(dwMiscStatus));
+    version.Format(L"%d.%d", wVerMajor, wVerMinor);
 
-    wchar_t szClsid[64] = {};
-    wchar_t szTlid[64] = {};
-    if (::StringFromGUID2(*pclsid, szClsid, 64) == 0) return FALSE;
-    if (::StringFromGUID2(*ptlid, szTlid, 64) == 0) return FALSE;
-
-    // The control's display name comes from the string resource; with no
-    // usable resource the CLSID text is what ends up in the registry.
-    wchar_t szTypeName[256] = {};
-    if (idTypeName != 0) {
-        ::LoadStringW(hInstance ? hInstance : AfxGetResourceHandle(), idTypeName, szTypeName, 256);
-    }
-    const wchar_t* pszTypeName = szTypeName[0] ? szTypeName : szClsid;
-
-    // %3 here is the *unquoted* module path, unlike the server-class tables.
-    wchar_t szModule[MAX_PATH] = {};
-    ::GetModuleFileNameW(hInstance, szModule, MAX_PATH);
-    wchar_t szBitmap[16] = {};
-    wchar_t szMisc[16] = {};
-    wchar_t szVersion[24] = {};
-    std::swprintf(szBitmap, 16, L"%u", idBitmap);
-    std::swprintf(szMisc, 16, L"%lu", dwMiscStatus);
-    std::swprintf(szVersion, 24, L"%u.%u", (unsigned)wVerMajor, (unsigned)wVerMinor);
-
-    bool bClose = false;
-    HKEY hRoot = g2_OleRegRoot(HKEY_CLASSES_ROOT, &bClose);
-
-    g2_Str strClsidKey;
-    strClsidKey.Add(L"CLSID\\");
-    strClsidKey.Add(szClsid);
-
-    BOOL bResult = FALSE;
-    HKEY hkeyClsid = nullptr;
-    HKEY hkeyProgID = nullptr;
-    if (::RegCreateKeyExW(hRoot, strClsidKey.sz, 0, nullptr, REG_OPTION_NON_VOLATILE,
-                           KEY_ALL_ACCESS, nullptr, &hkeyClsid, nullptr) == ERROR_SUCCESS &&
-        ::RegCreateKeyExW(hRoot, pszProgID, 0, nullptr, REG_OPTION_NON_VOLATILE,
-                           KEY_ALL_ACCESS, nullptr, &hkeyProgID, nullptr) == ERROR_SUCCESS) {
-        const wchar_t* rgszProgID[2];
-        rgszProgID[0] = pszTypeName;
-        rgszProgID[1] = szClsid;
-        const wchar_t* rgszClsid[7];
-        rgszClsid[0] = pszTypeName;
-        rgszClsid[1] = pszProgID;
-        rgszClsid[2] = szModule;
-        rgszClsid[3] = szBitmap;
-        rgszClsid[4] = szMisc;
-        rgszClsid[5] = szTlid;
-        rgszClsid[6] = szVersion;
-
-        if (impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
-                g2_rgCtlProgID, rgszProgID, 2, TRUE, hkeyProgID) &&
-            impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
-                g2_rgCtlClsid, rgszClsid, 7, TRUE, hkeyClsid)) {
-            // Insertable / ThreadingModel are applied by the inproc helper, on
-            // the two keys this function has just created.
-            bResult = impl__AfxOleInprocRegisterHelper__YAHPEAUHKEY____0H_Z(
-                hkeyProgID, hkeyClsid, nRegFlags);
-        }
-    }
-    if (hkeyProgID != nullptr) ::RegCloseKey(hkeyProgID);
-    if (hkeyClsid != nullptr) ::RegCloseKey(hkeyClsid);
-    if (bClose) ::RegCloseKey(hRoot);
-    return bResult;
+    const RegistryKey program(HKEY_CLASSES_ROOT, pszProgID ? pszProgID : L"(null)");
+    if (!program || !program.Set(nullptr, name) || !program.SetSubKey(L"CLSID", id)) return FALSE;
+    const RegistryKey control(HKEY_CLASSES_ROOT, CString(L"CLSID\\") + id);
+    return control && control.Set(nullptr, name) &&
+        control.SetSubKey(L"ProgID", pszProgID ? pszProgID : L"") &&
+        control.SetSubKey(L"InprocServer32", path) &&
+        control.SetSubKey(L"ToolboxBitmap32", bitmap) &&
+        control.SetSubKey(L"MiscStatus", L"0") && control.SetSubKey(L"MiscStatus\\1", status) &&
+        control.SetSubKey(L"Control", L"") &&
+        control.SetSubKey(L"TypeLib", ClassIdText(*ptlid)) && control.SetSubKey(L"Version", version) &&
+        impl__AfxOleInprocRegisterHelper__YAHPEAUHKEY____0H_Z(program, control, nRegFlags);
 }
 // Symbol: ?AfxOleRegisterHelper@@YAHPEBQEB_W0HHPEAUHKEY__@@@Z
-// Decoded: int AfxOleRegisterHelper(LPCTSTR const* rglpszRegister,
-//     LPCTSTR const* rglpszSymbols, int nSymbols, BOOL bReplace, HKEY hKeyRoot)
-// PEBQEB_W = wchar_t const* const* (one pointer), 0 = back-reference to it,
-// H H = two ints, PEAUHKEY__@@ = HKEY. The generated 8-parameter list was
-// wrong: it expanded the two string tables into three slots each.
-// Loop transcribed from retail mfc140, RVA 0x263150.
 extern "C" int MS_ABI impl__AfxOleRegisterHelper__YAHPEBQEB_W0HHPEAUHKEY_____Z(
     const wchar_t* const* rglpszRegister, const wchar_t* const* rglpszSymbols,
     int nSymbols, int bReplace, HKEY hkeyRoot) {
-    if (rglpszRegister == nullptr) return TRUE;
-
-    // An empty key means "the root key's own default value"; mfc140 only
-    // skips such an entry when the root is HKEY_CLASSES_ROOT (RVA 0x263238),
-    // and the control-class tables rely on that.
-    const bool bClassesRoot = (hkeyRoot == HKEY_CLASSES_ROOT || hkeyRoot == nullptr);
-    bool bClose = false;
-    HKEY hRoot = g2_OleRegRoot(hkeyRoot, &bClose);
-
-    BOOL bResult = TRUE;
-    for (; *rglpszRegister != nullptr; ++rglpszRegister) {
-        const wchar_t* pszKey = *rglpszRegister;
-        if (bClassesRoot && pszKey[0] == L'\0') continue;
-        // Second half of the entry's double string; "key\0" gives an empty one.
-        const wchar_t* pszValue = pszKey + std::wcslen(pszKey) + 1;
-        g2_Str strKey, strValue;
-        g2_OleSubst(strKey, pszKey, rglpszSymbols, nSymbols);
-        g2_OleSubst(strValue, pszValue, rglpszSymbols, nSymbols);
-        if (bClassesRoot && strKey.IsEmpty()) continue;
-        if (!bReplace) {
-            // Register-only entries are skipped whenever the key already
-            // exists, whatever it currently holds (the retail test is an
-            // AfxRegQueryValue that succeeded).
-            HKEY hExisting = nullptr;
-            if (::RegOpenKeyExW(hRoot, strKey.sz, 0, KEY_READ, &hExisting) == ERROR_SUCCESS) {
-                ::RegCloseKey(hExisting);
-                continue;
-            }
-        }
-        LONG lRes = g2_OleSetKey(hRoot, strKey.sz, strValue.sz);
-        if (lRes != ERROR_SUCCESS) {
-            // The retail loop stops at the first write failure and still
-            // reports success when it was only denied access (RVA 0x263311).
-            bResult = (lRes == ERROR_ACCESS_DENIED);
-            break;
-        }
+    if (!rglpszRegister) return TRUE;
+    // Each entry is the name of a key, a null character and the value.
+    const Symbols symbols{rglpszSymbols, nSymbols};
+    for (; *rglpszRegister; ++rglpszRegister) {
+        const wchar_t* const key = *rglpszRegister;
+        const wchar_t* const value = key + std::wcslen(key) + 1;
+        if (!WriteEntry(hkeyRoot, symbols.Expand(key), symbols.Expand(value), bReplace != FALSE)) return FALSE;
     }
-    if (bClose) ::RegCloseKey(hRoot);
-    return bResult;
+    return TRUE;
 }
 // Symbol: ?AfxOleRegisterPropertyPageClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@I@Z
+extern "C" int MS_ABI impl__AfxOleRegisterPropertyPageClass__YAHPEAUHINSTANCE____AEBU_GUID__IH_Z(void**, const void**, unsigned int, int);
 extern "C" int MS_ABI impl__AfxOleRegisterPropertyPageClass__YAHPEAUHINSTANCE____AEBU_GUID__I_Z(void* /*struct*/* p0, const void* /*struct*/* p1, unsigned int p2) {
-    if (!p1) return FALSE;
-    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(p0);
-    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p1);
-
-    wchar_t clsidText[64] = {};
-    if (::StringFromGUID2(clsid, clsidText, 64) == 0) return FALSE;
-    CString clsidKey = CString(L"CLSID\\") + clsidText;
-
-    wchar_t name[256] = {};
-    if (p2 != 0) {
-        ::LoadStringW(hInst ? hInst : AfxGetResourceHandle(), p2, name, 256);
-    }
-
-    wchar_t modulePath[MAX_PATH] = {};
-    if (hInst) ::GetModuleFileNameW(hInst, modulePath, MAX_PATH);
-
-    // Mirrors the CLSID/InProcServer32 registration pattern already used by
-    // COleObjectFactory::UpdateRegistry (core/ole/COleObjectFactory.cpp).
-    BOOL ok = TRUE;
-    HKEY hKey = nullptr;
-    if (::RegCreateKeyExW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(clsidKey), 0, nullptr,
-                           REG_OPTION_NON_VOLATILE, KEY_SET_VALUE | KEY_CREATE_SUB_KEY, nullptr,
-                           &hKey, nullptr) == ERROR_SUCCESS) {
-        if (name[0]) {
-            ::RegSetValueExW(hKey, nullptr, 0, REG_SZ, reinterpret_cast<const BYTE*>(name),
-                              static_cast<DWORD>((std::wcslen(name) + 1) * sizeof(wchar_t)));
-        }
-        HKEY hInproc = nullptr;
-        if (::RegCreateKeyExW(hKey, L"InProcServer32", 0, nullptr, REG_OPTION_NON_VOLATILE,
-                               KEY_SET_VALUE, nullptr, &hInproc, nullptr) == ERROR_SUCCESS) {
-            ::RegSetValueExW(hInproc, nullptr, 0, REG_SZ, reinterpret_cast<const BYTE*>(modulePath),
-                              static_cast<DWORD>((std::wcslen(modulePath) + 1) * sizeof(wchar_t)));
-            ::RegSetValueExW(hInproc, L"ThreadingModel", 0, REG_SZ,
-                              reinterpret_cast<const BYTE*>(L"Apartment"), sizeof(L"Apartment"));
-            ::RegCloseKey(hInproc);
-        } else {
-            ok = FALSE;
-        }
-        ::RegCloseKey(hKey);
-    } else {
-        ok = FALSE;
-    }
-    return ok;
+    return impl__AfxOleRegisterPropertyPageClass__YAHPEAUHINSTANCE____AEBU_GUID__IH_Z(p0, p1, p2, 0);
 }
 // Symbol: ?AfxOleRegisterPropertyPageClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@IH@Z
 extern "C" int MS_ABI impl__AfxOleRegisterPropertyPageClass__YAHPEAUHINSTANCE____AEBU_GUID__IH_Z(void* /*struct*/* p0, const void* /*struct*/* p1, unsigned int p2, int p3) {
     if (!p1) return FALSE;
-    if (p3) {
-        // Register: identical to the 3-argument overload above.
-        return impl__AfxOleRegisterPropertyPageClass__YAHPEAUHINSTANCE____AEBU_GUID__I_Z(p0, p1, p2);
-    }
-    // Unregister: delete the CLSID tree (mirrors
-    // COleObjectFactory::UpdateRegistry(FALSE)).
-    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p1);
-    wchar_t clsidText[64] = {};
-    if (::StringFromGUID2(clsid, clsidText, 64) == 0) return FALSE;
-    CString clsidKey = CString(L"CLSID\\") + clsidText;
-    LONG res = ::RegDeleteTreeW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(clsidKey));
-    return (res == ERROR_SUCCESS || res == ERROR_FILE_NOT_FOUND) ? TRUE : FALSE;
+    const CString id = ClassIdText(*reinterpret_cast<const CLSID*>(p1));
+    CString name = LoadText(p2);
+    if (name.IsEmpty()) name = id;
+    const RegistryKey page(HKEY_CLASSES_ROOT, CString(L"CLSID\\") + id);
+    if (!page || !page.Set(nullptr, name)) return FALSE;
+    const RegistryKey server(page, L"InprocServer32");
+    if (!server || !server.Set(nullptr, ModulePath(reinterpret_cast<HINSTANCE>(p0)))) return FALSE;
+    const wchar_t* const model = ThreadingModel(p3);
+    return !model || server.Set(L"ThreadingModel", model);
 }
 // Symbol: ?AfxOleRegisterServerClass@@YAHAEBU_GUID@@PEB_W11W4OLE_APPTYPE@@PEAPEB_W3H11@Z
-// Decoded: int AfxOleRegisterServerClass(REFCLSID clsid, LPCTSTR lpszClassName,
-//     LPCTSTR lpszShortTypeName, LPCTSTR lpszLongTypeName, OLE_APPTYPE nAppType,
-//     LPCTSTR* rglpszRegister, LPCTSTR* rglpszOverwrite, int nIconIndex,
-//     LPCTSTR lpszLocalFilterName, LPCTSTR lpszLocalFilterExt)
-// AEBU_GUID@@ = one pointer; PEB_W 1 1 = three LPCTSTR; W4OLE_APPTYPE@@ = enum
-// (4 bytes); PEAPEB_W 3 = two LPCTSTR*; H = int; 1 1 = two more LPCTSTR.
-// Ten parameters -- the generated 17-parameter list was garbage. Retail body
-// at RVA 0x262d60.
 extern "C" int MS_ABI impl__AfxOleRegisterServerClass__YAHAEBU_GUID__PEB_W11W4OLE_APPTYPE__PEAPEB_W3H11_Z(
     const GUID* pclsid, const wchar_t* lpszClassName, const wchar_t* lpszShortTypeName,
     const wchar_t* lpszLongTypeName, int nAppType, const wchar_t** rglpszRegister,
     const wchar_t** rglpszOverwrite, int nIconIndex,
     const wchar_t* lpszLocalFilterName, const wchar_t* lpszLocalFilterExt) {
-    return g2_OleServerClass(pclsid, lpszClassName, lpszShortTypeName, lpszLongTypeName,
-                             nAppType, rglpszRegister, rglpszOverwrite, nIconIndex,
-                             lpszLocalFilterName, lpszLocalFilterExt, true);
+    return RegisterServer(pclsid, lpszClassName, lpszShortTypeName, lpszLongTypeName, nAppType,
+                          rglpszRegister, rglpszOverwrite, nIconIndex, lpszLocalFilterName, lpszLocalFilterExt);
 }
 // Symbol: ?AfxOleRegisterServerClass@@YAHAEBU_GUID@@PEB_W11W4OLE_APPTYPE@@PEAPEB_W3H1@Z
-// Same as the overload above without lpszLocalFilterExt -- nine parameters.
-// %9 then comes from the extension inside lpszLocalFilterName.
 extern "C" int MS_ABI impl__AfxOleRegisterServerClass__YAHAEBU_GUID__PEB_W11W4OLE_APPTYPE__PEAPEB_W3H1_Z(
     const GUID* pclsid, const wchar_t* lpszClassName, const wchar_t* lpszShortTypeName,
     const wchar_t* lpszLongTypeName, int nAppType, const wchar_t** rglpszRegister,
     const wchar_t** rglpszOverwrite, int nIconIndex,
     const wchar_t* lpszLocalFilterName) {
-    return g2_OleServerClass(pclsid, lpszClassName, lpszShortTypeName, lpszLongTypeName,
-                             nAppType, rglpszRegister, rglpszOverwrite, nIconIndex,
-                             lpszLocalFilterName, nullptr, true);
+    return RegisterServer(pclsid, lpszClassName, lpszShortTypeName, lpszLongTypeName, nAppType,
+                          rglpszRegister, rglpszOverwrite, nIconIndex, lpszLocalFilterName, nullptr);
 }
 // Symbol: ?AfxOleRegisterTypeLib@@YAHPEAUHINSTANCE__@@AEBU_GUID@@PEB_W2@Z
 extern "C" int MS_ABI impl__AfxOleRegisterTypeLib__YAHPEAUHINSTANCE____AEBU_GUID__PEB_W2_Z(void* /*struct*/* p0, const void* /*struct*/* p1, const wchar_t* p2, const wchar_t* p3) {
@@ -2033,15 +1261,11 @@ extern "C" int MS_ABI impl__AfxOleRegisterTypeLib__YAHPEAUHINSTANCE____AEBU_GUID
 }
 // Symbol: ?AfxOleSetEditMenu@@YAXPEAVCOleClientItem@@PEAVCMenu@@IIII@Z
 extern "C" void MS_ABI impl__AfxOleSetEditMenu__YAXPEAVCOleClientItem__PEAVCMenu__IIII_Z(void* /*class*/* p0, void* /*class*/* p1, unsigned int p2, unsigned int p3, unsigned int p4, unsigned int p5) {
-    // Forward to the existing internal helper of the same shape
-    // (detail/OlecoreSupport.h/.cpp); it is itself currently a stub that
-    // does nothing, so this wiring is a no-op today but will pick up real
-    // behavior automatically once that helper is implemented.
     impl__AfxOleSetEditMenu(reinterpret_cast<COleClientItem*>(p0), reinterpret_cast<CMenu*>(p1), p2, p3, p4, p5);
 }
 // Symbol: ?AfxOleSetUserCtrl@@YAXH@Z
 extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int p0) {
-    impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bUserCtrl = p0 ? TRUE : FALSE;
+    Module().m_bUserCtrl = p0;
 }
 // Symbol: ?AfxOleTerm@@YAXH@Z
 extern "C" void MS_ABI impl__AfxOleTerm__YAXH_Z(int p0) {
@@ -2054,20 +1278,7 @@ extern "C" void MS_ABI impl__AfxOleTermOrFreeLib__YAXHH_Z(int p0, int p1) {
 }
 // Symbol: ?AfxOleUnlockAllControls@@YAXXZ
 extern "C" void MS_ABI impl__AfxOleUnlockAllControls__YAXXZ() {
-    // STUB. Retail AfxOleUnlockAllControls (RVA 0x241390, mfc140u):
-    //     pState = AfxGetModuleState();                 // call 0x133930
-    //     AfxLockGlobals(11 /*CRIT_CTLLOCKLIST*/);      // call 0x33540
-    //     while ((p = pState->+0xa8 /*m_lockList head*/) != NULL) {
-    //         <CSimpleList remove>(&pState->+0xa8, p);  // call 0x14c800
-    //         p->vtbl[0](p, 1);                         // scalar deleting dtor
-    //     }
-    //     ::LeaveCriticalSection(<CRIT_CTLLOCKLIST section>);  // tail jmp
-    // Not transcribable here: this repo's AFX_MODULE_STATE
-    // (detail/RegcoreSupport.h:124) has no m_lockList at +0xa8, and neither
-    // AfxOleLockControl overload in this file records a lock -- each calls
-    // CoGetClassObject + LockServer(TRUE) and releases the factory. With no
-    // lock list there is nothing to walk; unlocking anything else would drop
-    // server locks this module never took.
+    while (COleControlLock* lock = Module().m_lockList.GetHead()) ReleaseLock(lock);
 }
 // Symbol: ?AfxOleUnlockApp@@YAXXZ
 extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ() {
@@ -2076,87 +1287,69 @@ extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ() {
 // Symbol: ?AfxOleUnlockControl@@YAHAEBU_GUID@@@Z
 extern "C" int MS_ABI impl__AfxOleUnlockControl__YAHAEBU_GUID___Z(const void* /*struct*/* p0) {
     if (!p0) return FALSE;
-    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
-    IClassFactory* pcf = nullptr;
-    HRESULT hr = ::CoGetClassObject(clsid, CLSCTX_INPROC_SERVER, nullptr, IID_IClassFactory,
-                                     reinterpret_cast<void**>(&pcf));
-    if (FAILED(hr) || !pcf) return FALSE;
-    hr = pcf->LockServer(FALSE);
-    pcf->Release();
-    return SUCCEEDED(hr) ? TRUE : FALSE;
+    const auto& id = *reinterpret_cast<const CLSID*>(p0);
+    // One call undoes all locks of the class.
+    auto& locks = Module().m_lockList;
+    BOOL released = FALSE;
+    for (COleControlLock* lock = locks.GetHead(); lock; ) {
+        COleControlLock* const next = locks.GetNext(lock);
+        if (IsEqualCLSID(AsLock(lock)->m_clsid, id)) {
+            ReleaseLock(lock);
+            released = TRUE;
+        }
+        lock = next;
+    }
+    return released;
 }
 // Symbol: ?AfxOleUnlockControl@@YAHPEB_W@Z
 extern "C" int MS_ABI impl__AfxOleUnlockControl__YAHPEB_W_Z(const wchar_t* p0) {
-    if (!p0) return FALSE;
-    CLSID clsid;
-    if (FAILED(::CLSIDFromProgID(p0, &clsid))) return FALSE;
-    return impl__AfxOleUnlockControl__YAHAEBU_GUID___Z(reinterpret_cast<const void**>(&clsid));
+    CLSID id;
+    return SUCCEEDED(impl__AfxGetClassIDFromString__YAJPEB_WPEAU_GUID___Z(p0, reinterpret_cast<void**>(&id))) &&
+        impl__AfxOleUnlockControl__YAHAEBU_GUID___Z(reinterpret_cast<const void**>(&id));
 }
 // Symbol: ?AfxOleUnregisterClass@@YAHAEBU_GUID@@PEB_W@Z
 extern "C" int MS_ABI impl__AfxOleUnregisterClass__YAHAEBU_GUID__PEB_W_Z(const void* /*struct*/* p0, const wchar_t* p1) {
     if (!p0) return FALSE;
-    const CLSID& clsid = *reinterpret_cast<const CLSID*>(p0);
-    wchar_t clsidText[64] = {};
-    if (::StringFromGUID2(clsid, clsidText, 64) == 0) return FALSE;
-    CString clsidKey = CString(L"CLSID\\") + clsidText;
-    // Mirrors COleObjectFactory::UpdateRegistry(FALSE) in
-    // core/ole/COleObjectFactory.cpp.
-    LONG clsidResult = ::RegDeleteTreeW(HKEY_CLASSES_ROOT, static_cast<const wchar_t*>(clsidKey));
-    LONG progResult = ERROR_SUCCESS;
-    if (p1 && p1[0]) {
-        progResult = ::RegDeleteTreeW(HKEY_CLASSES_ROOT, p1);
-    }
-    bool clsidOk = (clsidResult == ERROR_SUCCESS || clsidResult == ERROR_FILE_NOT_FOUND);
-    bool progOk = (progResult == ERROR_SUCCESS || progResult == ERROR_FILE_NOT_FOUND);
-    return (clsidOk && progOk) ? TRUE : FALSE;
+    const bool classDeleted =
+        DeleteClassTree(CString(L"CLSID\\") + ClassIdText(*reinterpret_cast<const CLSID*>(p0)));
+    const bool programDeleted = !p1 || !*p1 || DeleteClassTree(p1);
+    return classDeleted && programDeleted;
 }
 // Symbol: ?AfxOleUnregisterHelper@@YAHPEBQEB_W0HPEAUHKEY__@@@Z
-// Decoded: int AfxOleUnregisterHelper(LPCTSTR const* rglpszRegister,
-//     LPCTSTR const* rglpszSymbols, int nSymbols, HKEY hKeyRoot)
-// Same table as AfxOleRegisterHelper, one int fewer (no bReplace).
-// Retail loop at RVA 0x262fe0: only the key half is substituted, each key is
-// deleted along with the parents it leaves empty, and the result is always
-// TRUE.
 extern "C" int MS_ABI impl__AfxOleUnregisterHelper__YAHPEBQEB_W0HPEAUHKEY_____Z(
     const wchar_t* const* rglpszRegister, const wchar_t* const* rglpszSymbols,
     int nSymbols, HKEY hkeyRoot) {
-    if (rglpszRegister == nullptr) return TRUE;
-
-    // NOTE: mfc140 ignores its hKeyRoot argument here -- its delete worker
-    // hardcodes HKEY_CLASSES_ROOT (RVA 0x220c75). Every real caller passes
-    // either nothing or HKEY_CLASSES_ROOT, so honoring the argument is a
-    // superset.
-    const bool bClassesRoot = (hkeyRoot == HKEY_CLASSES_ROOT || hkeyRoot == nullptr);
-    bool bClose = false;
-    HKEY hRoot = g2_OleRegRoot(hkeyRoot, &bClose);
-
-    for (; *rglpszRegister != nullptr; ++rglpszRegister) {
-        if (bClassesRoot && (*rglpszRegister)[0] == L'\0') continue;
-        g2_Str strKey;
-        g2_OleSubst(strKey, *rglpszRegister, rglpszSymbols, nSymbols);
-        if (!strKey.IsEmpty())
-            g2_OleDeleteKey(hRoot, strKey.sz);
-    }
-    if (bClose) ::RegCloseKey(hRoot);
-    // Keys that still hold subkeys of their own are left alone, and that is
-    // not reported as a failure.
+    // The keys are those of HKEY_CLASSES_ROOT, whatever the caller passes.
+    (void)hkeyRoot;
+    if (!rglpszRegister) return TRUE;
+    const Symbols symbols{rglpszSymbols, nSymbols};
+    for (; *rglpszRegister; ++rglpszRegister) DeleteKeyAndEmptyParents(symbols.Expand(*rglpszRegister));
     return TRUE;
 }
 // Symbol: ?AfxOleUnregisterServerClass@@YAHAEBU_GUID@@PEB_W11W4OLE_APPTYPE@@PEAPEB_W3@Z
-// Decoded: int AfxOleUnregisterServerClass(REFCLSID clsid, LPCTSTR lpszClassName,
-//     LPCTSTR lpszShortTypeName, LPCTSTR lpszLongTypeName, OLE_APPTYPE nAppType,
-//     LPCTSTR* rglpszRegister, LPCTSTR* rglpszOverwrite)
-// Seven parameters -- same prefix as AfxOleRegisterServerClass, stopping after
-// the two table pointers. Retail body at RVA 0x262ea0: it builds the same
-// symbols with nIconIndex 0 and no filter name or extension, and rejects an
-// OLE_APPTYPE outside 0..4.
 extern "C" int MS_ABI impl__AfxOleUnregisterServerClass__YAHAEBU_GUID__PEB_W11W4OLE_APPTYPE__PEAPEB_W3_Z(
     const GUID* pclsid, const wchar_t* lpszClassName, const wchar_t* lpszShortTypeName,
     const wchar_t* lpszLongTypeName, int nAppType, const wchar_t** rglpszRegister,
     const wchar_t** rglpszOverwrite) {
-    return g2_OleServerClass(pclsid, lpszClassName, lpszShortTypeName, lpszLongTypeName,
-                             nAppType, rglpszRegister, rglpszOverwrite, 0,
-                             nullptr, nullptr, false);
+    if (!pclsid || !IsServerKind(nAppType)) return FALSE;
+    const CString id = ClassIdText(*pclsid);
+    const CString path = CString(L"\"") + ModulePath(Module().m_hCurrentInstanceHandle) + L"\"";
+    const wchar_t* const list[] = {id, lpszClassName, path, lpszShortTypeName, lpszLongTypeName,
+                                   Module().m_lpszCurrentAppName};
+    const Symbols symbols{list, static_cast<int>(std::size(list))};
+    const auto remove = [&](const wchar_t* const* table, bool replace) {
+        if (table) {
+            impl__AfxOleUnregisterHelper__YAHPEBQEB_W0HPEAUHKEY_____Z(table, list, symbols.count, HKEY_CLASSES_ROOT);
+            return;
+        }
+        ForEachServerEntry(nAppType, replace, [&](const ServerEntry& entry) {
+            DeleteKeyAndEmptyParents(symbols.Expand(entry.key));
+            return true;
+        });
+    };
+    remove(rglpszRegister, false);
+    remove(rglpszOverwrite, true);
+    return TRUE;
 }
 // Symbol: ?AfxOleUnregisterTypeLib@@YAHAEBU_GUID@@GGK@Z
 extern "C" int MS_ABI impl__AfxOleUnregisterTypeLib__YAHAEBU_GUID__GGK_Z(const void* /*struct*/* p0, unsigned short p1, unsigned short p2, unsigned long p3) {
@@ -2170,204 +1363,19 @@ extern "C" int MS_ABI impl__AfxOleUnregisterTypeLib__YAHAEBU_GUID__GGK_Z(const v
     return SUCCEEDED(hr) ? TRUE : FALSE;
 }
 // Symbol: ?AfxParseURL@@YAHPEB_WAEAKAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@2AEAG@Z
-// Real signature: int AfxParseURL(LPCWSTR pstrURL, DWORD& dwServiceType,
-//                                 CString& strServer, CString& strObject, INTERNET_PORT& nPort)
-// -- 5 real (pointer-sized) arguments, so by the x64 calling convention they occupy
-// ABI slots RCX, RDX, R8, R9, [stack+0] in that order.
-//
-// tools/gen_manual_thunks.py (which produced this file) does NOT collapse a
-// CStringT<> reference parameter into a single pointer the way tools/gen_thunks.py
-// does for class methods; instead the demangler's naive per-param walk expands the
-// FIRST CStringT<> reference it meets into a bogus (void*, void**, void*) triplet
-// (three declared C params for one real ABI slot) while a *repeated* CStringT<>
-// reference reached via an MSVC back-reference ("2") is emitted as a single
-// (correctly-typed) pointer param. The net effect: every real argument that comes
-// textually after the expanded CStringT<> triplet lands in a thunk parameter whose
-// declared name/type no longer matches its real meaning -- p3/p4 below are real,
-// mislabeled data; p5/p6 are pure uninitialized-stack artifacts that must never be
-// touched (the real call only supplies 5 arguments).
-//
-//   slot1 p0 (const wchar_t*)      = pstrURL                              [correct label]
-//   slot2 p1 (unsigned long*)      = &dwServiceType                       [correct label]
-//   slot3 p2 (void* /*class*/*)    = &strServer   (CString*)              [correct label]
-//   slot4 p3 (void**)              = &strObject   (CString*, mislabeled)
-//   slot5 p4 (void*)               = &nPort       (unsigned short*, mislabeled, 1st stack arg)
-//   slot6 p5 (void* /*class*/*)    = GARBAGE -- caller never supplied a 6th argument
-//   slot7 p6 (unsigned short*)     = GARBAGE -- caller never supplied a 7th argument
-extern "C" int MS_ABI impl__AfxParseURL__YAHPEB_WAEAKAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__2AEAG_Z(const wchar_t* p0, unsigned long* p1, void* /*class*/* p2, void** p3, void* p4, void* /*class*/* p5, unsigned short* p6) {
-    (void)p5; (void)p6; // artifacts: never read (uninitialized stack, no backing argument)
-
-    const wchar_t* pstrURL = p0;
-    unsigned long* pdwServiceType = p1;
-    CString* pStrServer = reinterpret_cast<CString*>(p2);
-    CString* pStrObject = reinterpret_cast<CString*>(p3);          // real, despite void** label
-    unsigned short* pnPort = reinterpret_cast<unsigned short*>(p4); // real, despite void* label
-
-    if (pdwServiceType) *pdwServiceType = 0;
-    if (pStrServer) pStrServer->Empty();
-    if (pStrObject) pStrObject->Empty();
-    if (pnPort) *pnPort = 0;
-    if (!pstrURL || !*pstrURL) return 0;
-
-    // Resolve InternetCrackUrlW dynamically: a block-scope `extern "C"` declaration
-    // is not legal C++ (linkage-specifications are namespace-scope only), and adding
-    // a file-scope declaration/#include is outside this shard's constraints.
-    struct LocalUrlComponentsW {
-        unsigned long dwStructSize;
-        wchar_t* lpszScheme;
-        unsigned long dwSchemeLength;
-        int nScheme;
-        wchar_t* lpszHostName;
-        unsigned long dwHostNameLength;
-        unsigned short nPort;
-        wchar_t* lpszUserName;
-        unsigned long dwUserNameLength;
-        wchar_t* lpszPassword;
-        unsigned long dwPasswordLength;
-        wchar_t* lpszUrlPath;
-        unsigned long dwUrlPathLength;
-        wchar_t* lpszExtraInfo;
-        unsigned long dwExtraInfoLength;
-    };
-    typedef int (WINAPI *PFN_InternetCrackUrlW)(const wchar_t*, unsigned long, unsigned long, LocalUrlComponentsW*);
-    static PFN_InternetCrackUrlW s_pfnInternetCrackUrlW = nullptr;
-    if (!s_pfnInternetCrackUrlW) {
-        HMODULE hWinInet = ::LoadLibraryW(L"wininet.dll");
-        if (hWinInet) {
-            s_pfnInternetCrackUrlW = reinterpret_cast<PFN_InternetCrackUrlW>(
-                ::GetProcAddress(hWinInet, "InternetCrackUrlW"));
-        }
-    }
-    if (!s_pfnInternetCrackUrlW) return 0;
-
-    wchar_t scheme[32] = {};
-    wchar_t host[256] = {};
-    wchar_t path[2048] = {};
-    LocalUrlComponentsW uc = {};
-    uc.dwStructSize = sizeof(uc);
-    uc.lpszScheme = scheme; uc.dwSchemeLength = 32;
-    uc.lpszHostName = host; uc.dwHostNameLength = 256;
-    uc.lpszUrlPath = path; uc.dwUrlPathLength = 2048;
-
-    if (!s_pfnInternetCrackUrlW(pstrURL, 0, 0, &uc)) return 0;
-
-    // INTERNET_SCHEME values (from wininet.h): FTP=1, GOPHER=2, HTTP=3, HTTPS=4, FILE=5.
-    // AFX_INET_SERVICE_* values used here follow the long-standing classic-MFC
-    // enum (FTP=1, GOPHER=2, HTTP=3); this repo does not yet declare that enum
-    // anywhere, and these exact values could not be cross-checked against a
-    // harvested real mfc140u.dll in this session.
-    unsigned long dwServiceType;
-    switch (uc.nScheme) {
-        case 1: dwServiceType = 1; break;             // FTP
-        case 2: dwServiceType = 2; break;              // GOPHER
-        case 3: case 4: dwServiceType = 3; break;      // HTTP / HTTPS
-        default: return 0;                             // unsupported scheme (e.g. FILE)
-    }
-
-    if (pdwServiceType) *pdwServiceType = dwServiceType;
-    if (pStrServer) *pStrServer = host;
-    if (pStrObject) *pStrObject = (path[0] != L'\0') ? path : L"/";
-    if (pnPort) *pnPort = uc.nPort;
-    return 1;
+extern "C" int MS_ABI impl__AfxParseURL__YAHPEB_WAEAKAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__2AEAG_Z(
+    const wchar_t* url, unsigned long* service, CString* server, CString* object, unsigned short* port) {
+    return SplitUrl(url, *service, *port, 0, {server, INTERNET_MAX_URL_LENGTH}, {object, INTERNET_MAX_URL_LENGTH},
+                    {}, {});
 }
 // Symbol: ?AfxParseURLEx@@YAHPEB_WAEAKAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@2AEAG22K@Z
-// Real signature: int AfxParseURLEx(LPCWSTR pstrURL, DWORD& dwServiceType,
-//                                   CString& strServer, CString& strObject, INTERNET_PORT& nPort,
-//                                   CString& strUsername, CString& strPassword, DWORD dwFlags)
-// -- 8 real arguments; slots RCX,RDX,R8,R9,[stack0..3]. Same demangler-artifact
-// shift as AfxParseURL above (see the comment there for the full explanation), but
-// this time TWO subsequent CStringT<> back-references and a trailing DWORD also
-// land in mislabeled slots:
-//   slot1 p0 = pstrURL                                  [correct label]
-//   slot2 p1 = &dwServiceType                            [correct label]
-//   slot3 p2 = &strServer   (CString*)                   [correct label]
-//   slot4 p3 = &strObject   (CString*, mislabeled void**)
-//   slot5 p4 = &nPort       (unsigned short*, mislabeled void*, 1st stack arg)
-//   slot6 p5 = &strUsername (CString*, correctly typed by coincidence)
-//   slot7 p6 = &strPassword (CString*, mislabeled unsigned short*)
-//   slot8 p7 = dwFlags      (unsigned long, mislabeled void* /*class*/*; low 32 bits are valid)
-//   slot9 p8, slot10 p9 = GARBAGE -- caller only supplied 8 arguments; never touch.
-extern "C" int MS_ABI impl__AfxParseURLEx__YAHPEB_WAEAKAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__2AEAG22K_Z(const wchar_t* p0, unsigned long* p1, void* /*class*/* p2, void** p3, void* p4, void* /*class*/* p5, unsigned short* p6, void* /*class*/* p7, void* /*class*/* p8, unsigned long p9) {
-    (void)p8; (void)p9; // artifacts: never read (uninitialized stack, no backing argument)
-
-    const wchar_t* pstrURL = p0;
-    unsigned long* pdwServiceType = p1;
-    CString* pStrServer = reinterpret_cast<CString*>(p2);
-    CString* pStrObject = reinterpret_cast<CString*>(p3);            // real, despite void** label
-    unsigned short* pnPort = reinterpret_cast<unsigned short*>(p4);   // real, despite void* label
-    CString* pStrUsername = reinterpret_cast<CString*>(p5);
-    CString* pStrPassword = reinterpret_cast<CString*>(p6);           // real, despite unsigned short* label
-    unsigned long dwFlags = static_cast<unsigned long>(reinterpret_cast<uintptr_t>(p7)); // low 32 bits valid
-
-    if (pdwServiceType) *pdwServiceType = 0;
-    if (pStrServer) pStrServer->Empty();
-    if (pStrObject) pStrObject->Empty();
-    if (pnPort) *pnPort = 0;
-    if (pStrUsername) pStrUsername->Empty();
-    if (pStrPassword) pStrPassword->Empty();
-    if (!pstrURL || !*pstrURL) return 0;
-
-    struct LocalUrlComponentsW {
-        unsigned long dwStructSize;
-        wchar_t* lpszScheme;
-        unsigned long dwSchemeLength;
-        int nScheme;
-        wchar_t* lpszHostName;
-        unsigned long dwHostNameLength;
-        unsigned short nPort;
-        wchar_t* lpszUserName;
-        unsigned long dwUserNameLength;
-        wchar_t* lpszPassword;
-        unsigned long dwPasswordLength;
-        wchar_t* lpszUrlPath;
-        unsigned long dwUrlPathLength;
-        wchar_t* lpszExtraInfo;
-        unsigned long dwExtraInfoLength;
-    };
-    typedef int (WINAPI *PFN_InternetCrackUrlW)(const wchar_t*, unsigned long, unsigned long, LocalUrlComponentsW*);
-    static PFN_InternetCrackUrlW s_pfnInternetCrackUrlW = nullptr;
-    if (!s_pfnInternetCrackUrlW) {
-        HMODULE hWinInet = ::LoadLibraryW(L"wininet.dll");
-        if (hWinInet) {
-            s_pfnInternetCrackUrlW = reinterpret_cast<PFN_InternetCrackUrlW>(
-                ::GetProcAddress(hWinInet, "InternetCrackUrlW"));
-        }
-    }
-    if (!s_pfnInternetCrackUrlW) return 0;
-
-    wchar_t scheme[32] = {};
-    wchar_t host[256] = {};
-    wchar_t path[2048] = {};
-    wchar_t user[256] = {};
-    wchar_t pass[256] = {};
-    LocalUrlComponentsW uc = {};
-    uc.dwStructSize = sizeof(uc);
-    uc.lpszScheme = scheme; uc.dwSchemeLength = 32;
-    uc.lpszHostName = host; uc.dwHostNameLength = 256;
-    uc.lpszUrlPath = path; uc.dwUrlPathLength = 2048;
-    uc.lpszUserName = user; uc.dwUserNameLength = 256;
-    uc.lpszPassword = pass; uc.dwPasswordLength = 256;
-
-    if (!s_pfnInternetCrackUrlW(pstrURL, 0, dwFlags, &uc)) return 0;
-
-    // See AfxParseURL above for the AFX_INET_SERVICE_* value caveat.
-    unsigned long dwServiceType;
-    switch (uc.nScheme) {
-        case 1: dwServiceType = 1; break;             // FTP
-        case 2: dwServiceType = 2; break;              // GOPHER
-        case 3: case 4: dwServiceType = 3; break;      // HTTP / HTTPS
-        default: return 0;                             // unsupported scheme (e.g. FILE)
-    }
-
-    if (pdwServiceType) *pdwServiceType = dwServiceType;
-    if (pStrServer) *pStrServer = host;
-    if (pStrObject) *pStrObject = (path[0] != L'\0') ? path : L"/";
-    if (pnPort) *pnPort = uc.nPort;
-    if (pStrUsername) *pStrUsername = user;
-    if (pStrPassword) *pStrPassword = pass;
-    return 1;
+extern "C" int MS_ABI impl__AfxParseURLEx__YAHPEB_WAEAKAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__2AEAG22K_Z(
+    const wchar_t* url, unsigned long* service, CString* server, CString* object, unsigned short* port,
+    CString* user, CString* password, unsigned long flags) {
+    return SplitUrl(url, *service, *port, flags, {server, INTERNET_MAX_HOST_NAME_LENGTH},
+                    {object, INTERNET_MAX_PATH_LENGTH}, {user, INTERNET_MAX_USER_NAME_LENGTH},
+                    {password, INTERNET_MAX_PASSWORD_LENGTH});
 }
-
 // Symbol: ?AfxPropPageCallback@@YAIPEAUHWND__@@IPEAU_PROPSHEETPAGEW@@@Z
 extern "C" UINT CALLBACK impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_PROPSHEETPAGEW___Z(
     HWND, UINT message, PROPSHEETPAGEW* page) {
@@ -2380,367 +1388,212 @@ extern "C" UINT CALLBACK impl__AfxPropPageCallback__YAIPEAUHWND____IPEAU_PROPSHE
     return 0;
 }
 // Symbol: ?AfxPropSheetCallback@@YAHPEAUHWND__@@I_J@Z
-// Retail, RVA 0x217780 (mfc140u).  On PSCB_PRECREATE (2) lParam is the sheet's
-// DLGTEMPLATE; CPropertySheet stores the style it wants in the thread state
-// (_AFX_THREAD_STATE::m_dwPropStyle / m_dwPropExStyle, +0x38 / +0x3c, read through
-// AfxGetThreadState 0x1332a0) and this callback patches the template with them:
-//     if (msg != PSCB_PRECREATE) return 0;
-//     if (tmpl->style == st->m_dwPropStyle && tmpl->dwExtendedStyle == st->m_dwPropExStyle) return 0;
-//     VirtualProtect(tmpl, sizeof(DWORD)*2, PAGE_READWRITE, &dwOld);
-//     tmpl->style = (st->m_dwPropStyle & ~DS_SETFONT) | (tmpl->style & DS_SETFONT);
-//     tmpl->dwExtendedStyle = st->m_dwPropExStyle;
-//     return 1;
 extern "C" int MS_ABI impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z(HWND hWnd, UINT message, LPARAM lParam) {
     (void)hWnd;
-    if (message != PSCB_PRECREATE) return 0;
-    _AFX_THREAD_STATE* pState = impl__AfxGetThreadState__YAPEAV_AFX_THREAD_STATE__XZ();
-    DWORD* pTemplate = reinterpret_cast<DWORD*>(lParam);   // DLGTEMPLATE: style, dwExtendedStyle
-    if (pTemplate[0] == pState->m_dwPropStyle && pTemplate[1] == pState->m_dwPropExStyle) return 0;
-    DWORD dwOldProtect;
-    ::VirtualProtect(pTemplate, sizeof(DWORD) * 2, PAGE_READWRITE, &dwOldProtect);
-    DWORD dwStyle = pState->m_dwPropStyle;
-    if (pTemplate[0] & DS_SETFONT) dwStyle |= DS_SETFONT; else dwStyle &= ~static_cast<DWORD>(DS_SETFONT);
-    pTemplate[0] = dwStyle;
-    pTemplate[1] = pState->m_dwPropExStyle;
-    return 1;
+    if (message != PSCB_PRECREATE || !lParam) return FALSE;
+    // CPropertySheet::Create leaves the styles for the sheet in the thread state.
+    // The font items follow the template only if its own style says so.
+    const auto* thread = AfxGetThreadState();
+    auto* dialog = reinterpret_cast<DLGTEMPLATE*>(lParam);
+    dialog->style = (thread->m_dwPropStyle & ~static_cast<DWORD>(DS_SETFONT)) | (dialog->style & DS_SETFONT);
+    dialog->dwExtendedStyle = thread->m_dwPropExStyle;
+    return TRUE;
 }
 // Symbol: ?AfxRegCreateKey@@YAJPEAUHKEY__@@PEB_WPEAPEAU1@PEAVCAtlTransactionManager@ATL@@@Z
 extern "C" long MS_ABI impl__AfxRegCreateKey__YAJPEAUHKEY____PEB_WPEAPEAU1_PEAVCAtlTransactionManager_ATL___Z(
     HKEY hKey, const wchar_t* lpszSubKey, HKEY* phkResult, void* pTransaction) {
     (void)pTransaction;
-    return ::RegCreateKeyExW(hKey, lpszSubKey, 0, nullptr, 0, KEY_ALL_ACCESS, nullptr, phkResult, nullptr);
+    const KeyPath key(hKey, lpszSubKey);
+    return ::RegCreateKeyW(key.root, key.path, phkResult);
 }
 // Symbol: ?AfxRegDeleteKey@@YAJPEAUHKEY__@@PEB_WPEAVCAtlTransactionManager@ATL@@@Z
 extern "C" long MS_ABI impl__AfxRegDeleteKey__YAJPEAUHKEY____PEB_WPEAVCAtlTransactionManager_ATL___Z(
     HKEY hKey, const wchar_t* lpszSubKey, void* pTransaction) {
     (void)pTransaction;
-    return ::RegDeleteKeyW(hKey, lpszSubKey);
+    const KeyPath key(hKey, lpszSubKey);
+    return ::RegDeleteKeyW(key.root, key.path);
 }
 // Symbol: ?AfxRegOpenKey@@YAJPEAUHKEY__@@PEB_WPEAPEAU1@PEAVCAtlTransactionManager@ATL@@@Z
 extern "C" long MS_ABI impl__AfxRegOpenKey__YAJPEAUHKEY____PEB_WPEAPEAU1_PEAVCAtlTransactionManager_ATL___Z(
     HKEY hKey, const wchar_t* lpszSubKey, HKEY* phkResult, void* pTransaction) {
     (void)pTransaction;
-    return ::RegOpenKeyExW(hKey, lpszSubKey, 0, KEY_ALL_ACCESS, phkResult);
+    const KeyPath key(hKey, lpszSubKey);
+    return ::RegOpenKeyW(key.root, key.path, phkResult);
 }
 // Symbol: ?AfxRegOpenKeyEx@@YAJPEAUHKEY__@@PEB_WKKPEAPEAU1@PEAVCAtlTransactionManager@ATL@@@Z
 extern "C" long MS_ABI impl__AfxRegOpenKeyEx__YAJPEAUHKEY____PEB_WKKPEAPEAU1_PEAVCAtlTransactionManager_ATL___Z(
     HKEY hKey, const wchar_t* lpszSubKey, unsigned long ulOptions, unsigned long samDesired,
     HKEY* phkResult, void* pTransaction) {
     (void)pTransaction;
-    return ::RegOpenKeyExW(hKey, lpszSubKey, (DWORD)ulOptions, (REGSAM)samDesired, phkResult);
+    const KeyPath key(hKey, lpszSubKey);
+    return ::RegOpenKeyExW(key.root, key.path, ulOptions, samDesired, phkResult);
 }
 // Symbol: ?AfxRegQueryValue@@YAJPEAUHKEY__@@PEB_WPEA_WPEAJ@Z
 extern "C" long MS_ABI impl__AfxRegQueryValue__YAJPEAUHKEY____PEB_WPEA_WPEAJ_Z(
     HKEY hKey, const wchar_t* lpszSubKey, wchar_t* lpszValue, long* plValueLength) {
-    return ::RegQueryValueW(hKey, lpszSubKey, lpszValue, plValueLength);
+    const KeyPath key(hKey, lpszSubKey);
+    return ::RegQueryValueW(key.root, key.path, lpszValue, plValueLength);
 }
 // Symbol: ?AfxRegSetValue@@YAJPEAUHKEY__@@PEB_WK1K@Z
 extern "C" long MS_ABI impl__AfxRegSetValue__YAJPEAUHKEY____PEB_WK1K_Z(
     HKEY hKey, const wchar_t* lpszSubKey, unsigned long dwType, const wchar_t* lpszValue, unsigned long cbValue) {
-    return ::RegSetValueExW(hKey, lpszSubKey, 0, (DWORD)dwType, (const BYTE*)lpszValue, (DWORD)cbValue);
+    const KeyPath key(hKey, lpszSubKey);
+    return ::RegSetValueW(key.root, key.path, dwType, lpszValue, cbValue);
 }
 // Symbol: ?AfxRegisterMFCCtrlClasses@@YAXXZ
 extern "C" void MS_ABI impl__AfxRegisterMFCCtrlClasses__YAXXZ() {
-    // Retail (RVA 0x33fa0) is eleven consecutive calls to
-    // AfxDoRegisterMFCControlClass(pszClassName, pszBaseClass); the pairs
-    // below are the ones it passes, in its order (string constants at
-    // 0x33ed18..0x33ee40, cross-checked against the same eleven names
-    // already listed in featurepack/controls/CMFCControlContainer.cpp).
-    // Every one of them is a superclass of a system window class, and every
-    // corresponding control class exists in this tree
-    // (CMFCButton, CMFCColorButton, CMFCEditBrowseCtrl, CMFCFontComboBox,
-    // CMFCLinkCtrl, CMFCMaskedEdit, CMFCMenuButton, CMFCPropertyGridCtrl,
-    // CMFCShellListCtrl, CMFCShellTreeCtrl, CVSListBox), so nothing here
-    // registers a name that OpenMFC does not implement.
-    static const wchar_t* const kMFCCtrlClasses[][2] = {
-        { L"MFCButton",       L"Button"        },
-        { L"MFCColorButton",  L"Button"        },
-        { L"MFCEditBrowse",   L"Edit"          },
-        { L"MFCFontComboBox", L"ComboBox"      },
-        { L"MFCLink",         L"Button"        },
-        { L"MFCMaskedEdit",   L"Edit"          },
-        { L"MFCMenuButton",   L"Button"        },
-        { L"MFCPropertyGrid", L"Static"        },
-        { L"MFCShellList",    L"SysListView32" },
-        { L"MFCShellTree",    L"SysTreeView32" },
-        { L"MFCVSListBox",    L"Static"        },
+    // Names for dialog templates, with the system control each one builds on.
+    constexpr const wchar_t* controls[][2] = {
+        {L"MFCButton", WC_BUTTONW}, {L"MFCColorButton", WC_BUTTONW}, {L"MFCLink", WC_BUTTONW},
+        {L"MFCMenuButton", WC_BUTTONW}, {L"MFCEditBrowse", WC_EDITW}, {L"MFCMaskedEdit", WC_EDITW},
+        {L"MFCFontComboBox", WC_COMBOBOXW}, {L"MFCPropertyGrid", WC_STATICW}, {L"MFCVSListBox", WC_STATICW},
+        {L"MFCShellList", WC_LISTVIEWW}, {L"MFCShellTree", WC_TREEVIEWW}
     };
-    for (const auto& entry : kMFCCtrlClasses) {
-        impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(entry[0], entry[1]);
-    }
+    for (const auto& control : controls)
+        impl__AfxDoRegisterMFCControlClass__YAXPEB_W0_Z(control[0], control[1]);
 }
 // Symbol: ?AfxRegisterPreviewHandler@@YAHPEB_W00@Z
-// AfxRegisterPreviewHandler(LPCWSTR pszCLSID, LPCWSTR pszName, LPCWSTR pszExt)
+namespace {
+constexpr const wchar_t* previewHandlers = L"Software\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers";
+
+bool RegisterShellExtension(const wchar_t* extension, const wchar_t* interfaceId, const wchar_t* classId) {
+    // The shell knows handlers for all users only.
+    return ::RegSetValueW(HKEY_CLASSES_ROOT, CString(extension) + L"\\ShellEx\\" + interfaceId, REG_SZ,
+                          classId, TextBytes(classId)) == ERROR_SUCCESS;
+}
+}  // namespace
 extern "C" int MS_ABI impl__AfxRegisterPreviewHandler__YAHPEB_W00_Z(const wchar_t* p0, const wchar_t* p1, const wchar_t* p2) {
-    const wchar_t* pszCLSID = p0;
-    const wchar_t* pszName = p1;
-    const wchar_t* pszExt = p2;
-    if (!pszCLSID || !pszName || !pszExt) return 0;
-
-    // HKCR\<ext>\ShellEx\{8895b1c6-b41f-4c1c-a562-0d564250836f} = <CLSID>
-    wchar_t keyPath[512];
-    std::swprintf(keyPath, 512, L"%ls\\ShellEx\\{8895b1c6-b41f-4c1c-a562-0d564250836f}", pszExt);
-    HKEY hKey = nullptr;
-    LONG lr = ::RegCreateKeyExW(HKEY_CLASSES_ROOT, keyPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
-    if (lr != ERROR_SUCCESS) return 0;
-    lr = ::RegSetValueExW(hKey, nullptr, 0, REG_SZ,
-                           reinterpret_cast<const BYTE*>(pszCLSID),
-                           static_cast<DWORD>((std::wcslen(pszCLSID) + 1) * sizeof(wchar_t)));
-    ::RegCloseKey(hKey);
-    if (lr != ERROR_SUCCESS) return 0;
-
-    // HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\PreviewHandlers, <CLSID> = <Name>
-    hKey = nullptr;
-    lr = ::RegCreateKeyExW(HKEY_LOCAL_MACHINE,
-                            L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers",
-                            0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
-    if (lr != ERROR_SUCCESS) return 0;
-    lr = ::RegSetValueExW(hKey, pszCLSID, 0, REG_SZ,
-                           reinterpret_cast<const BYTE*>(pszName),
-                           static_cast<DWORD>((std::wcslen(pszName) + 1) * sizeof(wchar_t)));
-    ::RegCloseKey(hKey);
-    return (lr == ERROR_SUCCESS) ? 1 : 0;
+    if (!p0 || !p1 || !p2) return FALSE;
+    const RegistryKey list(HKEY_LOCAL_MACHINE, previewHandlers);
+    return list && list.Set(p0, CString(p1) + L" Preview Handler") &&
+        RegisterShellExtension(p2, L"{8895b1c6-b41f-4c1c-a562-0d564250836f}", p0);
 }
 extern "C" int MS_ABI impl__AfxRegisterSiteFactory__YAHPEAVIControlSiteFactory___Z(void* pFactory) {
     return openmfc::detail::ControlSiteFactories().RegisterSiteFactory(
         static_cast<IControlSiteFactory*>(pFactory));
 }
 // Symbol: ?AfxRegisterThumbnailHandler@@YAHPEB_W0K@Z
-// AfxRegisterThumbnailHandler(LPCWSTR pszCLSID, LPCWSTR pszExt, DWORD dwFlags)
 extern "C" int MS_ABI impl__AfxRegisterThumbnailHandler__YAHPEB_W0K_Z(const wchar_t* p0, const wchar_t* p1, unsigned long p2) {
-    const wchar_t* pszCLSID = p0;
-    const wchar_t* pszExt = p1;
-    (void)p2; // dwFlags: no documented additional registry effect implemented here
-    if (!pszCLSID || !pszExt) return 0;
-
-    // HKCR\<ext>\ShellEx\{e357fccd-a995-4576-b01f-234630154e96} = <CLSID>
-    wchar_t keyPath[512];
-    std::swprintf(keyPath, 512, L"%ls\\ShellEx\\{e357fccd-a995-4576-b01f-234630154e96}", pszExt);
-    HKEY hKey = nullptr;
-    LONG lr = ::RegCreateKeyExW(HKEY_CLASSES_ROOT, keyPath, 0, nullptr, 0, KEY_WRITE, nullptr, &hKey, nullptr);
-    if (lr != ERROR_SUCCESS) return 0;
-    lr = ::RegSetValueExW(hKey, nullptr, 0, REG_SZ,
-                           reinterpret_cast<const BYTE*>(pszCLSID),
-                           static_cast<DWORD>((std::wcslen(pszCLSID) + 1) * sizeof(wchar_t)));
-    ::RegCloseKey(hKey);
-    return (lr == ERROR_SUCCESS) ? 1 : 0;
+    if (!p0 || !p1 || !RegisterShellExtension(p1, L"{E357FCCD-A995-4576-B01F-234630154E96}", p0)) return FALSE;
+    const DWORD treatment = p2;   // how the shell decorates the thumbnail
+    return ::RegSetKeyValueW(HKEY_CLASSES_ROOT, p1, L"Treatment", REG_DWORD, &treatment, sizeof(treatment)) ==
+        ERROR_SUCCESS;
 }
 // Symbol: ?AfxRepositionWindow@@YAXPEAUAFX_SIZEPARENTPARAMS@@PEAUHWND__@@PEBUtagRECT@@@Z
-// AfxRepositionWindow(AFX_SIZEPARENTPARAMS* lpLayout, HWND hWnd, LPCRECT lpRect)
 extern "C" void MS_ABI impl__AfxRepositionWindow__YAXPEAUAFX_SIZEPARENTPARAMS__PEAUHWND____PEBUtagRECT___Z(
     void* p0, HWND hWnd, const RECT* lpRect) {
-    // Accumulates one child window into the parent's deferred-reposition
-    // batch.  Only lpLayout->hDWP (offset 0) is read or written; the rect /
-    // sizeTotal / bStretch members are trimmed by the control bars
-    // themselves, not here.  Layout of AFX_SIZEPARENTPARAMS comes from MFC's
-    // afxpriv.h (see g4_AFX_SIZEPARENTPARAMS in the prologue) and the
-    // sequence below matches retail RVA 0x28ecc0 step for step, including
-    // its SWP flag word 0x14 (SWP_NOACTIVATE|SWP_NOZORDER).
-    g4_AFX_SIZEPARENTPARAMS* lpLayout = static_cast<g4_AFX_SIZEPARENTPARAMS*>(p0);
-    if (hWnd == nullptr || lpRect == nullptr) {
-        return;
-    }
-    // A batch whose DeferWindowPos chain has already failed is dead: retail
-    // bails out before touching the window.
-    if (lpLayout != nullptr && lpLayout->hDWP == nullptr) {
-        return;
-    }
+    auto* layout = static_cast<AFX_SIZEPARENTPARAMS*>(p0);
+    if (!lpRect || (layout && !layout->hDWP)) return;   // a layout without a list only measures
 
-    // Nothing to do when the window is already exactly where it is wanted.
-    HWND hParent = ::GetParent(hWnd);
-    RECT rectOld = { 0, 0, 0, 0 };
-    ::GetWindowRect(hWnd, &rectOld);
-    ::ScreenToClient(hParent, reinterpret_cast<LPPOINT>(&rectOld));
-    ::ScreenToClient(hParent, reinterpret_cast<LPPOINT>(&rectOld) + 1);
-    if (::EqualRect(&rectOld, lpRect)) {
-        return;
+    RECT current{};
+    ::GetWindowRect(hWnd, &current);
+    if (const HWND parent = ::GetParent(hWnd)) {
+        ::ScreenToClient(parent, reinterpret_cast<POINT*>(&current.left));
+        ::ScreenToClient(parent, reinterpret_cast<POINT*>(&current.right));
     }
+    if (::EqualRect(&current, lpRect)) return;
 
-    const int cx = lpRect->right - lpRect->left;
-    const int cy = lpRect->bottom - lpRect->top;
-    const UINT nFlags = SWP_NOACTIVATE | SWP_NOZORDER;
-    if (lpLayout != nullptr) {
-        lpLayout->hDWP = ::DeferWindowPos(lpLayout->hDWP, hWnd, nullptr,
-                                          lpRect->left, lpRect->top, cx, cy, nFlags);
-    } else {
-        // No batch in flight (lpLayout == NULL): move the window directly.
-        ::SetWindowPos(hWnd, nullptr, lpRect->left, lpRect->top, cx, cy, nFlags);
-    }
+    constexpr UINT flags = SWP_NOACTIVATE | SWP_NOZORDER;
+    const int width = lpRect->right - lpRect->left, height = lpRect->bottom - lpRect->top;
+    if (layout)
+        layout->hDWP = ::DeferWindowPos(layout->hDWP, hWnd, nullptr, lpRect->left, lpRect->top, width, height, flags);
+    else
+        ::SetWindowPos(hWnd, nullptr, lpRect->left, lpRect->top, width, height, flags);
 }
 // Symbol: ?AfxResolveShortcut@@YAHPEAVCWnd@@PEB_WPEA_WH@Z
-// Resolves a .lnk shortcut via IShellLinkW + IPersistFile::Load + Resolve.
-// This file only includes windows.h/objbase.h/ocidl.h; IShellLinkW and its
-// CLSID/IID live in <shlobj.h>, which is NOT included at file scope here
-// (per instructions). IPersistFile and IID_IPersistFile already resolve via
-// the existing ocidl.h include, so only IShellLinkW is hand-declared below
-// (function-local, matching the real vtable layout/order) to keep this file
-// self-contained; the merge step should still add <shlobj.h> for the real
-// interface eventually. See final report.
+namespace {
+// The shell library creates the object itself, so the caller needs no COM.
+IShellLinkW* CreateShellLink() {
+    using GetClassObject = HRESULT (WINAPI*)(REFCLSID, REFIID, void**);
+    const HMODULE shell = ::GetModuleHandleW(L"shell32.dll");
+    const auto getClassObject = shell
+        ? reinterpret_cast<GetClassObject>(::GetProcAddress(shell, "DllGetClassObject")) : nullptr;
+    IClassFactory* factory = nullptr;
+    if (!getClassObject || FAILED(getClassObject(CLSID_ShellLink, IID_IClassFactory,
+                                                 reinterpret_cast<void**>(&factory))) || !factory)
+        return nullptr;
+    IShellLinkW* link = nullptr;
+    if (FAILED(factory->CreateInstance(nullptr, IID_IShellLinkW, reinterpret_cast<void**>(&link)))) link = nullptr;
+    factory->Release();
+    return link;
+}
+}  // namespace
 extern "C" int MS_ABI impl__AfxResolveShortcut__YAHPEAVCWnd__PEB_WPEA_WH_Z(void* /*class*/* p0, const wchar_t* p1, wchar_t* p2, int p3) {
-    if (!p1 || !p2 || p3 <= 0) return FALSE;
-    CWnd* pWnd = reinterpret_cast<CWnd*>(p0);
-    HWND hWnd = pWnd ? pWnd->m_hWnd : nullptr;
+    if (!p2) return FALSE;
+    *p2 = L'\0';
+    const auto* window = reinterpret_cast<const CWnd*>(p0);
+    if (!window || !p1) return FALSE;
+    SHFILEINFOW info{};
+    if (!::SHGetFileInfoW(p1, 0, &info, sizeof(info), SHGFI_ATTRIBUTES) || !(info.dwAttributes & SFGAO_LINK))
+        return FALSE;
 
-    struct IShellLinkWLocal;
-    struct IShellLinkWLocalVtbl {
-        HRESULT (STDMETHODCALLTYPE *QueryInterface)(IShellLinkWLocal*, REFIID, void**);
-        ULONG   (STDMETHODCALLTYPE *AddRef)(IShellLinkWLocal*);
-        ULONG   (STDMETHODCALLTYPE *Release)(IShellLinkWLocal*);
-        HRESULT (STDMETHODCALLTYPE *GetPath)(IShellLinkWLocal*, LPWSTR, int, void*, DWORD);
-        HRESULT (STDMETHODCALLTYPE *GetIDList)(IShellLinkWLocal*, void**);
-        HRESULT (STDMETHODCALLTYPE *SetIDList)(IShellLinkWLocal*, const void*);
-        HRESULT (STDMETHODCALLTYPE *GetDescription)(IShellLinkWLocal*, LPWSTR, int);
-        HRESULT (STDMETHODCALLTYPE *SetDescription)(IShellLinkWLocal*, LPCWSTR);
-        HRESULT (STDMETHODCALLTYPE *GetWorkingDirectory)(IShellLinkWLocal*, LPWSTR, int);
-        HRESULT (STDMETHODCALLTYPE *SetWorkingDirectory)(IShellLinkWLocal*, LPCWSTR);
-        HRESULT (STDMETHODCALLTYPE *GetArguments)(IShellLinkWLocal*, LPWSTR, int);
-        HRESULT (STDMETHODCALLTYPE *SetArguments)(IShellLinkWLocal*, LPCWSTR);
-        HRESULT (STDMETHODCALLTYPE *GetHotkey)(IShellLinkWLocal*, WORD*);
-        HRESULT (STDMETHODCALLTYPE *SetHotkey)(IShellLinkWLocal*, WORD);
-        HRESULT (STDMETHODCALLTYPE *GetShowCmd)(IShellLinkWLocal*, int*);
-        HRESULT (STDMETHODCALLTYPE *SetShowCmd)(IShellLinkWLocal*, int);
-        HRESULT (STDMETHODCALLTYPE *GetIconLocation)(IShellLinkWLocal*, LPWSTR, int, int*);
-        HRESULT (STDMETHODCALLTYPE *SetIconLocation)(IShellLinkWLocal*, LPCWSTR, int);
-        HRESULT (STDMETHODCALLTYPE *SetRelativePath)(IShellLinkWLocal*, LPCWSTR, DWORD);
-        HRESULT (STDMETHODCALLTYPE *Resolve)(IShellLinkWLocal*, HWND, DWORD);
-        HRESULT (STDMETHODCALLTYPE *SetPath)(IShellLinkWLocal*, LPCWSTR);
-    };
-    struct IShellLinkWLocal { const IShellLinkWLocalVtbl* lpVtbl; };
-
-    static const GUID kCLSID_ShellLink =
-        { 0x00021401, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
-    static const GUID kIID_IShellLinkW =
-        { 0x000214F9, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
-    const DWORD kSLR_NO_UI = 0x0001;
-    const DWORD kSLR_ANY_MATCH = 0x0002;
-
-    IShellLinkWLocal* psl = nullptr;
-    HRESULT hr = ::CoCreateInstance(kCLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
-                                     kIID_IShellLinkW, reinterpret_cast<void**>(&psl));
-    if (FAILED(hr) || !psl) return FALSE;
-
-    BOOL bResult = FALSE;
-    IPersistFile* ppf = nullptr;
-    hr = psl->lpVtbl->QueryInterface(psl, IID_IPersistFile, reinterpret_cast<void**>(&ppf));
-    if (SUCCEEDED(hr) && ppf) {
-        hr = ppf->Load(p1, STGM_READ);
-        if (SUCCEEDED(hr)) {
-            hr = psl->lpVtbl->Resolve(psl, hWnd, kSLR_ANY_MATCH | kSLR_NO_UI);
-            if (SUCCEEDED(hr)) {
-                wchar_t szPath[MAX_PATH] = {};
-                hr = psl->lpVtbl->GetPath(psl, szPath, MAX_PATH, nullptr, 0);
-                if (SUCCEEDED(hr)) {
-                    size_t len = std::wcslen(szPath);
-                    if (static_cast<int>(len) >= p3) len = static_cast<size_t>(p3 - 1);
-                    std::memcpy(p2, szPath, len * sizeof(wchar_t));
-                    p2[len] = L'\0';
-                    bResult = TRUE;
-                }
-            }
+    IShellLinkW* link = CreateShellLink();
+    if (!link) return FALSE;
+    bool resolved = false;
+    IPersistFile* file = nullptr;
+    if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, reinterpret_cast<void**>(&file))) && file) {
+        if (SUCCEEDED(file->Load(p1, STGM_READ)) && SUCCEEDED(link->Resolve(window->m_hWnd, SLR_ANY_MATCH))) {
+            link->GetPath(p2, p3, nullptr, 0);
+            resolved = true;
         }
-        ppf->Release();
+        file->Release();
     }
-    psl->lpVtbl->Release(psl);
-    return bResult;
+    link->Release();
+    return resolved;
 }
 // Symbol: ?AfxSafeArrayInit@@YAXPEAVCOleSafeArray@@@Z
 extern "C" void MS_ABI impl__AfxSafeArrayInit__YAXPEAVCOleSafeArray___Z(void* /*class*/* p0) {
-    // Matches the inline zero-init already used along the COleSafeArray
-    // ctor path (core/ole/COleSafeArray.cpp): a COleSafeArray is a
-    // tagVARIANT plus two DWORDs, zero-initialized.
     if (p0) std::memset(p0, 0, sizeof(COleSafeArray));
 }
 // Symbol: ?AfxSetPerUserRegistration@@YAXH@Z
 extern "C" void MS_ABI impl__AfxSetPerUserRegistration__YAXH_Z(int p0) {
-    g_bPerUserRegistration = p0;
+    perUserRegistration = p0;
 }
 // Symbol: ?AfxStringFromCLSID@@YA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEBU_GUID@@@Z
-// CString AfxStringFromCLSID(const GUID& clsid)
-// Signature rewritten for the same reason as AFXGetRegPath: the by-value
-// CStringT return is a hidden RCX return slot (returned again in RAX), so the
-// GUID reference is the single real argument and lives in RDX, not R9.
-// Formats the registry-style braced form, upper-case hex -- byte-identical
-// to StringFromGUID2's output. Real MFC dereferences the reference blind;
-// a NULL pointer here yields an empty CString instead of faulting.
 extern "C" CString* MS_ABI impl__AfxStringFromCLSID__YA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEBU_GUID___Z(
     CString* pRet, const GUID* pclsid) {
-    if (!pRet) {
-        return pRet;
-    }
-    wchar_t szCLSID[256];
-    szCLSID[0] = L'\0';
-    if (pclsid != nullptr) {
-        std::swprintf(szCLSID, 256,
-                      L"{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
-                      static_cast<unsigned int>(pclsid->Data1),
-                      static_cast<unsigned int>(pclsid->Data2),
-                      static_cast<unsigned int>(pclsid->Data3),
-                      static_cast<unsigned int>(pclsid->Data4[0]),
-                      static_cast<unsigned int>(pclsid->Data4[1]),
-                      static_cast<unsigned int>(pclsid->Data4[2]),
-                      static_cast<unsigned int>(pclsid->Data4[3]),
-                      static_cast<unsigned int>(pclsid->Data4[4]),
-                      static_cast<unsigned int>(pclsid->Data4[5]),
-                      static_cast<unsigned int>(pclsid->Data4[6]),
-                      static_cast<unsigned int>(pclsid->Data4[7]));
-    }
-    new (pRet) CString(szCLSID);
-    return pRet;
+    return ::new (pRet) CString(pclsid ? ClassIdText(*pclsid) : CString());
 }
 // Symbol: ?AfxTermExtensionModule@@YAXAEAUAFX_EXTENSION_MODULE@@H@Z
 extern "C" void MS_ABI impl__AfxTermExtensionModule__YAXAEAUAFX_EXTENSION_MODULE__H_Z(void* /*struct*/* p0, int p1) {
-    (void)p1;
-    // See AfxInitExtensionModule above for the mirrored AFX_EXTENSION_MODULE
-    // layout this unhooks.
-    struct LocalExtModule {
-        int   bInitialized;
-        void* hModule;
-        void* hResourceModule;
-        void* pFirstSharedClass;
-        void* pFirstSharedFactory;
-    };
-    auto* pState = reinterpret_cast<LocalExtModule*>(p0);
-    if (!pState || !pState->bInitialized) return;
-    pState->bInitialized = 0;
-    pState->hModule = nullptr;
-    pState->hResourceModule = nullptr;
-    pState->pFirstSharedClass = nullptr;
-    pState->pFirstSharedFactory = nullptr;
+    const auto& extension = *reinterpret_cast<const AFX_EXTENSION_MODULE*>(p0);
+    if (!extension.bInitialized) return;
+    auto& libraries = Module().m_libraryList;
+    for (CDynLinkLibrary* library = libraries.GetHead(); library; ) {
+        CDynLinkLibrary* const next = library->m_pNextDLL;
+        // The entry for this library itself is a static object.
+        if (!library->m_bSystem && (p1 || library->m_hModule == extension.hModule)) delete library;
+        library = next;
+    }
 }
 // Symbol: ?AfxUnRegisterPreviewHandler@@YAHPEB_W@Z
-// AfxUnRegisterPreviewHandler(LPCWSTR pszCLSID)
 extern "C" int MS_ABI impl__AfxUnRegisterPreviewHandler__YAHPEB_W_Z(const wchar_t* p0) {
-    const wchar_t* pszCLSID = p0;
-    if (!pszCLSID) return 0;
-    HKEY hKey = nullptr;
-    LONG lr = ::RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-                               L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\PreviewHandlers",
-                               0, KEY_WRITE, &hKey);
-    if (lr != ERROR_SUCCESS) return 0;
-    lr = ::RegDeleteValueW(hKey, pszCLSID);
-    ::RegCloseKey(hKey);
-    return (lr == ERROR_SUCCESS) ? 1 : 0;
+    if (!p0) return FALSE;
+    const LONG result = ::RegDeleteKeyValueW(HKEY_LOCAL_MACHINE, previewHandlers, p0);
+    return result == ERROR_SUCCESS || result == ERROR_FILE_NOT_FOUND;
 }
 // Symbol: ?AfxUnmergeMenus@@YAXPEAUHMENU__@@00@Z
+namespace {
+int PositionOfPopup(HMENU menu, HMENU popup) {
+    const int count = ::GetMenuItemCount(menu);
+    for (int i = 0; i < count; ++i)
+        if (::GetSubMenu(menu, i) == popup) return i;
+    return -1;
+}
+}  // namespace
 extern "C" void MS_ABI impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(HMENU shared, HMENU source, HMENU mergedHelp) {
-    for (int position = ::GetMenuItemCount(shared) - 1; position >= 0; --position) {
-        const HMENU popup = ::GetSubMenu(shared, position);
+    for (int i = ::GetMenuItemCount(shared) - 1; i >= 0; --i) {
+        const HMENU popup = ::GetSubMenu(shared, i);
         if (!popup) continue;
         if (mergedHelp) {
-            const int count = ::GetMenuItemCount(popup);
-            for (int i = 0; i < count; ++i) {
-                if (::GetSubMenu(popup, i) != mergedHelp) continue;
-                ::RemoveMenu(popup, i, MF_BYPOSITION);
-                mergedHelp = nullptr;
-                break;
-            }
-            continue;
-        }
-        const int count = ::GetMenuItemCount(source);
-        for (int i = 0; i < count; ++i) {
-            if (::GetSubMenu(source, i) != popup) continue;
-            ::RemoveMenu(shared, position, MF_BYPOSITION);
-            break;
+            // The help menu of the container is the last one that can hold it.
+            // The menus of the server are to the left.
+            const int help = PositionOfPopup(popup, mergedHelp);
+            if (help < 0) continue;
+            ::RemoveMenu(popup, help, MF_BYPOSITION);
+            mergedHelp = nullptr;
+        } else if (PositionOfPopup(source, popup) >= 0) {
+            ::RemoveMenu(shared, i, MF_BYPOSITION);
         }
     }
 }
@@ -2750,257 +1603,131 @@ extern "C" int MS_ABI impl__AfxUnregisterSiteFactory__YAHPEAVIControlSiteFactory
 }
 // Symbol: ?AfxUnregisterWndClasses@@YAXXZ
 extern "C" void MS_ABI impl__AfxUnregisterWndClasses__YAXXZ() {
-    // The classes that AfxEndDeferRegisterClass has registered for the module.
-    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
-    constexpr struct { DWORD flag; const wchar_t* name; } classes[] = {
-        {0x01, L"AfxWnd140u"}, {0x02, L"AfxControlBar140u"}, {0x04, L"AfxMDIFrame140u"},
-        {0x08, L"AfxFrameOrView140u"}, {0x20, L"AfxOleControl140u"}
-    };
-    for (const auto& item : classes)
-        if ((module->m_fRegisteredClasses & item.flag) && ::UnregisterClassW(item.name, module->m_hCurrentInstanceHandle))
-            module->m_fRegisteredClasses &= ~item.flag;
+    // AfxRegisterClass notes the classes of a DLL, one name in a line. Those of
+    // a program go with the process.
+    auto& module = Module();
+    const CString names = module.m_strUnregisterList;
+    for (int start = 0; start < names.GetLength(); ) {
+        int end = names.Find(L'\n', start);
+        if (end < 0) end = names.GetLength();
+        ::UnregisterClassW(names.Mid(start, end - start), module.m_hCurrentInstanceHandle);
+        start = end + 1;
+    }
+    module.m_strUnregisterList.Empty();
 }
 // Symbol: ?AfxVerifyLicFile@@YAHPEAUHINSTANCE__@@PEB_W1I@Z
 extern "C" int MS_ABI impl__AfxVerifyLicFile__YAHPEAUHINSTANCE____PEB_W1I_Z(void* /*struct*/* p0, const wchar_t* p1, const wchar_t* p2, unsigned int p3) {
+    // The file next to the module has to begin with the text of the license.
     if (!p1 || !p2) return FALSE;
-    HINSTANCE hInst = reinterpret_cast<HINSTANCE>(p0);
+    CString path = ModulePath(reinterpret_cast<HINSTANCE>(p0));
+    path = path.Left(path.ReverseFind(L'\\') + 1) + p1;
+    const HANDLE file = ::CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                      FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return FALSE;
 
-    // Resolve lpszLicFileName relative to the module's own directory.
-    wchar_t szPath[MAX_PATH] = {};
-    if (hInst) {
-        DWORD len = ::GetModuleFileNameW(hInst, szPath, MAX_PATH);
-        if (len == 0 || len >= MAX_PATH) szPath[0] = L'\0';
-        wchar_t* lastSlash = std::wcsrchr(szPath, L'\\');
-        if (lastSlash) *(lastSlash + 1) = L'\0';
-        else szPath[0] = L'\0';
-    }
-    std::wcsncat(szPath, p1, MAX_PATH - std::wcslen(szPath) - 1);
-
-    HANDLE hFile = ::CreateFileW(szPath, GENERIC_READ, FILE_SHARE_READ, nullptr,
-                                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (hFile == INVALID_HANDLE_VALUE) return FALSE;
-
-    char buf[512];
-    DWORD bytesRead = 0;
-    BOOL ok = ::ReadFile(hFile, buf, sizeof(buf) - 1, &bytesRead, nullptr);
-    ::CloseHandle(hFile);
-    if (!ok) return FALSE;
-    buf[bytesRead] = '\0';
-
-    wchar_t wbuf[512];
-    int n = ::MultiByteToWideChar(CP_ACP, 0, buf, -1, wbuf, 512);
-    if (n <= 0) return FALSE;
-    for (int i = n - 1; i >= 0 && (wbuf[i] == L'\r' || wbuf[i] == L'\n' || wbuf[i] == L'\0'); --i) {
-        wbuf[i] = L'\0';
-    }
-
-    size_t compareLen = (p3 != 0) ? p3 : std::wcslen(p2);
-    return (std::wcsncmp(wbuf, p2, compareLen) == 0) ? TRUE : FALSE;
+    const std::string expected = [&] {
+        std::string text(::WideCharToMultiByte(CP_ACP, 0, p2, -1, nullptr, 0, nullptr, nullptr), '\0');
+        ::WideCharToMultiByte(CP_ACP, 0, p2, -1, text.data(), static_cast<int>(text.size()), nullptr, nullptr);
+        text.pop_back();
+        return text;
+    }();
+    std::string actual(expected.size(), '\0');
+    DWORD read = 0;
+    const BOOL ok = expected.empty() ||
+        ::ReadFile(file, actual.data(), static_cast<DWORD>(actual.size()), &read, nullptr);
+    ::CloseHandle(file);
+    const bool wholeText = p3 == static_cast<UINT>(-1) || p3 == std::wcslen(p2);
+    return ok && wholeText && read == expected.size() && actual == expected;
 }
 // Symbol: ?AfxWinTerm@@YAXXZ
 extern "C" void MS_ABI impl__AfxWinTerm__YAXXZ() {
-    // Counterpart of AfxWinInit (core/app/Globals.cpp), unwound in reverse
-    // order. What AfxWinInit brings up in this codebase is (a) the process
-    // instance/resource handles, and (b), indirectly, the per-thread AFX
-    // state plus the window class CWnd::Create/CFrameWnd register lazily on
-    // first use.
-    //
-    // 1. Per-thread teardown. Real MFC's terminate path flushes the thread's
-    //    temp maps; OpenMFC's AfxTermThread does exactly that (CWnd/CDC/
-    //    CGdiObject temp maps + the nTempMapLock/nWndCreateLock counters) and
-    //    ignores its HINSTANCE argument.
     impl__AfxTermThread__YAXPEAUHINSTANCE_____Z(nullptr);
-    // 2. Drop the window classes registered on first use.
     impl__AfxUnregisterWndClasses__YAXXZ();
-    // Both steps are individually idempotent and safe before AfxWinInit ever
-    // ran (the temp maps are empty, no class is registered), so calling
-    // AfxWinTerm twice is harmless.
-    //
-    // Real MFC leaves the module state's instance and resource
-    // handles to AfxTermLocalData (exported separately, implemented above),
-    // and nulling them from here would break AfxGetResourceHandle for any
-    // module that terminates one thread and keeps running.
 }
 // Symbol: ?AfxWndProcDllOle@@YA_JPEAUHWND__@@I_K_J@Z
 extern "C" __int64 MS_ABI impl__AfxWndProcDllOle__YA_JPEAUHWND____I_K_J_Z(void* /*struct*/* p0, unsigned int p1, unsigned __int64 p2, __int64 p3) {
     return static_cast<__int64>(AfxWndProc(reinterpret_cast<HWND>(p0), p1, static_cast<WPARAM>(p2), static_cast<LPARAM>(p3)));
 }
 // Symbol: ?ChWindowFromPoint@@YAPEAUHWND__@@PEAU1@UtagPOINT@@@Z
-// Real signature is (HWND hWnd, POINT pt); the auto-generated thunk had
-// dropped the POINT argument. sizeof(POINT)==8, so under the x64 MS ABI it
-// arrives by value in RDX -- fixed here by declaring it as a plain by-value
-// POINT parameter, which the linker doesn't care about (extern "C" name is
-// unaffected by the parameter list). Implements MFC's deepest-child hit
-// test: repeatedly ChildWindowFromPoint, remapping pt into each child's
-// client coordinates via MapWindowPoints, until no further child contains
-// the point.
 extern "C" void* MS_ABI impl__ChWindowFromPoint__YAPEAUHWND____PEAU1_UtagPOINT___Z(void* /*struct*/* p0, POINT p1) {
-    HWND hWnd = reinterpret_cast<HWND>(p0);
-    if (!hWnd) return nullptr;
-    POINT pt = p1;
-    for (;;) {
-        HWND hChild = ::ChildWindowFromPoint(hWnd, pt);
-        if (!hChild || hChild == hWnd) break;
-        ::MapWindowPoints(hWnd, hChild, &pt, 1);
-        hWnd = hChild;
+    const HWND window = reinterpret_cast<HWND>(p0);
+    if (!window) AfxThrowInvalidArgException();
+    // The topmost visible child at the point, disabled ones included.
+    ::ClientToScreen(window, &p1);
+    for (HWND child = ::GetWindow(window, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+        RECT area;
+        if ((::GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE) && ::GetWindowRect(child, &area) &&
+            ::PtInRect(&area, p1))
+            return child;
     }
-    return hWnd;
+    return nullptr;
 }
 // Symbol: ?ControlBarCleanUp@@YAXXZ
 extern "C" void MS_ABI impl__ControlBarCleanUp__YAXXZ() {
-    // afxcontrolbarutil.h declares this next to AfxGlobalsAddRef/Release: it
-    // is the control-bar module's teardown hook, run when the last reference
-    // to the shared control-bar globals goes away. Release the two pieces of
-    // module-wide control-bar state this codebase actually owns.
-    //
-    // 1. CMFCToolBarImages::CleanUp clears the toolbar resource offsets.
     impl__CleanUp_CMFCToolBarImages__SAXXZ();
-    // 2. The process-wide visual-manager singleton (g_pVisualManager), which
-    //    owns the control-bar drawing state; DestroyInstance deletes it and
-    //    re-syncs the exported instance pointer.
     impl__DestroyInstance_CMFCVisualManager__SAXH_Z(TRUE);
-    // Both are idempotent: the image map is emptied, and DestroyInstance
-    // deletes a null pointer harmlessly, so a second call (or a call before
-    // any control bar was ever created) does nothing.
-    // TRUE is real MFC's bAutoDestroyOnly, i.e. "only destroy the instance the
-    // framework created itself". OpenMFC's DestroyInstance export ignores that
-    // flag and always deletes g_pVisualManager, so an app that constructed its
-    // own visual manager (the ctor installs `this` as the singleton) and then
-    // deletes it would double-delete. That deviation lives in DestroyInstance,
-    // not here; TRUE is passed so this call becomes correct the moment the
-    // flag is honoured.
-    //
-
+    impl__CleanUp_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
 }
 // Symbol: ?GetCommCtrlVersion@@YAJPEAK0@Z
 extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* p0, unsigned long* p1) {
     if (!p0 || !p1) return E_INVALIDARG;
-    HMODULE hMod = ::LoadLibraryW(L"comctl32.dll");
-    if (!hMod) return E_FAIL;
-
-    // DLLVERSIONINFO / DllGetVersion are declared in <shlwapi.h>, which is
-    // not included here; declare the minimal shape locally.
-    struct DLLVERSIONINFOLocal {
-        DWORD cbSize;
-        DWORD dwMajorVersion;
-        DWORD dwMinorVersion;
-        DWORD dwBuildNumber;
-        DWORD dwPlatformID;
-    };
-    using DllGetVersionProc = HRESULT (CALLBACK*)(DLLVERSIONINFOLocal*);
-
-    HRESULT hr = E_FAIL;
-    DllGetVersionProc pDllGetVersion =
-        reinterpret_cast<DllGetVersionProc>(::GetProcAddress(hMod, "DllGetVersion"));
-    if (pDllGetVersion) {
-        DLLVERSIONINFOLocal dvi = {};
-        dvi.cbSize = sizeof(dvi);
-        hr = pDllGetVersion(&dvi);
-        if (SUCCEEDED(hr)) {
-            *p0 = dvi.dwMajorVersion;
-            *p1 = dvi.dwMinorVersion;
+    const HMODULE controls = ::LoadLibraryW(L"comctl32.dll");
+    if (!controls) return E_FAIL;
+    HRESULT result = E_FAIL;
+    if (const auto getVersion = reinterpret_cast<DLLGETVERSIONPROC>(::GetProcAddress(controls, "DllGetVersion"))) {
+        DLLVERSIONINFO version{sizeof(version)};
+        result = getVersion(&version);
+        if (SUCCEEDED(result)) {
+            *p0 = version.dwMajorVersion;
+            *p1 = version.dwMinorVersion;
         }
     }
-    ::FreeLibrary(hMod);
-    return hr;
+    ::FreeLibrary(controls);
+    return result;
 }
 // Symbol: ?IsHelpKey@@YAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__IsHelpKey__YAHPEAUtagMSG___Z(void* /*struct*/* p0) {
-    const MSG* pMsg = reinterpret_cast<const MSG*>(p0);
-    if (!pMsg) return FALSE;
-    if (pMsg->message != WM_KEYDOWN && pMsg->message != WM_SYSKEYDOWN) return FALSE;
-    if (pMsg->wParam != VK_F1) return FALSE;
-    if (::GetKeyState(VK_CONTROL) < 0) return FALSE;
-    if (::GetKeyState(VK_MENU) < 0) return FALSE;
+    const auto* message = reinterpret_cast<const MSG*>(p0);
+    if (!message || message->message != WM_KEYDOWN || message->wParam != VK_F1) return FALSE;
+    if (HIWORD(message->lParam) & KF_REPEAT) return FALSE;
+    for (const int key : {VK_SHIFT, VK_CONTROL, VK_MENU})
+        if (::GetKeyState(key) < 0) return FALSE;
     return TRUE;
 }
 // Symbol: ?_AfxDeleteRegKey@@YAHPEB_W@Z
 extern "C" int MS_ABI impl___AfxDeleteRegKey__YAHPEB_W_Z(const wchar_t* p0) {
-    if (!p0 || !p0[0]) return FALSE;
-    // Same recursive-delete primitive already relied on by
-    // COleObjectFactory::UpdateRegistry(FALSE) (core/ole/COleObjectFactory.cpp).
-    LONG res = ::RegDeleteTreeW(HKEY_CLASSES_ROOT, p0);
-    return (res == ERROR_SUCCESS || res == ERROR_FILE_NOT_FOUND) ? TRUE : FALSE;
+    if (!p0) return FALSE;
+    DeleteKeyAndEmptyParents(p0);
+    return TRUE;
 }
 // Symbol: ?_AfxFindSiteOrWnd@@YAPEAUCOleControlSiteOrWnd@@PEAVCWnd@@0@Z
 extern "C" void* MS_ABI impl___AfxFindSiteOrWnd__YAPEAUCOleControlSiteOrWnd__PEAVCWnd__0_Z(void* /*class*/* p0, void* /*class*/* p1) {
-    CWnd* pWndDlg = reinterpret_cast<CWnd*>(p0);
-    CWnd* pWndCtrl = reinterpret_cast<CWnd*>(p1);
-    if (!pWndCtrl) return nullptr;
-    if (pWndDlg) {
-        // CWnd::FindSiteOrWnd (core/window/CWnd.cpp) already implements
-        // the site-lookup-or-identity-fallback semantics this free
-        // function wraps.
-        return pWndDlg->FindSiteOrWnd(reinterpret_cast<const COleControlSiteOrWnd*>(pWndCtrl));
-    }
-    return pWndCtrl;
+    auto* dialog = reinterpret_cast<CWnd*>(p0);
+    return dialog && p1 ? dialog->FindSiteOrWnd(reinterpret_cast<const COleControlSiteOrWnd*>(p1)) : p1;
 }
 // Symbol: ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A
-// Exported data object. sizeof(AFX_GLOBAL_DATA) == 720, align 8 -- agreed by three
-// independent sources: afxglobals.h (MSVC 14.51 atlmfc, measured with cl.exe), the
-// LF_STRUCTURE record in uafxcw.amd64.pdb, and the mfc140 RVA gap 0x3ba380 -> 0x3ba650
-// (?AFX_WM_ON_MOVETOTABGROUP@@3IA) == 720.
-extern "C" alignas(16) unsigned char MS_ABI impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720] = {};
-// Retail constructs it in the CRT dynamic initializer at RVA 0x13c0 (mfc140u):
-// `AFX_GLOBAL_DATA::AFX_GLOBAL_DATA(&afxGlobalData)` (0x6a590) then atexit of a thunk
-// that runs ~AFX_GLOBAL_DATA.  The same pair runs here through the exported thunks
-// (core/runtime/AFX_GLOBAL_DATA.cpp), in the library initializer segment (.CRT$XCL,
-// what MFC's `#pragma init_seg(lib)` uses) so it precedes ordinary user-level statics.
-extern "C" void* MS_ABI impl___0AFX_GLOBAL_DATA__QEAA_XZ(void* pThis);
-extern "C" void MS_ABI impl___1AFX_GLOBAL_DATA__QEAA_XZ(void* pThis);
+extern "C" alignas(16) unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720]{};
 namespace {
-void __cdecl G8_DestroyGlobalData() { impl___1AFX_GLOBAL_DATA__QEAA_XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A); }
-void __cdecl G8_ConstructGlobalData() {
-    impl___0AFX_GLOBAL_DATA__QEAA_XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
-    std::atexit(&G8_DestroyGlobalData);
-}
+// Other files know the object as bytes, so its lifetime is managed here.
+struct GlobalDataLifetime {
+    GlobalDataLifetime() { impl___0AFX_GLOBAL_DATA__QEAA_XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A); }
+    ~GlobalDataLifetime() { impl___1AFX_GLOBAL_DATA__QEAA_XZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A); }
+} globalDataLifetime;
 }  // namespace
 // Symbol: ?afxGlobalUtils@@3VCGlobalUtils@@A
-// Exported data object (an instance of CGlobalUtils, not a CRuntimeClass pointer).
-// sizeof(CGlobalUtils) == 16, align 8 -- afxglobalutils.h via cl.exe, the PDB
-// LF_STRUCTURE, and the mfc140 RVA gap 0x3aacf8 -> 0x3aad08 all give 16
-// (vfptr at 0, BOOL m_bDialogApp at 8, BOOL m_bIsDragging at 12).
-// Retail initializes it statically (mfc140u .data at 0x3b1cf8 holds the vftable
-// 0x1802ea3b8, then m_bDialogApp = 0 and m_bIsDragging = 0); other OpenMFC files
-// already address the members at their retail offsets (+8, e.g. CMFCStatusBar.cpp).
-// The vftable has a single slot, the scalar deleting destructor (RVA 0x6cab0):
-//     this->vfptr = &vftable; if (flags & 1) operator delete(this, 0x10); return this;
-// OpenMFC's own CGlobalUtils class (40 bytes) is deliberately not constructed here.
-// The vfptr is stored by the library-segment initializer below, before any client code.
-extern "C" alignas(16) unsigned char MS_ABI impl__afxGlobalUtils__3VCGlobalUtils__A[16] = {};
+extern "C" alignas(16) unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[sizeof(CGlobalUtils)]{};
 namespace {
-void* MS_ABI G8_GlobalUtils_ScalarDeletingDtor(void* pThis, unsigned int flags);
-void* const g8_GlobalUtilsVftable[1] = { reinterpret_cast<void*>(&G8_GlobalUtils_ScalarDeletingDtor) };
-void* MS_ABI G8_GlobalUtils_ScalarDeletingDtor(void* pThis, unsigned int flags) {
-    *static_cast<const void**>(pThis) = g8_GlobalUtilsVftable;
-    if (flags & 1) ::operator delete(pThis);
-    return pThis;
-}
-void __cdecl G8_InitGlobalUtils() {
-    const void* pVftable = g8_GlobalUtilsVftable;
-    std::memcpy(impl__afxGlobalUtils__3VCGlobalUtils__A, &pVftable, sizeof(pVftable));
-}
-void __cdecl G8_LibInit() { G8_InitGlobalUtils(); G8_ConstructGlobalData(); }
+struct GlobalUtilsLifetime {
+    GlobalUtilsLifetime() { ::new (impl__afxGlobalUtils__3VCGlobalUtils__A) CGlobalUtils; }
+} globalUtilsLifetime;
 }  // namespace
-#pragma section(".CRT$XCL", read)
-extern "C" __declspec(allocate(".CRT$XCL")) void (__cdecl* const g8_pfnLibInit)() = &G8_LibInit;
-#pragma comment(linker, "/include:g8_pfnLibInit")
-
 // Symbol: ?afxKeyboardManager@@3PEAVCKeyboardManager@@EA
-// Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
-// RVA gap to the next exported datum. Correctly sized already; left as a null CKeyboardManager*.
 extern "C" void* MS_ABI impl__afxKeyboardManager__3PEAVCKeyboardManager__EA = {};
 // Symbol: ?afxMenuHash@@3VCMenuHash@@A
 extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A{};
 // Symbol: ?afxShellManager@@3PEAVCShellManager@@EA
-// Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
-// RVA gap to the next exported datum. Correctly sized already; left as a null CShellManager*.
 extern "C" void* MS_ABI impl__afxShellManager__3PEAVCShellManager__EA = {};
 // Symbol: ?afxUserToolsManager@@3PEAVCUserToolsManager@@EA
-// Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
-// RVA gap to the next exported datum. Correctly sized already; left as a null CUserToolsManager*.
 extern "C" void* MS_ABI impl__afxUserToolsManager__3PEAVCUserToolsManager__EA = {};
 // Symbol: ?g_pTopLevelFrame@@3PEAVCFrameWnd@@EA
-// Pointer-typed export (PEAV... = pointer to class): 8 bytes, matching the mfc140
-// RVA gap to the next exported datum. Correctly sized already; left as a null CFrameWnd*.
 extern "C" void* MS_ABI impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA = {};

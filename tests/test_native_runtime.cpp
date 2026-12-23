@@ -1,76 +1,43 @@
-// Exercise the production arithmetic and assembly with real x64 MSVC calls.
+// Exercise the production arithmetic and the way events are dispatched with real x64 MSVC calls.
 #include "detail/Numeric128.h"
 #include <windows.h>
 #include <oleauto.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <cstddef>
 #include <csetjmp>
 #include <cwchar>
-extern "C" void openmfc_DHCS_StdCallThunkHelper();
 namespace {
 int failures;
 void check(bool value,const char* text) {
     if(!value) {++failures;std::printf("FAIL: %s\n",text);}
 }
-struct Thunk {
-    void* table;
-    void* owner;
-    void* function;
-    std::intptr_t adjustment;
-    void (*helper)();
-};
-static_assert(offsetof(Thunk,owner)==8 && offsetof(Thunk,function)==0x10 && offsetof(Thunk,helper)==0x20,
-              "native DHTML thunk fields");
-struct Context {int calls=0;bool throws=false;};
+struct Context {int calls=0;};
 Context* expected;
 constexpr std::uint64_t a=0x123456789abcdef0ULL,c=0xaaaabbbbccccddddULL,e=0x7777888899990000ULL;
 constexpr std::uint64_t answer=0xfedcba9876543210ULL;
 std::uint64_t mixed(void* object,std::uint64_t first,double second,std::uint64_t third,double fourth,std::uint64_t fifth) {
-    check(object==expected,"the thunk supplies the handler object as this");
+    check(object==expected,"the handler receives its object first");
     check(first==a && second==1.25 && third==c && fourth==-6.5 && fifth==e,
-          "integer, floating and stack arguments survive the tail call");
+          "integer, floating and stack arguments arrive");
     if(object!=expected)return 0;
     ++expected->calls;
-    if(expected->throws)throw 77;
     return answer;
 }
-double floating(void* object,double first,double second,double third,double fourth,double fifth) {
-    check(object==expected && first==1.25 && second==2.5 && third==5 && fourth==10 && fifth==20,
-          "floating arguments retain their native register and stack positions");
-    ++expected->calls;
-    return first+second+third+fourth+fifth;
-}
-void thunk() {
+// The event sinks call a handler by its address and pass the object as the first argument.
+void dispatch() {
     Context context;expected=&context;
-    Thunk value{nullptr,&context,reinterpret_cast<void*>(&mixed),0,&openmfc_DHCS_StdCallThunkHelper};
-    value.table=&value.helper;
-    using Mixed=std::uint64_t (*)(void*,std::uint64_t,double,std::uint64_t,double,std::uint64_t);
-    auto invoke=reinterpret_cast<Mixed>(&openmfc_DHCS_StdCallThunkHelper);
-    check(invoke(&value,a,1.25,c,-6.5,e)==answer,"the thunk forwards a 64-bit integer return");
-
-    // This is the actual OLE Automation route used by the event sink, including
-    // an implicit this parameter and both register and stack arguments.
-    VARTYPE types[]={VT_UI8,VT_R8,VT_UI8,VT_R8,VT_UI8};
-    VARIANTARG arguments[5]{};VARIANTARG* pointers[5];
-    for(unsigned i=0;i<5;++i) {arguments[i].vt=types[i];pointers[i]=&arguments[i];}
-    arguments[0].ullVal=a;arguments[1].dblVal=1.25;arguments[2].ullVal=c;
-    arguments[3].dblVal=-6.5;arguments[4].ullVal=e;
+    VARTYPE types[]={VT_UI8,VT_UI8,VT_R8,VT_UI8,VT_R8,VT_UI8};
+    VARIANTARG arguments[6]{};VARIANTARG* pointers[6];
+    for(unsigned i=0;i<6;++i) {arguments[i].vt=types[i];pointers[i]=&arguments[i];}
+    arguments[0].ullVal=reinterpret_cast<std::uintptr_t>(&context);
+    arguments[1].ullVal=a;arguments[2].dblVal=1.25;arguments[3].ullVal=c;
+    arguments[4].dblVal=-6.5;arguments[5].ullVal=e;
     VARIANT result{};
-    const HRESULT hr=::DispCallFunc(&value,0,CC_STDCALL,VT_UI8,5,types,pointers,&result);
-    check(hr==S_OK && result.vt==VT_UI8 && result.ullVal==answer,
-          "DispCallFunc reaches the production DHTML thunk and receives the handler result");
+    const HRESULT hr=::DispCallFunc(nullptr,reinterpret_cast<ULONG_PTR>(&mixed),CC_STDCALL,VT_UI8,6,types,pointers,&result);
+    check(hr==S_OK && result.vt==VT_UI8 && result.ullVal==answer && context.calls==1,
+          "DispCallFunc reaches a function by its address and returns its result");
     ::VariantClear(&result);
-
-    context.throws=true;int caught=0;
-    try {invoke(&value,a,1.25,c,-6.5,e);}catch(int error) {caught=error;}
-    check(caught==77,"native C++ exceptions unwind through the tail call");
-    context.throws=false;value.function=reinterpret_cast<void*>(&floating);
-    using Floating=double (*)(void*,double,double,double,double,double);
-    check(reinterpret_cast<Floating>(&openmfc_DHCS_StdCallThunkHelper)(&value,1.25,2.5,5,10,20)==38.75,
-          "the thunk preserves a floating-point return");
-    check(context.calls==4,"each dispatch invokes its handler exactly once");
 }
 void crt() {
     // The DLL uses the actual CRT. Its removed MinGW shim returned zero from
@@ -108,6 +75,6 @@ int numeric() {
 }
 int main(int argc,char** argv) {
     if(argc==2 && !std::strcmp(argv[1],"--numeric"))return numeric();
-    thunk();crt();std::printf("Native runtime helpers: %d failures\n",failures);
+    dispatch();crt();std::printf("Native runtime helpers: %d failures\n",failures);
     return failures ? 1:0;
 }

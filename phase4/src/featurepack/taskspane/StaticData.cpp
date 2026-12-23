@@ -23,8 +23,8 @@
 
 
 // Symbol: ?m_nAnimTimerDuration@CMFCTasksPane@@1HB
-extern "C" std::int32_t impl__m_nAnimTimerDuration_CMFCTasksPane__1HB = 0;
+extern "C" std::int32_t impl__m_nAnimTimerDuration_CMFCTasksPane__1HB = 30;
 // Symbol: ?m_nLastAnimTime@CMFCTasksPane@@1JA
 extern "C" std::int32_t impl__m_nLastAnimTime_CMFCTasksPane__1JA = 0;
 // Symbol: ?m_nScrollTimerDuration@CMFCTasksPane@@1HB
-extern "C" std::int32_t impl__m_nScrollTimerDuration_CMFCTasksPane__1HB = 0;
+extern "C" std::int32_t impl__m_nScrollTimerDuration_CMFCTasksPane__1HB = 80;

@@ -1139,9 +1139,9 @@ extern "C" int MS_ABI impl__AddProperty_CMFCPropertyGridCtrl__QEAAHPEAVCMFCPrope
     CMFCPropertyGridCtrl* pThis, CMFCPropertyGridProperty* prop, int redraw, int adjustLayout) {
     if (!pThis) return -1;
     const int index = pThis->AddProperty(prop, -1, FALSE);
-    if (index >= 0) {
-        if (adjustLayout) pThis->AdjustLayout();
-        else if (redraw) pThis->Invalidate(FALSE);
+    if (index >= 0 && adjustLayout) {
+        pThis->AdjustLayout();
+        if (redraw) pThis->RedrawWindow();
     }
     return index;
 }

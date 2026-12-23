@@ -1141,12 +1141,12 @@ void CMFCVisualManager::OnDrawTasksGroupCaption(CDC* dc, CMFCTasksPaneTaskGroup*
     const auto& group = *reinterpret_cast<const S_Cmfctaskspanetaskgroup*>(item);
     CRect bounds(group.m_rect);
     if (bounds.IsRectEmpty()) return;
-    FillAndFrame(dc, bounds, ::GetSysColor(group.m_bIsSpecial ? COLOR_ACTIVECAPTION : COLOR_BTNFACE), g_visualBorderColor);
+    FillSolid(dc, bounds, ::GetSysColor(group.m_bIsSpecial ? COLOR_HIGHLIGHT : COLOR_BTNFACE));
     openmfc::detail::Virtual<93>(impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z)(
         this, dc, item, m_nGroupCaptionHorzOffset, hot, selected, collapse);
     bounds.left += m_nGroupCaptionHorzOffset + (group.m_hIcon ? group.m_sizeIcon.cx : 0);
     COLORREF text = hot ? group.m_clrTextHot : group.m_clrText;
-    if (text == CLR_INVALID) text = ::GetSysColor(group.m_bIsSpecial ? COLOR_CAPTIONTEXT : COLOR_BTNTEXT);
+    if (text == CLR_INVALID) text = ::GetSysColor(group.m_bIsSpecial ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT);
     if (collapse) {
         CRect arrow(bounds);
         arrow.left = arrow.right - arrow.Height();
@@ -1160,7 +1160,7 @@ void CMFCVisualManager::OnDrawTasksGroupCaption(CDC* dc, CMFCTasksPaneTaskGroup*
     ::SetBkMode(hdc, mode);
     ::SetTextColor(hdc, old);
 }
-void CMFCVisualManager::OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL, BOOL) { FrameSolid(pDC, rect, g_visualBorderColor); }
+void CMFCVisualManager::OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL special, BOOL) { FrameSolid(pDC, rect, ::GetSysColor(special ? COLOR_HIGHLIGHT : COLOR_BTNFACE)); }
 void CMFCVisualManager::OnDrawTearOffCaption(CDC* pDC, CRect rect, BOOL bIsActive) { FillSolid(pDC, rect, bIsActive ? g_visualAccentColor : ::GetSysColor(COLOR_INACTIVEBORDER)); }
 void CMFCVisualManager::OnDrawToolBoxFrame(CDC* pDC, const CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
 COLORREF CMFCVisualManager::GetToolbarDisabledTextColor() {

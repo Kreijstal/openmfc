@@ -214,26 +214,26 @@ public:
 
 protected:
     BOOL m_bMenuFlatLook = FALSE;
-    BOOL m_bShadowHighlightedImage = TRUE;
+    BOOL m_bShadowHighlightedImage = FALSE;
     BOOL m_bEmbossDisabledImage = TRUE;
     BOOL m_bFadeInactiveImage = FALSE;
     BOOL m_bEnableToolbarButtonFill = TRUE;
-    BOOL m_bFrameMenuCheckedItems = TRUE;
+    BOOL m_bFrameMenuCheckedItems = FALSE;
     BOOL m_bIsTemporary = FALSE;
     BOOL m_bActiveCaptions = TRUE;
     BOOL m_bOfficeXPStyleMenus = FALSE;
     BOOL m_bAlwaysFillTab = FALSE;
     BOOL m_b3DTabWideBorder = TRUE;
-    int m_nMenuShadowDepth = 0;
-    int m_nVertMargin = 0;
-    int m_nHorzMargin = 0;
-    int m_nGroupVertOffset = 0;
-    int m_nGroupCaptionHeight = 0;
-    int m_nGroupCaptionHorzOffset = 0;
-    int m_nGroupCaptionVertOffset = 0;
-    int m_nTasksHorzOffset = 0;
-    int m_nTasksIconHorzOffset = 0;
-    int m_nTasksIconVertOffset = 0;
+    int m_nMenuShadowDepth = 6;
+    int m_nVertMargin = 12;
+    int m_nHorzMargin = 12;
+    int m_nGroupVertOffset = 15;
+    int m_nGroupCaptionHeight = 25;
+    int m_nGroupCaptionHorzOffset = 13;
+    int m_nGroupCaptionVertOffset = 7;
+    int m_nTasksHorzOffset = 12;
+    int m_nTasksIconHorzOffset = 5;
+    int m_nTasksIconVertOffset = 4;
     int m_nMenuBorderSize = 2;
     COLORREF m_clrMenuShadowBase = COLORREF(-1);
     CPoint m_ptRibbonMainImageOffset{};

@@ -1,1189 +1,614 @@
-// CDataExchange — OpenMFC implementation.
-// Sources: global_cdataexchange.cpp
-//
-// The DDX_/DDV_/Afx* bodies below were transcribed from the retail export
-// bodies (disas.py --u, mfc140u.dll RVAs quoted per function), the method
-// described in the header of core/ole/COleControl.cpp.  Member offsets are
-// those of the shadow struct in detail/CDataExchangeSupport.h:
-//   +0x00 m_bSaveAndValidate, +0x08 m_pDlgWnd, +0x10 m_idLastControl,
-//   +0x14 m_bEditLastControl.
-// Retail's CDataExchange::PrepareCtrl is 0x209050 (mfc140u) and
-// PrepareEditCtrl (0x209030) is PrepareCtrl followed by
-// `movl $1, 0x14(%rbx)`; several bodies inline that pair, which is written
-// here as a call to this file's PrepareEditCtrl thunk.
-
-#include "detail/CDataExchangeSupport.h"
+// The exchange functions for dates, currency, GUIDs, decimal numbers, OLE controls
+// and recordset fields. DdxExchange.cpp has those for plain types and controls.
+#define OPENMFC_APPCORE_IMPL
+#include "openmfc/afxwin.h"
+#include "openmfc/afxole.h"
+#include "openmfc/afxdb.h"
 #include "detail/Numeric128.h"
+
 #include <commctrl.h>
 #include <oleauto.h>
+#include <algorithm>
+#include <cfloat>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <cwchar>
-#include "detail/VirtualCall.h"
+#include <ctime>
+#include <limits>
+#include <vector>
 
-// ---------------------------------------------------------------------------
-// Thunks defined elsewhere in the tree (every one grep-verified to have a
-// `// Symbol:` definition).  Declared with ABI-equivalent parameter types.
-// ---------------------------------------------------------------------------
-extern "C" void  MS_ABI impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(
-    void* rString, UINT nIDS, const wchar_t* lpsz1);
-extern "C" void  MS_ABI impl__AfxFormatStrings__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEBQEB_WH_Z(
-    void* rString, UINT nIDS, const wchar_t* const* rglpsz, int nString);
-extern "C" int   MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* lpszText, UINT nType, UINT nIDHelp);
-extern "C" int   MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType, UINT nIDHelp);
-extern "C" void  MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND hWnd, const wchar_t* lpszText);
-extern "C" int   MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(void* pThis, UINT nID);
-extern "C" void  MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
-extern "C" void  MS_ABI impl__AfxThrowNotSupportedException__YAXXZ();
-extern "C" void  MS_ABI impl__AfxThrowMemoryException__YAXXZ();
-extern "C" void  MS_ABI impl__GetDlgItem_CWnd__QEBAXHPEAPEAUHWND_____Z(const void* pThis, int nID, HWND* pWnd);
-extern "C" void* MS_ABI impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(const void* pThis, int nID);
-extern "C" int   MS_ABI impl__SetRange_CDateTimeCtrl__QEAAHPEBVCOleDateTime_ATL__0_Z(void* pThis, const void* pMin, const void* pMax);
-extern "C" int   MS_ABI impl__SetRange_CDateTimeCtrl__QEAAHPEBVCTime_ATL__0_Z(void* pThis, const void* pMin, const void* pMax);
-extern "C" int   MS_ABI impl__SetRange_CMonthCalCtrl__QEAAHPEBVCOleDateTime_ATL__0_Z(void* pThis, const void* pMin, const void* pMax);
-extern "C" int   MS_ABI impl__SetRange_CMonthCalCtrl__QEAAHPEBVCTime_ATL__0_Z(void* pThis, const void* pMin, const void* pMax);
-extern "C" int   MS_ABI impl__IsOpen_CRecordset__QEBAHXZ(const void* pThis);
-extern "C" int   MS_ABI impl__IsFieldNull_CRecordset__QEAAHPEAX_Z(void* pThis, void* pv);
-extern "C" int   MS_ABI impl__IsFieldNullable_CRecordset__QEAAHPEAX_Z(void* pThis, void* pv);
-extern "C" void  MS_ABI impl__SetFieldNull_CRecordset__QEAAXPEAXH_Z(void* pThis, void* pv, int bNull);
-extern "C" int   MS_ABI impl__ParseCurrency_COleCurrency__QEAAHPEB_WKK_Z(void* pThis, const wchar_t* lpsz, unsigned long dwFlags, unsigned long lcid);
-extern "C" const void** MS_ABI impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
-    void* pRet, const void* pThis, unsigned long dwFormat, unsigned long lcid);
-extern "C" void* MS_ABI impl__GetControlContainer_CWnd__QEAAPEAVCOleControlContainer__XZ(void* pThis);
-extern "C" void* MS_ABI impl__FindItem_COleControlContainer__UEBAPEAVCOleControlSite__I_Z(const void* pThis, unsigned int nID);
-extern "C" void  MS_ABI impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z(void* pThis, long dispid, unsigned short vtProp, void* pvProp);
-extern "C" void  MS_ABI impl__SetPropertyV_COleControlSite__UEAAXJGPEAD_Z(void* pThis, long dispid, unsigned short vtProp, char* pArgList);
+#ifdef __GNUC__
+#define MS_ABI __attribute__((ms_abi))
+#else
+#define MS_ABI
+#endif
 
-// CStringT / CSimpleStringT members, reached exactly as retail reaches them:
-// through the exports.  (The OpenMFC C++ CString header cannot be used from
-// this unit -- see CStr below.)
-extern "C" void* MS_ABI impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(void* pThis);
-extern "C" void  MS_ABI impl___1__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(void* pThis);
-extern "C" void* MS_ABI impl___4__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV01_PEB_W_Z(void* pThis, const wchar_t* psz);
-extern "C" wchar_t* MS_ABI impl__GetBufferSetLength___CSimpleStringT__W_00_ATL__QEAAPEA_WH_Z(void* pThis, int nLength);
-extern "C" void  MS_ABI impl__ReleaseBuffer___CSimpleStringT__W_00_ATL__QEAAXH_Z(void* pThis, int nNewLength);
-extern "C" void  MS_ABI impl__Empty___CSimpleStringT__W_00_ATL__QEAAXXZ(void* pThis);
-extern "C" int   MS_ABI impl__GetLength___CSimpleStringT__W_00_ATL__QEBAHXZ(const void* pThis);
-
-// Thunks defined later in this file.
-extern "C" HWND  MS_ABI impl__PrepareCtrl_CDataExchange__QEAAPEAUHWND____H_Z(void* pThis, int nIDC);
-extern "C" HWND  MS_ABI impl__PrepareEditCtrl_CDataExchange__QEAAPEAUHWND____H_Z(void* pThis, int nIDC);
-extern "C" void* MS_ABI impl__PrepareOleCtrl_CDataExchange__QEAAPEAVCOleControlSite__H_Z(void* pThis, int nIDC);
-extern "C" void  MS_ABI impl__Fail_CDataExchange__QEAAXXZ(void* pThis);
+extern "C" {
+void MS_ABI impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(
+    void* result, UINT format, const wchar_t* text);
+int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* text, UINT type, UINT help);
+int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT prompt, UINT type, UINT help);
+int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(void* string, UINT id);
+void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND window, const wchar_t* text);
+void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+}
 
 namespace {
 
-// ---- a CString handled through the exported CStringT members --------------
-// The MFC/ATL CStringT is one pointer (m_pszData) to a ref-counted buffer
-// whose CStringData header sits 24 bytes before it.  This unit drives it
-// through the DLL's own CStringT/CSimpleStringT exports (which is what the
-// retail bodies do) rather than the C++ CString in openmfc/afxstr.h: including
-// any of the openmfc/afx*.h headers emits CObject's vtable and the string
-// manager's RTTI into this object, and the per-file link audit rejects the
-// resulting undefined toolchain symbols.
-struct CStr {
-    wchar_t* m_pszData;
-    CStr() { impl___0__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(this); }
-    ~CStr() { impl___1__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(this); }
-    CStr(const CStr&) = delete;
-    CStr& operator=(const CStr&) = delete;
-    void Assign(const wchar_t* psz) { impl___4__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV01_PEB_W_Z(this, psz); }
-    const wchar_t* c_str() const { return m_pszData; }
-    int GetLength() const { return impl__GetLength___CSimpleStringT__W_00_ATL__QEBAHXZ(this); }
-    void Empty() { impl__Empty___CSimpleStringT__W_00_ATL__QEAAXXZ(this); }
-    wchar_t* GetBufferSetLength(int n) { return impl__GetBufferSetLength___CSimpleStringT__W_00_ATL__QEAAPEA_WH_Z(this, n); }
-    void ReleaseBuffer(int n = -1) { impl__ReleaseBuffer___CSimpleStringT__W_00_ATL__QEAAXH_Z(this, n); }
-    bool LoadString(UINT nID) { return impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(this, nID) != 0; }
+// Values of the client's classes and of oledb.h, whose headers this library cannot include.
+struct DateTime {              // ATL::COleDateTime
+    enum Status : int { Valid, Invalid, Null };
+    DATE date;
+    Status status;
 };
-static_assert(sizeof(CStr) == sizeof(void*), "CStringT is a single pointer");
-// Storage for a CString that a callee constructs in place (the by-value
-// CString return of COleCurrency::Format): only the destructor runs here.
-struct CStrSlot {
-    wchar_t* m_pszData;
-    CStrSlot() : m_pszData(nullptr) {}
-    ~CStrSlot() { if (m_pszData) impl___1__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAA_XZ(this); }
-    CStrSlot(const CStrSlot&) = delete;
-    CStrSlot& operator=(const CStrSlot&) = delete;
-    const wchar_t* c_str() const { return m_pszData ? m_pszData : L""; }
+static_assert(sizeof(DateTime) == 16, "layout of COleDateTime");
+struct Time {                  // ATL::CTime
+    __time64_t seconds;
 };
+struct DbDate {                // DBDATE
+    SHORT year;
+    USHORT month, day;
+};
+struct DbTime {                // DBTIME
+    USHORT hour, minute, second;
+};
+struct DbNumeric {             // DB_NUMERIC
+    BYTE precision, scale, positive, coefficient[16];
+};
+static_assert(sizeof(DbDate) == 6 && sizeof(DbTime) == 6 && sizeof(DbNumeric) == 19, "layouts of oledb.h");
 
-// ---- value records as the MSVC client lays them out ----------------------
-// ATL::COleDateTime (atlcomtime.h): DATE m_dt @0, DateTimeStatus m_status @8,
-// sizeof 16.
-struct OleDT { double m_dt; int m_status; };
-static_assert(sizeof(OleDT) == 16 && offsetof(OleDT, m_status) == 8, "ATL COleDateTime layout");
-enum { OLEDT_VALID = 0, OLEDT_INVALID = 1, OLEDT_NULL = 2 };
-// ATL::CTime: a single __time64_t.
-struct AtlCTime { long long m_time; };
-static_assert(sizeof(AtlCTime) == 8, "ATL CTime layout");
-// OLE DB value types (oledb.h), spelled locally to keep that header out.
-struct S_DBDATE { SHORT year; USHORT month; USHORT day; };
-struct S_DBTIME { USHORT hour; USHORT minute; USHORT second; };
-struct S_DB_NUMERIC { BYTE precision; BYTE scale; BYTE sign; BYTE val[16]; };
-static_assert(sizeof(S_DBDATE) == 6 && sizeof(S_DBTIME) == 6 && sizeof(S_DB_NUMERIC) == 19, "OLE DB layouts");
-static_assert(offsetof(S_DB_NUMERIC, val) == 3, "DB_NUMERIC::val @3");
-
-// AFX_IDP_* prompt ids (afxres.h) used by the DDX failure paths, plus the
-// ATL string-table id COleDateTime::Format falls back to (atlrc.h).
+// Resource identifiers from afxres.h and atlrc.h; the prompts are their own help topics.
 enum : UINT {
-    AFX_IDP_PARSE_REAL_        = 0xF111,
-    AFX_IDP_PARSE_STRING_SIZE_ = 0xF114,
-    AFX_IDP_PARSE_RADIO_BUTTON_= 0xF115,
-    AFX_IDP_PARSE_DATETIME_    = 0xF118,
-    AFX_IDP_PARSE_CURRENCY_    = 0xF119,
-    AFX_IDP_PARSE_GUID_        = 0xF11A,
-    AFX_IDP_PARSE_TIME_        = 0xF11B,
-    AFX_IDP_PARSE_DATE_        = 0xF11C,
-    AFX_IDS_DELETED_           = 0xF29D,
-    ATL_IDS_DATETIME_INVALID_  = 0xD800,
+    InvalidCurrencyText = 0xF098,
+    NumberPrompt = 0xF111,
+    TextLengthPrompt = 0xF114,
+    DateTimePrompt = 0xF118,
+    CurrencyPrompt = 0xF119,
+    GuidPrompt = 0xF11A,
+    TimePrompt = 0xF11B,
+    DatePrompt = 0xF11C,
+    DeletedText = 0xF29D,
+    InvalidDateText = 0xD800,
 };
-const LCID LANG_USER_DEFAULT_ = 0x0400;   // MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT)
 
-// PrepareEditCtrl followed by CWnd::GetDlgItem(nIDC, &hWnd) -- the prologue
-// every DDX_Text overload in this file shares (retail: call 0x209050, store 1
-// at +0x14, then call ?GetDlgItem@CWnd@@QEBAXHPEAPEAUHWND__@@@Z on m_pDlgWnd).
-// The second lookup is what the bodies actually use for the HWND.
-HWND PrepareEditCtrlHwnd(S_Cdataexchange* self, int nIDC)
-{
-    impl__PrepareEditCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-    HWND hWndCtrl = nullptr;
-    impl__GetDlgItem_CWnd__QEBAXHPEAPEAUHWND_____Z(self->m_pDlgWnd, nIDC, &hWndCtrl);
-    return hWndCtrl;
+// Dates and currency follow the settings of the user, decimal numbers those of the thread.
+constexpr LCID userLocale = LANG_USER_DEFAULT;
+
+CDataExchange& Exchange(void* exchange) {
+    return *static_cast<CDataExchange*>(exchange);
 }
 
-// The window-text read the retail DDX_Text overloads inline (the save arm of
-// ?DDX_Text@@...CStringT... at 0x209450 (mfc140u) is the same sequence):
-//   nLen = GetWindowTextLength(h);
-//   GetWindowText(h, str.GetBufferSetLength(nLen), nLen + 1);
-//   str.ReleaseBuffer();
-// A zero length is turned into Empty(): the same result, without handing the
-// shared empty-string buffer to GetWindowText.
-void ReadCtrlText(HWND hWndCtrl, CStr* str)
-{
-    int nLen = ::GetWindowTextLengthW(hWndCtrl);
-    if (nLen <= 0) { str->Empty(); return; }
-    wchar_t* buf = str->GetBufferSetLength(nLen);
-    if (buf == nullptr) { str->Empty(); return; }
-    ::GetWindowTextW(hWndCtrl, buf, nLen + 1);
-    str->ReleaseBuffer(-1);
+CString LoadText(UINT id) {
+    CString text;
+    impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(&text, id);
+    return text;
 }
 
-// CRecordset::IsDeleted() stand-in for AfxFieldText -- see the deviation
-// note on that function.  Always FALSE for now.
-bool RecordsetIsDeleted(const void* pRecordset)
-{
-    (void)pRecordset;
-    return false;
+CString TakeText(BSTR text) {
+    CString result(text ? text : L"");
+    ::SysFreeString(text);
+    return result;
 }
 
-// ---- ATL COleDateTime members as the retail bodies inline them ------------
-// COleDateTime::DoubleFromDate: dates at or above -OLE_DATETIME_HALFSECOND are
-// used as they are; otherwise `ceil(dt) - (dt - ceil(dt))` (retail compares
-// against the constant -5.787037037037037e-06 and calls ceil).
-double OleDTDoubleFromDate(double date)
-{
-    if (date > -5.787037037037037e-06) return date;
-    double temp = std::ceil(date);
-    return temp - (date - temp);
+// A control without a window has no text and takes no messages.
+HWND RequireWindow(HWND control) {
+    if (!control) impl__AfxThrowInvalidArgException__YAXXZ();
+    return control;
 }
-// COleDateTime::operator>(rhs): false unless both are valid.
-bool OleDTGreater(const OleDT& lhs, const OleDT& rhs)
-{
-    if (lhs.m_status != OLEDT_VALID || rhs.m_status != OLEDT_VALID) return false;
-    return OleDTDoubleFromDate(lhs.m_dt) > OleDTDoubleFromDate(rhs.m_dt);
-}
-// COleDateTime::ParseDateTime(lpsz, dwFlags, lcid): VarDateFromStr; on
-// failure m_dt = 0 for DISP_E_TYPEMISMATCH, -1 otherwise, status invalid.
-bool OleDTParse(OleDT* dt, const wchar_t* lpsz, DWORD dwFlags, LCID lcid)
-{
-    HRESULT hr = ::VarDateFromStr(lpsz ? lpsz : L"", lcid, dwFlags, &dt->m_dt);
-    if (FAILED(hr)) {
-        dt->m_dt = (hr == DISP_E_TYPEMISMATCH) ? 0.0 : -1.0;
-        dt->m_status = OLEDT_INVALID;
-        return false;
+
+CString GetText(HWND control) {
+    CString text;
+    const int length = ::GetWindowTextLengthW(control);
+    if (length > 0) {
+        ::GetWindowTextW(control, text.GetBuffer(length), length + 1);
+        text.ReleaseBuffer();
     }
-    dt->m_status = OLEDT_VALID;
+    return text;
+}
+
+void SetText(HWND control, const wchar_t* text) {
+    impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(RequireWindow(control), text);
+}
+
+void Reject(CDataExchange& exchange, UINT prompt) {
+    impl__AfxMessageBox__YAHIII_Z(prompt, MB_OK, prompt);
+    exchange.Fail();
+}
+
+bool ToSystemTime(const DateTime& value, SYSTEMTIME& fields) {
+    return value.status == DateTime::Valid && ::VariantTimeToSystemTime(value.date, &fields);
+}
+
+bool ToSystemTime(const Time& value, SYSTEMTIME& fields) {
+    std::tm local;
+    if (::_localtime64_s(&local, &value.seconds) != 0) return false;
+    fields.wYear = static_cast<WORD>(local.tm_year + 1900);
+    fields.wMonth = static_cast<WORD>(local.tm_mon + 1);
+    fields.wDayOfWeek = static_cast<WORD>(local.tm_wday);
+    fields.wDay = static_cast<WORD>(local.tm_mday);
+    fields.wHour = static_cast<WORD>(local.tm_hour);
+    fields.wMinute = static_cast<WORD>(local.tm_min);
+    fields.wSecond = static_cast<WORD>(local.tm_sec);
+    fields.wMilliseconds = 0;
     return true;
 }
-// COleDateTime::GetAsSystemTime: valid status && VariantTimeToSystemTime == TRUE.
-bool OleDTGetAsSystemTime(const OleDT& dt, SYSTEMTIME* st)
-{
-    std::memset(st, 0, sizeof(*st));
-    return dt.m_status == OLEDT_VALID && ::VariantTimeToSystemTime(dt.m_dt, st) == TRUE;
-}
-// COleDateTime::GetYear/GetMonth/... : the field, or -1 (error) when the
-// conversion fails.
-int OleDTYear(const OleDT& dt)   { SYSTEMTIME st; return OleDTGetAsSystemTime(dt, &st) ? st.wYear   : -1; }
-int OleDTMonth(const OleDT& dt)  { SYSTEMTIME st; return OleDTGetAsSystemTime(dt, &st) ? st.wMonth  : -1; }
-int OleDTDay(const OleDT& dt)    { SYSTEMTIME st; return OleDTGetAsSystemTime(dt, &st) ? st.wDay    : -1; }
-int OleDTHour(const OleDT& dt)   { SYSTEMTIME st; return OleDTGetAsSystemTime(dt, &st) ? st.wHour   : -1; }
-int OleDTMinute(const OleDT& dt) { SYSTEMTIME st; return OleDTGetAsSystemTime(dt, &st) ? st.wMinute : -1; }
-int OleDTSecond(const OleDT& dt) { SYSTEMTIME st; return OleDTGetAsSystemTime(dt, &st) ? st.wSecond : -1; }
-// COleDateTime::SetDateTime (retail 0x204254 (mfc140u)): zero a SYSTEMTIME,
-// fill year..second, then AtlConvertSystemTimeToVariantTime (0x12c8e4):
-// SystemTimeToVariantTime, convert back, and require year..second to round
-// trip; m_status = valid when that holds, invalid otherwise.
-void OleDTSetDateTime(OleDT* dt, int nYear, int nMonth, int nDay, int nHour, int nMin, int nSec)
-{
-    SYSTEMTIME st;
-    std::memset(&st, 0, sizeof(st));
-    st.wYear = (WORD)nYear; st.wMonth = (WORD)nMonth; st.wDay = (WORD)nDay;
-    st.wHour = (WORD)nHour; st.wMinute = (WORD)nMin; st.wSecond = (WORD)nSec;
-    BOOL ok = ::SystemTimeToVariantTime(&st, &dt->m_dt);
-    SYSTEMTIME back;
-    std::memset(&back, 0, sizeof(back));
-    ok = ok && ::VariantTimeToSystemTime(dt->m_dt, &back);
-    ok = ok && (st.wYear == back.wYear && st.wMonth == back.wMonth && st.wDay == back.wDay &&
-                st.wHour == back.wHour && st.wMinute == back.wMinute && st.wSecond == back.wSecond);
-    dt->m_status = ok ? OLEDT_VALID : OLEDT_INVALID;
-}
-// The "Invalid DateTime" text COleDateTime::Format falls back to: the
-// ATL_IDS_DATETIME_INVALID string resource, else the literal.
-void OleDTInvalidText(CStr* out)
-{
-    if (!out->LoadString(ATL_IDS_DATETIME_INVALID_)) out->Assign(L"Invalid DateTime");
-}
-// COleDateTime::Format(0, LANG_USER_DEFAULT) as compiled at retail 0x12c508
-// (mfc140u; the flags/LCID are folded into the body): null -> L"",
-// invalid -> the invalid text, otherwise VarBstrFromDate(m_dt, 0x400, 0) with
-// the same invalid text on failure.
-void OleDTFormat(const OleDT& dt, CStr* out)
-{
-    if (dt.m_status == OLEDT_NULL) { out->Assign(L""); return; }
-    if (dt.m_status == OLEDT_INVALID) { OleDTInvalidText(out); return; }
-    BSTR bstr = nullptr;
-    if (FAILED(::VarBstrFromDate(dt.m_dt, LANG_USER_DEFAULT_, 0, &bstr))) { OleDTInvalidText(out); return; }
-    out->Assign(bstr ? bstr : L"");
-    ::SysFreeString(bstr);
-}
-// CDateTimeCtrl::SetTime(const COleDateTime&) (retail 0x29a310 (mfc140u)):
-//   wParam = GDT_NONE (1) when the status is not valid or
-//            VariantTimeToSystemTime(m_dt, &st) != TRUE, else GDT_VALID (0);
-//   SendMessage(m_hWnd, DTM_SETSYSTEMTIME, wParam, &st).
-// Spelled out here because the tree's CDateTimeCtrl::SetTime thunk drops the
-// message on a conversion failure instead of sending GDT_NONE.
-void DateTimeCtrlSetTime(HWND hWndCtrl, const OleDT& dt)
-{
-    SYSTEMTIME st;
-    std::memset(&st, 0, sizeof(st));
-    WPARAM wFlag = GDT_NONE;
-    if (dt.m_status == OLEDT_VALID) {
-        wFlag = (::VariantTimeToSystemTime(dt.m_dt, &st) != TRUE) ? GDT_NONE : GDT_VALID;
-    }
-    ::SendMessage(hWndCtrl, DTM_SETSYSTEMTIME, wFlag, reinterpret_cast<LPARAM>(&st));
+
+// The conversion of the system accepts February 30 and years of two digits and
+// returns another date for them. Only a date that survives both ways is valid.
+DateTime FromSystemTime(const SYSTEMTIME& fields) {
+    DateTime value{0, DateTime::Invalid};
+    SYSTEMTIME check;
+    if (::SystemTimeToVariantTime(const_cast<SYSTEMTIME*>(&fields), &value.date) &&
+        ::VariantTimeToSystemTime(value.date, &check) && check.wYear == fields.wYear && check.wMonth == fields.wMonth &&
+        check.wDay == fields.wDay && check.wHour == fields.wHour && check.wMinute == fields.wMinute &&
+        check.wSecond == fields.wSecond)
+        value.status = DateTime::Valid;
+    return value;
 }
 
-// ---- OLE-control property exchange helpers --------------------------------
-// COleControlSite::SetProperty(dispid, vt, ...) is retail vftable slot 0xf0,
-// which packages its varargs and calls SetPropertyV (slot 0xd8).  The tree's
-// ?SetProperty@COleControlSite@@UEAAXJGZZ thunk discards the varargs, so the
-// value is routed through the SetPropertyV thunk directly.
-void SiteSetProperty(void* pSite, long dispid, unsigned short vt, ...)
-{
-    va_list args;
-    va_start(args, vt);
-    char* pArgList = nullptr;
-    std::memcpy(&pArgList, &args, sizeof(pArgList));   // an MS-x64 va_list is a char*
-    openmfc::detail::Virtual<27>(impl__SetPropertyV_COleControlSite__UEAAXJGPEAD_Z)(pSite, dispid, vt, pArgList);
-    va_end(args);
+DateTime ParseDateTime(const wchar_t* text) {
+    DateTime value{0, DateTime::Valid};
+    if (FAILED(::VarDateFromStr(text, userLocale, 0, &value.date))) value = {0, DateTime::Invalid};
+    return value;
 }
-// ENSURE(pDX); pSite = pDX->PrepareOleCtrl(nIDC); ENSURE(pSite);  -- the
-// prologue of every read/write DDX_OC* body (0x241450/0x241500/0x2415b0/
-// 0x241660/0x241710/0x2417f0 (mfc140u)).
-void* PrepareOleSite(S_Cdataexchange* self, int nIDC)
-{
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    void* pSite = impl__PrepareOleCtrl_CDataExchange__QEAAPEAVCOleControlSite__H_Z(self, nIDC);
-    if (pSite == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    return pSite;
+
+CString FormatDateTime(const DateTime& value) {
+    if (value.status == DateTime::Null) return CString();
+    BSTR text = nullptr;
+    if (value.status != DateTime::Invalid && SUCCEEDED(::VarBstrFromDate(value.date, userLocale, 0, &text)))
+        return TakeText(text);
+    CString invalid = LoadText(InvalidDateText);   // a program can supply its own
+    if (invalid.IsEmpty()) invalid = L"Invalid DateTime";
+    return invalid;
 }
-// The shared body of the DDX_OC*RO family (retail helper 0x2413f8 (mfc140u),
-// reached from 0x2414d0/0x241580/0x241630/0x2416e0/0x241790/0x241870):
-//   ENSURE(pDX);
-//   if (pDX->m_bSaveAndValidate) {
-//       pSite = pDX->PrepareOleCtrl(nIDC); ENSURE(pSite);
-//       pSite->GetProperty(dispid, vt, pv);            // vftable slot 0xe8
-//   }
-void OleCtrlGetPropertyRO(void* pDX, int nIDC, long dispid, unsigned short vt, void* pv)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    if (!self->m_bSaveAndValidate) return;
-    void* pSite = impl__PrepareOleCtrl_CDataExchange__QEAAPEAVCOleControlSite__H_Z(self, nIDC);
-    if (pSite == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, vt, pv);
+
+// Reads the date in an edit control. Anything else ends the exchange with the prompt.
+void ReadDateTime(CDataExchange& exchange, HWND control, UINT prompt, SYSTEMTIME& fields) {
+    if (!ToSystemTime(ParseDateTime(GetText(control).GetString()), fields)) Reject(exchange, prompt);
+}
+
+// Dates before 1899-12-30 count their days down and their hours up. A value just below
+// zero is a rounded zero.
+double Ordered(DATE date) {
+    constexpr double halfSecond = 0.5 / (24 * 60 * 60);
+    if (date > -halfSecond) return date;
+    const double day = std::ceil(date);
+    return day - (date - day);
+}
+
+bool Exceeds(const DateTime& left, const DateTime& right) {
+    return left.status == DateTime::Valid && right.status == DateTime::Valid && Ordered(left.date) > Ordered(right.date);
+}
+
+bool Exceeds(const Time& left, const Time& right) {
+    return left.seconds > right.seconds;
+}
+
+// The control enforces the range, which therefore is set in both directions and
+// never rejects what the user entered. A value of the program outside of the range is
+// left alone together with the control. Limits that are no valid date do not apply.
+template<class Value>
+void LimitDates(CDataExchange& exchange, UINT message, const void* value, const void* minimum, const void* maximum) {
+    const auto& date = *static_cast<const Value*>(value);
+    const auto* first = static_cast<const Value*>(minimum);
+    const auto* last = static_cast<const Value*>(maximum);
+    if (!exchange.m_bSaveAndValidate && ((first && Exceeds(*first, date)) || (last && Exceeds(date, *last)))) return;
+
+    SYSTEMTIME limits[2]{};
+    WPARAM present = 0;
+    if (first && ToSystemTime(*first, limits[0])) present |= GDTR_MIN;
+    if (last && ToSystemTime(*last, limits[1])) present |= GDTR_MAX;
+    const HWND control = ::GetDlgItem(exchange.m_pDlgWnd->m_hWnd, static_cast<int>(exchange.m_idLastControl));
+    ::SendMessageW(RequireWindow(control), message, present, reinterpret_cast<LPARAM>(limits));
+}
+
+// The date of a date picker or, with the messages of that control, of a month calendar.
+void ExchangeDate(CDataExchange& exchange, int id, DbDate& date, UINT get, UINT set) {
+    const HWND control = RequireWindow(exchange.PrepareCtrl(id));
+    SYSTEMTIME fields{};
+    if (exchange.m_bSaveAndValidate) {
+        ::SendMessageW(control, get, 0, reinterpret_cast<LPARAM>(&fields));
+        date = {static_cast<SHORT>(fields.wYear), fields.wMonth, fields.wDay};
+    } else {
+        fields.wYear = static_cast<WORD>(date.year);
+        fields.wMonth = date.month;
+        fields.wDay = date.day;
+        ::SendMessageW(control, set, 0, reinterpret_cast<LPARAM>(&fields));
+    }
+}
+
+template<class Value>
+void LoadProperty(void* target, int id, DISPID property, VARTYPE type, Value* value) {
+    auto& exchange = Exchange(target);
+    if (exchange.m_bSaveAndValidate) exchange.PrepareOleCtrl(id)->GetProperty(property, type, value);
+}
+
+template<class Value>
+void ExchangeProperty(void* target, int id, DISPID property, VARTYPE type, Value* value) {
+    auto& exchange = Exchange(target);
+    if (exchange.m_bSaveAndValidate) exchange.PrepareOleCtrl(id)->GetProperty(property, type, value);
+    else exchange.PrepareOleCtrl(id)->SetProperty(property, type, *value);
+}
+
+// Scales and precisions that DB_NUMERIC can store.
+constexpr int maxDigits = 38;
+
+bool ParseNumeric(const CString& text, DbNumeric& number) {
+    NUMPARSE parsed{};
+    std::vector<BYTE> digits(static_cast<std::size_t>(text.GetLength()) + 1);
+    parsed.cDig = text.GetLength();
+    parsed.dwInFlags = NUMPRS_STD & ~NUMPRS_HEX_OCT;
+    if (FAILED(::VarParseNumFromStr(text.GetString(), ::GetThreadLocale(), 0, &parsed, digits.data()))) return false;
+    const int zeros = (std::max)(parsed.nPwr10, 0);
+    const int scale = (std::max)(-parsed.nPwr10, 0);
+    if (scale > maxDigits || (zeros && parsed.cDig + zeros > maxDigits)) return false;
+
+    openmfc::detail::Numeric128 coefficient;
+    for (int i = 0; i < parsed.cDig; ++i) coefficient.AppendDigit(digits[i]);
+    for (int i = 0; i < zeros; ++i) coefficient.AppendDigit(0);
+    coefficient.Store(number.coefficient);
+    number.precision = static_cast<BYTE>(parsed.cDig + zeros);
+    number.scale = static_cast<BYTE>(scale);
+    number.positive = !(parsed.dwOutFlags & NUMPRS_NEG);
+    return true;
+}
+
+CString FormatNumeric(const DbNumeric& number) {
+    openmfc::detail::Numeric128 rest(number.coefficient);
+    wchar_t text[2 + 255 + 40];      // sign, digits after the point, point and digits before it
+    wchar_t* first = text + sizeof(text) / sizeof(text[0]);
+    *--first = 0;
+    for (int written = 0; written <= number.scale || !rest.IsZero(); ++written) {
+        if (written && written == number.scale) *--first = L'.';
+        *--first = static_cast<wchar_t>(L'0' + rest.RemoveDigit());
+    }
+    if (!number.positive) *--first = L'-';
+    return CString(first);
 }
 
 } // namespace
 
-// ===========================================================================
-// Validation failure helpers
-// ===========================================================================
-
 // Symbol: ?AfxFailMaxChars@@YAXPEAVCDataExchange@@H@Z
-// void AfxFailMaxChars(CDataExchange* pDX, int nChars) -- retail 0x20a080 (mfc140u):
-//     TCHAR szT[32]; _stprintf_s(szT, 32, _T("%d"), nChars);   // __stdio_common_vswprintf_s
-//     CString prompt; AfxFormatString1(prompt, AFX_IDP_PARSE_STRING_SIZE, szT);
-//     AfxMessageBox(prompt, MB_ICONEXCLAMATION, AFX_IDP_PARSE_STRING_SIZE);
-//     prompt.Empty();
-//     pDX->Fail();                                              // throws
-extern "C" void MS_ABI impl__AfxFailMaxChars__YAXPEAVCDataExchange__H_Z(void* pDX, int nChars)
-{
-    wchar_t szT[32];
-    std::swprintf(szT, 32, L"%d", nChars);
-    CStr prompt;
+extern "C" void MS_ABI impl__AfxFailMaxChars__YAXPEAVCDataExchange__H_Z(void* pDX, int nChars) {
+    wchar_t count[16];
+    std::swprintf(count, sizeof(count) / sizeof(count[0]), L"%d", nChars);
+    CString prompt;
     impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(
-        &prompt, AFX_IDP_PARSE_STRING_SIZE_, szT);
-    impl__AfxMessageBox__YAHPEB_WII_Z(prompt.c_str(), MB_ICONEXCLAMATION, AFX_IDP_PARSE_STRING_SIZE_);
+        &prompt, TextLengthPrompt, count);
+    impl__AfxMessageBox__YAHPEB_WII_Z(prompt.GetString(), MB_ICONEXCLAMATION, TextLengthPrompt);
     prompt.Empty();
-    impl__Fail_CDataExchange__QEAAXXZ(pDX);
+    Exchange(pDX).Fail();
 }
 
 // Symbol: ?AfxFailRadio@@YAXPEAVCDataExchange@@@Z
-// void AfxFailRadio(CDataExchange* pDX) -- retail 0x20a110 (mfc140u):
-//     CString prompt; AfxFormatStrings(prompt, AFX_IDP_PARSE_RADIO_BUTTON, NULL, 0);
-//     AfxMessageBox(prompt, MB_ICONEXCLAMATION, AFX_IDP_PARSE_RADIO_BUTTON);
-//     prompt.Empty();
-//     pDX->Fail();
-extern "C" void MS_ABI impl__AfxFailRadio__YAXPEAVCDataExchange___Z(void* pDX)
-{
-    CStr prompt;
-    impl__AfxFormatStrings__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEBQEB_WH_Z(
-        &prompt, AFX_IDP_PARSE_RADIO_BUTTON_, nullptr, 0);
-    impl__AfxMessageBox__YAHPEB_WII_Z(prompt.c_str(), MB_ICONEXCLAMATION, AFX_IDP_PARSE_RADIO_BUTTON_);
-    prompt.Empty();
-    impl__Fail_CDataExchange__QEAAXXZ(pDX);
+extern "C" void MS_ABI impl__AfxFailRadio__YAXPEAVCDataExchange___Z(void* pDX) {
+    // The buttons are not one group, which only the author of the dialog can correct.
+    (void)pDX;
+    impl__AfxThrowInvalidArgException__YAXXZ();
 }
 
 // Symbol: ?AfxFieldText@@YAHPEAVCDataExchange@@HPEAXPEAVCRecordset@@@Z
-// BOOL AfxFieldText(CDataExchange* pDX, int nIDC, void* pv, CRecordset* pRecordset)
-// -- retail 0x2048e0 (mfc140u):
-//     HWND hWndCtrl = pDX->PrepareEditCtrl(nIDC);
-//     if (pDX->m_bSaveAndValidate) {
-//         TCHAR szBuffer[2]; ::GetWindowText(hWndCtrl, szBuffer, 2);
-//         if (szBuffer[0] == 0) {
-//             if (pRecordset->IsFieldNullable(pv)) { pRecordset->SetFieldNull(pv, TRUE); return TRUE; }
-//             return FALSE;
-//         }
-//         pRecordset->SetFieldNull(pv, FALSE);
-//         return FALSE;
-//     }
-//     if (!pRecordset->IsOpen() || pRecordset->IsFieldNull(pv)) {
-//         AfxSetWindowText(hWndCtrl, _T(""));  return TRUE;
-//     }
-//     if (pRecordset->m_bDeleted == 0) return FALSE;           // IsDeleted(), inlined: +0x16c
-//     CString strDeleted((LPCTSTR)MAKEINTRESOURCE(AFX_IDS_DELETED));  // loads the string resource
-//     AfxSetWindowText(hWndCtrl, strDeleted);  return TRUE;
-// The recordset calls go through their export thunks (note that
-// ?IsFieldNullable@CRecordset@@QEAAHPEAX@Z is still a stub in this tree, so
-// an empty edit never nulls the field here).
-// DEVIATION -- the deleted-record branch: CRecordset::IsDeleted() is inline
-// in MFC (no export), OpenMFC's CRecordset keeps m_bDeleted at its own
-// (unpinned) offset, and its declaration is only reachable through
-// openmfc/afxdb.h, which this unit cannot include (see CStr).  Until a C
-// accessor exists (requested), RecordsetIsDeleted() below answers FALSE, so a
-// field of a deleted record is handed on to the normal DDX_Text path instead
-// of showing the AFX_IDS_DELETED text.
 extern "C" int MS_ABI impl__AfxFieldText__YAHPEAVCDataExchange__HPEAXPEAVCRecordset___Z(
-    void* pDX, int nIDC, void* pv, void* pRecordset)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pRs = pRecordset;
-    HWND hWndCtrl = impl__PrepareEditCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        wchar_t szBuffer[2] = { 0, 0 };
-        ::GetWindowTextW(hWndCtrl, szBuffer, 2);
-        if (szBuffer[0] == L'\0') {
-            if (impl__IsFieldNullable_CRecordset__QEAAHPEAX_Z(pRs, pv)) {
-                impl__SetFieldNull_CRecordset__QEAAXPEAXH_Z(pRs, pv, TRUE);
-                return TRUE;
-            }
-            return FALSE;
-        }
-        impl__SetFieldNull_CRecordset__QEAAXPEAXH_Z(pRs, pv, FALSE);
-        return FALSE;
+    void* pDX, int nIDC, void* pv, void* pRecordset) {
+    auto& exchange = Exchange(pDX);
+    auto& records = *static_cast<CRecordset*>(pRecordset);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    if (exchange.m_bSaveAndValidate) {
+        const BOOL null = ::GetWindowTextLengthW(control) == 0 && records.IsFieldNullable(pv);
+        records.SetFieldNull(pv, null);
+        return null;
     }
-    if (!impl__IsOpen_CRecordset__QEBAHXZ(pRs) || impl__IsFieldNull_CRecordset__QEAAHPEAX_Z(pRs, pv)) {
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, L"");
-        return TRUE;
-    }
-    if (!RecordsetIsDeleted(pRs)) return FALSE;
-    CStr strDeleted;
-    strDeleted.LoadString(AFX_IDS_DELETED_);
-    impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, strDeleted.c_str());
+    // The control shows no value of a field that has none.
+    if (!records.IsOpen() || records.IsFieldNull(pv)) SetText(control, L"");
+    else if (records.m_bDeleted) SetText(control, LoadText(DeletedText).GetString());
+    else return FALSE;
     return TRUE;
 }
 
 // Symbol: ?AfxTextFloatFormat@@YAXPEAVCDataExchange@@HPEAXNH@Z
-// void AfxTextFloatFormat(CDataExchange* pDX, int nIDC, void* pData, double value, int nSizeGcvt)
-// -- retail 0x20e720 (mfc140u):
-//     pDX->PrepareEditCtrl(nIDC);  pDX->m_pDlgWnd->GetDlgItem(nIDC, &hWndCtrl);
-//     TCHAR szBuffer[400];
-//     if (pDX->m_bSaveAndValidate) {
-//         ::GetWindowText(hWndCtrl, szBuffer, 400);
-//         double d;
-//         if (_stscanf_s(szBuffer, _T("%lf"), &d) != 1) {       // __stdio_common_vswscanf
-//             AfxMessageBox(AFX_IDP_PARSE_REAL, MB_OK, (UINT)-1);  pDX->Fail();
-//         }
-//         if (nSizeGcvt == FLT_DIG /*6*/) *(float*)pData = (float)d; else *(double*)pData = d;
-//     } else {
-//         ATL_CRT_ERRORCHECK(_sntprintf_s(szBuffer, 400, 399, _T("%.*g"), nSizeGcvt, value));
-//         AfxSetWindowText(hWndCtrl, szBuffer);
-//     }
-// Deviation: retail's ATL_CRT_ERRORCHECK saves/clears errno around the
-// _sntprintf_s and throws (memory exception for ENOMEM, an OLE exception for
-// EINVAL/ERANGE/other) when it is set; the CRT here does not report through
-// errno for this call and that check is not reproduced.
 extern "C" void MS_ABI impl__AfxTextFloatFormat__YAXPEAVCDataExchange__HPEAXNH_Z(
-    void* pDX, int nIDC, void* pData, double value, int nSizeGcvt)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    wchar_t szBuffer[400];
-    if (self->m_bSaveAndValidate) {
-        szBuffer[0] = L'\0';
-        ::GetWindowTextW(hWndCtrl, szBuffer, 400);
-        double d = 0.0;
-        if (std::swscanf(szBuffer, L"%lf", &d) != 1) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_REAL_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-        if (nSizeGcvt == 6)
-            *static_cast<float*>(pData) = static_cast<float>(d);
-        else
-            *static_cast<double*>(pData) = d;
-    } else {
-        std::swprintf(szBuffer, 400, L"%.*g", nSizeGcvt, value);
-        szBuffer[399] = L'\0';
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, szBuffer);
+    void* pDX, int nIDC, void* pData, double value, int nSizeGcvt) {
+    auto& exchange = Exchange(pDX);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    wchar_t text[400]{};
+    if (!exchange.m_bSaveAndValidate) {
+        std::swprintf(text, sizeof(text) / sizeof(text[0]), L"%.*g", nSizeGcvt, value);
+        SetText(control, text);
+        return;
     }
+    ::GetWindowTextW(control, text, sizeof(text) / sizeof(text[0]));
+    wchar_t* end;
+    const double number = std::wcstod(text, &end);
+    if (end == text) Reject(exchange, NumberPrompt);
+    // The precision tells which type the caller has.
+    if (nSizeGcvt == FLT_DIG) *static_cast<float*>(pData) = static_cast<float>(number);
+    else *static_cast<double*>(pData) = number;
 }
-
-// ===========================================================================
-// DDV_MinMax* for date/time pickers and month calendars
-// ===========================================================================
-// All four share one shape (retail 0x29ba10 / 0x29ba80 / 0x29bbb0 / 0x29bc20
-// (mfc140u)):
-//     CWnd* pWnd = pDX->m_pDlgWnd->GetDlgItem(pDX->m_idLastControl);  // ?GetDlgItem@CWnd@@QEBAPEAV1@H@Z
-//     if (pDX->m_bSaveAndValidate) {
-//         if (pMin != NULL && *pMin > value) return;
-//         if (pMax != NULL && *pMax < value) return;
-//     }
-//     ENSURE(pWnd);                                    // AfxThrowInvalidArgException
-//     pWnd->SetRange(pMin, pMax);
-// i.e. the range is pushed to the control when loading, or when saving with
-// the value inside [min, max]; a value outside the range returns without
-// touching the control.  CTime compares its __time64_t; COleDateTime uses
-// operator>/operator< (both must be valid, DoubleFromDate on each side).
 
 // Symbol: ?DDV_MinMaxDateTime@@YAXPEAVCDataExchange@@AEAVCOleDateTime@ATL@@PEBV23@2@Z
 extern "C" void MS_ABI impl__DDV_MinMaxDateTime__YAXPEAVCDataExchange__AEAVCOleDateTime_ATL__PEBV23_2_Z(
-    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    const OleDT& value = *static_cast<const OleDT*>(pValue);
-    const OleDT* pMin = static_cast<const OleDT*>(pMinRange);
-    const OleDT* pMax = static_cast<const OleDT*>(pMaxRange);
-    void* pWnd = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(self->m_pDlgWnd, static_cast<int>(self->m_idLastControl));
-    if (self->m_bSaveAndValidate) {
-        if (pMin != nullptr && OleDTGreater(*pMin, value)) return;
-        if (pMax != nullptr && OleDTGreater(value, *pMax)) return;
-    }
-    if (pWnd == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    impl__SetRange_CDateTimeCtrl__QEAAHPEBVCOleDateTime_ATL__0_Z(pWnd, pMin, pMax);
+    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange) {
+    LimitDates<DateTime>(Exchange(pDX), DTM_SETRANGE, pValue, pMinRange, pMaxRange);
 }
 
 // Symbol: ?DDV_MinMaxDateTime@@YAXPEAVCDataExchange@@AEAVCTime@ATL@@PEBV23@2@Z
 extern "C" void MS_ABI impl__DDV_MinMaxDateTime__YAXPEAVCDataExchange__AEAVCTime_ATL__PEBV23_2_Z(
-    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    const AtlCTime& value = *static_cast<const AtlCTime*>(pValue);
-    const AtlCTime* pMin = static_cast<const AtlCTime*>(pMinRange);
-    const AtlCTime* pMax = static_cast<const AtlCTime*>(pMaxRange);
-    void* pWnd = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(self->m_pDlgWnd, static_cast<int>(self->m_idLastControl));
-    if (self->m_bSaveAndValidate) {
-        if (pMin != nullptr && pMin->m_time > value.m_time) return;
-        if (pMax != nullptr && pMax->m_time < value.m_time) return;
-    }
-    if (pWnd == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    impl__SetRange_CDateTimeCtrl__QEAAHPEBVCTime_ATL__0_Z(pWnd, pMin, pMax);
+    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange) {
+    LimitDates<Time>(Exchange(pDX), DTM_SETRANGE, pValue, pMinRange, pMaxRange);
 }
 
 // Symbol: ?DDV_MinMaxMonth@@YAXPEAVCDataExchange@@AEAVCOleDateTime@ATL@@PEBV23@2@Z
 extern "C" void MS_ABI impl__DDV_MinMaxMonth__YAXPEAVCDataExchange__AEAVCOleDateTime_ATL__PEBV23_2_Z(
-    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    const OleDT& value = *static_cast<const OleDT*>(pValue);
-    const OleDT* pMin = static_cast<const OleDT*>(pMinRange);
-    const OleDT* pMax = static_cast<const OleDT*>(pMaxRange);
-    void* pWnd = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(self->m_pDlgWnd, static_cast<int>(self->m_idLastControl));
-    if (self->m_bSaveAndValidate) {
-        if (pMin != nullptr && OleDTGreater(*pMin, value)) return;
-        if (pMax != nullptr && OleDTGreater(value, *pMax)) return;
-    }
-    if (pWnd == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    impl__SetRange_CMonthCalCtrl__QEAAHPEBVCOleDateTime_ATL__0_Z(pWnd, pMin, pMax);
+    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange) {
+    LimitDates<DateTime>(Exchange(pDX), MCM_SETRANGE, pValue, pMinRange, pMaxRange);
 }
 
 // Symbol: ?DDV_MinMaxMonth@@YAXPEAVCDataExchange@@AEAVCTime@ATL@@PEBV23@2@Z
 extern "C" void MS_ABI impl__DDV_MinMaxMonth__YAXPEAVCDataExchange__AEAVCTime_ATL__PEBV23_2_Z(
-    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    const AtlCTime& value = *static_cast<const AtlCTime*>(pValue);
-    const AtlCTime* pMin = static_cast<const AtlCTime*>(pMinRange);
-    const AtlCTime* pMax = static_cast<const AtlCTime*>(pMaxRange);
-    void* pWnd = impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(self->m_pDlgWnd, static_cast<int>(self->m_idLastControl));
-    if (self->m_bSaveAndValidate) {
-        if (pMin != nullptr && pMin->m_time > value.m_time) return;
-        if (pMax != nullptr && pMax->m_time < value.m_time) return;
-    }
-    if (pWnd == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    impl__SetRange_CMonthCalCtrl__QEAAHPEBVCTime_ATL__0_Z(pWnd, pMin, pMax);
+    void* pDX, void* pValue, const void* pMinRange, const void* pMaxRange) {
+    LimitDates<Time>(Exchange(pDX), MCM_SETRANGE, pValue, pMinRange, pMaxRange);
 }
 
-// ===========================================================================
-// DDX_DateTimeCtrl / DDX_MonthCalCtrl for the OLE DB date types
-// ===========================================================================
-// Shared prologue (retail 0x27f7b0 / 0x27f870 / 0x27f950 (mfc140u)):
-//     ENSURE(pDX);
-//     CWnd* pWnd = CWnd::FromHandle(pDX->PrepareCtrl(nIDC));  ENSURE(pWnd);
-// Only pWnd->m_hWnd is used afterwards.  CWnd::FromHandle (0x28ad70) goes
-// through CHandleMap::FromHandle (0x2a6080), which returns NULL only for a
-// NULL handle and otherwise hands back a permanent or freshly allocated
-// temporary wrapper (then CWnd::AttachControlSite on it); so the HWND from
-// PrepareCtrl is checked and used directly here, without materialising the
-// temporary CWnd or the AttachControlSite side effect.
-// One deviation inherited from this file's PrepareCtrl: retail's 0x209050
-// throws CNotSupportedException (0x2276f0) itself when the id names no child
-// window (after falling back to the OLE control container), so ENSURE(pWnd)
-// only ever fires for an OLE control site (PrepareCtrl then returns a NULL
-// HWND).  The PrepareCtrl above returns NULL for a missing control instead,
-// so a bad nIDC reaches the ENSURE here and raises CInvalidArgException.
-
 // Symbol: ?DDX_DateTimeCtrl@@YAXPEAVCDataExchange@@HAEAUtagDBDATE@@@Z
-// void DDX_DateTimeCtrl(CDataExchange* pDX, int nIDC, DBDATE& value)
-// -- retail 0x27f7b0 (mfc140u):
-//     ENSURE(pDX);  pWnd = CWnd::FromHandle(pDX->PrepareCtrl(nIDC));  ENSURE(pWnd);
-//     if (pDX->m_bSaveAndValidate) {
-//         SYSTEMTIME st; ::SendMessage(pWnd->m_hWnd, DTM_GETSYSTEMTIME, 0, &st);   // result ignored
-//         value.year = st.wYear; value.month = st.wMonth; value.day = st.wDay;
-//     } else {
-//         SYSTEMTIME st = {0}; st.wYear = value.year; st.wMonth = value.month; st.wDay = value.day;
-//         ::SendMessage(pWnd->m_hWnd, DTM_SETSYSTEMTIME, GDT_VALID, &st);
-//     }
-// (DTM_GETSYSTEMTIME = 0x1001, DTM_SETSYSTEMTIME = 0x1002; the SendMessage
-// slot resolves to USER32!SendMessageW.)  Retail leaves st uninitialized on
-// the get path -- it is zeroed here first, which only matters if the control
-// does not fill it.
 extern "C" void MS_ABI impl__DDX_DateTimeCtrl__YAXPEAVCDataExchange__HAEAUtagDBDATE___Z(
-    void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    S_DBDATE* value = static_cast<S_DBDATE*>(pValue);
-    HWND hWndCtrl = impl__PrepareCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-    if (hWndCtrl == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    SYSTEMTIME st;
-    std::memset(&st, 0, sizeof(st));
-    if (self->m_bSaveAndValidate) {
-        ::SendMessage(hWndCtrl, DTM_GETSYSTEMTIME, 0, reinterpret_cast<LPARAM>(&st));
-        value->year = static_cast<SHORT>(st.wYear);
-        value->month = st.wMonth;
-        value->day = st.wDay;
-    } else {
-        st.wYear = static_cast<WORD>(value->year);
-        st.wMonth = value->month;
-        st.wDay = value->day;
-        ::SendMessage(hWndCtrl, DTM_SETSYSTEMTIME, GDT_VALID, reinterpret_cast<LPARAM>(&st));
-    }
+    void* pDX, int nIDC, void* pValue) {
+    ExchangeDate(Exchange(pDX), nIDC, *static_cast<DbDate*>(pValue), DTM_GETSYSTEMTIME, DTM_SETSYSTEMTIME);
 }
 
 // Symbol: ?DDX_DateTimeCtrl@@YAXPEAVCDataExchange@@HAEAUtagDBTIME@@@Z
-// void DDX_DateTimeCtrl(CDataExchange* pDX, int nIDC, DBTIME& value)
-// -- retail 0x27f870 (mfc140u):
-//     ENSURE(pDX);  pWnd = CWnd::FromHandle(pDX->PrepareCtrl(nIDC));  ENSURE(pWnd);
-//     if (pDX->m_bSaveAndValidate) {
-//         SYSTEMTIME st; ::SendMessage(pWnd->m_hWnd, DTM_GETSYSTEMTIME, 0, &st);   // result ignored
-//         value.hour = st.wHour; value.minute = st.wMinute; value.second = st.wSecond;
-//     } else {
-//         SYSTEMTIME st; ::GetSystemTime(&st);                 // today's date (KERNEL32!GetSystemTime)
-//         st.wHour = value.hour; st.wMinute = value.minute; st.wSecond = value.second; st.wMilliseconds = 0;
-//         ::SendMessage(pWnd->m_hWnd, DTM_SETSYSTEMTIME, GDT_VALID, &st);
-//     }
-// As for the DBDATE overload, st is zeroed here before the get where retail
-// leaves it uninitialized.
 extern "C" void MS_ABI impl__DDX_DateTimeCtrl__YAXPEAVCDataExchange__HAEAUtagDBTIME___Z(
-    void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    S_DBTIME* value = static_cast<S_DBTIME*>(pValue);
-    HWND hWndCtrl = impl__PrepareCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-    if (hWndCtrl == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    SYSTEMTIME st;
-    std::memset(&st, 0, sizeof(st));
-    if (self->m_bSaveAndValidate) {
-        ::SendMessage(hWndCtrl, DTM_GETSYSTEMTIME, 0, reinterpret_cast<LPARAM>(&st));
-        value->hour = st.wHour;
-        value->minute = st.wMinute;
-        value->second = st.wSecond;
-    } else {
-        ::GetSystemTime(&st);
-        st.wHour = value->hour;
-        st.wMinute = value->minute;
-        st.wSecond = value->second;
-        st.wMilliseconds = 0;
-        ::SendMessage(hWndCtrl, DTM_SETSYSTEMTIME, GDT_VALID, reinterpret_cast<LPARAM>(&st));
+    void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& time = *static_cast<DbTime*>(pValue);
+    const HWND control = RequireWindow(exchange.PrepareCtrl(nIDC));
+    SYSTEMTIME fields{};
+    if (exchange.m_bSaveAndValidate) {
+        ::SendMessageW(control, DTM_GETSYSTEMTIME, 0, reinterpret_cast<LPARAM>(&fields));
+        time = {fields.wHour, fields.wMinute, fields.wSecond};
+        return;
     }
+    ::GetLocalTime(&fields);         // the control also wants a date
+    fields.wHour = time.hour;
+    fields.wMinute = time.minute;
+    fields.wSecond = time.second;
+    fields.wMilliseconds = 0;
+    ::SendMessageW(control, DTM_SETSYSTEMTIME, GDT_VALID, reinterpret_cast<LPARAM>(&fields));
 }
 
 // Symbol: ?DDX_DateTimeCtrl@@YAXPEAVCDataExchange@@HAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-// void DDX_DateTimeCtrl(CDataExchange* pDX, int nIDC, CString& value)
-// -- retail 0x29b810 (mfc140u):
-//     if (pDX->m_bSaveAndValidate)
-//         DDX_Text(pDX, nIDC, value);                          // 0x209450: the control's window text
-//     else {
-//         COleDateTime dt;  dt.ParseDateTime(value, 0, LANG_USER_DEFAULT);   // VarDateFromStr inlined
-//         DDX_DateTimeCtrl(pDX, nIDC, dt);                     // 0x29b6d0
-//     }
-// and 0x29b6d0's load arm is: PrepareCtrl(nIDC); FromHandle; ENSURE(pWnd);
-// pWnd->SetTime(dt) (0x29a310).  Both callees are spelled out here rather
-// than routed through the generic DdxExchange.cpp date/time thunks, to preserve
-// the native OLE date parsing and control exchange sequence.
 extern "C" void MS_ABI impl__DDX_DateTimeCtrl__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    CStr* value = static_cast<CStr*>(pValue);
-    if (self->m_bSaveAndValidate) {
-        // DDX_Text(pDX, nIDC, CString&), save arm.
-        HWND hWndCtrl = impl__PrepareEditCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-        ReadCtrlText(hWndCtrl, value);
+    void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& text = *static_cast<CString*>(pValue);
+    if (exchange.m_bSaveAndValidate) {
+        text = GetText(exchange.PrepareEditCtrl(nIDC));
         return;
     }
-    OleDT dt = { 0.0, OLEDT_VALID };
-    OleDTParse(&dt, value->c_str(), 0, LANG_USER_DEFAULT_);
-    // DDX_DateTimeCtrl(pDX, nIDC, COleDateTime&), load arm.
-    HWND hWndCtrl = impl__PrepareCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-    if (hWndCtrl == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    DateTimeCtrlSetTime(hWndCtrl, dt);
+    const HWND control = RequireWindow(exchange.PrepareCtrl(nIDC));
+    SYSTEMTIME fields{};
+    const bool valid = ToSystemTime(ParseDateTime(text.GetString()), fields);
+    ::SendMessageW(control, DTM_SETSYSTEMTIME, valid ? GDT_VALID : GDT_NONE, reinterpret_cast<LPARAM>(&fields));
 }
 
 // Symbol: ?DDX_MonthCalCtrl@@YAXPEAVCDataExchange@@HAEAUtagDBDATE@@@Z
-// -- retail 0x27f950 (mfc140u); byte-for-byte the DBDATE DDX_DateTimeCtrl body
-// with the same message numbers, which for a month calendar are
-// MCM_GETCURSEL (0x1001) / MCM_SETCURSEL (0x1002):
-//     if (pDX->m_bSaveAndValidate) {
-//         SYSTEMTIME st; ::SendMessage(hWnd, MCM_GETCURSEL, 0, &st);
-//         value.year = st.wYear; value.month = st.wMonth; value.day = st.wDay;
-//     } else {
-//         SYSTEMTIME st = {0}; st.wYear = value.year; st.wMonth = value.month; st.wDay = value.day;
-//         ::SendMessage(hWnd, MCM_SETCURSEL, 0, &st);
-//     }
 extern "C" void MS_ABI impl__DDX_MonthCalCtrl__YAXPEAVCDataExchange__HAEAUtagDBDATE___Z(
-    void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    S_DBDATE* value = static_cast<S_DBDATE*>(pValue);
-    HWND hWndCtrl = impl__PrepareCtrl_CDataExchange__QEAAPEAUHWND____H_Z(self, nIDC);
-    if (hWndCtrl == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    SYSTEMTIME st;
-    std::memset(&st, 0, sizeof(st));
-    if (self->m_bSaveAndValidate) {
-        ::SendMessage(hWndCtrl, MCM_GETCURSEL, 0, reinterpret_cast<LPARAM>(&st));
-        value->year = static_cast<SHORT>(st.wYear);
-        value->month = st.wMonth;
-        value->day = st.wDay;
-    } else {
-        st.wYear = static_cast<WORD>(value->year);
-        st.wMonth = value->month;
-        st.wDay = value->day;
-        ::SendMessage(hWndCtrl, MCM_SETCURSEL, 0, reinterpret_cast<LPARAM>(&st));
-    }
+    void* pDX, int nIDC, void* pValue) {
+    ExchangeDate(Exchange(pDX), nIDC, *static_cast<DbDate*>(pValue), MCM_GETCURSEL, MCM_SETCURSEL);
 }
 
-// ===========================================================================
-// DDX_OC* -- OLE control property exchange
-// ===========================================================================
-// Read/write shape (retail 0x241500 (VT_BOOL), 0x2415b0 (VT_I4; the Color and
-// both Int exports are folded onto this one body), 0x241660 (VT_I2),
-// 0x241710 (VT_R4), 0x2417f0 (VT_R8), 0x241450 (VT_BSTR) (mfc140u)):
-//     ENSURE(pDX); pSite = pDX->PrepareOleCtrl(nIDC); ENSURE(pSite);
-//     if (pDX->m_bSaveAndValidate) pSite->GetProperty(dispid, vt, &value);   // slot 0xe8
-//     else                         pSite->SetProperty(dispid, vt, value);    // slot 0xf0
-// The RO variants are OleCtrlGetPropertyRO above.
-
 // Symbol: ?DDX_OCBool@@YAXPEAVCDataExchange@@HJAEAH@Z
-extern "C" void MS_ABI impl__DDX_OCBool__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_BOOL, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_BOOL, *pValue);
+extern "C" void MS_ABI impl__DDX_OCBool__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_BOOL, pValue);
 }
 
 // Symbol: ?DDX_OCBoolRO@@YAXPEAVCDataExchange@@HJAEAH@Z
-extern "C" void MS_ABI impl__DDX_OCBoolRO__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_BOOL, pValue);
+extern "C" void MS_ABI impl__DDX_OCBoolRO__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_BOOL, pValue);
 }
 
 // Symbol: ?DDX_OCColor@@YAXPEAVCDataExchange@@HJAEAK@Z
-// VT_COLOR is VT_I4; the exported body is the one at 0x2415b0.
-extern "C" void MS_ABI impl__DDX_OCColor__YAXPEAVCDataExchange__HJAEAK_Z(void* pDX, int nIDC, long dispid, unsigned long* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I4, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_I4, static_cast<long>(*pValue));
+extern "C" void MS_ABI impl__DDX_OCColor__YAXPEAVCDataExchange__HJAEAK_Z(void* pDX, int nIDC, long dispid, unsigned long* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_COLOR, pValue);
 }
 
 // Symbol: ?DDX_OCColorRO@@YAXPEAVCDataExchange@@HJAEAK@Z
-extern "C" void MS_ABI impl__DDX_OCColorRO__YAXPEAVCDataExchange__HJAEAK_Z(void* pDX, int nIDC, long dispid, unsigned long* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_I4, pValue);
+extern "C" void MS_ABI impl__DDX_OCColorRO__YAXPEAVCDataExchange__HJAEAK_Z(void* pDX, int nIDC, long dispid, unsigned long* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_COLOR, pValue);
 }
 
 // Symbol: ?DDX_OCFloat@@YAXPEAVCDataExchange@@HJAEAM@Z
-// The float is widened to double for the vararg put (cvtps2pd in retail).
-extern "C" void MS_ABI impl__DDX_OCFloat__YAXPEAVCDataExchange__HJAEAM_Z(void* pDX, int nIDC, long dispid, float* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_R4, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_R4, static_cast<double>(*pValue));
+extern "C" void MS_ABI impl__DDX_OCFloat__YAXPEAVCDataExchange__HJAEAM_Z(void* pDX, int nIDC, long dispid, float* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_R4, pValue);
 }
 
 // Symbol: ?DDX_OCFloat@@YAXPEAVCDataExchange@@HJAEAN@Z
-extern "C" void MS_ABI impl__DDX_OCFloat__YAXPEAVCDataExchange__HJAEAN_Z(void* pDX, int nIDC, long dispid, double* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_R8, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_R8, *pValue);
+extern "C" void MS_ABI impl__DDX_OCFloat__YAXPEAVCDataExchange__HJAEAN_Z(void* pDX, int nIDC, long dispid, double* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_R8, pValue);
 }
 
 // Symbol: ?DDX_OCFloatRO@@YAXPEAVCDataExchange@@HJAEAM@Z
-extern "C" void MS_ABI impl__DDX_OCFloatRO__YAXPEAVCDataExchange__HJAEAM_Z(void* pDX, int nIDC, long dispid, float* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_R4, pValue);
+extern "C" void MS_ABI impl__DDX_OCFloatRO__YAXPEAVCDataExchange__HJAEAM_Z(void* pDX, int nIDC, long dispid, float* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_R4, pValue);
 }
 
 // Symbol: ?DDX_OCFloatRO@@YAXPEAVCDataExchange@@HJAEAN@Z
-extern "C" void MS_ABI impl__DDX_OCFloatRO__YAXPEAVCDataExchange__HJAEAN_Z(void* pDX, int nIDC, long dispid, double* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_R8, pValue);
+extern "C" void MS_ABI impl__DDX_OCFloatRO__YAXPEAVCDataExchange__HJAEAN_Z(void* pDX, int nIDC, long dispid, double* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_R8, pValue);
 }
 
 // Symbol: ?DDX_OCInt@@YAXPEAVCDataExchange@@HJAEAH@Z
-// Folded onto 0x2415b0 in retail (VT_I4).
-extern "C" void MS_ABI impl__DDX_OCInt__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I4, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_I4, static_cast<long>(*pValue));
+extern "C" void MS_ABI impl__DDX_OCInt__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_I4, pValue);
 }
 
 // Symbol: ?DDX_OCInt@@YAXPEAVCDataExchange@@HJAEAJ@Z
-// Folded onto 0x2415b0 in retail (VT_I4).
-extern "C" void MS_ABI impl__DDX_OCInt__YAXPEAVCDataExchange__HJAEAJ_Z(void* pDX, int nIDC, long dispid, long* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I4, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_I4, *pValue);
+extern "C" void MS_ABI impl__DDX_OCInt__YAXPEAVCDataExchange__HJAEAJ_Z(void* pDX, int nIDC, long dispid, long* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_I4, pValue);
 }
 
 // Symbol: ?DDX_OCIntRO@@YAXPEAVCDataExchange@@HJAEAH@Z
-extern "C" void MS_ABI impl__DDX_OCIntRO__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_I4, pValue);
+extern "C" void MS_ABI impl__DDX_OCIntRO__YAXPEAVCDataExchange__HJAEAH_Z(void* pDX, int nIDC, long dispid, int* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_I4, pValue);
 }
 
 // Symbol: ?DDX_OCIntRO@@YAXPEAVCDataExchange@@HJAEAJ@Z
-extern "C" void MS_ABI impl__DDX_OCIntRO__YAXPEAVCDataExchange__HJAEAJ_Z(void* pDX, int nIDC, long dispid, long* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_I4, pValue);
+extern "C" void MS_ABI impl__DDX_OCIntRO__YAXPEAVCDataExchange__HJAEAJ_Z(void* pDX, int nIDC, long dispid, long* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_I4, pValue);
 }
 
 // Symbol: ?DDX_OCShort@@YAXPEAVCDataExchange@@HJAEAF@Z
-// The short is sign-extended to int for the vararg put (movswl in retail).
-extern "C" void MS_ABI impl__DDX_OCShort__YAXPEAVCDataExchange__HJAEAF_Z(void* pDX, int nIDC, long dispid, short* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate)
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_I2, pValue);
-    else
-        SiteSetProperty(pSite, dispid, VT_I2, static_cast<int>(*pValue));
+extern "C" void MS_ABI impl__DDX_OCShort__YAXPEAVCDataExchange__HJAEAF_Z(void* pDX, int nIDC, long dispid, short* pValue) {
+    ExchangeProperty(pDX, nIDC, dispid, VT_I2, pValue);
 }
 
 // Symbol: ?DDX_OCShortRO@@YAXPEAVCDataExchange@@HJAEAF@Z
-extern "C" void MS_ABI impl__DDX_OCShortRO__YAXPEAVCDataExchange__HJAEAF_Z(void* pDX, int nIDC, long dispid, short* pValue)
-{
-    OleCtrlGetPropertyRO(pDX, nIDC, dispid, VT_I2, pValue);
+extern "C" void MS_ABI impl__DDX_OCShortRO__YAXPEAVCDataExchange__HJAEAF_Z(void* pDX, int nIDC, long dispid, short* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_I2, pValue);
 }
 
 // Symbol: ?DDX_OCText@@YAXPEAVCDataExchange@@HJAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-// Retail 0x241450 (mfc140u): GetProperty(dispid, VT_BSTR, &value) writes the
-// CString itself; SetProperty(dispid, VT_BSTR, (LPCTSTR)value).  OpenMFC's
-// GetProperty hands a VT_BSTR result back as a raw BSTR (CopyDispatchResult in
-// detail/OlecoreSupport.cpp), so the BSTR is adopted into the caller's CString
-// here; when the get fails OpenMFC leaves the BSTR NULL and the string becomes
-// empty, whereas retail would have thrown out of the get.
 extern "C" void MS_ABI impl__DDX_OCText__YAXPEAVCDataExchange__HJAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    void* pDX, int nIDC, long dispid, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    CStr* value = static_cast<CStr*>(pValue);
-    void* pSite = PrepareOleSite(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        BSTR bstr = nullptr;
-        openmfc::detail::Virtual<29>(impl__GetProperty_COleControlSite__UEBAXJGPEAX_Z)(pSite, dispid, VT_BSTR, &bstr);
-        value->Assign(bstr ? bstr : L"");
-        if (bstr) ::SysFreeString(bstr);
-    } else {
-        SiteSetProperty(pSite, dispid, VT_BSTR, value->c_str());
-    }
+    void* pDX, int nIDC, long dispid, void* pValue) {
+    auto& text = *static_cast<CString*>(pValue);
+    if (Exchange(pDX).m_bSaveAndValidate) LoadProperty(pDX, nIDC, dispid, VT_BSTR, &text);
+    else Exchange(pDX).PrepareOleCtrl(nIDC)->SetProperty(dispid, VT_BSTR, text.GetString());
 }
 
 // Symbol: ?DDX_OCTextRO@@YAXPEAVCDataExchange@@HJAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-// Retail 0x2414d0 (mfc140u) -> helper 0x2413f8 with VT_BSTR; the BSTR
-// adoption note on DDX_OCText applies.
 extern "C" void MS_ABI impl__DDX_OCTextRO__YAXPEAVCDataExchange__HJAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    void* pDX, int nIDC, long dispid, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    if (!self->m_bSaveAndValidate) return;
-    CStr* value = static_cast<CStr*>(pValue);
-    BSTR bstr = nullptr;
-    OleCtrlGetPropertyRO(self, nIDC, dispid, VT_BSTR, &bstr);
-    value->Assign(bstr ? bstr : L"");
-    if (bstr) ::SysFreeString(bstr);
+    void* pDX, int nIDC, long dispid, void* pValue) {
+    LoadProperty(pDX, nIDC, dispid, VT_BSTR, static_cast<CString*>(pValue));
 }
 
-// ===========================================================================
-// DDX_Text for the OLE / OLE DB value types
-// ===========================================================================
-// Common shape (retail 0x2702d0 / 0x2704a0 / 0x270700 / 0x270890 / 0x270a70 /
-// 0x27ed10 / 0x27f220 / 0x27f4f0 (mfc140u)):
-//     [ENSURE(pDX);]   -- present in the FILETIME/COleDateTime/DB* bodies
-//     pDX->PrepareEditCtrl(nIDC);  pDX->m_pDlgWnd->GetDlgItem(nIDC, &hWndCtrl);
-//     if (pDX->m_bSaveAndValidate) { CString str = <window text>; parse; on failure
-//                                    AfxMessageBox(AFX_IDP_PARSE_xxx, MB_OK, -1); pDX->Fail(); }
-//     else                         { AfxSetWindowText(hWndCtrl, <formatted>); }
-
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAU_FILETIME@@@Z
-// -- retail 0x2704a0 (mfc140u):
-//     save: dt.ParseDateTime(str, 0, LANG_USER_DEFAULT) else { AFX_IDP_PARSE_DATETIME; Fail }
-//           VariantTimeToSystemTime(dt.m_dt, &st);  SystemTimeToFileTime(&st, &value);
-//     load: FileTimeToSystemTime(&value, &st);
-//           dt.SetDateTime(st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
-//           AfxSetWindowText(hWndCtrl, dt.Format());
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAU_FILETIME___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    FILETIME* value = static_cast<FILETIME*>(pValue);
-    OleDT dt = { 0.0, OLEDT_VALID };
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        if (!OleDTParse(&dt, str.c_str(), 0, LANG_USER_DEFAULT_)) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_DATETIME_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-        SYSTEMTIME st;
-        std::memset(&st, 0, sizeof(st));
-        ::VariantTimeToSystemTime(dt.m_dt, &st);          // result ignored, as in retail
-        ::SystemTimeToFileTime(&st, value);
-    } else {
-        SYSTEMTIME st;
-        std::memset(&st, 0, sizeof(st));
-        ::FileTimeToSystemTime(value, &st);
-        OleDTSetDateTime(&dt, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
-        CStr str;
-        OleDTFormat(dt, &str);
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAU_FILETIME___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& time = *static_cast<FILETIME*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    SYSTEMTIME fields{};           // shown as it is, without regard to the time zone
+    if (exchange.m_bSaveAndValidate) {
+        ReadDateTime(exchange, control, DateTimePrompt, fields);
+        // A year before 1601 has no file time and changes nothing.
+        ::SystemTimeToFileTime(&fields, &time);
+        return;
     }
+    DateTime value{0, DateTime::Invalid};
+    if (::FileTimeToSystemTime(&time, &fields)) value = FromSystemTime(fields);
+    SetText(control, FormatDateTime(value).GetString());
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAU_GUID@@@Z
-// -- retail 0x270a70 (mfc140u):
-//     save: if (FAILED(CLSIDFromString(str, &value))) { AFX_IDP_PARSE_GUID; Fail }
-//     load: OLECHAR sz[64]; StringFromGUID2(value, sz, 64); AfxSetWindowText(hWndCtrl, sz);
-//           (retail copies sz through a fixed-buffer CString first; same text)
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAU_GUID___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    GUID* value = static_cast<GUID*>(pValue);
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        if (FAILED(::CLSIDFromString(str.c_str(), value))) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_GUID_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-    } else {
-        wchar_t szGUID[64];
-        szGUID[0] = L'\0';
-        ::StringFromGUID2(*value, szGUID, 64);
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, szGUID);
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAU_GUID___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& id = *static_cast<GUID*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    if (exchange.m_bSaveAndValidate) {
+        if (FAILED(::CLSIDFromString(GetText(control).GetString(), &id))) Reject(exchange, GuidPrompt);
+        return;
     }
+    wchar_t text[40];
+    ::StringFromGUID2(id, text, sizeof(text) / sizeof(text[0]));
+    SetText(control, text);
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAUtagDBDATE@@@Z
-// -- retail 0x27f220 (mfc140u):
-//     save: dt.ParseDateTime(str, 0, LANG_USER_DEFAULT) else { AFX_IDP_PARSE_DATE; Fail }
-//           value.year = dt.GetYear(); value.month = dt.GetMonth(); value.day = dt.GetDay();
-//     load: dt.SetDateTime(value.year, value.month, value.day, 0, 0, 0);
-//           AfxSetWindowText(hWndCtrl, dt.Format());
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDBDATE___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    S_DBDATE* value = static_cast<S_DBDATE*>(pValue);
-    OleDT dt = { 0.0, OLEDT_VALID };
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        if (!OleDTParse(&dt, str.c_str(), 0, LANG_USER_DEFAULT_)) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_DATE_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-        value->year = static_cast<SHORT>(OleDTYear(dt));
-        value->month = static_cast<USHORT>(OleDTMonth(dt));
-        value->day = static_cast<USHORT>(OleDTDay(dt));
-    } else {
-        OleDTSetDateTime(&dt, value->year, value->month, value->day, 0, 0, 0);
-        CStr str;
-        OleDTFormat(dt, &str);
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDBDATE___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& date = *static_cast<DbDate*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    SYSTEMTIME fields{};
+    if (exchange.m_bSaveAndValidate) {
+        ReadDateTime(exchange, control, DatePrompt, fields);
+        date = {static_cast<SHORT>(fields.wYear), fields.wMonth, fields.wDay};
+        return;
     }
+    fields.wYear = static_cast<WORD>(date.year);
+    fields.wMonth = date.month;
+    fields.wDay = date.day;
+    SetText(control, FormatDateTime(FromSystemTime(fields)).GetString());
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAUtagDBTIME@@@Z
-// -- retail 0x27f4f0 (mfc140u):
-//     save: dt.ParseDateTime(str, VAR_TIMEVALUEONLY, LANG_USER_DEFAULT) else { AFX_IDP_PARSE_TIME; Fail }
-//           value.hour = dt.GetHour(); value.minute = dt.GetMinute(); value.second = dt.GetSecond();
-//     load: dt.SetDateTime(1899, 12, 30, value.hour, value.minute, value.second);   // == SetTime
-//           AfxSetWindowText(hWndCtrl, dt.Format());
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDBTIME___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    S_DBTIME* value = static_cast<S_DBTIME*>(pValue);
-    OleDT dt = { 0.0, OLEDT_VALID };
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        if (!OleDTParse(&dt, str.c_str(), VAR_TIMEVALUEONLY, LANG_USER_DEFAULT_)) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_TIME_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-        value->hour = static_cast<USHORT>(OleDTHour(dt));
-        value->minute = static_cast<USHORT>(OleDTMinute(dt));
-        value->second = static_cast<USHORT>(OleDTSecond(dt));
-    } else {
-        OleDTSetDateTime(&dt, 1899, 12, 30, value->hour, value->minute, value->second);
-        CStr str;
-        OleDTFormat(dt, &str);
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDBTIME___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& time = *static_cast<DbTime*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    SYSTEMTIME fields{};
+    if (exchange.m_bSaveAndValidate) {
+        ReadDateTime(exchange, control, TimePrompt, fields);
+        time = {fields.wHour, fields.wMinute, fields.wSecond};
+        return;
     }
+    // Day zero, of which only the time is shown.
+    fields.wYear = 1899;
+    fields.wMonth = 12;
+    fields.wDay = 30;
+    fields.wHour = time.hour;
+    fields.wMinute = time.minute;
+    fields.wSecond = time.second;
+    SetText(control, FormatDateTime(FromSystemTime(fields)).GetString());
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAUtagDB_NUMERIC@@@Z
-// -- retail 0x27ed10 (mfc140u):
-//   save:
-//     CString str = <window text>;  BYTE digits[len] (CTempBuffer<BYTE,128>: heap above 128);
-//     NUMPARSE np = { cDig = len, dwInFlags = NUMPRS_STD & ~NUMPRS_HEX_OCT (0x1fbf), 0, 0, 0, 0 };
-//     if (FAILED(VarParseNumFromStr(str, GetThreadLocale(), 0x1fbf, &np, digits))) pDX->Fail();  // no message box
-//     if (np.nPwr10 > 0) { if (np.nPwr10 + np.cDig > 38) pDX->Fail();  value.scale = 0; }
-//     else               { if (np.nPwr10 < -38)          pDX->Fail();  value.scale = (BYTE)-np.nPwr10; }
-//     value.precision = (BYTE)np.cDig + (np.nPwr10 > 0 ? (BYTE)np.nPwr10 : 0);
-//     value.sign = ((np.dwOutFlags >> 16) & 1) ^ 1;                    // NUMPRS_NEG -> 0, else 1
-//     uint128 acc = 0;  for each digit: acc = acc * 10 + digit;  nPwr10 (if > 0) more times: acc *= 10;
-//     store acc little-endian into value.val[0..15]  (low 8 bytes at val+0, high 8 at val+8)
-//   load:
-//     uint128 v = value.val;  p = end of a wide buffer;  *p = 0;  digits = 0;
-//     loop: if (v == 0 && digits > value.scale) break;
-//           if (digits == value.scale && digits != 0) *--p = '.';
-//           *--p = '0' + v % 10;  v /= 10;  ++digits;             // 128-bit shift-subtract division
-//     if (p == end) *--p = '0';
-//     if (value.sign == 0) *--p = '-';
-//     AfxSetWindowText(hWndCtrl, p);
-// Four-limb arithmetic wraps modulo 2^128 like retail's carry chains and
-// retains all 128 bits on MSVC. The load buffer is
-// 320 wide characters (scale is a BYTE, so at most 256 digits plus '.', '-'
-// and the terminator); retail's is smaller.
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDB_NUMERIC___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    S_DB_NUMERIC* value = static_cast<S_DB_NUMERIC*>(pValue);
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        int nLen = str.GetLength();
-        BYTE fixedDigits[128];
-        BYTE* digits = fixedDigits;
-        BYTE* heapDigits = nullptr;
-        if (nLen > 128) {
-            heapDigits = static_cast<BYTE*>(std::malloc(static_cast<size_t>(nLen)));
-            if (heapDigits == nullptr) impl__AfxThrowMemoryException__YAXXZ();
-            digits = heapDigits;
-        }
-        NUMPARSE np;
-        std::memset(&np, 0, sizeof(np));
-        np.cDig = nLen;
-        np.dwInFlags = NUMPRS_STD & ~NUMPRS_HEX_OCT;
-        HRESULT hr = ::VarParseNumFromStr(str.c_str(), ::GetThreadLocale(),
-                                          NUMPRS_STD & ~NUMPRS_HEX_OCT, &np, digits);
-        if (FAILED(hr)) {
-            std::free(heapDigits);
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-        int cDig = np.cDig;
-        int nPwr10 = np.nPwr10;
-        if (nPwr10 > 0) {
-            if (nPwr10 + cDig > 38) { std::free(heapDigits); impl__Fail_CDataExchange__QEAAXXZ(self); }
-            value->scale = 0;
-        } else {
-            if (nPwr10 < -38) { std::free(heapDigits); impl__Fail_CDataExchange__QEAAXXZ(self); }
-            value->scale = static_cast<BYTE>(-nPwr10);
-        }
-        value->precision = static_cast<BYTE>(static_cast<BYTE>(cDig) + (nPwr10 > 0 ? static_cast<BYTE>(nPwr10) : 0));
-        value->sign = static_cast<BYTE>(((np.dwOutFlags >> 16) & 1u) ^ 1u);
-        openmfc::detail::Numeric128 acc;
-        for (int i = 0; i < cDig; ++i) acc.AppendDigit(digits[i]);
-        for (int i = 0; i < nPwr10; ++i) acc.AppendDigit(0);
-        acc.Store(value->val);
-        std::free(heapDigits);
-    } else {
-        openmfc::detail::Numeric128 v(value->val);
-        wchar_t buf[320];
-        wchar_t* const end = buf + 319;
-        wchar_t* p = end;
-        *p = L'\0';
-        unsigned nDigits = 0;
-        const unsigned nScale = value->scale;
-        for (;;) {
-            if (v.IsZero() && nDigits > nScale) break;
-            if (nDigits == nScale && nDigits != 0) *--p = L'.';
-            *--p = static_cast<wchar_t>(L'0' + v.RemoveDigit());
-            ++nDigits;
-        }
-        if (p == end) *--p = L'0';
-        if (value->sign == 0) *--p = L'-';
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, p);
-    }
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDB_NUMERIC___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& number = *static_cast<DbNumeric*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    if (!exchange.m_bSaveAndValidate) SetText(control, FormatNumeric(number).GetString());
+    else if (!ParseNumeric(GetText(control), number)) exchange.Fail();
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAUtagDEC@@@Z
-// -- retail 0x270890 (mfc140u):
-//     save: BSTR b = SysAllocStringLen(str, str.GetLength());  if (!b) AfxThrowMemoryException();
-//           hr = VarDecFromStr(b, GetThreadLocale(), 0, &value);  SysFreeString(b);
-//           if (FAILED(hr)) { AFX_IDP_PARSE_REAL; Fail }
-//     load: if (SUCCEEDED(VarBstrFromDec(&value, GetThreadLocale(), 0, &b))) {
-//               CString str(b); SysFreeString(b); AfxSetWindowText(hWndCtrl, str); }
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDEC___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    DECIMAL* value = static_cast<DECIMAL*>(pValue);
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        BSTR bstr = ::SysAllocStringLen(str.c_str(), static_cast<UINT>(str.GetLength()));
-        if (bstr == nullptr) impl__AfxThrowMemoryException__YAXXZ();
-        HRESULT hr = ::VarDecFromStr(bstr, ::GetThreadLocale(), 0, value);
-        ::SysFreeString(bstr);
-        if (FAILED(hr)) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_REAL_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-    } else {
-        BSTR bstr = nullptr;
-        if (SUCCEEDED(::VarBstrFromDec(value, ::GetThreadLocale(), 0, &bstr))) {
-            CStr str;
-            str.Assign(bstr ? bstr : L"");
-            ::SysFreeString(bstr);
-            impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
-        }
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAUtagDEC___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& number = *static_cast<DECIMAL*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    if (exchange.m_bSaveAndValidate) {
+        if (FAILED(::VarDecFromStr(GetText(control).GetString(), ::GetThreadLocale(), 0, &number)))
+            Reject(exchange, NumberPrompt);
+        return;
     }
+    BSTR text = nullptr;
+    ::VarBstrFromDec(&number, ::GetThreadLocale(), 0, &text);
+    SetText(control, TakeText(text).GetString());
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAVCOleCurrency@@@Z
-// -- retail 0x270700 (mfc140u):
-//     save: if (!value.ParseCurrency(str, 0, LANG_USER_DEFAULT)) { AFX_IDP_PARSE_CURRENCY; Fail }
-//     load: AfxSetWindowText(hWndCtrl, value.Format(0, LANG_USER_DEFAULT));
-// Both COleCurrency members are reached through their export thunks.
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAVCOleCurrency___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        if (!impl__ParseCurrency_COleCurrency__QEAAHPEB_WKK_Z(pValue, str.c_str(), 0, LANG_USER_DEFAULT_)) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_CURRENCY_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAVCOleCurrency___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& amount = *static_cast<COleCurrency*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    if (exchange.m_bSaveAndValidate) {
+        const HRESULT result = ::VarCyFromStr(GetText(control).GetString(), userLocale, 0, &amount.m_cur);
+        amount.m_status = COleCurrency::CY_VALID;
+        if (FAILED(result)) {
+            // An amount that is too large leaves the smallest one, any other text zero.
+            amount.m_cur.int64 = result == DISP_E_OVERFLOW ? (std::numeric_limits<LONGLONG>::min)() : 0;
+            amount.m_status = COleCurrency::CY_INVALID;
+            Reject(exchange, CurrencyPrompt);
         }
-    } else {
-        CStrSlot str;
-        impl__Format_COleCurrency__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__KK_Z(
-            &str, pValue, 0, LANG_USER_DEFAULT_);
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
+        return;
     }
+    CString text;
+    BSTR formatted = nullptr;
+    if (amount.m_status == COleCurrency::CY_INVALID ||
+        (amount.m_status != COleCurrency::CY_NULL && FAILED(::VarBstrFromCy(amount.m_cur, userLocale, 0, &formatted))))
+        text = LoadText(InvalidCurrencyText);
+    else text = TakeText(formatted);
+    SetText(control, text.GetString());
 }
 
 // Symbol: ?DDX_Text@@YAXPEAVCDataExchange@@HAEAVCOleDateTime@ATL@@@Z
-// -- retail 0x2702d0 (mfc140u):
-//     save: if (!value.ParseDateTime(str, 0, LANG_USER_DEFAULT)) { AFX_IDP_PARSE_DATETIME; Fail }
-//           (ParseDateTime writes value.m_dt/m_status directly)
-//     load: AfxSetWindowText(hWndCtrl, value.Format());
-extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAVCOleDateTime_ATL___Z(void* pDX, int nIDC, void* pValue)
-{
-    S_Cdataexchange* self = reinterpret_cast<S_Cdataexchange*>(pDX);
-    if (self == nullptr) impl__AfxThrowInvalidArgException__YAXXZ();
-    OleDT* value = static_cast<OleDT*>(pValue);
-    HWND hWndCtrl = PrepareEditCtrlHwnd(self, nIDC);
-    if (self->m_bSaveAndValidate) {
-        CStr str;
-        ReadCtrlText(hWndCtrl, &str);
-        if (!OleDTParse(value, str.c_str(), 0, LANG_USER_DEFAULT_)) {
-            impl__AfxMessageBox__YAHIII_Z(AFX_IDP_PARSE_DATETIME_, MB_OK, static_cast<UINT>(-1));
-            impl__Fail_CDataExchange__QEAAXXZ(self);   // throws
-        }
-    } else {
-        CStr str;
-        OleDTFormat(*value, &str);
-        impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(hWndCtrl, str.c_str());
+extern "C" void MS_ABI impl__DDX_Text__YAXPEAVCDataExchange__HAEAVCOleDateTime_ATL___Z(void* pDX, int nIDC, void* pValue) {
+    auto& exchange = Exchange(pDX);
+    auto& value = *static_cast<DateTime*>(pValue);
+    const HWND control = exchange.PrepareEditCtrl(nIDC);
+    if (exchange.m_bSaveAndValidate) {
+        const DateTime parsed = ParseDateTime(GetText(control).GetString());
+        value.date = parsed.date;
+        value.status = parsed.status;
+        if (value.status != DateTime::Valid) Reject(exchange, DateTimePrompt);
+        return;
     }
+    SetText(control, FormatDateTime(value).GetString());
 }

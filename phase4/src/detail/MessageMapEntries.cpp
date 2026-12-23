@@ -513,7 +513,7 @@ void impl__OnWindowPosChanging_CMDIChildWnd__IEAAXPEAUtagWINDOWPOS___Z();
 void impl__OnWindowPosChanging_CPaneDialog__QEAAXPEAUtagWINDOWPOS___Z();
 void impl__OnWindowPosChanging_CStatusBar__IEAAXPEAUtagWINDOWPOS___Z();
 void impl__OnEraseBkgnd_CBasePane__IEAAHPEAVCDC___Z();
-void impl__get_accHelp_CMFCPropertyGridCtrl__UEAAJUtagVARIANT__PEAPEA_W_Z();
+void impl__OnEraseBkgnd_CMFCPropertyGridCtrl__IEAAHPEAVCDC___Z();
 extern UINT impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA;
 extern UINT impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
 extern UINT impl__AFX_WM_CREATETOOLBAR__3IA;
@@ -852,7 +852,7 @@ extern const Entry CMFCPropertyGridCtrl[] = {
     {WM_CREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnCreate_CMFCPropertyGridCtrl__IEAAHPEAUtagCREATESTRUCTW___Z},
     {WM_SIZE, 0, 0, 0, AfxSig_v_u_ii, impl__OnSize_CMFCPropertyGridCtrl__IEAAXIHH_Z},
     {WM_PAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnPaint_CMFCPropertyGridCtrl__IEAAXXZ},
-    {WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__get_accHelp_CMFCPropertyGridCtrl__UEAAJUtagVARIANT__PEAPEA_W_Z},
+    {WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CMFCPropertyGridCtrl__IEAAHPEAVCDC___Z},
     {WM_LBUTTONDOWN, 0, 0, 0, AfxSig_v_u_p, impl__OnLButtonDown_CMFCPropertyGridCtrl__IEAAXIVCPoint___Z},
     {WM_CANCELMODE, 0, 0, 0, AfxSig_v_v_v, impl__OnCancelMode_CMFCPropertyGridCtrl__IEAAXXZ},
     {WM_KILLFOCUS, 0, 0, 0, AfxSig_v_W_v, impl__OnKillFocus_CMFCPropertyGridCtrl__IEAAXPEAVCWnd___Z},

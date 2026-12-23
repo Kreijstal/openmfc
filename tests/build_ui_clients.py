@@ -18,7 +18,7 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
                'settings_store', 'document_templates', 'document_preview', 'user_tools',
                'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
-               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'combo_focus', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
+               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
 CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
@@ -133,13 +133,13 @@ def main():
                 'frame_menu', 'winapp_ex', 'context_menus', 'document_templates', 'view_stubs',
                 'settings_store', 'user_tools',
                 'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
-                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'combo_focus', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
             libs.extend(['gdiplus.lib', 'oleacc.lib'])
         if client == 'featurepack_visual':
             libs.append('uxtheme.lib')
         if client == 'sockets':
             libs.append('ws2_32.lib')
-        if client in ('internet_files', 'core_classes', 'combo_focus', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+        if client in ('internet_files', 'core_classes', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
             libs.append('wininet.lib')
         if client in SDK_CLIENTS:
             options.append('/D_AFXDLL')
