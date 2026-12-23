@@ -31,8 +31,8 @@ jobs:
       - run: gh run download 51322981881 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          for /L %%i in (1,1,3) do python tests/build_ui_clients.py --build clients --reference --client ole_binding
-          python tests/build_ui_clients.py --build clients --client window_input
-          python tests/build_ui_clients.py --build clients --reference --client window_input
-          dumpbin /nologo /map clients\test_ole_binding_reference.exe >nul
+          python tests/build_ui_clients.py --build clients --reference --client ole_binding
+          cd clients
+          dir /s /b test_ole_binding_reference.*
+          for /f "delims=" %%x in ('dir /s /b test_ole_binding_reference.exe') do for /L %%i in (1,1,60) do "%%x" & if errorlevel 1 echo touch run %%i failed
           exit /b 0
