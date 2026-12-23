@@ -2490,7 +2490,7 @@ COleControl::COleControl() {
     m_cxExtent = ::MulDiv(2540, 100, data.cxPixelsPerInch);
     m_cyExtent = ::MulDiv(2540, 50, data.cyPixelsPerInch);
     m_bAutoMenuEnable = 1;
-    m_bAutoClip = 1;                // left unset by the reference until a site is known
+    m_bAutoClip = 0;                // the container says whether it clips
     m_bCountOnAmbients = 1;
     m_sAppearance = 0;
     m_bEnabled = TRUE;

@@ -149,9 +149,6 @@ extern "C" int MS_ABI impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContaine
     (void)pContainer;
     (void)nID;
     (void)pClsid;
-    // Retail (default CWnd::CreateControlSite):
-    //   ENSURE_ARG(ppSite != NULL); *ppSite = NULL; return TRUE;
-    // The ENSURE_ARG throw path is mapped to a conservative FALSE here.
     if (!ppSite) {
         return FALSE;
     }
@@ -221,10 +218,6 @@ extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(
     if (!pThis) {
         return FALSE;
     }
-    // Retail: when there is no OLE control container, delegate to the static
-    // CWnd::ModifyStyle(HWND, DWORD, DWORD, UINT); otherwise the container
-    // handles style changes. OpenMFC has no control containers, so always use
-    // the static helper.
     return impl__ModifyStyle_CWnd__SAHPEAUHWND____KKI_Z(
         pThis->m_hWnd, dwRemove, dwAdd, nFlags);
 }
@@ -258,8 +251,6 @@ extern "C" void MS_ABI impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVC
     if (!pThis || !pThis->m_hWnd) {
         return;
     }
-    // Retail: SendMessage(m_hWnd, WM_PRINT, (WPARAM)pDC->m_hDC,
-    //                     PRF_ERASEBKGND | PRF_NONCLIENT | PRF_CLIENT | PRF_CHILDREN);
     HDC hdc = pDC ? pDC->GetSafeHdc() : nullptr;
     ::SendMessageW(pThis->m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(hdc), 0x1E);
 }
@@ -338,10 +329,6 @@ extern "C" void MS_ABI impl__RemoveRadioCheckFromGroup_CWnd__QEBAXPEBUCOleContro
     if (!pThis || !pThis->m_hWnd) {
         return;
     }
-    // Retail walks the group of radio buttons (starting from the OLE control
-    // site or window) and clears their checked state. Without OLE control
-    // containers, mirror the sibling CWnd::RemoveRadioCheckFromGroup(const
-    // CObject*) behavior: clear every auto-radio child button.
     for (HWND hChild = ::GetWindow(pThis->m_hWnd, GW_CHILD);
          hChild;
          hChild = ::GetWindow(hChild, GW_HWNDNEXT)) {
@@ -1252,9 +1239,9 @@ COleControlSiteOrWnd* CWnd::GetNextDlgTabItem(void* current, int previous) const
     return NavigateDialog(this, current, previous != FALSE, true);
 }
 
-// Only derived dialog hosts retain OLE dialog metadata. Both CWnd base
-// implementations resolve to the null-return entry at mfc140u RVA 0x71e0.
-_AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo() { return nullptr; }
+_AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo() {
+    return nullptr;   // only dialogs have it
+}
 BOOL CWnd::SetOccDialogInfo(_AFX_OCC_DIALOG_INFO*) { return FALSE; }
 
 COleControlSite* CWnd::GetOleControlSite(UINT p0) const
@@ -1684,52 +1671,18 @@ BOOL CWnd::PaintWindowlessControls(CDC* p0)
     }
     return ::InvalidateRect(m_hWnd, nullptr, FALSE);
 }
-// CWnd::PrepareForHelp -- transcribed from retail mfc140u RVA 0x28cf60 (the
-// non-virtual helper WinHelp calls first; the u symbol map has no name for it,
-// the byte-identical ANSI export ?PrepareForHelp@CWnd@@QEAAXXZ sits at
-// 0x28b3e0).  Retail:
-//     if (IsFrameWnd())                                   // vtable slot 86 (+0x2b0)
-//         ((CFrameWnd*)this)->ExitHelpMode();             // CFrameWnd slot 111 (+0x378)
-//     ::SendMessage(m_hWnd, WM_CANCELMODE, 0, 0);         // import slot 0x1802c7120 = SendMessageW
-//     SendMessageToDescendants(m_hWnd, WM_CANCELMODE, 0, 0, TRUE, TRUE);   // 0x28e600
-//     CWnd* pWnd = GetTopLevelParent();                   // 0x28e2e0
-//     if (pWnd == NULL) AfxThrowInvalidArgException();    // 0x227720
-//     ::SendMessage(pWnd->m_hWnd, WM_CANCELMODE, 0, 0);
-//     SendMessageToDescendants(pWnd->m_hWnd, WM_CANCELMODE, 0, 0, TRUE, TRUE);
-//     HWND hCapture = ::GetCapture();                     // import slot 0x1802c6bc0
-//     if (hCapture != NULL) ::SendMessage(hCapture, WM_CANCELMODE, 0, 0);
-// Deviations: OpenMFC objects carry no MSVC vtable, so IsFrameWnd is answered by
-// IsKindOf(RUNTIME_CLASS(CFrameWnd)) and ExitHelpMode is called through its
-// exported thunk (a client override of either is not reached).  This build's
-// GetTopLevelParent() supplies the native CWnd wrapper; its window handle is
-// used for the cancellation broadcasts.  This build's static
-// CWnd::SendMessageToDescendants(HWND, ...) (defined above in this file) is
-// NOT a transcription of retail 0x28e600: retail sends through
-// FromHandlePermanent when bOnlyPerm is set and recurses when bDeep is set,
-// whereas the OpenMFC helper ignores bOnlyPerm, always recurses and skips
-// invisible children when its fifth argument is set -- so the two
-// WM_CANCELMODE broadcasts here reach a different set of windows than retail's.
-// (Previously this member just called OnHelp(), which retail does not do.)
-void CWnd::PrepareForHelp()
-{
-    if (impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(this, impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ())) {
-        openmfc::detail::Virtual<111>(impl__ExitHelpMode_CFrameWnd__UEAAXXZ)(reinterpret_cast<CFrameWnd*>(this));
-    }
-    ::SendMessage(m_hWnd, WM_CANCELMODE, 0, 0);
-    SendMessageToDescendants(m_hWnd, WM_CANCELMODE, 0, 0, TRUE, TRUE);
-
-    CWnd* top=GetTopLevelParent();
-    HWND hWndTop=top ? top->GetSafeHwnd() : nullptr;
-    if (hWndTop == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    ::SendMessage(hWndTop, WM_CANCELMODE, 0, 0);
-    SendMessageToDescendants(hWndTop, WM_CANCELMODE, 0, 0, TRUE, TRUE);
-
-    HWND hWndCapture = ::GetCapture();
-    if (hWndCapture != nullptr) {
-        ::SendMessage(hWndCapture, WM_CANCELMODE, 0, 0);
-    }
+void CWnd::PrepareForHelp() {
+    // Help must not start while a window is in a mode such as dragging or an open menu.
+    auto cancelTree = [](HWND window) {
+        ::SendMessageW(window, WM_CANCELMODE, 0, 0);
+        ::EnumChildWindows(window, +[](HWND child, LPARAM) -> BOOL {
+            ::SendMessageW(child, WM_CANCELMODE, 0, 0);
+            return TRUE;
+        }, 0);
+    };
+    cancelTree(m_hWnd);
+    if (CWnd* top = GetTopLevelParent()) cancelTree(top->m_hWnd);
+    if (HWND capture = ::GetCapture()) ::SendMessageW(capture, WM_CANCELMODE, 0, 0);
 }
 // A message about a control goes to the map of the control itself, under the
 // numbers of the ON_..._REFLECT entries. Returns FALSE when it has no handler.
@@ -1913,76 +1866,33 @@ void CWnd::OnDrawIconicThumbnailOrLivePreview(CDC*& p0, CRect p1, CSize p2, int 
 // CWnd::WinHelp / WinHelpInternal
 // ---------------------------------------------------------------------------
 
-// CWnd::WinHelp -- transcribed from retail mfc140u RVA 0x28ce40 (CWnd vtable
-// slot 33; the u symbol map has no name for it, the byte-identical ANSI export
-// ?WinHelpA@CWnd@@UEAAX_KI@Z sits at 0x28b2c0).  Retail:
-//     CWinApp* pApp = AfxGetModuleState()->m_pCurrentWinApp;   // 0x133930, +8
-//     CWaitCursor wait;            // BeginWaitCursor on pApp (0x1de7b0); the
-//                                  // shared epilogue at 0x7687c runs
-//                                  // EndWaitCursor (0x1de7e0) on the way out
-//     PrepareForHelp();            // 0x28cf60, non-virtual
-//     CWnd* pWnd = GetTopLevelParent();                  // 0x28e2e0
-//     if (pWnd == NULL) AfxThrowInvalidArgException();   // 0x227720
-//     if (!::WinHelp(pWnd->m_hWnd, pApp->m_pszHelpFilePath /* +0xd0 */, nCmd, dwData))
-//         AfxMessageBox(AFX_IDP_FAILED_TO_LAUNCH_HELP /* 0xf107 */, MB_OK, (UINT)-1);  // 0x1cec70
-// (import slot 0x1802c7030 = WinHelpW.)  Retail dereferences pApp
-// unconditionally and passes m_pszHelpFilePath to ::WinHelp without testing it
-// for NULL; OpenMFC adds null guards on pThis and pApp only and likewise does
-// not test the path.  The app is reached through AfxGetApp() (this build's
-// AfxGetThread()-based stand-in for AfxGetModuleState()->m_pCurrentWinApp,
-// which is what the module-state shadow itself is populated from; see
-// detail/RegcoreSupport.cpp). GetTopLevelParent() returns the native wrapper,
-// whose window handle is used below (see PrepareForHelp).  The wait cursor is ended
-// before the ENSURE throw: retail's CWaitCursor is a stack object, so its
-// destructor runs during unwinding (that path is not visible in the linear
-// disassembly above).
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
 // Symbol: ?WinHelpW@CWnd@@UEAAX_KI@Z
 extern "C" void MS_ABI impl__WinHelpW_CWnd__UEAAX_KI_Z(CWnd* pThis, unsigned long long dwData, unsigned int nCmd) {
-    if (!pThis) {
-        return;
-    }
-    CWinApp* pApp = AfxGetApp();
-    if (!pApp) {
-        return;
-    }
-    impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(pApp);
+    CWinApp* app = AfxGetApp();
+    if (!app) return;
+    impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(app);
     pThis->PrepareForHelp();
-    CWnd* top=pThis->GetTopLevelParent();
-    HWND hWndTop=top ? top->GetSafeHwnd() : nullptr;
-    if (hWndTop == nullptr) {
-        impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pApp);
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    if (!::WinHelpW(hWndTop, pApp->m_pszHelpFilePath, nCmd, static_cast<ULONG_PTR>(dwData))) {
-        impl__AfxMessageBox__YAHIII_Z(0xf107 /* AFX_IDP_FAILED_TO_LAUNCH_HELP */, MB_OK, static_cast<UINT>(-1));
-    }
-    impl__EndWaitCursor_CCmdTarget__QEAAXXZ(pApp);
+    CWnd* top = pThis->GetTopLevelParent();
+    const BOOL shown = ::WinHelpW(top ? top->m_hWnd : pThis->m_hWnd, app->m_pszHelpFilePath, nCmd, dwData);
+    impl__EndWaitCursor_CCmdTarget__QEAAXXZ(app);
+    if (!shown) impl__AfxMessageBox__YAHIII_Z(0xf107 /* AFX_IDP_FAILED_TO_LAUNCH_HELP */, 0, 0xffffffff);
 }
 
-// CWnd::WinHelpInternal -- transcribed from retail mfc140u RVA 0x28d050 (CWnd
-// vtable slot 35; unnamed in the u map, the ANSI export sits at 0x28b4d0).
-// Retail:
-//     CWinApp* pApp = AfxGetModuleState()->m_pCurrentWinApp;   // 0x133930, +8
-//     if (pApp->m_eHelpType /* +0xe0 */ == afxHTMLHelp /* 1 */) {
-//         if (nCmd == HELP_CONTEXT /* 1 */)       nCmd = HH_HELP_CONTEXT;  // 0xf
-//         else if (nCmd == HELP_CONTENTS /* 3 */) nCmd = HH_DISPLAY_TOC;   // 1
-//         else if (nCmd == HELP_FINDER /* 0xb */) nCmd = HH_DISPLAY_TOPIC; // 0
-//         HtmlHelp(dwData, nCmd);                 // vtable slot 34 (+0x110)
-//     } else {
-//         WinHelp(dwData, nCmd);                  // vtable slot 33 (+0x108)
-//     }
-// DEVIATION: OpenMFC's CWinApp layout has no m_eHelpType (retail +0xe0 falls
-// inside _winapp_padding and nothing in this build writes it), so the app is
-// treated as afxWinHelp -- the value the retail CWinApp constructor stores
-// there (the `mov %esi,0xe0(%rbx)` with esi == 0 at 0x1cb842 inside
-// ??0CWinApp@@QEAA@PEB_W@Z, mfc140u) -- and the HtmlHelp branch above is not
-// reachable until that member exists.  The
-// call goes straight to the CWnd WinHelp export because objects in this build
-// carry no MSVC vtable (a client WinHelp override is not reached).
 // Symbol: ?WinHelpInternal@CWnd@@UEAAX_KI@Z
 extern "C" void MS_ABI impl__WinHelpInternal_CWnd__UEAAX_KI_Z(CWnd* pThis, unsigned long long dwData, unsigned int nCmd) {
-    if (!pThis) {
+    const CWinApp* app = AfxGetApp();
+    if (!app || app->m_eHelpType != 1 /* afxHTMLHelp */) {
+        pThis->WinHelp(dwData, nCmd);
         return;
     }
-    openmfc::detail::Virtual<33>(impl__WinHelpW_CWnd__UEAAX_KI_Z)(pThis, dwData, nCmd);
+    // The commands that exist in both systems have other numbers in HTML Help.
+    switch (nCmd) {
+    case HELP_CONTEXT: nCmd = 0x000f /* HH_HELP_CONTEXT */; break;
+    case HELP_FINDER: nCmd = 0x0000 /* HH_DISPLAY_TOPIC */; break;
+    case HELP_CONTENTS: nCmd = 0x0001 /* HH_DISPLAY_TOC */; break;
+    }
+    pThis->HtmlHelpW(dwData, nCmd);
 }

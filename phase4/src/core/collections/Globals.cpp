@@ -56,13 +56,6 @@
 
 
 
-// ---------------------------------------------------------------------------
-// CStringT<wchar_t> comparison helpers
-//
-// The ABI 'this' pointer is the exported CStringT<wchar_t,...> object, whose
-// memory layout (a single m_pszData pointer with a CStringData header stored
-// before the character buffer) is faithfully modelled by openmfc's CString.
-// ---------------------------------------------------------------------------
 
 
 
@@ -263,12 +256,8 @@ extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t* pszPath1,
 extern "C" int MS_ABI impl__ShowAppMessageBox_CWinApp__SAHPEAV1_PEB_WII_Z(
     CWinApp*, const wchar_t*, unsigned int, unsigned int);
 // Symbol: ?AfxMessageBox@@YAHPEB_WII@Z
-extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* lpszText, UINT nType, UINT nIDHelp)
-{
-    // Retail 0x1cec10: let the current application's virtual hook choose the UI.
-    CWinApp* app = AfxGetApp();
-    if (app)
-        return openmfc::detail::FrameSlotCall<0x178, int>(app, lpszText, nType, nIDHelp);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* lpszText, UINT nType, UINT nIDHelp) {
+    if (CWinApp* app = AfxGetApp()) return app->DoMessageBox(lpszText, nType, nIDHelp);
     return impl__ShowAppMessageBox_CWinApp__SAHPEAV1_PEB_WII_Z(nullptr, lpszText, nType, nIDHelp);
 }
 // AfxMessageBox (ID)

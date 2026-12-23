@@ -116,13 +116,10 @@ public:
 };
 }
 
-// mfc140u 0x8ee80 and 0x8eb40 serialize the toolbar to a temporary file.
-// CFile(HANDLE) borrows its handle, so the hash can rewind it for each load.
 BOOL CMenuHash::LoadMenuBar(HMENU menu, CMFCToolBar* toolbar) {
-    if (!menu || !toolbar) AfxThrowInvalidArgException();
-    const auto handle = m_StoredMenues.Lookup(menu);
-    if (!handle || ::SetFilePointer(handle, 0, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
-        return FALSE;
+    if (!toolbar) return FALSE;
+    auto handle = m_StoredMenues.Lookup(menu);
+    if (!handle || ::SetFilePointer(handle, 0, nullptr, FILE_BEGIN) == INVALID_SET_FILE_POINTER) return FALSE;
     CFile file(handle);
     CArchive archive(&file, CArchive::load);
     ActiveArchive active(m_bIsActive);

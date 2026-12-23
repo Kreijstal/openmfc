@@ -209,24 +209,16 @@ extern "C" CFrameWnd* MS_ABI impl__CreateOleFrame_CDocTemplate__QEAAPEAVCFrameWn
     return pThis ? pThis->CreateOleFrame(parent, document, createView) : nullptr;
 }
 
-// Retail mfc140u RVA 0x226730 loads the registered server frame as a child and
-// passes the server's view class in the creation context only when requested.
 CFrameWnd* CDocTemplate::CreateOleFrame(CWnd* parent, CDocument* document, BOOL createView) {
-    auto state = g_templateExtraStates.find(this);
-    if (state == g_templateExtraStates.end() || !state->second.oleFrameClass) return nullptr;
-    const auto& server = state->second;
-    if (!server.oleFrameClass->IsDerivedFrom(RUNTIME_CLASS(CFrameWnd))) return nullptr;
-
-    const UINT frameId = server.oleInPlaceServerId;
+    if (!m_pOleFrameClass) return nullptr;
+    auto* frame = static_cast<CFrameWnd*>(m_pOleFrameClass->CreateObject());
+    if (!frame) return nullptr;
     CCreateContext context{};
     context.m_pCurrentDoc = document;
+    context.m_pNewViewClass = createView ? m_pOleViewClass : nullptr;
     context.m_pNewDocTemplate = this;
-    if (createView) context.m_pNewViewClass = server.oleViewClass;
-    auto* frame = static_cast<CFrameWnd*>(server.oleFrameClass->CreateObject());
-    if (!frame) return nullptr;
-    openmfc::detail::WindowCreationOwner owner(frame);
-    if (!frame->LoadFrame(frameId, WS_CHILD | WS_CLIPSIBLINGS, parent, &context)) return nullptr;
-    return static_cast<CFrameWnd*>(owner.Release());
+    // A frame that fails to load deletes itself.
+    return frame->LoadFrame(m_nIDServerResource, WS_CHILD | WS_CLIPSIBLINGS, parent, &context) ? frame : nullptr;
 }
 static_assert(sizeof(CDocTemplate) == 0xf0 && offsetof(CDocTemplate, m_nIDResource) == 0x98);
 static_assert(offsetof(CDocTemplate, m_pDocClass) == 0xb0);

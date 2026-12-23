@@ -191,19 +191,18 @@ extern "C" int MS_ABI impl__ItemHasChildren_CTreeCtrl__QEBAHPEAU_TREEITEM___Z(
     TVITEMW item = {};
     return TreeCtrlGetItem(TreeCtrlHwnd(pThis), hItem, TVIF_CHILDREN, &item) ? (item.cChildren != 0) : FALSE;
 }
-// Retail OnDestroy at RVA 0x295d80 (mfc140u) calls its image-list helper at
-// RVA 0x2773b0 (mfc140u) for types 0 and 2, then tail-jumps to CWnd::OnDestroy
-// at RVA 0x28b840 (mfc140u). The helper clears each control list only when
-// FromHandlePermanent finds an MFC wrapper.
+extern "C" void MS_ABI impl__RemoveImageList_CTreeCtrl__IEAAXH_Z(CTreeCtrl* pThis, int nImageList);
 // Symbol: ?OnDestroy@CTreeCtrl@@QEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CTreeCtrl__QEAAXXZ(CTreeCtrl* pThis) {
-    RemoveTreeCtrlImageList(pThis, 0);
-    RemoveTreeCtrlImageList(pThis, 2);
-    impl__OnDestroy_CWnd__IEAAXXZ(static_cast<CWnd*>(pThis));
+    // The image lists can be permanent objects that outlive the control.
+    impl__RemoveImageList_CTreeCtrl__IEAAXH_Z(pThis, TVSIL_NORMAL);
+    impl__RemoveImageList_CTreeCtrl__IEAAXH_Z(pThis, TVSIL_STATE);
+    pThis->CWnd::OnDestroy();
 }
 // Symbol: ?RemoveImageList@CTreeCtrl@@IEAAXH@Z
 extern "C" void MS_ABI impl__RemoveImageList_CTreeCtrl__IEAAXH_Z(CTreeCtrl* pThis, int nImageList) {
-    ::SendMessageW(TreeCtrlHwnd(pThis), TVM_SETIMAGELIST, nImageList, 0);
+    const HWND tree = TreeCtrlHwnd(pThis);
+    if (::SendMessageW(tree, TVM_GETIMAGELIST, nImageList, 0)) ::SendMessageW(tree, TVM_SETIMAGELIST, nImageList, 0);
 }
 // Symbol: ?SetCheck@CTreeCtrl@@QEAAHPEAU_TREEITEM@@H@Z
 extern "C" int MS_ABI impl__SetCheck_CTreeCtrl__QEAAHPEAU_TREEITEM__H_Z(
