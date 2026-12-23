@@ -1,0 +1,3 @@
+#!/bin/bash
+# ./todo : how many bodies are missing in the files of the batch
+cd "$(dirname "$0")"; for f in $(cat batch.txt); do echo "$(grep -o '{ REWRITE; }' src/$f | wc -l) $f"; done

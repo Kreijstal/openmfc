@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+# ./run-probe NAME [ref|our] : compiles probes/NAME.cpp against the public MFC headers and runs it with
+# Microsoft's DLL (ref) and ours (our). Prints both outputs, or "same" when they are equal.
+import sys,subprocess,os,pathlib,shutil
+W=pathlib.Path(__file__).resolve().parent; S=W.parent.parent; N=int(W.name)
+sys.dont_write_bytecode=True; sys.path.insert(0,str(W/'src/phase4/scripts'))
+import build_msvc as b
+src=W/'probes'/(sys.argv[1].removesuffix('.cpp')+'.cpp'); sdk=S/'tc/msvc-dl'
+fl,libs=b.compile_flags(sdk,'clang-cl'); fl=[f for f in fl if not f.startswith(('/DOPENMFC','/FI')) and f not in('/I'+str(b.ROOT/'include'),'/I'+str(b.ROOT/'phase4/src'))]
+m=b.latest(sdk/'VC/Tools/MSVC')/'atlmfc'; fl+=['/I'+str(m/'include'),'/I'+str(W/'probes'),'/D_AFXDLL','/w']; libs.append(m/'lib/x64')
+env=dict(os.environ,PATH=f'{S}/tc/bin:'+os.environ['PATH'],CL='/D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH',XDG_RUNTIME_DIR='/run/user/0',WINEPREFIX=str(W/'wp'),WINEDEBUG='-all',WINEDLLOVERRIDES='msvcp140,vcruntime140,vcruntime140_1,mfc140u=n;mscoree,mshtml=')
+res={}
+for k in ([sys.argv[2]] if len(sys.argv)>2 else ['ref','our']):
+    ref=k=='ref'; d=W/'run'/k; d.mkdir(parents=True,exist_ok=True)
+    for p in ['Microsoft.VC*.CRT/*.dll']+(['Microsoft.VC*.MFC/mfc140u.dll'] if ref else []):
+        for l in (sdk/'VC/Redist/MSVC').glob('*/x64/'+p):
+            if not (d/l.name).exists(): shutil.copy2(l,d/l.name)
+    if not ref:
+        for x in('openmfc.dll','openmfc.lib'): shutil.copy2(W/'out'/x,d/x)
+    o=d/(src.stem+'.obj'); e=d/(src.stem+'.exe'); e.unlink(missing_ok=True)
+    p=subprocess.run(b.compile_command(src,o,'clang-cl',fl),cwd=d,env=env,capture_output=True,text=True)
+    if p.returncode==0:
+        p=subprocess.run(['lld-link','/nologo','/subsystem:console','/out:'+str(e),*['/libpath:'+str(p) for p in libs],str(o),*'uxtheme.lib ws2_32.lib wininet.lib kernel32.lib user32.lib gdi32.lib comctl32.lib comdlg32.lib shell32.lib ole32.lib oleaut32.lib uuid.lib advapi32.lib gdiplus.lib oleacc.lib msimg32.lib shlwapi.lib odbc32.lib winspool.lib'.split(),'mfc140u.lib' if ref else 'openmfc.lib','atls.lib'],cwd=d,env=env,capture_output=True,text=True)
+    if p.returncode: print(k,'does not build:\n'+'\n'.join(l for l in (p.stdout+p.stderr).split('\n') if 'error' in l)[:3000]); sys.exit(1)
+    try: r=subprocess.run(['timeout','-s','KILL','40','xvfb-run','-n',str(200+N*50+(0 if ref else 20)),'-a','wine',str(e)],cwd=d,env=env,capture_output=True,timeout=45); out=''.join(l+'\n' for l in r.stdout.decode('utf-8','replace').splitlines() if 'X conn' not in l); res[k]=out+(f'exit {r.returncode}\n' if r.returncode else '')
+    except subprocess.TimeoutExpired as x: res[k]=(x.stdout or b'').decode('utf-8','replace')+'timed out\n'
+    subprocess.run(['pkill','-9','-f',str(e)])
+if len(res)==2 and res['ref']==res['our']: print(res['ref']+'== same with both')
+else:
+    for k,v in res.items(): print(f'== {k} ('+('Microsoft' if k=='ref' else 'OpenMFC')+')\n'+v)

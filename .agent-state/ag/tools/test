@@ -1,0 +1,4 @@
+#!/bin/bash
+# ./test CLIENT... : runs test clients of the repository (tests/test_CLIENT.cpp) with out/openmfc.dll
+W=$(cd "$(dirname "$0")"; pwd); S=$W/../..; A=(); for c in "$@"; do A+=(--client $c); done
+PATH=$S/tc/bin:$PATH CL=/D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH XDG_RUNTIME_DIR=/run/user/0 WINEPREFIX=$W/wp WINEDEBUG=-all python3 $W/src/tests/build_ui_clients.py --build $W/out --sdk $S/tc/msvc-dl "${A[@]}" 2>&1 | grep -av "X conn\|^Building\|warning"

@@ -1,0 +1,75 @@
+# Problems to fix after the rewrite (collected from agent reports)
+- (from the first phase, details lost with the first machine) CDC BindDC state map; SQLSetStmtOption instead of SQLSetStmtAttr; OnActivateFrame on frame destruction; splitter cursors; COleClientItem::Close OLE_CHANGED_STATE; CDialog::CreateIndirect font; CWnd::EnableToolTips/GrayCtlColor; ModuleThreadStateSupport.h last members; message 0xBE10; afxole.h TryInvokeHelperV declaration; HandleWindowlessMessage; CDataSourceControl; GetMiscStatus once more; CBaseTabbedPane::ShowTab; CDockablePane style 0 / m_pDockSite; CDockingManager RemovePaneFromDockManager/OnPaneContextMenu; CMFCBaseTabCtrl accessibility; AdjustDockingLayout of dock rows; CMFCToolBarImages::FillDitheredRect
+- CTagManager::ExcludeTag: always trim; last argument TRUE also removes one pair of enclosing quotes
+- CMFCControlContainer.cpp has its own MaskedEdit class that halves WM_GETTEXT and maps EN_UPDATE to OnUpdateR: check, probably remove
+- menu/StaticData.cpp: m_bShowAllMenusDelay should start as 1
+- CKeyboardManager::TranslateCharToUpper(0x61) returns 0 in Microsoft's, 0x41 in ours
+- CMFCToolBarImages::AddImage: a bitmap larger than one cell is split into several images
+- Docking: DockPane without EnableDocking does nothing; OnBeforeChangeParent not called for toolbars; dock site kept after floating; saved pane ID and alignment 0
+- Notifications of a child control that is not a toolbar button do not reach the frame
+- A button dropped through OLE loses m_bText
+- EnableCustomizeButton should go through InsertButton
+- Toolbar pixels: separator, hot, pressed, checked, disabled drawing differ (visual manager / button code)
+- CFrameWndEx::PreTranslateMessage (check MDI/OLE frames): when a control on a toolbar has the focus, return FALSE without accelerators (second argument of KeyPressed via HandleFrameInput; do not call ProcessKeyboard twice)
+- CFrameWndEx::OnSize must update an owner-drawn caption (UpdateCaption while hidden, region when visible)
+- CMDIFrameWndEx / CMDIChildWndEx allocate their FrameImpl separately instead of in m_Impl: inline SDK accessors read zeros (batches 15/16)
+- CDockingManager/BuildPanesMenu: "toolbars only" treated as ID base, separators and Customize item missing
+- Ribbon popups do not set m_pParentRibbonElement; quick-customize pane items get disabled by command update; CMFCRibbonMiniToolBar::Show opens no active popup
+- MenuTearOffSupport.h: Save/Load/Has/RemoveTearOffProfile declarations unused
+- leftover address comments: CMFCPopupMenu.cpp, CMFCRibbonBar.cpp, MfccoreSupport.h, CMFCStatusBar.cpp:105
+- CMFCVisualManager: base painting uses fixed colours instead of the global ones (bar background, separator, gripper, pane/mini frame border, caption bar button border, property grid); constructor defaults wrong (shadow depth 6; margins 12; group offset 15; caption height 25, offsets 13/7; tasks offsets 12/5/4; ShadowHighlightedImage, FrameMenuCheckedItems FALSE); non-temporary manager refreshes global colours
+- openmfc.dll has no menu image bitmaps: CMenuImages::Draw paints nothing (arrows, close glyphs). Needs own drawings, not the SDK's bitmaps
+- CDrawingManager::DrawShadow throws when given the two save bitmaps; then compare OnDrawMenuShadow for other depths, RTL, base colour, 8 bpp
+- CMFCPopupMenuBar client area 6 pixels smaller outside a popup menu
+- CMFCVisualManager::OnDrawTasksGroupIcon painted no icon
+- detail::visual DrawRibbon/DrawTab paint invented colours (reference output archived: p16m7.ref, p17m7.ref of batch 35)
+- CMFCVisualManagerOfficeXP: agent read leftover helper names (Blend255, Mix5to1) before deleting them; have the colour formulas checked by an agent that did not
+- CTagManager ParseColor("1,2,3") fails, ParseColorHEX swaps red/blue, ParseSize accepts "1 2" and "5;6" (probe c1 of batch 39 lists all)
+- Saving a live ribbon bar without a window: Microsoft writes an empty CATEGORY_MAIN, ours the categories (probe u2 of batch 39); test_ribbon_xml expects ours: check with Microsoft's DLL
+- test_ribbon_xml line 91 loads UTF-16 without byte order mark: fails with Microsoft's DLL under Wine too; add the mark and the client passes
+- Batches with visual managers (Office2003, VS2008, 2007, Windows): unmarked helpers (DM_Blend255, x.c110 ...) are transcribed too: strip them before an agent starts
+- !! USER VISIBLE: openmfc.rc lacks dialog templates of the customize pages (Commands, Options, ...): CMFCToolBarsCustomizeDialog::Create throws CResourceException without the program's own afxribbon.rc. Write own templates
+- !! USER VISIBLE: CPropertySheet::PreTranslateMessage must destroy a modeless sheet when PSM_GETCURRENTPAGEHWND returns null (X leaves an empty sheet); OnSysCommand(SC_CLOSE) bypasses WM_CLOSE
+- CPropertySheet::Create on failure calls PostNcDestroy; Microsoft's does not
+- CMFCToolBarButton::CopyFrom must call the virtual SetImage; IsEditable must check the user tools entry command (then remove the check in CMFCToolBarsCustomizeDialog::AddButton)
+- Submenu items of CMFCToolBarMenuButton get no images; button properties dialog does not send AFX_WM_RESETTOOLBAR; CMFCOutlookBarToolBar not disabled during customization; CMDIFrameWndEx::Create: MDI client not subclassed, no tab control; customize mode causes no RecalcLayout
+- comments with offsets/addresses: Commands and Keyboard pages, CMFCToolBarsMenuPropertyPage.cpp
+- test_ole_binding crashes at random with Microsoft's DLL on Windows (1 of 41, 5 of 60): cause unknown, perhaps a write past a heap block in the test itself (write at a page boundary seen); the reference run repeats it
+- CMFC_misc_stubs.cpp: comments with registers / "real MFC"
+- CDockBar::OnEraseBkgnd: REBAR background unchecked with a gradient theme on real Windows
+- !! USER VISIBLE: DDX_Text for numbers accepts "abc" and empty text as 0; Microsoft shows a prompt and throws CUserException; overflow wraps (99999999999 -> 1215752191); DDV_MinMaxInt and DDV_MaxChars fail without their message box (detail/DdxCore.h, core/runtime/DdxExchange.cpp)
+- CDialogEx::PreTranslateMessage must call CDialogImpl::PreTranslateMessage (keys do not reach an open menu)
+- AfxMessageBox(UINT,...): help id -1 must become the prompt id
+- COleCurrency::Format of an invalid value; CRecordset constructor leaves m_bDeleted uninitialised; CDateTimeCtrl::SetRange(COleDateTime) ignores the status
+- CMFCPopupMenu: no shadow areas in CheckArea, Create already makes the menu active, object not deleted with its window, a second submenu level did not open in a probe
+- Dialog template without a font: size differs (406x232 instead of 306x195 with CDialogEx)
+- openmfc.rc: bitmap 17019 (navigation buttons) missing; string 17024 is "Other Task Panes"
+- CDockablePane::Serialize writes 36 bytes fewer than Microsoft's (rectangles and more)
+- CPane::FloatPaneWindow must call the virtual CreateDefaultMiniframe; CDockablePane::Create: create without title, set it afterwards (workaround in CMFCTasksPane::OnCreate)
+- detail/CMemDCSupport: embedded m_dcMem has no vtable; virtual calls on it crash
+- CMFCCaptionMenuButton::ShowMenu with an OS menu also posts WM_COMMAND (Microsoft does not); menu position differs
+- CMFCVisualManager::OnDrawTask should select its font (then CMFCTasksPane need not)
+- Popup menus as a whole (batch 43 report, archived in done/43): Mfc06MsgmapSupport.cpp popupMenuBarEntries needs create, destroy, nccalcsize, ncpaint, timer, mouse and the two toolbar commands; CMFCToolBar.cpp NeedsCommonControl must drop CMFCPopupMenuBar; CMFCToolBarMenuButton::OnCalculateSize 15 px too narrow and 3 too low, OnClick must call StartPopupMenuTimer, OpenPopupMenu FALSE when open and opens for ID 0/empty submenu; CMFCPopupMenu: not deleted when closed, null menu, submenu closes its parent; CCommandManager helper for GetMenuUserImage
+- !! CDocument never calls the data recovery handler; CFrameWnd ignores it when a session ends; Exact sequences: agent report of batch 61: OnNewDocument->CreateDocumentInfo; OnIdle->GetSaveDocumentInfoOnIdle, AutosaveDocumentInfo(this,TRUE); DoSave to own path->UpdateDocumentInfo; SaveModified asks GetShutdownByRestartManager; OnCloseDocument asks it, RemoveDocumentInfo only if FALSE; WM_QUERYENDSESSION with ENDSESSION_CLOSEAPP: no SaveModified; WM_ENDSESSION: SetShutdownByRestartManager(TRUE); WM_CLOSE: AutosaveAllDocumentInfo, SaveOpenDocumentList
+- then CWinAppEx::GetRegSectionPath without a registry key must throw CInvalidArgException; GetAppRegistryKey returns a usable key without one
+- CSettingsStore::Read binary: report size when type is wrong; SaveTearOffMenus creates ControlBars-TearOff without manager; DockingPaneAndPaneDividers 8 extra bytes; CTaskDialog: expansion button and empty texts missing; AfxOleInit in console probe; OpenMfcCurrentAppID unused
+- CMenuTearOffManager::Initialize: same argument checks as EnableTearOffMenus
+- AfxMessageBox(UINT) with an unknown string must still call DoMessageBox
+- CWnd::GetDlgCtrlID for a windowless control returns the site's ID; CWnd::PreTranslateMessage never does the tooltip hit test after EnableToolTips
+- CHtmlView::PutProperty(short) must send VT_I2; PutProperty(LPCTSTR nullptr) a null BSTR
+- ClassTableData.cpp: CDHtmlElementEventSink has an empty destructor entry (workaround in its file); ViewrichSupport DDXDHtmlText unused; afxwin.h: CDHtmlDialog extra virtual OnDDXError(LPCWSTR,LPCWSTR); comment "add $0x48" in detail/CCmdTargetVirtualsSupport.h
+- Property grid: afxmfc.h should declare the real members (CMFCPropertyGridMembers.h has them); Color/File/Font property files still use the side table (bridge ShowToDerivedClasses, TakeButtonOfDerivedClass, IsColor, ColorEditProc; Color: m_dwFlags=1, shift edit rectangle, own CMFCMaskedEdit; File flag 2; Font flag 2, m_bAllowEdit FALSE); MfccoreSupport helpers unused; visual manager GetPropertyGridGroupColor/TextColor by m_bControlBarColors
+- CCmdTargetInvoke.cpp CallMemberFunc: argument error for a wrong number of arguments, DISP_E_PARAMNOTOPTIONAL for missing ones (rules in PushStackArgs, CCmdTarget.cpp)
+- CMFCVisualManagerOffice2007::SetStyle must call OnUpdateSystemColors of the existing manager; SetDefaultManager(NULL) leaves the class NULL
+- CMultiPaneFrameWnd::GetPane must call virtual GetFirstVisiblePane; its client area starts 30 px higher than Microsoft's
+- CMDIChildWndEx: docking manager has no parent frame; CDockingManager lacks the public layout (m_pParentWnd)
+- afxmfc.h: CGlobalUtils::FlipRect parameter is int nDegrees
+- !! USER VISIBLE: print preview does not exist: CView::DoPrintPreview is a stub, openmfc.rc lacks dialog 16658 (IDD_AFXBAR_RES_PRINT_PREVIEW) and AFX_IDD_PREVIEW_TOOLBAR 30723. On failure DoPrintPreview must not free the state (AFXPrintPreview does)
+- core/runtime/Globals.cpp: AfxRegisterClass notes class names only when m_bDLL; AfxRegisterWndClass must note names
+- CMFC_misc_stubs.cpp: AfxUnmergeMenus and the registration tables stayed close to the old code: rewrite by an agent that has not seen them
+- !! COleControl::DoPropExchange exchanges nothing in ours; Microsoft's: _ExtentX, _ExtentY, _StockProps, Caption, Text, ForeColor, BackColor, Font, BorderStyle, Enabled, Appearance (probe p12 of batch 2)
+- PX_VBXFontConvert: note uninitialised values in Microsoft's
+- (batch 67, lost, will be reported again) CMFCBaseTabCtrl: m_bAutoDestroyWindow ignored and default TRUE instead of FALSE, OnChangeTabs called after the layout, plain windows count as detachable; CBaseTabbedPane/CDockablePane defaults (m_bSetCaptionTextToTabName TRUE, m_dwEnabledAlignment CBRS_ALIGN_ANY, m_nID, minimum size, m_pDockSite, m_pTabWnd after destroy, GetDockingStatus); CSettingsStore::Read of an empty value returns FALSE; CMemDC buffers also when m_bUseMemoryDC is 0; template 17004 missing in openmfc.rc; OutlookBarTabCtrl in detail header must not be final; text height with large fonts 41 (ours 38)
+- UTF-16 texts in PX_String with a literal default: Microsoft writes one character (batch 2)
+- Overrides: about 228 calls that skip overridable functions were known before the rewrite (list lost; find them again with the overrides test)
+- Closing the main frame: ours posts WM_QUIT where Microsoft's shows none in probe closef (CFrameWnd, CFrameWndEx, CMDIFrameWndEx as m_pMainWnd): check CWnd::OnNcDestroy

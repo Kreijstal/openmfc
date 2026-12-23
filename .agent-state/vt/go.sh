@@ -1,0 +1,3 @@
+# go.sh : builds master's working tree into $S/build-vt and copies the DLL to dev/vt
+S=/tmp/claude-0/-home-user-openmfc/7f9baf88-242c-5d11-b3f0-13853e1c96f6/scratchpad; export PATH=$S/tc/bin:$PATH CL=/D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH; mkdir -p $S/dev/vt $S/build-vt
+cd $S/master; if python3 $S/vt/bm.py --build $S/build-vt --sdk $S/tc/msvc-dl --compiler clang-cl --jobs ${J:-4} > $S/vt/go.log 2>&1; then cp $S/build-vt/openmfc.dll $S/build-vt/openmfc.lib $S/dev/vt/; echo built; else echo "BUILD FAILED"; grep -a "error" $S/vt/go.log | sort -u | cut -c1-260 | head -12; for l in $(grep -a "^FAILED:" $S/vt/go.log | sed 's/.*see //'); do grep -a "error" $l | cut -c1-260 | head -5; done; exit 1; fi
