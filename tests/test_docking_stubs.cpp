@@ -270,6 +270,7 @@ void checkRecentFiles(void* pane) {
     auto refresh = load<int (*)(void*, int, int)>("?AddMRUFilesList@CMFCTasksPane@@QEAAHHH@Z");
     auto locate = load<BOOL (*)(void*, UINT, int*, int*)>("?GetTaskLocation@CMFCTasksPane@@QEBAHIAEAH0@Z");
     CHECK(refresh(pane, 0, 4) == -1);
+    CHECK(load<int (*)(void*, LPCWSTR)>("?AddPage@CMFCTasksPane@@QEAAHPEB_W@Z")(pane, L"Files") == 0);
     CHECK(addGroup(pane, 0, L"Files", FALSE, FALSE, nullptr) == 0);
     CHECK(addTask(pane, 0, L"New", -1, 100, 0) == 0);
     CHECK(refresh(pane, 0, 4) == 0);
@@ -330,7 +331,14 @@ void checkTasksWindow(HWND parent, void* owner) {
         "?GetTask@CMFCTasksPane@@QEBAPEAVCMFCTasksPaneTask@@HH@Z");
     auto repos = load<int (*)(void*, BOOL)>("?ReposTasks@CMFCTasksPane@@MEAAHH@Z");
     auto hit = load<void* (*)(void*, POINT)>("?TaskHitTest@CMFCTasksPane@@IEBAPEAVCMFCTasksPaneTask@@VCPoint@@@Z");
-    enable(pane, TRUE, 123, {16, 16}, {22, 22});
+    // Before there is a window the settings are kept, and the call reports an error.
+    bool early = false;
+    try {
+        enable(pane, TRUE, 123, {16, 16}, {22, 22});
+    } catch (...) {
+        early = true;
+    }
+    CHECK(early);
     CHECK(*reinterpret_cast<BOOL*>(pane + 0x4e4) && *reinterpret_cast<UINT*>(pane + 0x54c) == 123);
     CHECK(reinterpret_cast<SIZE*>(pane + 0x598)->cx == 22 && !repos(pane, TRUE));
     RECT bounds{10, 10, 330, 305};
@@ -393,8 +401,10 @@ void checkTasksWindow(HWND parent, void* owner) {
         SendMessageW(hwnd, WM_MOUSEMOVE, 0, groupPoint);
         SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, groupPoint);
         SendMessageW(hwnd, WM_LBUTTONUP, 0, groupPoint);
-        for (int i = 0; i < 40 && *reinterpret_cast<void**>(pane + 0x7b0); ++i)
+        for (int i = 0; i < 40 && *reinterpret_cast<void**>(pane + 0x7b0); ++i) {
+            Sleep(30);  // the animation follows the clock
             SendMessageW(hwnd, WM_TIMER, 0xec0b, 0);
+        }
         CHECK(*reinterpret_cast<BOOL*>(group + 0x58) == collapsed);
         CHECK(!*reinterpret_cast<void**>(pane + 0x7b0));
         CHECK(IsWindowVisible(edit) == !collapsed);
@@ -402,12 +412,11 @@ void checkTasksWindow(HWND parent, void* owner) {
     collapse(TRUE);
     collapse(FALSE);
     CHECK(load<int (*)(void*, LPCWSTR)>("?AddPage@CMFCTasksPane@@QEAAHPEB_W@Z")(pane, L"More") == 1);
-    CHECK(IsWindowVisible(toolbar));
     CHECK(addGroup(pane, 1, L"Other", FALSE, FALSE, nullptr) == 1);
     CHECK(addTask(pane, 1, L"Close", -1, 2002, 0) == 0);
     auto activate = load<void (*)(void*, int)>("?SetActivePage@CMFCTasksPane@@QEAAXH@Z");
     activate(pane, 1);
-    CHECK(!IsWindowVisible(edit));
+    CHECK(!IsWindowVisible(edit) && IsWindowVisible(toolbar));
     CHECK(SendMessageW(toolbar, TB_ISBUTTONENABLED, 0x427c, 0));
     SendMessageW(hwnd, WM_COMMAND, 0x427c, 0);
     CHECK(IsWindowVisible(edit));
