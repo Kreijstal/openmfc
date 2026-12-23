@@ -186,7 +186,7 @@ jobs:
         path: build-phase4
 
     - name: Install Wine and MinGW C compiler
-      timeout-minutes: 5
+      timeout-minutes: 15
       run: |
         sudo apt-get update
         sudo apt-get install -y wine wine64 gcc-mingw-w64-x86-64
