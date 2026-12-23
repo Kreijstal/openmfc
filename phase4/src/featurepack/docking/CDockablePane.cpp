@@ -720,6 +720,10 @@ extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__
     ::ShowWindow(pane->m_hWnd, SW_SHOWNOACTIVATE);
     ::ShowWindow(divider->m_hWnd, SW_SHOWNOACTIVATE);
     manager->RecalcLayout();
+    const HWND window = pane->m_hWnd;
+    if (previous != owner->m_hWnd) pane->OnAfterChangeParent(CWnd::FromHandle(previous));
+    if (CWnd::FromHandlePermanent(window) != pane) return TRUE;
+    pane->OnAfterDock(nullptr, requested, static_cast<AFX_DOCK_METHOD>(5));   // DM_STANDARD
     return TRUE;
 }
 // Symbol: ?ShowPane@CDockablePane@@UEAAXHHH@Z
@@ -2065,9 +2069,11 @@ extern "C" void MS_ABI impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z
     }
     const int saved = ::SaveDC(dc);
     if (!saved) return;
-    ::FillRect(dc, pRectCaption, ::GetSysColorBrush(active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION));
+    const CRect captionButtons(title.right, pRectCaption->top, pRectCaption->right, pRectCaption->bottom);
+    const COLORREF textColor = CMFCVisualManager::GetInstance()->OnDrawPaneCaption(
+        pDC, dockable ? static_cast<CDockablePane*>(pThis) : nullptr, active, *pRectCaption, captionButtons);
     ::SetBkMode(dc, TRANSPARENT);
-    ::SetTextColor(dc, ::GetSysColor(active ? COLOR_CAPTIONTEXT : COLOR_INACTIVECAPTIONTEXT));
+    ::SetTextColor(dc, textColor);
     NONCLIENTMETRICSW metrics{sizeof(metrics)};
     HFONT font = nullptr;
     if (::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0))

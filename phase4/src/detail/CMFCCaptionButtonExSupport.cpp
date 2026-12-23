@@ -46,7 +46,7 @@ void MS_ABI vt_AssertValid_Cmfccaptionbuttonex(void* pThis) {
 }
 void MS_ABI vt_Dump_Cmfccaptionbuttonex(void* pThis, void* /*dc*/) {
     if (!pThis) return;
-    static_cast<CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 void* MS_ABI vt_GetRect(void* pThis, void* retbuf) {
     S_Cmfccaptionbuttonex* self = (S_Cmfccaptionbuttonex*)pThis;

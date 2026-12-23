@@ -110,16 +110,15 @@ extern "C" void MS_ABI impl__OnFileOpen_CDocManager__UEAAXXZ(CDocManager* pThis)
 extern "C" int MS_ABI impl__SaveAllModified_CDocManager__UEAAHXZ(CDocManager* pThis) {
     if (!pThis) return TRUE;
     for (CDocTemplate* tpl : g_docManagerStates[pThis].templates) {
-        if (!SaveTemplateDocuments(tpl)) return FALSE;
+        if (!tpl->SaveAllModified()) return FALSE;
     }
     return TRUE;
 }
 // Symbol: ?CloseAllDocuments@CDocManager@@UEAAXH@Z
 extern "C" void MS_ABI impl__CloseAllDocuments_CDocManager__UEAAXH_Z(CDocManager* pThis, int bEndSession) {
-    (void)bEndSession;
     if (!pThis) return;
     for (CDocTemplate* tpl : g_docManagerStates[pThis].templates) {
-        CloseTemplateDocuments(tpl);
+        tpl->CloseAllDocuments(bEndSession);
     }
 }
 // Symbol: ?DoPromptFileName@CDocManager@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z

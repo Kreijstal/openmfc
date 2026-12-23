@@ -10,10 +10,12 @@
 #include "detail/WincoreSupport.h"
 #include "detail/WindowCreationSupport.h"
 #include "openmfc/afxole.h"
+#include <cwchar>
 #include <algorithm>
 #include <cstring>
 #include <dde.h>
 #include "detail/MessageMapEntries.h"
+extern "C" int impl__AfxLoadString__YAHIPEA_WI_Z(UINT, wchar_t*, UINT);
 extern "C" void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND, LPCWSTR);
 extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(CWnd*, DWORD, DWORD, UINT);
 extern "C" HINSTANCE AFXAPI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(LPCWSTR, LPCWSTR);
@@ -394,8 +396,10 @@ void CFrameWnd::GetMessageString(unsigned int nID, CString& rMessage) const {
         return;
     }
     wchar_t buffer[1024];
-    int len = ::LoadStringW(AfxGetResourceHandle(), nID, buffer, 1024);
+    const int len = impl__AfxLoadString__YAHIPEA_WI_Z(nID, buffer, 1024);
     if (len > 0) {
+        // The text after a line break is the tooltip.
+        if (wchar_t* tip = std::wcschr(buffer, L'\n')) *tip = 0;
         rMessage = buffer;
     }
 }

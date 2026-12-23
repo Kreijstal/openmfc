@@ -17,7 +17,7 @@ void MS_ABI slot_AssertValid_Cmfcacceleratorkey(const void* pThis) {
 }
 void MS_ABI slot_Dump_Cmfcacceleratorkey(const void* pThis, void* /*dc*/) {
     if (!pThis) return;
-    static_cast<const CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 void AddVirtKeyStrImpl(CString& str, UINT uiVirtKey, BOOL bLast) {
     UINT uiScanCode = MapVirtualKeyW(uiVirtKey, MAPVK_VK_TO_VSC);

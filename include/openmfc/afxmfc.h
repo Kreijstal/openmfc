@@ -250,7 +250,7 @@ public:
     virtual void OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz, CBasePane* pBar);
     virtual void OnDrawSeparator(CDC* pDC, CBasePane* pBar, CRect rect, BOOL bHorz);
     virtual COLORREF OnDrawMenuLabel(CDC *, CRect);
-    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, int n1, CRect rectCaption, int n2);
+    virtual unsigned long OnDrawPaneCaption(CDC* pDC, CDockablePane* pBar, BOOL active, CRect caption, CRect buttons);
     virtual void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int);
     virtual void OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT uiSystemCommand, UINT nStyle, BOOL bHighlight);
     virtual void OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar* pBar, CRect rectPane, UINT uiID, UINT nStyle);
@@ -342,7 +342,7 @@ public:
     virtual void OnDrawAutoHideButtonBorder(CDC *, CRect, CRect, CMFCAutoHideButton *);
     virtual COLORREF GetAutoHideButtonTextColor(CMFCAutoHideButton *);
     virtual BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &);
-    virtual void OnDrawSpinButtons(CDC* pDC, CRect rectSpin, int nState, BOOL bOrientation, BOOL bIsHovered);
+    virtual void OnDrawSpinButtons(CDC* pDC, CRect bounds, int state, BOOL horizontal, CMFCSpinButtonCtrl* spin);
     virtual BOOL DrawPushButtonWinXP(CDC *, CRect, CMFCButton *, UINT) { return FALSE; }
     virtual BOOL DrawComboDropButtonWinXP(CDC *, CRect, BOOL, BOOL, BOOL) { return FALSE; }
     virtual BOOL DrawComboBorderWinXP(CDC *, CRect, BOOL, BOOL, BOOL) { return FALSE; }
@@ -460,7 +460,7 @@ public:
     void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
     void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
     COLORREF OnDrawMenuLabel(CDC *, CRect) override;
-    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, BOOL, CRect, CRect) override;
     void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int) override;
     void OnDrawMenuSystemButton(CDC*, CRect, UINT, UINT, BOOL) override;
     void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
@@ -504,7 +504,7 @@ public:
     void OnDrawSplitterBox(CDC *, CSplitterWndEx *, CRect &) override;
     COLORREF GetAutoHideButtonTextColor(CMFCAutoHideButton *) override;
     BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &) override;
-    void OnDrawSpinButtons(CDC*, CRect, int, BOOL, BOOL) override;
+    void OnDrawSpinButtons(CDC*, CRect, int, BOOL, CMFCSpinButtonCtrl*) override;
     void GetSmartDockingBaseGuideColors(COLORREF &, COLORREF &) override;
     void OnFillPopupWindowBackground(CDC *, CRect) override;
     void OnDrawPopupWindowBorder(CDC*, CRect) override;
@@ -554,7 +554,7 @@ public:
     void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
     void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
     void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
-    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, BOOL, CRect, CRect) override;
     void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
     void OnDrawStatusBarProgress(CDC*, CMFCStatusBar*, CRect, int, int, COLORREF, COLORREF, COLORREF, BOOL) override;
     void OnDrawStatusBarSizeBox(CDC*, CMFCStatusBar*, CRect) override;
@@ -657,7 +657,7 @@ public:
     void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
     void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
     COLORREF OnDrawMenuLabel(CDC *, CRect) override;
-    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, BOOL, CRect, CRect) override;
     void OnDrawMenuSystemButton(CDC*, CRect, UINT, UINT, BOOL) override;
     void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
     COLORREF GetStatusBarPaneTextColor(CMFCStatusBar *, CMFCStatusBarPaneInfo *) override;
@@ -781,7 +781,7 @@ protected:
 public:
     void OnUpdateSystemColors() override;
     void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
-    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, BOOL, CRect, CRect) override;
     void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int) override;
     void OnEraseTabsArea(CDC *, CRect, const CMFCBaseTabCtrl *) override;
     void GetTabFrameColors(const CMFCBaseTabCtrl *, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, COLORREF &, CBrush *&, CBrush *&) override;
@@ -810,7 +810,7 @@ public:
     virtual BOOL IsMDITabsTopEdge() { return FALSE; }
     void OnUpdateSystemColors() override;
     void OnFillBarBackground(CDC*, CBasePane*, CRect, CRect, BOOL) override;
-    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, BOOL, CRect, CRect) override;
     void OnFillButtonInterior(CDC *, CMFCToolBarButton *, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
     void OnDrawButtonBorder(CDC*, CMFCToolBarButton*, CRect, CMFCVisualManager::AFX_BUTTON_STATE) override;
     void OnHighlightMenuItem(CDC *, CMFCToolBarMenuButton *, CRect, COLORREF &) override;
@@ -848,7 +848,7 @@ public:
     void OnDrawMenuBorder(CDC*, CMFCPopupMenu*, CRect) override;
     void OnDrawBarGripper(CDC*, CRect, BOOL, CBasePane*) override;
     void OnDrawSeparator(CDC*, CBasePane*, CRect, BOOL) override;
-    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, int, CRect, int) override;
+    unsigned long OnDrawPaneCaption(CDC*, CDockablePane*, BOOL, CRect, CRect) override;
     void OnDrawCaptionButton(CDC *, CMFCCaptionButton *, BOOL, BOOL, BOOL, BOOL, int) override;
     void OnDrawMenuSystemButton(CDC*, CRect, UINT, UINT, BOOL) override;
     void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect, UINT, UINT) override;
@@ -894,7 +894,7 @@ public:
     void OnDrawCheckBoxEx(CDC*, CRect, int, BOOL, BOOL, BOOL) override;
     void OnDrawControlBorder(CWnd*) override;
     BOOL OnDrawBrowseButton(CDC *, CRect, CMFCEditBrowseCtrl *, CMFCVisualManager::AFX_BUTTON_STATE, COLORREF &) override;
-    void OnDrawSpinButtons(CDC*, CRect, int, BOOL, BOOL) override;
+    void OnDrawSpinButtons(CDC*, CRect, int, BOOL, CMFCSpinButtonCtrl*) override;
     BOOL DrawPushButtonWinXP(CDC *, CRect, CMFCButton *, UINT) override;
     BOOL DrawComboDropButtonWinXP(CDC *, CRect, BOOL, BOOL, BOOL) override;
     BOOL DrawComboBorderWinXP(CDC *, CRect, BOOL, BOOL, BOOL) override;
@@ -3443,7 +3443,7 @@ public:
     virtual void CalcRectEdit(CRect &);
     virtual int GetActiveTab() const;
     virtual CWnd *GetActiveWnd() const;
-    virtual void SetActiveTab(int nIndex);
+    virtual BOOL SetActiveTab(int nIndex);
     virtual int GetTabFromPoint(CPoint &) const;
     virtual int GetTabFromHwnd(HWND) const;
     virtual int GetTabByID(int) const;
@@ -3781,7 +3781,7 @@ public:
     int GetTabsHeight() const override;
     void GetTabsRect(CRect &) const override;
     void CalcRectEdit(CRect &) override;
-    void SetActiveTab(int) override;
+    BOOL SetActiveTab(int) override;
     int GetTabFromPoint(CPoint &) const override;
     CWnd *FindTargetWnd(const CPoint &) override;
     int GetFirstVisibleTabNum() const override;

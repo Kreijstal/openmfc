@@ -46,7 +46,7 @@ void MS_ABI v_AssertValid(const S_Cmfcpropertysheettabctrl* pThis) {
 }
 void MS_ABI v_Dump(const S_Cmfcpropertysheettabctrl* pThis, void* /*dc*/) {
     if (!pThis) return;
-    reinterpret_cast<const CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 int MS_ABI v_OnCmdMsg(S_Cmfcpropertysheettabctrl* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo) {
     if (!pThis || !pThis->m_pParent) return FALSE;

@@ -9,10 +9,11 @@ namespace openmfc::detail::menu {
 class Frame {
 public:
     // The top level frame above this window.
-    explicit Frame(const CWnd& window);
+    explicit Frame(const CWnd& window) : Frame(window.GetTopLevelFrame()) {}
+    explicit Frame(CFrameWnd* frame);
     explicit operator bool() const { return onShow_ != 0; }
 
-    bool Show(CMFCPopupMenu& menu) const;    // false: the menu must not appear
+    bool Show(CMFCPopupMenu* menu) const;    // false: the menu must not appear
     void Closed(CMFCPopupMenu& menu) const;
     bool DrawImage(CDC* dc, const CMFCToolBarMenuButton& item, const CRect& bounds) const;
     void DrawLogo(CDC* dc, CMFCPopupMenu& menu, const CRect& bounds) const;

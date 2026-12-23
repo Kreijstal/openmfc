@@ -31,6 +31,6 @@ void MS_ABI sd_Dump(void* pThis, void* /*dc*/) {
     if (!pThis) {
         return;
     }
-    static_cast<CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 } } }  // namespace openmfc::detail::csmartdockinginfo

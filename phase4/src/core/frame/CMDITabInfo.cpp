@@ -16,7 +16,9 @@ static_assert(offsetof(S_Cmditabinfo, m_nTabBorderSize) == 0x28, "CMDITabInfo::m
 
 // Symbol: ??0CMDITabInfo@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CMDITabInfo__QEAA_XZ(void* pThis) {
-    return ::new (pThis) CMDITabInfo();
+    auto* info = ::new (pThis) CMDITabInfo();
+    info->m_nTabBorderSize = CMFCVisualManager::GetInstance()->GetMDITabsBordersSize();
+    return info;
 }
 // Retail serializes these eight 32-bit values in order. Other options retain
 // their defaults or the settings already supplied by the caller.

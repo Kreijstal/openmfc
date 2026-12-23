@@ -26,9 +26,27 @@ public:
         ++contents;
         CMFCVisualManager::OnDrawTabContent(dc, bounds, index, active, tabs, text);
     }
-    static int drawn, contents;
+    void OnUpdateSystemColors() override {
+        ++colors;
+        CMFCVisualManager::OnUpdateSystemColors();
+    }
+    BOOL OnEraseTabsFrame(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs) override {
+        erased += !bounds.IsRectEmpty();
+        return CMFCVisualManager::OnEraseTabsFrame(dc, bounds, tabs);
+    }
+    void OnEraseTabsArea(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs) override {
+        erased += !bounds.IsRectEmpty();
+        CMFCVisualManager::OnEraseTabsArea(dc, bounds, tabs);
+    }
+    COLORREF OnDrawPaneCaption(CDC* dc, CDockablePane* pane, BOOL active, CRect caption, CRect buttons) override {
+        // All parameters arrive, also the last one.
+        if (pane && caption.Width() > 0 && caption.Height() > 0 && buttons.right <= caption.right + 1 &&
+            buttons.Width() < caption.Width() && buttons.top >= caption.top - 1) ++captions;
+        return CMFCVisualManager::OnDrawPaneCaption(dc, pane, active, caption, buttons);
+    }
+    static int drawn, contents, colors, erased, captions;
 };
-int VisualManager::drawn, VisualManager::contents;
+int VisualManager::drawn, VisualManager::contents, VisualManager::colors, VisualManager::erased, VisualManager::captions;
 IMPLEMENT_DYNCREATE(VisualManager, CMFCVisualManager)
 }
 using overrides::VisualManager;
@@ -130,7 +148,15 @@ public:
         ++loads;
         CSingleDocTemplate::LoadTemplate();
     }
-    int loads = 0;
+    BOOL SaveAllModified() override {
+        ++saves;
+        return CSingleDocTemplate::SaveAllModified();
+    }
+    void CloseAllDocuments(BOOL endSession) override {
+        ++closes;
+        CSingleDocTemplate::CloseAllDocuments(endSession);
+    }
+    int loads = 0, saves = 0, closes = 0;
 };
 
 class Frame : public CFrameWndEx {
@@ -163,6 +189,62 @@ public:
     int shown = 0, closed = 0, drawn = 0;
     bool replace = false, reject = false;
 };
+
+class PopupBar : public CMFCPopupMenuBar {
+public:
+    void ShowCommandMessageString(UINT command) override {
+        shown.insert(command);
+        CMFCPopupMenuBar::ShowCommandMessageString(command);
+    }
+    static std::set<UINT> shown;
+};
+std::set<UINT> PopupBar::shown;
+
+// A menu class with message handlers and a bar of its own.
+class Popup : public CMFCPopupMenu {
+public:
+    CMFCPopupMenuBar* GetMenuBar() override { return &bar; }
+    BOOL InitMenuBar() override {
+        ++initialized;
+        return CMFCPopupMenu::InitMenuBar();
+    }
+    PopupBar bar;
+    void PreSubclassWindow() override {
+        ++subclassed;
+        CMFCPopupMenu::PreSubclassWindow();
+    }
+    LRESULT WindowProc(UINT message, WPARAM wp, LPARAM lp) override {
+        ++messages;
+        return CMFCPopupMenu::WindowProc(message, wp, lp);
+    }
+    static int subclassed, messages, created, destroyed, keys, custom, initialized;
+
+protected:
+    afx_msg int OnCreate(CREATESTRUCT* create) {
+        ++created;
+        return CMFCPopupMenu::OnCreate(create);
+    }
+    afx_msg void OnDestroy() {
+        ++destroyed;
+        CMFCPopupMenu::OnDestroy();
+    }
+    afx_msg void OnKeyDown(UINT key, UINT count, UINT flags) {
+        ++keys;
+        CMFCPopupMenu::OnKeyDown(key, count, flags);
+    }
+    afx_msg LRESULT OnCustom(WPARAM wp, LPARAM lp) {
+        ++custom;
+        return wp + lp;
+    }
+    DECLARE_MESSAGE_MAP()
+};
+int Popup::subclassed, Popup::messages, Popup::created, Popup::destroyed, Popup::keys, Popup::custom, Popup::initialized;
+BEGIN_MESSAGE_MAP(Popup, CMFCPopupMenu)
+    ON_WM_CREATE()
+    ON_WM_DESTROY()
+    ON_WM_KEYDOWN()
+    ON_MESSAGE(WM_APP, &Popup::OnCustom)
+END_MESSAGE_MAP()
 
 void Pump(UINT time = 300) {
     const DWORD end = ::GetTickCount() + time;
@@ -204,6 +286,22 @@ void CheckMenus(Frame& frame) {
     CHECK(!(menu->GetMenuItem(1)->m_nStyle & TBBS_DISABLED));
     menu->CloseMenu();
     Pump(50);
+
+    items = ::CreatePopupMenu();
+    ::AppendMenu(items, MF_STRING, 501, L"First");
+    ::AppendMenu(items, MF_STRING, 502, L"Second");
+    auto* derived = new Popup;
+    CHECK(derived->Create(&frame, 200, 200, items, FALSE, TRUE));
+    CHECK(Popup::subclassed == 1 && Popup::created == 1 && Popup::messages);
+    CHECK(Popup::initialized == 1 && derived->bar.m_hWnd && derived->bar.GetCount() == 2);
+    CHECK(::GetParent(derived->bar.m_hWnd) == derived->m_hWnd && derived->bar.GetButton(1)->m_nID == 502);
+    CHECK(::SendMessage(derived->m_hWnd, WM_APP, 3, 4) == 7 && Popup::custom == 1);
+    ::SendMessage(derived->m_hWnd, WM_KEYDOWN, VK_DOWN, 1);
+    CHECK(Popup::keys == 1 && derived->GetSelItem());
+    CHECK(PopupBar::shown.count(derived->GetSelItem()->m_nID));
+    derived->CloseMenu();
+    Pump(50);
+    CHECK(Popup::destroyed == 1);
 
     // The frame can keep the menu from opening.
     frame.reject = true;
@@ -259,8 +357,33 @@ public:
     int changes = 0, draws = 0;
 };
 
+class Pane : public CDockablePane {
+public:
+    void OnAfterChangeParent(CWnd* previous) override {
+        ++moved;
+        CDockablePane::OnAfterChangeParent(previous);
+    }
+    void OnAfterDock(CBasePane* target, LPCRECT bounds, AFX_DOCK_METHOD method) override {
+        ++docked;
+        CDockablePane::OnAfterDock(target, bounds, method);
+    }
+    int moved = 0, docked = 0;
+};
+
+void CheckDocking(Frame& frame) {
+    Pane pane;
+    CHECK(pane.Create(L"Docked", &frame, CRect(0, 0, 150, 150), TRUE, 41,
+                      WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | CBRS_LEFT | CBRS_FLOAT_MULTI));
+    pane.EnableDocking(CBRS_ALIGN_ANY);
+    frame.EnableDocking(CBRS_ALIGN_ANY);
+    frame.DockPane(&pane);
+    CHECK(pane.docked == 1);
+    pane.DestroyWindow();
+}
+
 void CheckTabs(CWnd& parent) {
     CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(VisualManager));
+    CHECK(CMFCVisualManager::GetInstance()->IsKindOf(RUNTIME_CLASS(VisualManager)) && VisualManager::colors);
     CWnd first, second;
     Tabs tabs;
     CHECK(tabs.Create(CMFCTabCtrl::STYLE_3D, CRect(0, 0, 300, 200), &parent, 20, CMFCTabCtrl::LOCATION_TOP));
@@ -273,7 +396,15 @@ void CheckTabs(CWnd& parent) {
     tabs.ShowWindow(SW_SHOW);
     ::RedrawWindow(tabs.m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
     CHECK(tabs.draws && VisualManager::drawn >= 2 && VisualManager::contents >= 2 && tabs.labels);
+    CHECK(VisualManager::erased >= 2);
     tabs.DestroyWindow();
+
+    CDockablePane pane;
+    CHECK(pane.Create(L"Pane", &parent, CRect(0, 0, 200, 150), TRUE, 40,
+                      WS_CHILD | WS_VISIBLE | CBRS_LEFT | CBRS_FLOAT_MULTI));
+    ::RedrawWindow(pane.m_hWnd, nullptr, nullptr, RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW);
+    CHECK(VisualManager::captions);
+    pane.DestroyWindow();
     CMFCVisualManager::SetDefaultManager(nullptr);
 }
 
@@ -314,6 +445,9 @@ int main() {
     const int loads = type->loads;
     app.AddDocTemplate(type);
     CHECK(type->loads == loads + 1);
+    CHECK(app.SaveAllModified() && type->saves == 1);
+    app.CloseAllDocuments(FALSE);
+    CHECK(type->closes == 1);
 
     Frame frame;
     CHECK(frame.Create(nullptr, L"Overrides", WS_OVERLAPPEDWINDOW | WS_VISIBLE, CRect(20, 20, 620, 420)));
@@ -321,6 +455,7 @@ int main() {
     CheckControls(frame);
     CheckToolBar(frame);
     CheckTabs(frame);
+    CheckDocking(frame);
     CheckGrid(frame);
     CheckMenus(frame);
     frame.DestroyWindow();

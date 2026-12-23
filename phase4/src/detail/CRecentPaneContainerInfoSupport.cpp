@@ -75,7 +75,7 @@ void MS_ABI vslot_AssertValid_Crecentpanecontainerinfo(void* pThis) {
 }
 void MS_ABI vslot_Dump_Crecentpanecontainerinfo(void* pThis, void* /*pDC*/) {
     if (!pThis) return;
-    static_cast<CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 void MS_ABI vslot_StoreDockInfo(void* pThis, void* a, void* b, void* c) {
     impl__StoreDockInfo_CRecentPaneContainerInfo__UEAAXPEAVCPaneContainer__PEAVCDockablePane__1_Z(pThis, a, b, c);

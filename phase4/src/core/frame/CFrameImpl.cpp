@@ -480,10 +480,7 @@ void SetGlobalDataInt(size_t offset, int value) {
 // the desktop compositor does not supply the frame.
 BOOL VisualManagerIsOwnerDrawCaption() {
     auto* manager = CMFCVisualManager::GetInstance();
-    if (!manager || !manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2007))) return FALSE;
-    auto* office = static_cast<CMFCVisualManagerOffice2007*>(manager);
-    return office->IsLoaded() &&
-        !impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    return manager && manager->IsOwnerDrawCaption();
 }
 
 // Retail 0x97f4: CMFCVisualManager::GetInstance, lazily creating the default

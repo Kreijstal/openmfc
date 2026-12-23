@@ -35,7 +35,7 @@ void MS_ABI slot_AssertValid_Cmfccaptionmenubutton(const void* pThis) {
 }
 void MS_ABI slot_Dump_Cmfccaptionmenubutton(const void* pThis, void* /*dc*/) {
     if (!pThis) return;
-    static_cast<const CObject*>(pThis)->CObject::Dump();
+    (void)pThis;   // CObject has nothing to show
 }
 void* MS_ABI slot_GetRect(const void* pThis, void* retptr) {
     // MSVC x64 passes this in RCX and the hidden CRect result in RDX.

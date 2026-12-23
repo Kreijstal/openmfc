@@ -281,6 +281,7 @@ struct PopupMenuState {
     CRect tearOffGrip{0, 0, 0, 0};
     bool tearOffTracking = false;
     bool closing = false;
+    bool creating = false;
     bool saving = false;
     bool deleteOnClose = false;
     std::vector<CMFCToolBarMenuButton*> items;
