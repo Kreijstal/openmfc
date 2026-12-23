@@ -31,7 +31,8 @@ jobs:
       - run: gh run download 51322981881 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          python tests/build_ui_clients.py --build clients --client window_input --client core_classes
-          python tests/build_ui_clients.py --build clients --reference --client window_input --client core_classes
-          for /L %%i in (1,1,6) do python tests/build_ui_clients.py --build clients --reference --client ole_binding
+          for /L %%i in (1,1,3) do python tests/build_ui_clients.py --build clients --reference --client ole_binding
+          python tests/build_ui_clients.py --build clients --client window_input
+          python tests/build_ui_clients.py --build clients --reference --client window_input
+          dumpbin /nologo /map clients\test_ole_binding_reference.exe >nul
           exit /b 0

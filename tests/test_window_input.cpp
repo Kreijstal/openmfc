@@ -14,6 +14,9 @@
 
 #pragma comment(lib, "oleacc.lib")
 
+// Exported, but not in the public headers.
+extern LRESULT AFXAPI AfxCallWndProc(CWnd*, HWND, UINT, WPARAM, LPARAM);
+
 namespace {
 #define CHECK(test) do { if (!(test)) std::printf("DIFF line %d: %s\n", __LINE__, #test); } while (0)
 
@@ -208,14 +211,17 @@ void CheckGestureStatus(Window& window) {
     plain.DestroyWindow();
 }
 
+// Windows itself drops these messages when their handle is not valid.
+LRESULT Deliver(Window& window, UINT message, WPARAM wp, LPARAM lp) {
+    return AfxCallWndProc(&window, window.m_hWnd, message, wp, lp);
+}
+
 void CheckInvalidHandles(Window& window) {
-    printf("gesture %d", (int)window.SendMessage(WM_GESTURE, 0, 0)); printf(" defaults %d gestures %d\n", window.defaults, window.gestures);
-    printf("touch %d", (int)window.SendMessage(WM_TOUCH, MAKEWPARAM(1, 0), 0)); printf(" defaults %d batches %d\n", window.defaults, window.batches); window.defaults = 0;
-    CHECK(window.SendMessage(WM_GESTURE, 0, 0) == 77);
+    CHECK(Deliver(window, WM_GESTURE, 0, 0) == 77);
     CHECK(window.defaults == 1 && window.gestures == 0);
-    CHECK(window.SendMessage(WM_TOUCH, MAKEWPARAM(1, 0), 0) == 77);
+    CHECK(Deliver(window, WM_TOUCH, MAKEWPARAM(1, 0), 0) == 77);
     CHECK(window.defaults == 2 && window.batches == 0 && window.touches == 0);
-    CHECK(window.SendMessage(WM_TOUCH, 0, 0) == 77);
+    CHECK(Deliver(window, WM_TOUCH, 0, 0) == 77);
     CHECK(window.defaults == 3 && window.batches == 0);
 }
 
@@ -237,6 +243,8 @@ void CheckTouches(Window& window) {
 }
 
 void CheckRegistration(Window& window) {
+    for (int f = 0; f < 2; ++f) for (int on = 1; on >= 0; --on) { ::SetLastError(0); int r = window.RegisterTouchWindow(on, f ? TWF_WANTPALM : 0); int e = ::GetLastError(); ULONG q = 0; int s = ::IsTouchWindow(window.m_hWnd, &q); printf("touch flags %d on %d: result %d error %d mfc %d system %d %lu\n", f, on, r, e, window.IsTouchWindow(), s, q); }
+    printf("touch digitizer %d\n", ::GetSystemMetrics(94));
     // Wine may not support touch, but the state follows the result.
     CHECK(!window.IsTouchWindow());
     const BOOL registered = window.RegisterTouchWindow(TRUE, TWF_WANTPALM);
