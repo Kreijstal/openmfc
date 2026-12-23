@@ -194,9 +194,15 @@ void TestTextArray() {
     std::wcscpy(value, L"xyz  ");
     run(CFieldExchange::MarkForUpdate);
     CHECK(flags == dirty);
+    void* saved = nullptr;
     // Unlike a CString, an array keeps its text.
     run(CFieldExchange::LoadField);
     CHECK(length == 6 && !std::wcscmp(value, L"xyz  "));
+    // Without a saved copy the length is zero.
+    std::swap(records.m_rgFieldInfos[0].m_pvDataCache, saved);
+    run(CFieldExchange::LoadField);
+    CHECK(length == 0 && !std::wcscmp(value, L"xyz  "));
+    std::swap(records.m_rgFieldInfos[0].m_pvDataCache, saved);
     run(CFieldExchange::Fixup);
     CHECK(length == 10);
     records.database.m_bStripTrailingSpaces = TRUE;

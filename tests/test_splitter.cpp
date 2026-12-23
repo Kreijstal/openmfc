@@ -292,6 +292,28 @@ void CheckMessages(Frame& frame) {
     CHECK(inner.CreateStatic(&parent, 1, 1) && !(parent.GetExStyle() & WS_EX_CLIENTEDGE));
 }
 
+// Panes of a row or column share a scroll bar and scroll together.
+void CheckSharedScrolling(CFrameWnd& frame) {
+    CCreateContext context;
+    context.m_pNewViewClass = RUNTIME_CLASS(Pane);
+    Splitter splitter;
+    CHECK(splitter.Create(&frame, 2, 2, CSize(10, 10), &context));
+    splitter.SetWindowPos(nullptr, 0, 0, 400, 300, 0);
+    CHECK(splitter.SplitRow(120) && splitter.SplitColumn(150));
+    auto position = [&](int row, int column) {
+        return static_cast<Pane*>(splitter.GetPane(row, column))->GetScrollPosition();
+    };
+    for (int row = 0; row < 2; ++row)
+        for (int column = 0; column < 2; ++column)
+            static_cast<Pane*>(splitter.GetPane(row, column))->SetScrollSizes(MM_TEXT, CSize(2000, 2000));
+    CHECK(splitter.DoScrollBy(static_cast<CView*>(splitter.GetPane(0, 0)), CSize(57, 33), TRUE));
+    CHECK(position(0, 0) == CPoint(57, 33) && position(0, 1) == CPoint(0, 33));
+    CHECK(position(1, 0) == CPoint(57, 0) && position(1, 1) == CPoint(0, 0));
+    CHECK(splitter.DoScrollBy(static_cast<CView*>(splitter.GetPane(1, 1)), CSize(5, 6), TRUE));
+    CHECK(position(0, 0) == CPoint(57, 33) && position(0, 1) == CPoint(5, 33));
+    CHECK(position(1, 0) == CPoint(57, 6) && position(1, 1) == CPoint(5, 6));
+}
+
 // Some panes cover the border of the splitter.
 void CheckNesting(CFrameWnd& frame) {
     CCreateContext context;
@@ -333,6 +355,7 @@ int main() {
     CheckDrawing(frame);
     CheckMessages(frame);
     CheckNesting(frame);
+    CheckSharedScrolling(frame);
     frame.DestroyWindow();
     app.m_pMainWnd = nullptr;
     std::puts("splitter windows ok");

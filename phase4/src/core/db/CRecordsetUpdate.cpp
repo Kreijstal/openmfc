@@ -1,7 +1,10 @@
 // Writing of the current record: with SQLSetPos or with a positioned SQL statement.
 #define OPENMFC_APPCORE_IMPL
+#include <climits>
+#include <vector>
 #include "detail/CRecordsetSupport.h"
 #include "openmfc/afxdao.h"
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowDBException__YAXFPEAVCDatabase__PEAX_Z(RETCODE,CDatabase*,HSTMT);
 extern "C" void MS_ABI impl__ReplaceBrackets_CDatabase__QEAAXPEA_W_Z(CDatabase*,wchar_t*);
 extern "C" UINT MS_ABI impl__AppendNames_CRecordset__QEAAIPEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_W_Z(CRecordset*,CString*,const wchar_t*);
@@ -10,7 +13,7 @@ extern "C" UINT MS_ABI impl__AppendNamesValues_CRecordset__QEAAIPEAXPEAV__CStrin
 
 void CRecordset::BuildUpdateSQL()
 {
-    if (m_nEditMode == addnew) {
+    if (m_nEditMode != edit && m_nEditMode != noMode) {
         m_strUpdateSQL = L"INSERT INTO ";
         m_strUpdateSQL += m_strTableName;
         m_strUpdateSQL += L" (";
@@ -33,14 +36,21 @@ void CRecordset::BuildUpdateSQL()
         }
         m_strUpdateSQL += L" WHERE CURRENT OF ";
         if (m_strCursorName.IsEmpty()) {
-            constexpr SQLSMALLINT size = 41;
-            wchar_t name[size] = {};
-            SQLSMALLINT length = 0;
-            const RETCODE code = ::SQLGetCursorNameW(m_hstmt, reinterpret_cast<SQLWCHAR*>(name), size, &length);
-            if (!Check(code)) ThrowDBException(code, nullptr);
-            m_strCursorName = name;
+            SQLSMALLINT size = 41, length = 0;
+            for (;;) {
+                std::vector<wchar_t> name(size);
+                const RETCODE code = ::SQLGetCursorNameW(m_hstmt, reinterpret_cast<SQLWCHAR*>(name.data()), size, &length);
+                if (!Check(code)) ThrowDBException(code, nullptr);
+                m_strCursorName = name.data();
+                if (length < size || length == SHRT_MAX) break;
+                size = static_cast<SQLSMALLINT>(length + 1);   // the name did not fit
+            }
         }
         m_strUpdateSQL += m_strCursorName;
+    }
+    if (!m_pDatabase) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return;
     }
     impl__ReplaceBrackets_CDatabase__QEAAXPEA_W_Z(m_pDatabase, m_strUpdateSQL.GetBuffer());
     m_strUpdateSQL.ReleaseBuffer();
@@ -86,26 +96,35 @@ BOOL CRecordset::UpdateInsertDelete()
         ExecuteUpdateSQL();
     }
 
-    switch (m_nEditMode) {
-    case noMode:
-        m_bDeleted = TRUE;
-        if (m_lCurrentRecord >= 0) {
-            if (m_lRecordCount > 0) --m_lRecordCount;
-            --m_lCurrentRecord;
+    // The record is written, so a failure from here on is not one of the update.
+    try {
+        switch (m_nEditMode) {
+        case noMode:
+            m_bDeleted = TRUE;
+            if (m_lCurrentRecord >= 0) {
+                if (m_lRecordCount > 0) --m_lRecordCount;
+                --m_lCurrentRecord;
+            }
+            SetFieldNull(nullptr);
+            break;
+        case addnew:
+            if (!m_pDatabase) {
+            impl__AfxThrowInvalidArgException__YAXXZ();
+            return FALSE;
         }
-        SetFieldNull(nullptr);
-        break;
-    case addnew:
-        if (m_pDatabase->m_bIncRecordCountOnAdd && m_lCurrentRecord >= 0) {
-            if (m_lRecordCount >= 0) ++m_lRecordCount;
-            ++m_lCurrentRecord;
+            if (m_pDatabase->m_bIncRecordCountOnAdd && m_lCurrentRecord >= 0) {
+                if (m_lRecordCount >= 0) ++m_lRecordCount;
+                ++m_lCurrentRecord;
+            }
+            if (m_bCheckCacheForDirtyFields && m_nFields) LoadFields();
+            break;
         }
-        if (m_bCheckCacheForDirtyFields && m_nFields) LoadFields();
-        break;
+        // Without the check the marks belong to the program.
+        if (m_bCheckCacheForDirtyFields) SetFieldDirty(nullptr, FALSE);
+        m_nEditMode = noMode;
+    } catch (CException* error) {
+        error->Delete();
     }
-    // Without the check the marks belong to the program.
-    if (m_bCheckCacheForDirtyFields) SetFieldDirty(nullptr, FALSE);
-    m_nEditMode = noMode;
     return TRUE;
 }
 // Symbol: ?UpdateInsertDelete@CRecordset@@IEAAHXZ
@@ -229,6 +248,10 @@ void CRecordset::PrepareUpdateHstmt()
             return;
         ::SQLFreeStmt(m_hstmtUpdate, SQL_DROP);
         m_hstmtUpdate = nullptr;
+    }
+    if (!m_pDatabase) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return;
     }
     const RETCODE code = ::SQLAllocStmt(m_pDatabase->m_hdbc, &m_hstmtUpdate);
     if (!Check(code)) impl__AfxThrowDBException__YAXFPEAVCDatabase__PEAX_Z(code, m_pDatabase, m_hstmtUpdate);

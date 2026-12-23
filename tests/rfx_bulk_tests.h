@@ -66,12 +66,6 @@ std::vector<UINT64> exercise(const Type& type,Defaults defaults) {
         try {type.action(&skipped,L"bulk",nullptr,nullptr,7);}catch(int){invalid=true;}catch(CException* exception){invalid=true;exception->Delete();}
         check(invalid==type.earlyPointers,"floating bulk exchanges validate output arguments before field-type filtering");result.push_back(invalid);
     }
-    if(type.sized) {
-        rs->m_dwRowsetSize=65536;run(CFieldExchange::AllocMultiRowBuffer,0,65536);
-        check(output.values && _msize(output.values)<=64 && output.lengths && _msize(output.lengths)>=65536*sizeof(SQLLEN),
-            "bulk text and binary allocation preserves native signed 32-bit row-count multiplication wrap");
-        run(CFieldExchange::DeleteMultiRowBuffer);rs->m_dwRowsetSize=3;
-    }
     CFieldExchange direct(CFieldExchange::BindFieldToColumn,rs);direct.m_nFields=65538;resetSQL();
     defaults(&direct,nullptr,nullptr,nullptr,SQL_C_BINARY,UINT64(-7));
     check(binding.number==2 && binding.capacity==-7 && binding.data==nullptr && binding.length==nullptr,

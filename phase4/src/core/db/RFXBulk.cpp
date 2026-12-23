@@ -132,6 +132,11 @@ extern "C" void MS_ABI impl__RFX_Date_Bulk__YAXPEAVCFieldExchange__PEB_WPEAPEAUt
 // Symbol: ?RFX_Double_Bulk@@YAXPEAVCFieldExchange@@PEB_WPEAPEANPEAPEA_J@Z
 extern "C" void MS_ABI impl__RFX_Double_Bulk__YAXPEAVCFieldExchange__PEB_WPEAPEANPEAPEA_J_Z(CFieldExchange* pFX, const wchar_t* szName, double** prgDblVals, __int64** prgLengths)
 {
+    // Checked for every kind of field here, unlike the other types.
+    if (!prgDblVals || !prgLengths) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return;
+    }
     ExchangeValues(pFX, szName, prgDblVals, prgLengths, SQL_C_DOUBLE);
 }
 
@@ -150,6 +155,11 @@ extern "C" void MS_ABI impl__RFX_Long_Bulk__YAXPEAVCFieldExchange__PEB_WPEAPEAJP
 // Symbol: ?RFX_Single_Bulk@@YAXPEAVCFieldExchange@@PEB_WPEAPEAMPEAPEA_J@Z
 extern "C" void MS_ABI impl__RFX_Single_Bulk__YAXPEAVCFieldExchange__PEB_WPEAPEAMPEAPEA_J_Z(CFieldExchange* pFX, const wchar_t* szName, float** prgFltVals, __int64** prgLengths)
 {
+    // Checked for every kind of field here, unlike the other types.
+    if (!prgFltVals || !prgLengths) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return;
+    }
     ExchangeValues(pFX, szName, prgFltVals, prgLengths, SQL_C_FLOAT);
 }
 

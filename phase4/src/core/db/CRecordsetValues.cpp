@@ -134,8 +134,12 @@ extern "C" void MS_ABI impl__GetFieldValue_CRecordset__QEAAXFAEAV__CStringT_DV__
 extern "C" void MS_ABI impl__GetFieldValue_CRecordset__QEAAXPEB_WAEAV__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL___Z(CRecordset* rs,const wchar_t* name,void* value){namedText<char>(rs,name,value);}
 void* CRecordset::GetDataBuffer(CDBVariant& value,short cType,SQLLEN* length,short sqlType,SQLULEN precision)
 {
-    value.Clear();
+    if (!length) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return nullptr;
+    }
     auto scalar = [&](DWORD variantType, SQLLEN size) -> void* {
+        value.Clear();
         value.m_dblVal = 0;
         value.m_dwType = variantType;
         *length = size;
@@ -149,27 +153,31 @@ void* CRecordset::GetDataBuffer(CDBVariant& value,short cType,SQLLEN* length,sho
     case SQL_C_FLOAT: return scalar(DBVT_SINGLE, sizeof(value.m_fltVal));
     case SQL_C_DOUBLE: return scalar(DBVT_DOUBLE, sizeof(value.m_dblVal));
     case SQL_C_TIMESTAMP:
+        value.Clear();
         value.m_pdate = new TIMESTAMP_STRUCT();
         value.m_dwType = DBVT_DATE;
         *length = sizeof(TIMESTAMP_STRUCT);
         return value.m_pdate;
     case SQL_C_CHAR:
+        value.Clear();
         value.m_pstringA = new CStringA;
         value.m_dwType = DBVT_ASTRING;
         *length = GetTextLen(sqlType, precision);
         return DatabaseFieldBuffer<char>(value.m_pstringA).get(*length);
     case SQL_C_WCHAR:
+        value.Clear();
         value.m_pstringW = new CString;
         value.m_dwType = DBVT_WSTRING;
         *length = GetTextLen(sqlType, precision);
         return DatabaseFieldBuffer<wchar_t>(value.m_pstringW).get(*length);
     case SQL_C_BINARY: {
+        value.Clear();
         value.m_pbinary = new CLongBinary;
         value.m_dwType = DBVT_BINARY;
         // The size of a long column is only known after the first read.
-        *length = sqlType == SQL_LONGVARBINARY ? 1 : SQLLEN(precision);
+        *length = sqlType == SQL_LONGVARBINARY || !precision ? 1 : SQLLEN(precision);
         auto* binary = value.m_pbinary;
-        binary->m_hData = ::GlobalAlloc(GMEM_MOVEABLE, *length ? SIZE_T(*length) : 1);
+        binary->m_hData = ::GlobalAlloc(GMEM_MOVEABLE, SIZE_T(*length));
         void* data = binary->m_hData ? ::GlobalLock(binary->m_hData) : nullptr;
         if (!data) impl__AfxThrowMemoryException__YAXXZ();
         binary->m_dwDataLength = SQLULEN(*length);

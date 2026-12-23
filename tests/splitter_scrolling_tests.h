@@ -167,28 +167,13 @@ static void expectations(const API& api) {
     check(std::any_of(calls.begin(),calls.end(),[](const Event& e){return e[0]==201 && e[2]==0xefffu;}) && std::any_of(calls.begin(),calls.end(),[](const Event& e){return e[0]==201 && e[2]==0xff01u;}),"sibling scroll commands retain only their shared axis and discard high code bits");
     f.reset();results[3]=FALSE;results[4]=-7;check(api.scrollBy(splitter,source,CSize(7,-9),FALSE)==TRUE && std::count_if(events.begin(),events.end(),[](const Event& e){return e[0]==207;})==4,"probe scrolling still restores shared positions and combines pane results into canonical BOOL");
 }
-static void realWindows(const API& api) {
-    Fixture f(api);capture=false;splitter_command_test::capture=false;physical=true;splitter->m_nRows=splitter->m_nCols=2;
-    SetParent(splitter_command_test::handles[4],splitter->m_hWnd);
-    for(int index:{2,3,4})SetWindowLongPtrW(splitter_command_test::handles[index],GWLP_ID,index==3?0xe900:index==2?0xe901:0xe910);
-    alignas(8) BYTE barBytes[2][232]{};HWND barHandles[2]{};
-    for(int axis=0;axis<2;++axis){barHandles[axis]=CreateWindowExW(0,L"SCROLLBAR",L"",WS_CHILD|(axis?SBS_VERT:SBS_HORZ),0,0,80,80,splitter->m_hWnd,nullptr,GetModuleHandleW(nullptr),nullptr);bars[axis]=reinterpret_cast<CWnd*>(barBytes[axis]);bars[axis]->m_hWnd=barHandles[axis];SetScrollRange(barHandles[axis],SB_CTL,0,100,FALSE);SetScrollPos(barHandles[axis],SB_CTL,positions[axis],FALSE);}
-    HWND markers[3];RECT before[3]{},after[3]{};int indices[3]={3,2,4};
-    for(int i=0;i<3;++i){markers[i]=CreateWindowExW(0,L"STATIC",L"",WS_CHILD,5,7,10,10,splitter_command_test::handles[indices[i]],nullptr,GetModuleHandleW(nullptr),nullptr);GetWindowRect(markers[i],&before[i]);}
-    results[3]=69;BOOL result=api.scrollBy(splitter,source,CSize(7,-11),TRUE);
-    for(int i=0;i<3;++i)GetWindowRect(markers[i],&after[i]);
-    check(result==TRUE && after[0].left-before[0].left==-7 && after[0].top-before[0].top==11 && after[1].left==before[1].left && after[1].top-before[1].top==11 && after[2].left-before[2].left==-7 && after[2].top==before[2].top,
-        "real splitter scrolling moves each pane's child window along its shared axes");
-    check(GetScrollPos(barHandles[0],SB_CTL)==44 && GetScrollPos(barHandles[1],SB_CTL)==30,"real splitter dispatch advances each shared scrollbar once across all panes");
-    for(HWND h:markers)DestroyWindow(h);for(HWND h:barHandles)DestroyWindow(h);bars[0]=splitter_command_test::windows[2];bars[1]=splitter_command_test::windows[4];
-}
 }
 static void splitterScrolling() {
     using namespace splitter_scrolling_test;
     // Keep the negative-call probes available in the IAT with optimization.
     auto volatile scrollImport=&::ScrollWindowEx;auto volatile updateImport=&::UpdateWindow;
     splitter_scrolling_test::API local{{},&impl__OnScroll_CView__UEAAHIIH_Z,&impl__OnScrollBy_CView__UEAAHVCSize__H_Z,&impl__DoScroll_CSplitterWnd__UEAAHPEAVCView__IH_Z,&impl__DoScrollBy_CSplitterWnd__UEAAHPEAVCView__VCSize__H_Z,&impl__IsChildPane_CSplitterWnd__QEAAHPEAVCWnd__PEAH1_Z,&impl__IdFromRowCol_CSplitterWnd__QEBAHHH_Z};
-    splitter_scrolling_test::Imports imports(GetModuleHandleW(nullptr),true);expectations(local);auto base=baseViews(local),members=membership(local),scrolls=scrolling(local);realWindows(local);
+    splitter_scrolling_test::Imports imports(GetModuleHandleW(nullptr),true);expectations(local);auto base=baseViews(local),members=membership(local),scrolls=scrolling(local);
     wchar_t path[1024];if(GetEnvironmentVariableW(L"OPENMFC_NATIVE_SPLITTER_SCROLL_DLL",path,1024)) {
         HMODULE native=LoadLibraryW(path);check(native!=nullptr,"load native MFC for splitter scrolling comparisons");
         if(native) {
@@ -202,7 +187,7 @@ static void splitterScrolling() {
                 api.graph.construct=reinterpret_cast<decltype(api.graph.construct)>(b+0x28a700);api.graph.attach=reinterpret_cast<decltype(api.graph.attach)>(b+0x28adf0);api.graph.detach=reinterpret_cast<decltype(api.graph.detach)>(b+0x28ae50);api.graph.destroy=reinterpret_cast<decltype(api.graph.destroy)>(b+0x28b740);api.graph.type=reinterpret_cast<CRuntimeClass*>(b+0x332860);
                 nativeLookupReturn=b+0x2a9da9;expectations(api);scroll_view_input_test::compare(baseViews(api),base,"base-view scrolling is the native unconditional FALSE body");
                 scroll_view_input_test::compare(membership(api),members,"pane membership queries, output aliases, ID arithmetic and interrupted operations match native MFC");
-                scroll_view_input_test::compare(scrolling(api),scrolls,"splitter scrolling virtuals, shared-bar snapshots, sibling axes and callback mutations match native MFC");realWindows(api);nativeLookupReturn=nullptr;
+                scroll_view_input_test::compare(scrolling(api),scrolls,"splitter scrolling virtuals, shared-bar snapshots, sibling axes and callback mutations match native MFC");nativeLookupReturn=nullptr;
             }
             FreeLibrary(native);
         }

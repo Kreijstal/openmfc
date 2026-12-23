@@ -16,6 +16,8 @@
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
 namespace {
+constexpr BYTE kDirtyField = 1, kNullField = 2;   // bits of the field status
+
 // Characters that a column needs as text.
 SQLULEN DisplayLength(short type, SQLULEN precision) {
     switch (type) {
@@ -121,6 +123,12 @@ void ExchangeText(CFieldExchange* fx, const wchar_t* name, Char* value, int maxi
         return;
     }
     case CFieldExchange::LoadField: {
+        const auto& saved = rs->m_rgFieldInfos[index];
+        if (!saved.m_pvDataCache && !(saved.m_bStatus & kNullField)) {
+            if (saved.m_bStatus & kDirtyField) rs->SetDirtyFieldStatus(index);
+            *length = 0;
+            return;
+        }
         // The length and the status come back, but an array keeps its text.
         std::vector<Char> text(maximum > 0 ? size_t(maximum) + 1 : 1);
         fx->Default(name, text.data(), length, cType, 0, SQLULEN(maximum));
