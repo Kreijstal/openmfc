@@ -86,8 +86,9 @@ void CheckLiveRibbon() {
     auto count = method<int(const void*)>("?GetCategoryCount@CMFCRibbonBar@@QEBAHXZ");
     auto find = method<void*(void*, UINT, int, int)>("?FindByID@CMFCRibbonBar@@QEBAPEAVCMFCRibbonBaseElement@@IHH@Z");
     CHECK(!load(bar, L"<invalid>") && !count(bar));
-    wchar_t definition[sizeof xml]{};
-    CHECK(::MultiByteToWideChar(CP_UTF8, 0, xml, -1, definition, _countof(definition)));
+    // Wine's parser needs the byte order mark of a UTF-16 text, Windows accepts both.
+    wchar_t definition[sizeof xml + 1]{0xfeff};
+    CHECK(::MultiByteToWideChar(CP_UTF8, 0, xml, -1, definition + 1, _countof(definition) - 1));
     CHECK(load(bar, definition));
     CHECK(count(bar) == 1);
     CHECK(find(bar, 713, FALSE, FALSE));
