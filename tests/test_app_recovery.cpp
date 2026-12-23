@@ -295,21 +295,21 @@ void CheckRegistry() {
 
 void CheckRestart() {
     Handler handler;
-    const CString file = folder + L"file.txt", kept = folder + L"kept.txt";
-    for (const auto* name : {L"file.txt", L"kept.txt", L"s1", L"s2", L"s3"}) Touch(name);
+    const CString file = folder + L"file.ottx", kept = folder + L"kept.ottx";
+    for (const auto* name : {L"file.ottx", L"kept.ottx", L"s1", L"s2", L"s3"}) Touch(name);
     auto fill = [&] {
         handler.m_mapDocNameToAutosaveName.RemoveAll();
         handler.m_mapDocNameToAutosaveName[file] = folder + L"s1";
     };
     fill();
-    CHECK(handler.ReopenPreviousDocuments() && Happened(L"open:@file.txt"));
+    CHECK(handler.ReopenPreviousDocuments() && Happened(L"open:@file.ottx"));
     CHECK(handler.RestoreAutosavedDocuments());
-    CHECK(Happened(L"ask load:@s1 one2.title=file.txt name:@file.txt ~one1 one2.modified one2.title=file.txt [Recovered]"));
+    CHECK(Happened(L"ask load:@s1 one2.title=file.ottx name:@file.ottx ~one1 one2.modified one2.title=file.ottx [Recovered]"));
     CHECK(handler.m_mapDocNameToDocumentPtr.IsEmpty() && !handler.m_bRestoringPreviousOpenDocs && Exists(L"s1"));
     POSITION position = app.types[0]->GetFirstDocPosition();
     CDocument* document = app.types[0]->GetNextDoc(position);
-    CHECK(!position && document->GetPathName() == file && document->GetTitle() == L"file.txt [Recovered]");
-    CHECK(handler.GetNormalDocumentTitle(document) == L"file.txt");
+    CHECK(!position && document->GetPathName() == file && document->GetTitle() == L"file.ottx [Recovered]");
+    CHECK(handler.GetNormalDocumentTitle(document) == L"file.ottx");
     CHECK(handler.UpdateDocumentInfo(document) && !Exists(L"s1") && handler.GetNormalDocumentTitle(document).IsEmpty());
     app.types[0]->Clear();
     events.clear();
@@ -328,14 +328,14 @@ void CheckRestart() {
     handler.m_mapDocNameToAutosaveName.RemoveAll();
     handler.m_mapDocNameToAutosaveName[kept] = folder + L"s3";
     handler.refuse = true;
-    CHECK(handler.ReopenPreviousDocuments() && handler.RestoreAutosavedDocuments() && Happened(L"open:@kept.txt ask delete:@s3"));
+    CHECK(handler.ReopenPreviousDocuments() && handler.RestoreAutosavedDocuments() && Happened(L"open:@kept.ottx ask delete:@s3"));
     CHECK(!Exists(L"s3") && handler.Autosave(kept).IsEmpty());
     CHECK(handler.RestoreAutosavedDocuments() && events.empty());
     app.types[0]->Clear();
 
     // Nothing opens.
     app.opens = false;
-    CHECK(!handler.ReopenPreviousDocuments() && Happened(L"open:@kept.txt") && handler.m_mapDocNameToDocumentPtr.GetCount() == 1);
+    CHECK(!handler.ReopenPreviousDocuments() && Happened(L"open:@kept.ottx") && handler.m_mapDocNameToDocumentPtr.GetCount() == 1);
     app.opens = true;
     handler.m_mapDocNameToAutosaveName.RemoveAll();
     CHECK(!handler.ReopenPreviousDocuments() && handler.m_mapDocNameToDocumentPtr.IsEmpty());
@@ -603,7 +603,7 @@ int main() {
     CheckJumpList();
 
     ::RegDeleteTree(HKEY_CURRENT_USER, CString(L"Software\\") + registryKey);
-    for (const auto* name : {L"file.txt", L"kept.txt", L"s1", L"s2", L"s3", L"auto1", L"auto2", L"auto3"}) ::DeleteFile(folder + name);
+    for (const auto* name : {L"file.ottx", L"kept.ottx", L"s1", L"s2", L"s3", L"auto1", L"auto2", L"auto3"}) ::DeleteFile(folder + name);
     ::RemoveDirectory(folder);
     std::puts("application and document recovery: all checks passed");
     ::TerminateProcess(::GetCurrentProcess(), 0);
