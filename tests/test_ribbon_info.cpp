@@ -8,24 +8,9 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <cstring>
-#include <cstdio>
-#include <dbghelp.h>
-namespace diag {
-inline LONG CALLBACK Report(EXCEPTION_POINTERS* info) {
-    if (info->ExceptionRecord->ExceptionCode != 0xc0000005) return 0;
-    void* frames[40]; const int count = ::CaptureStackBackTrace(0, 40, frames, nullptr);
-    std::printf("DIAG crash at %p kind %llx address %llx\n", info->ExceptionRecord->ExceptionAddress, (unsigned long long)info->ExceptionRecord->ExceptionInformation[0], (unsigned long long)info->ExceptionRecord->ExceptionInformation[1]);
-    for (int i = 0; i < count; ++i) { HMODULE m = nullptr; char name[MAX_PATH] = ""; ::GetModuleHandleExA(6, (LPCSTR)frames[i], &m); ::GetModuleFileNameA(m, name, MAX_PATH); const char* s = std::strrchr(name, '\\'); std::printf("DIAG   %s+%llx\n", s ? s + 1 : name, (unsigned long long)((char*)frames[i] - (char*)m)); }
-    std::fflush(stdout); return 0;
-}
-struct Install { Install() { ::AddVectoredExceptionHandler(1, Report); } }; inline Install install;
-}
-
 
 namespace {
-#define CHECK_(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
-#define CHECK(...) do { std::printf("DIAG line %d\n", __LINE__); CHECK_((__VA_ARGS__)); } while (0)
+#define CHECK(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
 
 using Info = CMFCRibbonInfo;
 using Parser = Info::XRibbonInfoParser;
@@ -531,23 +516,12 @@ BOOL Load(Tested& info, const std::string& xml) {
     return info.Read(reinterpret_cast<LPBYTE>(const_cast<char*>(xml.data())), static_cast<UINT>(xml.size()));
 }
 
-BOOL WriteBuffer(Tested& info, LPBYTE& d, UINT& n) { return info.Write(&d, n); }
-BOOL TryWrite(Tested& info, LPBYTE& d, UINT& n, bool& crashed) { __try { return WriteBuffer(info, d, n); } __except (1) { crashed = true; return -1; } }
 void TestFiles() {
     Tested info;
     const Text document = Document();
     CHECK(ReadFrom(info.GetRibbonBar(), document));
     auto& main = *info.GetRibbonBar().m_btnMain;
     main.m_strText = L" a & <b> \"'\t]]>\x20ac\n";
-    for (int size : {0, 1, 2, 3}) {
-        Tested sized;
-        if (size) { CHECK(ReadFrom(sized.GetRibbonBar(), document)); sized.GetRibbonBar().m_btnMain->m_strText = CString(L'x', size == 1 ? 10 : size == 2 ? 3000 : 400000); }
-        IStream* s = nullptr; ::CreateStreamOnHGlobal(nullptr, TRUE, &s); const BOOL ok = sized.Write(s); STATSTG st{}; s->Stat(&st, STATFLAG_NONAME); s->Release();
-        std::printf("DIAG stream %d ok %d bytes %d\n", size, ok, (int)st.cbSize.QuadPart);
-        LPBYTE d = nullptr; UINT n = 0; BOOL r = -1; bool crashed = false;
-        r = TryWrite(sized, d, n, crashed);
-        std::printf("DIAG buffer %d result %d crashed %d data %p bytes %u\n", size, r, crashed, d, n);
-    }
     const std::string xml = Save(info);
     CHECK(info.writes == 1);
     const std::string start = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
@@ -597,6 +571,8 @@ void TestFiles() {
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), 0));
+    // Microsoft's library crashes on Windows when it saves in a program that does not use COM.
+    CHECK(SUCCEEDED(::CoInitialize(nullptr)));
     TestTypes();
     TestRoundTrip();
     TestValues();
