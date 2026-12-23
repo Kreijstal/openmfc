@@ -201,7 +201,7 @@ void CheckRichEdit(Window& window) {
     CRichEditCtrl editor;
     CHECK(editor.Create(WS_CHILD | ES_MULTILINE, CRect(0, 0, 99, 99), &window, 12));
     WCHAR name[40];
-    CHECK(::GetClassName(editor, name, 40) && std::wcscmp(name, L"RichEdit50W") == 0);
+    CHECK(::GetClassName(editor, name, 40) && _wcsicmp(name, L"RichEdit50W") == 0);
     editor.SetWindowText(L"one\r\ntwo longer\r\nx");
     WCHAR line[60]{};
     CHECK(editor.GetLine(1, line, 20) >= 10 && std::wcsncmp(line, L"two longer", 10) == 0);

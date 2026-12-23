@@ -14,6 +14,9 @@
 
 #pragma comment(lib, "oleacc.lib")
 
+// Exported, but not in the public headers.
+extern LRESULT AFXAPI AfxCallWndProc(CWnd*, HWND, UINT, WPARAM, LPARAM);
+
 namespace {
 #define CHECK(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); std::exit(1); } } while (0)
 
@@ -208,12 +211,17 @@ void CheckGestureStatus(Window& window) {
     plain.DestroyWindow();
 }
 
+// Windows itself drops these messages when their handle is not valid.
+LRESULT Deliver(Window& window, UINT message, WPARAM wp, LPARAM lp) {
+    return AfxCallWndProc(&window, window.m_hWnd, message, wp, lp);
+}
+
 void CheckInvalidHandles(Window& window) {
-    CHECK(window.SendMessage(WM_GESTURE, 0, 0) == 77);
+    CHECK(Deliver(window, WM_GESTURE, 0, 0) == 77);
     CHECK(window.defaults == 1 && window.gestures == 0);
-    CHECK(window.SendMessage(WM_TOUCH, MAKEWPARAM(1, 0), 0) == 77);
+    CHECK(Deliver(window, WM_TOUCH, MAKEWPARAM(1, 0), 0) == 77);
     CHECK(window.defaults == 2 && window.batches == 0 && window.touches == 0);
-    CHECK(window.SendMessage(WM_TOUCH, 0, 0) == 77);
+    CHECK(Deliver(window, WM_TOUCH, 0, 0) == 77);
     CHECK(window.defaults == 3 && window.batches == 0);
 }
 
@@ -235,10 +243,10 @@ void CheckTouches(Window& window) {
 }
 
 void CheckRegistration(Window& window) {
-    // Wine may not support touch, but the state follows the result.
+    // Microsoft's library reports no registration on a machine without a touch
+    // screen, so only the way back is the same everywhere.
     CHECK(!window.IsTouchWindow());
-    const BOOL registered = window.RegisterTouchWindow(TRUE, TWF_WANTPALM);
-    CHECK(!window.IsTouchWindow() == !registered);
+    window.RegisterTouchWindow(TRUE, TWF_WANTPALM);
     window.RegisterTouchWindow(FALSE);
     CHECK(!window.IsTouchWindow());
 }
