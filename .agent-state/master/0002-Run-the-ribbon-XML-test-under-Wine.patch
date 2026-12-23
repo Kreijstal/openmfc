@@ -1,0 +1,32 @@
+From ea573326f0415392ea7862ab7e5a704f5bec5196 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 23:18:41 +0000
+Subject: [PATCH 2/2] Run the ribbon XML test under Wine
+
+The parser of Wine reads a UTF-16 text only with a byte order mark.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ tests/test_ribbon_xml.cpp | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/tests/test_ribbon_xml.cpp b/tests/test_ribbon_xml.cpp
+index 1d7c73e0..26f91a1a 100644
+--- a/tests/test_ribbon_xml.cpp
++++ b/tests/test_ribbon_xml.cpp
+@@ -86,8 +86,9 @@ void CheckLiveRibbon() {
+     auto count = method<int(const void*)>("?GetCategoryCount@CMFCRibbonBar@@QEBAHXZ");
+     auto find = method<void*(void*, UINT, int, int)>("?FindByID@CMFCRibbonBar@@QEBAPEAVCMFCRibbonBaseElement@@IHH@Z");
+     CHECK(!load(bar, L"<invalid>") && !count(bar));
+-    wchar_t definition[sizeof xml]{};
+-    CHECK(::MultiByteToWideChar(CP_UTF8, 0, xml, -1, definition, _countof(definition)));
++    // Wine's parser needs the byte order mark of a UTF-16 text, Windows accepts both.
++    wchar_t definition[sizeof xml + 1]{0xfeff};
++    CHECK(::MultiByteToWideChar(CP_UTF8, 0, xml, -1, definition + 1, _countof(definition) - 1));
+     CHECK(load(bar, definition));
+     CHECK(count(bar) == 1);
+     CHECK(find(bar, 713, FALSE, FALSE));
+-- 
+2.43.0
+

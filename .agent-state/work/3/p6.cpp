@@ -1,0 +1,14 @@
+#define MSGS
+#include "p5.h"
+struct Plain : CFrameWnd { void PostNcDestroy() override {} };
+static void Info(Bar& b) { DumpBar(b); CRect r; b.GetWindowRect(r); CWnd* p = b.GetParent(); if (p) p->ScreenToClient(r); auto* dm = afxGlobalUtils.GetDockingManager(b.GetDockSiteFrameWnd() ? b.GetDockSiteFrameWnd() : fr); CObList l; if (dm) dm->GetPaneList(l); bool in = false; for (POSITION q = l.GetHeadPosition(); q;) if (l.GetNext(q) == &b) in = true;
+  P(" parent %s rect %s docked %d floating %d vis %d site %s inlist %d count %d find %d scb %lx gripper %d border %d cyg %d recent %lx mini %d cur %lx frame %s owner %s\n", p ? p->GetRuntimeClass()->m_lpszClassName : "-", R(r).c_str(), b.IsDocked(), b.IsFloating(), b.IsVisible(), b.m_pDockSite ? "yes" : "no", in, (int)l.GetCount(), dm && dm->FindPaneByID(b.GetDlgCtrlID()) == &b, b.m_dwSCBStyle, b.m_bHasGripper, b.m_nBorderSize, b.m_cyGripper, 0L, b.GetParentMiniFrame() != 0, b.GetCurrentAlignment(), b.GetDockSiteFrameWnd() ? b.GetDockSiteFrameWnd()->GetRuntimeClass()->m_lpszClassName : "-", b.GetOwner() ? b.GetOwner()->GetRuntimeClass()->m_lpszClassName : "-"); }
+int main() {
+    Start(); Plain pf; pf.Create(0, L"plain", WS_POPUP | WS_VISIBLE, CRect(0, 0, 500, 400)); CWnd pw; pw.Create(AfxRegisterWndClass(0), L"pw", WS_CHILD | WS_VISIBLE, CRect(0, 0, 400, 300), fr, 55);
+    struct C { CWnd* p; DWORD s, cbs; int m; const wchar_t* n; } cs[] = {
+        {fr, WS_CHILD | WS_VISIBLE | CBRS_LEFT, AFX_CBRS_RESIZE, 0, L"left"}, {fr, WS_CHILD | WS_VISIBLE, AFX_CBRS_RESIZE, 0, L"none"}, {fr, WS_CHILD | WS_VISIBLE | CBRS_RIGHT, AFX_CBRS_FLOAT | AFX_CBRS_CLOSE | AFX_CBRS_RESIZE, 1, L"right"},
+        {fr, WS_CHILD | CBRS_TOP, 0, 0, L"hidden top"}, {fr, WS_CHILD | WS_VISIBLE | CBRS_BOTTOM | CBRS_FLOATING, 0xf, 0, nullptr}, {&pf, WS_CHILD | WS_VISIBLE | CBRS_LEFT, AFX_CBRS_RESIZE, 0, L"plainframe"}, {&pw, WS_CHILD | WS_VISIBLE | CBRS_LEFT, AFX_CBRS_RESIZE, 1, L"plainwnd"}, {nullptr, WS_POPUP | CBRS_LEFT, AFX_CBRS_RESIZE, 1, L"noparent"} };
+    for (int ff = 0; ff < 2; ++ff) { int only = 0;
+    for (auto& c : cs) { if (++only == 8) break; P("==== %S\n", c.n ? c.n : L"(null)"); auto* b = new Bar; b->SetMode2003(c.m); if (ff) b->force = 1; BOOL r; trace = true; r = b->Create(c.n, c.p, CRect(10, 20, 210, 320), 900 + only, c.s, c.cbs); trace = false; P("=%d\n", r); if (b->m_hWnd) { Info(*b); { auto* t = (Tabs*)b->m_pTabWnd; P(" t rtc %s wrap %d ades %d nop %d hst %d st %lx ex %lx loc %d tbs %d abu %d swap %d dlg %d last %d hl %d pin %d dc %d\n", t->m_pDockingBarWrapperRTC ? t->m_pDockingBarWrapperRTC->m_lpszClassName : "-", t->m_bEnableWrapping, t->m_bAutoDestroyWindow, t->m_bLabelNoPrefix, t->m_bHideSingleTab, t->GetStyle(), t->GetExStyle(), t->m_location, t->m_nTabBorderSize, t->m_bActivateOnBtnUp, t->m_bEnableTabSwap, t->m_bIsDlgControl, t->m_bActivateLastActiveTab, t->m_bHighLightTabs, t->m_bIsInPlaceEdit, t->GetDlgCtrlID()); } DumpTabs(b->m_pTabWnd); } if (only != 5) Kill(b); }
+} DONE;
+}

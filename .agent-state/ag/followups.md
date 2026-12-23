@@ -26,7 +26,6 @@
 - CMFCVisualManagerOfficeXP: agent read leftover helper names (Blend255, Mix5to1) before deleting them; have the colour formulas checked by an agent that did not
 - CTagManager ParseColor("1,2,3") fails, ParseColorHEX swaps red/blue, ParseSize accepts "1 2" and "5;6" (probe c1 of batch 39 lists all)
 - Saving a live ribbon bar without a window: Microsoft writes an empty CATEGORY_MAIN, ours the categories (probe u2 of batch 39); test_ribbon_xml expects ours: check with Microsoft's DLL
-- test_ribbon_xml line 91 loads UTF-16 without byte order mark: fails with Microsoft's DLL under Wine too; add the mark and the client passes
 - Batches with visual managers (Office2003, VS2008, 2007, Windows): unmarked helpers (DM_Blend255, x.c110 ...) are transcribed too: strip them before an agent starts
 - !! USER VISIBLE: openmfc.rc lacks dialog templates of the customize pages (Commands, Options, ...): CMFCToolBarsCustomizeDialog::Create throws CResourceException without the program's own afxribbon.rc. Write own templates
 - !! USER VISIBLE: CPropertySheet::PreTranslateMessage must destroy a modeless sheet when PSM_GETCURRENTPAGEHWND returns null (X leaves an empty sheet); OnSysCommand(SC_CLOSE) bypasses WM_CLOSE
@@ -73,3 +72,7 @@
 - UTF-16 texts in PX_String with a literal default: Microsoft writes one character (batch 2)
 - Overrides: about 228 calls that skip overridable functions were known before the rewrite (list lost; find them again with the overrides test)
 - Closing the main frame: ours posts WM_QUIT where Microsoft's shows none in probe closef (CFrameWnd, CFrameWndEx, CMDIFrameWndEx as m_pMainWnd): check CWnd::OnNcDestroy
+- COleControl colours without a site: ours BackColor 0x80000005, ForeColor 0x80000008; Microsoft's BackColor 0, ForeColor not stored
+- CProperty::ReadFromStream crashes with a huge VT_BSTR count, partly read values are uninitialised, Get crashes on a string/blob/vector without a value
+- CPropertySet.cpp kPropertySectionSize: use sizeof of a shared class; core/ole/PropExchange.h declares CPropExchange for the archive, bag, reset and async classes too
+- standard font/picture stored as a property set: check on real Windows

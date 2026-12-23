@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+# clang-cl with the SDK folders as system folders, for test scripts written for cl
+import sys,os
+a=[]
+for x in sys.argv[1:]:
+    a+=['-imsvc',x[2:]] if x.startswith('/I') and 'msvc-dl' in x else [x]
+os.execv('/usr/lib/llvm-20/bin/clang-cl',['clang-cl',*a])

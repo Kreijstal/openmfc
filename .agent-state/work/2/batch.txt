@@ -1,0 +1,4 @@
+phase4/src/featurepack/tabs/CMFCTabCtrl.cpp
+phase4/src/featurepack/tabs/CMFCBaseTabCtrl.cpp
+phase4/src/featurepack/tabs/CMFCTabDropTarget.cpp
+phase4/src/featurepack/tabs/Thunks.cpp

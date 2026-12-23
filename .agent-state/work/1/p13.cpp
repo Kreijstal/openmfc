@@ -1,0 +1,15 @@
+#define NOPOS
+#define CONSTS
+#include "ls.h"
+struct RF:FP{ RF(const char*s):FP(s){} BOOL rs=0; BOOL IsResizable() const override {return rs;} };
+BEGIN
+  g_log=0; Frame f; f.Make(); Sites(f); RF t("t"),l("l"),c("c"),m("m"); int id=100; for(FP*p:{(FP*)&t,(FP*)&l,(FP*)&c,(FP*)&m}) { p->Make(&f,id++); p->EnableDocking(CBRS_ALIGN_ANY); }
+  f.DockPane(&t); f.DockPane(&l,AFX_IDW_DOCKBAR_LEFT); f.ShowWindow(SW_SHOW); f.RecalcLayout(); m.FloatPane(CRect(300,300,400,350),DM_STANDARD,true); Pump(); t.MoveByAlignment(0x1000,60); l.MoveByAlignment(0x2000,70); 
+  for(RF*p:{&t,&l,&c,&m}) for(bool w:{true,false}) for(CRect r:{CRect(0,0,1,1),CRect(50,0,60,10),CRect(60,0,60,1),CRect(61,0,400,1),CRect(85,0,86,0),CRect(86,0,87,1),CRect(87,0,99,1),CRect(0,50,1,60),CRect(0,69,1,70),CRect(0,70,1,71),CRect(0,71,1,72),CRect(0,145,1,146),CRect(0,146,1,500),CRect(0,147,500,500),CRect(500,500,600,600),CRect(9,9,9,9)}) printf("left %s w%d %s %d\n",p->n,w,R(r).c_str(),p->IsLeftOf(r,w));
+  t.MoveByAlignment(0x1000,-300); for(int x:{-300,-241,-240,-239,-215,-214,-213,0}) printf("neg %d %d %d\n",x,t.IsLeftOf(CRect(x,0,x+5,5)),t.IsLeftOf(CRect(x,0,x+5,5),false));
+  puts("## recalc"); g_log=1; for(RF*p:{&t,&l,&c,&m}) { p->z=CSize(77,33); T(p->RecalcLayout()) CRect r; CWnd*q=p->GetParentMiniFrame(FALSE); (q?q:(CWnd*)p)->GetWindowRect(r); printf("%s %s\n",p->n,R(r).c_str()); Pump(); }
+  puts("## adjsize"); for(RF*p:{&t,&l,&c,&m}) { p->z=CSize(66,22); T(p->AdjustSizeImmediate(TRUE)) CRect r; CWnd*q=p->GetParentMiniFrame(FALSE); (q?q:(CWnd*)p)->GetWindowRect(r); g_log=0; p->Dump("s"); g_log=1; printf("%s %s\n",p->n,R(r).c_str()); Pump(); }
+  puts("## self dock not enabled"); m.EnableDocking(CBRS_ALIGN_LEFT); T(printf("%d\n",m.DockPane(&m,NULL,DM_DBL_CLICK))) printf("fl %d\n",m.IsFloating()); T(printf("other %d\n",m.DockPane(&t,NULL,DM_STANDARD))) T(printf("before %d\n",t.DockPane(&l,NULL,DM_STANDARD))) t.EnableDocking(0); T(printf("can't %d\n",t.DockPane(f.Site(0x1000),NULL,DM_STANDARD)))
+  puts("## updv"); g_log=0; srand(3); for(int i=0;i<60;++i){ RF&p=*(RF*[]){&t,&l,&c,&m}[i%4]; auto k=[&](int a,int b){ return a+rand()%(b-a+1); }; p.z=CSize(k(5,90),k(5,90)); CRect a(k(-50,50),k(-50,50),0,0); a.right=a.left+k(0,120); a.bottom=a.top+k(0,120); p.SetVirtualRect(a,k(0,1)); int w=k(0,5); if(w==0) p.UpdateVirtualRect(); else if(w==1) p.UpdateVirtualRect(CPoint(k(-9,9),k(-9,9))); else if(w==2) p.UpdateVirtualRect(CSize(k(0,99),k(0,99))); else if(w==3) printf("mba %d ",p.MoveByAlignment(0x1000<<k(0,3),k(-20,20))); HDWP h=0; int s=0; p.SetMinSize(CSize(k(1,40),k(1,40))); int st=k(-50,50); if(w==4) s=p.StretchPaneDeferWndPos(st,h); if(w==5){ h=BeginDeferWindowPos(1); s=p.StretchPaneDeferWndPos(st,h); if(h) EndDeferWindowPos(h);} CRect v,x; p.GetVirtualRect(v); f.ScreenToClient(v); p.GetWindowRect(x); f.ScreenToClient(x); printf("%s w%d set %s -> %s win %s fr %s st %d->%d exp %d str %d\n",p.n,w,R(a).c_str(),R(p.m_rectVirtual).c_str(),R(x).c_str(),R(v).c_str(),st,s,p.GetAvailableExpandSize(),p.GetAvailableStretchSize()); }
+  puts("## can't float dbl"); g_log=0; t.EnableDocking(0xf000); f.DockPane(&t); t.Dump("t"); 
+  puts("end"); END; }

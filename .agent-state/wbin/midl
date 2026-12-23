@@ -1,0 +1,2 @@
+#!/bin/bash
+exec /tmp/claude-0/-home-user-openmfc/7f9baf88-242c-5d11-b3f0-13853e1c96f6/scratchpad/tc/msvc-dl/bin/x64/midl "$@"

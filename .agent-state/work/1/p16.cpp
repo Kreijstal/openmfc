@@ -1,0 +1,18 @@
+#define NOPOS
+#include "ls.h"
+struct LM : CPaneFrameWnd { DECLARE_DYNCREATE(LM) LM(){ g_names[(CWnd*)this]="mini"; } ~LM(){ L("mini~"); g_names.erase((CWnd*)this); }
+ #define MV(name,decl,call,fmt,...) void name decl override { L("mini:" #name fmt,##__VA_ARGS__); In i; CPaneFrameWnd::name call; }
+ #define MR(ret,name,decl,call,fmt,...) ret name decl override { L("mini:" #name fmt,##__VA_ARGS__); In i; auto r=CPaneFrameWnd::name call; L("-> %lld",(long long)r); return r; }
+ MV(AddPane,(CBasePane*p),(p)," %s",W(p).c_str()) MV(RemovePane,(CBasePane*p,BOOL d,BOOL n),(p,d,n)," %s %d %d",W(p).c_str(),d,n) MV(AdjustLayout,(),(),"") MV(SizeToContent,(),(),"") MV(OnPaneRecalcLayout,(),(),"") MV(EnterDragMode,(HWND h),(h)," %d",h!=0) MV(OnDockToRecentPos,(),(),"") MV(SaveRecentFloatingState,(),(),"") MV(CloseMiniFrame,(),(),"") MR(BOOL,OnCloseMiniFrame,(),(),"") MV(StoreRecentDockSiteInfo,(CPane*p),(p),"") MV(SetCaptionButtons,(DWORD d),(d)," %lx",d) MR(BOOL,OnBeforeDock,(),(),"") MV(OnMovePane,(CPane*p,CPoint q),(p,q)," %ld,%ld",q.x,q.y) MR(CDockablePane*,DockPaneStandard,(BOOL&b),(b),"") MR(BOOL,SetPreDockState,(AFX_PREDOCK_STATE s,CBasePane*p,AFX_DOCK_METHOD m),(s,p,m)," %d %s %d",s,W(p).c_str(),m) MR(CDockablePane*,DockPane,(BOOL&b),(b),"")
+ BOOL Create(LPCTSTR t,DWORD s,const RECT&r,CWnd*p,CCreateContext*c) override { L("mini:Create '%ls' %lx %s %s",t,s,R(&r).c_str(),W(p).c_str()); In i; return CPaneFrameWnd::Create(t,s,r,p,c); } BOOL CreateEx(DWORD e,LPCTSTR t,DWORD s,const RECT&r,CWnd*p,CCreateContext*c) override { L("mini:CreateEx %lx '%ls' %lx %s",e,t,s,R(&r).c_str()); In i; return CPaneFrameWnd::CreateEx(e,t,s,r,p,c); } };
+IMPLEMENT_DYNCREATE(LM,CPaneFrameWnd)
+void M(CWnd&w,UINT m,int x,int y,const char*t){ SetCursorPos(x,y); HWND h=GetCapture()?GetCapture():w.m_hWnd; CPoint q(x,y); ::ScreenToClient(h,&q); printf(" >> %s %s\n",t,WH(h).c_str()); T(SendMessage(h,m,m==WM_LBUTTONUP?0:MK_LBUTTON,MAKELPARAM(q.x,q.y))) Pump(); }
+BEGIN
+  g_log=0; Frame f; f.Make(); Sites(f); FP a("a"),b("b"); a.Make(&f,100); b.Make(&f,101); a.EnableDocking(CBRS_ALIGN_ANY); b.EnableDocking(CBRS_ALIGN_ANY); a.SetMiniFrameRTC(RUNTIME_CLASS(LM)); f.DockPane(&a); f.DockPane(&b); f.ShowWindow(SW_SHOW); f.RecalcLayout(); Pump(); SetCursorPos(700,500); g_log=1; a.SetWindowText(L"Ttl");
+  puts("## float"); T(a.FloatPane(CRect(300,300,450,360),DM_STANDARD,true)) Pump(); puts("## recalc"); a.z=CSize(77,33); T(a.RecalcLayout()) CPaneFrameWnd*m=a.GetParentMiniFrame(FALSE); CRect r; m->GetWindowRect(r); puts(R(r).c_str()); Pump(); m->GetWindowRect(r); puts(R(r).c_str());
+  puts("## hide"); a.ShowPane(FALSE,FALSE,FALSE); a.ShowPane(TRUE,FALSE,TRUE); puts("## recentpos"); T(m->OnDockToRecentPos()) Pump(); a.Dump("x");
+  puts("## float no show"); T(a.FloatPane(CRect(300,300,450,360),DM_SHOW,false)) Pump(); a.ShowPane(TRUE,FALSE,TRUE); a.Dump("x"); puts("## dock mouse"); T(a.DockPane(f.Site(0x8000),NULL,DM_MOUSE)) Pump(); a.SendMessage(WM_LBUTTONUP); Pump(); a.Dump("x");
+  puts("## float mouse"); SetCursorPos(400,350); a.SetClientHotSpot(CPoint(5,6)); T(a.FloatPane(CRect(300,300,450,360),DM_MOUSE,true)) Pump(); a.Dump("x"); puts("## menu dock"); m=a.GetParentMiniFrame(FALSE);
+  puts("## drag std"); a.SetDockingMode(DT_STANDARD); M(a,WM_LBUTTONDOWN,410,355,"down"); M(a,WM_MOUSEMOVE,450,375,"move"); M(a,WM_LBUTTONUP,450,375,"up"); a.Dump("x"); puts("## drag imm"); a.SetDockingMode(DT_IMMEDIATE); CRect w; a.GetWindowRect(w); M(a,WM_LBUTTONDOWN,w.left+5,w.top+5,"down"); M(a,WM_MOUSEMOVE,w.left+15,w.top+25,"move"); M(a,WM_MOUSEMOVE,300,60,"move top"); M(a,WM_MOUSEMOVE,300,62,"move top2"); M(a,WM_MOUSEMOVE,300,162,"move away"); M(a,WM_LBUTTONUP,300,162,"up"); a.Dump("x");
+  puts("## destroy"); T(a.DestroyWindow()) Pump();
+  puts("end"); END; }

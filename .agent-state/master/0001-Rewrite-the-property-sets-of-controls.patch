@@ -1,0 +1,3493 @@
+From 9c0d13a6253079ddc2058d6e0092b8b141fb2cc5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 23:18:33 +0000
+Subject: [PATCH 1/2] Rewrite the property sets of controls
+
+54 functions of CPropsetPropExchange and CPropertySection that came from
+the disassembly of Microsoft's DLL are written again from the public
+headers, the documentation of the format and the observed behaviour of
+the DLL. Written bytes are equal; damaged data is refused instead of
+reading foreign memory.
+
+The new client property_set_exchange runs against both libraries.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/ole/CPropertySection.cpp     | 1148 ++++--------
+ phase4/src/core/ole/CPropsetPropExchange.cpp | 1653 +++++-------------
+ phase4/src/core/ole/PropExchange.h           |   31 +
+ tests/build_ui_clients.py                    |    6 +-
+ tests/test_property_set_exchange.cpp         |  370 ++++
+ 5 files changed, 1199 insertions(+), 2009 deletions(-)
+ create mode 100644 phase4/src/core/ole/PropExchange.h
+ create mode 100644 tests/test_property_set_exchange.cpp
+
+diff --git a/phase4/src/core/ole/CPropertySection.cpp b/phase4/src/core/ole/CPropertySection.cpp
+index 28bf6a0f..0fdbd9aa 100644
+--- a/phase4/src/core/ole/CPropertySection.cpp
++++ b/phase4/src/core/ole/CPropertySection.cpp
+@@ -1,928 +1,416 @@
+-// CPropertySection — OpenMFC implementation.
+-// Sources: manual_small_stub_implementations.cpp
++// CPropertySection: one section of a serialized OLE property set.
++//
++// The format is described in the Windows documentation ("OLE Property Set
++// Serialized Data Format"): a header with the size and the number of
++// properties, a table of property numbers and offsets, then the values.
++// Property 0 is the dictionary with the names of the properties. MFC keeps the
++// name of the section itself there, as the name of property 0.
+ 
+ #include "detail/ManualSmallStubImplementationsSupport.h"
+ #include "detail/CPtrListSupport.h"
++#include "detail/ClassTables.h"
+ 
+-#include <cstddef>
+ #include <cstdlib>
+ #include <cstring>
+-#include <cwchar>
++#include <memory>
+ #include <new>
+ 
+-// ---------------------------------------------------------------------------
+-// CPropertySection: one [MS-OLEPS] 2.20 "PropertySet" (MFC's src/mfc/oleprop.h
+-// calls it a section; the OLEPS "PropertySetStream" is MFC's CPropertySet).
+-// The class is MFC-internal -- it is not declared in any OpenMFC public header
+-// -- so this file is the only place its layout lives.  Client (MSVC) code
+-// allocates the object with the retail member layout and calls the exported
+-// thunks below on it, so every thunk takes a `void* pThis` and views it through
+-// PS_Section.
+-//
+-// Retail object layout, decoded from the two constructors and the destructor
+-// (mfc140u: ??0CPropertySection@@QEAA@XZ at RVA 0x2623d0,
+-// ??0CPropertySection@@QEAA@U_GUID@@@Z at 0x262490, ??1 at 0x262560):
+-//
+-//   +0x00  CLSID            m_FormatID        default ctor copies 16 zero bytes
+-//                                             from 0x2d98d8 (GUID_NULL); the
+-//                                             CLSID ctor copies *pFormatID
+-//   +0x10  SECTIONHEADER    m_SH              { DWORD cbSection; DWORD cProperties; }
+-//                                             zeroed (movq $0,0x10) -- the OLEPS
+-//                                             PropertySet Size / NumProperties
+-//   +0x18  CPtrList         m_PropList        vftable 0x32a758 (mfc140u, slot 0 =
+-//                                             CPtrList::GetRuntimeClass) -- so it
+-//                                             is a CPtrList, and GetList is exported
+-//                                             as returning CPtrList*.  head/tail/
+-//                                             count/free/blocks = 0, m_nBlockSize
+-//                                             (+0x48) = 10: CPtrList::CPtrList(10)
+-//   +0x50  CMapStringToPtr  m_NameDict        vftable 0x32a8d8 (mfc140u, slot 0 =
+-//                                             CMapStringToPtr::GetRuntimeClass);
+-//                                             m_pHashTable (+0x58) = 0,
+-//                                             m_nHashTableSize (+0x60) = 17,
+-//                                             m_nCount (+0x68) = 0, m_pFreeList
+-//                                             (+0x70) = 0, m_pBlocks (+0x78) = 0,
+-//                                             m_nBlockSize (+0x80) = 10
+-//   +0x88  CString          m_strSectionName  m_pszData = string manager
+-//                                             GetNilString() (vtable slot 3 on
+-//                                             the manager at 0x3b25e8) + 0x18
+-//
+-// sizeof == 0x90.  The destructor (0x262560) runs, in order: RemoveAll()
+-// (0x262770), the inlined CString destructor on +0x88, the inlined
+-// ~CMapStringToPtr (re-store the vftable, then CMapStringToPtr::RemoveAll at
+-// 0x2332e0), and finally the inlined ~CPtrList (re-store the vftable, then
+-// tail-jump to CPtrList::RemoveAll at 0x8350).
+-//
+-// CProperty (core/ole/CProperty.cpp, owned by another agent) is the element
+-// type.  Its layout is pinned by its own retail constructors and by the
+-// operator new(0x10) at 0x180262621 inside CPropertySection::Set (0x2625f0):
+-//
+-//   +0x00  DWORD  m_dwPropID      ??0CProperty@@QEAA@KQEAXK@Z (0x261970) stores edx
+-//   +0x04  DWORD  m_dwType        ... stores r9d
+-//   +0x08  LPVOID m_pValue        ... stores 0, then calls CProperty::Set(LPVOID)
+-//
+-// sizeof == 0x10.  Every property search in this class is the same inlined
+-// walk of m_PropList's CNode chain (pNext at +0, pPrev at +8, data at +0x10)
+-// comparing ((CProperty*)node->data)->m_dwPropID with the requested id; it is
+-// transcribed once as ps_find_node below.
+-//
+-// How the sub-objects are realised in OpenMFC:
+-//   * m_PropList is a real OpenMFC_CPtrList (detail/CPtrListSupport.h), which
+-//     is layout-faithful to retail's CPtrList (sizeof 0x38, CNode {pNext, pPrev,
+-//     data}); it is constructed/destroyed through the exported CPtrList thunks
+-//     and its nodes are walked directly, exactly as retail inlines the walk.
+-//   * m_strSectionName is an OpenMFC CString (include/openmfc/afxstr.h), a
+-//     single ATL-compatible m_pszData pointer -- the same 8 bytes retail keeps.
+-//   * m_NameDict cannot be an OpenMFC CMapStringToPtr: that class keeps its
+-//     state in a side table keyed by `this` (core/collections/CMapStringToPtr.cpp)
+-//     and has no exported way to obtain a start POSITION (retail's
+-//     GetStartPosition is inline, so no such export exists), which
+-//     WriteNameDictToStream needs.  The dictionary is therefore implemented
+-//     here, in the retail 0x38-byte footprint and with retail's own member
+-//     layout, hash function, bucket order and CAssoc layout (all decoded from
+-//     CMapStringToPtr::GetAssocAt 0x2334e0, operator[] 0x233600, NewAssoc
+-//     0x2333d0, GetNextAssoc 0x233760 and RemoveAll 0x2332e0, mfc140u).  Two
+-//     deliberate deviations: the vftable slot at +0x50 is left NULL (nothing
+-//     in this file dispatches through it, and none of the retail
+-//     CPropertySection members disassembled here do either -- the destructor
+-//     calls CMapStringToPtr::RemoveAll directly), and CAssoc nodes are malloc'ed one
+-//     at a time instead of being carved from CPlex blocks, so m_pFreeList and
+-//     m_pBlocks stay NULL.
+-// ---------------------------------------------------------------------------
++extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
++extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);
++
++// core/ole/CProperty.cpp
++extern "C" void* MS_ABI impl___0CProperty__QEAA_XZ(void* pThis);
++extern "C" void  MS_ABI impl___1CProperty__QEAA_XZ(void* pThis);
++extern "C" int   MS_ABI impl__Set_CProperty__QEAAHKQEAXK_Z(void* pThis, unsigned long dwPropID, void* pValue, unsigned long dwType);
++extern "C" int   MS_ABI impl__Set_CProperty__QEAAHQEAX_Z(void* pThis, void* pValue);
++extern "C" void* MS_ABI impl__Get_CProperty__QEAAPEAXPEAK_Z(void* pThis, unsigned long* pcb);
++extern "C" unsigned long MS_ABI impl__GetID_CProperty__QEAAKXZ(void* pThis);
++extern "C" void* MS_ABI impl__GetRawValue_CProperty__QEAAPEAXXZ(void* pThis);
++extern "C" unsigned long MS_ABI impl__GetType_CProperty__QEAAKXZ(void* pThis);
++extern "C" void  MS_ABI impl__SetID_CProperty__QEAAXK_Z(void* pThis, unsigned long dwPropID);
++extern "C" int   MS_ABI impl__ReadFromStream_CProperty__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream);
++extern "C" int   MS_ABI impl__WriteToStream_CProperty__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream);
+ 
+ namespace {
+ 
+-// [MS-OLEPS] 2.20 PropertySet header: Size, NumProperties.  MFC's SECTIONHEADER.
+-struct PS_SectionHeader {
+-    DWORD cbSection;
+-    DWORD cProperties;
++constexpr DWORD kDictionary = 0;  // number of the property that holds the names
++
++// The parts of the serialized format.
++struct SectionHeader {
++    DWORD size;
++    DWORD properties;
+ };
+ 
+-// [MS-OLEPS] 2.19 PropertyIdentifierAndOffset.  MFC's PROPERTYIDOFFSET.
+-struct PS_PropertyIdOffset {
+-    DWORD dwPropID;
+-    DWORD dwOffset;
++struct PropertyPosition {
++    DWORD id;
++    DWORD offset;  // from the start of the section
+ };
+ 
+-// Retail CMapStringToPtr::CAssoc (0x20 bytes: NewAssoc at 0x2333d0 passes 0x20
+-// to CPlex::Create; RemoveAll at 0x2332e0 destroys the CString at +0x10;
+-// Lookup at 0x2335a0 reads the value at +0x18; GetAssocAt compares +0x8).
+-struct PS_Assoc {
+-    PS_Assoc* pNext;
+-    UINT      nHashValue;
+-    CString   key;
+-    void*     value;
++struct DictionaryEntry {
++    DWORD id;
++    DWORD length;  // of the ANSI name that follows, with its terminator
+ };
+ 
+-// Retail CMapStringToPtr member layout (see the constructor decode above).
+-struct PS_NameDict {
+-    void*      vfptr;
+-    PS_Assoc** m_pHashTable;
+-    UINT       m_nHashTableSize;
+-    INT_PTR    m_nCount;
+-    PS_Assoc*  m_pFreeList;
+-    void*      m_pBlocks;
+-    INT_PTR    m_nBlockSize;
++struct Property {
++    DWORD id;
++    DWORD type;
++    void* value;
++
++    static Property* Create() {
++        return static_cast<Property*>(impl___0CProperty__QEAA_XZ(impl___2_YAPEAX_K_Z(sizeof(Property))));
++    }
++    static void Delete(void* property) {
++        impl___1CProperty__QEAA_XZ(property);
++        impl___3_YAXPEAX_Z(property);
++    }
+ };
+ 
+-struct PS_Section {
+-    CLSID            m_FormatID;
+-    PS_SectionHeader m_SH;
+-    OpenMFC_CPtrList m_PropList;
+-    PS_NameDict      m_NameDict;
+-    CString          m_strSectionName;
++struct FreeMemory {
++    void operator()(void* memory) const { std::free(memory); }
+ };
++using Buffer = std::unique_ptr<char, FreeMemory>;
++
++Buffer Allocate(std::size_t size) { return Buffer(static_cast<char*>(std::malloc(size))); }
+ 
+-// Retail CProperty (see the header comment).
+-struct PS_Property {
+-    DWORD  m_dwPropID;
+-    DWORD  m_dwType;
+-    void*  m_pValue;
++struct ReleaseStream {
++    void operator()(IStream* stream) const { stream->Release(); }
+ };
++using StreamPointer = std::unique_ptr<IStream, ReleaseStream>;
+ 
+-static_assert(sizeof(PS_SectionHeader) == 8, "SECTIONHEADER is 8 bytes");
+-static_assert(sizeof(PS_PropertyIdOffset) == 8, "PROPERTYIDOFFSET is 8 bytes");
+-static_assert(sizeof(PS_Assoc) == 0x20, "CMapStringToPtr::CAssoc is 0x20 bytes");
+-static_assert(offsetof(PS_Assoc, nHashValue) == 0x08, "CAssoc::nHashValue");
+-static_assert(offsetof(PS_Assoc, key) == 0x10, "CAssoc::key");
+-static_assert(offsetof(PS_Assoc, value) == 0x18, "CAssoc::value");
+-static_assert(sizeof(PS_NameDict) == 0x38, "CMapStringToPtr is 0x38 bytes");
+-static_assert(offsetof(PS_NameDict, m_pHashTable) == 0x08, "CMapStringToPtr::m_pHashTable");
+-static_assert(offsetof(PS_NameDict, m_nHashTableSize) == 0x10, "CMapStringToPtr::m_nHashTableSize");
+-static_assert(offsetof(PS_NameDict, m_nCount) == 0x18, "CMapStringToPtr::m_nCount");
+-static_assert(offsetof(PS_NameDict, m_pFreeList) == 0x20, "CMapStringToPtr::m_pFreeList");
+-static_assert(offsetof(PS_NameDict, m_pBlocks) == 0x28, "CMapStringToPtr::m_pBlocks");
+-static_assert(offsetof(PS_NameDict, m_nBlockSize) == 0x30, "CMapStringToPtr::m_nBlockSize");
+-static_assert(sizeof(OpenMFC_CPtrList) == 0x38, "CPtrList is 0x38 bytes");
+-static_assert(offsetof(OpenMFC_CPtrList, m_pNodeHead) == 0x08, "CPtrList::m_pNodeHead");
+-static_assert(offsetof(OpenMFC_CPtrList, m_nCount) == 0x18, "CPtrList::m_nCount");
+-static_assert(sizeof(OpenMFC_CPtrList::CNode) == 0x18, "CPtrList::CNode is 0x18 bytes");
+-static_assert(offsetof(OpenMFC_CPtrList::CNode, data) == 0x10, "CPtrList::CNode::data");
+-static_assert(sizeof(CString) == 8, "CString is a single m_pszData pointer");
+-static_assert(offsetof(PS_Section, m_FormatID) == 0x00, "CPropertySection::m_FormatID");
+-static_assert(offsetof(PS_Section, m_SH) == 0x10, "CPropertySection::m_SH");
+-static_assert(offsetof(PS_Section, m_SH) + offsetof(PS_SectionHeader, cProperties) == 0x14, "CPropertySection::m_SH.cProperties");
+-static_assert(offsetof(PS_Section, m_PropList) == 0x18, "CPropertySection::m_PropList");
+-static_assert(offsetof(PS_Section, m_NameDict) == 0x50, "CPropertySection::m_NameDict");
+-static_assert(offsetof(PS_Section, m_strSectionName) == 0x88, "CPropertySection::m_strSectionName");
+-static_assert(sizeof(PS_Section) == 0x90, "CPropertySection is 0x90 bytes");
+-static_assert(sizeof(PS_Property) == 0x10, "CProperty is 0x10 bytes");
+-static_assert(offsetof(PS_Property, m_dwType) == 0x04, "CProperty::m_dwType");
+-static_assert(offsetof(PS_Property, m_pValue) == 0x08, "CProperty::m_pValue");
+-
+-using PS_Node = OpenMFC_CPtrList::CNode;
+-
+-inline PS_Section* PS(void* pThis) { return static_cast<PS_Section*>(pThis); }
+-inline PS_Property* PS_Prop(PS_Node* pNode) { return static_cast<PS_Property*>(pNode->data); }
+-
+-// Exported operator new / delete (detail/MemcoreSupport.cpp).  Retail allocates
+-// every CProperty through ??2@YAPEAX_K@Z (0x27f0, mfc140u) and frees it through
+-// ??3@YAXPEAX@Z (the `call 0x2b77b0` in Remove/RemoveAll is a jump stub onto
+-// operator delete at 0x27c0), so these bodies do the same.
+-extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
+-extern "C" void  MS_ABI impl___3_YAXPEAX_Z(void* ptr);
++StreamPointer Clone(IStream* stream) {
++    IStream* clone = nullptr;
++    return StreamPointer(SUCCEEDED(stream->Clone(&clone)) ? clone : nullptr);
++}
+ 
+-// CPtrList thunks (core/collections/CPtrList.cpp).  Retail names, mfc140u RVAs:
+-// ??0CPtrList@@QEAA@_J@Z 0x232280 (inlined into the ctors), ??1CPtrList@@UEAA@XZ
+-// 0x2322b0 (inlined into the dtor as vftable store + RemoveAll 0x8350),
+-// ?AddTail@CPtrList@@QEAAPEAU__POSITION@@PEAX@Z 0x231e70,
+-// ?RemoveAt@CPtrList@@QEAAXPEAU__POSITION@@@Z 0x2320d0,
+-// ?RemoveAll@CPtrList@@QEAAXXZ 0x8350.
+-extern "C" OpenMFC_CPtrList* MS_ABI impl___0CPtrList__QEAA__J_Z(OpenMFC_CPtrList* pThis, INT_PTR nBlockSize);
+-extern "C" void        MS_ABI impl___1CPtrList__UEAA_XZ(OpenMFC_CPtrList* pThis);
+-extern "C" __POSITION* MS_ABI impl__AddTail_CPtrList__QEAAPEAU__POSITION__PEAX_Z(OpenMFC_CPtrList* pThis, void* newElement);
+-extern "C" void        MS_ABI impl__RemoveAt_CPtrList__QEAAXPEAU__POSITION___Z(OpenMFC_CPtrList* pThis, __POSITION* position);
+-extern "C" void        MS_ABI impl__RemoveAll_CPtrList__QEAAXXZ(OpenMFC_CPtrList* pThis);
+-
+-// CProperty thunks (core/ole/CProperty.cpp), declared with the signatures their
+-// mangled names describe.  Retail mfc140u RVAs: ?Set@CProperty@@QEAAHQEAX@Z
+-// 0x2619d0, ?Get@CProperty@@QEAAPEAXPEAK@Z 0x261c40, ?FreeValue@CProperty@@AEAAXXZ
+-// 0x2623a0, ?ReadFromStream@CProperty@@QEAAHPEAUIStream@@@Z 0x262020,
+-// ?WriteToStream@CProperty@@QEAAHPEAUIStream@@@Z 0x261df0.
+-extern "C" int   MS_ABI impl__Set_CProperty__QEAAHQEAX_Z(void* pThis, void* pValue);
+-extern "C" void* MS_ABI impl__Get_CProperty__QEAAPEAXPEAK_Z(void* pThis, unsigned long* pcb);
+-extern "C" void  MS_ABI impl__FreeValue_CProperty__AEAAXXZ(void* pThis);
+-extern "C" int   MS_ABI impl__ReadFromStream_CProperty__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream);
+-extern "C" int   MS_ABI impl__WriteToStream_CProperty__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream);
++BOOL Read(IStream* stream, void* data, ULONG size) {
++    ULONG read = 0;
++    return SUCCEEDED(stream->Read(data, size, &read)) && read == size;
++}
+ 
+-// CString::MakeLower (core/collections/CStringT.cpp); retail
+-// ?MakeLower@...CStringT...@@QEAAAEAV12@XZ is 0x2da0 (mfc140u).
+-extern "C" CString* MS_ABI impl__MakeLower___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(CString* pThis);
+-
+-// AfxThrowOleException / AfxThrowMemoryException (detail/MfcExceptionsSupport.cpp);
+-// retail 0x25f2c0 / 0x2276c0 (mfc140u).
+-extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);
+-extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+-
+-// Thunks of this class that other thunks in this file call (defined below).
+-extern "C" int  MS_ABI impl__Set_CPropertySection__QEAAHKPEAXK_Z(void* pThis, unsigned long dwPropID, void* pValue, unsigned long dwType);
+-extern "C" void MS_ABI impl__RemoveAll_CPropertySection__QEAAXXZ(void* pThis);
+-extern "C" int  MS_ABI impl__SetName_CPropertySection__QEAAHKPEB_W_Z(void* pThis, unsigned long dwPropID, const wchar_t* pszName);
+-extern "C" int  MS_ABI impl__ReadNameDictFromStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream);
+-extern "C" int  MS_ABI impl__WriteNameDictToStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream);
+-
+-// The property search every accessor inlines (e.g. GetProperty, RVA 0x2627c0
+-// mfc140u):
+-//   for (n = m_PropList.m_pNodeHead; n; n = n->pNext)
+-//       if (((CProperty*)n->data)->m_dwPropID == dwPropID) return n;
+-//   return NULL;
+-// Retail dereferences n->data without a NULL test; so does this.
+-PS_Node* ps_find_node(PS_Section* s, DWORD dwPropID) {
+-    for (PS_Node* n = s->m_PropList.m_pNodeHead; n != nullptr; n = n->pNext) {
+-        if (PS_Prop(n)->m_dwPropID == dwPropID) return n;
+-    }
+-    return nullptr;
++BOOL Write(IStream* stream, const void* data, ULONG size) {
++    ULONG written = 0;
++    return SUCCEEDED(stream->Write(data, size, &written)) && written == size;
+ }
+ 
+-// --- name dictionary (retail CMapStringToPtr, see the header comment) ---------
+-
+-// Retail CMapStringToPtr::GetAssocAt (0x2334e0, mfc140u) hashes the key as:
+-//   nHash = 0x811c9dc5; nLen = wcslen(key); nStep = nLen / 10 + 1;
+-//   for (i = 0; i < nLen; i += nStep) nHash = (nHash * 0x01000193) ^ key[i];
+-// (key[i] zero-extended), then bucket = nHash % m_nHashTableSize, and walks the
+-// bucket comparing nHashValue first and wcscmp(assoc->key, key) == 0 second.
+-UINT ps_hash_key(const wchar_t* key) {
+-    UINT nHash = 0x811c9dc5u;
+-    UINT nLen = static_cast<UINT>(wcslen(key));
+-    UINT nStep = nLen / 10 + 1;
+-    for (UINT i = 0; i < nLen; i += nStep) {
+-        nHash = (nHash * 0x01000193u) ^ static_cast<UINT>(static_cast<unsigned short>(key[i]));
+-    }
+-    return nHash;
++// Leaves position alone when the stream cannot seek.
++void Seek(IStream* stream, LONGLONG distance, DWORD origin, ULONGLONG* position = nullptr) {
++    LARGE_INTEGER move;
++    move.QuadPart = distance;
++    ULARGE_INTEGER now = {};
++    if (SUCCEEDED(stream->Seek(move, origin, &now)) && position) *position = now.QuadPart;
+ }
+ 
+-PS_Assoc* ps_dict_get_assoc(PS_NameDict* d, const wchar_t* key, UINT& nHash, UINT& nBucket) {
+-    nHash = ps_hash_key(key);
+-    nBucket = nHash % d->m_nHashTableSize;
+-    if (d->m_pHashTable == nullptr) return nullptr;
+-    for (PS_Assoc* a = d->m_pHashTable[nBucket]; a != nullptr; a = a->pNext) {
+-        if (a->nHashValue == nHash && wcscmp(a->key.GetString(), key) == 0) return a;
+-    }
+-    return nullptr;
++BOOL WriteDictionaryEntry(IStream* stream, DWORD id, const wchar_t* name) {
++    const CStringA text(name);
++    const DictionaryEntry entry = {id, static_cast<DWORD>(text.GetLength()) + 1};
++    const ULONG size = sizeof(entry) + entry.length;
++    const Buffer buffer = Allocate(size);
++    if (!buffer) return FALSE;
++    std::memcpy(buffer.get(), &entry, sizeof(entry));
++    std::memcpy(buffer.get() + sizeof(entry), text.GetString(), entry.length);
++    return Write(stream, buffer.get(), size);
+ }
+ 
+-// Retail ?Lookup@CMapStringToPtr@@QEBAHPEB_WAEAPEAX@Z (0x2335a0, mfc140u):
+-// a = GetAssocAt(key); if (!a) return FALSE; rValue = a->value; return TRUE.
+-BOOL ps_dict_lookup(PS_NameDict* d, const wchar_t* key, void*& rValue) {
+-    UINT nHash, nBucket;
+-    PS_Assoc* a = ps_dict_get_assoc(d, key, nHash, nBucket);
+-    if (a == nullptr) return FALSE;
+-    rValue = a->value;
+-    return TRUE;
++// A property can have a type but no value. Microsoft's DLL crashes on these.
++BOOL WriteValue(IStream* stream, void* property) {
++    if (impl__GetType_CProperty__QEAAKXZ(property) != VT_EMPTY && !impl__GetRawValue_CProperty__QEAAPEAXXZ(property))
++        return FALSE;
++    return impl__WriteToStream_CProperty__QEAAHPEAUIStream___Z(property, stream);
+ }
+ 
+-// Retail ??ACMapStringToPtr@@QEAAAEAPEAXPEB_W@Z (0x233600, mfc140u):
+-// a = GetAssocAt(key); if (!a) { if (!m_pHashTable) InitHashTable(m_nHashTableSize,
+-// TRUE); a = NewAssoc(); a->nHashValue = nHash; a->key = key; a->pNext =
+-// m_pHashTable[nBucket]; m_pHashTable[nBucket] = a; } return a->value;
+-// (NewAssoc zero-fills value and bumps m_nCount.)  Deviation noted in the
+-// header: the node comes from malloc, not a CPlex block.
+-void*& ps_dict_index(PS_NameDict* d, const wchar_t* key) {
+-    UINT nHash, nBucket;
+-    PS_Assoc* a = ps_dict_get_assoc(d, key, nHash, nBucket);
+-    if (a == nullptr) {
+-        if (d->m_pHashTable == nullptr) {
+-            d->m_pHashTable = static_cast<PS_Assoc**>(std::calloc(d->m_nHashTableSize, sizeof(PS_Assoc*)));
+-            if (d->m_pHashTable == nullptr) impl__AfxThrowMemoryException__YAXXZ();
++class Section {
++public:
++    explicit Section(const GUID& formatID) : formatID_(formatID) {
++        const openmfc::detail::tables::InstallOnReturn table(&properties_, openmfc::detail::tables::of::CPtrList);
++    }
++    ~Section() { RemoveAll(); }
++
++    GUID& FormatID() { return formatID_; }
++    DWORD Size() const { return header_.size; }
++    OpenMFC_CPtrList& Properties() { return properties_; }
++    const CString& Name() const { return name_; }
++    void SetName(const wchar_t* name) { name_ = name; }
++
++    Property* Find(DWORD id) const {
++        const auto* node = FindNode(id);
++        return node ? static_cast<Property*>(node->data) : nullptr;
++    }
++
++    BOOL Set(DWORD id, void* value, DWORD type) {
++        Property* property = Find(id);
++        if (!property) {
++            property = Property::Create();
++            if (!property) return FALSE;
++            properties_.AddTail(property);
+         }
+-        a = static_cast<PS_Assoc*>(std::malloc(sizeof(PS_Assoc)));
+-        if (a == nullptr) impl__AfxThrowMemoryException__YAXXZ();
+-        new (&a->key) CString(key);
+-        a->nHashValue = nHash;
+-        a->value = nullptr;
+-        a->pNext = d->m_pHashTable[nBucket];
+-        d->m_pHashTable[nBucket] = a;
+-        d->m_nCount++;
++        // A type that a property cannot hold is not reported.
++        impl__Set_CProperty__QEAAHKQEAXK_Z(property, id, value, type);
++        return TRUE;
+     }
+-    return a->value;
+-}
+ 
+-// Retail ?RemoveAll@CMapStringToPtr@@QEAAXXZ (0x2332e0, mfc140u): if
+-// m_pHashTable, destroy every assoc's key bucket by bucket, free(m_pHashTable),
+-// m_pHashTable = NULL; then m_nCount = 0, m_pFreeList = NULL, free the CPlex
+-// chain, m_pBlocks = NULL.  Here each assoc is free()d individually.
+-void ps_dict_remove_all(PS_NameDict* d) {
+-    if (d->m_pHashTable != nullptr) {
+-        for (UINT i = 0; i < d->m_nHashTableSize; ++i) {
+-            PS_Assoc* a = d->m_pHashTable[i];
+-            while (a != nullptr) {
+-                PS_Assoc* next = a->pNext;
+-                a->key.~CString();
+-                std::free(a);
+-                a = next;
+-            }
++    // Changes the value of a property that already has a type.
++    BOOL SetValue(DWORD id, void* value) {
++        Property* property = Find(id);
++        if (!property || impl__GetType_CProperty__QEAAKXZ(property) == VT_EMPTY) return FALSE;
++        impl__Set_CProperty__QEAAHQEAX_Z(property, value);
++        return TRUE;
++    }
++
++    void Remove(DWORD id) {
++        if (auto* node = FindNode(id)) {
++            void* property = node->data;
++            properties_.RemoveAt(reinterpret_cast<__POSITION*>(node));
++            Property::Delete(property);
+         }
+-        std::free(d->m_pHashTable);
+-        d->m_pHashTable = nullptr;
+     }
+-    d->m_nCount = 0;
+-    d->m_pFreeList = nullptr;
+-    d->m_pBlocks = nullptr;
++
++    // The names stay.
++    void RemoveAll() {
++        while (!properties_.IsEmpty()) Property::Delete(properties_.RemoveHead());
++    }
++
++    // Names are compared without regard to case. A name that exists keeps its number.
++    BOOL SetPropertyName(DWORD id, const wchar_t* name) {
++        const CString key = Key(name);
++        void* old;
++        if (names_.Lookup(key, old)) return FALSE;
++        names_.SetAt(key, reinterpret_cast<void*>(static_cast<UINT_PTR>(id)));
++        return TRUE;
++    }
++
++    BOOL FindPropertyName(const wchar_t* name, DWORD& id) const {
++        void* value;
++        if (!names_.Lookup(Key(name), value)) return FALSE;
++        id = static_cast<DWORD>(reinterpret_cast<UINT_PTR>(value));
++        return TRUE;
++    }
++
++    BOOL ReadNames(IStream* stream);
++    BOOL WriteNames(IStream* stream) const;
++    BOOL ReadFrom(IStream* stream, LONGLONG setStart);
++    BOOL WriteTo(IStream* stream);
++
++private:
++    static CString Key(const wchar_t* name) {
++        CString key(name);
++        key.MakeLower();
++        return key;
++    }
++
++    OpenMFC_CPtrList::CNode* FindNode(DWORD id) const {
++        for (auto* node = properties_.m_pNodeHead; node; node = node->pNext)
++            if (impl__GetID_CProperty__QEAAKXZ(node->data) == id) return node;
++        return nullptr;
++    }
++
++    GUID formatID_;
++    SectionHeader header_ = {};
++    OpenMFC_CPtrList properties_;
++    CMapStringToPtr names_;
++    CString name_;
++};
++
++BOOL Section::ReadNames(IStream* stream) {
++    DWORD count;
++    if (!Read(stream, &count, sizeof(count))) return FALSE;
++    for (DWORD i = 0; i < count; ++i) {
++        DictionaryEntry entry;
++        if (!Read(stream, &entry, sizeof(entry))) return FALSE;
++        const Buffer text = Allocate(static_cast<std::size_t>(entry.length) + 1);
++        if (!text || !Read(stream, text.get(), entry.length)) return FALSE;
++        text.get()[entry.length] = 0;
++        const CString name(text.get());
++        // Property 0 further on is a name like any other.
++        if (i == 0 && entry.id == kDictionary) name_ = name;
++        else SetPropertyName(entry.id, name);
++    }
++    return TRUE;
+ }
+ 
+-// Retail ?GetNextAssoc@CMapStringToPtr@@... (0x233760, mfc140u), with POSITION
+-// being a CAssoc* and BEFORE_START_POSITION == (POSITION)-1:
+-//   a = pos; if (!a) return;
+-//   if (a == BEFORE_START_POSITION && m_nHashTableSize) { a = first non-NULL
+-//       bucket head; none -> AfxThrowInvalidArgException }
+-//   next = a->pNext; if (!next) for (b = a->nHashValue % size + 1; b < size; b++)
+-//       if (m_pHashTable[b]) { next = m_pHashTable[b]; break; }
+-//   pos = next; rKey = a->key; rValue = a->value;
+-// Only ever called here after the caller checked m_nCount != 0, so the
+-// no-bucket throw cannot fire; it is reported by returning FALSE instead.
+-BOOL ps_dict_get_next_assoc(PS_NameDict* d, PS_Assoc*& pos, CString& rKey, void*& rValue) {
+-    PS_Assoc* a = pos;
+-    if (a == nullptr) return FALSE;
+-    if (a == reinterpret_cast<PS_Assoc*>(-1)) {
+-        a = nullptr;
+-        if (d->m_pHashTable != nullptr) {
+-            for (UINT b = 0; b < d->m_nHashTableSize; ++b) {
+-                if (d->m_pHashTable[b] != nullptr) { a = d->m_pHashTable[b]; break; }
+-            }
+-        }
+-        if (a == nullptr) return FALSE;
++BOOL Section::WriteNames(IStream* stream) const {
++    const DWORD count = static_cast<DWORD>(names_.GetCount()) + 1;
++    if (!Write(stream, &count, sizeof(count)) || !WriteDictionaryEntry(stream, kDictionary, name_)) return FALSE;
++    for (auto position = names_.GetStartPosition(); position;) {
++        CString name;
++        void* id;
++        names_.GetNextAssoc(position, name, id);
++        if (!WriteDictionaryEntry(stream, static_cast<DWORD>(reinterpret_cast<UINT_PTR>(id)), name)) return FALSE;
+     }
+-    PS_Assoc* next = a->pNext;
+-    if (next == nullptr) {
+-        for (UINT b = a->nHashValue % d->m_nHashTableSize + 1; b < d->m_nHashTableSize; ++b) {
+-            if (d->m_pHashTable[b] != nullptr) { next = d->m_pHashTable[b]; break; }
++    return TRUE;
++}
++
++// A second pointer into the stream walks through the table while the first one
++// moves from value to value.
++//
++// Offsets are counted from the position of the section. The stream is moved to
++// setStart first, though, so a set that does not begin at the start of its
++// stream is looked for in the wrong place. Microsoft's DLL does this too.
++BOOL Section::ReadFrom(IStream* stream, LONGLONG setStart) {
++    RemoveAll();
++    ULONGLONG start = 0;
++    Seek(stream, 0, STREAM_SEEK_CUR, &start);
++    if (!Read(stream, &header_, sizeof(header_))) return FALSE;
++    const StreamPointer table = Clone(stream);
++    if (!table) return FALSE;
++
++    for (DWORD i = 0; i < header_.properties; ++i) {
++        PropertyPosition entry;
++        if (!Read(table.get(), &entry, sizeof(entry))) return FALSE;
++        Seek(stream, setStart, STREAM_SEEK_SET);
++        Seek(stream, start + entry.offset, STREAM_SEEK_CUR);
++
++        // Damage in one value does not keep the others from being read.
++        if (entry.id == kDictionary) {
++            ReadNames(stream);
++        } else {
++            Property* property = Property::Create();
++            if (!property) return FALSE;
++            impl__SetID_CProperty__QEAAXK_Z(property, entry.id);
++            properties_.AddTail(property);
++            impl__ReadFromStream_CProperty__QEAAHPEAUIStream___Z(property, stream);
+         }
+     }
+-    pos = next;
+-    rKey = a->key;
+-    rValue = a->value;
+     return TRUE;
+ }
+ 
+-// Retail's file-static dictionary-entry writer at 0x262e70 (mfc140u), called
+-// from WriteNameDictToStream as (pIStream, dwPropID, &CString):
+-//   entry.dwPropID = dwPropID;
+-//   cbName = min(str.GetLength() + 1, 255);          // `mov $0xff,%eax; cmovl`
+-//   entry.cbName = cbName;
+-//   WideCharToMultiByte(CP_THREAD_ACP /* 3 */, 0, str, -1, entry.szName, 256, NULL, NULL);
+-//   hr = pIStream->Write(&entry, cbName + 8, &cb);   // vtable slot 4
+-//   if (FAILED(hr)) return FALSE;
+-//   return cb == cbName + 8;
+-// This is the [MS-OLEPS] 2.16 DictionaryEntry: PropertyIdentifier, Length,
+-// Name (Length bytes).  Note the byte count is derived from the UTF-16 length,
+-// not from the converted length -- transcribed as-is.  Deviation: the 256-byte
+-// name buffer is zero-filled first (retail writes whatever the stack held past
+-// the converted string).
+-BOOL ps_write_dict_entry(IStream* pIStream, DWORD dwPropID, const CString& str) {
+-    struct {
+-        DWORD dwPropID;
+-        DWORD cbName;
+-        char  szName[256];
+-    } entry;
+-    std::memset(entry.szName, 0, sizeof(entry.szName));
+-    entry.dwPropID = dwPropID;
+-    int cbName = str.GetLength() + 1;
+-    if (cbName > 255) cbName = 255;
+-    entry.cbName = static_cast<DWORD>(cbName);
+-    ::WideCharToMultiByte(CP_THREAD_ACP, 0, str.GetString(), -1, entry.szName, 256, nullptr, nullptr);
+-    ULONG cbToWrite = static_cast<ULONG>(cbName) + 8;
+-    ULONG cb = 0;
+-    HRESULT hr = pIStream->Write(&entry, cbToWrite, &cb);
+-    if (FAILED(hr)) return FALSE;
+-    return cb == cbToWrite ? TRUE : FALSE;
++BOOL Section::WriteTo(IStream* stream) {
++    // A place in the list for the dictionary.
++    if (!Set(kDictionary, nullptr, VT_EMPTY)) return FALSE;
++
++    ULONGLONG start = 0;
++    Seek(stream, 0, STREAM_SEEK_CUR, &start);
++    header_.size = 0;
++    header_.properties = static_cast<DWORD>(properties_.GetCount());
++    if (!Write(stream, &header_, sizeof(header_))) return FALSE;
++    const StreamPointer table = Clone(stream);
++    if (!table) return FALSE;
++
++    ULONGLONG position = start;
++    Seek(stream, static_cast<LONGLONG>(header_.properties) * sizeof(PropertyPosition), STREAM_SEEK_CUR, &position);
++    for (auto* node = properties_.m_pNodeHead; node; node = node->pNext) {
++        const DWORD id = impl__GetID_CProperty__QEAAKXZ(node->data);
++        const PropertyPosition entry = {id, static_cast<DWORD>(position - start)};
++        const BOOL written = id == kDictionary ? WriteNames(stream) : WriteValue(stream, node->data);
++        if (!written || !Write(table.get(), &entry, sizeof(entry))) return FALSE;
++        Seek(stream, 0, STREAM_SEEK_CUR, &position);
++    }
++
++    header_.size = static_cast<DWORD>(position - start);
++    Seek(stream, start, STREAM_SEEK_SET);
++    if (!Write(stream, &header_, sizeof(header_))) return FALSE;
++    Seek(stream, position, STREAM_SEEK_SET);
++    return TRUE;
+ }
+ 
+-} // namespace
++Section* Self(void* object) { return static_cast<Section*>(object); }
++
++}  // namespace
++
++extern "C" void* MS_ABI impl__Get_CPropertySection__QEAAPEAXKPEAK_Z(void* pThis, unsigned long dwPropID, unsigned long* pcb);
+ 
+ // Symbol: ??0CPropertySection@@QEAA@U_GUID@@@Z
+-extern "C" void* MS_ABI impl___0CPropertySection__QEAA_U_GUID___Z(void* pThis, const void* pFormatID) {
+-    // Retail RVA 0x262490 (mfc140u).  Identical to the default constructor
+-    // below except that m_FormatID is copied from the by-reference CLSID
+-    // argument (`movups (%rbx),%xmm0; movdqu %xmm0,(%rdi)`) instead of from
+-    // GUID_NULL.  Member order of construction as in retail: m_PropList,
+-    // m_NameDict, m_strSectionName, then m_FormatID and m_SH.
+-    PS_Section* s = PS(pThis);
+-    impl___0CPtrList__QEAA__J_Z(&s->m_PropList, 10);
+-    s->m_NameDict.vfptr = nullptr;
+-    s->m_NameDict.m_pHashTable = nullptr;
+-    s->m_NameDict.m_nHashTableSize = 17;
+-    s->m_NameDict.m_nCount = 0;
+-    s->m_NameDict.m_pFreeList = nullptr;
+-    s->m_NameDict.m_pBlocks = nullptr;
+-    s->m_NameDict.m_nBlockSize = 10;
+-    new (&s->m_strSectionName) CString();
+-    std::memcpy(&s->m_FormatID, pFormatID, sizeof(CLSID));
+-    s->m_SH.cbSection = 0;
+-    s->m_SH.cProperties = 0;
+-    return pThis;
+-}
++extern "C" void* MS_ABI impl___0CPropertySection__QEAA_U_GUID___Z(void* pThis, const void* pFormatID)
++{ return new (pThis) Section(*static_cast<const GUID*>(pFormatID)); }
++
+ // Symbol: ??0CPropertySection@@QEAA@XZ
+-extern "C" void* MS_ABI impl___0CPropertySection__QEAA_XZ(void* pThis) {
+-    // Retail RVA 0x2623d0 (mfc140u): CPtrList::CPtrList(10) inlined into
+-    // m_PropList, CMapStringToPtr::CMapStringToPtr(10) inlined into m_NameDict
+-    // (hash table NULL, 17 buckets, count 0, block size 10), m_strSectionName
+-    // set to the string manager's nil string, m_FormatID = the 16 zero bytes at
+-    // 0x2d98d8 (GUID_NULL), m_SH = {0, 0}.
+-    PS_Section* s = PS(pThis);
+-    impl___0CPtrList__QEAA__J_Z(&s->m_PropList, 10);
+-    s->m_NameDict.vfptr = nullptr;
+-    s->m_NameDict.m_pHashTable = nullptr;
+-    s->m_NameDict.m_nHashTableSize = 17;
+-    s->m_NameDict.m_nCount = 0;
+-    s->m_NameDict.m_pFreeList = nullptr;
+-    s->m_NameDict.m_pBlocks = nullptr;
+-    s->m_NameDict.m_nBlockSize = 10;
+-    new (&s->m_strSectionName) CString();
+-    std::memset(&s->m_FormatID, 0, sizeof(CLSID));
+-    s->m_SH.cbSection = 0;
+-    s->m_SH.cProperties = 0;
+-    return pThis;
+-}
++extern "C" void* MS_ABI impl___0CPropertySection__QEAA_XZ(void* pThis)
++{ return new (pThis) Section(GUID_NULL); }
++
+ // Symbol: ??1CPropertySection@@QEAA@XZ
+-extern "C" void MS_ABI impl___1CPropertySection__QEAA_XZ(void* pThis) {
+-    // Retail RVA 0x262560 (mfc140u): RemoveAll() (0x262770); inlined
+-    // ~CString on m_strSectionName; inlined ~CMapStringToPtr on m_NameDict
+-    // (vftable store, then CMapStringToPtr::RemoveAll 0x2332e0); inlined
+-    // ~CPtrList on m_PropList (vftable store, then tail-jump to
+-    // CPtrList::RemoveAll 0x8350).
+-    PS_Section* s = PS(pThis);
+-    impl__RemoveAll_CPropertySection__QEAAXXZ(pThis);
+-    s->m_strSectionName.~CString();
+-    ps_dict_remove_all(&s->m_NameDict);
+-    impl___1CPtrList__UEAA_XZ(&s->m_PropList);
+-}
++extern "C" void MS_ABI impl___1CPropertySection__QEAA_XZ(void* pThis)
++{ Self(pThis)->~Section(); }
+ 
+ // Symbol: ?AddProperty@CPropertySection@@QEAAXPEAVCProperty@@@Z
+-extern "C" void MS_ABI impl__AddProperty_CPropertySection__QEAAXPEAVCProperty___Z(void* pThis, void* pProp) {
+-    // Retail RVA 0x2627e0 (mfc140u): m_PropList.AddTail(pProp) (0x231e70);
+-    // ++m_SH.cProperties.
+-    PS_Section* s = PS(pThis);
+-    impl__AddTail_CPtrList__QEAAPEAU__POSITION__PEAX_Z(&s->m_PropList, pProp);
+-    s->m_SH.cProperties++;
+-}
++extern "C" void MS_ABI impl__AddProperty_CPropertySection__QEAAXPEAVCProperty___Z(void* pThis, void* pProp)
++{ Self(pThis)->Properties().AddTail(pProp); }
+ 
+ // Symbol: ?Get@CPropertySection@@QEAAPEAXK@Z
+-extern "C" void* MS_ABI impl__Get_CPropertySection__QEAAPEAXK_Z(void* pThis, unsigned long dwPropID) {
+-    // Retail RVA 0x2626d0 (mfc140u): n = ps_find_node(dwPropID); if (!n)
+-    // return NULL; tail-jump CProperty::Get(pcb = NULL) (0x261c40) on n->data.
+-    PS_Node* n = ps_find_node(PS(pThis), dwPropID);
+-    if (n == nullptr) return nullptr;
+-    return impl__Get_CProperty__QEAAPEAXPEAK_Z(n->data, nullptr);
+-}
++extern "C" void* MS_ABI impl__Get_CPropertySection__QEAAPEAXK_Z(void* pThis, unsigned long dwPropID)
++{ return impl__Get_CPropertySection__QEAAPEAXKPEAK_Z(pThis, dwPropID, nullptr); }
+ 
+ // Symbol: ?Get@CPropertySection@@QEAAPEAXKPEAK@Z
+-extern "C" void* MS_ABI impl__Get_CPropertySection__QEAAPEAXKPEAK_Z(void* pThis, unsigned long dwPropID, unsigned long* pcb) {
+-    // Retail RVA 0x2626f0 (mfc140u): n = ps_find_node(dwPropID); if (!n)
+-    // return NULL; tail-jump CProperty::Get(pcb) (0x261c40) on n->data.
+-    PS_Node* n = ps_find_node(PS(pThis), dwPropID);
+-    if (n == nullptr) return nullptr;
+-    return impl__Get_CProperty__QEAAPEAXPEAK_Z(n->data, pcb);
++extern "C" void* MS_ABI impl__Get_CPropertySection__QEAAPEAXKPEAK_Z(void* pThis, unsigned long dwPropID, unsigned long* pcb)
++{
++    Property* property = Self(pThis)->Find(dwPropID);
++    return property ? impl__Get_CProperty__QEAAPEAXPEAK_Z(property, pcb) : nullptr;
+ }
+ 
+ // Symbol: ?GetCount@CPropertySection@@QEAAKXZ
+-extern "C" unsigned long MS_ABI impl__GetCount_CPropertySection__QEAAKXZ(void* pThis) {
+-    // Retail RVA 0x262800 (mfc140u): return (DWORD)m_PropList.m_nCount (+0x30).
+-    return static_cast<unsigned long>(PS(pThis)->m_PropList.m_nCount);
+-}
++extern "C" unsigned long MS_ABI impl__GetCount_CPropertySection__QEAAKXZ(void* pThis)
++{ return static_cast<unsigned long>(Self(pThis)->Properties().GetCount()); }
+ 
+ // Symbol: ?GetFormatID@CPropertySection@@QEAA?AU_GUID@@XZ
+-extern "C" void* MS_ABI impl__GetFormatID_CPropertySection__QEAA_AU_GUID__XZ(void* pThis, void* pRetGuid) {
+-    // Retail RVA 0x2625d0 (mfc140u): the 16-byte CLSID is returned through the
+-    // hidden buffer in rdx: `movups (%rcx),%xmm0; movdqu %xmm0,(%rdx)`; rax = rdx.
+-    std::memcpy(pRetGuid, &PS(pThis)->m_FormatID, sizeof(CLSID));
+-    return pRetGuid;
+-}
++extern "C" void* MS_ABI impl__GetFormatID_CPropertySection__QEAA_AU_GUID__XZ(void* pThis, void* pRetGuid)
++{ return new (pRetGuid) GUID(Self(pThis)->FormatID()); }
+ 
+ // Symbol: ?GetID@CPropertySection@@QEAAHPEB_WPEAK@Z
+-extern "C" int MS_ABI impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(void* pThis, const wchar_t* pszName, unsigned long* pdwPropID) {
+-    // Retail RVA 0x262bb0 (mfc140u):
+-    //   CString strName(pszName);          (0xdcb0)
+-    //   strName.MakeLower();               (0x2da0)
+-    //   void* pv;
+-    //   if (m_NameDict.Lookup(strName, pv)) { *pdwPropID = (DWORD)pv; return TRUE; }   (0x2335a0)
+-    //   return FALSE;
+-    CString strName(pszName);
+-    impl__MakeLower___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(&strName);
+-    void* pv = nullptr;
+-    if (ps_dict_lookup(&PS(pThis)->m_NameDict, strName.GetString(), pv)) {
+-        *pdwPropID = static_cast<unsigned long>(reinterpret_cast<ULONG_PTR>(pv));
+-        return TRUE;
+-    }
+-    return FALSE;
++extern "C" int MS_ABI impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(void* pThis, const wchar_t* pszName, unsigned long* pdwPropID)
++{
++    DWORD id;
++    if (!Self(pThis)->FindPropertyName(pszName, id)) return FALSE;
++    if (pdwPropID) *pdwPropID = id;
++    return TRUE;
+ }
+ 
+ // Symbol: ?GetList@CPropertySection@@QEAAPEAVCPtrList@@XZ
+-extern "C" void* MS_ABI impl__GetList_CPropertySection__QEAAPEAVCPtrList__XZ(void* pThis) {
+-    // Retail RVA 0x242b80 (mfc140u): return &m_PropList (this + 0x18).
+-    return &PS(pThis)->m_PropList;
+-}
++extern "C" void* MS_ABI impl__GetList_CPropertySection__QEAAPEAVCPtrList__XZ(void* pThis)
++{ return &Self(pThis)->Properties(); }
+ 
+ // Symbol: ?GetProperty@CPropertySection@@QEAAPEAVCProperty@@K@Z
+-extern "C" void* MS_ABI impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(void* pThis, unsigned long dwPropID) {
+-    // Retail RVA 0x2627c0 (mfc140u): n = ps_find_node(dwPropID); return n ? n->data : NULL.
+-    PS_Node* n = ps_find_node(PS(pThis), dwPropID);
+-    return n != nullptr ? n->data : nullptr;
+-}
++extern "C" void* MS_ABI impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(void* pThis, unsigned long dwPropID)
++{ return Self(pThis)->Find(dwPropID); }
+ 
+ // Symbol: ?GetSectionName@CPropertySection@@QEAAPEB_WXZ
+-extern "C" const wchar_t* MS_ABI impl__GetSectionName_CPropertySection__QEAAPEB_WXZ(void* pThis) {
+-    // Retail RVA 0x263090 (mfc140u): return m_strSectionName.m_pszData (+0x88).
+-    return PS(pThis)->m_strSectionName.GetString();
+-}
++extern "C" const wchar_t* MS_ABI impl__GetSectionName_CPropertySection__QEAAPEB_WXZ(void* pThis)
++{ return Self(pThis)->Name().GetString(); }
+ 
+ // Symbol: ?GetSize@CPropertySection@@QEAAKXZ
+-extern "C" unsigned long MS_ABI impl__GetSize_CPropertySection__QEAAKXZ(void* pThis) {
+-    // Retail RVA 0x9770 (mfc140u): return m_SH.cbSection (+0x10).
+-    return PS(pThis)->m_SH.cbSection;
+-}
++extern "C" unsigned long MS_ABI impl__GetSize_CPropertySection__QEAAKXZ(void* pThis)
++{ return Self(pThis)->Size(); }
+ 
+ // Symbol: ?ReadFromStream@CPropertySection@@QEAAHPEAUIStream@@T_LARGE_INTEGER@@@Z
+-extern "C" int MS_ABI impl__ReadFromStream_CPropertySection__QEAAHPEAUIStream__T_LARGE_INTEGER___Z(void* pThis, IStream* pIStream, long long liPropSet) {
+-    // Retail RVA 0x262a00 (mfc140u).  The LARGE_INTEGER is an 8-byte aggregate
+-    // passed by value in r8; it is modelled as long long.
+-    //   if (m_SH.cProperties != 0 || m_PropList.m_nCount != 0) RemoveAll();
+-    //   pIStream->Seek(0, STREAM_SEEK_CUR, &uliStart);                 (slot 5, result ignored)
+-    //   hr = pIStream->Read(&m_SH, 8, &cb);                             (slot 3)
+-    //   if (FAILED(hr) || cb != 8) return FALSE;
+-    //   hr = pIStream->Clone(&pIStrPIDO);                               (slot 13)
+-    //   if (FAILED(hr)) return FALSE;
+-    //   for (cProps = m_SH.cProperties; cProps != 0; --cProps) {
+-    //       hr = pIStrPIDO->Read(&pido, 8, &cb);
+-    //       if (FAILED(hr) || cb != 8) { pIStrPIDO->Release(); return FALSE; }
+-    //       li = uliStart + (ULONGLONG)pido.dwOffset;                   (mov ebx; add 64-bit)
+-    //       pIStream->Seek(liPropSet, STREAM_SEEK_SET, NULL);
+-    //       pIStream->Seek(li, STREAM_SEEK_CUR, NULL);
+-    //       if (pido.dwPropID != 0) {
+-    //           p = operator new(0x10);                                  (0x27f0)
+-    //           if (p) { p->m_pValue = NULL; p->m_dwType = 0; p->m_dwPropID = pido.dwPropID; }
+-    //           p->ReadFromStream(pIStream);                            (0x262020, result ignored)
+-    //           m_PropList.AddTail(p);                                  (0x231e70)
+-    //       } else {
+-    //           ReadNameDictFromStream(pIStream);                       (0x262cd0, result ignored)
+-    //       }
+-    //   }
+-    //   pIStrPIDO->Release();
+-    //   return TRUE;
+-    // The two seeks land on liPropSet + uliStart + dwOffset, i.e. on the
+-    // [MS-OLEPS] 2.19 PropertyIdentifierAndOffset target only when liPropSet
+-    // is 0 (property set at the stream origin); transcribed as retail has it.
+-    // The m_SH.cProperties count is what the stream said; the AddTail here
+-    // deliberately does not bump it (unlike AddProperty).  Retail calls
+-    // CProperty::ReadFromStream even when operator new returned NULL.  Retail's
+-    // ??2@YAPEAX_K@Z (0x27f0, mfc140u) returns NULL only when the module
+-    // thread state's new handler (+0x50, installed by AfxSetNewHandler) is
+-    // NULL or returns 0; the default handler at 0x8a8b0 calls
+-    // AfxThrowMemoryException, so the NULL path is unreachable by default.
+-    // Here a NULL allocation is skipped instead of dereferenced.  `cb` is an
+-    // uninitialised stack slot (0x30(%rbp)) in retail; it starts at 0 here.
+-    PS_Section* s = PS(pThis);
+-    if (s->m_SH.cProperties != 0 || s->m_PropList.m_nCount != 0) {
+-        impl__RemoveAll_CPropertySection__QEAAXXZ(pThis);
+-    }
+-    LARGE_INTEGER liZero;
+-    liZero.QuadPart = 0;
+-    ULARGE_INTEGER uliStart;
+-    uliStart.QuadPart = 0;
+-    pIStream->Seek(liZero, STREAM_SEEK_CUR, &uliStart);
+-    ULONG cb = 0;
+-    HRESULT hr = pIStream->Read(&s->m_SH, sizeof(s->m_SH), &cb);
+-    if (FAILED(hr) || cb != sizeof(s->m_SH)) return FALSE;
+-    IStream* pIStrPIDO = nullptr;
+-    hr = pIStream->Clone(&pIStrPIDO);
+-    if (FAILED(hr)) return FALSE;
+-    for (DWORD cProps = s->m_SH.cProperties; cProps != 0; --cProps) {
+-        PS_PropertyIdOffset pido;
+-        hr = pIStrPIDO->Read(&pido, sizeof(pido), &cb);
+-        if (FAILED(hr) || cb != sizeof(pido)) {
+-            pIStrPIDO->Release();
+-            return FALSE;
+-        }
+-        LARGE_INTEGER li;
+-        li.QuadPart = static_cast<LONGLONG>(uliStart.QuadPart + pido.dwOffset);
+-        LARGE_INTEGER liSet;
+-        liSet.QuadPart = liPropSet;
+-        pIStream->Seek(liSet, STREAM_SEEK_SET, nullptr);
+-        pIStream->Seek(li, STREAM_SEEK_CUR, nullptr);
+-        if (pido.dwPropID != 0) {
+-            PS_Property* p = static_cast<PS_Property*>(impl___2_YAPEAX_K_Z(sizeof(PS_Property)));
+-            if (p != nullptr) {
+-                p->m_pValue = nullptr;
+-                p->m_dwType = 0;
+-                p->m_dwPropID = pido.dwPropID;
+-                impl__ReadFromStream_CProperty__QEAAHPEAUIStream___Z(p, pIStream);
+-                impl__AddTail_CPtrList__QEAAPEAU__POSITION__PEAX_Z(&s->m_PropList, p);
+-            }
+-        } else {
+-            impl__ReadNameDictFromStream_CPropertySection__QEAAHPEAUIStream___Z(pThis, pIStream);
+-        }
+-    }
+-    pIStrPIDO->Release();
+-    return TRUE;
+-}
++extern "C" int MS_ABI impl__ReadFromStream_CPropertySection__QEAAHPEAUIStream__T_LARGE_INTEGER___Z(void* pThis, IStream* pIStream, long long liPropSet)
++{ return Self(pThis)->ReadFrom(pIStream, liPropSet); }
+ 
+ // Symbol: ?ReadNameDictFromStream@CPropertySection@@QEAAHPEAUIStream@@@Z
+-extern "C" int MS_ABI impl__ReadNameDictFromStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream) {
+-    // Retail RVA 0x262cd0 (mfc140u) -- reads an [MS-OLEPS] 2.17 Dictionary:
+-    //   hr = pIStream->Read(&cEntries, 4, &cb); if (FAILED(hr) || cb != 4) return FALSE;
+-    //   for (i = 0; i < cEntries; i++) {                                (unsigned compare)
+-    //       hr = pIStream->Read(&hdr /* {dwPropID, cbName} */, 8, &cb);
+-    //       if (FAILED(hr) || cb != 8) return FALSE;
+-    //       hr = pIStream->Read(szName, hdr.cbName, &cb);               (fixed stack buffer, 0x108 bytes below wszName)
+-    //       if (FAILED(hr) || cb != hdr.cbName) return FALSE;
+-    //       n = MultiByteToWideChar(CP_THREAD_ACP /* 3 */, 0, szName, -1, wszName, 256);
+-    //       if (n > 256) throw (E_FAIL -> AfxThrowOleException);        (0x333c helper)
+-    //       if (n > 0) wszName[n - 1] = 0;
+-    //       if (i == 0 && hdr.dwPropID == 0) m_strSectionName.SetString(wszName, wcslen(wszName));   (0x2e30)
+-    //       else SetName(hdr.dwPropID, wszName);                        (0x262c30, result ignored)
+-    //   }
+-    //   return TRUE;
+-    // Deviations: retail reads cbName bytes into its fixed stack buffer with no
+-    // bound (the declared size is not recoverable from the image; in the retail
+-    // frame szName sits 0x108 bytes below wszName) and relies on the stream
+-    // supplying the NUL that the [MS-OLEPS] 2.16 DictionaryEntry Name field
+-    // carries; here cbName > 256 fails the call, the buffer is always
+-    // NUL-terminated after the read, and wszName is zero-filled so a failed
+-    // conversion yields an empty name instead of stack garbage.
+-    PS_Section* s = PS(pThis);
+-    DWORD cEntries = 0;
+-    ULONG cb = 0;
+-    HRESULT hr = pIStream->Read(&cEntries, sizeof(cEntries), &cb);
+-    if (FAILED(hr) || cb != sizeof(cEntries)) return FALSE;
+-    for (DWORD i = 0; i < cEntries; ++i) {
+-        struct {
+-            DWORD dwPropID;
+-            DWORD cbName;
+-        } hdr;
+-        hr = pIStream->Read(&hdr, sizeof(hdr), &cb);
+-        if (FAILED(hr) || cb != sizeof(hdr)) return FALSE;
+-        char szName[257];
+-        if (hdr.cbName > 256) return FALSE;
+-        hr = pIStream->Read(szName, hdr.cbName, &cb);
+-        if (FAILED(hr) || cb != hdr.cbName) return FALSE;
+-        szName[hdr.cbName] = '\0';
+-        wchar_t wszName[256];
+-        std::memset(wszName, 0, sizeof(wszName));
+-        int n = ::MultiByteToWideChar(CP_THREAD_ACP, 0, szName, -1, wszName, 256);
+-        if (n > 256) impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
+-        if (n > 0) wszName[n - 1] = L'\0';
+-        if (i == 0 && hdr.dwPropID == 0) {
+-            s->m_strSectionName = wszName;
+-        } else {
+-            impl__SetName_CPropertySection__QEAAHKPEB_W_Z(pThis, hdr.dwPropID, wszName);
+-        }
+-    }
+-    return TRUE;
+-}
++extern "C" int MS_ABI impl__ReadNameDictFromStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream)
++{ return Self(pThis)->ReadNames(pIStream); }
+ 
+ // Symbol: ?Remove@CPropertySection@@QEAAXK@Z
+-extern "C" void MS_ABI impl__Remove_CPropertySection__QEAAXK_Z(void* pThis, unsigned long dwPropID) {
+-    // Retail RVA 0x262710 (mfc140u): n = ps_find_node(dwPropID); if (!n) return;
+-    // m_PropList.RemoveAt(n) (0x2320d0); inlined `delete pProp`: CProperty::
+-    // FreeValue (0x2623a0) then operator delete (0x2b77b0 -> 0x27c0);
+-    // --m_SH.cProperties.
+-    PS_Section* s = PS(pThis);
+-    PS_Node* n = ps_find_node(s, dwPropID);
+-    if (n == nullptr) return;
+-    void* pProp = n->data;
+-    impl__RemoveAt_CPtrList__QEAAXPEAU__POSITION___Z(&s->m_PropList, reinterpret_cast<__POSITION*>(n));
+-    impl__FreeValue_CProperty__AEAAXXZ(pProp);
+-    impl___3_YAXPEAX_Z(pProp);
+-    s->m_SH.cProperties--;
+-}
++extern "C" void MS_ABI impl__Remove_CPropertySection__QEAAXK_Z(void* pThis, unsigned long dwPropID)
++{ Self(pThis)->Remove(dwPropID); }
+ 
+ // Symbol: ?RemoveAll@CPropertySection@@QEAAXXZ
+-extern "C" void MS_ABI impl__RemoveAll_CPropertySection__QEAAXXZ(void* pThis) {
+-    // Retail RVA 0x262770 (mfc140u):
+-    //   for (n = m_PropList.m_pNodeHead; n; n = next) {
+-    //       p = n->data; next = n->pNext;
+-    //       if (p) { p->FreeValue(); operator delete(p); }
+-    //   }
+-    //   m_PropList.RemoveAll();                                          (0x8350)
+-    //   m_SH.cProperties = 0;
+-    PS_Section* s = PS(pThis);
+-    for (PS_Node* n = s->m_PropList.m_pNodeHead; n != nullptr;) {
+-        void* p = n->data;
+-        n = n->pNext;
+-        if (p != nullptr) {
+-            impl__FreeValue_CProperty__AEAAXXZ(p);
+-            impl___3_YAXPEAX_Z(p);
+-        }
+-    }
+-    impl__RemoveAll_CPtrList__QEAAXXZ(&s->m_PropList);
+-    s->m_SH.cProperties = 0;
+-}
++extern "C" void MS_ABI impl__RemoveAll_CPropertySection__QEAAXXZ(void* pThis)
++{ Self(pThis)->RemoveAll(); }
+ 
+ // Symbol: ?Set@CPropertySection@@QEAAHKPEAX@Z
+-extern "C" int MS_ABI impl__Set_CPropertySection__QEAAHKPEAX_Z(void* pThis, unsigned long dwPropID, void* pValue) {
+-    // Retail RVA 0x262690 (mfc140u): n = ps_find_node(dwPropID); if (!n) return
+-    // FALSE; p = n->data; if (p->m_dwType == 0) return FALSE; p->m_dwPropID =
+-    // dwPropID; p->Set(pValue) (0x2619d0, result ignored); return TRUE.
+-    PS_Node* n = ps_find_node(PS(pThis), dwPropID);
+-    if (n == nullptr) return FALSE;
+-    PS_Property* p = PS_Prop(n);
+-    if (p->m_dwType == 0) return FALSE;
+-    p->m_dwPropID = dwPropID;
+-    impl__Set_CProperty__QEAAHQEAX_Z(p, pValue);
+-    return TRUE;
+-}
++extern "C" int MS_ABI impl__Set_CPropertySection__QEAAHKPEAX_Z(void* pThis, unsigned long dwPropID, void* pValue)
++{ return Self(pThis)->SetValue(dwPropID, pValue); }
+ 
+ // Symbol: ?Set@CPropertySection@@QEAAHKPEAXK@Z
+-extern "C" int MS_ABI impl__Set_CPropertySection__QEAAHKPEAXK_Z(void* pThis, unsigned long dwPropID, void* pValue, unsigned long dwType) {
+-    // Retail RVA 0x2625f0 (mfc140u):
+-    //   n = ps_find_node(dwPropID);
+-    //   if (n) { p = n->data; p->m_dwType = dwType; p->m_dwPropID = dwPropID;
+-    //            p->Set(pValue) (0x2619d0, result ignored); return TRUE; }
+-    //   p = operator new(0x10);                                           (0x27f0)
+-    //   if (p) { p->m_pValue = NULL; p->m_dwType = dwType; p->m_dwPropID = dwPropID;
+-    //            p->Set(pValue); }          -- the inlined CProperty(id, value, type)
+-    //   if (p) { m_PropList.AddTail(p) (0x231e70); ++m_SH.cProperties; }
+-    //   return p != NULL;
+-    PS_Section* s = PS(pThis);
+-    PS_Node* n = ps_find_node(s, dwPropID);
+-    if (n != nullptr) {
+-        PS_Property* p = PS_Prop(n);
+-        p->m_dwType = dwType;
+-        p->m_dwPropID = dwPropID;
+-        impl__Set_CProperty__QEAAHQEAX_Z(p, pValue);
+-        return TRUE;
+-    }
+-    PS_Property* p = static_cast<PS_Property*>(impl___2_YAPEAX_K_Z(sizeof(PS_Property)));
+-    if (p != nullptr) {
+-        p->m_pValue = nullptr;
+-        p->m_dwType = dwType;
+-        p->m_dwPropID = dwPropID;
+-        impl__Set_CProperty__QEAAHQEAX_Z(p, pValue);
+-        impl__AddTail_CPtrList__QEAAPEAU__POSITION__PEAX_Z(&s->m_PropList, p);
+-        s->m_SH.cProperties++;
+-    }
+-    return p != nullptr ? TRUE : FALSE;
+-}
++extern "C" int MS_ABI impl__Set_CPropertySection__QEAAHKPEAXK_Z(void* pThis, unsigned long dwPropID, void* pValue, unsigned long dwType)
++{ return Self(pThis)->Set(dwPropID, pValue, dwType); }
+ 
+ // Symbol: ?SetFormatID@CPropertySection@@QEAAXU_GUID@@@Z
+-extern "C" void MS_ABI impl__SetFormatID_CPropertySection__QEAAXU_GUID___Z(void* pThis, const void* pFormatID) {
+-    // Retail RVA 0x2625e0 (mfc140u): the by-value CLSID arrives by reference in
+-    // rdx; `movups (%rdx),%xmm0; movdqu %xmm0,(%rcx)` copies it into m_FormatID.
+-    std::memcpy(&PS(pThis)->m_FormatID, pFormatID, sizeof(CLSID));
+-}
++extern "C" void MS_ABI impl__SetFormatID_CPropertySection__QEAAXU_GUID___Z(void* pThis, const void* pFormatID)
++{ Self(pThis)->FormatID() = *static_cast<const GUID*>(pFormatID); }
+ 
+ // Symbol: ?SetName@CPropertySection@@QEAAHKPEB_W@Z
+-extern "C" int MS_ABI impl__SetName_CPropertySection__QEAAHKPEB_W_Z(void* pThis, unsigned long dwPropID, const wchar_t* pszName) {
+-    // Retail RVA 0x262c30 (mfc140u):
+-    //   BOOL bResult = TRUE;
+-    //   CString strName(pszName); strName.MakeLower();                  (0xdcb0, 0x2da0)
+-    //   void* pv;
+-    //   if (m_NameDict.Lookup(strName, pv)) bResult = FALSE;           (0x2335a0: name already mapped)
+-    //   else m_NameDict[strName] = (void*)(ULONG_PTR)dwPropID;          (0x233600: `mov %rsi,(%rax)`, rsi = zero-extended edx)
+-    //   return bResult;
+-    PS_Section* s = PS(pThis);
+-    int bResult = TRUE;
+-    CString strName(pszName);
+-    impl__MakeLower___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV12_XZ(&strName);
+-    void* pv = nullptr;
+-    if (ps_dict_lookup(&s->m_NameDict, strName.GetString(), pv)) {
+-        bResult = FALSE;
+-    } else {
+-        ps_dict_index(&s->m_NameDict, strName.GetString()) =
+-            reinterpret_cast<void*>(static_cast<ULONG_PTR>(dwPropID));
+-    }
+-    return bResult;
+-}
++extern "C" int MS_ABI impl__SetName_CPropertySection__QEAAHKPEB_W_Z(void* pThis, unsigned long dwPropID, const wchar_t* pszName)
++{ return Self(pThis)->SetPropertyName(dwPropID, pszName); }
+ 
+ // Symbol: ?SetSectionName@CPropertySection@@QEAAHPEB_W@Z
+-extern "C" int MS_ABI impl__SetSectionName_CPropertySection__QEAAHPEB_W_Z(void* pThis, const wchar_t* pszName) {
+-    // Retail RVA 0x263040 (mfc140u): len = pszName ? wcslen(pszName) : 0;
+-    // m_strSectionName.SetString(pszName, len) (0x2e30: len == 0 -> Empty());
+-    // return TRUE.  OpenMFC CString::operator=(const wchar_t*) has exactly
+-    // that NULL/empty -> Empty() behaviour.
+-    PS(pThis)->m_strSectionName = pszName;
++extern "C" int MS_ABI impl__SetSectionName_CPropertySection__QEAAHPEB_W_Z(void* pThis, const wchar_t* pszName)
++{
++    Self(pThis)->SetName(pszName);
+     return TRUE;
+ }
+ 
+ // Symbol: ?WriteNameDictToStream@CPropertySection@@QEAAHPEAUIStream@@@Z
+-extern "C" int MS_ABI impl__WriteNameDictToStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream) {
+-    // Retail RVA 0x262f40 (mfc140u) -- writes an [MS-OLEPS] 2.17 Dictionary:
+-    //   BOOL bResult = TRUE;
+-    //   cEntries = (DWORD)m_NameDict.m_nCount + 1;                     (+1: the section-name entry)
+-    //   pIStream->Write(&cEntries, 4, &cb); if (cb != 4) return FALSE;   (HRESULT ignored)
+-    //   CString strName;
+-    //   if (!WriteEntry(pIStream, 0, &m_strSectionName)) bResult = FALSE;   (0x262e70; PID 0 = section name)
+-    //   else if (m_NameDict.m_nCount != 0) {
+-    //       pos = BEFORE_START_POSITION;                                (inlined GetStartPosition)
+-    //       do {
+-    //           m_NameDict.GetNextAssoc(pos, strName, (void*&)pv);      (0x233760)
+-    //           if (!WriteEntry(pIStream, (DWORD)pv, &strName)) { bResult = FALSE; break; }
+-    //       } while (pos != NULL);
+-    //   }
+-    //   ~strName; return bResult;
+-    // `cb` (0x30(%rbp)) is never initialised in retail before the first Write;
+-    // it starts at 0 here, so a Write that fails without storing it cannot
+-    // pass the `cb == 4` test.
+-    PS_Section* s = PS(pThis);
+-    int bResult = TRUE;
+-    DWORD cEntries = static_cast<DWORD>(s->m_NameDict.m_nCount) + 1;
+-    ULONG cb = 0;
+-    pIStream->Write(&cEntries, sizeof(cEntries), &cb);
+-    if (cb != sizeof(cEntries)) return FALSE;
+-    CString strName;
+-    if (!ps_write_dict_entry(pIStream, 0, s->m_strSectionName)) {
+-        bResult = FALSE;
+-    } else if (s->m_NameDict.m_nCount != 0) {
+-        PS_Assoc* pos = reinterpret_cast<PS_Assoc*>(-1);
+-        do {
+-            void* pv = nullptr;
+-            if (!ps_dict_get_next_assoc(&s->m_NameDict, pos, strName, pv)) {
+-                bResult = FALSE;
+-                break;
+-            }
+-            DWORD dwPropID = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(pv));
+-            if (!ps_write_dict_entry(pIStream, dwPropID, strName)) {
+-                bResult = FALSE;
+-                break;
+-            }
+-        } while (pos != nullptr);
+-    }
+-    return bResult;
+-}
++extern "C" int MS_ABI impl__WriteNameDictToStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream)
++{ return Self(pThis)->WriteNames(pIStream); }
+ 
+ // Symbol: ?WriteToStream@CPropertySection@@QEAAHPEAUIStream@@@Z
+-extern "C" int MS_ABI impl__WriteToStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream) {
+-    // Retail RVA 0x262810 (mfc140u) -- writes an [MS-OLEPS] 2.20 PropertySet:
+-    //   Set(0, NULL, 0);                                (0x2625f0: make sure a PID_DICTIONARY
+-    //                                                    (0) placeholder property is in the list)
+-    //   m_SH.cProperties = (DWORD)m_PropList.m_nCount;
+-    //   m_SH.cbSection = 0;
+-    //   pIStream->Seek(0, STREAM_SEEK_CUR, &uliStart);
+-    //   pIStream->Write(&m_SH, 8, &cb); if (cb != 8) return FALSE;      (HRESULT ignored)
+-    //   if (m_PropList.m_nCount == 0) return TRUE;
+-    //   hr = pIStream->Clone(&pIStrPIDO); if (FAILED(hr)) return FALSE;
+-    //   pIStream->Seek((ULONGLONG)m_SH.cProperties << 3, STREAM_SEEK_CUR, &uliCur);   (skip the PIDO table)
+-    //   for (n = head; n; n = next) {
+-    //       next = n->pNext; p = n->data;
+-    //       ok = (p->m_dwPropID != 0) ? p->WriteToStream(pIStream)      (0x261df0)
+-    //                                 : WriteNameDictToStream(pIStream); (0x262f40)
+-    //       if (!ok) { pIStrPIDO->Release(); return FALSE; }
+-    //       pido.dwOffset = uliCur.LowPart - uliStart.LowPart;           (32-bit subtract)
+-    //       pido.dwPropID = p->m_dwPropID;
+-    //       pIStrPIDO->Write(&pido, 8, &cb);                             (HRESULT ignored)
+-    //       if (cb != 8) { pIStrPIDO->Release(); return FALSE; }
+-    //       pIStream->Seek(0, STREAM_SEEK_CUR, &uliCur);
+-    //   }
+-    //   pIStrPIDO->Release();
+-    //   m_SH.cbSection = uliCur.LowPart - uliStart.LowPart;
+-    //   pIStream->Seek(uliStart, STREAM_SEEK_SET, NULL);
+-    //   pIStream->Write(&m_SH, 8, &cb); if (cb != 8) return FALSE;
+-    //   pIStream->Seek(uliCur, STREAM_SEEK_SET, NULL);
+-    //   return TRUE;
+-    // `cb` is an uninitialised stack slot in retail; it starts at 0 here so a
+-    // Write that fails without storing it cannot pass the `cb == 8` tests.
+-    PS_Section* s = PS(pThis);
+-    impl__Set_CPropertySection__QEAAHKPEAXK_Z(pThis, 0, nullptr, 0);
+-    s->m_SH.cProperties = static_cast<DWORD>(s->m_PropList.m_nCount);
+-    s->m_SH.cbSection = 0;
+-    LARGE_INTEGER liZero;
+-    liZero.QuadPart = 0;
+-    ULARGE_INTEGER uliStart;
+-    uliStart.QuadPart = 0;
+-    pIStream->Seek(liZero, STREAM_SEEK_CUR, &uliStart);
+-    ULONG cb = 0;
+-    pIStream->Write(&s->m_SH, sizeof(s->m_SH), &cb);
+-    if (cb != sizeof(s->m_SH)) return FALSE;
+-    if (s->m_PropList.m_nCount == 0) return TRUE;
+-    IStream* pIStrPIDO = nullptr;
+-    HRESULT hr = pIStream->Clone(&pIStrPIDO);
+-    if (FAILED(hr)) return FALSE;
+-    LARGE_INTEGER liSkip;
+-    liSkip.QuadPart = static_cast<LONGLONG>(static_cast<ULONGLONG>(s->m_SH.cProperties) << 3);
+-    ULARGE_INTEGER uliCur;
+-    uliCur.QuadPart = 0;
+-    pIStream->Seek(liSkip, STREAM_SEEK_CUR, &uliCur);
+-    for (PS_Node* n = s->m_PropList.m_pNodeHead; n != nullptr;) {
+-        PS_Node* next = n->pNext;
+-        PS_Property* p = PS_Prop(n);
+-        int ok;
+-        if (p->m_dwPropID != 0) {
+-            ok = impl__WriteToStream_CProperty__QEAAHPEAUIStream___Z(p, pIStream);
+-        } else {
+-            ok = impl__WriteNameDictToStream_CPropertySection__QEAAHPEAUIStream___Z(pThis, pIStream);
+-        }
+-        if (!ok) {
+-            pIStrPIDO->Release();
+-            return FALSE;
+-        }
+-        PS_PropertyIdOffset pido;
+-        pido.dwOffset = uliCur.LowPart - uliStart.LowPart;
+-        pido.dwPropID = p->m_dwPropID;
+-        pIStrPIDO->Write(&pido, sizeof(pido), &cb);
+-        if (cb != sizeof(pido)) {
+-            pIStrPIDO->Release();
+-            return FALSE;
+-        }
+-        pIStream->Seek(liZero, STREAM_SEEK_CUR, &uliCur);
+-        n = next;
+-    }
+-    pIStrPIDO->Release();
+-    s->m_SH.cbSection = uliCur.LowPart - uliStart.LowPart;
+-    LARGE_INTEGER liStart;
+-    liStart.QuadPart = static_cast<LONGLONG>(uliStart.QuadPart);
+-    pIStream->Seek(liStart, STREAM_SEEK_SET, nullptr);
+-    pIStream->Write(&s->m_SH, sizeof(s->m_SH), &cb);
+-    if (cb != sizeof(s->m_SH)) return FALSE;
+-    LARGE_INTEGER liCur;
+-    liCur.QuadPart = static_cast<LONGLONG>(uliCur.QuadPart);
+-    pIStream->Seek(liCur, STREAM_SEEK_SET, nullptr);
+-    return TRUE;
+-}
++extern "C" int MS_ABI impl__WriteToStream_CPropertySection__QEAAHPEAUIStream___Z(void* pThis, IStream* pIStream)
++{ return Self(pThis)->WriteTo(pIStream); }
+diff --git a/phase4/src/core/ole/CPropsetPropExchange.cpp b/phase4/src/core/ole/CPropsetPropExchange.cpp
+index 3879e590..512494bc 100644
+--- a/phase4/src/core/ole/CPropsetPropExchange.cpp
++++ b/phase4/src/core/ole/CPropsetPropExchange.cpp
+@@ -1,1290 +1,591 @@
+-// CPropsetPropExchange — OpenMFC implementation.
+-// Sources: manual_small_stub_implementations.cpp
++// CPropsetPropExchange: exchanges the properties of a control with a section
++// of an OLE property set (COleControl::GetPropsetData and SetPropsetData).
+ //
+-// MFC's private property-set-backed CPropExchange (COleControl's OLE property-set
+-// persistence: each PX_* call becomes one property of a CPropertySection).  No
+-// header in include/openmfc declares the class (retail keeps it in the private
+-// ctlimpl.h), so the layout is pinned in-file below.  Every body in this file was
+-// transcribed from the retail export, disassembled from mfc140u.dll itself
+-// (disas.py --u); all RVAs below are mfc140u RVAs, and every `call *0x...(%rip)`
+-// import slot named here was resolved with iatu.py against mfc140u.dll.
+-//
+-// ---------------------------------------------------------------------------
+-// Retail object layout, pinned by the retail ctor
+-// ??0CPropsetPropExchange@@QEAA@AEAVCPropertySection@@PEAUIStorage@@H@Z
+-// (RVA 0x1f1a70, mfc140u), which is the whole body, in retail order:
+-//   lea 0x180324b40,%rax
+-//   movq $0,0xc(%rcx)                               -> CPropExchange::m_bAsync (+0xc) and m_dwVersion (+0x10)
+-//   mov %rax,(%rcx)                                 -> vptr
+-//   mov %rdx,0x18(%rcx)          (CPropertySection&) -> m_psec (a reference, stored as a pointer)
+-//   mov %r8,0x20(%rcx)           (IStorage*)         -> m_lpStorage (no AddRef)
+-//   movl $0xff,0x28(%rcx)                           -> m_dwPropID = 255
+-//   mov %r9d,0x8(%rcx)           (BOOL)              -> m_bLoading
+-// and by the scalar deleting destructor (vtable slot 5, RVA 0x1f1aa0, unexported),
+-// which frees with `mov $0x30,%edx` -> sizeof == 0x30.  The base part
+-// (+0x0..+0x17) is the CPropExchange layout core/ole/CPropExchange.cpp pins.
+-// None of the four Exchange* bodies reads m_lpStorage.
+-//
+-// Retail vftable (0x180324b40 in mfc140u), read slot by slot with vtdump_u.py:
+-//   0 +0x00  ExchangeVersion         0x1efb30  (CPropExchange's, not overridden)
+-//   1 +0x08  ExchangeProp            0x1f1cb0
+-//   2 +0x10  ExchangeBlobProp        0x1f1f40
+-//   3 +0x18  ExchangeFontProp        0x1f2c60
+-//   4 +0x20  ExchangePersistentProp  0x1f2840
+-//   5 +0x28  scalar deleting dtor    0x1f1aa0  (unexported)
+-// The ctor below installs kPropsetPropExchangeVtbl, an in-file table of the same
+-// six entries in that order (the order the PX_* wrappers in core/ole/
+-// CPropExchange.cpp dispatch through).
+-//
+-// Every virtual call retail makes here goes through __guard_dispatch_icall_fptr
+-// (`call *0x1802c7b30(%rip)` in mfc140u -- the CFG dispatch pointer, not an
+-// import); the real target is the slot loaded into %rax just before.
+-//
+-// CPropertySection / CProperty access: retail inlines CPropertySection::
+-// GetProperty (a walk of the node chain of the section's CPtrList m_PropList --
+-// the list object is at section+0x18, its m_pNodeHead at section+0x20, which is
+-// the qword retail loads -- comparing ((CProperty*)node->data)->m_dwPropID)
+-// wherever it looks a property up.  That is
+-// exactly the body core/ole/CPropertySection.cpp transcribes for the exported
+-// ?GetProperty@CPropertySection@@QEAAPEAVCProperty@@K@Z (RVA 0x2627c0), so the
+-// thunk is called instead of repeating the walk.  The direct calls retail makes
+-// are ?GetID@CPropertySection@@... (0x262bb0), ?SetName@CPropertySection@@...
+-// (0x262c30), ?Set@CPropertySection@@QEAAHKPEAXK@Z (0x2625f0) and
+-// ?Get@CProperty@@QEAAPEAXPEAK@Z (0x261c40); each maps to the thunk with the same
+-// mangled name in core/ole/CPropertySection.cpp / CProperty.cpp.
+-// ---------------------------------------------------------------------------
++// Each property gets the next number, and its name goes into the dictionary of
++// the section. Fonts, pictures and other objects are stored as VT_BLOB with
++// their class and the data of IPersistStream, or, when the object can describe
++// itself as a property set, as a blob with that property set.
+ 
+ #include "detail/ManualSmallStubImplementationsSupport.h"
+ 
+ #include <ocidl.h>
+-#include <olectl.h>
+ #include <oleauto.h>
+-#include <cerrno>
++#include <olectl.h>
++
+ #include <cstring>
+-#include <cwchar>
+-#include <wchar.h>
+-
+-// Thunks defined elsewhere in the tree (each definition checked by grep).
+-extern "C" int MS_ABI impl__ExchangeVersion_CPropExchange__UEAAHAEAKKH_Z(          // core/ole/CPropExchange.cpp
+-    void* pThis, unsigned long* pdwVersionLoaded, unsigned long dwVersionDefault, int bConvert);
+-extern "C" int MS_ABI impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(               // core/ole/CPropertySection.cpp
+-    void* pThis, const wchar_t* pszName, unsigned long* pdwPropID);
+-extern "C" void* MS_ABI impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(  // core/ole/CPropertySection.cpp
+-    void* pThis, unsigned long dwPropID);
+-extern "C" int MS_ABI impl__SetName_CPropertySection__QEAAHKPEB_W_Z(                // core/ole/CPropertySection.cpp
+-    void* pThis, unsigned long dwPropID, const wchar_t* pszName);
+-extern "C" int MS_ABI impl__Set_CPropertySection__QEAAHKPEAXK_Z(                    // core/ole/CPropertySection.cpp
+-    void* pThis, unsigned long dwPropID, void* pValue, unsigned long dwType);
+-extern "C" void* MS_ABI impl__Get_CProperty__QEAAPEAXPEAK_Z(void* pThis, unsigned long* pcb);  // core/ole/CProperty.cpp
+-// CStringW::operator=(const char*) -- retail ExchangeProp calls this export
+-// (??4?$CStringT@_W...@@QEAAAEAV01@PEBD@Z, RVA 0x1cd480) directly.
+-extern "C" void* MS_ABI impl___4__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV01_PEBD_Z(  // core/collections/Thunks.cpp
+-    void* pThis, const char* psz);
+-extern "C" void MS_ABI impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(void* self, void* font);  // core/ole/CFontHolder.cpp
+-extern "C" void MS_ABI impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(  // core/ole/CFontHolder.cpp
++#include <memory>
++#include <new>
++#include <vector>
++
++#include "core/ole/PropExchange.h"
++
++// core/ole/CPropertySection.cpp
++extern "C" int   MS_ABI impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(void* pThis, const wchar_t* pszName, unsigned long* pdwPropID);
++extern "C" void* MS_ABI impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(void* pThis, unsigned long dwPropID);
++extern "C" int   MS_ABI impl__SetName_CPropertySection__QEAAHKPEB_W_Z(void* pThis, unsigned long dwPropID, const wchar_t* pszName);
++extern "C" int   MS_ABI impl__Set_CPropertySection__QEAAHKPEAXK_Z(void* pThis, unsigned long dwPropID, void* pValue, unsigned long dwType);
++// core/ole/CProperty.cpp
++extern "C" void* MS_ABI impl__Get_CProperty__QEAAPEAXPEAK_Z(void* pThis, unsigned long* pcb);
++extern "C" void* MS_ABI impl__GetRawValue_CProperty__QEAAPEAXXZ(void* pThis);
++extern "C" unsigned long MS_ABI impl__GetType_CProperty__QEAAKXZ(void* pThis);
++// core/ole/CFontHolder.cpp
++extern "C" void MS_ABI impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(void* self, void* font);
++extern "C" void MS_ABI impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(
+     void* self, const void* pFontDesc, void* pFontDispAmbient);
+-extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                           // detail/MemcoreSupport.cpp
+-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();              // detail/MfcExceptionsSupport.cpp
+-extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();                  // detail/MfcExceptionsSupport.cpp
+-extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);             // detail/MfcExceptionsSupport.cpp
+-
+-// This file's own exports, forward-declared for the in-file vtable.
+-extern "C" int MS_ABI impl__ExchangeProp_CPropsetPropExchange__UEAAHPEB_WGPEAXPEBX_Z(
+-    void* pThis, const wchar_t* pszPropName, unsigned short vtProp, void* pvProp, const void* pvDefault);
+-extern "C" int MS_ABI impl__ExchangeBlobProp_CPropsetPropExchange__UEAAHPEB_WPEAPEAXPEAX_Z(
+-    void* pThis, const wchar_t* pszPropName, HGLOBAL* phBlob, HGLOBAL hBlobDefault);
+-extern "C" int MS_ABI impl__ExchangeFontProp_CPropsetPropExchange__UEAAHPEB_WAEAVCFontHolder__PEBUtagFONTDESC__PEAUIFontDisp___Z(
+-    void* pThis, const wchar_t* pszPropName, void* pFontHolder, const FONTDESC* pFontDesc, IFontDisp* pFontDispAmbient);
+-extern "C" int MS_ABI impl__ExchangePersistentProp_CPropsetPropExchange__UEAAHPEB_WPEAPEAUIUnknown__AEBU_GUID__PEAU2__Z(
+-    void* pThis, const wchar_t* pszPropName, IUnknown** ppUnk, const GUID* piid, IUnknown* pUnkDefault);
++extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);
+ 
+ namespace {
+ 
+-// Retail layout (see the header comment for the evidence).
+-struct PS_CPropsetPropExchange {
+-    void* const*  vptr;                 // 0x00
+-    int           m_bLoading;           // 0x08  (CPropExchange)
+-    int           m_bAsync;             // 0x0c  (CPropExchange)
+-    unsigned long m_dwVersion;          // 0x10  (CPropExchange)
+-    void*         m_psec;               // 0x18  CPropertySection&
+-    IStorage*     m_lpStorage;          // 0x20
+-    unsigned long m_dwPropID;           // 0x28
+-};
+-static_assert(offsetof(PS_CPropsetPropExchange, m_bLoading) == 0x08, "CPropExchange::m_bLoading");
+-static_assert(offsetof(PS_CPropsetPropExchange, m_bAsync) == 0x0c, "CPropExchange::m_bAsync");
+-static_assert(offsetof(PS_CPropsetPropExchange, m_dwVersion) == 0x10, "CPropExchange::m_dwVersion");
+-static_assert(offsetof(PS_CPropsetPropExchange, m_psec) == 0x18, "CPropsetPropExchange::m_psec");
+-static_assert(offsetof(PS_CPropsetPropExchange, m_lpStorage) == 0x20, "CPropsetPropExchange::m_lpStorage");
+-static_assert(offsetof(PS_CPropsetPropExchange, m_dwPropID) == 0x28, "CPropsetPropExchange::m_dwPropID");
+-static_assert(sizeof(PS_CPropsetPropExchange) == 0x30, "CPropsetPropExchange is 0x30 bytes (sized delete in the deleting dtor)");
+-
+-inline PS_CPropsetPropExchange* ps(void* pThis) { return static_cast<PS_CPropsetPropExchange*>(pThis); }
+-
+-// Retail CProperty (the same view core/ole/CPropertySection.cpp pins): ExchangeProp
+-// reads the type as `movzwl 0x4(%rdi)` and the stream helper as `mov 0x4(%rdi),%eax`.
+-struct PS_Property {
+-    DWORD m_dwPropID;                   // 0x00
+-    DWORD m_dwType;                     // 0x04
+-    void* m_pValue;                     // 0x08
+-};
+-static_assert(offsetof(PS_Property, m_dwType) == 0x04, "CProperty::m_dwType");
+-static_assert(sizeof(PS_Property) == 0x10, "CProperty is 0x10 bytes");
+-
+-// CFontHolder as retail lays it out: afxctl.h's `LPFONT m_pFont` at +0x0.  Retail
+-// ExchangeFontProp reads +0x0 directly (`cmpq $0x0,(%r8)`, `mov (%rsi),%rcx`).
+-// include/openmfc/afxole.h types the member IFontDisp*, so this view is used instead
+-// (same approach as core/ole/CPropbagPropExchange.cpp).
+-struct PS_CFontHolder {
+-    IFont* m_pFont;                     // 0x00
+-};
+-static_assert(offsetof(CFontHolder, m_pFont) == 0x00, "CFontHolder::m_pFont");
+-
+-// Property type tags used by the stream-backed properties (retail compares the
+-// CProperty type against these immediates in the helper at 0x1f2580 and the
+-// Exchange* bodies, and passes them to the blob writer at 0x1f208c).
+-constexpr DWORD kVtBlob = VT_BLOB;          // 0x41: raw object stream (IPersistStream / picture)
+-constexpr DWORD kVtPropsetBlob = 0x4b;      // 0x4b: IDataObject "property set" stream
+-static_assert(VT_BLOB == 0x41, "VT_BLOB");
+-
+-// GUIDs, each the 16 bytes at the named mfc140u .rdata address.
+-// IID_IFont (0x1802d9d88) {BEF6E002-A874-101A-8BBA-00AA00300CAB}
+-const GUID kIID_IFont =
+-    { 0xBEF6E002, 0xA874, 0x101A, { 0x8B, 0xBA, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } };
+-// IID_IDataObject (0x1802d9ab8) {0000010E-0000-0000-C000-000000000046}
+-const GUID kIID_IDataObject =
+-    { 0x0000010E, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
+-// IID_IPersistStream (0x1802d9b18) {00000109-0000-0000-C000-000000000046}
+-const GUID kIID_IPersistStream =
+-    { 0x00000109, 0x0000, 0x0000, { 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
+-// CLSID_StdFont (0x1802d9928) {0BE35203-8F91-11CE-9DE3-00AA004BB851}
+-const GUID kCLSID_StdFont =
+-    { 0x0BE35203, 0x8F91, 0x11CE, { 0x9D, 0xE3, 0x00, 0xAA, 0x00, 0x4B, 0xB8, 0x51 } };
+-// CLSID_StdPicture (0x1802d9938) {0BE35204-8F91-11CE-9DE3-00AA004BB851}
+-const GUID kCLSID_StdPicture =
+-    { 0x0BE35204, 0x8F91, 0x11CE, { 0x9D, 0xE3, 0x00, 0xAA, 0x00, 0x4B, 0xB8, 0x51 } };
+-// Second font class retail accepts alongside CLSID_StdFont in both font tests in
+-// this file (0x1f21a8, 0x1f2300) (0x18034bd48) {FB8F0823-0164-101B-84ED-08002B2EC713}
+-const GUID kCLSID_AltFont =
+-    { 0xFB8F0823, 0x0164, 0x101B, { 0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13 } };
+-// Second picture class retail accepts alongside CLSID_StdPicture in the picture
+-// tests in this file (0x1f2300, ExchangePersistentProp) (0x18034bd38) {FB8F0824-0164-101B-84ED-08002B2EC713}
+-const GUID kCLSID_AltPicture =
+-    { 0xFB8F0824, 0x0164, 0x101B, { 0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13 } };
+-// The CLSID whose string form is registered as the property-set clipboard format
+-// (0x1802d9908) {FB8F0821-0164-101B-84ED-08002B2EC713}
+-const GUID kCLSID_PropsetFormat =
+-    { 0xFB8F0821, 0x0164, 0x101B, { 0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13 } };
+-
+-inline bool SameGuid(const GUID& a, const GUID& b) { return std::memcmp(&a, &b, sizeof(GUID)) == 0; }
+-
+-// The FONTDESC the font loaders hand to OleCreateFontIndirect: the 0x28 bytes at
+-// 0x18034bd10 (mfc140u .rdata) read as cbSizeofstruct 0x28, lpstrName ->
+-// 0x18034b8d8 = L"Helv", cySize 0x1d4c0 (= 12.0 in CY units), sWeight 0x190
+-// (FW_NORMAL), sCharset 1 (DEFAULT_CHARSET), fItalic/fUnderline/fStrikethrough 0.
+-wchar_t kHelvFontName[] = L"Helv";
+-const FONTDESC kFontDescHelv = {
+-    sizeof(FONTDESC), kHelvFontName, { { 120000, 0 } }, FW_NORMAL, DEFAULT_CHARSET, FALSE, FALSE, FALSE
++constexpr DWORD kFirstProperty = 256;         // lower numbers have fixed meanings in some sets
++constexpr DWORD kPropertySetBlob = 75;        // type of a blob that is a property set itself
++constexpr DWORD kClassPosition = 8;           // of the class in the header of a property set
++
++// Names of the standard classes in old property sets.
++constexpr CLSID kOldFontClass = {0xFB8F0823, 0x0164, 0x101B, {0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13}};
++constexpr CLSID kOldPictureClass = {0xFB8F0824, 0x0164, 0x101B, {0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13}};
++constexpr wchar_t kPropertySetFormat[] = L"{FB8F0821-0164-101B-84ED-08002B2EC713}";
++
++struct ReleaseInterface {
++    void operator()(IUnknown* object) const { object->Release(); }
+ };
++template<class T> using Pointer = std::unique_ptr<T, ReleaseInterface>;
+ 
+-// The default FONTDESC _AfxIsSameFont substitutes for a NULL pFontDesc: the 0x28
+-// bytes at 0x18034b878 (mfc140u .rdata): cbSizeofstruct 0x28, lpstrName ->
+-// 0x18034b858 = L"MS Shell Dlg", cySize 0x1d4c0, sWeight 0x190, sCharset 1, flags 0.
+-wchar_t kShellDlgFontName[] = L"MS Shell Dlg";
+-const FONTDESC kFontDescDefault = {
+-    sizeof(FONTDESC), kShellDlgFontName, { { 120000, 0 } }, FW_NORMAL, DEFAULT_CHARSET, FALSE, FALSE, FALSE
++template<class T> Pointer<T> Query(IUnknown* object) {
++    T* result = nullptr;
++    if (!object || FAILED(object->QueryInterface(__uuidof(T), reinterpret_cast<void**>(&result)))) result = nullptr;
++    return Pointer<T>(result);
++}
++
++struct FreeString {
++    void operator()(OLECHAR* text) const { ::SysFreeString(text); }
+ };
+-static_assert(sizeof(FONTDESC) == 0x28, "FONTDESC is 0x28 bytes (cbSizeofstruct in retail)");
+-
+-// The 8-byte .bss value at 0x1803c3fa8 (mfc140u) that every Seek in these helpers
+-// loads as its offset.  A scan of mfc140u .text for rip-relative references to it
+-// finds only `mov 0x...(%rip),%rdx` loads (seven, all in this code) and no store,
+-// so it is always zero.
+-const LARGE_INTEGER kLargeZero = {};
+-
+-// _AfxRelease, RVA 0x26ccc4 (mfc140u, unexported):
+-//   if (*pp != NULL) { (*pp)->Release(); *pp = NULL; }     ; vtable +0x10
+-void AfxReleaseUnk(IUnknown** pp) {
+-    if (*pp != nullptr) {
+-        (*pp)->Release();
+-        *pp = nullptr;
++using String = std::unique_ptr<OLECHAR, FreeString>;
++
++void Release(IUnknown*& object) {
++    if (IUnknown* old = object) {
++        object = nullptr;
++        old->Release();
+     }
+ }
+ 
+-// --- scalar helpers (shared with CPropbagPropExchange in retail) ---------------
++// --- Blobs: a count, then as many bytes ---------------------------------------
+ 
+-// RVA 0x1f1ac4 (mfc140u, unexported): the byte size of a PX_* scalar type:
+-//   VT_I2 2, VT_I4 4, VT_R4 4, VT_R8 8, VT_CY 8, VT_BSTR 8, VT_BOOL 2, else 0.
+-std::size_t AfxGetSizeOfVarType(unsigned short vt) {
+-    switch (vt) {
+-    case VT_I2:   return 2;
+-    case VT_I4:
+-    case VT_R4:   return 4;
+-    case VT_R8:
+-    case VT_CY:
+-    case VT_BSTR: return 8;
+-    case VT_BOOL: return 2;
+-    default:      return 0;
+-    }
++using Bytes = std::vector<BYTE>;
++
++Bytes CountedBytes(const void* data, DWORD size) {
++    Bytes result(sizeof(DWORD) + size);
++    std::memcpy(result.data(), &size, sizeof(size));
++    if (size) std::memcpy(result.data() + sizeof(size), data, size);
++    return result;
+ }
+ 
+-// RVA 0x1ef7d8 (mfc140u, unexported):
+-//   if (pvSrc != NULL) switch (vt) {
+-//     VT_I2: 16-bit copy;  VT_I4/VT_R4/VT_BOOL: 32-bit;  VT_R8/VT_CY: 64-bit;
+-//     VT_UI1: byte;
+-//     VT_BSTR:  *(CString*)pvDest = *(const CString*)pvSrc;   ; call 0xde30
+-//     VT_LPSTR: *(CString*)pvDest = (LPCWSTR)pvSrc;           ; wcslen + SetString (0x2e30)
+-//     default:  return FALSE;
+-//   }
+-//   return pvSrc != NULL;
+-int AfxCopyPropValue(unsigned short vt, void* pvDest, const void* pvSrc) {
+-    if (pvSrc != nullptr) {
+-        switch (vt) {
+-        case VT_I2:
+-            *static_cast<unsigned short*>(pvDest) = *static_cast<const unsigned short*>(pvSrc);
+-            break;
+-        case VT_I4:
+-        case VT_R4:
+-        case VT_BOOL:
+-            *static_cast<unsigned int*>(pvDest) = *static_cast<const unsigned int*>(pvSrc);
+-            break;
+-        case VT_R8:
+-        case VT_CY:
+-            *static_cast<unsigned long long*>(pvDest) = *static_cast<const unsigned long long*>(pvSrc);
+-            break;
+-        case VT_UI1:
+-            *static_cast<unsigned char*>(pvDest) = *static_cast<const unsigned char*>(pvSrc);
+-            break;
+-        case VT_BSTR:
+-            *static_cast<CString*>(pvDest) = *static_cast<const CString*>(pvSrc);
+-            break;
+-        case VT_LPSTR:
+-            *static_cast<CString*>(pvDest) = static_cast<const wchar_t*>(pvSrc);
+-            break;
+-        default:
+-            return FALSE;
++// FALSE when the memory is smaller than its count says.
++BOOL ReadBlobHandle(HGLOBAL blob, Bytes& bytes) {
++    bytes = CountedBytes(nullptr, 0);
++    if (!blob) return TRUE;
++    BOOL result = FALSE;
++    const SIZE_T size = ::GlobalSize(blob);
++    if (const void* memory = size >= sizeof(DWORD) ? ::GlobalLock(blob) : nullptr) {
++        DWORD count;
++        std::memcpy(&count, memory, sizeof(count));
++        if (count <= size - sizeof(count)) {
++            const BYTE* start = static_cast<const BYTE*>(memory);
++            bytes.assign(start, start + sizeof(count) + count);
++            result = TRUE;
+         }
++        ::GlobalUnlock(blob);
+     }
+-    return pvSrc != nullptr ? TRUE : FALSE;
++    return result;
+ }
+ 
+-// RVA 0x1f1c0c (mfc140u, unexported):
+-//   if (pv1 == pv2) return TRUE;
+-//   if (pv1 == NULL || pv2 == NULL) return FALSE;
+-//   switch (vt) {
+-//     VT_I2/VT_I4/VT_R4/VT_R8/VT_CY/VT_BOOL:
+-//         return memcmp(pv1, pv2, size-of(vt)) == 0;
+-//     VT_BSTR:  psz2 = ((CString*)pv2)->m_pszData;
+-//               if (psz2 == NULL) AtlThrow(E_FAIL);          ; 0x333c -> AfxThrowOleException
+-//               return wcscmp(((CString*)pv1)->m_pszData, psz2) == 0;
+-//     VT_LPSTR: return wcscmp(((CString*)pv1)->m_pszData, (LPCWSTR)pv2) == 0;
+-//     default:  return FALSE;                                 ; VT_UI1 included
+-//   }
+-int AfxIsSamePropValue(unsigned short vt, const void* pv1, const void* pv2) {
+-    if (pv1 == pv2) {
+-        return TRUE;
+-    }
+-    if (pv1 == nullptr || pv2 == nullptr) {
+-        return FALSE;
+-    }
+-    switch (vt) {
+-    case VT_I2:
+-    case VT_I4:
+-    case VT_R4:
+-    case VT_R8:
+-    case VT_CY:
+-    case VT_BOOL:
+-        return std::memcmp(pv1, pv2, AfxGetSizeOfVarType(vt)) == 0 ? TRUE : FALSE;
+-    case VT_BSTR: {
+-        const wchar_t* psz2 = static_cast<const CString*>(pv2)->GetString();
+-        if (psz2 == nullptr) {
+-            impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
+-        }
+-        return wcscmp(static_cast<const CString*>(pv1)->GetString(), psz2) == 0 ? TRUE : FALSE;
++// An empty blob has no handle.
++HGLOBAL CreateBlobHandle(const Bytes& bytes) {
++    if (bytes.size() <= sizeof(DWORD)) return nullptr;
++    HGLOBAL blob = ::GlobalAlloc(GMEM_MOVEABLE, bytes.size());
++    if (void* memory = blob ? ::GlobalLock(blob) : nullptr) {
++        std::memcpy(memory, bytes.data(), bytes.size());
++        ::GlobalUnlock(blob);
+     }
+-    case VT_LPSTR:
+-        return wcscmp(static_cast<const CString*>(pv1)->GetString(),
+-                      static_cast<const wchar_t*>(pv2)) == 0 ? TRUE : FALSE;
+-    default:
+-        return FALSE;
++    return blob;
++}
++
++// --- Simple values ------------------------------------------------------------
++
++BOOL IsText(VARTYPE type) { return type == VT_BSTR || type == VT_LPSTR; }
++
++std::size_t SizeOf(VARTYPE type) {
++    switch (type) {
++    case VT_UI1: return sizeof(BYTE);
++    case VT_I2: return sizeof(short);
++    case VT_I4: return sizeof(long);
++    case VT_BOOL: return sizeof(BOOL);
++    case VT_R4: return sizeof(float);
++    case VT_R8: return sizeof(double);
++    case VT_CY: return sizeof(CY);
++    default: return 0;
+     }
+ }
+ 
+-// RVA 0x1f1afc (mfc140u, unexported) -- convert one scalar to another:
+-//   cbSrc = size-of(vtSrc);  if (cbSrc == 0) return FALSE;
+-//   if (vtSrc == vtDst) { memcpy_s(pvDst, cbSrc, pvSrc, cbSrc); return TRUE; }
+-//   cbDst = size-of(vtDst);  if (cbDst == 0) return FALSE;
+-//   VARIANT var; V_VT(&var) = vtSrc;                       ; the other header words are not set
+-//   memcpy_s(&var + 8, 0x18, pvSrc, cbSrc);
+-//   if (FAILED(VariantChangeType(&var, &var, 0, vtDst))) return FALSE;   ; OLEAUT32 #12
+-//   memcpy_s(pvDst, cbDst, &var + 8, cbDst);
+-//   return TRUE;
+-// Each memcpy_s is inlined as retail's usual pattern: NULL dest -> errno = EINVAL;
+-// NULL src -> memset(dest, 0, size), errno = EINVAL; count > size -> memset,
+-// errno = ERANGE; then _invalid_parameter_noinfo() and AfxThrowInvalidArgException().
+-// It is written here as memcpy_s (which does the zeroing, errno and
+-// invalid-parameter report itself) followed by the throw on a non-zero return.
+-// The in-VARIANT copy is given the 0x10 bytes the VARIANT really has past its
+-// header instead of retail's 0x18; cbSrc is at most 8, so no call can tell the
+-// difference.
+-int AfxCoerceNumber(void* pvDst, unsigned short vtDst, const void* pvSrc, unsigned short vtSrc) {
+-    const std::size_t cbSrc = AfxGetSizeOfVarType(vtSrc);
+-    if (cbSrc == 0) {
+-        return FALSE;
++// PX_String passes a CString as default with VT_BSTR and a literal with VT_LPSTR.
++const wchar_t* DefaultText(VARTYPE type, const void* preset) {
++    return type == VT_BSTR ? static_cast<const CString*>(preset)->GetString() : static_cast<const wchar_t*>(preset);
++}
++
++BOOL CopyDefault(VARTYPE type, void* value, const void* preset) {
++    if (IsText(type)) {
++        *static_cast<CString*>(value) = DefaultText(type, preset);
++        return TRUE;
+     }
+-    if (vtSrc == vtDst) {
+-        if (memcpy_s(pvDst, cbSrc, pvSrc, cbSrc) != 0) {
+-            impl__AfxThrowInvalidArgException__YAXXZ();
++    const std::size_t size = SizeOf(type);
++    std::memcpy(value, preset, size);
++    return size != 0;
++}
++
++// Numbers are compared as they are stored: 0.0 and -0.0 are different.
++BOOL IsDefault(VARTYPE type, const void* value, const void* preset) {
++    if (IsText(type))
++        return std::wcscmp(static_cast<const CString*>(value)->GetString(), DefaultText(type, preset)) == 0;
++    const std::size_t size = type == VT_UI1 ? 0 : SizeOf(type);
++    return size && std::memcmp(value, preset, size) == 0;
++}
++
++// A property found in the section. Its data belongs to the section. One without
++// a value counts as missing.
++struct StoredValue {
++    const BYTE* data = nullptr;
++    DWORD size = 0;  // without the count of a counted type
++    DWORD type = VT_EMPTY;
++
++    explicit operator bool() const { return data != nullptr; }
++
++    BOOL IsCounted() const { return type == VT_BSTR || type == VT_BLOB || type == kPropertySetBlob; }
++
++    CString Text() const {
++        const std::size_t characters = size / sizeof(wchar_t);
++        switch (type) {
++        case VT_LPSTR: {
++            const char* text = reinterpret_cast<const char*>(data);
++            return CString(CStringA(text, static_cast<int>(strnlen(text, size))));
+         }
++        case VT_LPWSTR: return WideText(data, characters);
++        case VT_BSTR: return WideText(data + sizeof(DWORD), characters);
++        default: return CString();
++        }
++    }
++
++    // The value as a blob: the count is at its start, whatever the type is.
++    BOOL ReadBlob(Bytes& bytes) const {
++        const std::size_t available = size + (IsCounted() ? sizeof(DWORD) : 0);
++        DWORD count;
++        if (available < sizeof(count)) return FALSE;
++        std::memcpy(&count, data, sizeof(count));
++        if (count > available - sizeof(count)) return FALSE;
++        bytes.assign(data, data + sizeof(count) + count);
+         return TRUE;
+     }
+-    const std::size_t cbDst = AfxGetSizeOfVarType(vtDst);
+-    if (cbDst == 0) {
+-        return FALSE;
++
++    BOOL Number(VARIANT& result) const {
++        result = {};
++        if (size < SizeOfNumber()) return FALSE;
++        result.vt = static_cast<VARTYPE>(type);
++        switch (type) {
++        case VT_I2:
++        case VT_BOOL:
++        case VT_I4:
++        case VT_R4:
++        case VT_R8:
++        case VT_CY: std::memcpy(&result.cyVal, data, SizeOfNumber()); return TRUE;
++        default: result.vt = VT_EMPTY; return FALSE;
++        }
++    }
++
++private:
++    std::size_t SizeOfNumber() const { return type == VT_BOOL ? sizeof(VARIANT_BOOL) : SizeOf(static_cast<VARTYPE>(type)); }
++
++    static CString WideText(const BYTE* text, std::size_t characters) {
++        const wchar_t* start = reinterpret_cast<const wchar_t*>(text);
++        return CString(start, static_cast<int>(wcsnlen(start, characters)));
+     }
+-    VARIANT var;
+-    V_VT(&var) = vtSrc;
+-    void* pData = reinterpret_cast<BYTE*>(&var) + 8;
+-    if (memcpy_s(pData, sizeof(VARIANT) - 8, pvSrc, cbSrc) != 0) {
+-        impl__AfxThrowInvalidArgException__YAXXZ();
++};
++
++BOOL Load(const StoredValue& stored, VARTYPE type, void* value) {
++    if (IsText(type)) {
++        *static_cast<CString*>(value) = stored.Text();
++        return TRUE;
+     }
+-    if (FAILED(::VariantChangeType(&var, &var, 0, vtDst))) {
++    if (type == VT_UI1 || !SizeOf(type)) return FALSE;
++
++    VARIANT source, result = {};
++    String text;
++    if (type == VT_BOOL && (stored.type == VT_LPSTR || stored.type == VT_LPWSTR)) {
++        text.reset(::SysAllocString(stored.Text().GetString()));
++        source = {};
++        source.vt = VT_BSTR;
++        source.bstrVal = text.get();
++    } else if (!stored.Number(source)) {
+         return FALSE;
+     }
+-    if (memcpy_s(pvDst, cbDst, pData, cbDst) != 0) {
+-        impl__AfxThrowInvalidArgException__YAXXZ();
+-    }
++    if (FAILED(::VariantChangeType(&result, &source, 0, type))) return FALSE;
++    if (type == VT_BOOL) *static_cast<BOOL*>(value) = result.boolVal != VARIANT_FALSE;
++    else std::memcpy(value, &result.cyVal, SizeOf(type));
+     return TRUE;
+ }
+ 
+-// --- blob helpers ------------------------------------------------------------
+-
+-// RVA 0x1ef6e8 (mfc140u, unexported):
+-//   bResult = FALSE;
+-//   if (*(DWORD*)pvSrc > 0) {
+-//       cb = *(DWORD*)pvSrc + 4;                               ; 64-bit add
+-//       *phDst = GlobalAlloc(GMEM_MOVEABLE, cb);
+-//       if (*phDst != NULL) {
+-//           p = GlobalLock(*phDst);
+-//           if (p != NULL) { memcpy_s(p, GlobalSize(*phDst), pvSrc, cb); bResult = TRUE; }
+-//           GlobalUnlock(*phDst);                              ; also when the lock failed
+-//       }
+-//   }
+-//   return bResult;
+-// memcpy_s failure is inlined as memset/errno = ERANGE/_invalid_parameter_noinfo/
+-// AfxThrowInvalidArgException; written here as memcpy_s plus the throw.
+-int AfxInitBlob(HGLOBAL* phDst, const void* pvSrc) {
+-    int bResult = FALSE;
+-    const DWORD cbData = *static_cast<const DWORD*>(pvSrc);
+-    if (cbData > 0) {
+-        const SIZE_T cb = static_cast<SIZE_T>(cbData) + 4;
+-        *phDst = ::GlobalAlloc(GMEM_MOVEABLE, cb);
+-        if (*phDst != nullptr) {
+-            void* p = ::GlobalLock(*phDst);
+-            if (p != nullptr) {
+-                if (memcpy_s(p, ::GlobalSize(*phDst), pvSrc, cb) != 0) {
+-                    impl__AfxThrowInvalidArgException__YAXXZ();
+-                }
+-                bResult = TRUE;
+-            }
+-            ::GlobalUnlock(*phDst);
+-        }
+-    }
+-    return bResult;
++// --- Objects ------------------------------------------------------------------
++
++Pointer<IStream> CreateMemoryStream() {
++    IStream* stream = nullptr;
++    return Pointer<IStream>(SUCCEEDED(::CreateStreamOnHGlobal(nullptr, TRUE, &stream)) ? stream : nullptr);
+ }
+ 
+-// RVA 0x1ef788 (mfc140u, unexported):
+-//   bResult = FALSE;
+-//   if ((p = GlobalLock(hSrc)) != NULL) { bResult = AfxInitBlob(phDst, p); GlobalUnlock(hSrc); }
+-//   return bResult;
+-int AfxCopyBlob(HGLOBAL* phDst, HGLOBAL hSrc) {
+-    int bResult = FALSE;
+-    const void* p = ::GlobalLock(hSrc);
+-    if (p != nullptr) {
+-        bResult = AfxInitBlob(phDst, p);
+-        ::GlobalUnlock(hSrc);
+-    }
+-    return bResult;
++BOOL Seek(IStream* stream, LONGLONG position) {
++    LARGE_INTEGER target;
++    target.QuadPart = position;
++    return SUCCEEDED(stream->Seek(target, STREAM_SEEK_SET, nullptr));
+ }
+ 
+-// --- stream-backed property helpers -------------------------------------------
+-
+-// RVA 0x1f13dc (mfc140u, unexported) -- an empty growable memory stream:
+-//   pStream = NULL;
+-//   hMem = GlobalAlloc(GMEM_MOVEABLE|GMEM_SHARE /*0x2002*/, 0);  if (!hMem) return NULL;
+-//   if (FAILED(CreateStreamOnHGlobal(hMem, TRUE, &pStream))) { GlobalFree(hMem); return NULL; }
+-//   return pStream;
+-IStream* PsCreateMemoryStream() {
+-    IStream* pStream = nullptr;
+-    HGLOBAL hMem = ::GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, 0);
+-    if (hMem == nullptr) {
++// A stream that holds the bytes of a blob without the count.
++Pointer<IStream> OpenBlob(const Bytes& bytes) {
++    Pointer<IStream> stream = CreateMemoryStream();
++    const ULONG size = static_cast<ULONG>(bytes.size() - sizeof(DWORD));
++    ULARGE_INTEGER end;
++    end.QuadPart = size;
++    ULONG written = 0;
++    if (!stream || FAILED(stream->SetSize(end)) ||
++        FAILED(stream->Write(bytes.data() + sizeof(DWORD), size, &written)) || written != size || !Seek(stream.get(), 0))
+         return nullptr;
+-    }
+-    if (FAILED(::CreateStreamOnHGlobal(hMem, TRUE, &pStream))) {
+-        ::GlobalFree(hMem);
+-        return nullptr;
+-    }
+-    return pStream;
++    return stream;
+ }
+ 
+-// RVA 0x1e2bdc (mfc140u, unexported) -- register a CLSID's string form as a
+-// clipboard format:
+-//   WCHAR sz[40];
+-//   swprintf(sz, 0x28, L"{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}", ...);
+-//                                                           ; fmt at 0x18034b7a0, via 0x1d04a0
+-//   return RegisterClipboardFormatW(sz);
+-// Retail keeps the result in a 16-bit static (0x1803c4144) and calls this only
+-// while that static is 0; PsGetPropsetFormat reproduces the cache.
+-UINT PsRegisterClsidFormat(const GUID& clsid) {
+-    wchar_t sz[0x28];
+-    swprintf(sz, 0x28, L"{%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
+-             static_cast<unsigned long>(clsid.Data1), static_cast<unsigned>(clsid.Data2),
+-             static_cast<unsigned>(clsid.Data3),
+-             static_cast<unsigned>(clsid.Data4[0]), static_cast<unsigned>(clsid.Data4[1]),
+-             static_cast<unsigned>(clsid.Data4[2]), static_cast<unsigned>(clsid.Data4[3]),
+-             static_cast<unsigned>(clsid.Data4[4]), static_cast<unsigned>(clsid.Data4[5]),
+-             static_cast<unsigned>(clsid.Data4[6]), static_cast<unsigned>(clsid.Data4[7]));
+-    return ::RegisterClipboardFormatW(sz);
++BOOL ReadAll(IStream* stream, Bytes& bytes) {
++    STATSTG information;
++    if (FAILED(stream->Stat(&information, STATFLAG_NONAME)) || information.cbSize.HighPart || !Seek(stream, 0)) return FALSE;
++    const DWORD size = information.cbSize.LowPart;
++    bytes.assign(sizeof(DWORD) + static_cast<std::size_t>(size), 0);
++    std::memcpy(bytes.data(), &size, sizeof(size));
++    ULONG read = 0;
++    return SUCCEEDED(stream->Read(bytes.data() + sizeof(DWORD), size, &read)) && read == size;
+ }
+ 
+-// The inlined `movzwl 0x1803c4144 ; test ; jne ; ... call 0x1e2bdc ; mov %ax,0x1803c4144`
+-// sequence (mfc140u) that every IDataObject user below starts with.
+-CLIPFORMAT g_cfPropset = 0;
+-CLIPFORMAT PsGetPropsetFormat() {
+-    if (g_cfPropset == 0) {
+-        g_cfPropset = static_cast<CLIPFORMAT>(PsRegisterClsidFormat(kCLSID_PropsetFormat));
+-    }
+-    return g_cfPropset;
++FORMATETC PropertySetFormat() {
++    static const CLIPFORMAT format = static_cast<CLIPFORMAT>(::RegisterClipboardFormatW(kPropertySetFormat));
++    return {format, nullptr, DVASPECT_CONTENT, -1, TYMED_ISTREAM};
+ }
+ 
+-// RVA 0x1f2580 (mfc140u, unexported) -- open a stream-typed property as a stream
+-// positioned at the start of its data:
+-//   *pdwType = 0;
+-//   if (!psec.GetID(pszPropName, &dwPropID)) return NULL;           ; call 0x262bb0
+-//   pProp = psec.GetProperty(dwPropID) (inlined walk); if (!pProp) return NULL;
+-//   *pdwType = pProp->m_dwType;
+-//   if (*pdwType != 0x41 && *pdwType != 0x4b) return NULL;
+-//   pStream = <memory stream, 0x1f13dc>;  if (!pStream) return NULL;
+-//   pvData = pProp->Get(&cb);                                       ; call 0x261c40
+-//   if (pvData != NULL &&
+-//       SUCCEEDED(pStream->Write((BYTE*)pvData + 4, cb, NULL)) &&   ; vtable +0x20
+-//       SUCCEEDED(pStream->Seek(li, STREAM_SEEK_CUR, NULL)))        ; vtable +0x28
+-//       return pStream;
+-//   pStream->Release(); return NULL;
+-// where li.LowPart = (DWORD)-cb and li.HighPart = -1 (`neg %ecx` into the low dword,
+-// `movl $0xffffffff` into the high one) -- i.e. -cb for any cb > 0; transcribed
+-// literally, so cb == 0 seeks by 0xffffffff00000000 exactly as retail does.
+-IStream* PsGetStreamFromPropSet(void* psec, const wchar_t* pszPropName, DWORD* pdwType) {
+-    *pdwType = 0;
+-    unsigned long dwPropID = 0;
+-    if (!impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(psec, pszPropName, &dwPropID)) {
+-        return nullptr;
+-    }
+-    PS_Property* pProp = static_cast<PS_Property*>(
+-        impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(psec, dwPropID));
+-    if (pProp == nullptr) {
+-        return nullptr;
+-    }
+-    *pdwType = pProp->m_dwType;
+-    if (*pdwType != kVtBlob && *pdwType != kVtPropsetBlob) {
+-        return nullptr;
+-    }
+-    IStream* pStream = PsCreateMemoryStream();
+-    if (pStream == nullptr) {
+-        return nullptr;
+-    }
+-    unsigned long cb = 0;
+-    BYTE* pvData = static_cast<BYTE*>(impl__Get_CProperty__QEAAPEAXPEAK_Z(pProp, &cb));
+-    if (pvData != nullptr && SUCCEEDED(pStream->Write(pvData + 4, cb, nullptr))) {
+-        LARGE_INTEGER li;
+-        li.LowPart = static_cast<DWORD>(0u - cb);
+-        li.HighPart = -1;
+-        if (SUCCEEDED(pStream->Seek(li, STREAM_SEEK_CUR, nullptr))) {
+-            return pStream;
+-        }
+-    }
+-    pStream->Release();
+-    return nullptr;
++BOOL SaveAsPropertySet(IUnknown* object, Bytes& bytes) {
++    const Pointer<IDataObject> data = Query<IDataObject>(object);
++    FORMATETC format = PropertySetFormat();
++    STGMEDIUM medium = {};
++    if (!data || FAILED(data->GetData(&format, &medium))) return FALSE;
++    const BOOL result = medium.tymed == TYMED_ISTREAM && medium.pstm && ReadAll(medium.pstm, bytes);
++    ::ReleaseStgMedium(&medium);
++    return result;
+ }
+ 
+-// RVA 0x1f208c (mfc140u, unexported) -- store the rest of a stream as a counted
+-// blob property:
+-//   bResult = FALSE;
+-//   if (FAILED(pStream->Seek(zero, STREAM_SEEK_CUR, &liCur))) return FALSE;   ; vtable +0x28
+-//   if (FAILED(pStream->Seek(zero, STREAM_SEEK_END, &liEnd))) return FALSE;
+-//   if (FAILED(pStream->Seek(liCur, STREAM_SEEK_SET, NULL)))  return FALSE;
+-//   cb = liEnd.LowPart - liCur.LowPart;                                        ; 32-bit
+-//   hGlobal = GlobalAlloc(GMEM_MOVEABLE|GMEM_SHARE /*0x2002*/, cb + 4);  if (!hGlobal) return FALSE;
+-//   if ((p = GlobalLock(hGlobal)) != NULL) {
+-//       *(DWORD*)p = cb;
+-//       if (SUCCEEDED(pStream->Read(p + 4, cb, NULL)))                         ; vtable +0x18
+-//           bResult = psec.Set(dwPropID, p, dwType);                           ; call 0x2625f0
+-//       GlobalUnlock(hGlobal);
+-//   }
+-//   GlobalFree(hGlobal);
+-//   return bResult;
+-int PsSaveStreamDataAsBlobProp(IStream* pStream, void* psec, DWORD dwPropID, DWORD dwType) {
+-    int bResult = FALSE;
+-    ULARGE_INTEGER liCur = {};
+-    ULARGE_INTEGER liEnd = {};
+-    if (FAILED(pStream->Seek(kLargeZero, STREAM_SEEK_CUR, &liCur))) {
+-        return FALSE;
++BOOL SaveAsStream(IUnknown* object, Bytes& bytes) {
++    const Pointer<IPersistStream> persist = Query<IPersistStream>(object);
++    const Pointer<IStream> stream = persist ? CreateMemoryStream() : nullptr;
++    CLSID type;
++    return stream && SUCCEEDED(persist->GetClassID(&type)) && SUCCEEDED(::WriteClassStm(stream.get(), type)) &&
++           SUCCEEDED(persist->Save(stream.get(), TRUE)) && ReadAll(stream.get(), bytes);
++}
++
++FONTDESC DefaultFont() {
++    static wchar_t name[] = L"MS Shell Dlg";
++    FONTDESC font = {sizeof(font), name};
++    font.cySize.int64 = 12 * 10000;
++    font.sWeight = FW_NORMAL;
++    font.sCharset = DEFAULT_CHARSET;
++    return font;
++}
++
++HRESULT CreateFontObject(REFIID iid, void** object) {
++    FONTDESC font = DefaultFont();
++    return ::OleCreateFontIndirect(&font, iid, object);
++}
++
++HRESULT CreateObject(REFCLSID type, REFIID iid, void** object) {
++    return ::CoCreateInstance(type, nullptr, CLSCTX_INPROC | CLSCTX_LOCAL_SERVER, iid, object);
++}
++
++// The class is in the header of the set. The object reads the set itself.
++BOOL CreateFromPropertySet(IStream* stream, REFIID iid, IUnknown*& object) {
++    CLSID type;
++    if (!Seek(stream, kClassPosition) || FAILED(::ReadClassStm(stream, &type)) || !Seek(stream, 0)) return FALSE;
++
++    HRESULT result;
++    if (type == CLSID_StdFont || type == kOldFontClass) {
++        result = CreateFontObject(iid, reinterpret_cast<void**>(&object));
++    } else if (type == CLSID_StdPicture || type == kOldPictureClass) {
++        PICTDESC empty = {sizeof(empty), static_cast<UINT>(PICTYPE_UNINITIALIZED)};
++        result = ::OleCreatePictureIndirect(&empty, iid, FALSE, reinterpret_cast<void**>(&object));
++    } else {
++        result = CreateObject(type, iid, reinterpret_cast<void**>(&object));
+     }
+-    if (FAILED(pStream->Seek(kLargeZero, STREAM_SEEK_END, &liEnd))) {
++    if (FAILED(result)) {
++        object = nullptr;
+         return FALSE;
+     }
+-    LARGE_INTEGER liBack;
+-    liBack.QuadPart = static_cast<LONGLONG>(liCur.QuadPart);
+-    if (FAILED(pStream->Seek(liBack, STREAM_SEEK_SET, nullptr))) {
++
++    const Pointer<IDataObject> data = Query<IDataObject>(object);
++    FORMATETC format = PropertySetFormat();
++    STGMEDIUM medium = {TYMED_ISTREAM};
++    medium.pstm = stream;
++    if (data && SUCCEEDED(data->SetData(&format, &medium, FALSE))) return TRUE;
++    Release(object);
++    return FALSE;
++}
++
++// The class, then the data of the object. An object that cannot read its data
++// stays in place although the result is FALSE.
++BOOL LoadFromStream(IStream* stream, REFIID iid, IUnknown*& object) {
++    CLSID type;
++    if (FAILED(::ReadClassStm(stream, &type))) return FALSE;
++    if (type == CLSID_StdPicture || type == kOldPictureClass) {
++        if (SUCCEEDED(::OleLoadPicture(stream, 0, FALSE, iid, reinterpret_cast<void**>(&object)))) return TRUE;
++        object = nullptr;
+         return FALSE;
+     }
+-    const DWORD cb = liEnd.LowPart - liCur.LowPart;
+-    HGLOBAL hGlobal = ::GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, static_cast<SIZE_T>(cb + 4));
+-    if (hGlobal == nullptr) {
++    if (FAILED(CreateObject(type, iid, reinterpret_cast<void**>(&object)))) {
++        object = nullptr;
+         return FALSE;
+     }
+-    BYTE* p = static_cast<BYTE*>(::GlobalLock(hGlobal));
+-    if (p != nullptr) {
+-        *reinterpret_cast<DWORD*>(p) = cb;
+-        if (SUCCEEDED(pStream->Read(p + 4, cb, nullptr))) {
+-            bResult = impl__Set_CPropertySection__QEAAHKPEAXK_Z(psec, dwPropID, p, dwType);
+-        }
+-        ::GlobalUnlock(hGlobal);
++    const Pointer<IPersistStream> persist = Query<IPersistStream>(object);
++    if (!persist) {
++        Release(object);
++        return FALSE;
+     }
+-    ::GlobalFree(hGlobal);
+-    return bResult;
++    return SUCCEEDED(persist->Load(stream));
+ }
+ 
+-// The FORMATETC every IDataObject call below builds:
+-//   { cfFormat = <property-set format>, ptd = NULL, dwAspect = DVASPECT_CONTENT (1),
+-//     lindex = -1, tymed = TYMED_ISTREAM (4) }
+-FORMATETC PsPropsetFormatEtc() {
+-    FORMATETC fe;
+-    fe.cfFormat = PsGetPropsetFormat();
+-    fe.ptd = nullptr;
+-    fe.dwAspect = DVASPECT_CONTENT;
+-    fe.lindex = -1;
+-    fe.tymed = TYMED_ISTREAM;
+-    return fe;
++Pointer<IFont> LoadFont(IStream* stream) {
++    CLSID type;
++    if (FAILED(::ReadClassStm(stream, &type))) return nullptr;
++    IFont* created = nullptr;
++    const HRESULT result = type == CLSID_StdFont || type == kOldFontClass
++        ? CreateFontObject(IID_IFont, reinterpret_cast<void**>(&created))
++        : CreateObject(type, IID_IFont, reinterpret_cast<void**>(&created));
++    Pointer<IFont> font(SUCCEEDED(result) ? created : nullptr);
++    const Pointer<IPersistStream> persist = Query<IPersistStream>(font.get());
++    if (!persist || FAILED(persist->Load(stream))) return nullptr;
++    return font;
+ }
+ 
+-// RVA 0x1f2678 (mfc140u, unexported) -- persist an object into a property:
+-//   if (pUnk == NULL) return FALSE;
+-//   bResult = FALSE;
+-//   if (SUCCEEDED(pUnk->QueryInterface(IID_IDataObject, &pDataObj))) {
+-//       STGMEDIUM stm; stm.tymed = 0; stm.pUnkForRelease = NULL;
+-//       if (SUCCEEDED(pDataObj->GetData(&fe, &stm))) {                    ; vtable +0x18
+-//           if (stm.tymed == TYMED_ISTREAM &&
+-//               SUCCEEDED(stm.pstm->Seek(zero, STREAM_SEEK_SET, NULL)))
+-//               bResult = <0x1f208c>(stm.pstm, psec, dwPropID, 0x4b);
+-//           ReleaseStgMedium(&stm);
+-//       }
+-//       pDataObj->Release();
+-//   }
+-//   if (!bResult) {
+-//       if (FAILED(pUnk->QueryInterface(IID_IPersistStream, &pPersStm))) return FALSE;
+-//       if ((pStream = <memory stream>) != NULL) {
+-//           if (SUCCEEDED(OleSaveToStream(pPersStm, pStream)) &&
+-//               SUCCEEDED(pStream->Seek(zero, STREAM_SEEK_SET, NULL)))
+-//               bResult = <0x1f208c>(pStream, psec, dwPropID, VT_BLOB);
+-//           pStream->Release();
+-//       }
+-//       pPersStm->Release();
+-//   }
+-//   return bResult;
+-int PsSaveObjectInPropset(IUnknown* pUnk, void* psec, DWORD dwPropID) {
+-    if (pUnk == nullptr) {
+-        return FALSE;
+-    }
+-    int bResult = FALSE;
+-    IDataObject* pDataObj = nullptr;
+-    if (SUCCEEDED(pUnk->QueryInterface(kIID_IDataObject, reinterpret_cast<void**>(&pDataObj)))) {
+-        FORMATETC fe = PsPropsetFormatEtc();
+-        STGMEDIUM stm;
+-        stm.tymed = TYMED_NULL;
+-        stm.pUnkForRelease = nullptr;
+-        if (SUCCEEDED(pDataObj->GetData(&fe, &stm))) {
+-            if (stm.tymed == TYMED_ISTREAM &&
+-                SUCCEEDED(stm.pstm->Seek(kLargeZero, STREAM_SEEK_SET, nullptr))) {
+-                bResult = PsSaveStreamDataAsBlobProp(stm.pstm, psec, dwPropID, kVtPropsetBlob);
+-            }
+-            ::ReleaseStgMedium(&stm);
+-        }
+-        pDataObj->Release();
+-    }
+-    if (bResult) {
+-        return bResult;
+-    }
+-    IPersistStream* pPersStm = nullptr;
+-    if (FAILED(pUnk->QueryInterface(kIID_IPersistStream, reinterpret_cast<void**>(&pPersStm)))) {
+-        return FALSE;
+-    }
+-    IStream* pStream = PsCreateMemoryStream();
+-    if (pStream != nullptr) {
+-        if (SUCCEEDED(::OleSaveToStream(pPersStm, pStream)) &&
+-            SUCCEEDED(pStream->Seek(kLargeZero, STREAM_SEEK_SET, nullptr))) {
+-            bResult = PsSaveStreamDataAsBlobProp(pStream, psec, dwPropID, kVtBlob);
+-        }
+-        pStream->Release();
+-    }
+-    pPersStm->Release();
+-    return bResult;
++BOOL Matches(IFont* font, const FONTDESC& description) {
++    BOOL flag;
++    short number;
++    CY size;
++    if (FAILED(font->get_Italic(&flag)) || flag != description.fItalic) return FALSE;
++    if (FAILED(font->get_Underline(&flag)) || flag != description.fUnderline) return FALSE;
++    if (FAILED(font->get_Strikethrough(&flag)) || flag != description.fStrikethrough) return FALSE;
++    if (FAILED(font->get_Charset(&number)) || number != description.sCharset) return FALSE;
++    if (FAILED(font->get_Weight(&number)) || number != description.sWeight) return FALSE;
++    if (FAILED(font->get_Size(&size)) || size.int64 != description.cySize.int64) return FALSE;
++    BSTR text = nullptr;
++    if (FAILED(font->get_Name(&text))) return FALSE;
++    const String name(text);
++    return name && description.lpstrName && std::wcscmp(name.get(), description.lpstrName) == 0;
+ }
+ 
+-// RVA 0x1f2300 (mfc140u, unexported) -- create an object from a 0x4b
+-// (IDataObject property-set) stream:
+-//   pUnk = NULL;
+-//   if (FAILED(pStream->Seek(zero, STREAM_SEEK_CUR, &liPos))) return NULL;
+-//   bOK = SUCCEEDED(pStream->Seek(8, STREAM_SEEK_CUR, NULL)) &&
+-//         SUCCEEDED(pStream->Read(&clsid, 16, NULL));                   ; vtable +0x18
+-//   pStream->Seek(liPos, STREAM_SEEK_SET, NULL);                         ; result ignored
+-//   if (!bOK) return NULL;
+-//   if (clsid is CLSID_StdFont or {FB8F0823-...})
+-//       hr = OleCreateFontIndirect(&<Helv FONTDESC>, iid, &pUnk);         ; OLEAUT32 #420
+-//   else if (clsid is CLSID_StdPicture or {FB8F0824-...})
+-//       hr = OleCreatePictureIndirect(NULL, iid, FALSE, &pUnk);           ; OLEAUT32 #419
+-//   else {
+-//       hr = CoCreateInstance(clsid, NULL, CLSCTX_INPROC_SERVER, iid, &pUnk);
+-//       if (FAILED(hr)) return NULL;                                      ; pUnk not touched
+-//   }
+-//   if (FAILED(hr)) pUnk = NULL;                                          ; (the two Ole* paths)
+-//   if (pUnk == NULL) return NULL;
+-//   if (SUCCEEDED(pUnk->QueryInterface(IID_IDataObject, &pDataObj))) {
+-//       STGMEDIUM stm = { TYMED_ISTREAM, pStream, NULL };
+-//       hr = pDataObj->SetData(&fe, &stm, FALSE);                         ; vtable +0x38
+-//       pDataObj->Release();
+-//       if (SUCCEEDED(hr)) return pUnk;
+-//   }
+-//   pUnk->Release(); return NULL;
+-IUnknown* PsCreateObjectFromStreamedPropset(IStream* pStream, const GUID& iid) {
+-    IUnknown* pUnk = nullptr;
+-    ULARGE_INTEGER liPos = {};
+-    if (FAILED(pStream->Seek(kLargeZero, STREAM_SEEK_CUR, &liPos))) {
+-        return nullptr;
+-    }
+-    CLSID clsid;
+-    int bOK = FALSE;
+-    LARGE_INTEGER liSkip;
+-    liSkip.QuadPart = 8;
+-    if (SUCCEEDED(pStream->Seek(liSkip, STREAM_SEEK_CUR, nullptr))) {
+-        bOK = SUCCEEDED(pStream->Read(&clsid, sizeof(CLSID), nullptr)) ? TRUE : FALSE;
+-    }
+-    LARGE_INTEGER liBack;
+-    liBack.QuadPart = static_cast<LONGLONG>(liPos.QuadPart);
+-    pStream->Seek(liBack, STREAM_SEEK_SET, nullptr);
+-    if (!bOK) {
+-        return nullptr;
++// The font of the container counts before the font of the control.
++BOOL IsDefaultFont(IFont* font, const FONTDESC* description, IFontDisp* ambient) {
++    if (ambient) {
++        const Pointer<IFont> other = Query<IFont>(ambient);
++        return other && other->IsEqual(font) == S_OK;
+     }
++    return Matches(font, description ? *description : DefaultFont());
++}
+ 
+-    HRESULT hr;
+-    if (SameGuid(clsid, kCLSID_StdFont) || SameGuid(clsid, kCLSID_AltFont)) {
+-        hr = ::OleCreateFontIndirect(const_cast<FONTDESC*>(&kFontDescHelv), iid, reinterpret_cast<void**>(&pUnk));
+-    } else if (SameGuid(clsid, kCLSID_StdPicture) || SameGuid(clsid, kCLSID_AltPicture)) {
+-        hr = ::OleCreatePictureIndirect(nullptr, iid, FALSE, reinterpret_cast<void**>(&pUnk));
+-    } else {
+-        hr = ::CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, iid, reinterpret_cast<void**>(&pUnk));
+-        if (FAILED(hr)) {
+-            return nullptr;
++}  // namespace
++
++class CPropsetPropExchange final : public CPropExchange {
++public:
++    CPropsetPropExchange(void* section, IStorage* storage, BOOL loading)
++        : CPropExchange(loading), section_(section), storage_(storage) {}
++    static void operator delete(void* object) { impl___3_YAXPEAX_Z(object); }
++    static void* operator new(std::size_t, void* place) { return place; }
++    static void operator delete(void*, void*) {}
++
++    BOOL ExchangeProp(LPCWSTR name, VARTYPE type, void* value, const void* preset) override;
++    BOOL ExchangeBlobProp(LPCWSTR name, HGLOBAL* blob, HGLOBAL preset) override;
++    BOOL ExchangeFontProp(LPCWSTR name, CFontHolder& font, const FONTDESC* description, LPFONTDISP ambient) override;
++    BOOL ExchangePersistentProp(LPCWSTR name, LPUNKNOWN* object, REFIID iid, LPUNKNOWN preset) override;
++
++private:
++    // Each property takes a number, also one whose name is there already and
++    // that is therefore not stored.
++    BOOL AddName(LPCWSTR name, DWORD& id) {
++        id = next_++;
++        return impl__SetName_CPropertySection__QEAAHKPEB_W_Z(section_, id, name);
++    }
++
++    BOOL Store(DWORD id, const void* value, DWORD type) {
++        return impl__Set_CPropertySection__QEAAHKPEAXK_Z(section_, id, const_cast<void*>(value), type);
++    }
++
++    StoredValue Find(LPCWSTR name) const {
++        StoredValue result;
++        DWORD id;
++        void* property = impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(section_, name, &id)
++            ? impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(section_, id) : nullptr;
++        if (property && impl__GetRawValue_CProperty__QEAAPEAXXZ(property)) {
++            result.data = static_cast<const BYTE*>(impl__Get_CProperty__QEAAPEAXPEAK_Z(property, &result.size));
++            result.type = impl__GetType_CProperty__QEAAKXZ(property);
+         }
++        return result;
+     }
+-    if (FAILED(hr)) {
+-        pUnk = nullptr;
++
++    // The data of an object, and in type how it was written.
++    Pointer<IStream> OpenObject(LPCWSTR name, DWORD& type) const {
++        const StoredValue stored = Find(name);
++        type = stored.type;
++        Bytes bytes;
++        if (!stored || (type != VT_BLOB && type != kPropertySetBlob) || !stored.ReadBlob(bytes)) return nullptr;
++        return OpenBlob(bytes);
+     }
+-    if (pUnk == nullptr) {
+-        return nullptr;
++
++    BOOL StoreObject(LPCWSTR name, IUnknown* object) {
++        DWORD id;
++        Bytes bytes;
++        if (!AddName(name, id)) return FALSE;
++        if (SaveAsPropertySet(object, bytes)) return Store(id, bytes.data(), kPropertySetBlob);
++        return SaveAsStream(object, bytes) && Store(id, bytes.data(), VT_BLOB);
+     }
+ 
+-    IDataObject* pDataObj = nullptr;
+-    if (SUCCEEDED(pUnk->QueryInterface(kIID_IDataObject, reinterpret_cast<void**>(&pDataObj)))) {
+-        FORMATETC fe = PsPropsetFormatEtc();
+-        STGMEDIUM stm;
+-        stm.tymed = TYMED_ISTREAM;
+-        stm.pstm = pStream;
+-        stm.pUnkForRelease = nullptr;
+-        hr = pDataObj->SetData(&fe, &stm, FALSE);
+-        pDataObj->Release();
+-        if (SUCCEEDED(hr)) {
+-            return pUnk;
+-        }
++    void* section_;
++    IStorage* storage_;  // nothing is stored there
++    DWORD next_ = kFirstProperty;
++};
++
++BOOL CPropsetPropExchange::ExchangeProp(LPCWSTR name, VARTYPE type, void* value, const void* preset) {
++    if (m_bLoading) {
++        if (const StoredValue stored = Find(name)) return Load(stored, type, value);
++        return preset && CopyDefault(type, value, preset);
+     }
+-    pUnk->Release();
+-    return nullptr;
+-}
+ 
+-// RVA 0x1f21a8 (mfc140u, unexported) -- load a font from a VT_BLOB stream:
+-//   pFont = NULL; pPersStm = NULL;
+-//   if (FAILED(pStream->Read(&clsid, 16, NULL))) goto fail;               ; vtable +0x18
+-//   if (clsid is CLSID_StdFont or {FB8F0823-...})
+-//       hr = OleCreateFontIndirect(&<Helv FONTDESC>, IID_IFont, &pFont);
+-//   else
+-//       hr = CoCreateInstance(clsid, NULL, CLSCTX_INPROC_SERVER, IID_IFont, &pFont);
+-//   if (SUCCEEDED(hr)) {
+-//       if (pFont == NULL) AfxThrowInvalidArgException();
+-//       pFont->QueryInterface(IID_IPersistStream, &pPersStm);              ; result ignored
+-//   }
+-//   if (pPersStm != NULL) {
+-//       hr = pPersStm->Load(pStream); pPersStm->Release();                 ; vtable +0x28
+-//       if (SUCCEEDED(hr)) return pFont;
+-//   }
+-// fail:
+-//   if (pFont) pFont->Release();
+-//   return NULL;
+-IFont* PsLoadFontFromStream(IStream* pStream) {
+-    IFont* pFont = nullptr;
+-    IPersistStream* pPersStm = nullptr;
+-    CLSID clsid;
+-    if (SUCCEEDED(pStream->Read(&clsid, sizeof(CLSID), nullptr))) {
+-        HRESULT hr;
+-        if (SameGuid(clsid, kCLSID_StdFont) || SameGuid(clsid, kCLSID_AltFont)) {
+-            hr = ::OleCreateFontIndirect(const_cast<FONTDESC*>(&kFontDescHelv), kIID_IFont,
+-                                         reinterpret_cast<void**>(&pFont));
+-        } else {
+-            hr = ::CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, kIID_IFont,
+-                                    reinterpret_cast<void**>(&pFont));
+-        }
+-        if (SUCCEEDED(hr)) {
+-            if (pFont == nullptr) {
+-                impl__AfxThrowInvalidArgException__YAXXZ();
+-            }
+-            pFont->QueryInterface(kIID_IPersistStream, reinterpret_cast<void**>(&pPersStm));
+-        }
+-        if (pPersStm != nullptr) {
+-            hr = pPersStm->Load(pStream);
+-            pPersStm->Release();
+-            if (SUCCEEDED(hr)) {
+-                return pFont;
+-            }
+-        }
++    if (preset && IsDefault(type, value, preset)) return TRUE;
++    DWORD id;
++    if (!AddName(name, id)) return FALSE;
++    switch (type) {
++    case VT_BOOL: {
++        const VARIANT_BOOL flag = *static_cast<const BOOL*>(value) ? VARIANT_TRUE : VARIANT_FALSE;
++        return Store(id, &flag, type);
+     }
+-    if (pFont != nullptr) {
+-        pFont->Release();
++    case VT_BSTR:
++        return Store(id, static_cast<const CString*>(value)->GetString(), type);
++    case VT_LPSTR:
++        // Microsoft's DLL stores the wide text under a type for ANSI text.
++        // Most texts are cut after the first character by this.
++        return Store(id, static_cast<const CString*>(value)->GetString(), type);
++    case VT_I2:
++    case VT_I4:
++    case VT_R4:
++    case VT_R8:
++    case VT_CY:
++        return Store(id, value, type);
++    default:
++        // A property without a value.
++        return Store(id, nullptr, type);
+     }
+-    return nullptr;
+ }
+ 
+-// _AfxIsSameFont, RVA 0x1e4748 (mfc140u, unexported) -- the same helper
+-// core/ole/CPropbagPropExchange.cpp transcribes; its call-site/offset skeleton
+-// was re-read here (IID_IFont QI, IsEqual at +0xa8, default FONTDESC 0x18034b878,
+-// getters at +0x48/+0x58/+0x68/+0x88/+0x78/+0x28/+0x18 against FONTDESC +0x1c/
+-// +0x20/+0x24/+0x1a/+0x18/+0x10/+0x8):
+-//   if (font.m_pFont == NULL) return FALSE;
+-//   if (pFontDispAmbient != NULL) {
+-//       bSame = FALSE;
+-//       if (SUCCEEDED(pFontDispAmbient->QueryInterface(IID_IFont, &pFontAmbient))) {
+-//           bSame = pFontAmbient->IsEqual(font.m_pFont) == S_OK;
+-//           pFontAmbient->Release();
+-//       }
+-//       return bSame;
+-//   }
+-//   if (pFontDesc == NULL) pFontDesc = &<MS Shell Dlg FONTDESC>;
+-//   short-circuit chain, each getter's HRESULT ignored: get_Italic, get_Underline,
+-//   get_Strikethrough, get_Charset, get_Weight, get_Size (8-byte memcmp), then
+-//   get_Name compared with wcscmp through two CStrings built by the CString(LPCWSTR)
+-//   ctor (0xdcb0), and the BSTR freed.  Retail NULL-tests the second CString's
+-//   buffer and AtlThrow(E_FAIL)s on NULL; that ctor maps a NULL lpstrName to the
+-//   (non-NULL) empty-string buffer, so the throw is unreachable -- a NULL name just
+-//   compares as L"".  The same dead test is kept below.
+-// Deviation: the getter out-parameters are zero-initialised here; retail does not
+-// initialise them, so a getter that fails without writing its out-parameter compares
+-// whatever the stack slot held (for get_Name, the slot at 0x20(%rbp) still holds the
+-// get_Size result, which retail would then pass to SysFreeString).
+-int AfxIsSameFont(const PS_CFontHolder& font, const FONTDESC* pFontDesc, IFontDisp* pFontDispAmbient) {
+-    IFont* pFont = font.m_pFont;
+-    if (pFont == nullptr) {
+-        return FALSE;
+-    }
+-    int bSame = FALSE;
+-    if (pFontDispAmbient != nullptr) {
+-        IFont* pFontAmbient = nullptr;
+-        if (SUCCEEDED(pFontDispAmbient->QueryInterface(kIID_IFont, reinterpret_cast<void**>(&pFontAmbient)))) {
+-            bSame = (pFontAmbient->IsEqual(font.m_pFont) == S_OK) ? TRUE : FALSE;
+-            pFontAmbient->Release();
++BOOL CPropsetPropExchange::ExchangeBlobProp(LPCWSTR name, HGLOBAL* blob, HGLOBAL preset) {
++    Bytes bytes;
++    if (m_bLoading) {
++        if (HGLOBAL old = *blob) {
++            *blob = nullptr;
++            ::GlobalFree(old);
+         }
+-        return bSame;
+-    }
+-    if (pFontDesc == nullptr) {
+-        pFontDesc = &kFontDescDefault;
+-    }
+-    BOOL bFlag = FALSE;
+-    pFont->get_Italic(&bFlag);
+-    bSame = (bFlag == pFontDesc->fItalic) ? TRUE : FALSE;
+-    if (bSame) {
+-        bFlag = FALSE;
+-        font.m_pFont->get_Underline(&bFlag);
+-        bSame = (bFlag == pFontDesc->fUnderline) ? TRUE : FALSE;
+-    }
+-    if (bSame) {
+-        bFlag = FALSE;
+-        font.m_pFont->get_Strikethrough(&bFlag);
+-        bSame = (bFlag == pFontDesc->fStrikethrough) ? TRUE : FALSE;
+-    }
+-    if (bSame) {
+-        SHORT sTemp = 0;
+-        font.m_pFont->get_Charset(&sTemp);
+-        bSame = (sTemp == pFontDesc->sCharset) ? TRUE : FALSE;
+-    }
+-    if (bSame) {
+-        SHORT sTemp = 0;
+-        font.m_pFont->get_Weight(&sTemp);
+-        bSame = (sTemp == pFontDesc->sWeight) ? TRUE : FALSE;
++        const StoredValue stored = Find(name);
++        if (stored ? !stored.ReadBlob(bytes) : !ReadBlobHandle(preset, bytes)) return FALSE;
++        *blob = CreateBlobHandle(bytes);
++        return *blob || bytes.size() <= sizeof(DWORD);
+     }
+-    if (bSame) {
+-        CY cyTemp = {};
+-        font.m_pFont->get_Size(&cyTemp);
+-        bSame = (std::memcmp(&cyTemp, &pFontDesc->cySize, sizeof(CY)) == 0) ? TRUE : FALSE;
++
++    // The default does not matter here.
++    DWORD id;
++    return AddName(name, id) && ReadBlobHandle(*blob, bytes) && Store(id, bytes.data(), VT_BLOB);
++}
++
++BOOL CPropsetPropExchange::ExchangeFontProp(LPCWSTR name, CFontHolder& holder, const FONTDESC* description,
++                                            LPFONTDISP ambient) {
++    if (!m_bLoading) {
++        IFont* font = reinterpret_cast<IFont*>(holder.m_pFont);
++        return !font || IsDefaultFont(font, description, ambient) || StoreObject(name, font);
+     }
+-    if (bSame) {
+-        BSTR bstrName = nullptr;
+-        font.m_pFont->get_Name(&bstrName);
+-        CString strName(bstrName);
+-        CString strDescName(pFontDesc->lpstrName);
+-        if (strDescName.GetString() == nullptr) {
+-            impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
++
++    DWORD type;
++    Pointer<IFont> font;
++    if (const Pointer<IStream> stream = OpenObject(name, type)) {
++        if (type == kPropertySetBlob) {
++            IUnknown* object = nullptr;
++            if (CreateFromPropertySet(stream.get(), IID_IFont, object)) font.reset(static_cast<IFont*>(object));
++        } else {
++            font = LoadFont(stream.get());
+         }
+-        bSame = (wcscmp(strName.GetString(), strDescName.GetString()) == 0) ? TRUE : FALSE;
+-        ::SysFreeString(bstrName);
+     }
+-    return bSame;
+-}
+-
+-// Scalar deleting destructor, vtable slot 5 -- RVA 0x1f1aa0 (mfc140u, unexported):
+-//   if (flags & 1) sized-delete(this, 0x30);  return this;
+-// There is no destructor body (nothing is released; m_lpStorage was never
+-// AddRef'd).  The sized delete (0x2b77b0) ends in the operator delete body;
+-// OpenMFC's operator delete is the exported ??3@YAXPEAX@Z thunk (free), which
+-// pairs with its malloc-based ??2@YAPEAX_K@Z.
+-void* MS_ABI PropsetScalarDeletingDtor(void* pThis, unsigned int flags) {
+-    if (flags & 1) {
+-        impl___3_YAXPEAX_Z(pThis);
++    if (font) {
++        impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&holder, font.get());
++        return TRUE;
+     }
+-    return pThis;
++    const FONTDESC standard = DefaultFont();
++    impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(
++        &holder, description ? description : &standard, ambient);
++    return FALSE;
+ }
+ 
+-// Vtable in retail slot order (see the header comment).
+-void* const kPropsetPropExchangeVtbl[6] = {
+-    reinterpret_cast<void*>(&impl__ExchangeVersion_CPropExchange__UEAAHAEAKKH_Z),
+-    reinterpret_cast<void*>(&impl__ExchangeProp_CPropsetPropExchange__UEAAHPEB_WGPEAXPEBX_Z),
+-    reinterpret_cast<void*>(&impl__ExchangeBlobProp_CPropsetPropExchange__UEAAHPEB_WPEAPEAXPEAX_Z),
+-    reinterpret_cast<void*>(&impl__ExchangeFontProp_CPropsetPropExchange__UEAAHPEB_WAEAVCFontHolder__PEBUtagFONTDESC__PEAUIFontDisp___Z),
+-    reinterpret_cast<void*>(&impl__ExchangePersistentProp_CPropsetPropExchange__UEAAHPEB_WPEAPEAUIUnknown__AEBU_GUID__PEAU2__Z),
+-    reinterpret_cast<void*>(&PropsetScalarDeletingDtor),
+-};
++BOOL CPropsetPropExchange::ExchangePersistentProp(LPCWSTR name, LPUNKNOWN* object, REFIID iid, LPUNKNOWN preset) {
++    if (!m_bLoading) return !*object || *object == preset || StoreObject(name, *object);
++
++    Release(*object);
++    DWORD type;
++    BOOL result = FALSE;
++    if (const Pointer<IStream> stream = OpenObject(name, type)) {
++        // An object that came from a property set is delivered, but the result
++        // does not say so and a default takes its place. That is what
++        // Microsoft's DLL does.
++        if (type == kPropertySetBlob) CreateFromPropertySet(stream.get(), iid, *object);
++        else result = LoadFromStream(stream.get(), iid, *object);
++    }
++    if (!result && preset) {
++        Release(*object);
++        result = SUCCEEDED(preset->QueryInterface(iid, reinterpret_cast<void**>(object)));
++        if (!result) *object = nullptr;
++    }
++    return result;
++}
+ 
++namespace {
++CPropsetPropExchange* Self(void* object) { return static_cast<CPropsetPropExchange*>(object); }
+ }  // namespace
+ 
+ // Symbol: ??0CPropsetPropExchange@@QEAA@AEAVCPropertySection@@PEAUIStorage@@H@Z
+-// Transcribed from RVA 0x1f1a70 (mfc140u) -- see the header comment for the full
+-// body.  (The previous body stored nothing, not even the vptr, so an exchanger built
+-// through this export could not dispatch.)
+ extern "C" void* MS_ABI impl___0CPropsetPropExchange__QEAA_AEAVCPropertySection__PEAUIStorage__H_Z(
+     void* pThis, void* pSection, void* pStorage, int bLoading) {
+-    PS_CPropsetPropExchange* self = ps(pThis);
+-    self->vptr = kPropsetPropExchangeVtbl;
+-    self->m_bAsync = 0;
+-    self->m_dwVersion = 0;
+-    self->m_psec = pSection;
+-    self->m_lpStorage = static_cast<IStorage*>(pStorage);
+-    self->m_dwPropID = 0xff;
+-    self->m_bLoading = bLoading;
+-    return pThis;
++    return new (pThis) CPropsetPropExchange(pSection, static_cast<IStorage*>(pStorage), bLoading);
+ }
+ 
+ // Symbol: ?ExchangeBlobProp@CPropsetPropExchange@@UEAAHPEB_WPEAPEAXPEAX@Z
+-// Transcribed from RVA 0x1f1f40 (mfc140u):
+-//   if (phBlob == NULL || pszPropName == NULL) AfxThrowInvalidArgException();
+-//   if (m_bLoading) {
+-//       if (*phBlob != NULL) { GlobalFree(*phBlob); *phBlob = NULL; }
+-//       if (m_psec.GetID(pszPropName, &dwPropID) &&
+-//           (pProp = m_psec.GetProperty(dwPropID)) != NULL &&          ; inlined walk
+-//           (pvBlob = pProp->Get(NULL)) != NULL) {                    ; call 0x261c40
+-//           if (*(DWORD*)pvBlob == 0) return TRUE;                    ; empty blob: nothing loaded
+-//           if (_AfxInitBlob(phBlob, pvBlob)) return TRUE;            ; call 0x1ef6e8
+-//       }
+-//       if (hBlobDefault != NULL) _AfxCopyBlob(phBlob, hBlobDefault);  ; call 0x1ef788, result ignored
+-//       return TRUE;
+-//   }
+-//   bSuccess = TRUE;  ++m_dwPropID;
+-//   pvBlob = NULL;  if (*phBlob != NULL) pvBlob = GlobalLock(*phBlob);
+-//   DWORD dwEmpty = 0;
+-//   if (!m_psec.SetName(m_dwPropID, pszPropName) ||                   ; call 0x262c30
+-//       !m_psec.Set(m_dwPropID, pvBlob ? pvBlob : &dwEmpty, VT_BLOB))  ; call 0x2625f0
+-//       bSuccess = FALSE;
+-//   if (*phBlob != NULL && pvBlob != NULL) GlobalUnlock(*phBlob);
+-//   return bSuccess;
+-// The load path returns TRUE on every route, and the save path always writes
+-// (there is no default comparison).
+ extern "C" int MS_ABI impl__ExchangeBlobProp_CPropsetPropExchange__UEAAHPEB_WPEAPEAXPEAX_Z(
+     void* pThis, const wchar_t* pszPropName, HGLOBAL* phBlob, HGLOBAL hBlobDefault) {
+-    PS_CPropsetPropExchange* self = ps(pThis);
+-    if (phBlob == nullptr || pszPropName == nullptr) {
+-        impl__AfxThrowInvalidArgException__YAXXZ();
+-    }
+-    if (self->m_bLoading != 0) {
+-        if (*phBlob != nullptr) {
+-            ::GlobalFree(*phBlob);
+-            *phBlob = nullptr;
+-        }
+-        unsigned long dwPropID = 0;
+-        if (impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(self->m_psec, pszPropName, &dwPropID)) {
+-            void* pProp = impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(self->m_psec, dwPropID);
+-            if (pProp != nullptr) {
+-                const void* pvBlob = impl__Get_CProperty__QEAAPEAXPEAK_Z(pProp, nullptr);
+-                if (pvBlob != nullptr) {
+-                    if (*static_cast<const DWORD*>(pvBlob) == 0) {
+-                        return TRUE;
+-                    }
+-                    if (AfxInitBlob(phBlob, pvBlob)) {
+-                        return TRUE;
+-                    }
+-                }
+-            }
+-        }
+-        if (hBlobDefault != nullptr) {
+-            AfxCopyBlob(phBlob, hBlobDefault);
+-        }
+-        return TRUE;
+-    }
+-
+-    int bSuccess = TRUE;
+-    ++self->m_dwPropID;
+-    void* pvBlob = nullptr;
+-    if (*phBlob != nullptr) {
+-        pvBlob = ::GlobalLock(*phBlob);
+-    }
+-    DWORD dwEmpty = 0;
+-    if (!impl__SetName_CPropertySection__QEAAHKPEB_W_Z(self->m_psec, self->m_dwPropID, pszPropName) ||
+-        !impl__Set_CPropertySection__QEAAHKPEAXK_Z(self->m_psec, self->m_dwPropID,
+-                                                   pvBlob != nullptr ? pvBlob : &dwEmpty, VT_BLOB)) {
+-        bSuccess = FALSE;
+-    }
+-    if (*phBlob != nullptr && pvBlob != nullptr) {
+-        ::GlobalUnlock(*phBlob);
+-    }
+-    return bSuccess;
++    return Self(pThis)->CPropsetPropExchange::ExchangeBlobProp(pszPropName, phBlob, hBlobDefault);
+ }
+ 
+ // Symbol: ?ExchangeFontProp@CPropsetPropExchange@@UEAAHPEB_WAEAVCFontHolder@@PEBUtagFONTDESC@@PEAUIFontDisp@@@Z
+-// Transcribed from RVA 0x1f2c60 (mfc140u):
+-//   if (m_bLoading) {
+-//       bSuccess = FALSE;
+-//       if ((pStream = <0x1f2580>(m_psec, pszPropName, &dwType)) != NULL) {
+-//           pFont = NULL;
+-//           if (dwType == VT_BLOB)      pFont = <0x1f21a8>(pStream);
+-//           else if (dwType == 0x4b)    pFont = <0x1f2300>(pStream, IID_IFont);
+-//           if (pFont != NULL) { font.SetFont(pFont); bSuccess = TRUE; }   ; call 0x1e4b10
+-//           pStream->Release();
+-//           if (bSuccess) return TRUE;
+-//       }
+-//       font.InitializeFont(pFontDesc, pFontDispAmbient);                 ; call 0x1e4680
+-//       return FALSE;
+-//   }
+-//   if (font.m_pFont == NULL) return TRUE;
+-//   if (_AfxIsSameFont(font, pFontDesc, pFontDispAmbient)) return TRUE;   ; call 0x1e4748
+-//   ++m_dwPropID;
+-//   return m_psec.SetName(m_dwPropID, pszPropName) &&
+-//          <0x1f2678>(font.m_pFont, m_psec, m_dwPropID);
+-// No argument is validated.  (A non-NULL pFont handed to SetFont is not Released
+-// here; transcribed as-is.)
+-// Note (not a deviation of this body): core/ole/CFontHolder.cpp currently keeps the
+-// font in a side table -- its exported ctor, SetFont and InitializeFont thunks never
+-// write +0x0 -- so after a load through this function +0x0 is unchanged, and the
+-// save path tests and dispatches through whatever +0x0 holds, exactly as retail does
+-// through its real m_pFont.  See the same note in core/ole/CPropbagPropExchange.cpp.
+ extern "C" int MS_ABI impl__ExchangeFontProp_CPropsetPropExchange__UEAAHPEB_WAEAVCFontHolder__PEBUtagFONTDESC__PEAUIFontDisp___Z(
+     void* pThis, const wchar_t* pszPropName, void* pFontHolder, const FONTDESC* pFontDesc, IFontDisp* pFontDispAmbient) {
+-    PS_CPropsetPropExchange* self = ps(pThis);
+-    PS_CFontHolder& font = *static_cast<PS_CFontHolder*>(pFontHolder);
+-    if (self->m_bLoading != 0) {
+-        int bSuccess = FALSE;
+-        DWORD dwType = 0;
+-        IStream* pStream = PsGetStreamFromPropSet(self->m_psec, pszPropName, &dwType);
+-        if (pStream != nullptr) {
+-            IFont* pFont = nullptr;
+-            if (dwType == kVtBlob) {
+-                pFont = PsLoadFontFromStream(pStream);
+-            } else if (dwType == kVtPropsetBlob) {
+-                pFont = static_cast<IFont*>(PsCreateObjectFromStreamedPropset(pStream, kIID_IFont));
+-            }
+-            if (pFont != nullptr) {
+-                impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(pFontHolder, pFont);
+-                bSuccess = TRUE;
+-            }
+-            pStream->Release();
+-            if (bSuccess) {
+-                return TRUE;
+-            }
+-        }
+-        impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(
+-            pFontHolder, pFontDesc, pFontDispAmbient);
+-        return FALSE;
+-    }
+-
+-    if (font.m_pFont == nullptr) {
+-        return TRUE;
+-    }
+-    if (AfxIsSameFont(font, pFontDesc, pFontDispAmbient)) {
+-        return TRUE;
+-    }
+-    ++self->m_dwPropID;
+-    if (impl__SetName_CPropertySection__QEAAHKPEB_W_Z(self->m_psec, self->m_dwPropID, pszPropName) &&
+-        PsSaveObjectInPropset(font.m_pFont, self->m_psec, self->m_dwPropID)) {
+-        return TRUE;
+-    }
+-    return FALSE;
++    return Self(pThis)->CPropsetPropExchange::ExchangeFontProp(
++        pszPropName, *static_cast<CFontHolder*>(pFontHolder), pFontDesc, pFontDispAmbient);
+ }
+ 
+ // Symbol: ?ExchangePersistentProp@CPropsetPropExchange@@UEAAHPEB_WPEAPEAUIUnknown@@AEBU_GUID@@PEAU2@@Z
+-// Transcribed from RVA 0x1f2840 (mfc140u):
+-//   if (ppUnk == NULL) AfxThrowInvalidArgException();
+-//   if (m_bLoading) {
+-//       bSuccess = FALSE;
+-//       _AfxRelease(ppUnk); *ppUnk = NULL;                            ; call 0x26ccc4
+-//       if ((pStream = <0x1f2580>(m_psec, pszPropName, &dwType)) != NULL) {
+-//           if (dwType == VT_BLOB) {
+-//               // class-ID peek, inlined: read it, then seek back 16 bytes
+-//               if (SUCCEEDED(ReadClassStm(pStream, &clsid)) &&
+-//                   SUCCEEDED(pStream->Seek(-16, STREAM_SEEK_CUR, NULL))) {
+-//                   if (clsid is CLSID_StdPicture or {FB8F0824-...})
+-//                       bSuccess = SUCCEEDED(ReadClassStm(pStream, &clsid)) &&
+-//                                  SUCCEEDED(OleLoadPicture(pStream, 0, FALSE, iid, ppUnk));  ; OLEAUT32 #418
+-//                   else
+-//                       bSuccess = SUCCEEDED(OleLoadFromStream(pStream, iid, ppUnk));
+-//               }
+-//           } else if (dwType == 0x4b) {
+-//               *ppUnk = <0x1f2300>(pStream, iid);                     ; bSuccess stays FALSE
+-//           }
+-//           pStream->Release();
+-//       }
+-//       if (!bSuccess && pUnkDefault != NULL)
+-//           bSuccess = SUCCEEDED(pUnkDefault->QueryInterface(iid, ppUnk));
+-//       return bSuccess;
+-//   }
+-//   if (*ppUnk == NULL || *ppUnk == pUnkDefault) return TRUE;
+-//   if (pUnkDefault != NULL) {
+-//       // same-object test: both QueryInterface(iid) succeed and return the same
+-//       // pointer; each interface obtained is Released (the default's first).
+-//       if (bSame) return TRUE;
+-//   }
+-//   ++m_dwPropID;
+-//   if (!m_psec.SetName(m_dwPropID, pszPropName)) return FALSE;
+-//   return <inlined copy of 0x1f2678>(*ppUnk, m_psec, m_dwPropID);
+-// Two retail quirks transcribed as-is: the 0x4b load path stores the created object
+-// in *ppUnk but leaves bSuccess FALSE, so the function then returns FALSE -- or, with
+-// a pUnkDefault, overwrites *ppUnk with the default's interface without Releasing the
+-// created object; and pszPropName is not validated.
+-// The save tail is retail's inlined copy of the helper at 0x1f2678 (same
+-// IDataObject/GetData/0x4b-blob sequence, same IPersistStream/OleSaveToStream/
+-// VT_BLOB fallback, same NULL-*ppUnk -> FALSE test, compared call by call and
+-// branch by branch), so that helper is called here.
+ extern "C" int MS_ABI impl__ExchangePersistentProp_CPropsetPropExchange__UEAAHPEB_WPEAPEAUIUnknown__AEBU_GUID__PEAU2__Z(
+     void* pThis, const wchar_t* pszPropName, IUnknown** ppUnk, const GUID* piid, IUnknown* pUnkDefault) {
+-    PS_CPropsetPropExchange* self = ps(pThis);
+-    if (ppUnk == nullptr) {
+-        impl__AfxThrowInvalidArgException__YAXXZ();
+-    }
+-    if (self->m_bLoading != 0) {
+-        int bSuccess = FALSE;
+-        AfxReleaseUnk(ppUnk);
+-        *ppUnk = nullptr;
+-        DWORD dwType = 0;
+-        IStream* pStream = PsGetStreamFromPropSet(self->m_psec, pszPropName, &dwType);
+-        if (pStream != nullptr) {
+-            if (dwType == kVtBlob) {
+-                CLSID clsid;
+-                LARGE_INTEGER liBack;
+-                liBack.QuadPart = -16;
+-                if (SUCCEEDED(::ReadClassStm(pStream, &clsid)) &&
+-                    SUCCEEDED(pStream->Seek(liBack, STREAM_SEEK_CUR, nullptr))) {
+-                    if (SameGuid(clsid, kCLSID_StdPicture) || SameGuid(clsid, kCLSID_AltPicture)) {
+-                        bSuccess = (SUCCEEDED(::ReadClassStm(pStream, &clsid)) &&
+-                                    SUCCEEDED(::OleLoadPicture(pStream, 0, FALSE, *piid,
+-                                                               reinterpret_cast<void**>(ppUnk)))) ? TRUE : FALSE;
+-                    } else {
+-                        bSuccess = SUCCEEDED(::OleLoadFromStream(pStream, *piid,
+-                                                                 reinterpret_cast<void**>(ppUnk))) ? TRUE : FALSE;
+-                    }
+-                }
+-            } else if (dwType == kVtPropsetBlob) {
+-                *ppUnk = PsCreateObjectFromStreamedPropset(pStream, *piid);
+-            }
+-            pStream->Release();
+-        }
+-        if (!bSuccess && pUnkDefault != nullptr) {
+-            bSuccess = SUCCEEDED(pUnkDefault->QueryInterface(*piid, reinterpret_cast<void**>(ppUnk))) ? TRUE : FALSE;
+-        }
+-        return bSuccess;
+-    }
+-
+-    IUnknown* pUnk = *ppUnk;
+-    if (pUnk == nullptr || pUnk == pUnkDefault) {
+-        return TRUE;
+-    }
+-    if (pUnkDefault != nullptr) {
+-        // Retail order: QI *ppUnk into a local (-0x41(%rbp)); only on success QI
+-        // pUnkDefault (-0x1(%rbp)); on that success compare and Release the
+-        // default's interface; then Release the first one.
+-        IUnknown* pUnk1 = nullptr;
+-        IUnknown* pUnk2 = nullptr;
+-        int bSame = FALSE;
+-        if (SUCCEEDED(pUnk->QueryInterface(*piid, reinterpret_cast<void**>(&pUnk1)))) {
+-            if (SUCCEEDED(pUnkDefault->QueryInterface(*piid, reinterpret_cast<void**>(&pUnk2)))) {
+-                bSame = (pUnk1 == pUnk2) ? TRUE : FALSE;
+-                pUnk2->Release();
+-            }
+-            pUnk1->Release();
+-        }
+-        if (bSame) {
+-            return TRUE;
+-        }
+-    }
+-    ++self->m_dwPropID;
+-    if (!impl__SetName_CPropertySection__QEAAHKPEB_W_Z(self->m_psec, self->m_dwPropID, pszPropName)) {
+-        return FALSE;
+-    }
+-    return PsSaveObjectInPropset(*ppUnk, self->m_psec, self->m_dwPropID) ? TRUE : FALSE;
++    return Self(pThis)->CPropsetPropExchange::ExchangePersistentProp(pszPropName, ppUnk, *piid, pUnkDefault);
+ }
+ 
+ // Symbol: ?ExchangeProp@CPropsetPropExchange@@UEAAHPEB_WGPEAXPEBX@Z
+-// Transcribed from RVA 0x1f1cb0 (mfc140u):
+-//   if (m_bLoading) {
+-//       if (!m_psec.GetID(pszPropName, &dwPropID) ||                   ; call 0x262bb0
+-//           (pProp = m_psec.GetProperty(dwPropID)) == NULL ||          ; inlined walk
+-//           (pvData = pProp->Get(NULL)) == NULL)                       ; call 0x261c40
+-//           return _AfxCopyPropValue(vtProp, pvProp, pvDefault);      ; call 0x1ef7d8
+-//       bSuccess = FALSE;
+-//       vtData = (VARTYPE)pProp->m_dwType;                             ; movzwl 0x4(%rdi)
+-//       CString strTmp;
+-//       if (vtData == VT_BSTR || vtData == VT_LPWSTR)
+-//           strTmp.SetString((LPCWSTR)pvData, wcslen(pvData));         ; 0x2e30
+-//       else if (vtData == VT_LPSTR)
+-//           strTmp = (LPCSTR)pvData;                                   ; call 0x1cd480
+-//       switch (vtProp) {
+-//         VT_I2, VT_I4, VT_R4, VT_R8, VT_CY:
+-//           bSuccess = <0x1f1afc>(pvProp, vtProp, pvData, vtData);  break;
+-//         VT_BSTR, VT_LPSTR:
+-//           bSuccess = _AfxCopyPropValue(VT_BSTR, pvProp, &strTmp);  break;
+-//         VT_BOOL: {
+-//           BSTR bstr = NULL;  pSrc = pvData;  vtSrc = vtData;
+-//           if (vtData is VT_BSTR, VT_LPSTR or VT_LPWSTR) {
+-//               bstr = SysAllocStringLen(strTmp, strTmp.GetLength());  ; OLEAUT32 #4
+-//               if (bstr == NULL) AtlThrow(E_OUTOFMEMORY);             ; 0x3160
+-//               pSrc = &bstr;  vtSrc = VT_BSTR;
+-//           }
+-//           bSuccess = <0x1f1afc>(&boolTmp, VT_BOOL, pSrc, vtSrc);
+-//           SysFreeString(bstr);                                       ; OLEAUT32 #6, unconditional
+-//           if (bSuccess) *(BOOL*)pvProp = (boolTmp != 0);             ; 16-bit test
+-//           break; }
+-//         default: break;                                              ; VT_UI1 included -> FALSE
+-//       }
+-//       return bSuccess;                                               ; ~strTmp
+-//   }
+-//   if (_AfxIsSamePropValue(vtProp, pvProp, pvDefault)) return TRUE;  ; call 0x1f1c0c
+-//   ++m_dwPropID;
+-//   switch (vtProp) {
+-//     VT_I2, VT_I4, VT_R4, VT_R8, VT_CY: pvData = pvProp;  break;
+-//     VT_BSTR, VT_LPSTR: pvData = ((CString*)pvProp)->m_pszData;  break;
+-//     VT_BOOL: dwTmp = *(BOOL*)pvProp ? -1 : 0;  pvData = &dwTmp;  break;   ; neg/sbb
+-//     default: pvData = NULL;
+-//   }
+-//   return m_psec.SetName(m_dwPropID, pszPropName) &&                  ; call 0x262c30
+-//          m_psec.Set(m_dwPropID, pvData, vtProp);                     ; call 0x2625f0
+-// Retail quirks transcribed as-is: no argument is validated; a VT_BSTR-typed stored
+-// property reaching the numeric conversion is copied into the VARIANT as its first 8
+-// raw bytes (<0x1f1afc> sizes VT_BSTR as 8 and pProp->Get returns the counted block
+-// for VT_BSTR); a numeric stored property read into a string yields an empty string
+-// with bSuccess TRUE; and <0x1f1afc> converts in place (same VARIANT as source and
+-// destination) while the BSTR it was given is freed afterwards regardless.
+-// AtlThrow(E_OUTOFMEMORY) is AfxThrowMemoryException (the 0x333c hook, see
+-// core/ole/CPropExchange.cpp).
+ extern "C" int MS_ABI impl__ExchangeProp_CPropsetPropExchange__UEAAHPEB_WGPEAXPEBX_Z(
+     void* pThis, const wchar_t* pszPropName, unsigned short vtProp, void* pvProp, const void* pvDefault) {
+-    PS_CPropsetPropExchange* self = ps(pThis);
+-    if (self->m_bLoading != 0) {
+-        unsigned long dwPropID = 0;
+-        PS_Property* pProp = nullptr;
+-        void* pvData = nullptr;
+-        if (!impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(self->m_psec, pszPropName, &dwPropID) ||
+-            (pProp = static_cast<PS_Property*>(
+-                 impl__GetProperty_CPropertySection__QEAAPEAVCProperty__K_Z(self->m_psec, dwPropID))) == nullptr ||
+-            (pvData = impl__Get_CProperty__QEAAPEAXPEAK_Z(pProp, nullptr)) == nullptr) {
+-            return AfxCopyPropValue(vtProp, pvProp, pvDefault);
+-        }
+-
+-        int bSuccess = FALSE;
+-        const unsigned short vtData = static_cast<unsigned short>(pProp->m_dwType);
+-        CString strTmp;
+-        if (vtData == VT_BSTR || vtData == VT_LPWSTR) {
+-            strTmp = static_cast<const wchar_t*>(pvData);
+-        } else if (vtData == VT_LPSTR) {
+-            impl___4__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAAEAV01_PEBD_Z(
+-                &strTmp, static_cast<const char*>(pvData));
+-        }
+-        switch (vtProp) {
+-        case VT_I2:
+-        case VT_I4:
+-        case VT_R4:
+-        case VT_R8:
+-        case VT_CY:
+-            bSuccess = AfxCoerceNumber(pvProp, vtProp, pvData, vtData);
+-            break;
+-        case VT_BSTR:
+-        case VT_LPSTR:
+-            bSuccess = AfxCopyPropValue(VT_BSTR, pvProp, &strTmp);
+-            break;
+-        case VT_BOOL: {
+-            BSTR bstr = nullptr;
+-            const void* pSrc = pvData;
+-            unsigned short vtSrc = vtData;
+-            if (vtData == VT_BSTR || vtData == VT_LPSTR || vtData == VT_LPWSTR) {
+-                bstr = ::SysAllocStringLen(strTmp.GetString(), static_cast<UINT>(strTmp.GetLength()));
+-                if (bstr == nullptr) {
+-                    impl__AfxThrowMemoryException__YAXXZ();
+-                }
+-                pSrc = &bstr;
+-                vtSrc = VT_BSTR;
+-            }
+-            VARIANT_BOOL boolTmp = 0;
+-            bSuccess = AfxCoerceNumber(&boolTmp, VT_BOOL, pSrc, vtSrc);
+-            ::SysFreeString(bstr);
+-            if (bSuccess) {
+-                *static_cast<BOOL*>(pvProp) = (boolTmp != 0) ? TRUE : FALSE;
+-            }
+-            break;
+-        }
+-        default:
+-            break;
+-        }
+-        return bSuccess;
+-    }
+-
+-    if (AfxIsSamePropValue(vtProp, pvProp, pvDefault)) {
+-        return TRUE;
+-    }
+-    ++self->m_dwPropID;
+-    void* pvData = nullptr;
+-    int dwTmp = 0;
+-    switch (vtProp) {
+-    case VT_I2:
+-    case VT_I4:
+-    case VT_R4:
+-    case VT_R8:
+-    case VT_CY:
+-        pvData = pvProp;
+-        break;
+-    case VT_BSTR:
+-    case VT_LPSTR:
+-        pvData = const_cast<wchar_t*>(static_cast<const CString*>(pvProp)->GetString());
+-        break;
+-    case VT_BOOL:
+-        dwTmp = (*static_cast<const BOOL*>(pvProp) != 0) ? -1 : 0;
+-        pvData = &dwTmp;
+-        break;
+-    default:
+-        pvData = nullptr;
+-        break;
+-    }
+-    if (impl__SetName_CPropertySection__QEAAHKPEB_W_Z(self->m_psec, self->m_dwPropID, pszPropName) &&
+-        impl__Set_CPropertySection__QEAAHKPEAXK_Z(self->m_psec, self->m_dwPropID, pvData, vtProp)) {
+-        return TRUE;
+-    }
+-    return FALSE;
++    return Self(pThis)->CPropsetPropExchange::ExchangeProp(pszPropName, vtProp, pvProp, pvDefault);
+ }
+diff --git a/phase4/src/core/ole/PropExchange.h b/phase4/src/core/ole/PropExchange.h
+new file mode 100644
+index 00000000..60c3243a
+--- /dev/null
++++ b/phase4/src/core/ole/PropExchange.h
+@@ -0,0 +1,31 @@
++#pragma once
++// CPropExchange as declared in the public header afxctl.h, for the classes
++// derived from it. Include it after openmfc/afxole.h.
++
++#include <olectl.h>
++
++extern "C" int MS_ABI impl__ExchangeVersion_CPropExchange__UEAAHAEAKKH_Z(  // CPropExchange.cpp
++    void* pThis, unsigned long* pdwVersionLoaded, unsigned long dwVersionDefault, int bConvert);
++
++class CPropExchange {
++public:
++    BOOL IsLoading() { return m_bLoading; }
++    DWORD GetVersion() { return m_dwVersion; }
++    BOOL IsAsynchronous() { return m_bAsync; }
++
++    virtual BOOL ExchangeVersion(DWORD& loaded, DWORD preset, BOOL convert) {
++        return impl__ExchangeVersion_CPropExchange__UEAAHAEAKKH_Z(this, &loaded, preset, convert);
++    }
++    virtual BOOL ExchangeProp(LPCWSTR name, VARTYPE type, void* value, const void* preset) = 0;
++    virtual BOOL ExchangeBlobProp(LPCWSTR name, HGLOBAL* blob, HGLOBAL preset) = 0;
++    virtual BOOL ExchangeFontProp(LPCWSTR name, CFontHolder& font, const FONTDESC* description, LPFONTDISP ambient) = 0;
++    virtual BOOL ExchangePersistentProp(LPCWSTR name, LPUNKNOWN* object, REFIID iid, LPUNKNOWN preset) = 0;
++    virtual ~CPropExchange() = default;
++
++protected:
++    explicit CPropExchange(BOOL loading) : m_bLoading(loading) {}
++
++    BOOL m_bLoading;
++    BOOL m_bAsync = FALSE;
++    DWORD m_dwVersion = 0;
++};
+diff --git a/tests/build_ui_clients.py b/tests/build_ui_clients.py
+index 6ef047be..65b551e9 100644
+--- a/tests/build_ui_clients.py
++++ b/tests/build_ui_clients.py
+@@ -18,7 +18,7 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
+                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
+                'settings_store', 'document_templates', 'document_preview', 'user_tools',
+                'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+-               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
++               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
+ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
+                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
+ 
+@@ -133,13 +133,13 @@ def main():
+                 'frame_menu', 'winapp_ex', 'context_menus', 'document_templates', 'view_stubs',
+                 'settings_store', 'user_tools',
+                 'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+-                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
++                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+             libs.extend(['gdiplus.lib', 'oleacc.lib'])
+         if client == 'featurepack_visual':
+             libs.append('uxtheme.lib')
+         if client == 'sockets':
+             libs.append('ws2_32.lib')
+-        if client in ('internet_files', 'core_classes', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
++        if client in ('internet_files', 'core_classes', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+             libs.append('wininet.lib')
+         if client in SDK_CLIENTS:
+             options.append('/D_AFXDLL')
+diff --git a/tests/test_property_set_exchange.cpp b/tests/test_property_set_exchange.cpp
+new file mode 100644
+index 00000000..caf457bb
+--- /dev/null
++++ b/tests/test_property_set_exchange.cpp
+@@ -0,0 +1,370 @@
++// Properties of a control in a section of an OLE property set: the bytes that
++// are written, reading them back, names, defaults, conversions and objects.
++#include <afxctl.h>
++#include <afxole.h>
++#include <cstdio>
++#include <cstring>
++#include <vector>
++
++// The property set classes are exported but not declared in public headers.
++#define IMPORTED __declspec(dllimport)
++class CProperty;
++class IMPORTED CPropertySection {
++public:
++    CPropertySection();
++    explicit CPropertySection(CLSID);
++    ~CPropertySection();
++    CLSID GetFormatID();
++    BOOL Set(DWORD, void*, DWORD);
++    BOOL Set(DWORD, void*);
++    void* Get(DWORD);
++    void Remove(DWORD);
++    void RemoveAll();
++    CProperty* GetProperty(DWORD);
++    DWORD GetSize();
++    DWORD GetCount();
++    BOOL WriteToStream(IStream*);
++    BOOL ReadFromStream(IStream*, LARGE_INTEGER);
++    BOOL GetID(LPCTSTR, DWORD*);
++    BOOL SetName(DWORD, LPCTSTR);
++    BOOL SetSectionName(LPCTSTR);
++    LPCTSTR GetSectionName();
++
++private:
++    void* storage[64];
++};
++
++class CPropsetPropExchange : public CPropExchange {
++public:
++    IMPORTED CPropsetPropExchange(CPropertySection&, IStorage*, BOOL loading);
++    IMPORTED BOOL ExchangeProp(LPCTSTR, VARTYPE, void*, const void*) override;
++    IMPORTED BOOL ExchangeBlobProp(LPCTSTR, HGLOBAL*, HGLOBAL) override;
++    IMPORTED BOOL ExchangeFontProp(LPCTSTR, CFontHolder&, const FONTDESC*, LPFONTDISP) override;
++    IMPORTED BOOL ExchangePersistentProp(LPCTSTR, LPUNKNOWN*, REFIID, LPUNKNOWN) override;
++
++private:
++    void* storage[32];
++};
++
++namespace {
++CWinApp app;
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++using Bytes = std::vector<BYTE>;
++
++CComPtr<IStream> Open(const Bytes& bytes) {
++    CComPtr<IStream> stream;
++    ::CreateStreamOnHGlobal(nullptr, TRUE, &stream);
++    ULARGE_INTEGER size;
++    size.QuadPart = bytes.size();
++    stream->SetSize(size);
++    if (!bytes.empty()) stream->Write(bytes.data(), ULONG(bytes.size()), nullptr);
++    stream->Seek(LARGE_INTEGER{}, STREAM_SEEK_SET, nullptr);
++    return stream;
++}
++
++Bytes Write(CPropertySection& section) {
++    CComPtr<IStream> stream = Open({});
++    CHECK(section.WriteToStream(stream));
++    Bytes bytes(section.GetSize());
++    ULONG read = 0;
++    stream->Seek(LARGE_INTEGER{}, STREAM_SEEK_SET, nullptr);
++    stream->Read(bytes.data(), ULONG(bytes.size()), &read);
++    CHECK(read == bytes.size());
++    return bytes;
++}
++
++BOOL Read(CPropertySection& section, const Bytes& bytes) {
++    return section.ReadFromStream(Open(bytes), LARGE_INTEGER{});
++}
++
++DWORD Number(CPropertySection& section, LPCTSTR name) {
++    DWORD id = 0;
++    return section.GetID(name, &id) ? id : 0;
++}
++
++void TestBytes() {
++    CPropertySection section(CLSID_StdFont);
++    CHECK(section.GetFormatID() == CLSID_StdFont);
++    long number = 0x01020304;
++    CHECK(section.Set(5, &number, VT_I4) && section.SetName(5, L"Age") && section.SetSectionName(L"Main"));
++    const Bytes expected = {
++        61, 0, 0, 0, 2, 0, 0, 0,                      // size, number of properties
++        5, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0,
++        3, 0, 0, 0, 4, 3, 2, 1,                       // VT_I4
++        2, 0, 0, 0,                                   // dictionary
++        0, 0, 0, 0, 5, 0, 0, 0, 'M', 'a', 'i', 'n', 0,
++        5, 0, 0, 0, 4, 0, 0, 0, 'a', 'g', 'e', 0};
++    const Bytes written = Write(section);
++    CHECK(written == expected);
++    CHECK(section.GetCount() == 2);  // the dictionary stays in the list
++
++    CPropertySection copy;
++    CHECK(Read(copy, written));
++    CHECK(copy.GetCount() == 1 && Number(copy, L"AGE") == 5 && !std::wcscmp(copy.GetSectionName(), L"Main"));
++    CHECK(copy.Get(5) && *static_cast<long*>(copy.Get(5)) == number);
++
++    // Damaged data: what was read stays.
++    Bytes cut(written.begin(), written.begin() + 16);
++    CHECK(!Read(copy, cut) && copy.GetCount() == 1);
++    CHECK(!Read(copy, {1, 2}) && copy.GetCount() == 0);
++}
++
++void TestNames() {
++    CPropertySection section;
++    DWORD id = 77;
++    CHECK(section.SetName(3, L"One") && !section.SetName(4, L"oNE") && section.SetName(3, L"Two"));
++    CHECK(Number(section, L"ONE") == 3 && Number(section, L"two") == 3 && !section.GetID(L"three", &id) && id == 77);
++    short value = 9;
++    CHECK(!section.Set(3, &value) && section.Set(3, &value, VT_I2) && section.Set(3, &value));
++    CHECK(section.GetProperty(3) && !section.GetProperty(4));
++    section.Remove(4);
++    section.Remove(3);
++    CHECK(!section.GetProperty(3) && Number(section, L"one") == 3);
++    section.RemoveAll();
++    CHECK(Number(section, L"one") == 3);
++}
++
++HGLOBAL MakeBlob(DWORD count) {
++    HGLOBAL blob = ::GlobalAlloc(GMEM_MOVEABLE, sizeof(DWORD) + count);
++    BYTE* bytes = static_cast<BYTE*>(::GlobalLock(blob));
++    std::memcpy(bytes, &count, sizeof(count));
++    for (DWORD i = 0; i < count; ++i) bytes[sizeof(count) + i] = BYTE(i + 1);
++    ::GlobalUnlock(blob);
++    return blob;
++}
++
++BOOL IsBlob(HGLOBAL blob, DWORD count) {
++    const BYTE* bytes = blob ? static_cast<BYTE*>(::GlobalLock(blob)) : nullptr;
++    if (!bytes) return FALSE;
++    DWORD stored;
++    std::memcpy(&stored, bytes, sizeof(stored));
++    BOOL result = stored == count;
++    for (DWORD i = 0; result && i < count; ++i) result = bytes[sizeof(count) + i] == i + 1;
++    ::GlobalUnlock(blob);
++    return result;
++}
++
++void TestExchange() {
++    CPropertySection section;
++    {
++        CPropsetPropExchange save(section, nullptr, FALSE);
++        CHECK(!save.IsLoading() && !save.IsAsynchronous() && save.GetVersion() == 0);
++        long number = 300;
++        double real = 2.5;
++        BOOL flag = 7;
++        CString text = L"wide text";
++        HGLOBAL blob = MakeBlob(5), none = nullptr;
++        CHECK(PX_Long(&save, L"number", number) && PX_Double(&save, L"real", real) && PX_Bool(&save, L"flag", flag));
++        CHECK(Number(section, L"number") == 256 && Number(section, L"flag") == 258);
++        CHECK(PX_Long(&save, L"default", number, 300) && !Number(section, L"default"));
++        CHECK(!PX_Long(&save, L"number", number));                        // the name is taken, a number is used up
++        CHECK(PX_Blob(&save, L"blob", blob, blob) && Number(section, L"blob") == 260);
++        CHECK(PX_Blob(&save, L"none", none));
++        CHECK(PX_String(&save, L"literal", text, L"other"));
++        CHECK(PX_String(&save, L"same", text, L"wide text") && !Number(section, L"same"));
++        ::GlobalFree(blob);
++        CHECK(!std::strcmp(static_cast<char*>(section.Get(Number(section, L"literal"))), "w"));
++    }
++
++    CPropertySection copy;
++    CHECK(Read(copy, Write(section)));
++    CPropsetPropExchange load(copy, nullptr, TRUE);
++    CHECK(load.IsLoading());
++    long number = 0;
++    short narrow = 0;
++    double real = 0;
++    BOOL flag = 9;
++    CString text = L"old";
++    CY money = {};
++    CHECK(PX_Long(&load, L"NUMBER", number) && number == 300);
++    CHECK(PX_Short(&load, L"number", narrow) && narrow == 300);
++    CHECK(PX_Double(&load, L"number", real) && real == 300);
++    CHECK(PX_Bool(&load, L"flag", flag) && flag == TRUE);
++    CHECK(PX_Short(&load, L"real", narrow) && narrow == 2);               // to the even number
++    CHECK(PX_Currency(&load, L"real", money) && money.int64 == 25000);
++    CHECK(PX_String(&load, L"literal", text) && text == L"w");
++    CHECK(PX_String(&load, L"real", text) && text.IsEmpty());
++    number = 5;
++    CHECK(!PX_Long(&load, L"blob", number, 8) && number == 5);            // no default for a wrong type
++    CHECK(!PX_Long(&load, L"missing", number) && number == 5);
++    CHECK(PX_Long(&load, L"missing", number, 8) && number == 8);
++    text = L"old";
++    CHECK(!PX_String(&load, L"missing", text) && text == L"old");
++    CHECK(PX_String(&load, L"missing", text, L"literal") && text == L"literal");
++    CHECK(PX_String(&load, L"missing", text, CString(L"string")) && text == L"string");
++
++    HGLOBAL blob = nullptr, preset = MakeBlob(2);
++    CHECK(PX_Blob(&load, L"blob", blob) && IsBlob(blob, 5));
++    CHECK(PX_Blob(&load, L"missing", blob, preset) && IsBlob(blob, 2) && blob != preset);
++    CHECK(PX_Blob(&load, L"none", blob, preset) && !blob);
++    CHECK(PX_Blob(&load, L"missing", blob) && !blob);
++    ::GlobalFree(preset);
++}
++
++void TestConversions() {
++    CPropertySection section;
++    section.SetName(256, L"p");
++    CPropsetPropExchange load(section, nullptr, TRUE);
++    short narrow = 1;
++    long number = 1;
++    BOOL flag = 9;
++    double real = 40000;
++    section.Set(256, &real, VT_R8);
++    CHECK(!PX_Short(&load, L"p", narrow, 3) && narrow == 1 && PX_Long(&load, L"p", number) && number == 40000);
++    section.Set(256, const_cast<char*>("0"), VT_LPSTR);
++    CHECK(PX_Bool(&load, L"p", flag) && !flag && !PX_Long(&load, L"p", number));
++    section.Set(256, const_cast<char*>("text"), VT_LPSTR);
++    flag = 9;
++    CHECK(!PX_Bool(&load, L"p", flag) && flag == 9);
++    section.Set(256, const_cast<wchar_t*>(L"wide"), VT_LPWSTR);
++    CString text;
++    CHECK(PX_String(&load, L"p", text) && text == L"wide");
++}
++
++// An object that saves one number, optionally as a property set.
++const CLSID kClass = {0x5B2C7A10, 0x1111, 0x4222, {1, 2, 3, 4, 5, 6, 7, 8}};
++int alive = 0;
++struct Object final : IPersistStream, IDataObject {
++    LONG refs = 1;
++    bool describes;
++    long value;
++    Object(bool set, long number) : describes(set), value(number) { ++alive; }
++    ~Object() { --alive; }
++    IUnknown* Unknown() { return static_cast<IPersistStream*>(this); }
++
++    STDMETHODIMP QueryInterface(REFIID id, void** out) override {
++        *out = nullptr;
++        if (id == IID_IUnknown || id == IID_IPersistStream) *out = static_cast<IPersistStream*>(this);
++        if (describes && id == IID_IDataObject) *out = static_cast<IDataObject*>(this);
++        if (!*out) return E_NOINTERFACE;
++        AddRef();
++        return S_OK;
++    }
++    STDMETHODIMP_(ULONG) AddRef() override { return ++refs; }
++    STDMETHODIMP_(ULONG) Release() override {
++        const LONG left = --refs;
++        if (!left) delete this;
++        return left;
++    }
++    STDMETHODIMP GetClassID(CLSID* id) override { *id = kClass; return S_OK; }
++    STDMETHODIMP IsDirty() override { return S_FALSE; }
++    STDMETHODIMP Load(IStream* stream) override { return stream->Read(&value, sizeof(value), nullptr); }
++    STDMETHODIMP Save(IStream* stream, BOOL) override { return stream->Write(&value, sizeof(value), nullptr); }
++    STDMETHODIMP GetSizeMax(ULARGE_INTEGER* size) override { size->QuadPart = sizeof(value); return S_OK; }
++
++    // Only the header of a property set; the value takes the place of the system version.
++    STDMETHODIMP GetData(FORMATETC* format, STGMEDIUM* medium) override {
++        CHECK(format->tymed == TYMED_ISTREAM && format->dwAspect == DVASPECT_CONTENT && format->lindex == -1);
++        Bytes header(28);
++        header[0] = 0xFE;
++        header[1] = 0xFF;
++        std::memcpy(&header[4], &value, sizeof(value));
++        std::memcpy(&header[8], &kClass, sizeof(kClass));
++        *medium = {TYMED_ISTREAM};
++        medium->pstm = Open(header).Detach();
++        return S_OK;
++    }
++    STDMETHODIMP SetData(FORMATETC*, STGMEDIUM* medium, BOOL release) override {
++        CHECK(medium->tymed == TYMED_ISTREAM && !release);
++        DWORD start[2] = {};
++        const HRESULT result = medium->pstm->Read(start, sizeof(start), nullptr);
++        CHECK(start[0] == 0xFFFE);
++        value = long(start[1]);
++        return result;
++    }
++    STDMETHODIMP GetDataHere(FORMATETC*, STGMEDIUM*) override { return E_NOTIMPL; }
++    STDMETHODIMP QueryGetData(FORMATETC*) override { return E_NOTIMPL; }
++    STDMETHODIMP GetCanonicalFormatEtc(FORMATETC*, FORMATETC*) override { return E_NOTIMPL; }
++    STDMETHODIMP EnumFormatEtc(DWORD, IEnumFORMATETC**) override { return E_NOTIMPL; }
++    STDMETHODIMP DAdvise(FORMATETC*, DWORD, IAdviseSink*, DWORD*) override { return E_NOTIMPL; }
++    STDMETHODIMP DUnadvise(DWORD) override { return E_NOTIMPL; }
++    STDMETHODIMP EnumDAdvise(IEnumSTATDATA**) override { return E_NOTIMPL; }
++};
++
++struct Factory final : IClassFactory {
++    STDMETHODIMP QueryInterface(REFIID id, void** out) override {
++        *out = id == IID_IUnknown || id == IID_IClassFactory ? this : nullptr;
++        return *out ? S_OK : E_NOINTERFACE;
++    }
++    STDMETHODIMP_(ULONG) AddRef() override { return 2; }
++    STDMETHODIMP_(ULONG) Release() override { return 1; }
++    STDMETHODIMP CreateInstance(IUnknown*, REFIID id, void** out) override {
++        Object* object = new Object(true, -1);
++        const HRESULT result = object->QueryInterface(id, out);
++        object->Release();
++        return result;
++    }
++    STDMETHODIMP LockServer(BOOL) override { return S_OK; }
++} factory;
++
++long ValueOf(IUnknown* object) { return static_cast<Object*>(static_cast<IPersistStream*>(object))->value; }
++
++void TestObjects() {
++    DWORD cookie = 0;
++    CHECK(SUCCEEDED(::CoRegisterClassObject(kClass, &factory, CLSCTX_INPROC_SERVER, REGCLS_MULTIPLEUSE, &cookie)));
++    {
++        CComPtr<IUnknown> plain, set, none;
++        plain.Attach((new Object(false, 41))->Unknown());
++        set.Attach((new Object(true, 42))->Unknown());
++        CPropertySection section;
++        CPropsetPropExchange save(section, nullptr, FALSE);
++        CHECK(PX_IUnknown(&save, L"plain", plain.p, IID_IUnknown) && PX_IUnknown(&save, L"set", set.p, IID_IUnknown));
++        CHECK(PX_IUnknown(&save, L"none", none.p, IID_IUnknown) && !Number(section, L"none"));
++        CHECK(PX_IUnknown(&save, L"same", set.p, IID_IUnknown, set) && !Number(section, L"same"));
++
++        CPropertySection copy;
++        CHECK(Read(copy, Write(section)));
++        CPropsetPropExchange load(copy, nullptr, TRUE);
++        CComPtr<IUnknown> object;
++        CHECK(PX_IUnknown(&load, L"plain", object.p, IID_IUnknown) && object && ValueOf(object) == 41);
++        // Delivered, although the result is FALSE.
++        CHECK(!PX_IUnknown(&load, L"set", object.p, IID_IUnknown) && object && ValueOf(object) == 42);
++        CHECK(PX_IUnknown(&load, L"missing", object.p, IID_IUnknown, plain) && object == plain);
++        CHECK(!PX_IUnknown(&load, L"missing", object.p, IID_IUnknown) && !object);
++    }
++    CHECK(alive == 0);
++    ::CoRevokeClassObject(cookie);
++}
++
++void TestFonts() {
++    CPropertySection section;
++    FONTDESC description = {sizeof(description), const_cast<LPOLESTR>(L"Arial")};
++    description.cySize.int64 = 100000;
++    description.sWeight = FW_BOLD;
++    description.fItalic = TRUE;
++    CFontHolder font(nullptr), empty(nullptr);
++    font.InitializeFont(&description);
++    CPropsetPropExchange save(section, nullptr, FALSE);
++    CHECK(PX_Font(&save, L"empty", empty) && !Number(section, L"empty"));
++    CHECK(PX_Font(&save, L"font", font) && Number(section, L"font") == 256);
++
++    CPropertySection copy;
++    CHECK(Read(copy, Write(section)));
++    CPropsetPropExchange load(copy, nullptr, TRUE);
++    CFontHolder loaded(nullptr);
++    BOOL italic = FALSE;
++    CHECK(PX_Font(&load, L"font", loaded) && loaded.m_pFont);
++    CHECK(loaded.m_pFont && SUCCEEDED(loaded.m_pFont->get_Italic(&italic)) && italic);
++    description.fItalic = FALSE;
++    CHECK(!PX_Font(&load, L"missing", loaded, &description) && loaded.m_pFont);
++    CHECK(loaded.m_pFont && SUCCEEDED(loaded.m_pFont->get_Italic(&italic)) && !italic);
++}
++}  // namespace
++
++int main() {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0);
++    AfxOleInit();
++    ::OleInitialize(nullptr);
++    TestBytes();
++    TestNames();
++    TestExchange();
++    TestConversions();
++    TestObjects();
++    TestFonts();
++    if (failures) std::printf("%d failures\n", failures);
++    else std::puts("property set exchange: ok");
++    ::TerminateProcess(::GetCurrentProcess(), failures != 0);
++}
+-- 
+2.43.0
+

@@ -11,4 +11,4 @@ p=sys.argv[1]+'/ag/queue.json'; q=json.load(open(p)); i=q['slots'][sys.argv[2]]
 if i not in q['merged']: q['merged'].append(i)
 json.dump(q,open(p,'w')); print('merged batches',len(q['merged']))
 P
-case "$*" in *-keep*) ;; *) python3 $S/ag/next.py $N;; esac; bash $S/ag/save.sh > /dev/null 2>&1
+case "$*" in *-keep*) ;; *) python3 $S/ag/next.py $N;; esac

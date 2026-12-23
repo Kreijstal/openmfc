@@ -1,0 +1,6 @@
+phase4/src/featurepack/outlookbar/CMFCOutlookBar.cpp
+phase4/src/featurepack/outlookbar/CMFCOutlookBarTabCtrl.cpp
+phase4/src/featurepack/outlookbar/COutlookOptionsDlg.cpp
+phase4/src/featurepack/outlookbar/CMFCOutlookBarToolBar.cpp
+phase4/src/featurepack/outlookbar/CMFCOutlookBarPaneList.cpp
+phase4/src/featurepack/outlookbar/CMFCOutlookBarPaneAdapter.cpp
