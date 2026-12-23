@@ -531,12 +531,23 @@ BOOL Load(Tested& info, const std::string& xml) {
     return info.Read(reinterpret_cast<LPBYTE>(const_cast<char*>(xml.data())), static_cast<UINT>(xml.size()));
 }
 
+BOOL WriteBuffer(Tested& info, LPBYTE& d, UINT& n) { return info.Write(&d, n); }
+BOOL TryWrite(Tested& info, LPBYTE& d, UINT& n, bool& crashed) { __try { return WriteBuffer(info, d, n); } __except (1) { crashed = true; return -1; } }
 void TestFiles() {
     Tested info;
     const Text document = Document();
     CHECK(ReadFrom(info.GetRibbonBar(), document));
     auto& main = *info.GetRibbonBar().m_btnMain;
     main.m_strText = L" a & <b> \"'\t]]>\x20ac\n";
+    for (int size : {0, 1, 2, 3}) {
+        Tested sized;
+        if (size) { CHECK(ReadFrom(sized.GetRibbonBar(), document)); sized.GetRibbonBar().m_btnMain->m_strText = CString(L'x', size == 1 ? 10 : size == 2 ? 3000 : 400000); }
+        IStream* s = nullptr; ::CreateStreamOnHGlobal(nullptr, TRUE, &s); const BOOL ok = sized.Write(s); STATSTG st{}; s->Stat(&st, STATFLAG_NONAME); s->Release();
+        std::printf("DIAG stream %d ok %d bytes %d\n", size, ok, (int)st.cbSize.QuadPart);
+        LPBYTE d = nullptr; UINT n = 0; BOOL r = -1; bool crashed = false;
+        r = TryWrite(sized, d, n, crashed);
+        std::printf("DIAG buffer %d result %d crashed %d data %p bytes %u\n", size, r, crashed, d, n);
+    }
     const std::string xml = Save(info);
     CHECK(info.writes == 1);
     const std::string start = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
