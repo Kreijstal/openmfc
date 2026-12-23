@@ -1,4 +1,4 @@
-// Native date exchange over recordset-owned timestamp proxy arrays.
+// Exchange of CTime and COleDateTime fields through timestamps that the recordset owns.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
 #include "openmfc/afxdb.h"
@@ -21,101 +21,85 @@ namespace {
 struct RetailCTime { __int64 m_time; };
 static_assert(sizeof(RetailCTime) == 8, "ATL::CTime is a single __time64_t");
 
-// value -> TIMESTAMP_STRUCT as retail does it (RFX_Date(CTime&) (0x201140), the
-// block at 0x2012e9..0x2013ad): six CTime::Get{Year,Month,Day,Hour,Minute,Second}()
-// calls, each an _localtime64_s; on failure Year/Month/Day read 0 and
-// Hour/Minute/Second -1 (ATL's inline getters); fraction is 0.
-void CTimeToTimestamp(const RetailCTime& value,TIMESTAMP_STRUCT* ts) {
-    struct tm t;
-    ts->year=static_cast<SQLSMALLINT>(_localtime64_s(&t,&value.m_time)==0?t.tm_year+1900:0);
-    ts->month=static_cast<SQLUSMALLINT>(_localtime64_s(&t,&value.m_time)==0?t.tm_mon+1:0);
-    ts->day=static_cast<SQLUSMALLINT>(_localtime64_s(&t,&value.m_time)==0?t.tm_mday:0);
-    ts->hour=static_cast<SQLUSMALLINT>(_localtime64_s(&t,&value.m_time)==0?t.tm_hour:-1);
-    ts->minute=static_cast<SQLUSMALLINT>(_localtime64_s(&t,&value.m_time)==0?t.tm_min:-1);
-    ts->second=static_cast<SQLUSMALLINT>(_localtime64_s(&t,&value.m_time)==0?t.tm_sec:-1);
-    ts->fraction=0;
-}
-// TIMESTAMP_STRUCT -> CTime: the CTime(int,int,int,int,int,int) constructor
-// retail calls at RVA 0x2042f0: range check (year >= 1970, or exactly
-// 1969-12-31; month 1..12; day 1..31; hour 0..23; minute/second 0..59) failing
-// into AtlThrow(E_FAIL) (== AfxThrowOleException via the stub at 0x333c), then
-// _mktime64 with tm_isdst = -1; a -1 result throws E_INVALIDARG.  year is read
-// as a signed short, the other fields unsigned.
-void TimestampToCTime(const TIMESTAMP_STRUCT& ts, RetailCTime& value) {
-    const int year = ts.year, month = ts.month, day = ts.day;
-    const unsigned hour = ts.hour, minute = ts.minute, second = ts.second;
-    const bool dateOk = (year >= 1970) ? (static_cast<unsigned>(month - 1) <= 11 && static_cast<unsigned>(day - 1) <= 30)
-                                       : (year == 1969 && month == 12 && day == 31);
-    if (!dateOk || hour > 23 || minute > 59 || second > 59) {
-        impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
+void CTimeToTimestamp(const RetailCTime& value,TIMESTAMP_STRUCT* ts)
+{
+    // A time outside of the range of the C library gives a timestamp that the driver rejects.
+    tm local{};
+    __time64_t time = value.m_time;
+    *ts = TIMESTAMP_STRUCT{};
+    if (::_localtime64_s(&local, &time) != 0) {
+        ts->hour = ts->minute = ts->second = SQLUSMALLINT(-1);
         return;
     }
-    struct tm t;
-    std::memset(&t, 0, sizeof(t));
-    t.tm_sec = static_cast<int>(second);
-    t.tm_min = static_cast<int>(minute);
-    t.tm_hour = static_cast<int>(hour);
-    t.tm_mday = day;
-    t.tm_mon = month - 1;
-    t.tm_year = year - 1900;
-    t.tm_isdst = -1;
-    value.m_time = _mktime64(&t);
-    if (value.m_time == -1) {
-        impl__AfxThrowOleException__YAXJ_Z(E_INVALIDARG);
+    ts->year = SQLSMALLINT(local.tm_year + 1900);
+    ts->month = SQLUSMALLINT(local.tm_mon + 1);
+    ts->day = SQLUSMALLINT(local.tm_mday);
+    ts->hour = SQLUSMALLINT(local.tm_hour);
+    ts->minute = SQLUSMALLINT(local.tm_min);
+    ts->second = SQLUSMALLINT(local.tm_sec);
+}
+void TimestampToCTime(const TIMESTAMP_STRUCT& ts, RetailCTime& value)
+{
+    __time64_t time = -1;
+    if (ts.year >= 1900 && ts.month >= 1 && ts.month <= 12 && ts.day >= 1 && ts.day <= 31 && ts.hour <= 23 &&
+        ts.minute <= 59 && ts.second <= 59) {
+        tm local{};
+        local.tm_year = ts.year - 1900;
+        local.tm_mon = ts.month - 1;
+        local.tm_mday = ts.day;
+        local.tm_hour = ts.hour;
+        local.tm_min = ts.minute;
+        local.tm_sec = ts.second;
+        local.tm_isdst = -1;
+        time = ::_mktime64(&local);
     }
+    if (time == -1) impl__AfxThrowOleException__YAXJ_Z(E_INVALIDARG);
+    value.m_time = time;
 }
 
-// value -> TIMESTAMP_STRUCT as retail does it (RFX_Date(COleDateTime&)
-// (0x201e20), the block at 0x201ff3..0x202132): six COleDateTime::Get{Year,...}()
-// calls, each `m_status == valid && VariantTimeToSystemTime(m_dt, &st)`
-// (OLEAUT32 ordinal 185) and -1 on failure; fraction 0.
-void OleDateTimeToTimestamp(const COleDateTime& value,TIMESTAMP_STRUCT* ts) {
-    auto part=[&](WORD SYSTEMTIME::*member) {
-        SYSTEMTIME st{};
-        return value.m_status==COleDateTime::DT_VALID && ::VariantTimeToSystemTime(value.m_dt,&st)==TRUE ? st.*member : WORD(0xffff);
-    };
-    ts->year=static_cast<SQLSMALLINT>(part(&SYSTEMTIME::wYear));
-    ts->month=part(&SYSTEMTIME::wMonth);ts->day=part(&SYSTEMTIME::wDay);
-    ts->hour=part(&SYSTEMTIME::wHour);ts->minute=part(&SYSTEMTIME::wMinute);ts->second=part(&SYSTEMTIME::wSecond);ts->fraction=0;
-}
-// TIMESTAMP_STRUCT -> COleDateTime: the COleDateTime(int x 6) constructor retail
-// calls at RVA 0x204254 -> 0x12c8e4: SystemTimeToVariantTime (OLEAUT32 ordinal
-// 184), then VariantTimeToSystemTime back and a field-by-field round-trip
-// compare (wDayOfWeek excluded); m_status = valid (0) only if everything
-// matched, else invalid (1).
-void TimestampToOleDateTime(const TIMESTAMP_STRUCT& ts, COleDateTime& value) {
-    SYSTEMTIME st;
-    std::memset(&st, 0, sizeof(st));
-    st.wYear = static_cast<WORD>(ts.year);
-    st.wMonth = static_cast<WORD>(ts.month);
-    st.wDay = static_cast<WORD>(ts.day);
-    st.wHour = static_cast<WORD>(ts.hour);
-    st.wMinute = static_cast<WORD>(ts.minute);
-    st.wSecond = static_cast<WORD>(ts.second);
-    bool ok = ::SystemTimeToVariantTime(&st, &value.m_dt) != 0;
-    if (ok) {
-        SYSTEMTIME back;
-        std::memset(&back, 0, sizeof(back));
-        ok = ::VariantTimeToSystemTime(value.m_dt, &back) != 0 &&
-             back.wYear == st.wYear && back.wMonth == st.wMonth && back.wDay == st.wDay &&
-             back.wHour == st.wHour && back.wMinute == st.wMinute && back.wSecond == st.wSecond;
+void OleDateTimeToTimestamp(const COleDateTime& value,TIMESTAMP_STRUCT* ts)
+{
+    UDATE date{};
+    *ts = TIMESTAMP_STRUCT{};
+    if (value.m_status == COleDateTime::DT_VALID && SUCCEEDED(::VarUdateFromDate(value.m_dt, 0, &date))) {
+        ts->year = SQLSMALLINT(date.st.wYear);
+        ts->month = date.st.wMonth;
+        ts->day = date.st.wDay;
+        ts->hour = date.st.wHour;
+        ts->minute = date.st.wMinute;
+        ts->second = date.st.wSecond;
+    } else {
+        // Nothing a driver accepts.
+        ts->year = -1;
+        ts->month = ts->day = ts->hour = ts->minute = ts->second = SQLUSMALLINT(-1);
     }
-    value.m_status = ok ? COleDateTime::DT_VALID : COleDateTime::DT_INVALID;
+}
+void TimestampToOleDateTime(const TIMESTAMP_STRUCT& ts, COleDateTime& value)
+{
+    // VarDateFromUdate would accept dates like February 30 and two-digit years.
+    static const int days[] = {31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    const bool leap = ts.year % 4 == 0 && (ts.year % 100 != 0 || ts.year % 400 == 0);
+    UDATE date{};
+    value.m_status = COleDateTime::DT_INVALID;
+    value.m_dt = 0;
+    if (ts.year < 100 || ts.year > 9999 || ts.month < 1 || ts.month > 12 || ts.day < 1 || ts.day > days[ts.month - 1] ||
+        (ts.month == 2 && ts.day == 29 && !leap) || ts.hour > 23 || ts.minute > 59 || ts.second > 59)
+        return;
+    date.st.wYear = WORD(ts.year);
+    date.st.wMonth = ts.month;
+    date.st.wDay = ts.day;
+    date.st.wHour = ts.hour;
+    date.st.wMinute = ts.minute;
+    date.st.wSecond = ts.second;
+    if (SUCCEEDED(::VarDateFromUdate(&date, 0, &value.m_dt))) value.m_status = COleDateTime::DT_VALID;
 }
 
-// ---------------------------------------------------------------------------
-// RFX_Date(CTime&) (RVA 0x201140) and RFX_Date(COleDateTime&) (RVA 0x201e20)
-// share one body shape: the value is never bound directly, a TIMESTAMP_STRUCT
-// proxy is, and every operation converts between the two.  The differences are
-// the conversion functions and the pseudo-null test (CTime: m_time == 0;
-// COleDateTime: m_status == null (2)).
-// ---------------------------------------------------------------------------
 struct CTimeTraits {
     typedef RetailCTime value_type;
     static constexpr int cacheType=8,bytes=8,initializedBytes=8;
     static constexpr bool ole=false;
     static bool IsPseudoNull(const RetailCTime& v) { return v.m_time == 0; }
-    static void SetPseudoNull(RetailCTime& v) { v.m_time = 0; }               // 0x201289: movq $0,(%r14)
+    static void SetPseudoNull(RetailCTime& v) { v.m_time = 0; }
     static void ToTimestamp(const RetailCTime& v, TIMESTAMP_STRUCT* ts) { CTimeToTimestamp(v, ts); }
     static void FromTimestamp(const TIMESTAMP_STRUCT& ts, RetailCTime& v) { TimestampToCTime(ts, v); }
 };
@@ -124,7 +108,7 @@ struct OleDateTimeTraits {
     static constexpr int cacheType=16,bytes=16,initializedBytes=12;
     static constexpr bool ole=true;
     static bool IsPseudoNull(const COleDateTime& v) { return v.m_status == COleDateTime::DT_NULL; }
-    static void SetPseudoNull(COleDateTime& v) { v.m_status = COleDateTime::DT_NULL; }  // 0x201f7a: movl $2,0x8(%rsi)
+    static void SetPseudoNull(COleDateTime& v) { v.m_status = COleDateTime::DT_NULL; }
     static void ToTimestamp(const COleDateTime& v, TIMESTAMP_STRUCT* ts) { OleDateTimeToTimestamp(v, ts); }
     static void FromTimestamp(const TIMESTAMP_STRUCT& ts, COleDateTime& v) { TimestampToOleDateTime(ts, v); }
 };
@@ -186,14 +170,16 @@ void RfxDateProxied(CFieldExchange* fx,const wchar_t* name,typename Traits::valu
             fx->Default(name,proxy,length,SQL_C_TIMESTAMP,sizeof(TIMESTAMP_STRUCT),23);
         }
         return;
-    case CFieldExchange::Fixup:
+    case CFieldExchange::Fixup: {
+        const bool parameter=fx->m_nFieldType!=CFieldExchange::outputColumn;
         if(*length==SQL_NULL_DATA) {rs->SetNullFieldStatus(index);Traits::SetPseudoNull(*value);}
-        else if constexpr(Traits::ole)Traits::FromTimestamp(*Proxy(rs,index),*value);
+        else if constexpr(Traits::ole)Traits::FromTimestamp(*Proxy(rs,index,parameter),*value);
         else {
-            try {Traits::FromTimestamp(*Proxy(rs,index),*value);}
+            try {Traits::FromTimestamp(*Proxy(rs,index,parameter),*value);}
             catch(CException* error) {error->Delete();rs->SetNullFieldStatus(index);Traits::SetPseudoNull(*value);}
         }
         return;
+    }
     case CFieldExchange::MarkForAddNew:
         if(!Traits::IsPseudoNull(*value)) {rs->SetDirtyFieldStatus(index);rs->ClearNullFieldStatus(index);}return;
     case CFieldExchange::MarkForUpdate:
@@ -223,7 +209,7 @@ void RfxDateProxied(CFieldExchange* fx,const wchar_t* name,typename Traits::valu
         else {Traits::ToTimestamp(*value,proxy);*length=sizeof(TIMESTAMP_STRUCT);}
         if(rs->m_dwOptions&CRecordset::optimizeBulkAdd)return;
         *fx->m_pstr+=L"?";*fx->m_pstr+=fx->m_lpszSeparator;++fx->m_nParamFields;
-        // Native date exchange deliberately leaves this return code unchecked.
+        // The return code is not checked, unlike in CFieldExchange::Default.
         ::SQLBindParameter(fx->m_hstmt,SQLUSMALLINT(fx->m_nParamFields),SQL_PARAM_INPUT,SQL_C_TIMESTAMP,
             rs->m_rgODBCFieldInfos[index].m_nSQLType,23,0,proxy,0,length);return;
     }
@@ -231,17 +217,17 @@ void RfxDateProxied(CFieldExchange* fx,const wchar_t* name,typename Traits::valu
     }
     fx->Default(name,value,length,SQL_C_TIMESTAMP,Traits::bytes,23);
 }
-static_assert(sizeof(COleDateTime)==16,"native COleDateTime size");
+static_assert(sizeof(COleDateTime)==16,"COleDateTime size");
 }
 // Symbol: ?RFX_Date@@YAXPEAVCFieldExchange@@PEB_WAEAVCOleDateTime@ATL@@@Z
-// mfc140u RVA 0x201e20 -- see RfxDateProxied and OleDateTimeTraits.
-extern "C" void MS_ABI impl__RFX_Date__YAXPEAVCFieldExchange__PEB_WAEAVCOleDateTime_ATL___Z(CFieldExchange* pFX, const wchar_t* szName, COleDateTime* value) {
+extern "C" void MS_ABI impl__RFX_Date__YAXPEAVCFieldExchange__PEB_WAEAVCOleDateTime_ATL___Z(CFieldExchange* pFX, const wchar_t* szName, COleDateTime* value)
+{
     RfxDateProxied<OleDateTimeTraits>(pFX, szName, value);
 }
 
 // Symbol: ?RFX_Date@@YAXPEAVCFieldExchange@@PEB_WAEAVCTime@ATL@@@Z
-// mfc140u RVA 0x201140 -- see RfxDateProxied and CTimeTraits.
-extern "C" void MS_ABI impl__RFX_Date__YAXPEAVCFieldExchange__PEB_WAEAVCTime_ATL___Z(CFieldExchange* pFX, const wchar_t* szName, RetailCTime* value) {
+extern "C" void MS_ABI impl__RFX_Date__YAXPEAVCFieldExchange__PEB_WAEAVCTime_ATL___Z(CFieldExchange* pFX, const wchar_t* szName, RetailCTime* value)
+{
     RfxDateProxied<CTimeTraits>(pFX, szName, value);
 }
 
