@@ -1,6 +1,7 @@
 // Exercise OpenMFC's frame record pipeline with a retail frame and control bars.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/DockStateSupport.h"
+#include "detail/ClassTables.h"
 #include "detail/DockContextSupport.h"
 #include "detail/AppProfile.h"
 #include "detail/ClassicDockingSupport.h"
@@ -74,7 +75,26 @@ extern "C" int impl__GetDockedVisibleCount_CDockBar__UEBAHXZ(const void* dock) {
 extern "C" void impl__StartDrag_CDockContext__UEAAXVCPoint___Z(void*, long long) { std::abort(); }
 extern "C" void impl__StartResize_CDockContext__UEAAXHVCPoint___Z(void*, int, long long) { std::abort(); }
 extern "C" int MS_ABI impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(CWinApp*, const wchar_t*, const wchar_t*, int);
+extern "C" int MS_ABI impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z(CWinApp*, const wchar_t*, const wchar_t*, const wchar_t*);
 extern "C" void impl__ToggleDocking_CDockContext__UEAAXXZ(void*) { std::abort(); }
+extern "C" void impl___1CDockContext__UEAA_XZ(void*);
+
+namespace {
+void* DestroyContext(void* context, unsigned flags) {
+    impl___1CDockContext__UEAA_XZ(context);
+    if (flags & 1) ::operator delete(context);
+    return context;
+}
+void* contextFunctions[] = {
+    reinterpret_cast<void*>(&impl__StartDrag_CDockContext__UEAAXVCPoint___Z),
+    reinterpret_cast<void*>(&impl__StartResize_CDockContext__UEAAXHVCPoint___Z),
+    reinterpret_cast<void*>(&impl__ToggleDocking_CDockContext__UEAAXXZ),
+    reinterpret_cast<void*>(&DestroyContext),
+};
+}
+namespace openmfc::detail::tables::of {
+const Class CDockContext{nullptr, nullptr, nullptr, 0, 0, nullptr, 0, 0, nullptr, contextFunctions};
+}
 namespace openmfc::detail::dock {
 CControlBar* NewDockBar() {
     void* storage = std::malloc(0x190);
@@ -378,6 +398,7 @@ int main() {
     const void* functions[40]{};
     functions[33] = reinterpret_cast<const void*>(&impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z);
     functions[34] = reinterpret_cast<const void*>(&impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z);
+    functions[36] = reinterpret_cast<const void*>(&impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z);
     *reinterpret_cast<const void* const**>(appIdentity) = functions;
     auto* app = reinterpret_cast<CWinApp*>(appIdentity);
     auto& currentApp = *reinterpret_cast<CWinApp**>(reinterpret_cast<BYTE*>(module) + 8);

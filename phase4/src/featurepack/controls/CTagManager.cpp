@@ -6,28 +6,43 @@
 #include "detail/CollectionsStringsSupport.h"
 #include "detail/ClassTables.h"
 
+namespace {
+// The member that inline functions of the public headers read.
+CString& BufferMember(void* self) { return *reinterpret_cast<CString*>(static_cast<BYTE*>(self) + sizeof(void*)); }
+
+void StoreBuffer(void* self, const std::wstring& buffer) {
+    g_tagManagerStates[self].buffer = buffer;
+    BufferMember(self) = buffer.c_str();
+}
+}
+
 // Symbol: ??0CTagManager@@QEAA@PEB_W@Z
-extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer) {
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void* self, const wchar_t* buffer) {
     const openmfc::detail::tables::InstallOnReturn installTable(self, openmfc::detail::tables::of::CTagManager);
+    if (!self) return nullptr;
+    new (&BufferMember(self)) CString;
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer ? buffer : L"";
+    StoreBuffer(self, buffer ? buffer : L"");
+    return self;
 }
 // Symbol: ??1CTagManager@@UEAA@XZ
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void* self) {
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
+    if (!self) return;
     g_tagManagerStates.erase(self);
+    BufferMember(self).~CString();
 }
 // Symbol: ?SetBuffer@CTagManager@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetBuffer_CTagManager__QEAAXPEB_W_Z(void* self, const wchar_t* buffer) {
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer ? buffer : L"";
+    StoreBuffer(self, buffer ? buffer : L"");
 }
 // Symbol: ?LoadFromFile@CTagManager@@QEAAHPEB_W@Z
 extern "C" int MS_ABI impl__LoadFromFile_CTagManager__QEAAHPEB_W_Z(void* self, const wchar_t* path) {
     std::wstring buffer;
     if (!ReadFileToWideString(path, &buffer)) return FALSE;
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer;
+    StoreBuffer(self, buffer);
     return TRUE;
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHIPEB_W@Z
@@ -37,7 +52,7 @@ extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHIPEB_W_Z(void* se
     std::wstring buffer;
     if (!ResourceToWideString(resource, &buffer)) return FALSE;
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer;
+    StoreBuffer(self, buffer);
     return TRUE;
 }
 // Symbol: ?LoadFromResource@CTagManager@@QEAAHPEB_W0@Z
@@ -47,7 +62,7 @@ extern "C" int MS_ABI impl__LoadFromResource_CTagManager__QEAAHPEB_W0_Z(void* se
     std::wstring buffer;
     if (!ResourceToWideString(resource, &buffer)) return FALSE;
     std::lock_guard<std::mutex> lock(g_tagManagerMutex);
-    g_tagManagerStates[self].buffer = buffer;
+    StoreBuffer(self, buffer);
     return TRUE;
 }
 // Symbol: ?ParseColor@CTagManager@@SAHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@AEAK@Z

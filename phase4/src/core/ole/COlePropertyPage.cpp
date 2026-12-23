@@ -144,7 +144,7 @@ extern "C" void MS_ABI impl__SetProperty_COleDispatchDriver__QEAAXJGZZ(COleDispa
 // one-parameter placeholder list and an empty body (headerRequest); calling
 // it through the correct prototype is harmless today (it reads nothing) and
 // becomes right the moment that file is fixed.
-extern "C" void MS_ABI impl___0CDialogTemplate__QEAA_PEAX_Z(void* pThis, void* hTemplate);
+extern "C" void* MS_ABI impl___0CDialogTemplate__QEAA_PEAX_Z(void* pThis, void* hTemplate);
 extern "C" void MS_ABI impl___1CDialogTemplate__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(const void* pThis, SIZE* pSize);
 

@@ -18,24 +18,36 @@ on:
   workflow_dispatch:
 
 jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
   openmfc:
     name: OpenMFC
+    needs: build
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Get the library of the last build
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download 51286157205 -n openmfc-dll -D ours -R Kreijstal/openmfc
-      - name: Ours
+      - uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: clients
+      - name: Build and run the clients
         shell: cmd
-        run: python tests/build_ui_clients.py --build ours --client class_tables
-      - name: Again
-        if: always()
+        run: python tests/build_ui_clients.py --build clients
+
+  microsoft:
+    name: Microsoft MFC
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build and run the clients
         shell: cmd
-        run: ours\test_class_tables.exe
+        run: python tests/build_ui_clients.py --build clients --reference

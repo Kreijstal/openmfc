@@ -183,6 +183,9 @@ UINT ReadProfile(CWinApp* app, LPCWSTR section, LPCWSTR entry, int value) {
 BOOL WriteProfile(CWinApp* app, LPCWSTR section, LPCWSTR entry, int value) {
     return app->CWinApp::WriteProfileInt(section, entry, value);
 }
+BOOL WriteProfileText(CWinApp* app, LPCWSTR section, LPCWSTR entry, LPCWSTR value) {
+    return app->CWinApp::WriteProfileString(section, entry, value);
+}
 #endif
 
 int main() {
@@ -206,6 +209,7 @@ int main() {
     const void* functions[40]{};
     functions[33] = reinterpret_cast<const void*>(&ReadProfile);    // GetProfileInt
     functions[34] = reinterpret_cast<const void*>(&WriteProfile);   // WriteProfileInt
+    functions[36] = reinterpret_cast<const void*>(&WriteProfileText);   // WriteProfileString
     auto* module = AfxGetModuleState();
     auto* previous = module->m_pCurrentWinApp;
     alignas(CWinApp) unsigned char appIdentity[sizeof(CWinApp)]{};

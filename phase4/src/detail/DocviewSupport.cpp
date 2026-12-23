@@ -91,12 +91,13 @@ extern "C" void MS_ABI impl__Serialize_CDocument__UEAAXAEAVCArchive___Z(
         (*ar) >> pThis->m_strPathName;
     }
 }
-extern "C" void MS_ABI impl___0CView__QEAA_XZ(CView* pThis) {
-    if (!pThis) return;
+extern "C" void* MS_ABI impl___0CView__QEAA_XZ(CView* pThis) {
+    if (!pThis) return nullptr;
     pThis->m_hWnd = nullptr;
     pThis->m_pDocument = nullptr;
     pThis->m_bInitialRedraw = FALSE;
     pThis->m_bFrameOwnsView = FALSE;
+    return pThis;
 }
 extern "C" CDocument* MS_ABI impl__GetDocument_CView__UEBAPEAVCDocument__XZ(
     const CView* pThis)
@@ -157,8 +158,8 @@ extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CView__UEBAPEAVCFrameWnd__XZ(
     if (!pThis) return nullptr;
     return const_cast<CView*>(pThis)->CWnd::GetParentFrame();
 }
-extern "C" void MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis) {
-    if (!pThis) return;
+extern "C" void* MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis) {
+    if (!pThis) return nullptr;
     impl___0CView__QEAA_XZ(pThis);
     pThis->m_totalLog.cx = 0;
     pThis->m_totalLog.cy = 0;
@@ -169,6 +170,7 @@ extern "C" void MS_ABI impl___0CScrollView__QEAA_XZ(CScrollView* pThis) {
     pThis->m_nMapMode = 0;
     pThis->m_pAnchorWindow=nullptr; pThis->m_totalDev={0,0};
     pThis->m_bCenter=FALSE; pThis->m_bInsideUpdate=FALSE;
+    return pThis;
 }
 extern "C" void MS_ABI impl__SetScrollSizes_CScrollView__UEAAXHAEBUtagSIZE__00_Z(
     CScrollView* self, int mode, const SIZE* total, const SIZE* page, const SIZE* line) {
@@ -193,13 +195,14 @@ extern "C" void MS_ABI impl__OnDraw_CScrollView__UEAAXPEAX_Z(
     (void)pThis;
     (void)pDC;
 }
-extern "C" void MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis) {
-    if (!pThis) return;
+extern "C" void* MS_ABI impl___0CFormView__QEAA_XZ(CFormView* pThis) {
+    if (!pThis) return nullptr;
     impl___0CScrollView__QEAA_XZ(pThis);
     pThis->m_lpszTemplateName = nullptr;
     pThis->m_pCreateContext=nullptr; pThis->m_hWndFocus=nullptr;
     pThis->m_bInitDlgCompleted=FALSE; pThis->m_pOccDialogInfo=nullptr; pThis->m_pCreatedOccDialogInfo=nullptr;
     pThis->m_bEnableActiveAccessibility=true;
+    return pThis;
 }
 extern "C" void MS_ABI impl__OnDraw_CFormView__UEAAXPEAX_Z(
     CFormView* pThis, void* pDC)
@@ -232,8 +235,9 @@ extern "C" void MS_ABI impl__OnDraw_CEditView__UEAAXPEAX_Z(
     (void)pThis;
     (void)pDC;
 }
-extern "C" void MS_ABI impl___0CListView__QEAA_XZ(CListView* self) {
+extern "C" void* MS_ABI impl___0CListView__QEAA_XZ(CListView* self) {
     new (self) CListView();
+    return self;
 }
 extern "C" void MS_ABI impl___1CListView__UEAA_XZ(CListView* self) {
     self->CListView::~CListView();
@@ -252,8 +256,9 @@ extern "C" void MS_ABI impl__OnDraw_CListView__UEAAXPEAX_Z(
 extern "C" void MS_ABI impl__OnInitialUpdate_CListView__UEAAXXZ(CListView* pThis) {
     impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
 }
-extern "C" void MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* self) {
+extern "C" void* MS_ABI impl___0CTreeView__QEAA_XZ(CTreeView* self) {
     new (self) CTreeView();
+    return self;
 }
 extern "C" void MS_ABI impl___1CTreeView__UEAA_XZ(CTreeView* self) {
     self->CTreeView::~CTreeView();
@@ -272,11 +277,12 @@ extern "C" void MS_ABI impl__OnDraw_CTreeView__UEAAXPEAX_Z(
 extern "C" void MS_ABI impl__OnInitialUpdate_CTreeView__UEAAXXZ(CTreeView* pThis) {
     impl__OnInitialUpdate_CView__UEAAXXZ(pThis);
 }
-extern "C" void MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
     if (pThis) new (pThis) CDocTemplate(nIDResource, pDocClass, pFrameClass, pViewClass);
+    return pThis;
 }
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
     CDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
@@ -402,11 +408,13 @@ extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocumen
 
     return yesAttemptForeign;
 }
-extern "C" void MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis) {
+extern "C" void* MS_ABI impl___0CSingleDocTemplate__QEAA_XZ(CSingleDocTemplate* pThis) {
     if (pThis) new (pThis) CSingleDocTemplate();
+    return pThis;
 }
-extern "C" void MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis) {
+extern "C" void* MS_ABI impl___0CMultiDocTemplate__QEAA_XZ(CMultiDocTemplate* pThis) {
     if (pThis) new (pThis) CMultiDocTemplate();
+    return pThis;
 }
 namespace openmfc { namespace detail { namespace docview {
 bool LoadTemplateDocString(UINT resourceId, int index, CString& out) {
@@ -501,25 +509,27 @@ bool PathHasExtensionInsensitive(const wchar_t* path, const wchar_t* expectedExt
     return ::CompareStringOrdinal(dot, -1, expectedExt, -1, TRUE) == CSTR_EQUAL;
 }
 std::unordered_map<const CDocTemplate*, TemplateExtraState> g_templateExtraStates;
-extern "C" void MS_ABI impl___0CFormView__QEAA_PEB_W_Z(
+extern "C" void* MS_ABI impl___0CFormView__QEAA_PEB_W_Z(
     CFormView* pThis, const wchar_t* lpszTemplateName)
 {
-    if (!pThis) return;
+    if (!pThis) return nullptr;
     impl___0CScrollView__QEAA_XZ(pThis);
     pThis->m_lpszTemplateName = lpszTemplateName;
     pThis->m_pCreateContext=nullptr; pThis->m_hWndFocus=nullptr;
     pThis->m_bInitDlgCompleted=FALSE; pThis->m_pOccDialogInfo=nullptr; pThis->m_pCreatedOccDialogInfo=nullptr;
     pThis->m_bEnableActiveAccessibility=true;
+    return pThis;
 }
-extern "C" void MS_ABI impl___0CFormView__QEAA_I_Z(
+extern "C" void* MS_ABI impl___0CFormView__QEAA_I_Z(
     CFormView* pThis, unsigned int nIDTemplate)
 {
-    if (!pThis) return;
+    if (!pThis) return nullptr;
     impl___0CScrollView__QEAA_XZ(pThis);
     pThis->m_lpszTemplateName = MAKEINTRESOURCEW(static_cast<WORD>(nIDTemplate));
     pThis->m_pCreateContext=nullptr; pThis->m_hWndFocus=nullptr;
     pThis->m_bInitDlgCompleted=FALSE; pThis->m_pOccDialogInfo=nullptr; pThis->m_pCreatedOccDialogInfo=nullptr;
     pThis->m_bEnableActiveAccessibility=true;
+    return pThis;
 }
 const AFX_MSGMAP_ENTRY g_docviewEmptyEntries[] = {
     {0, 0, 0, 0, AfxSig_end, (AFX_PMSG)0}

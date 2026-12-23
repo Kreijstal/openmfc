@@ -8,7 +8,7 @@
 
 extern "C" int MS_ABI impl__UTF8ToString_CMFCControlContainer__SAHPEBDAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
     const char*, CString*, int);
-extern "C" void MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void*, const wchar_t*);
+extern "C" void* MS_ABI impl___0CTagManager__QEAA_PEB_W_Z(void*, const wchar_t*);
 extern "C" void MS_ABI impl___1CTagManager__UEAA_XZ(void*);
 extern "C" int MS_ABI impl__ReadBoolProp__YAHAEAVCTagManager__PEB_WAEAH_Z(void*, const wchar_t*, int*);
 

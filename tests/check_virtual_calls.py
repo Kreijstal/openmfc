@@ -7,6 +7,8 @@ The library calls most virtual functions as Virtual<slot>(impl__function...),
 and phase4/src/detail/ClassTableData.cpp lists virtual functions by slot. A
 wrong number would call another function of the program. The expected tables
 come from the public headers, as in check_vtable_layout.py.
+
+Exported constructors must return the object.
 """
 import argparse
 import os
@@ -48,6 +50,10 @@ def main():
             if slot_of.get(match[2]) != int(match[1]):
                 line = text.count('\n', 0, match.start()) + 1
                 errors.append(f'{path.relative_to(layout.ROOT)}:{line}: {match[2]} has slot {slot_of.get(match[2])}')
+        # A compiler can use the pointer that a constructor returns.
+        for match in re.finditer(r'^extern "C"\s+void\s+(?:MS_ABI\s+)?(impl___0\w+)\s*\(', text, re.M):
+            if path.name != 'ClassTableData.cpp':
+                errors.append(f'{path.relative_to(layout.ROOT)}: {match[1]} does not return the object')
     data = (SOURCE / 'detail/ClassTableData.cpp').read_text()
     for name, body in re.findall(r'^const Override (\w+)_\[\] = \{\n(.*?)^\};', data, re.M | re.S):
         for slot, function in re.findall(r'\{(\d+), &(\w+)\}', body):

@@ -230,6 +230,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cwchar>
 #include <new>
 #include <string>
 #include <type_traits>
@@ -253,9 +254,12 @@ void Create(const char* name) {
         constexpr std::size_t kGuard = 4096;
         auto* memory = static_cast<unsigned char*>(std::malloc(sizeof(T) + kGuard));
         CHECK(memory);
-        std::printf("%s ", name);
         std::memset(memory, 0xcd, sizeof(T) + kGuard);
         T* object = ::new (static_cast<void*>(memory)) T;
+        if (static_cast<void*>(object) != memory) {
+            Fail(name, "has a constructor that does not return the object");
+            object = reinterpret_cast<T*>(memory);
+        }
         ++classes;
         const std::string type = typeid(*object).name();
         if (type != std::string("class ") + name) Fail(name, type.c_str());
@@ -263,9 +267,7 @@ void Create(const char* name) {
             const CRuntimeClass* runtime = object->GetRuntimeClass();
             if (runtime != T::GetThisClass()) Fail(name, runtime->m_lpszClassName);
         }
-        std::printf("made ");
         object->~T();
-        std::printf("gone ");
         for (std::size_t i = 0; i < kGuard; ++i) {
             if (memory[sizeof(T) + i] == 0xcd) continue;
             Fail(name, "is larger than in the headers");
@@ -274,9 +276,7 @@ void Create(const char* name) {
         std::free(memory);
         // The deleting destructor is in the table.
         T* other = new T;
-        std::printf("new ");
         delete other;
-        std::printf("ok\n");
     }
 }
 
@@ -358,12 +358,22 @@ void CheckClasses() {
 #undef CLASS
 }
 
+// Members that inline functions of the headers read.
+void CheckMembers() {
+    CTagManager tags(L"<A>1</A>");
+    CHECK(!tags.IsEmpty() && !std::wcscmp(tags.GetBuffer(), L"<A>1</A>"));
+    tags.SetBuffer(L"");
+    CHECK(tags.IsEmpty());
+    CMenuTearOffManager menus;
+    CHECK(!*menus.GetRegPath());
+}
 }
 
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0));
     CheckClasses();
+    CheckMembers();
     std::printf("%d classes, %d failures\n", classes, failures);
     CHECK(classes > 200 && !failures);
     std::puts("Class table tests passed");

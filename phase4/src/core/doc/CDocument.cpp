@@ -166,8 +166,9 @@ CString DisplayName(const wchar_t* path) {
 // unused_bAutoDelete (+0x120), which retail also stores (0 and 1), plus pad13c,
 // the notModelled_* ranges and _document_padding below +0x90, are left as they
 // were.
-extern "C" void MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis) {
+extern "C" void* MS_ABI impl___0CDocument__QEAA_XZ(CDocument* pThis) {
     if (pThis) new (pThis) CDocument();
+    return pThis;
 }
 // Destructor
 // Symbol: ??1CDocument@@UEAA@XZ

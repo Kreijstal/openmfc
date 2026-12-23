@@ -12,12 +12,13 @@
 extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis);
 
 // Symbol: ??0CDocTemplate@@IEAA@IPEAUCRuntimeClass@@00@Z
-extern "C" void MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
+extern "C" void* MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
     CDocTemplate* pThis, unsigned int nIDResource,
     CRuntimeClass* pDocClass, CRuntimeClass* pFrameClass, CRuntimeClass* pViewClass)
 {
     impl___0CDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z(
         pThis, nIDResource, pDocClass, pFrameClass, pViewClass);
+    return pThis;
 }
 // Destructor
 // Symbol: ??1CDocTemplate@@UEAA@XZ

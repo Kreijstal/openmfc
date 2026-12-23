@@ -6,10 +6,11 @@
 #include "detail/CDumpContextSupport.h"
 
 // Symbol: ??0CDumpContext@@QEAA@PEAVCFile@@@Z
-extern "C" void MS_ABI impl___0CDumpContext__QEAA_PEAVCFile___Z(CDumpContext* pThis, CFile* pFile) {
-    if (!pThis) return;
+extern "C" void* MS_ABI impl___0CDumpContext__QEAA_PEAVCFile___Z(CDumpContext* pThis, CFile* pFile) {
+    if (!pThis) return nullptr;
     pThis->m_nDepth = 0;
     pThis->m_pFile = pFile;
+    return pThis;
 }
 // Symbol: ??6CDumpContext@@QEAAAEAV0@_J@Z
 extern "C" CDumpContext* MS_ABI impl___6CDumpContext__QEAAAEAV0__J_Z(CDumpContext* pThis, __int64 n) {

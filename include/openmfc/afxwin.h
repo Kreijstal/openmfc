@@ -3811,7 +3811,7 @@ static_assert(sizeof(CPrintInfo) == 80 && offsetof(CPrintInfo, m_nCurPage) == 0x
 class CDocument;
 class CView;
 class CArchive;
-extern "C" void __cdecl impl___0CDocument__QEAA_XZ(CDocument*);
+extern "C" void* __cdecl impl___0CDocument__QEAA_XZ(CDocument*);
 
 namespace openmfc::detail { class DocumentAdapter; }
 

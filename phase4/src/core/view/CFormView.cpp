@@ -7,16 +7,18 @@
 
 
 // Symbol: ??0CFormView@@IEAA@PEB_W@Z
-extern "C" void MS_ABI impl___0CFormView__IEAA_PEB_W_Z(
+extern "C" void* MS_ABI impl___0CFormView__IEAA_PEB_W_Z(
     CFormView* pThis, const wchar_t* lpszTemplateName)
 {
     new(pThis) CFormView(lpszTemplateName);
+    return pThis;
 }
 // Symbol: ??0CFormView@@IEAA@I@Z
-extern "C" void MS_ABI impl___0CFormView__IEAA_I_Z(
+extern "C" void* MS_ABI impl___0CFormView__IEAA_I_Z(
     CFormView* pThis, unsigned int nIDTemplate)
 {
     new(pThis) CFormView(nIDTemplate);
+    return pThis;
 }
 // Symbol: ?GetRuntimeClass@CFormView@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFormView__UEBAPEAUCRuntimeClass__XZ(const CFormView*) { return &CFormView::classCFormView; }
