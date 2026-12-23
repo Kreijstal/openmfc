@@ -318,6 +318,18 @@ void CheckShadows() {
         BITMAP size = {};
         CHECK(bottom.GetBitmap(&size) && size.bmWidth == 19 && size.bmHeight == 4);
         CHECK(right.GetBitmap(&size) && size.bmWidth == 4 && size.bmHeight == 15);
+        // With both bitmaps the saved shadow is painted again; one alone is an error.
+        Picture other(0xffffffff);
+        CHECK(other.draw.DrawShadow(rect, 3, 100, 50, &bottom, &right, RGB(255, 128, 64), TRUE));
+        CHECK(other.At(16, 20) == picture.At(13, 20) && other.At(20, 21) == picture.At(17, 21));
+        bool thrown = false;
+        try {
+            other.draw.DrawShadow(rect, 3, 100, 50, &bottom, nullptr);
+        } catch (CInvalidArgException* error) {
+            thrown = true;
+            error->Delete();
+        }
+        CHECK(thrown);
     }
 }
 }

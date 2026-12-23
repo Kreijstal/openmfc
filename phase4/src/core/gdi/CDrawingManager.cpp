@@ -727,6 +727,26 @@ extern "C" int MS_ABI impl__DrawShadow_CDrawingManager__QEAAHVCRect__HHHPEAVCBit
     const HDC target = TargetHandle(pThis);
     const int width = rect.right - rect.left, height = rect.bottom - rect.top;
     const int left = bRightShadow ? rect.left : rect.left - nDepth;
+    const bool haveBottom = pBmpSaveBottom && pBmpSaveBottom->m_hObject;
+    const bool haveRight = pBmpSaveRight && pBmpSaveRight->m_hObject;
+    if (haveBottom != haveRight) {
+        impl__AfxThrowInvalidArgException__YAXXZ();
+        return FALSE;
+    }
+    if (haveBottom) {
+        // A shadow that was saved before is only painted again.
+        const HDC memory = target ? ::CreateCompatibleDC(target) : nullptr;
+        if (!memory) return FALSE;
+        const auto restore = [&](CBitmap* bitmap, int x, int y, int cx, int cy) {
+            const HGDIOBJ old = ::SelectObject(memory, bitmap->m_hObject);
+            ::BitBlt(target, x, y, cx, cy, memory, 0, 0, SRCCOPY);
+            ::SelectObject(memory, old);
+        };
+        restore(pBmpSaveRight, bRightShadow ? rect.right : left, rect.top, nDepth, height + nDepth);
+        restore(pBmpSaveBottom, left, rect.bottom, width + nDepth, nDepth);
+        ::DeleteDC(memory);
+        return TRUE;
+    }
     const Canvas canvas(width + nDepth, height + nDepth);
     if (!target || !canvas) return FALSE;
     canvas.CopyFrom(target, left, rect.top);
@@ -757,7 +777,6 @@ extern "C" int MS_ABI impl__DrawShadow_CDrawingManager__QEAAHVCRect__HHHPEAVCBit
 
     const auto save = [target](CBitmap* bitmap, int x, int y, int cx, int cy, int extraX, int extraY) {
         if (!bitmap) return;
-        if (bitmap->m_hObject) impl__AfxThrowInvalidArgException__YAXXZ();
         const HDC memory = ::CreateCompatibleDC(target);
         if (!memory) return;
         if (bitmap->Attach(::CreateCompatibleBitmap(target, cx + extraX, cy + extraY))) {
