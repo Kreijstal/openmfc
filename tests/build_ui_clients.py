@@ -23,8 +23,9 @@ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', '
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
 # Microsoft's CContextMenuManager::LoadState sometimes reads beyond a button and
-# crashes. The reference run repeats this client. Runs with OpenMFC never repeat.
-UNSTABLE_REFERENCE = ('context_menus',)
+# crashes, and ole_binding crashes there at random for an unknown reason. The
+# reference run repeats these clients. Runs with OpenMFC never repeat.
+UNSTABLE_REFERENCE = ('context_menus', 'ole_binding')
 ACCESS_VIOLATION = 'exit code 0xc0000005'
 
 

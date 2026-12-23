@@ -571,6 +571,8 @@ void TestFiles() {
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandleW(nullptr), nullptr, ::GetCommandLineW(), 0));
+    // Microsoft's library crashes on Windows when it saves in a program that does not use COM.
+    CHECK(SUCCEEDED(::CoInitialize(nullptr)));
     TestTypes();
     TestRoundTrip();
     TestValues();

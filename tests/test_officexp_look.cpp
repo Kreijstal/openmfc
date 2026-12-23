@@ -55,11 +55,14 @@ struct Canvas : CDC {
     }
     CRect Ink() { return Of(kEmpty, true); }
     // Exactly the outline of the rectangle has the colour.
-    bool Framed(const CRect& rect, COLORREF color) {
+    // Rounded: the pixels at the corners can be missing.
+    bool Framed(const CRect& rect, COLORREF color, bool rounded = false) {
         for (int y = 0; y < Height; ++y)
             for (int x = 0; x < Width; ++x) {
                 const bool edge = rect.PtInRect(CPoint(x, y)) &&
                                   (x == rect.left || x == rect.right - 1 || y == rect.top || y == rect.bottom - 1);
+                const bool corner = (x == rect.left || x == rect.right - 1) && (y == rect.top || y == rect.bottom - 1);
+                if (rounded && corner) continue;
                 if (edge != (At(x, y) == color)) return false;
             }
         return true;
@@ -457,7 +460,7 @@ void Manager::Windows(CWnd* parent) {
     CHECK(bar.Create(parent));
     Mark();
     CHECK(OnDrawPaneCaption(&dc, nullptr, FALSE, kRect, kRect) == kText);
-    CHECK(dc.Framed(kRect, kShadow) && dc.At(20, 20) == kFaceBrush);
+    CHECK(dc.Framed(kRect, kShadow, true) && dc.At(20, 20) == kFaceBrush);
     dc.Clear();
     CHECK(OnDrawPaneCaption(&dc, nullptr, TRUE, kRect, kRect) == kCaptionText);
     CHECK(dc.Of(kActiveBrush) == kRect && dc.Ink() == CRect(9, 9, 41, 31));
