@@ -300,8 +300,7 @@ FONTDESC DefaultFont() {
 }
 
 HRESULT CreateFontObject(REFIID iid, void** object) {
-    FONTDESC font = DefaultFont();
-    return ::OleCreateFontIndirect(&font, iid, object);
+    return ::OleCreateFontIndirect(nullptr, iid, object);
 }
 
 HRESULT CreateObject(REFCLSID type, REFIID iid, void** object) {
