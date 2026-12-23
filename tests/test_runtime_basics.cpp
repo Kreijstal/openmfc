@@ -238,7 +238,7 @@ void CheckEvents() {
     // Only events run in the module of the target, notifications in the one of the sender.
     {
         AFX_MODULE_STATE* const sender = AfxGetModuleState();
-        AFX_MODULE_STATE other(TRUE, AfxWndProc, _MFC_VER);
+        auto& other = *new AFX_MODULE_STATE(TRUE, AfxWndProc, _MFC_VER);  // Wine blocks when it is deleted
         AfxSetModuleState(&other);
         Listener listener;
         AfxSetModuleState(sender);
