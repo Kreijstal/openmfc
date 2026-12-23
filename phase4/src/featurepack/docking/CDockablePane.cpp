@@ -678,6 +678,7 @@ extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__
     auto* oldDivider = static_cast<CPaneDivider*>(
         impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane));
     const HWND previous = ::GetParent(pane->m_hWnd);
+    openmfc::detail::Virtual<137>(impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z)(pane, owner, FALSE);
     if (previous != owner->m_hWnd) {
         ::SetLastError(ERROR_SUCCESS);
         if (!::SetParent(pane->m_hWnd, owner->m_hWnd) && ::GetLastError() != ERROR_SUCCESS) {
@@ -687,11 +688,8 @@ extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__
     }
 
     if (oldGroup) oldGroup->RemovePane(pane);
-    if (pane->m_pParentDockBar) {
-        openmfc::detail::Virtual<137>(impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z)(pane, owner, FALSE);
-        pane->m_pParentDockBar = nullptr;
-        pane->m_pDockBarRow = nullptr;
-    }
+    pane->m_pParentDockBar = nullptr;
+    pane->m_pDockBarRow = nullptr;
     pane->ReleaseFloatingFrame();
     divider->AddPane(pane);
     if (oldDivider && !oldDivider->GetFirstPane()) ::ShowWindow(oldDivider->m_hWnd, SW_HIDE);
@@ -721,9 +719,10 @@ extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__
     ::ShowWindow(divider->m_hWnd, SW_SHOWNOACTIVATE);
     manager->RecalcLayout();
     const HWND window = pane->m_hWnd;
-    if (previous != owner->m_hWnd) pane->OnAfterChangeParent(CWnd::FromHandle(previous));
+    // A program hears of this even when the parent window stays the same.
+    pane->OnAfterChangeParent(CWnd::FromHandle(previous));
     if (CWnd::FromHandlePermanent(window) != pane) return TRUE;
-    pane->OnAfterDock(nullptr, requested, static_cast<AFX_DOCK_METHOD>(5));   // DM_STANDARD
+    pane->OnAfterDock(pane, nullptr, static_cast<AFX_DOCK_METHOD>(0));   // DM_UNKNOWN
     return TRUE;
 }
 // Symbol: ?ShowPane@CDockablePane@@UEAAXHHH@Z
@@ -1980,15 +1979,14 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
         impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(pane));
     auto* source = FindPaneDockingManager(pane);
     auto* manager = FindPaneDockingManager(target);
+    const HWND previousParent = ::GetParent(pane->m_hWnd);
+    openmfc::detail::Virtual<137>(impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z)(pane, owner, FALSE);
     if (!openmfc::detail::Virtual<160>(impl__InsertPane_CPaneDivider__UEAAHPEAVCDockablePane__0KPEBUtagRECT___Z)(
             divider, pane, target, alignment, bounds)) return FALSE;
 
     if (oldGroup) oldGroup->RemovePane(pane);
-    if (pane->m_pParentDockBar) {
-        openmfc::detail::Virtual<137>(impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z)(pane, owner, FALSE);
-        pane->m_pParentDockBar = nullptr;
-        pane->m_pDockBarRow = nullptr;
-    }
+    pane->m_pParentDockBar = nullptr;
+    pane->m_pDockBarRow = nullptr;
     pane->ReleaseFloatingFrame();
     if (source && source != manager) RemoveDockingPane(source, pane);
     const DWORD side = target->GetPaneAlignment();
@@ -2009,6 +2007,9 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
         SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     openmfc::detail::RefreshDividerPanes(divider);
     if (manager) manager->RecalcLayout();
+    const HWND window = pane->m_hWnd;
+    pane->OnAfterChangeParent(CWnd::FromHandle(previousParent));
+    if (CWnd::FromHandlePermanent(window) != pane) return TRUE;
     openmfc::detail::Virtual<193>(impl__OnAfterDock_CDockablePane__MEAAXPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
         pane, pane, nullptr, 0 /* DM_UNKNOWN */);
     return TRUE;

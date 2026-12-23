@@ -1530,14 +1530,16 @@ extern "C" void MS_ABI impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(void* pTh
     auto* frameImpl = reinterpret_cast<CFrameImpl*>(pThis);
     CFrameWnd* ownerFrame = nullptr;
     CWnd* menuBarWnd = nullptr;
+    // This can create the manager and run code of the program: not under the lock.
+    CMFCVisualManager* manager = CMFCVisualManager::GetInstance();
+    CRuntimeClass* managerClass = manager != nullptr ? manager->GetRuntimeClass() : nullptr;
 
     {
         std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
         FrameImplState& state = g_frameImplStates[frameImpl];
         ownerFrame = state.ownerFrame;
         menuBarWnd = reinterpret_cast<CWnd*>(state.menuBar);
-        CMFCVisualManager* manager = CMFCVisualManager::GetInstance();
-        state.visualManagerClass = manager != nullptr ? manager->GetRuntimeClass() : nullptr;
+        state.visualManagerClass = managerClass;
     }
 
     if (ownerFrame != nullptr && ownerFrame->GetSafeHwnd() != nullptr) {

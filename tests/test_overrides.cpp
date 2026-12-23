@@ -359,15 +359,21 @@ public:
 
 class Pane : public CDockablePane {
 public:
+    void OnBeforeChangeParent(CWnd* next, BOOL delay) override {
+        ++leaving;
+        CHECK(next);
+        CDockablePane::OnBeforeChangeParent(next, delay);
+    }
     void OnAfterChangeParent(CWnd* previous) override {
         ++moved;
         CDockablePane::OnAfterChangeParent(previous);
     }
     void OnAfterDock(CBasePane* target, LPCRECT bounds, AFX_DOCK_METHOD method) override {
         ++docked;
+        CHECK(target == this && !bounds && method == DM_UNKNOWN);
         CDockablePane::OnAfterDock(target, bounds, method);
     }
-    int moved = 0, docked = 0;
+    int leaving = 0, moved = 0, docked = 0;
 };
 
 void CheckDocking(Frame& frame) {
@@ -377,8 +383,22 @@ void CheckDocking(Frame& frame) {
     pane.EnableDocking(CBRS_ALIGN_ANY);
     frame.EnableDocking(CBRS_ALIGN_ANY);
     frame.DockPane(&pane);
-    CHECK(pane.docked == 1);
+    // The parent window stays the frame, but the pane hears of it.
+    CHECK(pane.leaving == 1 && pane.moved == 1 && pane.docked == 1);
+
+    Pane below;
+    CHECK(below.Create(L"Below", &frame, CRect(0, 0, 150, 150), TRUE, 42,
+                       WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | CBRS_LEFT | CBRS_FLOAT_MULTI));
+    below.EnableDocking(CBRS_ALIGN_ANY);
+    CHECK(below.DockToWindow(&pane, CBRS_ALIGN_BOTTOM));
+    CHECK(below.leaving == 1 && below.moved == 1 && below.docked == 1);
+    below.DestroyWindow();
     pane.DestroyWindow();
+
+    // An open frame switches to a new visual manager at once.
+    const int colors = VisualManager::colors;
+    CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(VisualManager));
+    CHECK(VisualManager::colors == colors + 1);
 }
 
 void CheckTabs(CWnd& parent) {

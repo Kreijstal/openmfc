@@ -74,6 +74,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SA
 extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis);              // docking/CPaneFrameWnd.cpp
 extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();       // toolbar/CMFCToolBar.cpp
 // (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z comes from detail/CMFCCaptionBarSupport.h)
+extern "C" UINT impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
 extern "C" void MS_ABI impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);    // toolbar/CMFCToolBar.cpp
 extern "C" void MS_ABI impl__RedrawAll_CPaneFrameWnd__SAXXZ();                                  // docking/CPaneFrameWnd.cpp
 extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ();                                  // detail/CWinAppSupport.cpp
@@ -815,12 +816,19 @@ void CMFCVisualManager::SetDefaultManager(CRuntimeClass* pRTI) {
         !g_pDefaultVisualManagerClass->IsDerivedFrom(RUNTIME_CLASS(CMFCVisualManager))) {
         g_pDefaultVisualManagerClass = RUNTIME_CLASS(CMFCVisualManager);
     }
-    if (g_pVisualManager != nullptr && !g_pVisualManager->IsKindOf(g_pDefaultVisualManagerClass)) {
+    if (g_pVisualManager != nullptr) {
         if (g_pVisualManager->IsAutoDestroy()) delete g_pVisualManager;
         g_pVisualManager = nullptr;
     }
     ApplyVisualPaletteForClass(g_pDefaultVisualManagerClass);
     SyncVisualManagerExports();
+    // The frames of this thread switch to the new manager right away.
+    ::EnumThreadWindows(::GetCurrentThreadId(), +[](HWND window, LPARAM) -> BOOL {
+        auto* frame = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (frame && frame->IsKindOf(RUNTIME_CLASS(CFrameWnd)))
+            ::SendMessageW(window, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
+        return TRUE;
+    }, 0);
 }
 void CMFCVisualManager::OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu*, CRect rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
 void CMFCVisualManager::OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect& rectImage) {
