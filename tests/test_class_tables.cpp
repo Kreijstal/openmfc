@@ -253,6 +253,7 @@ void Create(const char* name) {
         constexpr std::size_t kGuard = 4096;
         auto* memory = static_cast<unsigned char*>(std::malloc(sizeof(T) + kGuard));
         CHECK(memory);
+        std::printf("%s ", name);
         std::memset(memory, 0xcd, sizeof(T) + kGuard);
         T* object = ::new (static_cast<void*>(memory)) T;
         ++classes;
@@ -262,7 +263,9 @@ void Create(const char* name) {
             const CRuntimeClass* runtime = object->GetRuntimeClass();
             if (runtime != T::GetThisClass()) Fail(name, runtime->m_lpszClassName);
         }
+        std::printf("made ");
         object->~T();
+        std::printf("gone ");
         for (std::size_t i = 0; i < kGuard; ++i) {
             if (memory[sizeof(T) + i] == 0xcd) continue;
             Fail(name, "is larger than in the headers");
@@ -271,7 +274,9 @@ void Create(const char* name) {
         std::free(memory);
         // The deleting destructor is in the table.
         T* other = new T;
+        std::printf("new ");
         delete other;
+        std::printf("ok\n");
     }
 }
 
