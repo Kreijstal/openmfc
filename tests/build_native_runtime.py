@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the production x64 thunk and 128-bit arithmetic with MSVC."""
+"""Validate the production dispatch of events and 128-bit arithmetic with MSVC."""
 import argparse
 import os
 from pathlib import Path
@@ -17,7 +17,6 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build',required=True,type=Path)
     parser.add_argument('--compiler',default='cl' if os.name=='nt' else 'clang-cl')
-    parser.add_argument('--assembler')
     parser.add_argument('--sdk',type=Path)
     parser.add_argument('--optimize',action='store_true')
     args=parser.parse_args()
@@ -28,15 +27,11 @@ def main():
         flags=[part for flag in flags for part in
                (['-imsvc',flag[2:]] if flag.startswith('/I') and sdk and not flag[2:].startswith(str(ROOT)) else [flag])]
     if args.optimize:flags.append('/O2')
-    assembler=args.assembler or build_msvc.default_assembler(args.compiler)
     env=dict(os.environ);env.setdefault('WINEDEBUG','-all')
-    obj=out/'test_native_runtime.obj';assembly=out/'DHtmlThunk.obj'
+    obj=out/'test_native_runtime.obj'
     subprocess.run([args.compiler,*flags,'/c',str(ROOT/'tests/test_native_runtime.cpp'),'/Fo'+str(obj)],cwd=out,env=env,check=True)
-    subprocess.run([assembler,*build_msvc.assembler_flags(assembler),'/Fo'+str(assembly),
-                    str(ROOT/'phase4/src/core/view/DHtmlThunk.asm')],cwd=out,env=env,check=True)
-    assert 'openmfc_DHCS_StdCallThunkHelper' in build_msvc.defined_symbols(assembly)
     exe=out/'test_native_runtime.exe'
-    link=['/nologo','/SUBSYSTEM:CONSOLE','/OUT:'+str(exe),str(obj),str(assembly),'oleaut32.lib','kernel32.lib']
+    link=['/nologo','/SUBSYSTEM:CONSOLE','/OUT:'+str(exe),str(obj),'oleaut32.lib','kernel32.lib']
     link+=['/LIBPATH:'+str(path) for path in libraries]
     response=out/'link.rsp';response.write_text('\n'.join('"'+part+'"' for part in link))
     subprocess.run(['link' if os.name=='nt' else 'lld-link','@'+str(response)],cwd=out,env=env,check=True)

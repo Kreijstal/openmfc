@@ -5,7 +5,6 @@ on:
       - 'phase4/scripts/build_msvc.py'
       - 'phase4/scripts/build_phase4.sh'
       - 'phase4/src/detail/Numeric128.h'
-      - 'phase4/src/core/view/DHtmlThunk.asm'
       - 'phase4/src/core/view/CDHtmlControlSink.cpp'
       - 'phase4/src/core/dialog/CDataExchange.cpp'
       - 'phase4/src/core/runtime/CrtMemory.cpp'
@@ -20,7 +19,6 @@ on:
       - 'phase4/scripts/build_msvc.py'
       - 'phase4/scripts/build_phase4.sh'
       - 'phase4/src/detail/Numeric128.h'
-      - 'phase4/src/core/view/DHtmlThunk.asm'
       - 'phase4/src/core/view/CDHtmlControlSink.cpp'
       - 'phase4/src/core/dialog/CDataExchange.cpp'
       - 'phase4/src/core/runtime/CrtMemory.cpp'
@@ -58,6 +56,6 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Verify 128-bit numeric coefficients and native DHTML thunk dispatch
+      - name: Verify 128-bit numeric coefficients and the dispatch of events
         shell: cmd
         run: python tests/build_native_runtime.py --build "%RUNNER_TEMP%/native-runtime" ${{ matrix.flags }}
