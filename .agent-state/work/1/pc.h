@@ -10,6 +10,7 @@ inline std::map<const void*, std::string> g_names;
 inline const char* N(const void* p) { if (!p) return "0"; auto i = g_names.find(p); return i == g_names.end() ? "?" : i->second.c_str(); }
 #define LOG(...) do { if (g_log) { printf("%*s", g_ind * 2, ""); printf(__VA_ARGS__); printf("\n"); } } while (0)
 struct In { In() { ++g_ind; } ~In() { --g_ind; } };
+inline bool g_realTabs = false;
 inline CFrameWndEx* g_frame;
 inline CPoint g_org;
 inline std::string R(CRect r) { char b[80]; if (r.IsRectNull()) return "(null)"; r.OffsetRect(-g_org); sprintf(b, "(%d,%d %dx%d)", (int)r.left, (int)r.top, r.Width(), r.Height()); return b; }
@@ -22,7 +23,7 @@ struct Pane : CDockablePane {
     int GetResizeStep() const override { int n = step != -99 ? step : CDockablePane::GetResizeStep(); LOG("%s.GetResizeStep -> %d", N(this), n); return n; }
     BOOL IsVisible() const override { BOOL b = vis >= 0 ? vis : CDockablePane::IsVisible(); LOG("%s.IsVisible -> %d", N(this), b); return b; }
     CSize CalcAvailableSize(CRect r) override { CSize s = avail.cx >= 0 ? avail : CDockablePane::CalcAvailableSize(r); LOG("%s.CalcAvailableSize%s -> %d,%d", N(this), R(r).c_str(), (int)s.cx, (int)s.cy); return s; }
-    CSize MovePane(CRect r, BOOL f, HDWP& h) override { LOG("%s.MovePane%s %d h%d", N(this), R0(r).c_str(), f, h != 0); In i; return CDockablePane::MovePane(r, f, h); }
+    CSize MovePane(CRect r, BOOL f, HDWP& h) override { LOG("%s.MovePane%s %d h%d", N(this), R0(r).c_str(), f, h ? (::GetLastError(), 1) : 0); In i; return CDockablePane::MovePane(r, f, h); }
     HDWP MoveWindow(const CRect& r, BOOL b, HDWP h) override { LOG("%s.MoveWindow%s %d h%d", N(this), R0(r).c_str(), b, h != 0); In i; return CDockablePane::MoveWindow(r, b, h); }
     HDWP SetWindowPos(const CWnd* a, int x, int y, int cx, int cy, UINT f, HDWP h) override { LOG("%s.SetWindowPos %s %d,%d %dx%d %x h%d", N(this), a ? "after" : "0", x, y, cx, cy, f, h != 0); In i; return CDockablePane::SetWindowPos(a, x, y, cx, cy, f, h); }
     void StoreRecentDockSiteInfo() override { LOG("%s.StoreRecentDockSiteInfo", N(this)); In i; CDockablePane::StoreRecentDockSiteInfo(); }
@@ -37,7 +38,7 @@ struct Pane : CDockablePane {
     int GetAvailableExpandSize() const override { LOG("%s.GetAvailableExpandSize", N(this)); return CDockablePane::GetAvailableExpandSize(); }
     int GetAvailableStretchSize() const override { LOG("%s.GetAvailableStretchSize", N(this)); return CDockablePane::GetAvailableStretchSize(); }
     CPaneFrameWnd* GetParentMiniFrame(BOOL b = FALSE) const override { CPaneFrameWnd* p = CDockablePane::GetParentMiniFrame(b); LOG("%s.GetParentMiniFrame %d -> %d", N(this), b, p != 0); return p; }
-    CDockablePane* AttachToTabWnd(CDockablePane* p, AFX_DOCK_METHOD m, BOOL s = TRUE, CDockablePane** pp = NULL) override { LOG("%s.AttachToTabWnd %s %d %d %d", N(this), N(p), m, s, pp != 0); if (fakeAttach) return fakeAttach; In i; return CDockablePane::AttachToTabWnd(p, m, s, pp); }
+    CDockablePane* AttachToTabWnd(CDockablePane* p, AFX_DOCK_METHOD m, BOOL s = TRUE, CDockablePane** pp = NULL) override { LOG("%s.AttachToTabWnd %s %d %d %d", N(this), N(p), m, s, pp != 0); if (fakeAttach) return fakeAttach; if (!g_realTabs) return 0; In i; return CDockablePane::AttachToTabWnd(p, m, s, pp); }
     CDockablePane* fakeAttach = 0;
     BOOL PreTranslateMessage(MSG* m) override { return CDockablePane::PreTranslateMessage(m); }
     int Percent() const { return m_nLastPercent; }

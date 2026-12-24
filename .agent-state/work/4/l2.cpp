@@ -1,0 +1,8 @@
+#include "img.h"
+#include "res.h"
+int main(){ START I::MapToSysColor(0); Gp();
+ Res r; r.Add(RT_BITMAP,MAKEINTRESOURCEW(1),Dib(Mk(8,1,24,0,3)));r.Add(RT_BITMAP,MAKEINTRESOURCEW(2),Dib(Mk(4,1,24,0,5))); DWORD p[]={0xff102030,0x80ffffff,0x00123456,0xffc0c0c0,0x40808080,0xff000000,0xffffffff,0xffc0c0c0}; r.Add(L"PNG",MAKEINTRESOURCEW(3),PngA(8,1,p)); DWORD q[]={0xff102030,0xffffffff,0xff123456,0xffc0c0c0}; r.Add(L"PNG",MAKEINTRESOURCEW(4),PngA(4,1,q)); r.Add(RT_BITMAP,MAKEINTRESOURCEW(5),Dib(Mk(8,1,32,0,3,0))); r.Add(RT_BITMAP,MAKEINTRESOURCEW(6),Dib(Mk(8,1,32,0,3,3))); HMODULE m=r.Load();
+ for(int rtl:{0,1}){ I::EnableRTL(rtl); I a; a.SetMapTo3DColors(0); a.SetImageSize(CSize(4,1)); a.Load(1,m); D("rtl load1",a,1); a.Load(2,m,1); D("+2",a,1); a.Load(1,m,1); D("+1",a,1); a.OnSysColorChange(); D("sys",a,1); a.Clear(); a.Load(1,m,1); D("add first",a,1); a.Load(2,m,1); D("add 2",a,1);} I::EnableRTL(0);
+ for(int i:{3,4,5,6}) for(int f=0;f<4;f++){ I a; a.SetMapTo3DColors(f&1); a.SetPreMultiplyAutoCheck(f&2); a.SetImageSize(CSize(4,1)); printf("id%d map%d auto%d ",i,f&1,f>>1); a.Load(i,m); D("",a,1);}
+ { I a; a.SetImageSize(CSize(4,1)); a.Load(1,m); a.m_bModified=0; printf("missing %d",a.Load(99,m)); D("",a); I b; b.SetImageSize(CSize(4,1)); b.SetTransparentColor(0xc0c0c0); b.Load(3,m); D("tr 32",b); b.Load(1,m); D("then24",b); b.Load(1,m,TRUE);D("add",b); b.m_bUserImagesList=1; b.m_strUDLPath=_T("zz"); b.Load(1,m); D("user load",b); b.SmoothResize(2); D("x2",b); b.Load(1,m,TRUE); D("x2+",b); b.Load(1,m); D("x2 load",b); b.m_bIsGray=1; b.m_nGrayImageLuminancePercentage=40; b.Load(1,m); D("gray load",b); b.Load(2,m,TRUE); D("gray add",b); }
+ DONE }

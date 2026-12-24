@@ -1,1 +1,4 @@
-phase4/src/featurepack/docking/CDockablePane.cpp
+phase4/src/featurepack/toolbar/CMFCToolBarImages.cpp
+phase4/src/featurepack/toolbar/CMFCToolBarComboBoxEdit.cpp
+phase4/src/featurepack/toolbar/CMFCToolBarFontComboBox.cpp
+phase4/src/featurepack/toolbar/CMFCToolBarButton.cpp

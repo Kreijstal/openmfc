@@ -103,3 +103,7 @@
 - CDockingManager: AlignAutoHidePane spans the frame between the auto-hide sites; docked panes make room for the auto-hide site; a pane without divider is stretched; ShowDockingWindows calls OnShowPane/OnPaneRecalcLayout
 - !! CPaneContainerManager/CPaneDivider InsertPane ignores the given size (277/277 instead of 468/90); recent position data differs
 - CMultiPaneFrameWnd::AddPane sets m_hWndLastFocused; its OnShowPane shows/hides the frame (then CDockablePane need not); CMFCCaptionButton::OnDraw close button through OnDrawCaptionButton image -1; CPane::DockToRecentPosition callers recalc; DockingState.h, CPaneDivider.cpp offset comments
+- Batch 30 report: CPaneDivider: a destroyed divider calls RemovePaneDivider and deletes itself for derived classes too; InsertPane sets the pane's default divider (now in ConnectToDivider); after a drag the divider windows stay behind; CDockablePane/CTabbedPane GetTabArea finds nothing; AdoptTransferredPane sets a default divider Microsoft leaves unset; CDockingManager m_rectClientAreaBounds stays empty (FrameClientArea works around); CRecentDockSiteInfo::StoreDockInfo takes no reference and stores no rectangle/percentage
+- !! afxwin.h CRect::UnionRect includes empty rectangles, Windows ignores them
+- after CPaneContainer is merged drop the assignment of m_bIsRecentSliderHorz in CPaneContainerManager AttachDivider
+- CMFCPropertySheet.cpp:43,50 destroys windows while g_stateMutex is held (Windows can re-enter: crash)

@@ -1,0 +1,14 @@
+#include "fs.h"
+#include <locale.h>
+void Try(Fs&a,int h,int il,int el,int asc,int lf,int type,int w=0){ NEWTEXTMETRIC t={}; t.tmHeight=h; t.tmInternalLeading=il; t.tmExternalLeading=el; t.tmAscent=asc; t.tmDescent=h-asc; LOGFONT l={}; l.lfHeight=lf; int r=Fs::EnumSizeCallBack(&l,&t,type,&a); P("h %d il %d el %d asc %d lf %d type %d -> %d",h,il,el,asc,lf,type,r); }
+int main(){ Start();
+ for(int log: {96,72,120,600,1,-96}) { Fs a(5,3); a.m_nLogVert=log; on=true; for(int type: {0,RASTER_FONTTYPE,DEVICE_FONTTYPE,TRUETYPE_FONTTYPE,TRUETYPE_FONTTYPE|RASTER_FONTTYPE,TRUETYPE_FONTTYPE|DEVICE_FONTTYPE,8}) { P("log %d",log); a.RemoveAllItems(); Try(a,16,3,1,13,16,type); if(type<2){Try(a,16,0,0,13,99,type);Try(a,13,3,0,13,99,type); Try(a,20,3,7,13,99,type); Try(a,100,3,7,13,99,type); Try(a,3,5,7,13,99,type); Try(a,0,0,0,0,0,type); Try(a,100000,0,0,0,0,type);} a.Dump(); } on=false; }
+ for(int log: {96}) for(int type:{0,4}) for(int k=0;k<2;++k){ Fs a(5,3); a.m_nLogVert=log; a.AddItem(L"10",200); on=true; Try(a,16,3,0,13,0,type); a.Dump(); on=false; }
+ { Fs a(5,3); on=true; for(auto n: {L"Arial",L"",L"No such font",L"MS Sans Serif",L"Courier",L"Fixedsys",L"System",L"Tahoma",L"Terminal",L"Small Fonts",L"Symbol",L"arial",L"Arial (Greek)"}) { P("Rebuild %ls",n); a.RebuildFontSizes(n); a.Dump(); } on=false; 
+   a.SetTwipSize(200); a.Dump(); on=true; a.RebuildFontSizes(L"Arial"); a.Dump(); a.SetTwipSize(230); a.RebuildFontSizes(L"Arial"); a.Dump(); a.SelectItem(3,FALSE); a.Dump(); a.RebuildFontSizes(L"Arial"); a.Dump(); a.RebuildFontSizes(L"System"); a.Dump(); on=false; }
+ for(auto s: {L"12\t",L"12 \n",L"12 x",L"12\xa0",L"-0.5",L"-nan",L"inf",L"-inf",L"-1e400",L"1e400",L" ",L"  \t",L"-",L".",L"1.",L"1e",L"1e+",L"1 2",L"10pt",L"10d0",L"0x1p3",L"infinity",L"INF",L"-0",L"-1e-9",L"1e-9",L"-x"}) { Fs a(5,3); a.SetText(s); printf("'%ls' -> %d\n",s,a.GetTwipSize()); }
+ { Fs a(5,3); a.m_nLogVert=96; for(auto t: {L"10",L"12",L"11.5",L"x",L"14"}) a.AddItem(t,1); on=true; for(auto e: {L"12",L"12.0",L"X",L"x",L"",L"14",L" 12"}) for(int i: {0,1,3}) { a.SelectItem(i,FALSE); a.m_strEdit=e; P("edit '%ls' sel %d",e,i); P(" -> %d",a.GetTwipSize()); } 
+   for(int t: {240,241,235,280,200}) { a.m_strEdit=L"z"; P("set %d",t); a.SetTwipSize(t); a.Dump(); } a.m_strEdit=L"10"; for(int t: {240,-1}) { a.SelectItem(0,FALSE); a.SetTwipSize(t); a.Dump(); } on=false; }
+ { Fs a(5,3); a.AddItem(L"text",200); a.AddItem(L"10",999); a.AddItem(L"10",200); a.AddItem(L"7",240); on=true; a.SetTwipSize(200); a.Dump(); a.SetTwipSize(240); a.Dump(); a.SetTwipSize(999); a.Dump(); on=false; }
+ P("locale %s",setlocale(LC_ALL,"de-DE")?"ok":"no"); SetThreadLocale(MAKELCID(MAKELANGID(LANG_GERMAN,SUBLANG_GERMAN),0)); { Fs a(5,3); a.SetTwipSize(210); a.Dump(); a.SetText(L"10.5"); a.Dump(); a.SetText(L"10,5"); a.Dump(); }
+ Stop(); }

@@ -18,12 +18,19 @@ class Main : public CFrameWndEx { public:
 };
 inline Main* g_main;
 struct PaneX : CDockablePane { DECLARE_DYNCREATE(PaneX) public:
-  const char* nm="pane";
+  const char* nm="pane"; void RV(BOOL b){ m_bRecentVisibleState=b; }
   void OnRemoveFromMiniFrame(CPaneFrameWnd* f) override { L("%s::OnRemoveFromMiniFrame %d",nm,f!=0); Ind i; CDockablePane::OnRemoveFromMiniFrame(f);}
   void SetDragMode(BOOL b) override { L("%s::SetDragMode %d",nm,b); Ind i; CDockablePane::SetDragMode(b);} 
   void OnAfterFloat() override { L("%s::OnAfterFloat",nm); Ind i; CDockablePane::OnAfterFloat(); }
   void OnPaneContextMenu(CWnd* w, CPoint p) override { L("%s::OnPaneContextMenu %d",nm,w==g_main); }
   BOOL OnShowControlBarMenu(CPoint p) override { L("%s::OnShowControlBarMenu",nm); return TRUE; }
+  BOOL DockPane(CBasePane* b,LPCRECT r,AFX_DOCK_METHOD m) override { L("%s::DockPane bar%d rect%d m%d",nm,b==this?2:b!=0,r!=0,m); Ind i; return CDockablePane::DockPane(b,r,m);} 
+  BOOL Dock(CBasePane* b,LPCRECT r,AFX_DOCK_METHOD m) override { L("%s::Dock bar%d rect%d m%d",nm,b!=0,r!=0,m); Ind i; return CDockablePane::Dock(b,r,m);} 
+  CPane* DockPaneStandard(BOOL& b) override { L("%s::DockPaneStandard",nm); Ind i; auto r=CDockablePane::DockPaneStandard(b); L("-> %d %d",r!=0,b); return r; }
+  CDockablePane* AttachToTabWnd(CDockablePane* t,AFX_DOCK_METHOD m,BOOL a,CDockablePane** pp) override { L("%s::AttachToTabWnd m%d act%d pp%d",nm,m,a,pp!=0); Ind i; return CDockablePane::AttachToTabWnd(t,m,a,pp);} 
+  void UndockPane(BOOL d) override { L("%s::UndockPane",nm); CDockablePane::UndockPane(d);} 
+  void OnBeforeChangeParent(CWnd*w,BOOL d) override { L("%s::OnBeforeChangeParent",nm); CDockablePane::OnBeforeChangeParent(w,d);} 
+  void OnPressCloseButton() override { L("%s::OnPressCloseButton",nm); CDockablePane::OnPressCloseButton();} 
   void OnUpdateCmdUI(CFrameWnd* f, BOOL b) override { L("%s::OnUpdateCmdUI %d %d",nm,f==g_main,b); }
   void RecalcLayout() override { L("%s::RecalcLayout",nm); Ind i; CDockablePane::RecalcLayout(); }
   void AdjustLayout() override { L("%s::AdjustLayout",nm); Ind i; CDockablePane::AdjustLayout(); }
@@ -39,7 +46,7 @@ struct PaneX : CDockablePane { DECLARE_DYNCREATE(PaneX) public:
   void GetMinSize(CSize& s) const override { CDockablePane::GetMinSize(s); L("%s::GetMinSize %d %d",nm,s.cx,s.cy); }
   
   BOOL OnBeforeFloat(CRect& r, AFX_DOCK_METHOD m) override { L("%s::OnBeforeFloat",nm); return CDockablePane::OnBeforeFloat(r,m);} 
-  BOOL OnBeforeDock(CBasePane** pp, LPCRECT r, AFX_DOCK_METHOD m) override { L("%s::OnBeforeDock",nm); return CDockablePane::OnBeforeDock(pp,r,m);} 
+  BOOL OnBeforeDock(CBasePane** pp, LPCRECT r, AFX_DOCK_METHOD m) override { L("%s::OnBeforeDock m%d",nm,m); return CDockablePane::OnBeforeDock(pp,r,m);} 
 };
 class F : public CPaneFrameWnd { DECLARE_SERIAL(F) public:
   using B=CPaneFrameWnd;
@@ -127,7 +134,7 @@ inline PaneX* MakePane(int id, const wchar_t* t=L"Pane", CSize s=CSize(150,120))
 inline F* Mk(DWORD st=WS_POPUP,CRect r=CRect(50,60,250,210)){ F* f=new F; bool l=g_log; g_log=false; f->Create(L"T",st,r,g_main); g_log=l; return f; }
 inline F* MkP(CBasePane* p,DWORD st=WS_POPUP,CRect r=CRect(50,60,250,210)){ F*f=Mk(st,r); bool l=g_log; g_log=false; p->SetParent(f); f->AddPane(p); f->OnPaneRecalcLayout(); g_log=l; return f; }
 #define QUIET(...) { bool l_=g_log; g_log=false; __VA_ARGS__; g_log=l_; }
-inline void Pump(int ms=0){ DWORD e=GetTickCount()+ms; MSG m; do { while(PeekMessage(&m,0,0,0,PM_REMOVE)){ if(!AfxGetThread()->PreTranslateMessage(&m)){ TranslateMessage(&m); DispatchMessage(&m);} } if(ms) Sleep(5);} while(GetTickCount()<e); }
+inline void Pump(int ms=0){ DWORD e=GetTickCount()+ms; MSG m; do { int n=0; while(n++<200 && PeekMessage(&m,0,0,0,PM_REMOVE)){ if(!AfxGetThread()->PreTranslateMessage(&m)){ TranslateMessage(&m); DispatchMessage(&m);} } if(ms) Sleep(5);} while(GetTickCount()<e); }
 #define END TerminateProcess(GetCurrentProcess(),0); return 0
 #define TRY(...) try { __VA_ARGS__; } catch(CException* e){ printf("threw %s\n",e->GetRuntimeClass()->m_lpszClassName); e->Delete(); }
 inline void Mouse(int x,int y,DWORD f=0){ SetCursorPos(x,y); Pump(10); if(f) mouse_event(f,0,0,0,0); Pump(25); }

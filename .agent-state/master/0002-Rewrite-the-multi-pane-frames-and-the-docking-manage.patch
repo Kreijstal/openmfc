@@ -1,7 +1,7 @@
 From 4ca83e884bb24376e657faf87a0dbcd095f72b67 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 05:53:09 +0000
-Subject: [PATCH 2/2] Rewrite the multi pane frames and the docking manager
+Subject: [PATCH 2/4] Rewrite the multi pane frames and the docking manager
 
 72 functions of CMultiPaneFrameWnd and CDockingManager that came from
 the disassembly of Microsoft's DLL are written again from the public
