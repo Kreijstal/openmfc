@@ -556,6 +556,16 @@ BEGIN
     PUSHBUTTON "&Close",      0xE300, 316, 3, 48, 14
 END
 
+// Bar of the print preview with a toolbar or the ribbon of the feature pack,
+// IDD_AFXBAR_RES_PRINT_PREVIEW. The toolbar covers it. The preview looks for
+// the button to give it the focus; it is never seen.
+16658 DIALOG 0, 0, 370, 16
+STYLE CHILD_STYLE
+FONT 8, "MS Shell Dlg"
+BEGIN
+    PUSHBUTTON "Print", 0xE304, 0, 0, 48, 14, NOT 0x10000000L    // not WS_VISIBLE
+END
+
 // Keys of the print preview, AFX_IDR_PREVIEW_ACCEL
 30997 ACCELERATORS
 BEGIN

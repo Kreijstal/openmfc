@@ -171,8 +171,7 @@ extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
 }
 // Symbol: ?PostNcDestroy@CView@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CView__MEAAXXZ(CView* pThis) {
-    if (pThis && pThis->m_pDocument) pThis->m_pDocument->RemoveView(pThis);
-    if (pThis && pThis->m_bFrameOwnsView) delete pThis;
+    delete pThis;   // a view lives as long as its window; the destructor leaves the document
 }
 void CView::PostNcDestroy() {
     impl__PostNcDestroy_CView__MEAAXXZ(this);

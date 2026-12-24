@@ -73,8 +73,7 @@ struct ResizeBarHandlers {
 
     static void Track(COleResizeBar* bar, CPoint point) {
         const RECT before = bar->m_tracker.m_rect;
-        CFrameWnd* frame = bar->GetParentFrame();
-        if (!impl__Track_CRectTracker__QEAAHPEAVCWnd__VCPoint__H0_Z(&bar->m_tracker, bar, point, FALSE, frame)) return;
+        if (!impl__Track_CRectTracker__QEAAHPEAVCWnd__VCPoint__H0_Z(&bar->m_tracker, bar, point, FALSE, nullptr)) return;
         RECT wanted = bar->m_tracker.m_rect;
         // The owner decides about the new size. WM_SIZE brings it back here.
         bar->m_tracker.m_rect = before;

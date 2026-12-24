@@ -1,4 +1,4 @@
-// C++ virtual entry points in native CWnd slot order; ABI bodies retain ownership.
+// The virtual functions of CWnd. The exported functions hold most of the bodies.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
 #ifdef __GNUC__

@@ -264,16 +264,10 @@ void CFrameWnd::ActivateFrame(int nCmdShow) {
         if (!IsWindowVisible()) nCmdShow = SW_SHOWNORMAL;
         else if (::IsIconic(m_hWnd)) nCmdShow = SW_RESTORE;
     }
-    // Showing a window without activating it leaves the order alone.
-    const auto raise = [this, nCmdShow] {
-        if (nCmdShow == SW_SHOWMINIMIZED || nCmdShow == SW_SHOWMINNOACTIVE || nCmdShow == SW_SHOWNA ||
-            nCmdShow == SW_SHOWNOACTIVATE) return;
-        ::BringWindowToTop(::GetLastActivePopup(m_hWnd));
-    };
-    raise();
+    BringToTop(nCmdShow);
     if (nCmdShow != -1) {
-        ::ShowWindow(m_hWnd, nCmdShow);
-        raise();
+        ShowWindow(nCmdShow);
+        BringToTop(nCmdShow);
     }
 }
 int CFrameWnd::OnCreate(CREATESTRUCTW* lpcs) {
@@ -308,13 +302,16 @@ void CFrameWnd::BeginModalState() {
     m_retailTail.m_phWndDisable[disabled.size()] = nullptr;
 }
 void CFrameWnd::BringToTop(int nCmdShow) {
-    if (!m_hWnd) {
+    switch (nCmdShow) {
+    case SW_HIDE:   // these leave the order of the windows alone
+    case SW_SHOWNOACTIVATE:
+    case SW_SHOWNA:
+    case SW_MINIMIZE:
+    case SW_SHOWMINNOACTIVE:
         return;
+    default:
+        ::BringWindowToTop(::GetLastActivePopup(m_hWnd));
     }
-
-    int showCmd = nCmdShow > 0 ? nCmdShow : SW_SHOW;
-    ::ShowWindow(m_hWnd, showCmd);
-    ::BringWindowToTop(m_hWnd);
 }
 int CFrameWnd::CanEnterHelpMode() {
     return m_hWnd ? TRUE : FALSE;

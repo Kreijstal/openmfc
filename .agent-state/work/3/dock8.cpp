@@ -1,0 +1,9 @@
+#include "docklog.h"
+int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); SetWindowsHookEx(WH_GETMESSAGE,Hook,0,GetCurrentThreadId());
+ Frame f; F=&f; lg=false; f.Create(0,L"f",WS_OVERLAPPEDWINDOW,CRect(100,100,700,500)); FH=f; app.m_pMainWnd=&f; f.EnableDocking(CBRS_ALIGN_ANY); f.ShowWindow(SW_SHOW);
+ for(DWORD st:{CBRS_SIZE_DYNAMIC,0L}){ Bar b; Make(b,f,400,CBRS_TOP|st,10); b.EnableDocking(CBRS_ALIGN_ANY); f.FloatControlBar(&b,CPoint(300,250)); f.RecalcLayout(1); Settle(); CDockContext&c=*b.m_pDockContext; lg=true; printf("#### style %lx\n",st); b.P("start"); 
+  struct{int ht;CPoint d[3];}t[]={{HTRIGHT,{{-20,3},{-90,5},{-300,0}}},{HTLEFT,{{20,0},{-60,0},{100,3}}},{HTBOTTOM,{{0,10},{0,30},{0,90}}},{HTTOP,{{0,-10},{0,-40},{4,20}}},{HTBOTTOMRIGHT,{{-60,3},{-60,60},{50,-50}}},{HTTOPLEFT,{{10,10},{-50,-50},{20,-20}}},{HTTOPRIGHT,{{10,10},{-50,-50},{20,-20}}},{HTBOTTOMLEFT,{{10,10},{-50,-50},{20,40}}},{HTRIGHT,{{200,0},{0,0},{5,0}}}};
+  for(auto&x:t)for(int esc=0;esc<2;++esc){ if(!st&&(x.ht==HTTOPLEFT||x.ht==HTTOP))continue; CRect r; b.GetParentFrame()->GetWindowRect(&r); CPoint s(x.ht==HTLEFT||x.ht==HTTOPLEFT||x.ht==HTBOTTOMLEFT?r.left+1:x.ht==HTTOP||x.ht==HTBOTTOM?(r.left+r.right)/2:r.right-2,x.ht==HTTOP||x.ht==HTTOPLEFT||x.ht==HTTOPRIGHT?r.top+1:x.ht==HTLEFT||x.ht==HTRIGHT?(r.top+r.bottom)/2:r.bottom-2);
+   Settle(); printf("## hit %d esc %d from %d,%d frame %d,%d,%d,%d\n",x.ht,esc,s.x,s.y,R4(r)); ::SetCursorPos(s.x,s.y); if(esc)Post(b,{{MV,0,s+x.d[0]},{KD,VK_ESCAPE,{}}}); else Post(b,{{MV,0,s+x.d[0]},{KD,VK_CONTROL,{}},{MV,0,s+x.d[1]},{MV,0,s+x.d[2]},{UP,0,s+x.d[2]}}); HC=&c; c.StartResize(x.ht,s); HC=0; Dump(c,"end"); b.P("bar"); Settle(); b.P("settled"); }
+  lg=false; b.DestroyWindow(); }
+ TerminateProcess(GetCurrentProcess(),0); }

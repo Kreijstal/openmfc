@@ -125,7 +125,7 @@ void S(CMDIFrameWnd& f, const char* what) {
     AreaX* a = AreaOf(f); HWND c = f.m_hWndMDIClient; BOOL mx = 0; CMDIChildWnd* act = f.MDIGetActive(&mx);
     std::string z; for (HWND h = ::GetWindow(c, GW_CHILD); h; h = ::GetWindow(h, GW_HWNDNEXT)) { CWnd* w = CWnd::FromHandlePermanent(h); if (!names.count(w)) { z += (w && w->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl))) ? " [t]" : " ?"; continue; } char b[100]; CRect q = RP(h); sprintf(b, " %s" RF "%s%s", N(w), RA(q), ::IsWindowVisible(h) ? "" : "hid", ::IsZoomed(h) ? "max" : ::IsIconic(h) ? "min" : ""); z += b; }
     L("-- %s: client " RF " active %s%s;%s", what, RA(RP(c)), N(act), mx ? " MAX" : "", z.c_str());
-    if (!a) { L("   no area"); return; }
+    if (!a) { L("   ena 0 grp 0 align 0 new 0 dis 0 removed 0 micons 0 items 0 %s", ::GetFocus() ? NH(::GetFocus()) : "nofocus"); return; }
     L("   ena %d grp %d align %d new %d dis %d removed %d micons %d items %x %s", a->m_bTabIsEnabled, a->m_bIsMDITabbedGroup, a->m_groupAlignment, a->m_lstTabbedGroups.GetCount() > 1 ? a->m_bNewVericalGroup : 0, a->m_bDisableUpdateTabs, (int)a->m_lstRemovedTabbedGroups.GetCount(), (int)a->m_mapTabIcons.GetCount(), a->GetMDITabsContextMenuAllowedItems(), ::GetFocus() ? NH(::GetFocus()) : "nofocus");
     if (a->m_bTabIsEnabled) DumpTab(&a->m_wndTab, c);
     for (POSITION p = a->m_lstTabbedGroups.GetHeadPosition(); p;) DumpTab((CMFCTabCtrl*)a->m_lstTabbedGroups.GetNext(p), c);

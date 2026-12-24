@@ -1,10 +1,10 @@
-// Release x64 scroll commands, scrollbar reflection and mouse-wheel handling.
+// CScrollView: scroll commands, messages of the scroll bars and the mouse wheel.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/WindowMessageSupport.h"
 #include <climits>
 
 namespace openmfc { namespace detail {
-// Native MFC caches these once per DLL, including failed settings queries.
+// The setting is read once, at the first turn of the wheel.
 BOOL scrollViewWheelSettingsInitialized = FALSE;
 UINT scrollViewWheelLines = 0;
 } }

@@ -40,13 +40,15 @@ public:
         if (mainWindow_) ::EnableWindow(mainWindow_, FALSE);
         CDialog::Create(printingTemplate, CWnd::FromHandle(mainWindow_));
     }
-    ~PrintingDialog() override { Finish(); }
-
-    // The main window comes first, so that it is activated and not another program.
-    void Finish() {
+    // The main window can be used again before the dialog goes. Otherwise
+    // Windows would activate another program.
+    ~PrintingDialog() override {
+        EnableMainWindow();
+        if (m_hWnd) DestroyWindow();
+    }
+    void EnableMainWindow() {
         if (mainWindow_) ::EnableWindow(mainWindow_, TRUE);
         mainWindow_ = nullptr;
-        if (m_hWnd) DestroyWindow();
     }
     void SetText(UINT control, LPCWSTR text) {
         if (m_hWnd) ::SetDlgItemTextW(m_hWnd, control, text);
@@ -59,7 +61,8 @@ public:
     }
     void OnCancel() override {
         cancelled = true;
-        Finish();
+        EnableMainWindow();
+        DestroyWindow();
     }
 
     // Called by GDI and after each page, so that the user can cancel the job.
@@ -159,14 +162,11 @@ bool PrintPages(CView& view, CDC& dc, CPrintInfo& info, PrintingDialog& dialog) 
 }
 
 // Runs the job after the view has prepared it. Returns false if it could not start.
-bool RunPrintJob(CView& view, CDC& dc, CPrintInfo& info, const CString& outputFile, const CString& port) {
+bool RunPrintJob(CView& view, CDC& dc, CPrintInfo& info, PrintingDialog& dialog, const CString& outputFile, const CString& port) {
     CString title;
     if (CDocument* document = view.GetDocument()) title = document->GetTitle();
     else if (CFrameWnd* frame = view.GetParentFrame()) title = WindowText(frame->m_hWnd);
 
-    ::SetAbortProc(dc.m_hDC, &PrintingDialog::Continue);
-    CWnd* main = AfxGetMainWnd();
-    PrintingDialog dialog(main ? main->m_hWnd : nullptr);
     dialog.SetText(documentText, title.GetString());
     dialog.SetText(printerText, info.m_pPD->GetDeviceName().GetString());
     dialog.SetText(portText, port.GetString());
@@ -219,8 +219,15 @@ extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView* view) {
     dc.Attach(info.m_pPD->m_pd.hDC);
     dc.m_bPrinting = TRUE;
     view->OnBeginPrinting(&dc, &info);
-    const bool started = RunPrintJob(*view, dc, info, outputFile, port);
-    view->OnEndPrinting(&dc, &info);
+    ::SetAbortProc(dc.m_hDC, &PrintingDialog::Continue);
+    bool started;
+    {
+        CWnd* main = AfxGetMainWnd();
+        PrintingDialog dialog(main ? main->m_hWnd : nullptr);
+        started = RunPrintJob(*view, dc, info, dialog, outputFile, port);
+        dialog.EnableMainWindow();
+        view->OnEndPrinting(&dc, &info);
+    }
     if (!started) impl__AfxMessageBox__YAHIII_Z(cannotStartPrinting, MB_OK, static_cast<UINT>(-1));
 }
 

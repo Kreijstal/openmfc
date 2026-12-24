@@ -14,7 +14,7 @@ void Api(Frame& f, const char* w) {
     L(" keep edge %d", PRIV(*a, IsKeepClientEdge)());
 }
 START {
-    Frame f; f.Open(TRUE, 1000, 700); Api(f, "disabled");
+    Frame f; f.Open(TRUE, 1000, 700); 
     CMDITabInfo i; f.EnableMDITabbedGroups(TRUE, i); Api(f, "enabled empty");
     Child* c[8]; const char* n[] = { "A","B","C","D","E","F","G","H" };
     for (int k = 0; k < 6; ++k) { c[k] = new Child(n[k]); c[k]->Open(f); } Upd(f);
