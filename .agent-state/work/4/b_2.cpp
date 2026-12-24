@@ -1,0 +1,9 @@
+#include "btn.h"
+#include <afxdatarecovery.h>
+static void AD(CAccessibilityData&d,int r){ CStringW s=(LPCWSTR)d.m_strDescription; s.Replace(L"\n",L"|"); printf(" r%d name'%S' desc'%S' keys'%S' help'%S' role%lx state%lx loc%ld,%ld,%ld,%ld\n",r,(LPCWSTR)d.m_strAccName,(LPCWSTR)s,(LPCWSTR)d.m_strAccKeys,(LPCWSTR)d.m_strAccHelp,d.m_nAccRole,d.m_bAccState,d.m_rectAccLocation.left,d.m_rectAccLocation.top,d.m_rectAccLocation.right,d.m_rectAccLocation.bottom); }
+int main(){ START AfxOleInit(); Fr*f=new Fr; theApp.m_pMainWnd=f; TB*t=Bar(f); t->InsertButton(B(500,0,_T("A"))); f->RecalcLayout();
+ CPoint z(0,0); t->ClientToScreen(&z); CPoint y(0,0); f->ClientToScreen(&y); printf("offset %ld,%ld\n",z.x-y.x,z.y-y.y);
+ for(int w=0;w<3;w++)for(int id:{500,57601,0})for(auto x:{L"",L"P&&q&r"}){ CAccessibilityData d; B b(id,1,x); b.m_bText=0;b.m_rect=CRect(1,2,11,12); if(w==2)b.m_pWndParent=t; int q=b.SetACCData(w==1?(CWnd*)f:t,d); if(w!=1)d.m_rectAccLocation.OffsetRect(-z);else d.m_rectAccLocation.OffsetRect(-y); printf("w%d id%d '%S'",w,id,x); AD(d,q); }
+ { CMenu m; HMENU pm=CreatePopupMenu(); AppendMenu(pm,0,500,L"x\tCtrl+X"); HMENU mb=CreateMenu(); AppendMenu(mb,MF_POPUP,(UINT_PTR)pm,L"f"); ::SetMenu(f->m_hWnd,mb); }
+ struct TI:TOOLINFO{WCHAR b[200];}; for(int id:{500,57601,0})for(int m=0;m<32;m++)for(auto x:{L"My &tip\tCtrl"}){ B b(id,1,x); b.m_pWndParent=m&1?t:0; b.m_bWholeText=!(m&2); b.m_bText=m&4?1:0; b.m_bTextBelow=m&8?1:0; b.m_bHorz=m&16?1:0; b.m_rect=CRect(1,1,20,20); b.m_strTextCustom=_T("cust"); TOOLINFO ti{sizeof ti}; ti.lpszText=(LPWSTR)0x1; ti.uFlags=0; int q=b.OnToolHitTest(t,&ti); if(q||ti.lpszText!=(LPWSTR)1||ti.uFlags||ti.hwnd||ti.uId)printf("tip %d m%x r%d %S fl%x hw%d id%d rc%ld,%ld,%ld,%ld\n",id,m,q,ti.lpszText==(LPWSTR)0x1?L"unchanged":ti.lpszText==LPSTR_TEXTCALLBACK?L"callback":ti.lpszText?ti.lpszText:L"(null)",ti.uFlags,ti.hwnd==t->m_hWnd,(int)ti.uId,ti.rect.left,ti.rect.top,ti.rect.right,ti.rect.bottom);  }
+ DONE }

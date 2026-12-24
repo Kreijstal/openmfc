@@ -1,5 +1,1 @@
-phase4/src/featurepack/toolbar/CMFCToolBarFontSizeComboBox.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarSpinEditBoxButton.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarEditCtrl.cpp
-phase4/src/featurepack/toolbar/CMFCBaseToolBar.cpp
-phase4/src/featurepack/toolbar/Thunks.cpp
+phase4/src/featurepack/toolbar/CMFCToolBarComboBoxButton.cpp

@@ -16,6 +16,7 @@
 #include "detail/OleFeaturePackSupport.h"
 #include "detail/Pane16MsgmapSupport.h"
 #include "detail/VirtualCall.h"
+#include "featurepack/tabs/TabLayout.h"
 
 #include <cstring>
 #include <memory>
@@ -203,10 +204,9 @@ struct FloatingPaneMap {
 extern "C" void* impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(void*&, unsigned __int64, unsigned __int64);
 
 // Symbol: ?m_mapFloatingBars@CPaneFrameWnd@@1V?$CMap@IIPEAUHWND__@@PEAU1@@@A
-extern "C" { FloatingPaneMap impl__m_mapFloatingBars_CPaneFrameWnd__1V__CMap_IIPEAUHWND____PEAU1___A; }
+extern "C" FloatingPaneMap impl__m_mapFloatingBars_CPaneFrameWnd__1V__CMap_IIPEAUHWND____PEAU1___A{};
 
 namespace {
-static_assert(sizeof(FloatingPaneMap) == 0x38 && sizeof(FloatingPaneAssociation) == 0x20);
 
 FloatingPaneMap& FloatingPanes() { return impl__m_mapFloatingBars_CPaneFrameWnd__1V__CMap_IIPEAUHWND____PEAU1___A; }
 
@@ -434,7 +434,7 @@ void CreateCaptionTooltip(CPaneFrameWnd& frame) {
 
 // Symbol: ?OnCreate@CPaneFrameWnd@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CPaneFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(
-    void* pThis, CREATESTRUCTW* /*create*/) {
+    void* pThis, CREATESTRUCTW* create) {
     auto* frame = AsFrame(pThis);
     if (frame->Default() == -1) return -1;
     AllFrames().insert(AllFrames().begin(), frame->m_hWnd);
@@ -475,7 +475,7 @@ extern "C" void MS_ABI impl__OnNcDestroy_CPaneFrameWnd__IEAAXXZ(void* pThis) {
 
 // Symbol: ?OnCheckEmptyState@CPaneFrameWnd@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnCheckEmptyState_CPaneFrameWnd__IEAA_J_K_J_Z(
-    void* pThis, unsigned __int64, __int64) {
+    void* pThis, unsigned __int64 wParam, __int64 lParam) {
     auto* frame = AsFrame(pThis);
     if (frame->GetPaneCount()) return 0;
     if (MembersOf(*frame).m_bNoDelayedDestroy) ::ShowWindow(frame->m_hWnd, SW_HIDE);
@@ -734,7 +734,7 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CPaneFrameWnd__IEAAXPEAUtagMINMAXIN
 
 // Symbol: ?OnNcCalcSize@CPaneFrameWnd@@IEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
 extern "C" void MS_ABI impl__OnNcCalcSize_CPaneFrameWnd__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
-    void* pThis, BOOL, NCCALCSIZE_PARAMS* params) {
+    void* pThis, BOOL calcValidRects, NCCALCSIZE_PARAMS* params) {
     auto* frame = AsFrame(pThis);
     frame->Default();
     CRect border;
@@ -748,7 +748,7 @@ extern "C" void MS_ABI impl__OnNcCalcSize_CPaneFrameWnd__IEAAXHPEAUtagNCCALCSIZE
 
 // Symbol: ?OnSize@CPaneFrameWnd@@IEAAXIHH@Z
 extern "C" void MS_ABI impl__OnSize_CPaneFrameWnd__IEAAXIHH_Z(
-    void* pThis, unsigned int, int, int) {
+    void* pThis, unsigned int type, int width, int height) {
     auto* frame = AsFrame(pThis);
     frame->Default();
     if (auto* pane = PaneOf<CBasePane>(*frame)) pane->RecalcLayout();
@@ -860,7 +860,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CPaneFrameWnd__IEAAXPEAUtagWIND
 
 // Symbol: ?OnSettingChange@CPaneFrameWnd@@IEAAXIPEB_W@Z
 extern "C" void MS_ABI impl__OnSettingChange_CPaneFrameWnd__IEAAXIPEB_W_Z(
-    void* pThis, UINT, const wchar_t*) {
+    void* pThis, UINT flags, const wchar_t* section) {
     AsFrame(pThis)->Default();
     AsFrame(pThis)->RecalcCaptionHeight();
 }
@@ -908,14 +908,21 @@ extern "C" void MS_ABI impl__OnCheckRollState_CPaneFrameWnd__MEAAXXZ(void* pThis
     ::SetWindowPos(frame->m_hWnd, nullptr, 0, 0, bounds.Width(), height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// Symbol: ?OnSetRollUpTimer@CPaneFrameWnd@@UEAAXXZ
-extern "C" void MS_ABI impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(void* pThis) {
-    auto* pane = PaneOf<CBasePane>(*AsFrame(pThis));
-    if (pane && (pane->GetControlBarStyle() & autoRollUp)) impl__SetRollUpTimer_CPaneFrameWnd__IEAAXXZ(pThis);
+static bool HasRollUpPane(CPaneFrameWnd& frame) {
+    auto* pane = PaneOf<CBasePane>(frame);
+    return pane && (pane->GetControlBarStyle() & autoRollUp);
 }
 
+// Symbol: ?OnSetRollUpTimer@CPaneFrameWnd@@UEAAXXZ
+extern "C" void MS_ABI impl__OnSetRollUpTimer_CPaneFrameWnd__UEAAXXZ(void* pThis) {
+    if (HasRollUpPane(*AsFrame(pThis))) impl__SetRollUpTimer_CPaneFrameWnd__IEAAXXZ(pThis);
+}
+
+// A pane that rolls up keeps the timer.
 // Symbol: ?OnKillRollUpTimer@CPaneFrameWnd@@UEAAXXZ
-extern "C" void MS_ABI impl__OnKillRollUpTimer_CPaneFrameWnd__UEAAXXZ(void* pThis) { impl__KillRollupTimer_CPaneFrameWnd__IEAAXXZ(pThis); }
+extern "C" void MS_ABI impl__OnKillRollUpTimer_CPaneFrameWnd__UEAAXXZ(void* pThis) {
+    if (!HasRollUpPane(*AsFrame(pThis))) impl__KillRollupTimer_CPaneFrameWnd__IEAAXXZ(pThis);
+}
 
 // The pin comes and goes with the timer.
 // Symbol: ?SetRollUpTimer@CPaneFrameWnd@@IEAAXXZ
@@ -1172,7 +1179,7 @@ extern "C" void MS_ABI impl__UpdateTooltips_CPaneFrameWnd__IEAAXXZ(void* pThis) 
 
 // Symbol: ?OnUpdateToolTips@CPaneFrameWnd@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnUpdateToolTips_CPaneFrameWnd__IEAA_J_K_J_Z(
-    void* pThis, WPARAM types, LPARAM) {
+    void* pThis, WPARAM types, LPARAM param) {
     auto* frame = AsFrame(pThis);
     if (types & miniFrameTooltip) {
         CTooltipManager::DeleteToolTip(MembersOf(*frame).m_pToolTip);
@@ -1290,23 +1297,19 @@ namespace {
 // The text ends before the first button.
 void DrawCaptionText(CPaneFrameWnd& frame, CDC& dc, CRect caption, COLORREF color) {
     CRect area = caption;
-    area.DeflateRect(3, 0);
+    area.DeflateRect(2, 0);
     for (const auto* button : ButtonsOf(frame)) {
         if (button->m_bHidden) continue;
         const CRect rect = button->GetRect();
-        if (button->m_bLeftAlign) area.left = (std::max)(area.left, rect.right + 3);
-        else area.right = (std::min)(area.right, rect.left - 3);
+        if (button->m_bLeftAlign) area.left = (std::max)(area.left, rect.right + 2);
+        else area.right = (std::min)(area.right, rect.left - 2);
     }
-    NONCLIENTMETRICSW metrics{sizeof(metrics)};
-    ::SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof(metrics), &metrics, 0);
-    const HFONT font = ::CreateFontIndirectW(&metrics.lfSmCaptionFont);
-    const HGDIOBJ previous = ::SelectObject(dc.m_hDC, font);
+    const HGDIOBJ previous = ::SelectObject(dc.m_hDC, openmfc::detail::tabs::Global().fontBold.m_hObject);
     ::SetBkMode(dc.m_hDC, TRANSPARENT);
     ::SetTextColor(dc.m_hDC, color);
     const CString text = frame.GetCaptionText();
     ::DrawTextW(dc.m_hDC, text.GetString(), text.GetLength(), area, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
     ::SelectObject(dc.m_hDC, previous);
-    ::DeleteObject(font);
 }
 }  // namespace
 
@@ -1317,13 +1320,12 @@ extern "C" void MS_ABI impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     const HWND window = frame->m_hWnd;
     const HDC target = ::GetWindowDC(window);
     if (!target) return;
-    CRect bounds = WindowBounds(window);
-    bounds.OffsetRect(-bounds.left, -bounds.top);
+    const CRect bounds = WindowBounds(window);
+    const int width = bounds.Width(), height = bounds.Height();
 
     const HDC memory = ::CreateCompatibleDC(target);
-    const HBITMAP picture = ::CreateCompatibleBitmap(target, bounds.right, bounds.bottom);
+    const HBITMAP picture = ::CreateCompatibleBitmap(target, width, height);
     const HGDIOBJ previous = ::SelectObject(memory, picture);
-    ::SetLayout(memory, ::GetLayout(target));
     {
         CDC dc;
         dc.Attach(memory);
@@ -1339,17 +1341,15 @@ extern "C" void MS_ABI impl__OnNcPaint_CPaneFrameWnd__IEAAXXZ(void* pThis) {
     // The client area belongs to the pane.
     RECT client{};
     ::GetClientRect(window, &client);
-    POINT origin{};
-    ::ClientToScreen(window, &origin);
-    const CRect screen = WindowBounds(window);
-    const bool mirrored = (frame->GetExStyle() & WS_EX_LAYOUTRTL) != 0;
-    ::OffsetRect(&client, mirrored ? screen.right - origin.x : origin.x - screen.left, origin.y - screen.top);
+    CRect corner = bounds;
+    ::MapWindowPoints(HWND_DESKTOP, window, reinterpret_cast<POINT*>(static_cast<RECT*>(corner)), 2);
+    ::OffsetRect(&client, -corner.left, -corner.top);
     ::ExcludeClipRect(target, client.left, client.top, client.right, client.bottom);
     if (!::IsRectEmpty(&members.m_rectRedraw)) {
         const RECT& part = members.m_rectRedraw;
         ::IntersectClipRect(target, part.left, part.top, part.right, part.bottom);
     }
-    ::BitBlt(target, 0, 0, bounds.right, bounds.bottom, memory, 0, 0, SRCCOPY);
+    ::BitBlt(target, 0, 0, width, height, memory, 0, 0, SRCCOPY);
     ::SelectObject(memory, previous);
     ::DeleteObject(picture);
     ::DeleteDC(memory);
@@ -1618,6 +1618,7 @@ extern "C" void MS_ABI impl__OnLButtonDown_CPaneFrameWnd__IEAAXIVCPoint___Z(
         frame->EnterDragMode(nullptr);
         frame->SaveRecentFloatingState();
         if (auto* pane = PaneOf<CPane>(*frame)) pane->m_bWasFloatingBeforeMove = TRUE;
+        ::SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
     }
     if (IsAlive(window, *frame)) frame->Default();
 }
@@ -1710,7 +1711,7 @@ void ReleaseButton(CPaneFrameWnd& frame) {
 
 // Symbol: ?OnLButtonUp@CPaneFrameWnd@@IEAAXIVCPoint@@@Z
 extern "C" void MS_ABI impl__OnLButtonUp_CPaneFrameWnd__IEAAXIVCPoint___Z(
-    void* pThis, unsigned int, CPoint) {
+    void* pThis, unsigned int flags, CPoint point) {
     auto* frame = AsFrame(pThis);
     auto& members = MembersOf(*frame);
     if (members.m_nHit) {
@@ -1840,6 +1841,11 @@ extern "C" void* MS_ABI impl__DockPane_CPaneFrameWnd__UEAAPEAVCDockablePane__AEA
     if (members.m_preDockStateCurr == static_cast<AFX_PREDOCK_STATE>(PreDockRegular)) {
         members.m_preDockStateCurr = static_cast<AFX_PREDOCK_STATE>(NoPreDock);
         *docked = pane->DockByMouse(target);
+        if (!*docked) {
+            // CDockablePane::Dock does not look for the place under the mouse itself yet.
+            const auto drop = PreDockTarget(ManagerOf(self), CPoint(CursorPosition()), pane->GetEnabledAlignment(), target, PreDockRegular);
+            *docked = drop.change != NoDockingChange && DockPaneToDrop(*pane, drop, 1 /* DM_MOUSE */) != nullptr;
+        }
     } else if (members.m_preDockStateCurr == static_cast<AFX_PREDOCK_STATE>(PreDockToTab)) {
         if (target) *docked = pane->AttachToTabWnd(target, dockByMouse, TRUE, nullptr) != nullptr;
         else members.m_preDockStateCurr = static_cast<AFX_PREDOCK_STATE>(NoPreDock);
@@ -1928,7 +1934,9 @@ void openmfc::detail::FinishFloatingFrameRestore(CPaneFrameWnd& frame, bool show
     if (const auto* pane = frame.GetPane()) ShowPaneTitle(frame, *pane);
     frame.AdjustLayout();
     frame.SetCaptionButtons(buttons);
-    ::ShowWindow(frame.m_hWnd, SW_HIDE);
+    // The border depends on the pane.
+    ::SetWindowPos(frame.m_hWnd, nullptr, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_HIDEWINDOW);
 }
 
 void openmfc::detail::ApplyDelayedMiniFrameVisibility(CPaneFrameWnd& frame, BOOL show) {

@@ -625,7 +625,7 @@ int CMFCToolBarImages::AddIcon(HICON icon, BOOL alphaBlend) {
         const BitmapDC canvas(image.get());
         if (!canvas.IsReady()) return -1;
         if (!alphaBlend) ::FillRect(canvas, bounds, static_cast<HBRUSH>(Global().brBtnFace.m_hObject));
-        if (icon) ::DrawIconEx(canvas, 0, 0, icon, bounds.Width(), bounds.Height(), 0, nullptr, DI_NORMAL);
+        if (icon) ::DrawIconEx(canvas, 0, 0, icon, 0, 0, 0, nullptr, DI_NORMAL);
     }
     if (alphaBlend) impl__PreMultiplyAlpha_CMFCToolBarImages__SAHPEAUHBITMAP____H_Z(image.get(), m_bAutoCheckPremlt);
     return AddImage(image.get(), alphaBlend);
@@ -1542,19 +1542,23 @@ double LanczosFilter(double x) { return std::abs(x) < 3 ? Sinc(x) * Sinc(x / 3) 
 // How much each source pixel counts for each new pixel. The edges are mirrored,
 // so that the neighbor images of the strip do not matter.
 Weights ResizeWeights(int source, int dest, bool enlarge) {
-    const double scale = static_cast<double>(dest) / source;
+    const double ratio = static_cast<double>(source) / dest;
     const double shift = dest < source ? 0.25 : -0.25;
-    const double width = enlarge ? 1 : 1 / scale;
+    const double width = enlarge ? 1 : ratio;
     const double radius = enlarge ? 2 : 3 * width;
     Weights result(dest);
     for (int i = 0; i < dest; ++i) {
-        const double center = i / scale + shift;
+        const double center = (i + 0.5) * ratio - 0.5 * ratio + shift;
         double sum = 0;
         for (int j = static_cast<int>(std::ceil(center - radius)); j <= center + radius; ++j) {
             const double distance = (j - center) / width;
             const double weight = enlarge ? MitchellFilter(distance) : LanczosFilter(distance);
             const int mirrored = j < 0 ? -j : j < source ? j : 2 * source - j - 1;
-            result[i].push_back({(mirrored % source + source) % source, weight});
+            const int pixel = (mirrored % source + source) % source;
+            const auto known = std::find_if(result[i].begin(), result[i].end(),
+                                            [=](const Contribution& other) { return other.pixel == pixel; });
+            if (known != result[i].end()) known->weight += weight;
+            else result[i].push_back({pixel, weight});
             sum += weight;
         }
         for (auto& contribution : result[i]) contribution.weight /= sum;
@@ -1614,7 +1618,7 @@ BOOL CMFCToolBarImages::SmoothResize(double scale) {
     const auto horizontal = ResizeWeights(size.cx, newSize.cx, scale > 1);
     const auto vertical = ResizeWeights(size.cy, newSize.cy, scale > 1);
     for (int i = 0; i < m_iCount; ++i) {
-        const auto image = CellWithAlpha(m_hbmImageWell, size, i, m_nBitsPerPixel == 32, m_clrTransparent);
+        const auto image = CellWithAlpha(m_hbmImageWell, size, i, BitmapDepth(m_hbmImageWell) == 32, m_clrTransparent);
         RowSpan source{};
         if (!GetAlphaPixels(image.get(), source)) return FALSE;
         ResizeImage(reinterpret_cast<const DWORD*>(source.bits), size, static_cast<DWORD*>(pixels) + i * newSize.cx,

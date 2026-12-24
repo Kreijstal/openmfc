@@ -1,3 +1,4 @@
+#pragma once
 #include <atlimage.h>
 // a module with bitmap and PNG resources, made at run time
 static std::vector<BYTE> Dib(HBITMAP h){ DIBSECTION d; GetObject(h,sizeof d,&d); int bpp=d.dsBm.bmBitsPixel,n=bpp<=8?1<<bpp:0; int st=((d.dsBm.bmWidth*bpp+31)/32)*4; std::vector<BYTE> v(40+n*4+st*d.dsBm.bmHeight); BITMAPINFO*bi=(BITMAPINFO*)v.data(); bi->bmiHeader={40,d.dsBm.bmWidth,d.dsBm.bmHeight,1,(WORD)bpp}; if(n){HDC c=CreateCompatibleDC(0);auto o=SelectObject(c,h);GetDIBColorTable(c,0,n,bi->bmiColors);SelectObject(c,o);DeleteDC(c);} memcpy(v.data()+40+n*4,d.dsBm.bmBits,st*d.dsBm.bmHeight); return v; }

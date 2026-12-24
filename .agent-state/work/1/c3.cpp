@@ -1,2 +1,0 @@
-#include "pc.h"
-void App::Main() { SETUP CSize z; g_log = false; for (int k = 0; k < 2; ++k) { a->mn = CSize(50 - 30 * k, 10); b->mn = CSize(1, 1); e->mn = CSize(20, 40); f->mn = CSize(k, 2); x = Full(l, r); s3->ShowWindow(SW_HIDE); x->GetMinSize(z); printf("%d,%d\n", (int)z.cx, (int)z.cy); x->SetPaneContainer(0, FALSE); x->SetPane(f, FALSE); f->mn = CSize(60, 90); x->GetMinSize(z); printf("%d,%d\n", (int)z.cx, (int)z.cy); s3->ShowWindow(SW_SHOWNA); } }
