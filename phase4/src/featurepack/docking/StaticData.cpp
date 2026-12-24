@@ -57,7 +57,7 @@ extern "C" std::uint32_t impl__m_dockModeGlobal_CDockingManager__1W4AFX_DOCK_TYP
 // Symbol: ?m_nDockSensitivity@CDockingManager@@2HA
 extern "C" std::int32_t impl__m_nDockSensitivity_CDockingManager__2HA = 15;
 // Symbol: ?m_nTimeOutBeforeDockingBarDock@CDockingManager@@2IA
-extern "C" std::uint32_t impl__m_nTimeOutBeforeDockingBarDock_CDockingManager__2IA = 0;
+extern "C" std::uint32_t impl__m_nTimeOutBeforeDockingBarDock_CDockingManager__2IA = 200;
 // Symbol: ?m_nTimeOutBeforeToolBarDock@CDockingManager@@2IA
 extern "C" std::uint32_t impl__m_nTimeOutBeforeToolBarDock_CDockingManager__2IA = 0;
 // Symbol: ?m_nShowAHWndDelay@CMFCAutoHideBar@@2HA
@@ -83,7 +83,7 @@ extern "C" std::int32_t impl__m_nDefaultWidth_CPaneDivider__2HA = 4;
 // Symbol: ?m_bUseSaveBits@CPaneFrameWnd@@2HA
 extern "C" std::int32_t impl__m_bUseSaveBits_CPaneFrameWnd__2HA = 0;
 // Symbol: ?m_nRollTimeOut@CPaneFrameWnd@@2IA
-extern "C" std::uint32_t impl__m_nRollTimeOut_CPaneFrameWnd__2IA = 0;
+extern "C" std::uint32_t impl__m_nRollTimeOut_CPaneFrameWnd__2IA = 250;
 // The CTabbedPane statics are defined in cbarcore.cpp; this unit had a second,
 // unlinked copy of them.
 // Symbol: ?m_bIsTabsAutoColor@CTabbedPane@@1HA

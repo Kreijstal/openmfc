@@ -7,6 +7,7 @@
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/Pane16MsgmapSupport.h"
+#include "detail/PaneFrameMembers.h"
 #include "detail/CPaneFrameWndSupport.h"
 #include "detail/VirtualCall.h"
 
@@ -118,15 +119,9 @@ void* ContainerOf(CMultiPaneFrameWnd& frame, CDockablePane* pane) {
 // Takes a pane that moved elsewhere out of the records of the frame.
 void ForgetPane(CMultiPaneFrameWnd& frame, CBasePane& pane) {
     impl__AddRemovePaneFromGlobalList_CPaneFrameWnd__SAHPEAVCBasePane__H_Z(&pane, FALSE);
-    {
-        std::lock_guard<std::mutex> lock(g_wave2Mutex);
-        const auto entry = g_framePanes.find(&frame);
-        if (entry != g_framePanes.end()) RemovePane(entry->second, &pane);
-    }
     const auto panes = PanesOf(frame);
-    std::lock_guard<std::mutex> lock(g_other6Mutex);
-    auto* state = FindStatePtr(&frame);
-    if (state && state->paneHwnd == pane.m_hWnd) state->paneHwnd = panes.empty() ? nullptr : panes.front()->m_hWnd;
+    auto& embedded = openmfc::detail::MembersOf(frame).m_hEmbeddedBar;
+    if (embedded == pane.m_hWnd) embedded = panes.empty() ? nullptr : panes.front()->m_hWnd;
 }
 
 void CloseIfEmpty(CMultiPaneFrameWnd& frame) {
@@ -571,8 +566,7 @@ extern "C" void* MS_ABI impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDock
     auto* frame = AsFrame(pThis);
     if (!frame->OnBeforeDock()) return nullptr;
     const auto panes = PanesOf(*frame);
-    *wasDocked = !frame->SetPreDockState(static_cast<AFX_PREDOCK_STATE>(PreDockRegular), nullptr,
-                                         static_cast<AFX_DOCK_METHOD>(5) /* DM_STANDARD */);
+    openmfc::detail::DockMultiPaneFrameAtPoint(*frame, CursorPosition(), *wasDocked, 5 /* DM_STANDARD */);
     if (*wasDocked) {
         for (auto* pane : panes) pane->OnAfterDockFromMiniFrame();
     }
@@ -682,12 +676,7 @@ extern "C" void MS_ABI impl__OnShowPane_CMultiPaneFrameWnd__UEAAXPEAVCDockablePa
     auto* frame = AsFrame(pThis);
     Virtual<20>(impl__OnShowPane_CPaneContainerManager__UEAAHPEAVCDockablePane__H_Z)(frame->GetContainerManager(), pBar, bShow);
     if (bShow) {
-        bool delayed = false;
-        {
-            std::lock_guard<std::mutex> lock(g_other6Mutex);
-            if (const auto* state = FindStatePtr(frame)) delayed = state->delayShow;
-        }
-        if (!delayed) ::ShowWindow(frame->m_hWnd, SW_SHOWNOACTIVATE);
+        if (!openmfc::detail::MembersOf(*frame).m_bDelayShow) ::ShowWindow(frame->m_hWnd, SW_SHOWNOACTIVATE);
         frame->OnSetRollUpTimer();
     } else if (!frame->GetVisiblePaneCount()) {
         ::ShowWindow(frame->m_hWnd, SW_HIDE);

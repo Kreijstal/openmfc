@@ -44,19 +44,8 @@ CMenuImages::IMAGES_IDS CMFCCaptionButton::GetIconID(BOOL horizontal, BOOL maxim
 
 void CMFCCaptionButton::OnDraw(CDC* dc, BOOL active, BOOL horizontal, BOOL maximized, BOOL disabled) {
     if (!dc || !dc->GetSafeHdc() || m_bHidden) return;
-    const HDC hdc = dc->GetSafeHdc();
-    CRect bounds = GetRect();
-    const bool inactive = disabled || !m_bEnabled;
-    const int image = GetIconID(horizontal, maximized);
-    if (image == 5) {
-        UINT flags = DFCS_CAPTIONCLOSE;
-        if (inactive) flags |= DFCS_INACTIVE;
-        if (m_bPushed) flags |= DFCS_PUSHED;
-        if (m_bFocused) flags |= DFCS_HOT;
-        ::DrawFrameControl(hdc, bounds, DFC_CAPTION, flags);
-    } else {
-        CMFCVisualManager::GetInstance()->OnDrawCaptionButton(dc, this, active, horizontal, maximized, inactive, image);
-    }
+    // The visual manager finds the image itself.
+    CMFCVisualManager::GetInstance()->OnDrawCaptionButton(dc, this, active, horizontal, maximized, disabled || !m_bEnabled, -1);
 }
 
 // Symbol: ?GetHit@CMFCCaptionButton@@UEBAIXZ

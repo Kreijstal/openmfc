@@ -1,6 +1,7 @@
 #include "Pane16MsgmapSupport.h"
 #include "detail/MessageMapEntries.h"
 #include "detail/MultiPaneFrameSupport.h"
+#include "detail/PaneFrameMembers.h"
 extern "C" void impl__OnSize_CPaneDivider__IEAAXIHH_Z();
 extern "C" void impl__OnNcDestroy_CPaneDivider__IEAAXXZ();
 extern "C" void impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z();
@@ -17,7 +18,6 @@ extern "C" void impl__OnIdleUpdateCmdUI_CMultiPaneFrameWnd__IEAA_J_K_J_Z();
 extern "C" void impl__OnCheckEmptyState_CMultiPaneFrameWnd__IEAA_J_K_J_Z();
 
 extern "C" UINT impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA;
-extern "C" UINT impl__AFX_WM_UPDATETOOLTIPS__3IA;
 
 const AFX_MSGMAP* AFXAPI gbm_CMultiPaneFrameWnd() { return &classCPaneFrameWnd_msgmap; }
 namespace openmfc { namespace detail { namespace pane16msgmap {
@@ -82,41 +82,9 @@ const AFX_MSGMAP_ENTRY dividerEntries[] = {
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
 }
-namespace frame_map {
-using ThisClass = CPaneFrameWnd;
-const AFX_MSGMAP_ENTRY paneFrameEntries[] = {
-    ON_WM_CREATE()
-    ON_WM_CLOSE()
-    ON_WM_DESTROY()
-    ON_WM_GETMINMAXINFO()
-    ON_WM_SIZE()
-    ON_WM_TIMER()
-    ON_WM_MOVING()
-    ON_WM_MOUSEMOVE()
-    ON_WM_LBUTTONUP()
-    ON_MESSAGE(WM_ENTERSIZEMOVE, &ThisClass::OnEnterSizeMove)
-    ON_MESSAGE(WM_EXITSIZEMOVE, &ThisClass::OnExitSizeMove)
-    ON_MESSAGE(WM_NCLBUTTONDOWN, &ThisClass::OnCaptionButtonDown)
-    ON_MESSAGE(WM_NCCALCSIZE, &ThisClass::OnCaptionNcCalcSize)
-    ON_MESSAGE(WM_NCHITTEST, &ThisClass::OnCaptionHitTest)
-    ON_MESSAGE(WM_NCMOUSEMOVE, &ThisClass::OnCaptionMouseMove)
-    ON_MESSAGE(WM_NCMOUSELEAVE, &ThisClass::OnCaptionMouseLeave)
-    ON_MESSAGE(WM_NCPAINT, &ThisClass::OnCaptionPaint)
-    ON_MESSAGE(WM_NCACTIVATE, &ThisClass::OnCaptionPaint)
-    ON_MESSAGE(WM_KEYDOWN, &ThisClass::OnPaneDragKey)
-    ON_MESSAGE(WM_KEYUP, &ThisClass::OnPaneDragKey)
-    ON_MESSAGE(WM_CAPTURECHANGED, &ThisClass::OnCaptureChanged)
-    ON_MESSAGE(WM_CANCELMODE, &ThisClass::OnCancelPaneDrag)
-    OPENMFC_MAP_ENTRY(WM_SETTINGCHANGE, 0, 0, 0, AfxSig_v_u_cs, &ThisClass::OnSettingChange)
-    ON_REGISTERED_MESSAGE(impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, &ThisClass::OnCheckEmptyState)
-    ON_REGISTERED_MESSAGE(impl__AFX_WM_UPDATETOOLTIPS__3IA, &ThisClass::OnUpdateToolTips)
-    OPENMFC_MAP_ENTRY(WM_NCLBUTTONDBLCLK, 0, 0, 0, AfxSig_l_w_l, &ThisClass::OnCaptionDoubleClick)
-    {0, 0, 0, 0, AfxSig_end, nullptr}
-};
-}
 }
 const AFX_MSGMAP classCMultiPaneFrameWnd_msgmap = { gbm_CMultiPaneFrameWnd, multi_frame_map::entries };
 const AFX_MSGMAP classCPaneDivider_msgmap = { gbm_CPaneDivider, divider_map::dividerEntries };
-const AFX_MSGMAP classCPaneFrameWnd_msgmap = { gbm_CPaneFrameWnd, frame_map::paneFrameEntries };
+const AFX_MSGMAP classCPaneFrameWnd_msgmap = { gbm_CPaneFrameWnd, openmfc::detail::paneFrameMessages };
 const AFX_MSGMAP classCPaneTrackingWnd_msgmap = { gbm_CPaneTrackingWnd, openmfc::message_maps::Entries(openmfc::message_maps::CPaneTrackingWnd) };
 } } }  // namespace openmfc::detail::pane16msgmap

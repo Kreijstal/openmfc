@@ -987,6 +987,8 @@ extern "C" void MS_ABI impl__OnActivateFrame_CDockingManager__UEAAXH_Z(CDockingM
 extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager* manager) {
     if (manager) ExtrasOf(manager).menuShown = false;
 }
+extern "C" void MS_ABI impl__SetDockingTimer_CPaneFrameWnd__QEAAXI_Z(void*, unsigned int);
+extern "C" void MS_ABI impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(void*);
 // Symbol: ?OnMoveMiniFrame@CDockingManager@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(CDockingManager* pThis, CWnd* pFrame) {
     // The drag itself shows the preview. Here a frame that rests over a place docks at once,
@@ -995,7 +997,11 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(C
     auto* frame = pFrame && pFrame->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd)) ? static_cast<CPaneFrameWnd*>(pFrame) : nullptr;
     POINT cursor{};
     if (!state || !frame || !::GetCursorPos(&cursor)) return FALSE;
-    if (pThis->FrameFromPoint(CPoint(cursor), frame, TRUE)) return TRUE;
+    if (auto* other = pThis->FrameFromPoint(CPoint(cursor), frame, TRUE)) {
+        if (frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass()) && !(frame->GetDockingMode() & 2 /* DT_STANDARD */))
+            static_cast<CMultiPaneFrameWnd*>(other)->DockFrame(frame, static_cast<AFX_DOCK_METHOD>(1) /* DM_MOUSE */);
+        return TRUE;
+    }
     auto* pane = AsDockablePane(frame->GetFirstVisiblePane());
     if (!pane) return TRUE;
 
@@ -1006,6 +1012,8 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(C
     constexpr auto byMouse = static_cast<AFX_DOCK_METHOD>(1);   // DM_MOUSE
     if (status == NoDockingChange) {
         extras.status = status;
+        extras.target = nullptr;
+        impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(frame);
         return frame->SetPreDockState(static_cast<AFX_PREDOCK_STATE>(NoPreDock), nullptr, byMouse);
     }
     if (pane->GetDockingMode() & 2 /* DT_STANDARD */) return TRUE;
@@ -1014,10 +1022,13 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(C
         extras.status = status;
         extras.target = target;
         extras.since = now;
+        impl__SetDockingTimer_CPaneFrameWnd__QEAAXI_Z(frame, impl__m_nTimeOutBeforeDockingBarDock_CDockingManager__2IA);
         return TRUE;
     }
-    if (now - extras.since < impl__m_nTimeOutBeforeDockingBarDock_CDockingManager__2IA) return TRUE;
+    // The timer can come a little early on this clock.
+    if (now - extras.since + 20 < impl__m_nTimeOutBeforeDockingBarDock_CDockingManager__2IA) return TRUE;
     extras.status = NoDockingChange;
+    impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(frame);
     return frame->SetPreDockState(static_cast<AFX_PREDOCK_STATE>(status == DelayDockToTab ? PreDockToTab : PreDockRegular),
                                   target, byMouse);
 }
@@ -2419,16 +2430,13 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
         }
     }
     for (auto& item : restored.floating) {
-        auto* frame = item.get();
+        // From here on the frame goes away with its window. SetDockState destroys it when its pane is gone.
+        auto* frame = item.release();
+        frame->AutoDestroyWithWindow();
         if (frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
             openmfc::detail::Virtual<121>(impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
         else
             openmfc::detail::Virtual<121>(impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
-        if (frame->m_hWnd) {
-            openmfc::detail::Virtual<9>(impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z)(&manager, frame);
-            frame->AutoDestroyWithWindow();
-            item.release();
-        }
     }
     std::unordered_set<HWND> reservedEdges;
     for (auto* pane : state.panes) {

@@ -487,10 +487,10 @@ CPaneFrameWnd* CreatePaneFrame(CPane& pane, CFrameWnd* owner, CDockingManager* m
     std::unique_ptr<CPaneFrameWnd> frame(static_cast<CPaneFrameWnd*>(type->CreateObject()));
     if (!frame) return nullptr;
     frame->SetDockingManager(manager);
-    constexpr DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME;
+    // The frame paints its caption and border itself.
     std::wstring title(::GetWindowTextLengthW(pane.m_hWnd) + 1, L'\0');
     ::GetWindowTextW(pane.m_hWnd, title.data(), static_cast<int>(title.size()));
-    if (!frame->Create(title.c_str(), style, rect, owner, nullptr)) return nullptr;
+    if (!frame->Create(title.c_str(), WS_POPUP, rect, owner, nullptr)) return nullptr;
     frame->AutoDestroyWithWindow();
     return frame.release();
 }
@@ -655,6 +655,8 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
         state.floatRestore = restore;
     }
     mini->AddPane(&pane);
+    // The border depends on the pane.
+    ::SetWindowPos(mini->m_hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     RECT client{};
     ::GetClientRect(mini->m_hWnd, &client);
     ::SetWindowPos(window, nullptr, 0, 0, client.right, client.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -735,11 +737,12 @@ bool openmfc::detail::RestorePaneInFloatingFrame(
         state.visible = visible;
         if (restore) state.floatRestore = *restore;
     }
-    manager.DockPane(&pane);
+    AddDockingPane(&manager, &pane);
     auto& docking = EnsureDockingState(&manager);
     docking.floatingPanes.insert(&pane);
     if (!visible) docking.hiddenPanes.insert(&pane);
-    frame.CPaneFrameWnd::AddPane(&pane);
+    if (frame.IsKindOf(CMultiPaneFrameWnd::GetThisClass())) frame.CPaneFrameWnd::AddPane(&pane);
+    else frame.AddPane(&pane);
     if (previous != frame.m_hWnd)
         openmfc::detail::Virtual<138>(impl__OnAfterChangeParent_CPane__UEAAXPEAVCWnd___Z)(&pane,
             static_cast<CWnd*>(CWnd::FromHandlePermanent(previous)));
