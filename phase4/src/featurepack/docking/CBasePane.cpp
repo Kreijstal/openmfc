@@ -266,6 +266,7 @@ extern "C" int MS_ABI impl__CreateEx_CBasePane__UEAAHKPEB_W0KAEBUtagRECT__PEAVCW
     pThis->m_dwControlBarStyle = controlBarStyle;
     if (!pThis->CWnd::CreateEx(dwStyleEx, lpszClassName, lpszWindowName, dwStyle, rect, pParentWnd, nID, pContext))
         return FALSE;
+    pThis->m_hWndOwner = pParentWnd->GetSafeHwnd();
     pThis->m_bIsDlgControl = pParentWnd->IsKindOf(RUNTIME_CLASS(CDialog));
     pThis->m_pDockSite = reinterpret_cast<CDockSite*>(pThis->GetParentFrame());
     return TRUE;

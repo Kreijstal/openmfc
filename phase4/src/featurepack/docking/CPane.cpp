@@ -257,7 +257,6 @@ BOOL DockResizablePane(CDockablePane& pane, CBasePane* target, const RECT* bound
 
 namespace {
 // With another method the pane only becomes a child of the site.
-bool FindsRow(AFX_DOCK_METHOD method) { return method == DM_MOUSE || method == DM_DBL_CLICK || method == DM_RECT; }
 }
 
 // Symbol: ?Dock@CPane@@MEAAHPEAVCBasePane@@PEBUtagRECT@@W4AFX_DOCK_METHOD@@@Z
@@ -290,13 +289,6 @@ extern "C" int MS_ABI impl__Dock_CPane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_D
     const auto method = static_cast<AFX_DOCK_METHOD>(dockMethod);
     pThis->PrepareToDock(site, method);
     site->DockPane(pThis, method, lpRect);
-    if (!pThis->m_pDockBarRow && FindsRow(method)) {
-        // The site left the choice of the row to the pane.
-        RECT recent = pThis->m_recentDockInfo.m_layout.m_recentSliderInfo.m_rectDockedRect;
-        ::MapWindowPoints(site->m_hWnd, nullptr, Points(recent), 2);
-        openmfc::detail::mfccore::DockBarInSite(*site, *pThis, method == DM_DBL_CLICK ? &recent : lpRect);
-        openmfc::detail::mfccore::RelayoutBarOwner(*pThis);
-    }
     if (manager) {
         AddDockingPane(manager, pThis);
         EnsureDockingState(manager).floatingPanes.erase(pThis);
