@@ -5,6 +5,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/VisualManagerDrawing.h"
+#include "detail/VisualManagerResources.h"
 #include <uxtheme.h>
 #include <vssym32.h>
 #include "detail/RibbonElementSideState.h"
@@ -40,6 +41,7 @@ extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__H
     void*, HTHEME, CDC*, int, int, CString, CRect, DWORD, int, COLORREF);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
 extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 
 // Windows that follow a change of the look
@@ -108,6 +110,9 @@ const Look& Of(const CMFCVisualManager* manager) { return *static_cast<const Loo
 // afxext.h
 enum { SBPS_NOBORDERS = 0x0100, SBPS_POPOUT = 0x0200, SBPS_DISABLED = 0x04000000 };
 enum : UINT { TBBS_CHECKED = 0x00010000, TBBS_PRESSED = 0x00020000, TBBS_DISABLED = 0x00040000, TBBS_INDETERMINATE = 0x00100000 };
+
+// AFX_HTCLOSE, AFX_HTMAXBUTTON and AFX_HTMINBUTTON of afxbasepane.h
+enum : UINT { HitClose = HTOBJECT, HitMaximize = HTHELP + 5, HitMinimize = HTHELP + 6 };
 
 // Images of CMenuImages (afxmenuimages.h) and their colours.
 enum Image {
@@ -323,6 +328,8 @@ struct PaneInfo {
 
 namespace openmfc::detail::visual {
 namespace {
+bool HasRibbonCaption(CWnd* window);
+
 // Parts that the looks and the ribbon draw alike are below; these are the tabs.
 const CMFCTabCtrl* StyledTabs(const CMFCBaseTabCtrl* tabs) {
     return tabs && tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) ? static_cast<const CMFCTabCtrl*>(tabs) : nullptr;
@@ -775,7 +782,9 @@ extern "C" unsigned long MS_ABI impl__GetSmartDockingHighlightToneColor_CMFCVisu
 
 // Symbol: ?OnSetWindowRegion@CMFCVisualManager@@UEAAHPEAVCWnd@@VCSize@@@Z
 extern "C" int MS_ABI impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(
-    CMFCVisualManager* pThis, CWnd* pWnd, CSize sizeWindow) { return FALSE; }
+    CMFCVisualManager* pThis, CWnd* pWnd, CSize sizeWindow) {
+    return openmfc::detail::visual::HasRibbonCaption(pWnd) && openmfc::detail::visual::SetWindowRegion(pWnd, sizeWindow);
+}
 // Symbol: ?OnActivateApp@CMFCVisualManager@@UEAAXPEAVCWnd@@H@Z
 extern "C" void MS_ABI impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z(
     CMFCVisualManager* pThis, CWnd* pWnd, int bActive) {}
@@ -1359,8 +1368,14 @@ bool IsHot(const CMFCRibbonElementState& state) { return state.bIsHighlighted ||
 }
 
 namespace {
+CString WindowText(HWND window) {
+    std::vector<wchar_t> buffer(::GetWindowTextLengthW(window) + 1);
+    return CString(buffer.data(), ::GetWindowTextW(window, buffer.data(), static_cast<int>(buffer.size())));
+}
+
 HICON SmallIcon(HWND window) {
-    if (const auto icon = ::SendMessageW(window, WM_GETICON, ICON_SMALL, 0)) return reinterpret_cast<HICON>(icon);
+    for (const WPARAM size : {ICON_SMALL, ICON_BIG})
+        if (const auto icon = ::SendMessageW(window, WM_GETICON, size, 0)) return reinterpret_cast<HICON>(icon);
     if (const auto icon = ::GetClassLongPtrW(window, GCLP_HICONSM)) return reinterpret_cast<HICON>(icon);
     return ::LoadIconW(nullptr, IDI_APPLICATION);
 }
@@ -1628,8 +1643,7 @@ void CMFCVisualManager::OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* bar, CRect 
         rectText.left = std::max<int>(rectText.left, rectCaption.left + width);
     }
 
-    std::vector<wchar_t> buffer(::GetWindowTextLengthW(frame) + 1);
-    const CString title(buffer.data(), ::GetWindowTextW(frame, buffer.data(), static_cast<int>(buffer.size())));
+    const CString title = WindowText(frame);
     const TextScope scope(pDC, CLR_INVALID, Handle(Global().fontBold));
     if (title.IsEmpty() || rectText.IsRectEmpty()) return;
     SIZE extent{};
@@ -2411,18 +2425,269 @@ void ExtendMenuButton(CMFCToolBarMenuButton* button, CRect* rect) {
     }
 }
 
-CMFCRibbonBar* RibbonBar(CWnd* window) { (void)window; return nullptr; }
+CMFCRibbonBar* RibbonBar(CWnd* window) {
+    if (!window || !window->m_hWnd || !(window->IsKindOf(RUNTIME_CLASS(CFrameWndEx)) || window->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))) return nullptr;
+    for (HWND child = ::GetWindow(window->m_hWnd, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+        auto* bar = static_cast<CWnd*>(CWnd::FromHandlePermanent(child));
+        if (bar && bar->IsKindOf(RUNTIME_CLASS(CMFCRibbonBar))) return static_cast<CMFCRibbonBar*>(bar);
+    }
+    return nullptr;
+}
 BOOL HasRibbon(CWnd* window) {
+    const auto* bar = RibbonBar(window);
+    return bar && ::IsWindowVisible(bar->m_hWnd);
+}
+
+namespace {
+bool HasRibbonCaption(CWnd* window) {
     const auto* bar = RibbonBar(window);
     return bar && bar->m_bReplaceFrameCaption && ::IsWindowVisible(bar->m_hWnd);
 }
-BOOL SetWindowRegion(CWnd*, CSize) { return FALSE; }
-BOOL IsActive(const CMapPtrToPtr&, CWnd*) { return FALSE; }
-BOOL Activate(CMapPtrToPtr&, CWnd*, BOOL) { return FALSE; }
-void DrawNcButton(CDC*, CRect, UINT, int, BOOL, HANDLE) {}
-void DrawNcText(CDC*, CRect, const CString*, const CString*, BOOL, BOOL, BOOL, BOOL, COLORREF) {}
-void DrawNcCaption(CDC*, CRect, DWORD, DWORD, const CString*, const CString*, HICON, BOOL, BOOL, BOOL, const CObList*) {}
-BOOL PaintFrame(CWnd*, const CObList*, CRect, BOOL) { return FALSE; }
+bool IsComposed() { return impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(&Global()) != FALSE; }
+
+// Office 2007 draws all frames itself, the look of Windows 7 only those with a ribbon in the caption.
+CMFCVisualManagerOffice2007* CurrentOffice2007() {
+    auto* manager = CMFCVisualManager::GetInstance();
+    return manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2007)) ? static_cast<CMFCVisualManagerOffice2007*>(manager) : nullptr;
+}
+
+// The parts of an Office 2007 style that belong to the frame, in the order of the public header.
+struct FrameStyle {
+    struct Members : CMFCVisualManagerOffice2007 { using CMFCVisualManagerOffice2007::_styleData; using CMFCVisualManagerOffice2007::m_bNcTextCenter; };
+    explicit FrameStyle(CMFCVisualManagerOffice2007& manager)
+        : center(static_cast<Members&>(manager).m_bNcTextCenter),
+          resources(*reinterpret_cast<OfficeResources*>(static_cast<Members&>(manager)._styleData)) {}
+
+    enum { CloseImages = 4, RestoreImages = 6, MaximizeImages = 8, MinimizeImages = 10 };
+    enum { ButtonBack = 3, Border = 6, Caption = 8 };
+    enum { ActiveText = 4, InactiveText, ActiveTitle, InactiveTitle };
+    CMFCControlRenderer& Part(int part) const { return resources.renderers[part]; }
+    COLORREF Text(BOOL active) const { return resources.colors[active ? ActiveText : InactiveText]; }
+    COLORREF Title(BOOL active) const { return resources.colors[active ? ActiveTitle : InactiveTitle]; }
+
+    BOOL center;
+    OfficeResources& resources;
+};
+
+// The width of the frame around the caption.
+int FrameBorder(DWORD style) {
+    const bool sizes = (style & WS_THICKFRAME) != 0, caption = (style & (WS_BORDER | WS_DLGFRAME)) != 0;
+    if (!sizes && !caption) return 0;
+    return ::GetSystemMetrics(sizes && caption ? SM_CXFRAME : SM_CXFIXEDFRAME);
+}
+
+void DrawStyledButton(const FrameStyle& style, CDC* dc, const CRect& rect, UINT command, int state, BOOL reduced, BOOL active) {
+    int images;
+    switch (command) {
+    case SC_CLOSE: images = FrameStyle::CloseImages; break;
+    case SC_RESTORE: images = FrameStyle::RestoreImages; break;
+    case SC_MAXIMIZE: images = FrameStyle::MaximizeImages; break;
+    case SC_MINIMIZE: images = FrameStyle::MinimizeImages; break;
+    default: return;
+    }
+    const int size = reduced ? 1 : 0;
+    const bool pressed = state == CMFCVisualManager::ButtonsIsPressed, hot = state == CMFCVisualManager::ButtonsIsHighlighted;
+    if (active && (pressed || hot)) style.Part(FrameStyle::ButtonBack + size).Draw(dc, rect, pressed ? 1 : 0);
+    enum { Regular, Hot, Pressed, Inactive };
+    enum { AlignCenter = 1 };
+    auto& list = style.resources.images[images + size];
+    list.DrawEx(dc, rect, !active ? Inactive : pressed ? Pressed : hot ? Hot : Regular, AlignCenter, AlignCenter);
+}
+}
+
+BOOL SetWindowRegion(CWnd* window, CSize size) {
+    if (!window || !window->m_hWnd || IsComposed()) return FALSE;
+    // Round corners. The window owns the region.
+    const auto line = [&](int inset, int from, int to) { return ::CreateRectRgn(inset, from, std::max<int>(size.cx - inset, inset), std::max(to, from)); };
+    const HRGN region = line(0, 3, size.cy - 3);
+    for (const HRGN part : {line(3, 0, 1), line(1, 1, 3), line(1, size.cy - 3, size.cy - 1), line(3, size.cy - 1, size.cy)}) {
+        ::CombineRgn(region, region, part, RGN_OR);
+        ::DeleteObject(part);
+    }
+    ::SetWindowRgn(window->m_hWnd, region, TRUE);
+    return TRUE;
+}
+
+BOOL IsActive(const CMapPtrToPtr& active, CWnd* window) {
+    void* state = nullptr;
+    return !window || !active.Lookup(window->m_hWnd, state) || state != nullptr;
+}
+
+BOOL Activate(CMapPtrToPtr& active, CWnd* window, BOOL state) {
+    if (!window || !window->m_hWnd || IsComposed()) return FALSE;
+    auto* office = CurrentOffice2007();
+    if (office ? !office->IsOwnerDrawCaption() : !HasRibbonCaption(window)) return FALSE;
+    active.SetAt(window->m_hWnd, reinterpret_cast<void*>(static_cast<INT_PTR>(state != FALSE)));
+    window->SendMessage(WM_NCPAINT, 0, 0);
+    return TRUE;
+}
+
+void DrawNcButton(CDC* dc, CRect rect, UINT command, int state, BOOL active, HANDLE theme) {
+    if (!Handle(dc)) return;
+    if (theme) {
+        int part;
+        switch (command) {
+        case SC_CLOSE: part = WP_CLOSEBUTTON; break;
+        case SC_RESTORE: part = WP_RESTOREBUTTON; break;
+        case SC_MAXIMIZE: part = WP_MAXBUTTON; break;
+        case SC_MINIMIZE: part = WP_MINBUTTON; break;
+        case SC_CONTEXTHELP: part = WP_HELPBUTTON; break;
+        default: return;
+        }
+        const int look = state == CMFCVisualManager::ButtonsIsPressed ? CBS_PUSHED : state == CMFCVisualManager::ButtonsIsHighlighted ? CBS_HOT : CBS_NORMAL;
+        ::DrawThemeBackground(theme, Handle(dc), part, look, rect, nullptr);
+        return;
+    }
+    if (auto* office = CurrentOffice2007()) {
+        const CSize size = office->CaptionButtonSize(FALSE), reducedSize = office->CaptionButtonSize(TRUE);
+        const bool reduced = size.cy != reducedSize.cy && rect.Width() == reducedSize.cx && rect.Height() == reducedSize.cy;
+        DrawStyledButton(FrameStyle(*office), dc, rect, command, state, reduced, active);
+    }
+}
+
+void DrawNcText(CDC* dc, CRect bounds, const CString* title, const CString* document, BOOL prefix,
+                BOOL active, BOOL rtl, BOOL center, COLORREF glassText) {
+    const HDC target = Handle(dc);
+    const auto* office = CurrentOffice2007();
+    if (!target || !office) return;
+    const FrameStyle style(*const_cast<CMFCVisualManagerOffice2007*>(office));
+    struct Segment {
+        CString text;
+        COLORREF color;
+        int width;
+    };
+    const auto segment = [&](const CString* text, COLORREF color) {
+        Segment result{text ? *text : CString(), color, 0};
+        SIZE extent{};
+        ::GetTextExtentPoint32W(target, result.text.GetString(), result.text.GetLength(), &extent);
+        result.width = extent.cx;
+        return result;
+    };
+    // The document comes first if the style of the frame says so.
+    Segment first = segment(title, style.Title(active)), second = segment(document, style.Text(active));
+    if (prefix) std::swap(first, second);
+
+    const int width = first.width + second.width;
+    if (width && width < bounds.Width()) {
+        if (center) bounds.left += (bounds.Width() - width) / 2;
+        bounds.right = bounds.left + width;
+    }
+    const int oldMode = ::SetBkMode(target, TRANSPARENT);
+    const COLORREF oldColor = ::GetTextColor(target);
+    const UINT format = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX | (rtl ? DT_RTLREADING : 0);
+    for (const auto* part : {&first, &second}) {
+        if (part->text.IsEmpty() || bounds.left >= bounds.right) continue;
+        CRect rect = bounds;
+        if (rtl) rect.left = std::max(rect.left, rect.right - part->width);
+        if (glassText != CLR_INVALID) {
+            impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+                &Global(), nullptr, dc, 0, 0, part->text, rect, format, 10, glassText);
+        } else {
+            ::SetTextColor(target, part->color);
+            Text(dc, part->text, rect, format);
+        }
+        if (rtl) bounds.right -= part->width;
+        else bounds.left += part->width;
+    }
+    ::SetBkMode(target, oldMode);
+    ::SetTextColor(target, oldColor);
+}
+
+void DrawNcCaption(CDC* dc, CRect bounds, DWORD style, DWORD extended, const CString* title,
+                   const CString* document, HICON icon, BOOL prefix, BOOL active, BOOL center, const CObList* buttons) {
+    auto* office = CurrentOffice2007();
+    if (!Handle(dc) || !office || bounds.IsRectEmpty()) return;
+    const FrameStyle look(*office);
+
+    // The caption is composed in memory so that the text does not flicker.
+    CDC memory;
+    CBitmap bitmap;
+    if (!memory.Attach(::CreateCompatibleDC(Handle(dc)))) return;
+    bitmap.Attach(::CreateCompatibleBitmap(Handle(dc), bounds.Width(), bounds.Height()));
+    const HDC target = memory.m_hDC;
+    const HGDIOBJ oldBitmap = ::SelectObject(target, bitmap.GetSafeHandle());
+    ::BitBlt(target, 0, 0, bounds.Width(), bounds.Height(), Handle(dc), bounds.left, bounds.top, SRCCOPY);
+
+    look.Part(FrameStyle::Caption).Draw(&memory, bounds, active ? 0 : 1);
+
+    const int border = FrameBorder(style);
+    const bool maximized = (style & WS_MAXIMIZE) != 0;
+    CRect area = bounds;
+    area.DeflateRect(border, 0);
+    if (maximized) area.top += border;
+    if (icon) {
+        enum { Margin = 5 };
+        const CSize size(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
+        ::DrawIconEx(target, area.left + Margin, area.top + std::max<int>(area.Height() - size.cy, 0) / 2, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
+        area.left += size.cx + 2 * Margin;
+    }
+    for (auto position = buttons ? buttons->GetHeadPosition() : CObList::POSITION{}; position != nullptr;) {
+        const auto* button = static_cast<const CMFCCaptionButton*>(buttons->GetNext(position));
+        if (!button) continue;
+        UINT command = 0;
+        switch (button->m_nHit) {
+        case HitClose: command = SC_CLOSE; break;
+        case HitMaximize: command = maximized ? SC_RESTORE : SC_MAXIMIZE; break;
+        case HitMinimize: command = style & WS_MINIMIZE ? SC_RESTORE : SC_MINIMIZE; break;
+        }
+        CRect rect = button->GetRect();
+        area.right = std::min(area.right, rect.left);
+        if (maximized) rect.OffsetRect(border, border);
+        const int state = !button->m_bFocused ? CMFCVisualManager::ButtonsIsRegular : button->m_bPushed ? CMFCVisualManager::ButtonsIsPressed : CMFCVisualManager::ButtonsIsHighlighted;
+        DrawStyledButton(look, &memory, rect, command, state, FALSE, active);
+    }
+    --area.right;
+    const HGDIOBJ font = look.resources.captionFont.GetSafeHandle(), oldFont = font ? ::SelectObject(target, font) : nullptr;
+    DrawNcText(&memory, area, title, document, prefix, active, (extended & WS_EX_LAYOUTRTL) != 0, center, CLR_INVALID);
+    if (oldFont) ::SelectObject(target, oldFont);
+
+    ::BitBlt(Handle(dc), bounds.left, bounds.top, bounds.Width(), bounds.Height(), target, 0, 0, SRCCOPY);
+    ::SelectObject(target, oldBitmap);
+}
+
+BOOL PaintFrame(CWnd* window, const CObList* buttons, CRect redraw, BOOL active) {
+    auto* office = CurrentOffice2007();
+    if (!window || !window->m_hWnd) return FALSE;
+    if (!office) return !IsComposed() && HasRibbonCaption(window);
+    if (!office->IsOwnerDrawCaption()) return TRUE;
+
+    const HWND handle = window->m_hWnd;
+    const HDC target = ::GetWindowDC(handle);
+    if (!target) return TRUE;
+    CRect frame, client;
+    ::GetWindowRect(handle, frame);
+    ::GetClientRect(handle, client);
+    ::MapWindowPoints(handle, nullptr, reinterpret_cast<POINT*>(&client), 2);
+    client.OffsetRect(-frame.left, -frame.top);
+    frame.OffsetRect(-frame.left, -frame.top);
+    if (!redraw.IsRectEmpty()) ::IntersectClipRect(target, redraw.left, redraw.top, redraw.right, redraw.bottom);
+    ::ExcludeClipRect(target, client.left, client.top, client.right, client.bottom);
+
+    CDC dc;
+    dc.Attach(target);
+    const FrameStyle look(*office);
+    const DWORD style = static_cast<DWORD>(::GetWindowLongW(handle, GWL_STYLE)), extended = static_cast<DWORD>(::GetWindowLongW(handle, GWL_EXSTYLE));
+    const int border = FrameBorder(style);
+    const bool ribbon = HasRibbonCaption(window), maximized = (style & WS_MAXIMIZE) != 0;
+    CRect caption = frame;
+    caption.bottom = border + (ribbon ? 0 : ::GetSystemMetrics(SM_CYCAPTION));
+    if (!ribbon) {
+        const HICON icon = SmallIcon(handle);
+        const CString title = WindowText(handle), document;
+        // The border of a maximized window is outside of the screen.
+        if (maximized) {
+            caption.InflateRect(border, 0);
+            caption.top -= border;
+        }
+        DrawNcCaption(&dc, caption, style, extended, &title, &document, icon, (style & FWS_PREFIXTITLE) != 0, active, look.center, buttons);
+    } else if (!maximized) {
+        look.Part(FrameStyle::Caption).DrawFrame(&dc, caption, active ? 0 : 1);
+    }
+    if (!maximized) look.Part(FrameStyle::Border).DrawFrame(&dc, CRect(0, caption.bottom, frame.right, frame.bottom), active ? 0 : 1);
+    ::ReleaseDC(handle, dc.Detach());
+    return TRUE;
+}
+
 namespace {
 bool IsPanelButton(const CMFCRibbonButton* button) { return openmfc::ribbon_side::IsKindOf(button, "CMFCRibbonDefaultPanelButton"); }
 

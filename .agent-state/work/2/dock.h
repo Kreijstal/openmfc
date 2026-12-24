@@ -58,8 +58,11 @@ struct Pane:CDockablePane{
   void EnterDragMode(BOOL b)override{L("%s.EnterDragMode(%d)",n,b);}
   void SetDockState(CDockingManager*m)override{L("%s.SetDockState(%d)",n,m!=0);CDockablePane::SetDockState(m);}
   CMFCAutoHideBar*SetAutoHideMode(BOOL b,DWORD a,CMFCAutoHideBar*c,BOOL t)override{L("%s.SetAutoHideMode(%d,%lx,%d,%d)",n,b,a,c!=0,t);return CDockablePane::SetAutoHideMode(b,a,c,t);}
+  static bool msgs; void OnUpdateCmdUI(CFrameWnd*f,BOOL d)override{ if(msgs)P("%s.OnUpdateCmdUI(%s,%d)",n,W(f).c_str(),d); CDockablePane::OnUpdateCmdUI(f,d);} 
+  LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(msgs&&logging){ if(m==WM_WINDOWPOSCHANGING){ auto*p=(WINDOWPOS*)l; P("%s:poschanging %x after=%d %d,%d %dx%d",n,p->flags,p->hwndInsertAfter!=0,p->x,p->y,p->cx,p->cy);} else if(m==WM_IDLEUPDATECMDUI)P("%s:idle %d",n,(int)w); else if(m==WM_NCPAINT)P("%s:ncpaint",n);} Deeper d; return CDockablePane::WindowProc(m,w,l);}
   void Slide(BOOL b,BOOL t)override{L("%s.Slide(%d,%d)",n,b,t);CDockablePane::Slide(b,t);}
 };
+bool Pane::msgs=false;
 #define F_(...) L("F" __VA_ARGS__)
 struct MF:CMultiPaneFrameWnd{
   DECLARE_SERIAL(MF)

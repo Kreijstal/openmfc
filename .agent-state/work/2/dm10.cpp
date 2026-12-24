@@ -1,0 +1,8 @@
+#include "mfs.h"
+int main(){ World w; SetUnhandledExceptionFilter(Crash); Mgr&m=w.fr.m(); auto Dump=[&](const char*t,BOOL b){ CMenu k; k.CreatePopupMenu(); m.BuildPanesMenu(k,b); printf("%s:",t); for(int i=0;i<k.GetMenuItemCount();++i){ CString s; k.GetMenuString(i,s,MF_BYPOSITION); printf(" %u'%ls'",k.GetMenuItemID(i),(LPCWSTR)s);} puts(""); };
+ Dump("only panes",FALSE); Dump("tb only",TRUE); CString cu(L"C"); m.EnablePaneContextMenu(TRUE,7,cu); Dump("cust",FALSE); Dump("cust tb",TRUE); m.EnablePaneContextMenu(TRUE,0,cu); Dump("cust 0",FALSE); m.EnablePaneContextMenu(TRUE,7,CString()); Dump("cust empty",FALSE); m.EnablePaneContextMenu(FALSE,7,cu); Dump("disabled",FALSE);
+ m.EnablePaneContextMenu(TRUE,7,cu); m.OnPaneContextMenu(CPoint(300,300)); auto*p=CMFCPopupMenu::GetActiveMenu(); printf("popup %d\n",p!=0); m.OnClosePopupMenu(); Pump(); printf("popup %d shown %d map %d\n",CMFCPopupMenu::GetActiveMenu()!=0,m.m_bControlBarsMenuIsShown,(int)m.m_mapControlBarsInMenu.GetCount()); if(p)p->SendMessage(WM_CLOSE); Pump();
+ Pane x("x"); x.Make(&w.fr,0); w.fr.DockPane(&x); Pane y("y"); y.Make(&w.fr,(UINT)-1); w.fr.DockPane(&y); y.SetWindowText(L""); Dump("id 0,-1",FALSE);
+ { MF*f=w.Float(w.a,CRect(300,100,600,400)); for(int s:{0,1}){ if(s)w.a.ShowPane(0,0,0); }}
+ for(int mode:{1,0x81}){ CDockingManager::SetDockingMode((AFX_DOCK_TYPE)mode); MF*f=(MF*)w.a.GetParentMiniFrame(TRUE); w.a.ShowPane(1,0,0); printf("mode %x\n",mode); for(POINT q:{POINT{840,300},POINT{840,300},POINT{5,5}}){ SetCursorPos(q.x,q.y); if(!Alive(f))break; printf("%d state %d\n",m.OnMoveMiniFrame(f),Alive(f)?f->m_preDockStateCurr:-1); if(q.x==840)Sleep(600);} Pump(); }
+ Done(); }

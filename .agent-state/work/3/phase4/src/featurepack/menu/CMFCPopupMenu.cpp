@@ -5,11 +5,13 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/CMFCColorButtonSupport.h"
 #include "detail/CMFCDropDownListBoxSupport.h"
 #include "detail/MenuFrame.h"
 #include "detail/MenuTearOffSupport.h"
 #include "detail/MessageMapEntries.h"
 #include "detail/MfccoreSupport.h"
+#include "detail/RibbonElementSideState.h"
 #include "detail/VirtualCall.h"
 
 #include <algorithm>
@@ -67,6 +69,8 @@ void MS_ABI impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEAVCBasePane_
     CDockingManager*, CBasePane*, int, int, int, CBasePane*);
 
 
+void MS_ABI impl__Initialize_CMFCPopupMenu__IEAAXXZ(void*);
+void MS_ABI impl__UpdateBottomWindows_CMFCPopupMenu__IEAAXH_Z(void*, int);
 long MS_ABI impl__get_accChild_CMFCToolBar__MEAAJUtagVARIANT__PEAPEAUIDispatch___Z(CMFCToolBar*, VARIANT, IDispatch**);
 long MS_ABI impl__get_accChildCount_CMFCToolBar__MEAAJPEAJ_Z(CMFCToolBar*, long*);
 long MS_ABI impl__get_accName_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z(CBasePane*, const VARIANT*, BSTR*);
@@ -137,6 +141,8 @@ CMFCPopupMenu* ParentMenu(const CMFCPopupMenu& popup) {
     return window && window->IsKindOf(RUNTIME_CLASS(CMFCPopupMenu)) ? static_cast<CMFCPopupMenu*>(window) : nullptr;
 }
 
+bool IsSame(CSize a, CSize b) { return a.cx == b.cx && a.cy == b.cy; }
+bool IsSame(CPoint a, CPoint b) { return a.x == b.x && a.y == b.y; }
 bool IsMirrored(HWND window) { return ::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_LAYOUTRTL; }
 
 RECT ScreenAt(POINT point) {
@@ -147,7 +153,7 @@ RECT ScreenAt(POINT point) {
 
 CRect ClientOf(HWND window) {
     CRect client(0, 0, 0, 0);
-    ::GetClientRect(window, &client);
+    ::GetClientRect(window, client);
     return client;
 }
 
@@ -346,12 +352,18 @@ void PlaceOnScreen(CMFCPopupMenu& popup, PopupLayout& layout, CSize& size) {
     const int available = screen.bottom - screen.top;
     const int height = size.cy;
     CRect area(0, 0, 0, 0);
-    int y = (std::min)(popup.m_ptLocation.y, screen.bottom);
+    int y = (std::min)(int(popup.m_ptLocation.y), int(screen.bottom));
     popup.m_bScrollable = popup.m_bHasBeenResized = FALSE;
+    popup.m_bIsResizeBarOnTop = FALSE;
 
     const auto limit = [&](int allowed) {
         size.cy = (std::min)(int(size.cy), allowed);
         popup.m_bScrollable = TRUE;
+    };
+    // The grip is at the edge that is free to move.
+    const auto openUpwards = [&] {
+        popup.m_bIsAnimDown = FALSE;
+        popup.m_bIsResizeBarOnTop = popup.m_bIsResizable;
     };
     const int below = screen.bottom - y;
     if (height > below) {
@@ -360,7 +372,7 @@ void PlaceOnScreen(CMFCPopupMenu& popup, PopupLayout& layout, CSize& size) {
             if (below >= above) {
                 limit(below);
             } else {
-                popup.m_bIsAnimDown = FALSE;
+                openUpwards();
                 popup.m_DropDirection = DropNone;
                 y = area.top - height;
                 if (y < screen.top) {
@@ -372,9 +384,10 @@ void PlaceOnScreen(CMFCPopupMenu& popup, PopupLayout& layout, CSize& size) {
         } else if (height > available) {
             y = screen.top;
             limit(available);
-            if (layout.origin == Origin::Point) popup.m_bIsAnimDown = FALSE;
+            popup.m_DropDirection = DropNone;
+            if (layout.origin == Origin::Point) openUpwards();
         } else {
-            popup.m_bIsAnimDown = FALSE;
+            openUpwards();
             const bool side = ParentAreaOnScreen(popup, area) && layout.origin == Origin::Side;
             y = (side ? area.bottom + border : y) - height;
             if (y < screen.top) popup.m_DropDirection = DropNone;
@@ -427,6 +440,7 @@ void LayoutMenu(CMFCPopupMenu& popup) {
     auto& layout = Layouts()[&popup];
     if (layout.running) {
         ArrangeChildren(popup);
+        ::UpdateWindow(popup.m_hWnd);
         return;
     }
 
@@ -435,8 +449,8 @@ void LayoutMenu(CMFCPopupMenu& popup) {
     if (popup.m_bWasResized) {
         size = CSize(popup.m_sizeCurrent.cx, popup.m_sizeCurrent.cy + GripHeight(popup));
         popup.m_bScrollable = size.cy < natural.cy;
-        popup.m_ptLocation.y = (std::max)(popup.m_ptLocation.y, ScreenAt(popup.m_ptLocation).top);
-    } else if (layout.placed && natural == layout.natural && popup.m_ptLocation == layout.location) {
+        popup.m_ptLocation.y = (std::max)(int(popup.m_ptLocation.y), int(ScreenAt(popup.m_ptLocation).top));
+    } else if (layout.placed && IsSame(natural, layout.natural) && IsSame(popup.m_ptLocation, layout.location)) {
         size = popup.m_FinalSize;
     } else {
         const int rowHeight = bar->GetRowHeight();
@@ -453,7 +467,6 @@ void LayoutMenu(CMFCPopupMenu& popup) {
         }
         if (!layout.placed && popup.m_iShadowSize && !IsShadowVisible(popup, WindowBounds(popup, size)))
             popup.m_iShadowSize = 0;
-        popup.m_bIsResizeBarOnTop = popup.m_bIsResizable && !popup.m_bIsAnimDown;
         layout.placed = true;
         layout.natural = natural;
         layout.location = popup.m_ptLocation;
@@ -516,7 +529,7 @@ public:
         const int tallest = screen_.bottom - screen_.top - 2 * border_ - grip_;
         size.cy = std::clamp(height, (std::min)(int(minimum.cy), tallest), tallest);
         if (top && height > minimum.cy) popup_.m_ptLocation.y = pointer.y - grip_ - border_ - 1;
-        if (popup_.m_bWasResized && size == popup_.m_sizeCurrent) return;
+        if (popup_.m_bWasResized && IsSame(size, popup_.m_sizeCurrent)) return;
         popup_.m_sizeCurrent = size;
         popup_.m_bWasResized = TRUE;
         popup_.RecalcLayout(TRUE);
@@ -609,10 +622,11 @@ void PaintMenu(CMFCPopupMenu& popup, CDC& dc) {
     if (popup.m_iShadowSize && !popup.m_pWndShadow) {
         // The shadow does not fall on the button the menu hangs on.
         CRect button(0, 0, 0, 0);
-        if (popup.m_DropDirection == DropBottom && ParentAreaOnScreen(popup, button)) {
-            ::MapWindowPoints(nullptr, popup.m_hWnd, reinterpret_cast<POINT*>(&button), 2);
+        if (const auto* toolbar = ParentMenu(popup) ? nullptr : ParentToolBar(popup)) {
+            button = popup.m_pParentBtn->m_rect;
             --button.right;
             --button.bottom;
+            ::MapWindowPoints(toolbar->m_hWnd, popup.m_hWnd, reinterpret_cast<POINT*>(&button), 2);
         }
         constexpr int darkest = 100, brightest = 65;
         manager->OnDrawMenuShadow(&dc, menu, button, popup.m_iShadowSize, darkest, brightest, &popup.m_bmpShadowBottom,
@@ -671,13 +685,15 @@ void StepAnimation(CMFCPopupMenu& popup) {
     const auto* bar = BarOf(popup);
     const CRect client = ClientOf(popup.m_hWnd);
     bool done = !bar;
-    switch (AnimationOf(popup)) {
+    const auto type = AnimationOf(popup);
+    switch (type) {
     case Unfold:
     case Slide:
         if (!bar) break;
-        popup.m_AnimSize.cx = (std::min)(int(client.right), int(popup.m_AnimSize.cx) + bar->GetColumnWidth());
-        popup.m_AnimSize.cy = (std::min)(int(client.bottom), int(popup.m_AnimSize.cy) + bar->GetRowHeight());
-        done = popup.m_AnimSize.cx >= client.right && popup.m_AnimSize.cy >= client.bottom;
+        if (type == Unfold) popup.m_AnimSize.cx += bar->GetColumnWidth();
+        popup.m_AnimSize.cy += bar->GetRowHeight();
+        done = popup.m_AnimSize.cy >= client.bottom || (type == Unfold && popup.m_AnimSize.cx >= client.right);
+        if (done) popup.m_AnimSize = CSize(client.right, client.bottom);
         break;
     case Fade:
         popup.m_iFadePercent += FadeStep;
@@ -782,14 +798,11 @@ void PaintAnimation(CMFCPopupMenu& popup, CDC& dc) {
         ::BitBlt(target, 0, 0, size.cx, size.cy, mixed.handle(), 0, 0, SRCCOPY);
         return;
     }
-    // The menu comes out of the edge it hangs on.
+    // The upper left part of the menu grows out of the edge the menu hangs on.
     const Picture menu(target, popup.m_bmpScreenDst);
     const int width = popup.m_AnimSize.cx, height = popup.m_AnimSize.cy;
-    const int x = popup.m_bIsAnimRight ? 0 : size.cx - width;
-    const int y = popup.m_bIsAnimDown ? 0 : size.cy - height;
-    const bool slides = type == Slide;
-    ::BitBlt(target, x, y, width, height, menu.handle(), slides ? x : size.cx - width - x,
-             slides && popup.m_bIsAnimDown ? size.cy - height : slides ? 0 : y, SRCCOPY);
+    ::BitBlt(target, popup.m_bIsAnimRight ? 0 : size.cx - width, popup.m_bIsAnimDown ? 0 : size.cy - height, width, height,
+             menu.handle(), 0, 0, SRCCOPY);
 }
 }
 
@@ -1060,7 +1073,7 @@ bool openmfc::detail::CaptureTearOffToolbar(CFrameWnd&, CBasePane& pane, TearOff
     profile.id = static_cast<UINT>(::GetDlgCtrlID(bar.m_hWnd));
     profile.title = title;
     profile.floating = floating != nullptr;
-    return ::GetWindowRect(floating ? floating->GetSafeHwnd() : bar.m_hWnd, &profile.bounds) != FALSE;
+    return ::GetWindowRect(floating ? floating->GetSafeHwnd() : bar.m_hWnd, profile.bounds) != FALSE;
 }
 
 bool openmfc::detail::RestoreTearOffToolbar(CFrameWnd& frame, CDockingManager& manager, const TearOffToolbarProfile& profile) {
@@ -1078,7 +1091,7 @@ bool openmfc::detail::RestoreTearOffToolbar(CFrameWnd& frame, CDockingManager& m
     bar->EnableDocking(CBRS_ALIGN_ANY);
     impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(&manager, bar, TRUE, FALSE, FALSE);
     TrackTearOffToolbar(frame, *bar, true);
-    if (profile.floating) return bar->FloatPaneWindow(profile.bounds, StandardDockMethod, true, &manager);
+    if (profile.floating) return bar->FloatPaneWindow(*static_cast<LPCRECT>(profile.bounds), StandardDockMethod, true, &manager);
     manager.DockPane(bar);
     return true;
 }
@@ -1119,8 +1132,7 @@ void CMFCPopupMenu::SetForceMenuFocus(BOOL force) { impl__m_bForceMenuFocus_CMFC
 BOOL CMFCPopupMenu::ActivatePopupMenu(CFrameWnd* frame, CMFCPopupMenu* popup) {
     if (!frame) {
         // The menu of a color button has no frame that could be told.
-        const auto* menu = popup ? popup : ActiveMenu();
-        if (menu && menu->IsKindOf(RUNTIME_CLASS(CMFCColorPopupMenu))) SetActiveMenu(popup);
+        if (dynamic_cast<CMFCColorPopupMenu*>(popup ? popup : ActiveMenu())) SetActiveMenu(popup);
         return TRUE;
     }
     const openmfc::detail::menu::Frame target(frame);
@@ -1162,9 +1174,12 @@ BOOL CMFCPopupMenu::Create(CWnd* parent, int x, int y, HMENU menu, BOOL locked, 
         CS_SAVEBITS, ::LoadCursorW(nullptr, IDC_ARROW), reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1), nullptr);
     const DWORD layout = IsMirrored(parent->GetSafeHwnd()) ? WS_EX_LAYOUTRTL : 0;
     const CString caption = m_strCaption;
+    // Submenus belong to the window that owns the first menu.
+    HWND owner = parent->GetSafeHwnd();
+    if (const auto* menu = ParentMenu(*this)) owner = ::GetWindow(menu->m_hWnd, GW_OWNER);
     // A frame can refuse the menu, which then has deleted itself.
     if (!CWnd::CreateEx(layout, className, caption, WS_POPUP, m_ptLocation.x, m_ptLocation.y, 0, 0,
-                        parent->GetSafeHwnd(), nullptr, nullptr)) return FALSE;
+                        owner, nullptr, nullptr)) return FALSE;
     if (keepOnFailure) g_popupMenuStates[this].deleteOnClose = true;
 
     impl__UpdateBottomWindows_CMFCPopupMenu__IEAAXH_Z(this, FALSE);
@@ -1370,7 +1385,7 @@ extern "C" CWnd* MS_ABI impl__GetParentArea_CMFCPopupMenu__UEAAPEAVCWnd__AEAVCRe
         return popup->m_pParentBtn->m_pWndParent;
     }
     if (popup && popup->m_pParentRibbonElement) {
-        rectArea = popup->m_pParentRibbonElement->GetRect();
+        rectArea = CRect(openmfc::ribbon_side::Rect(popup->m_pParentRibbonElement));
         return static_cast<CWnd*>(impl__GetParentWnd_CMFCRibbonBaseElement__UEBAPEAVCWnd__XZ(popup->m_pParentRibbonElement));
     }
     return nullptr;
@@ -1700,7 +1715,7 @@ extern "C" int MS_ABI impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___
     if (popup->m_bShowScrollBar) {
         bar->m_bDropDownListMode = TRUE;
         if (!popup->m_wndScrollBarVert.m_hWnd)
-            popup->m_wndScrollBarVert.Create(WS_CHILD | SBS_VERT, CRect(0, 0, 0, 0), popup, BarID);
+            popup->m_wndScrollBarVert.Create(WS_CHILD | SBS_VERT, RECT{}, popup, BarID);
         const auto state = g_popupMenuStates.find(popup);
         if (state != g_popupMenuStates.end() && state->second.dropDownList)
             bar->m_iMinWidth = (std::max)(bar->m_iMinWidth, state->second.dropDownList->minWidth);
@@ -1942,7 +1957,7 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCPopupMenu__IEAAHPEAVCWnd__II_Z(
 
 namespace {
 const AFX_MSGMAP_ENTRY popupMenuEntries[] = {
-    OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_i_s, impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_is, impl__OnCreate_CMFCPopupMenu__IEAAHPEAUtagCREATESTRUCTW___Z)
     OPENMFC_EXPORTED_HANDLER(WM_SIZE, 0, 0, 0, AfxSig_v_u_ii, impl__OnSize_CMFCPopupMenu__IEAAXIHH_Z)
     OPENMFC_EXPORTED_HANDLER(WM_PAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnPaint_CMFCPopupMenu__IEAAXXZ)
     OPENMFC_EXPORTED_HANDLER(WM_MOUSEACTIVATE, 0, 0, 0, AfxSig_i_W_uu, impl__OnMouseActivate_CMFCPopupMenu__IEAAHPEAVCWnd__II_Z)

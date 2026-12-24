@@ -31,7 +31,7 @@ const AFX_MSGMAP classCMFCOutlookBarTabCtrl_msgmap = { gbm_CMFCOutlookBarTabCtrl
 const AFX_MSGMAP classCMFCOutlookBarToolBar_msgmap = { gbm_CMFCOutlookBarToolBar, openmfc::message_maps::Entries(openmfc::message_maps::CMFCOutlookBarToolBar) };
 namespace {
 const AFX_MSGMAP_ENTRY popupMenuBarEntries[] = {
-    OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_i_s, impl__OnCreate_CMFCPopupMenuBar__IEAAHPEAUtagCREATESTRUCTW___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_is, impl__OnCreate_CMFCPopupMenuBar__IEAAHPEAUtagCREATESTRUCTW___Z)
     OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CMFCPopupMenuBar__IEAAXXZ)
     OPENMFC_EXPORTED_HANDLER(WM_NCCALCSIZE, 0, 0, 0, AfxSig_vCALC, impl__OnNcCalcSize_CMFCPopupMenuBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z)
     OPENMFC_EXPORTED_HANDLER(WM_NCPAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnNcPaint_CMFCPopupMenuBar__IEAAXXZ)

@@ -213,6 +213,7 @@ inline void Section(const char* t) { g_depth = 0; printf("### %s\n", t); }
 #define PROBE_MAIN() int main() { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(GetModuleHandle(0), 0, GetCommandLine(), 0); AfxOleInit(); theApp.SetRegistryKeyBase2(); Run(); fflush(stdout); ::TerminateProcess(::GetCurrentProcess(), 0); }
 #define PROBE_APP struct App : SpyApp { void SetRegistryKeyBase2() { SetRegistryKey(L"ProbeAg3"); InitContextMenuManager(); InitKeyboardManager(); InitTooltipManager(); } } theApp;
 inline SpyFrame* NewFrame(DWORD ex = 0) {
+    CMFCPopupMenu::SetForceMenuFocus(TRUE);
     CMFCPopupMenu::SetAnimationType(CMFCPopupMenu::NO_ANIMATION); ::SetCursorPos(900, 700);
     auto* f = new SpyFrame; g_quiet = true; f->Create(nullptr, L"Frame", WS_OVERLAPPEDWINDOW, CRect(50, 50, 550, 450), nullptr, nullptr, ex); Names()[f->m_hWnd] = "frame"; AfxGetApp()->m_pMainWnd = f;
     f->ShowWindow(SW_SHOW); f->UpdateWindow(); f->SetForegroundWindow(); Pump(200); g_quiet = false; return f;

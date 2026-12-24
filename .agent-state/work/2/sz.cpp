@@ -1,0 +1,5 @@
+#include "dock.h"
+struct O:CDockingManager{ static void f(){
+#define X(m) printf(#m " %d\n",(int)offsetof(O,m));
+X(m_bEnableAdjustLayout) X(m_bLockUpdate) X(m_bSizeFrame) X(m_rectInPlace) X(m_lstControlBars) X(m_lstMiniFrames) X(m_pParentWnd) X(m_rectClientAreaBounds) X(m_rectOuterEdgeBounds) X(m_dwEnabledDockBars) X(m_dwEnabledSlideBars) X(m_bIsPrintPreviewMode) X(m_pSDManager) X(m_bAdjustingBarLayout) X(m_lstAutoHideBars) X(m_lstLoadedBars) X(m_lstNonFloatingBars) X(m_lstLoadedMiniFrames) X(m_lstLoadedAutoHideBarIDs) X(m_rectDockBarBounds) X(m_lstBarsHiddenInPreview) X(m_bHiddenForOLE) X(m_uiCustomizeCmd) X(m_strCustomizeText) X(m_bControlBarsContextMenu) X(m_lstHiddenMDITabbedBars)  } };
+int main(){ setvbuf(stdout,0,_IONBF,0);  printf("%d\n",(int)sizeof(CDockingManager)); O::f(); { Mgr m; printf("en %d lock %d size %d inplace %s bars %lx slide %lx prev %d sd %d adj %d\n",m.m_bEnableAdjustLayout,m.m_bLockUpdate,m.m_bSizeFrame,R(m.m_rectInPlace).c_str(),m.m_dwEnabledDockBars,m.m_dwEnabledSlideBars,m.IsPrintPreviewValid(),m.GetSmartDockingManagerPermanent()!=0,m.IsInAdjustLayout()); } Done(); }

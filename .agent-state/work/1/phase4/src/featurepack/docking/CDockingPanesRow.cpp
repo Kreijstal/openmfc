@@ -25,6 +25,7 @@ void MS_ABI impl__ShowRow_CDockSite__QEAAXPEAVCDockingPanesRow__HH_Z(void* site,
 }
 
 namespace {
+constexpr auto dockByMouse = static_cast<AFX_DOCK_METHOD>(1);   // DM_MOUSE
 constexpr UINT placeFlags = SWP_NOZORDER | SWP_NOACTIVATE;
 constexpr int longestStretch = 0xffff;   // gives a shortened bar its full length back
 
@@ -34,6 +35,11 @@ CRect WindowRect(const CWnd* window) {
     CRect rect;
     if (window && window->m_hWnd) window->GetWindowRect(rect);
     return rect;
+}
+
+// Whether the rectangle begins before the bar.
+bool IsBefore(const CRect& screen, const CPane* pane) {
+    return impl__IsLeftOf_CPane__QEBA_NVCRect___N_Z(pane, &screen, true);
 }
 
 bool Same(const CRect& a, const CRect& b) { return ::EqualRect(a, b) != FALSE; }
@@ -104,8 +110,7 @@ int CDockingPanesRow::GetMaxPaneSize(BOOL skipHidden) const {
     int size = 0;
     for (auto* pane : Panes()) {
         if (!Counts(pane) && skipHidden) continue;
-        const CRect rect = WindowRect(pane);
-        size = (std::max)(size, IsHorizontal() ? rect.Height() : rect.Width());
+        size = (std::max)(size, Across(WindowRect(pane)));
     }
     return size + m_nExtraSpace;
 }
@@ -198,7 +203,7 @@ void CDockingPanesRow::AddPaneFromRow(CPane* pane, AFX_DOCK_METHOD method) {
     if (!pane) return;
     CRect rect = PaneRect(pane);
     int lead = Lead(rect);
-    if (method == DM_MOUSE) {
+    if (method == dockByMouse) {
         POINT cursor{};
         ::GetCursorPos(&cursor);
         if (m_pParentDockBar) ::ScreenToClient(m_pParentDockBar->m_hWnd, &cursor);
@@ -215,7 +220,7 @@ void CDockingPanesRow::OnInsertPane(CPane* pane) {
     while (pos != nullptr) {
         Position current = pos;
         auto* neighbor = AsPane(m_lstControlBars.GetNext(pos));
-        if (impl__IsLeftOf_CPane__QEBA_NVCRect___N_Z(neighbor, &rect, true)) continue;
+        if (!IsBefore(rect, neighbor)) continue;
         m_lstControlBars.InsertBefore(current, pane);
         pos = current;
         break;
@@ -223,7 +228,7 @@ void CDockingPanesRow::OnInsertPane(CPane* pane) {
     if (pos == nullptr) m_lstControlBars.AddTail(pane);
 
     UpdateVisibleState(TRUE);
-    const int size = GetMaxPaneSize(TRUE);
+    const int size = Across(rect);
     if (size > m_nRowHeight) ResizeRow(*this, size);
     ArrangePanes(pane);
 }
@@ -240,9 +245,10 @@ void CDockingPanesRow::RemovePane(CPane* pane) {
         if (m_pParentDockBar) impl__RemoveRow_CDockSite__QEAAXPEAVCDockingPanesRow___Z(m_pParentDockBar, this);
         return;   // the row is gone
     }
+    FixupVirtualRects(true, nullptr);
     ExpandStretchedPanes();
     UpdateVisibleState(FALSE);
-    const int size = GetMaxPaneSize(TRUE);
+    const int size = GetMaxPaneSize(FALSE);
     if (size < m_nRowHeight) ResizeRow(*this, size);
 }
 
@@ -290,7 +296,7 @@ BOOL CDockingPanesRow::ShowPane(CPane* pane, BOOL show, BOOL delay) {
 
 void CDockingPanesRow::RedrawAll() {
     for (auto* pane : Panes())
-        if (pane->m_hWnd) ::RedrawWindow(pane->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ERASE);
+        if (pane->m_hWnd) ::InvalidateRect(pane->m_hWnd, nullptr, TRUE);
 }
 
 int CDockingPanesRow::Resize(int offset) {
@@ -307,10 +313,8 @@ void CDockingPanesRow::Move(int offset) {
 // Moving single bars
 
 void CDockingPanesRow::PlacePane(CPane* pane, const CRect& rect, HDWP& positions) {
-    const CRect current = PaneRect(pane);
     positions = static_cast<HDWP>(pane->SetWindowPos(nullptr, rect.left, rect.top, rect.Width(), rect.Height(),
         placeFlags, positions));
-    if (current.Width() != rect.Width() || current.Height() != rect.Height()) OnResizePane(pane);
 }
 
 void CDockingPanesRow::MovePane(CPane* pane, int absoluteOffset, HDWP& positions) {
@@ -329,8 +333,15 @@ void CDockingPanesRow::MovePane(CPane* pane, int offset, bool forward, HDWP& pos
 
 void CDockingPanesRow::MovePane(CPane* pane, const CRect& screen, HDWP& positions) {
     if (!pane) return;
-    CRect target = screen, rect = PaneRect(pane);
+    CRect target = screen;
     ScreenToClient(target);
+    MoveAlong(pane, target, positions);
+}
+
+// The bar gets the ends of the rectangle and stays where it is across the row.
+void CDockingPanesRow::MoveAlong(CPane* pane, const CRect& target, HDWP& positions) {
+    CRect rect = PaneRect(pane);
+    if (Lead(rect) == Lead(target) && Trail(rect) == Trail(target)) return;
     if (IsHorizontal()) {
         rect.left = target.left;
         rect.right = target.right;
@@ -355,8 +366,7 @@ BOOL CDockingPanesRow::IsEnoughSpaceToMove(CPane* pane, bool forward, int& allow
     int space = forward ? Trail(row) - Trail(rect) : Lead(rect) - Lead(row);
     for (auto* other : Panes()) {
         if (!Counts(other) || other == pane) continue;
-        const bool before = impl__IsLeftOf_CPane__QEBA_NVCRect___N_Z(other, &rect, true);
-        if (before != forward) space -= Length(WindowRect(other));
+        if (IsBefore(rect, other) == forward) space -= Length(WindowRect(other));
     }
     allowed = forward ? space : -space;
     return space > 0;
@@ -370,12 +380,11 @@ void CDockingPanesRow::MovePane(CPane* pane, CPoint offset, BOOL swap, HDWP& pos
     int allowed = 0;
     if (!IsEnoughSpaceToMove(pane, forward, allowed)) return;
     distance = forward ? (std::min)(distance, allowed) : (std::max)(distance, allowed);
-    if (GetVisibleCount() > 0) {
-        CRect target = WindowRect(pane);
-        target.OffsetRect(Along(distance));
-        CheckPanes(target, pane, forward, Along(distance), swap, positions);
-    }
-    MovePane(pane, std::abs(distance), forward, positions);
+    CRect target = WindowRect(pane);
+    target.OffsetRect(Along(distance));
+    if (GetVisibleCount() > 1) CheckPanes(target, pane, forward, Along(distance), swap, positions);
+    ScreenToClient(target);
+    PlacePane(pane, target, positions);
     ArrangePanes(pane);
 }
 
@@ -459,12 +468,14 @@ void CDockingPanesRow::ShiftPanes(CPane* pane, int offset, BOOL forward) {
     Position pos = pane ? m_lstControlBars.Find(pane) : nullptr;
     if (pos == nullptr) return;
     HDWP positions = nullptr;
-    const CRect start = PaneRect(pane);
-    int edge = (forward ? Lead(start) : Trail(start)) + offset;
+    int edge = 0;
+    bool first = true;
     while (pos != nullptr) {
         auto* next = AsPane(forward ? m_lstControlBars.GetNext(pos) : m_lstControlBars.GetPrev(pos));
         if (!Counts(next)) continue;
         const CRect rect = PaneRect(next);
+        if (first) edge = (forward ? Lead(rect) : Trail(rect)) + offset;
+        first = false;
         const int distance = forward ? edge - Lead(rect) : Trail(rect) - edge;
         if (distance <= 0) break;
         MovePane(next, distance, forward != FALSE, positions);
@@ -473,10 +484,8 @@ void CDockingPanesRow::ShiftPanes(CPane* pane, int offset, BOOL forward) {
 }
 
 // The bars at the end lose their length when the row is too short.
-void CDockingPanesRow::ShrinkFromEnd(int excess, int excessLength) {
+void CDockingPanesRow::ShrinkFromEnd(int excessLength) {
     HDWP positions = nullptr;
-    if (auto* last = FindFirstVisiblePane(FALSE); last && excess + excessLength > 0)
-        ShiftPanes(last, -(excess + excessLength), FALSE);
     auto panes = Panes();
     std::reverse(panes.begin(), panes.end());
     for (auto* pane : panes) {
@@ -498,9 +507,9 @@ void CDockingPanesRow::ArrangePanes(CPane* initial) {
     auto* first = FindFirstVisiblePane(TRUE);
     if (const int excess = GetOutOfBoundsOffset(first, TRUE); excess > 0) ShiftPanes(first, excess, TRUE);
     auto* last = FindFirstVisiblePane(FALSE);
-    const int excess = GetOutOfBoundsOffset(last, FALSE);
-    if (available < 0) ShrinkFromEnd(excess, available);
-    else if (excess > 0) ShiftPanes(last, -excess, FALSE);
+    const int excess = GetOutOfBoundsOffset(last, FALSE) + (std::min)(available, 0);
+    if (excess > 0) ShiftPanes(last, -excess, FALSE);
+    if (available < 0) ShrinkFromEnd(available);
 }
 
 void CDockingPanesRow::ArrangePanes(int margin, int spacing) {
@@ -531,8 +540,9 @@ void CDockingPanesRow::ExpandStretchedPanes() {
     HDWP positions = nullptr;
     int available = GetAvailableLength(FALSE);
     for (auto* pane : Panes()) {
-        if (!available) break;
-        if (Counts(pane)) available -= pane->StretchPaneDeferWndPos(available, positions);
+        if (!Counts(pane) || !available) continue;
+        available -= pane->StretchPaneDeferWndPos(available, positions);
+        if (available <= 0) break;   // only the first bar gives length away
     }
     ArrangePanes(static_cast<CPane*>(nullptr));
 }
@@ -550,7 +560,7 @@ void CDockingPanesRow::FixupVirtualRects(bool moveBack, CPane* exclude) {
     for (auto* pane : Panes()) {
         if (pane == exclude || !Counts(pane)) continue;
         if (!moveBack) impl__UpdateVirtualRect_CPane__QEAAXXZ(pane);
-        else if (!Same(PaneRect(pane), pane->m_rectVirtual)) PlacePane(pane, pane->m_rectVirtual, positions);
+        else MoveAlong(pane, pane->m_rectVirtual, positions);
     }
 }
 
@@ -573,11 +583,9 @@ void CDockingPanesRow::RepositionPanes(CRect& area, UINT side, BOOL expand, int 
     CRect row;
     GetWindowRect(row);
     if (IsExclusiveRow()) {
-        if (auto* pane = FindFirstVisiblePane(TRUE)) {
-            pane->SetWindowPos(nullptr, row.left, row.top, IsHorizontal() ? area.Width() : row.Width(),
-                IsHorizontal() ? row.Height() : area.Height(), placeFlags | SWP_NOMOVE, nullptr);
-            OnResizePane(pane);
-        }
+        FindFirstVisiblePane(TRUE)->SetWindowPos(nullptr, row.left, row.top,
+            IsHorizontal() ? area.Width() : row.Width(), IsHorizontal() ? row.Height() : area.Height(),
+            placeFlags | SWP_NOMOVE, nullptr);
         return;
     }
 
@@ -586,28 +594,36 @@ void CDockingPanesRow::RepositionPanes(CRect& area, UINT side, BOOL expand, int 
     const int growth = Length(area) - Length(row);
     const int available = GetAvailableLength(TRUE);
     int excess = available < 0 ? growth : available - std::abs(growth);
-    if (available < 0 || excess < 0) {
+    if (!expand && (available < 0 || excess < 0)) {
         if (available >= 0 && growth > 0) excess = -excess;
-        if (!expand) {
-            ShrinkFromEnd(Trail(WindowRect(FindFirstVisiblePane(FALSE))) - Trail(screen), excess);
-            return;
-        }
+        // The gaps between the bars go first.
+        auto* last = FindFirstVisiblePane(FALSE);
+        int gaps = 0;
+        IsEnoughSpaceToMove(last, false, gaps);
+        const int distance = (std::min)(available - GetOutOfBoundsOffset(last, FALSE), -gaps);
+        if (growth < 0 && distance > 0) ShiftPanes(last, -distance, FALSE);
+        ShrinkFromEnd(excess);
+        return;
+    }
+    if (available < 0) {
         int moved = 0;
+        bool first = true;
         for (auto* pane : Panes()) {
             if (!Counts(pane)) continue;
             if (moved) MovePane(pane, std::abs(moved), moved > 0, positions);
-            if (excess || pane == FindFirstVisiblePane(TRUE)) {
+            if (first || excess > 0) {
                 const int change = pane->StretchPaneDeferWndPos(excess, positions);
                 excess -= change;
                 moved += change;
             }
+            first = false;
         }
     }
     AdjustPaneToRowArea(FindFirstVisiblePane(TRUE), screen, positions);
     AdjustPaneToRowArea(FindFirstVisiblePane(FALSE), screen, positions);
 
     const bool alongRow = IsHorizontal() ? side == WMSZ_LEFT || side == WMSZ_RIGHT : side == WMSZ_TOP || side == WMSZ_BOTTOM;
-    if (expand && alongRow && GetAvailableLength(TRUE) >= 0) MoveTowardsVirtualRects(offset);
+    if (expand && side != static_cast<UINT>(-1) && GetAvailableLength(TRUE) >= 0 && alongRow) MoveTowardsVirtualRects(offset);
 }
 
 // Transactions
@@ -675,10 +691,13 @@ int CDockingPanesRow::GetOutOfBoundsOffsetRect(CPane* pane, BOOL leftTop) const 
 void CDockingPanesRow::ShiftPanesRect(CPane* pane, int offset, BOOL forward) {
     Position pos = pane ? m_lstControlBars.Find(pane) : nullptr;
     if (pos == nullptr) return;
-    int edge = (forward ? Lead(pane->m_rectBar) : Trail(pane->m_rectBar)) + offset;
+    int edge = 0;
+    bool first = true;
     while (pos != nullptr) {
         auto* next = AsPane(forward ? m_lstControlBars.GetNext(pos) : m_lstControlBars.GetPrev(pos));
         if (!Counts(next)) continue;
+        if (first) edge = (forward ? Lead(next->m_rectBar) : Trail(next->m_rectBar)) + offset;
+        first = false;
         const int distance = forward ? edge - Lead(next->m_rectBar) : Trail(next->m_rectBar) - edge;
         if (distance <= 0) break;
         MovePaneRect(next, distance, forward != FALSE);
@@ -714,8 +733,9 @@ void CDockingPanesRow::ExpandStretchedPanesRect() {
     BeginTrans();
     int available = GetAvailableLengthRect();
     for (auto* pane : Panes()) {
-        if (!available) break;
-        if (Counts(pane)) available -= StretchPaneRect(pane, available);
+        if (!Counts(pane) || !available) continue;
+        available -= StretchPaneRect(pane, available);
+        if (available <= 0) break;
     }
     ArrangePanesRect(nullptr);
     CommitTrans();

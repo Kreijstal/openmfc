@@ -1,0 +1,9 @@
+#include "mfs.h"
+struct AH:CAutoHideDockSite{ using CAutoHideDockSite::m_nOffsetLeft; using CAutoHideDockSite::m_nOffsetRight; };
+struct TB:CMFCToolBar{ void ShowPane(BOOL s,BOOL d,BOOL a)override{ P("tb.ShowPane(%d,%d,%d)",s,d,a); CMFCToolBar::ShowPane(s,d,a);} BOOL HideInPrintPreviewMode()const override{ P("tb.HideInPreview"); return TRUE;} };
+int main(){ World w; auto&a=w.a,&b=w.b,&c=w.c,&d=w.d; Mgr&m=w.fr.m(); logging=false;
+ auto Off=[&](const char*t){ printf("%s:",t); POSITION p=m.m_lstControlBars.GetHeadPosition(); while(p){ auto*s=(CWnd*)m.m_lstControlBars.GetNext(p); if(s->IsKindOf(RUNTIME_CLASS(CAutoHideDockSite))) printf(" [%lx %d,%d %s]",((AH*)s)->GetCurrentAlignment(),((AH*)s)->m_nOffsetLeft,((AH*)s)->m_nOffsetRight,WR(s).c_str()); } puts(""); };
+ SetUnhandledExceptionFilter(Crash); c.DockToFrameWindow(CBRS_ALIGN_RIGHT,CRect(0,0,120,90),DT_DOCK_LAST,0,-1,FALSE); puts("c"); b.DockToFrameWindow(CBRS_ALIGN_TOP,CRect(0,0,120,90),DT_DOCK_LAST,0,-1,FALSE); puts("b"); Off("none"); d.SetAutoHideMode(TRUE,CBRS_ALIGN_LEFT,0,FALSE); Pump(); Off("d left"); auto Calc=[&]{ POSITION p=m.m_lstControlBars.GetHeadPosition(); std::vector<CAutoHideDockSite*> v; while(p){ auto*s=(CWnd*)m.m_lstControlBars.GetNext(p); if(s->IsKindOf(RUNTIME_CLASS(CAutoHideDockSite))) v.push_back((CAutoHideDockSite*)s);} for(auto*s:v){ for(auto*t:v){((AH*)t)->m_nOffsetLeft=((AH*)t)->m_nOffsetRight=0;} m.CalcPaneOffset(s); char k[30]; sprintf(k," calc %lx",s->GetCurrentAlignment()); Off(k);} for(auto*t:v){((AH*)t)->m_nOffsetLeft=((AH*)t)->m_nOffsetRight=0;} }; Calc(); 
+  c.SetAutoHideMode(TRUE,CBRS_ALIGN_RIGHT,0,FALSE);  b.SetAutoHideMode(TRUE,CBRS_ALIGN_TOP,0,FALSE); Pump(); Off("d L c R b T"); Calc();
+ auto Z=[&]{ std::string s; for(HWND h=::GetTopWindow(w.fr);h;h=::GetWindow(h,GW_HWNDNEXT)) s+=H(h)+" "; puts(s.c_str()); }; Z(); m.SetAutohideZOrder(&d); Z(); m.SetAutohideZOrder(&b); Z(); m.SetAutohideZOrder(&a); Z(); 
+ Done(); }

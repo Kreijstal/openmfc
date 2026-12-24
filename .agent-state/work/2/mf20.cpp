@@ -1,0 +1,6 @@
+#include "mfs.h"
+struct Child:CMDIChildWndEx{ DECLARE_DYNCREATE(Child) }; IMPLEMENT_DYNCREATE(Child,CMDIChildWndEx)
+struct MdiFrame:CMDIFrameWndEx{ using CMDIFrameWndEx::m_dockManager; BOOL PreCreateWindow(CREATESTRUCT&c)override{ c.hMenu=0; return CMDIFrameWndEx::PreCreateWindow(c);} };
+int main(){ Start(); SetUnhandledExceptionFilter(Crash); MdiFrame&fr=*new MdiFrame; Names()[&fr]="Mdi"; HMENU mm=CreateMenu(); logging=false; printf("%d\n",fr.Create(0,L"m",WS_OVERLAPPEDWINDOW,CRect(50,40,850,640))); fr.ShowWindow(SW_SHOWNA); CMDITabInfo ti; fr.EnableMDITabbedGroups(TRUE,ti); fr.EnableDocking(CBRS_ALIGN_ANY);
+ Pane a{"a"},b{"b"},c{"c"}; for(auto*p:{&a,&b,&c}){ p->Make(&fr,100+(p-&a)); p->EnableDocking(CBRS_ALIGN_ANY); p->SetMiniFrameRTC(RUNTIME_CLASS(MF)); fr.DockPane(p);} a.FloatPane(CRect(300,100,600,400)); MF*f=MF::last; SetCursorPos(450,390); f->DockPane(&b); SetCursorPos(590,150); f->DockPane(&c); Pump(); SetCursorPos(5,5); c.ShowWindow(SW_HIDE); MF::msgs=true; logging=true;
+ puts("convert"); f->ConvertToTabbedDocument(); printf("%d %s %s %s\n",f->GetPaneCount(),H(::GetParent(a.m_hWnd)).c_str(),H(::GetParent(b.m_hWnd)).c_str(),H(::GetParent(c.m_hWnd)).c_str()); puts("pump"); Pump(); printf("alive %d\n",Alive(f)); Done(); }
