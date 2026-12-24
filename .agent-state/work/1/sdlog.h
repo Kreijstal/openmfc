@@ -10,7 +10,7 @@ class G:public CSmartDockingStandaloneGuide{ DECLARE_DYNCREATE(G) public:
   if(m_wndBmp.m_hWnd){CRect r;m_wndBmp.GetWindowRect(r);PR(" w",r);printf(" st %08x ex %08x vis %d own %p par%d",m_wndBmp.GetStyle(),m_wndBmp.GetExStyle(),m_wndBmp.IsWindowVisible(),(void*)0,::GetWindow(m_wndBmp,GW_OWNER)==AfxGetMainWnd()->GetSafeHwnd());
    HRGN h=CreateRectRgn(0,0,0,0);int t=GetWindowRgn(m_wndBmp,h);RECT b{};GetRgnBox(h,&b);printf(" wr%d",t);PR("",b);DeleteObject(h);
    BYTE a;COLORREF k;DWORD f; if(GetLayeredWindowAttributes(m_wndBmp,&k,&a,&f))printf(" lwa %06x %d %d",k,a,f);
-   wchar_t cn[99];GetClassName(m_wndBmp,cn,99); WNDCLASS wc; GetClassInfo(AfxGetInstanceHandle(),cn,&wc); printf(" cls %x txt '%S'",wc.style,(LPCWSTR)[&]{CString s;m_wndBmp.GetWindowText(s);return s;}()); }
+   wchar_t cn[99];GetClassName(m_wndBmp,cn,99); WNDCLASS wc; GetClassInfo(AfxGetInstanceHandle(),cn,&wc); printf(" cls%.0s txt '%S'",wc.style,(LPCWSTR)[&]{CString s;m_wndBmp.GetWindowText(s);return s;}()); }
   printf(" face %d trans %06x\n",m_Image.GetImageWell()!=0,m_Image.GetTransparentColor()); }
  void Create(SDMarkerPlace n,CWnd*p)override{LOGI;printf("G.Create %d %d\n",n,p==AfxGetMainWnd());depth++;CSmartDockingStandaloneGuide::Create(n,p);depth--;dump();}
  void Destroy()override{LOGI;printf("G.Destroy %d\n",m_nSideNo);depth++;CSmartDockingStandaloneGuide::Destroy();depth--;dump();}

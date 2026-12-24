@@ -1,0 +1,6 @@
+#include "tbmake.h"
+static void M(){ int cy=GetSystemMetrics(SM_CYMENUCHECK); HDC d=GetDC(0); for(int h:{cy,-cy}){ LOGFONTW lf={}; lf.lfHeight=h; lf.lfCharSet=SYMBOL_CHARSET; wcscpy(lf.lfFaceName,L"Marlett"); HFONT f=CreateFontIndirectW(&lf); HGDIOBJ o=SelectObject(d,f); int w=0,w1=0; GetCharWidth32W(d,'6','6',&w); GetCharWidth32W(d,'u','u',&w1); wchar_t n[40]; GetTextFaceW(d,40,n); TEXTMETRICW tm; GetTextMetricsW(d,&tm); printf("h %d: '6' %d 'u' %d face %ls avg %d\n",h,w,w1,n,tm.tmAveCharWidth); SelectObject(d,o);} printf("cxmenucheck %d cy %d cxmenusize %d vscroll %d smicon %d cyh %d\n",GetSystemMetrics(SM_CXMENUCHECK),cy,GetSystemMetrics(SM_CXMENUSIZE),GetSystemMetrics(SM_CXVSCROLL),GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYMENU)); }
+int main(int c,char**){ CFrameWnd*f=Init(); TB t; t.CreateEx(f); t.GetToolBarCtrl().SetExtendedStyle(TBSTYLE_EX_DRAWDDARROWS); 
+ for(int h:{0,-30,-9,-12,-21}){ if(h){ NONCLIENTMETRICSW n={sizeof n}; SystemParametersInfoW(SPI_GETNONCLIENTMETRICS,sizeof n,&n,0); n.lfMenuFont.lfHeight=h; n.iMenuHeight=abs(h)*2; printf("set %d\n",SystemParametersInfoW(SPI_SETNONCLIENTMETRICS,sizeof n,&n,0)); }
+ M(); auto d=Make("bD"); CSize z=t.CalcSize(d.data(),2); printf("arrow %d\n",z.cx-46); for(int w:{50,56,57,58,59,60,61,65}) printf("%d ",t.WrapToolBar(d.data(),2,w)); puts(""); }
+ END; }
