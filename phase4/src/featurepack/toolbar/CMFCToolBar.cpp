@@ -1278,7 +1278,7 @@ void MS_ABI PaintBarFrame(CMFCToolBar* bar) {
     CRect border = frame;
     manager->OnDrawPaneBorder(&dc, bar, border);
     manager->OnFillBarBackground(&dc, bar, frame, CRect(0, 0, 0, 0), TRUE);
-    if ((bar->m_dwStyle & CBRS_GRIPPER) && !IsFloatingToolbar(*bar)) {
+    if ((bar->m_dwStyle & CBRS_GRIPPER) && bar->m_pParentDockBar && !IsFloatingToolbar(*bar)) {
         CRect inside = frame;
         const bool horizontal = ToolbarIsHorizontal(*bar);
         impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(bar, inside, horizontal);
@@ -3107,6 +3107,8 @@ BOOL CMFCToolBar::CreateEx(CWnd* pParentWnd, DWORD controlStyle, DWORD dwStyle, 
         return FALSE;
     }
     g_toolBarStates[this].parent = pParentWnd;
+    m_hWndOwner = pParentWnd->m_hWnd;
+    m_pDockSite = reinterpret_cast<CDockSite*>(GetParentFrame());
     ::SendMessageW(m_hWnd, TB_BUTTONSTRUCTSIZE, sizeof(TBBUTTON), 0);
     // A derived class may handle WM_CREATE without the inherited function.
     AttachToolbarServices(*this);
@@ -3253,6 +3255,26 @@ void FitToParent(CMFCToolBar& bar) {
     ::SetWindowPos(bar.m_hWnd, nullptr, 0, 0, horizontal ? client.Width() : size.cx, horizontal ? size.cy : client.Height(),
                    SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
+
+// The band of a rebar can be as narrow as one button, but wants to show all of them.
+void AdjustBand(CMFCToolBar& bar) {
+    const HWND rebar = ::GetParent(bar.m_hWnd);
+    const int count = static_cast<int>(::SendMessageW(rebar, RB_GETBANDCOUNT, 0, 0));
+    for (int i = 0; i < count; ++i) {
+        REBARBANDINFOW band{};
+        band.cbSize = REBARBANDINFOW_V6_SIZE;
+        band.fMask = RBBIM_CHILD | RBBIM_CHILDSIZE | RBBIM_IDEALSIZE;
+        if (!::SendMessageW(rebar, RB_GETBANDINFOW, i, reinterpret_cast<LPARAM>(&band)) || band.hwndChild != bar.m_hWnd) continue;
+        const DWORD alignment = static_cast<CBasePane*>(static_cast<CWnd*>(CWnd::FromHandlePermanent(rebar)))->GetCurrentAlignment();
+        const CSize size = bar.CalcFixedLayout(FALSE, (alignment & CBRS_ORIENT_HORZ) != 0);
+        band.fMask = RBBIM_CHILDSIZE | RBBIM_IDEALSIZE;
+        band.cxMinChild = bar.GetButtonSize().cx;
+        band.cyMinChild = size.cy;
+        band.cxIdeal = size.cx;
+        ::SendMessageW(rebar, RB_SETBANDINFOW, i, reinterpret_cast<LPARAM>(&band));
+        return;
+    }
+}
 }
 
 void CMFCToolBar::AdjustLayout() {
@@ -3267,7 +3289,8 @@ void CMFCToolBar::AdjustLayout() {
         if (DrawsItself(this)) {
             if (!m_pDockBarRow) FitToParent(*this);
             AdjustLocations();
-            if (m_pDockBarRow) RelayoutBarOwner(*this);
+            if (ParentIsRebar(*this)) AdjustBand(*this);
+            else if (m_pDockBarRow) RelayoutBarOwner(*this);
         } else if (GetRuntimeClass() == RUNTIME_CLASS(CMFCToolBar)) {
             openmfc::detail::Virtual<251>(impl__AdjustLocations_CMFCToolBar__MEAAXXZ)(this);
         }

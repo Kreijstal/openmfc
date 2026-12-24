@@ -7,9 +7,10 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/RibbonBarElements.h"
+#include "detail/RibbonCategoryLayout.h"
 #include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/OfficeVisualSupport.h"
 #include "detail/VirtualCall.h"
 #include "detail/CMFCAutoHideButtonSupport.h"
 #include "detail/FeaturePackDockSite.h"
@@ -159,9 +160,6 @@ enum ImageColor { Black = 0, White = 3 };
 
 void DrawImage(CDC* dc, int image, const CRect& rect, ImageColor color = Black) {
     impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc, image, rect, color, CSize(0, 0));
-    // The library has no picture for CMenuImages yet, so the arrows are drawn here.
-    constexpr COLORREF colors[]{RGB(0, 0, 0), RGB(128, 128, 128), RGB(192, 192, 192), RGB(255, 255, 255), RGB(72, 72, 72), RGB(0, 0, 0)};
-    if (dc && dc->GetSafeHdc()) openmfc::office_visual::DrawArrow(dc->GetSafeHdc(), image, rect, colors[color]);
 }
 void DrawImage(CDC* dc, int image, const CPoint& position, ImageColor color, const CSize& size) {
     impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCPoint__W4IMAGE_STATE_1_AEBVCSize___Z(dc, image, position, color, size);
@@ -938,7 +936,8 @@ extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UE
 {
     if (!pDC || !pBar) AfxThrowInvalidArgException();
     Look& look = Of(pThis);
-    if (Is(pBar, impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ())) {
+    const CWnd* parent = pBar->m_hWnd ? static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pBar->m_hWnd))) : nullptr;
+    if (Is(pBar, impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ()) || Is(parent, impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ())) {
         pThis->FillReBarPane(pDC, pBar, rectClient);
         return;
     }

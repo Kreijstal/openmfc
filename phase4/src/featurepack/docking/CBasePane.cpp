@@ -14,6 +14,7 @@
 #include <cstring>
 #include <mutex>
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ();
 extern "C" {
 extern int impl__m_bMultiThreaded_CBasePane__2HA;
 extern unsigned int impl__m_dockModeGlobal_CDockingManager__1W4AFX_DOCK_TYPE__A;
@@ -272,6 +273,24 @@ extern "C" int MS_ABI impl__CreateEx_CBasePane__UEAAHKPEB_W0KAEBUtagRECT__PEAVCW
     return TRUE;
 }
 
+namespace {
+// A pane in a rebar is shown and hidden together with its band.
+void ShowBandOf(const CBasePane& pane, BOOL show) {
+    auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane.m_hWnd)));
+    if (!parent || !parent->IsKindOf(impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ())) return;
+    const HWND rebar = parent->m_hWnd;
+    const int count = static_cast<int>(::SendMessageW(rebar, RB_GETBANDCOUNT, 0, 0));
+    for (int i = 0; i < count; ++i) {
+        REBARBANDINFOW band{};
+        band.cbSize = REBARBANDINFOW_V6_SIZE;
+        band.fMask = RBBIM_CHILD;
+        if (!::SendMessageW(rebar, RB_GETBANDINFOW, i, reinterpret_cast<LPARAM>(&band)) || band.hwndChild != pane.m_hWnd) continue;
+        ::SendMessageW(rebar, RB_SHOWBAND, i, show);
+        return;
+    }
+}
+}
+
 // Symbol: ?ShowPane@CBasePane@@UEAAXHHH@Z
 extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(CBasePane* pThis, int bShow, int bDelay, int bActivate) {
     const int command = bShow ? SW_SHOWNA : SW_HIDE;
@@ -284,6 +303,7 @@ extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(CBasePane* pThis, in
     ::ShowWindow(pThis->m_hWnd, command);
     if (!floating) {
         if (bDelay) return;
+        ShowBandOf(*pThis, bShow);
         // The rows of a dock site close the gap of a hidden bar.
         if (pThis->m_pDockBarRow) openmfc::detail::mfccore::RelayoutBarOwner(*pThis);
         pThis->AdjustDockingLayout(nullptr);

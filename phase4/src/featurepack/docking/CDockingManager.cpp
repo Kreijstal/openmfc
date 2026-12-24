@@ -21,6 +21,7 @@
 #include "detail/VirtualCall.h"
 #include "SmartDockingDrag.h"
 
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ();
 extern "C" void* MS_ABI impl___0CSmartDockingInfo__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl__CopyTo_CSmartDockingInfo__QEAAXAEAV1__Z(void*, void*);
 extern "C" std::int32_t impl__m_bSDParamsModified_CDockingManager__1HA;
@@ -1340,9 +1341,13 @@ CDockingManager::~CDockingManager() {
     AllExtras().erase(this);
 }
 namespace {
+bool IsReBar(const CBasePane* pane) {
+    return pane && pane->IsKindOf(impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ());
+}
+
 // Toolbars and menu bars go into the rows of a dock site.
 CPane* DockSiteBar(CBasePane* pane) {
-    if (!pane || !pane->m_hWnd || !pane->IsKindOf(RUNTIME_CLASS(CPane)) ||
+    if (!pane || !pane->m_hWnd || !pane->IsKindOf(RUNTIME_CLASS(CPane)) || IsReBar(pane) ||
         pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) || pane->IsKindOf(RUNTIME_CLASS(CMFCCaptionBar))) return nullptr;
     return static_cast<CPane*>(pane);
 }
@@ -1666,10 +1671,10 @@ void ArrangeDockSites(const DockingManagerState& state, RECT& remaining) {
     }
 }
 
-// Panes that can neither float nor be resized sit on their side without a divider.
+// Rebars and panes that can neither float nor be resized sit on their side without a divider.
 bool IsFixedPane(const DockingManagerState& state, CBasePane* pane) {
     constexpr DWORD canFloat = 1, canResize = 4;
-    return pane && pane->m_hWnd && state.parentFrame && pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) &&
+    return pane && pane->m_hWnd && state.parentFrame && (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) || IsReBar(pane)) &&
         !(pane->m_dwControlBarStyle & (canFloat | canResize)) && !DockedPaneDivider(pane) &&
         ::GetParent(pane->m_hWnd) == state.parentFrame->m_hWnd && (pane->m_dwStyle & CBRS_ALIGN_ANY);
 }
