@@ -91,6 +91,7 @@ extern "C" int MS_ABI impl__DoOleVerb_CCmdTarget__QEAAHJPEAUtagMSG__PEAUHWND____
 
 // Symbol: ?EnumOleVerbs@CCmdTarget@@QEAAHPEAPEAUIEnumOLEVERB@@@Z
 extern "C" int MS_ABI impl__EnumOleVerbs_CCmdTarget__QEAAHPEAPEAUIEnumOLEVERB___Z(CCmdTarget* target,void** out) {
+    if (!out) impl__AfxThrowInvalidArgException__YAXXZ();
     *out = nullptr;
     Verbs verbs;
     ForEachEntry(*target, [&](const AFX_MSGMAP_ENTRY& entry) {

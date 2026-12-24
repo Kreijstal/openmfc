@@ -4,7 +4,9 @@
 
 #include "detail/MfccoreSupport.h"
 #include "detail/PaneContainerLayout.h"
+#include "detail/PaneContainers.h"
 #include "detail/MultiPaneFrameSupport.h"
+#include "detail/PaneFrameMembers.h"
 #include "detail/CSmartDockingInfoSupport.h"
 #include "detail/FeaturePackDockSite.h"
 #include "detail/CMFCAutoHideButtonSupport.h"
@@ -17,6 +19,7 @@
 #include <cstring>
 #include <memory>
 #include "detail/VirtualCall.h"
+#include "SmartDockingDrag.h"
 
 extern "C" void* MS_ABI impl___0CSmartDockingInfo__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl__CopyTo_CSmartDockingInfo__QEAAXAEAV1__Z(void*, void*);
@@ -146,6 +149,8 @@ struct ManagerExtras {
     bool menuShown = false;
     HWND menu = nullptr;
     bool published = false;                     // see PublicMembers
+    std::unordered_set<HWND> resizedEdges;      // their stored thickness counts, not that of the panes
+    RECT insideAutoHideSites{};                 // the part of the frame where hidden panes slide
     // The place over which the user holds a floating frame.
     CBasePane* target = nullptr;
     int status = NoDockingChange;
@@ -216,25 +221,38 @@ CDockSite* CreateDockSiteForManager(CDockingManager* manager, const DockSiteInfo
 
 constexpr DWORD dockingEdges[]{CBRS_ALIGN_TOP, CBRS_ALIGN_BOTTOM, CBRS_ALIGN_LEFT, CBRS_ALIGN_RIGHT};
 
-void LayoutAutoHideSites(CDockingManager& manager, const DockingManagerState& state, const RECT& available) {
-    if (std::none_of(state.dockSites.begin(), state.dockSites.end(),
-        [](const auto& entry) { return entry.autoHide; })) return;
-    HDWP layout = ::BeginDeferWindowPos(static_cast<int>(state.dockSites.size()));
-    for (const auto& entry : state.dockSites) {
-        if (!layout || !entry.site->m_hWnd || !entry.autoHide) continue;
-        const bool occupied = DockSiteRowsChange() || !entry.site->m_lstDockBarRows.IsEmpty();
-        RECT bounds = EmptyDockSiteBounds(available, entry.alignment);
-        if (occupied) {
+// Takes the sites with the buttons of hidden panes from the edges of the area.
+// Those at the top and the bottom are as wide as the area, the others lie between them.
+std::vector<std::pair<HWND, RECT>> TakeAutoHideSites(const DockingManagerState& state, RECT& area) {
+    std::vector<std::pair<HWND, RECT>> places;
+    for (const DWORD side : dockingEdges) {
+        for (const auto& entry : state.dockSites) {
+            if (!entry.autoHide || entry.alignment != side || !entry.site->m_hWnd) continue;
             RECT current{};
-            ::GetWindowRect(entry.site->m_hWnd, &current);
-            switch (entry.alignment) {
-            case CBRS_ALIGN_LEFT: bounds.right += current.right - current.left; break;
-            case CBRS_ALIGN_RIGHT: bounds.left -= current.right - current.left; break;
-            case CBRS_ALIGN_TOP: bounds.bottom += current.bottom - current.top; break;
-            case CBRS_ALIGN_BOTTOM: bounds.top -= current.bottom - current.top; break;
+            if (DockSiteRowsChange() || !entry.site->m_lstDockBarRows.IsEmpty()) ::GetWindowRect(entry.site->m_hWnd, &current);
+            const LONG width = (std::min)(current.right - current.left, area.right - area.left);
+            const LONG height = (std::min)(current.bottom - current.top, area.bottom - area.top);
+            RECT place = area;
+            switch (side) {
+            case CBRS_ALIGN_LEFT: place.right = area.left += width; break;
+            case CBRS_ALIGN_RIGHT: place.left = area.right -= width; break;
+            case CBRS_ALIGN_TOP: place.bottom = area.top += height; break;
+            case CBRS_ALIGN_BOTTOM: place.top = area.bottom -= height; break;
             }
+            places.emplace_back(entry.site->m_hWnd, place);
         }
-        layout = ::DeferWindowPos(layout, entry.site->m_hWnd, nullptr, bounds.left, bounds.top,
+    }
+    return places;
+}
+
+void LayoutAutoHideSites(CDockingManager& manager, const DockingManagerState& state, RECT available) {
+    const auto places = TakeAutoHideSites(state, available);
+    if (places.empty()) return;
+    ExtrasOf(&manager).insideAutoHideSites = available;
+    HDWP layout = ::BeginDeferWindowPos(static_cast<int>(places.size()));
+    for (const auto& [window, bounds] : places) {
+        if (!layout) break;
+        layout = ::DeferWindowPos(layout, window, nullptr, bounds.left, bounds.top,
             bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
     }
     if (layout) ::EndDeferWindowPos(layout);
@@ -481,7 +499,7 @@ extern "C" void MS_ABI impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDi
     if (!site) return;
 
     const HWND parent = state->parentFrame->m_hWnd;
-    RECT bounds = state->clientAreaBounds;
+    RECT bounds = ExtrasOf(manager).insideAutoHideSites;
     if (::IsRectEmpty(&bounds)) ::GetClientRect(parent, &bounds);
     RECT edge{}, paneRect{}, dividerRect{};
     ::GetWindowRect(site->m_hWnd, &edge);
@@ -1019,7 +1037,7 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(C
     }
     if (pane->GetDockingMode() & 2 /* DT_STANDARD */) return TRUE;
     const ULONGLONG now = ::GetTickCount64();
-    if (extras.status != status || extras.target != target) {
+    if (extras.status != status || extras.target != target || !openmfc::detail::MembersOf(*frame).m_nDockTimerID) {
         extras.status = status;
         extras.target = target;
         extras.since = now;
@@ -1346,15 +1364,39 @@ CDockSite* DockSiteForBar(const DockingManagerState& state, const CPane& bar) {
 }
 }
 
+void openmfc::detail::mfccore::RegisterDockedPane(CDockingManager& manager, CBasePane& pane) {
+    auto& state = EnsureDockingState(&manager);
+    AddDockingPane(&manager, &pane);
+    state.hiddenPanes.erase(&pane);
+    state.floatingPanes.erase(&pane);
+}
+
 void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect) {
     if (!pBar) return;
+    if (auto* pane = AsDockablePane(pBar); pane && !impl__m_bRestoringDockState_CDockingManager__2HA) {
+        // It goes to the edge that the dock bar or its own style names, also when it is docked already.
+        DWORD side = pane->m_dwStyle & CBRS_ALIGN_ANY;
+        // AFX_IDW_DOCKBAR_...
+        constexpr UINT topBar = 0xE81B, leftBar = 0xE81C, rightBar = 0xE81D, bottomBar = 0xE81E;
+        switch (nDockBarID) {
+        case topBar: side = CBRS_ALIGN_TOP; break;
+        case leftBar: side = CBRS_ALIGN_LEFT; break;
+        case rightBar: side = CBRS_ALIGN_RIGHT; break;
+        case bottomBar: side = CBRS_ALIGN_BOTTOM; break;
+        }
+        CRect bounds;
+        if (lpRect) bounds = *lpRect;
+        else ::GetWindowRect(pane->m_hWnd, bounds);
+        // A pane that can neither float nor be resized has no divider.
+        constexpr DWORD canFloat = 1, canResize = 4;
+        if (!(pane->m_dwControlBarStyle & (canFloat | canResize))) side = 0;
+        if (side) AdjustRectToClientArea(bounds, side);
+        if (side && pane->DockToFrameWindow(side, bounds, 0, nullptr, -1, FALSE)) return;
+    }
     auto& state = EnsureDockingState(this);
     auto* bar = impl__m_bRestoringDockState_CDockingManager__2HA ? nullptr : DockSiteBar(pBar);
     if (!bar) {
-        // Dockable panes come here after they were docked.
-        AddDockingPane(this, pBar);
-        state.hiddenPanes.erase(pBar);
-        state.floatingPanes.erase(pBar);
+        RegisterDockedPane(*this, *pBar);
         return;
     }
     bar->UndockPane(TRUE);
@@ -1367,7 +1409,8 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
     bar->DockPane(site, lpRect, static_cast<AFX_DOCK_METHOD>(4) /* DM_RECT */);
 }
 BOOL CDockingManager::DockPaneLeftOf(CBasePane* pBarToDock, CBasePane* pBar) {
-    if (!pBarToDock) return FALSE;
+    // Only bars of dock sites have neighbours in a row.
+    if (!DockSiteBar(pBarToDock) || !DockSiteBar(pBar)) return FALSE;
 
     DockingManagerState& state = EnsureDockingState(this);
     state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pBarToDock), state.panes.end());
@@ -1444,10 +1487,7 @@ void ShowDockingWindows(DockingManagerState& state, CBasePane* pane, int command
         }
     } else if (auto* divider = DockedPaneDivider(pane)) {
         ::ShowWindow(pane->m_hWnd, command);
-        using namespace openmfc::detail;
-        const bool visible = DividerHasVisiblePanes(divider);
-        ::ShowWindow(divider->m_hWnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
-        RefreshDividerPanes(divider);
+        divider->OnShowPane(static_cast<CDockablePane*>(pane), command != SW_HIDE);
     } else if (DockSiteBar(pane)) {
         ::ShowWindow(pane->m_hWnd, command);
         RelayoutBarOwner(*pane);
@@ -1485,12 +1525,29 @@ constexpr LONG frameClientMargin = 4;
 
 struct EdgePlacement {
     HWND divider;
-    RECT bounds;
+    RECT bounds;   // of the panes
     RECT sash;
 };
 
 LONG EdgeSpan(const RECT& rect, bool vertical) {
     return (std::max)(0L, vertical ? rect.right - rect.left : rect.bottom - rect.top);
+}
+
+// The thickness of an edge is that of its visible panes. The stored one counts
+// when the panes have not got it yet.
+void MeasureEdges(const CDockingManager* manager, DockingManagerState& state) {
+    auto resized = std::exchange(ExtrasOf(manager).resizedEdges, {});
+    for (auto& edge : state.edgePanes) {
+        auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(edge.divider));
+        if (resized.count(edge.divider) || !window || !window->IsKindOf(RUNTIME_CLASS(CPaneDivider))) continue;
+        const auto* divider = static_cast<CPaneDivider*>(window);
+        const auto* panes = static_cast<const CPaneContainerManager*>(divider->m_dividerData.pContainerManager);
+        if (!panes || !panes->m_pRootContainer) continue;
+        CRect bounds(0, 0, 0, 0);
+        panes->m_pRootContainer->GetWindowRect(bounds, FALSE);
+        const LONG thickness = IsVerticalEdge(divider->GetPaneAlignment()) ? bounds.Width() : bounds.Height();
+        if (thickness > 0) edge.thickness = thickness;
+    }
 }
 
 std::vector<EdgePlacement> PlaceEdgePanes(const DockingManagerState& state, RECT& remaining) {
@@ -1503,32 +1560,36 @@ std::vector<EdgePlacement> PlaceEdgePanes(const DockingManagerState& state, RECT
             auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(dock.divider));
             if (!window || !window->IsKindOf(RUNTIME_CLASS(CPaneDivider))) continue;
             auto* divider = static_cast<CPaneDivider*>(window);
-            if (!openmfc::detail::DividerHasVisiblePanes(divider)) {
-                if (::GetWindowLongPtrW(dock.divider, GWL_STYLE) & WS_VISIBLE) positions.push_back({dock.divider, {}, {}});
-                continue;
-            }
+            if (!HasVisibleStyle(dock.divider)) continue;   // all its panes are hidden
 
             const DWORD side = divider->GetPaneAlignment();
-            const LONG span = EdgeSpan(remaining, IsVerticalEdge(side));
-            const LONG sashSize = (std::clamp)(static_cast<LONG>(divider->m_dividerData.nWidth), 0L, span);
-            const LONG thickness = (std::clamp)(dock.thickness, 0L, span - sashSize);
+            const bool vertical = IsVerticalEdge(side);
+            const LONG span = EdgeSpan(remaining, vertical), sashSize = divider->m_dividerData.nWidth;
+            const LONG thickness = (std::clamp)(dock.thickness, 0L, (std::max)(span - sashSize, 0L));
             RECT bounds = remaining, sash = remaining;
+            // Without enough space the divider keeps its width.
             switch (side) {
             case CBRS_ALIGN_LEFT:
                 bounds.right = sash.left = remaining.left + thickness;
-                sash.right = remaining.left = sash.left + sashSize;
+                sash.right = sash.left + sashSize;
+                remaining.left = (std::min)(sash.right, remaining.right);
                 break;
             case CBRS_ALIGN_RIGHT:
-                bounds.left = sash.right = remaining.right - thickness;
-                sash.left = remaining.right = sash.right - sashSize;
+                sash.left = (std::max)(remaining.right - thickness - sashSize, remaining.left);
+                bounds.left = sash.right = sash.left + sashSize;
+                bounds.right = (std::max)(bounds.left, remaining.right);
+                remaining.right = sash.left;
                 break;
             case CBRS_ALIGN_TOP:
                 bounds.bottom = sash.top = remaining.top + thickness;
-                sash.bottom = remaining.top = sash.top + sashSize;
+                sash.bottom = sash.top + sashSize;
+                remaining.top = (std::min)(sash.bottom, remaining.bottom);
                 break;
             case CBRS_ALIGN_BOTTOM:
-                bounds.top = sash.bottom = remaining.bottom - thickness;
-                sash.top = remaining.bottom = sash.bottom - sashSize;
+                sash.top = (std::max)(remaining.bottom - thickness - sashSize, remaining.top);
+                bounds.top = sash.bottom = sash.top + sashSize;
+                bounds.bottom = (std::max)(bounds.top, remaining.bottom);
+                remaining.bottom = sash.top;
                 break;
             default: continue;
             }
@@ -1543,12 +1604,8 @@ void ArrangeEdgePanes(const DockingManagerState& state, RECT& remaining, bool mo
     if (!moveWindows) return;
     for (const auto& position : positions) {
         const RECT& rect = position.sash;
-        if (::IsRectEmpty(&rect) && ::IsRectEmpty(&position.bounds)) {
-            ::ShowWindow(position.divider, SW_HIDE);   // all its panes are hidden
-            continue;
-        }
         ::SetWindowPos(position.divider, nullptr, rect.left, rect.top,
-            EdgeSpan(rect, true), EdgeSpan(rect, false), SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            EdgeSpan(rect, true), EdgeSpan(rect, false), SWP_NOZORDER | SWP_NOACTIVATE);
         auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(position.divider));
         if (window && window->IsKindOf(RUNTIME_CLASS(CPaneDivider)))
             openmfc::detail::ResizeDividerPanes(static_cast<CPaneDivider*>(window), position.bounds);
@@ -1712,6 +1769,7 @@ void openmfc::detail::mfccore::RegisterFrameEdgeDivider(
         return edge.divider == neighbor->m_hWnd;
     }) : edges.end();
     edges.insert(position, {divider.m_hWnd, thickness, outer});
+    ExtrasOf(&manager).resizedEdges.insert(divider.m_hWnd);
 }
 
 void openmfc::detail::mfccore::ForgetFrameEdgeDivider(const CPaneDivider& divider) {
@@ -1741,6 +1799,7 @@ bool openmfc::detail::mfccore::MoveFrameEdgeDivider(
         static_cast<long long>(resize.minDelta), static_cast<long long>(resize.maxDelta)));
     if (delta) {
         resize.edge->thickness = resize.current + delta;
+        ExtrasOf(resize.manager).resizedEdges.insert(divider.m_hWnd);
         resize.manager->RecalcLayout();
     }
     return true;
@@ -1798,44 +1857,18 @@ void CDockingManager::RecalcLayout() {
         client.top += inner.top - frameBounds.top;
         client.right = (std::max)(client.left, client.right - (frameBounds.right - inner.right));
         client.bottom = (std::max)(client.top, client.bottom - (frameBounds.bottom - inner.bottom));
+        TakeAutoHideSites(state, client);
         if (hasStrip) ArrangeCaptionStrips(state, client, true);
         const RECT beforePanes = client;
         ArrangeFixedPanes(state, client);
         state.fitFrameClient = state.fitFrameClient || !::EqualRect(&beforePanes, &client);
+        MeasureEdges(this, state);
         ArrangeEdgePanes(state, client);
         if (hasStrip) ArrangeCaptionStrips(state, client, false);
         state.clientAreaBounds = client;
         LayoutAutoHideSites(*this, state, inner);
         PublishState(this);
         AdjustDockedFrameClient(this);
-    }
-    const auto canTile = [&state](CBasePane* pane) {
-        if (!IsPaneVisibleForDocking(state, pane) || state.floatingPanes.count(pane) ||
-            IsCaptionStrip(pane) || DockSiteBar(pane) || IsFixedPane(state, pane) || DockedPaneDivider(pane)) return false;
-        auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd)));
-        return !parent || !parent->IsKindOf(RUNTIME_CLASS(CDockSite));
-    };
-    const int visibleCount = static_cast<int>(std::count_if(state.panes.begin(), state.panes.end(), canTile));
-    if (visibleCount == 0) return;
-
-    int index = 0;
-    const int width = (client.right > client.left) ? (client.right - client.left) / visibleCount : 0;
-    for (CBasePane* pane : state.panes) {
-        if (!canTile(pane)) continue;
-        CRect rect(client.left + index * width, client.top,
-                   index == visibleCount - 1 ? client.right : client.left + (index + 1) * width,
-                   client.bottom);
-        {
-            std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-            g_paneCoreState_Mfccore[pane].recentRect = rect;
-            g_paneCoreState_Mfccore[pane].visible = TRUE;
-        }
-        if (pane->GetSafeHwnd() && rect.Width() > 0 && rect.Height() > 0) {
-            pane->SetWindowPos(nullptr, rect.left, rect.top, rect.Width(), rect.Height(), SWP_NOZORDER | SWP_NOACTIVATE, nullptr);
-        } else {
-            pane->RecalcLayout();
-        }
-        ++index;
     }
 }
 
@@ -1930,6 +1963,16 @@ struct DockingSmartParamsInitializer {
     DockingSmartParamsInitializer() { impl___0CSmartDockingInfo__QEAA_XZ(&impl__m_SDParams_CDockingManager__1VCSmartDockingInfo__A); }
 };
 DockingSmartParamsInitializer g_dockingSmartParamsInitializer;
+}
+
+CObject** openmfc::detail::SmartDockingSlot(const CDockingManager& manager) {
+    auto* members = PublicMembersOf(const_cast<CDockingManager*>(&manager));
+    return members ? &members->m_pSDManager : nullptr;
+}
+
+RECT openmfc::detail::mfccore::OuterEdges(const CDockingManager& manager) {
+    const auto* state = FindDockingState(&manager);
+    return state ? OuterDockingBounds(*state) : RECT{};
 }
 
 // Symbol: ?AddDockSite@CDockingManager@@QEAAHAEBUAFX_DOCKSITE_INFO@@PEAPEAVCDockSite@@@Z

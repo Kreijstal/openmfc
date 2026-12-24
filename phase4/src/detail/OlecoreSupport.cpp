@@ -4,6 +4,7 @@
 
 #include <memory>
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ();
 
 extern "C" CObject* MS_ABI impl__CreateObject_CDocItem__SAPEAVCObject__XZ();
 CRuntimeClass* AFXAPI CDocItem::_GetBaseClass() { return CCmdTarget::GetThisClass(); }
@@ -56,8 +57,9 @@ MS_ABI void impl__AfxOleLockApp() {
 }
 MS_ABI void impl__AfxOleUnlockApp() {
     if (g_nOleLockCount > 0) {
-        g_nOleLockCount--;
+        const bool last = --g_nOleLockCount == 0;
         CoReleaseServerProcess();
+        if (last) impl__AfxOleOnReleaseAllObjects__YAXXZ();
     }
 }
 MS_ABI int impl__AfxOleCanExitApp() {
@@ -1153,32 +1155,6 @@ void RemoveServerDocState(COleServerDoc* document) {
         std::remove_if(g_serverDocStates.begin(), g_serverDocStates.end(),
                        [document](const ServerDocState& state) { return state.document == document; }),
         g_serverDocStates.end());
-}
-BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, BOOL setModified) {
-    if (!document) return FALSE;
-
-    const wchar_t* monikerPath = fileName;
-    if (!monikerPath || !*monikerPath) {
-        monikerPath = document->GetPathName();
-    }
-    if (!monikerPath || !*monikerPath) return FALSE;
-
-    if (document->m_lpMoniker) {
-        document->m_lpMoniker->Release();
-        document->m_lpMoniker = nullptr;
-    }
-
-    LPMONIKER moniker = nullptr;
-    HRESULT hr = CreateFileMoniker(monikerPath, &moniker);
-    if (FAILED(hr) || !moniker) {
-        document->m_bRegistered = FALSE;
-        return FALSE;
-    }
-
-    document->m_lpMoniker = moniker;
-    document->m_bRegistered = TRUE;
-    if (setModified) document->SetModifiedFlag(TRUE);
-    return TRUE;
 }
 OleControlState* GetOleControlState(COleControl* control, bool create) {
     if (!control) return nullptr;

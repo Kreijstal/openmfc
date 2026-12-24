@@ -1161,9 +1161,10 @@ extern "C" int MS_ABI impl__AfxOleLockControl__YAHPEB_W_Z(const wchar_t* p0) {
 extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
     // A server that the user has not taken over ends with its last object.
     if (Module().m_bUserCtrl) return;
+    Module().m_bUserCtrl = TRUE;
     const CWinThread* thread = AfxGetThread();
-    const CWnd* window = thread ? thread->m_pMainWnd : nullptr;
-    if (window && ::IsWindow(window->m_hWnd)) ::PostMessageW(window->m_hWnd, WM_CLOSE, 0, 0);
+    CWnd* window = thread ? thread->m_pMainWnd : nullptr;
+    if (window && ::IsWindow(window->m_hWnd)) window->DestroyWindow();
 }
 // Symbol: ?AfxOleRegisterControlClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@PEB_WIIHK1GG@Z
 extern "C" int MS_ABI impl__AfxOleRegisterControlClass__YAHPEAUHINSTANCE____AEBU_GUID__PEB_WIIHK1GG_Z(

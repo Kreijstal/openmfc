@@ -70,7 +70,10 @@ static COleControlSite* MS_ABI findSite(const void* raw,UINT id) {
     auto* container=const_cast<Container*>(static_cast<const Container*>(raw));container->lastID=id;
     return id==202 ? container->site : nullptr;
 }
+static int g_exchangeTextBoxes=0;
+static int RangeMessage(const wchar_t*,UINT,UINT) { ++g_exchangeTextBoxes;return IDOK; }
 static void exchange() {
+    g_formViewMessageBoxHook=RangeMessage;
     Window window;window.m_hWnd=CreateWindowExW(0,L"STATIC",L"DDX",WS_OVERLAPPEDWINDOW,0,0,250,100,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
     HWND edit=CreateWindowExW(0,L"EDIT",L"",WS_CHILD|WS_VISIBLE,0,0,100,24,window.m_hWnd,reinterpret_cast<HMENU>(101),GetModuleHandleW(nullptr),nullptr);
     check(window.m_hWnd && edit,"create native parent and edit controls for data exchange");
@@ -81,9 +84,9 @@ static void exchange() {
     wchar_t text[16]{};GetWindowTextW(edit,text,16);check(!wcscmp(text,L"12"),"DDX writes the numeric member to the actual edit control");
     SetWindowTextW(edit,L"31");check(window.UpdateData(TRUE) && window.number==31 && window.lastSave,"DDX reads edited values into the user member");
     SetWindowTextW(edit,L"70");ShowWindow(window.m_hWnd,SW_SHOW);
-    int boxes=g_exchangeMessageBoxes;
-    check(!window.UpdateData(TRUE) && window.number==70 && g_exchangeMessageBoxes==boxes && state->m_hLockoutNotifyWindow==sentinel,
-        "DDV failures return FALSE without an additional framework message box");
+    int boxes=g_exchangeMessageBoxes;g_exchangeTextBoxes=0;
+    check(!window.UpdateData(TRUE) && window.number==70 && g_exchangeMessageBoxes==boxes && g_exchangeTextBoxes==1 && state->m_hLockoutNotifyWindow==sentinel,
+        "DDV failures show the allowed range once and return FALSE");
     DWORD start=99,end=99;SendMessageW(edit,EM_GETSEL,reinterpret_cast<WPARAM>(&start),reinterpret_cast<LPARAM>(&end));
     check(start==0 && end==2 && GetFocus()==edit,"save validation failure focuses and selects the tracked edit text");
     alignas(CDataExchange) unsigned char raw[32];memset(raw,0xa5,sizeof(raw));
@@ -112,7 +115,7 @@ static void exchange() {
     window.mode=3;bool other=false;try {window.UpdateData(TRUE);}catch(int n) {other=n==77;}
     check(other && state->m_hLockoutNotifyWindow==sentinel,"nonframework exceptions propagate with notification state restored");
     window.mode=4;window.nestedWindow=edit;check(window.UpdateData(TRUE) && state->m_hLockoutNotifyWindow==sentinel,"nested exchange restores the caller lockout on completion");
-    state->m_hLockoutNotifyWindow=previous;DestroyWindow(window.m_hWnd);window.m_hWnd=nullptr;
+    state->m_hLockoutNotifyWindow=previous;DestroyWindow(window.m_hWnd);window.m_hWnd=nullptr;g_formViewMessageBoxHook=nullptr;
 }
 }
 static void dataExchange() { exchange_test::exceptions();exchange_test::exchange(); }

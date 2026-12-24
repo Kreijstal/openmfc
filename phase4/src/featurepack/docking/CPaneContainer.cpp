@@ -49,7 +49,7 @@ template<class T> T Unpack(long long value) {
     return result;
 }
 
-struct RecentPercent : CDockablePane {
+struct LastPercent : CDockablePane {
     using CDockablePane::m_nLastPercent;
 };
 
@@ -100,6 +100,7 @@ struct Part {
     CRect WindowRect(BOOL ignoreVisibility) const;   // on the screen
     CSize MinSize() const;
     int ResizeStep() const;
+    int RecentPercent() const;
     void SetRecentPercent(int percent) const;
     // The rectangle is in the client area of the dock site.
     void Place(const CRect& rect, BOOL redrawPane, BOOL redrawContainer, HDWP& positions) const;
@@ -129,10 +130,14 @@ CSize Part::MinSize() const {
     return size;
 }
 
+int Part::RecentPercent() const {
+    return pane ? static_cast<LastPercent*>(pane)->m_nLastPercent : container ? container->m_nRecentPercent : 0;
+}
+
 int Part::ResizeStep() const { return pane ? pane->GetResizeStep() : container ? container->GetResizeStep() : -1; }
 
 void Part::SetRecentPercent(int percent) const {
-    if (pane) static_cast<RecentPercent*>(pane)->m_nLastPercent = percent;
+    if (pane) static_cast<LastPercent*>(pane)->m_nLastPercent = percent;
     else if (container) container->m_nRecentPercent = percent;
 }
 
@@ -164,6 +169,37 @@ double MeasureLeftShare(const CPaneContainer& node, int& available) {
     return share;
 }
 
+// While a side was hidden the other one had the whole node.
+bool Overlaps(const CPaneContainer& node) {
+    CRect left = Left(node).WindowRect(FALSE), right = Right(node).WindowRect(FALSE);
+    const bool horz = IsHorz(node.m_pSlider);
+    return Near(right, horz) < Far(left, horz) && Near(left, horz) < Far(right, horz);
+}
+
+// Places both sides and the divider between them. The length is that of the left side.
+void Divide(CPaneContainer& node, const CRect& bounds, int length, BOOL redraw, HDWP& positions) {
+    const bool horz = IsHorz(node.m_pSlider);
+    CRect leftRect = bounds, rightRect = bounds;
+    const int split = Near(leftRect, horz) + length;
+    Far(leftRect, horz) = split;
+    Near(rightRect, horz) = split + Thickness(node.m_pSlider);
+    Left(node).Place(leftRect, redraw, redraw, positions);
+    Right(node).Place(rightRect, redraw, redraw, positions);
+    if (IsShown(node.m_pSlider))
+        positions = node.m_pSlider->MoveWindow(Strip(bounds, split, Thickness(node.m_pSlider), horz), redraw, positions);
+}
+
+// The side that has come back takes its share from the one that fills the node.
+void MakeRoom(CPaneContainer& node, const CRect& bounds, BOOL redraw, HDWP& positions) {
+    const Part left = Left(node), right = Right(node);
+    const bool horz = IsHorz(node.m_pSlider);
+    const int length = Length(bounds, horz);
+    const bool leftFills = Length(left.WindowRect(FALSE), horz) >= Length(right.WindowRect(FALSE), horz);
+    const int percent = (leftFills ? right : left).RecentPercent(), returned = length * percent / 100;
+    (leftFills ? left : right).SetRecentPercent(100 - percent);
+    Divide(node, bounds, leftFills ? length - returned : returned, redraw, positions);
+}
+
 // The screen rectangle of one side after its border at the divider has moved.
 CRect StretchedPart(const Part& part, int offset, bool left, bool horz) {
     CRect rect(0, 0, 0, 0);
@@ -182,7 +218,7 @@ CRect StretchedPart(const Part& part, int offset, bool left, bool horz) {
 }
 
 // Makes room for the first pane of the left side and moves the pane there.
-void PlaceNewPane(CPaneContainer& node, CDockablePane* pane, CWnd& site) {
+void PlaceNewPane(CPaneContainer& node, CDockablePane* pane, CWnd& site, const CRect& alone) {
     CRect own;
     node.GetWindowRect(own, FALSE);
     const Part right = Right(node);
@@ -198,7 +234,7 @@ void PlaceNewPane(CPaneContainer& node, CDockablePane* pane, CWnd& site) {
         branch = visible;
         visible = visible->m_pParentContainer;
     }
-    CRect outer(0, 0, firstPaneSize, firstPaneSize);
+    CRect outer = alone;
     if (visible) {
         visible->GetWindowRect(outer, FALSE);
         outer = ToClient(&site, outer);
@@ -234,6 +270,33 @@ void PlaceNewPane(CPaneContainer& node, CDockablePane* pane, CWnd& site) {
         visible->ResizePartOfPaneContainer(left ? space : -space, !left, positions);
     }
     if (positions) ::EndDeferWindowPos(positions);
+}
+
+// Divides the space of the node between its visible side and a pane that returns.
+void ShareSpace(CPaneContainer& node, CDockablePane* pane, bool left, int percent) {
+    const CWnd* site = DockSite(node);
+    const bool horz = IsHorz(node.m_pSlider);
+    const Part rest = left ? Right(node) : Left(node);
+    CRect bounds;
+    node.GetWindowRect(bounds, FALSE);
+    bounds = ToClient(site, bounds);
+    const int split = Near(bounds, horz) + Length(bounds, horz) * (left ? percent : 100 - percent) / 100;
+    CRect leftRect = bounds, rightRect = bounds;
+    Far(leftRect, horz) = split;
+    Near(rightRect, horz) = split + Thickness(node.m_pSlider);
+    const CRect divider = Strip(bounds, split, Thickness(node.m_pSlider), horz);
+
+    HDWP positions = ::BeginDeferWindowPos(deferredWindows);
+    positions = pane->MoveWindow(left ? leftRect : rightRect, FALSE, positions);
+    rest.Place(left ? rightRect : leftRect, FALSE, FALSE, positions);
+    positions = node.m_pSlider->MoveWindow(divider, FALSE, positions);
+    if (positions) ::EndDeferWindowPos(positions);
+}
+
+CDockablePane* AddToTabs(CDockablePane* pane, CDockablePane* present) {
+    CDockablePane* group = nullptr;
+    pane->AttachToTabWnd(present, attachMethod, TRUE, &group);
+    return group;
 }
 
 // Gives the space of a removed pane to the rest of the node or to its neighbour.
@@ -472,6 +535,10 @@ void CPaneContainer::Resize(CRect rect, HDWP& positions, BOOL redraw) {
         else if (right.TakesSpace()) right.Place(rect, redraw, redraw, positions);
         return;
     }
+    if (m_pSlider && Overlaps(*this)) {
+        MakeRoom(*this, rect, redraw, positions);
+        return;
+    }
     int before = 0;
     const double share = MeasureLeftShare(*this, before);
     const bool horz = IsHorz(m_pSlider), keepsShares = impl__m_bMaintainPercentage_CPaneContainer__2HA != FALSE;
@@ -487,13 +554,7 @@ void CPaneContainer::Resize(CRect rect, HDWP& positions, BOOL redraw) {
         const int change = Length(rect, horz) - before;
         length = Length(left.WindowRect(FALSE), horz) + int(change * (change > 0 && !keepsShares ? 100 - share : share) / 100);
     }
-    CRect leftRect = rect, rightRect = rect;
-    Far(leftRect, horz) = Near(rect, horz) + length;
-    const CRect divider = Strip(rect, Far(leftRect, horz), Thickness(m_pSlider), horz);
-    Near(rightRect, horz) = Far(leftRect, horz) + Thickness(m_pSlider);
-    left.Place(leftRect, redraw, redraw, positions);
-    right.Place(rightRect, redraw, redraw, positions);
-    if (IsShown(m_pSlider)) positions = m_pSlider->MoveWindow(divider, redraw, positions);
+    Divide(*this, rect, length, redraw, positions);
 }
 
 void CPaneContainer::ResizePartOfPaneContainer(int offset, BOOL leftPart, HDWP& positions) {
@@ -670,13 +731,25 @@ CDockablePane* CPaneContainer::AddPane(CDockablePane* pane) {
     if (!site) impl__AfxThrowInvalidArgException__YAXXZ();
     if (!pane) return nullptr;
     if (m_pLeftContainer) return m_pLeftContainer->AddPane(pane);
-    if (m_pBarLeftTop) {
-        CDockablePane* group = nullptr;
-        pane->AttachToTabWnd(m_pBarLeftTop, attachMethod, TRUE, &group);
-        return group;
-    }
-    PlaceNewPane(*this, pane, *site);
+    if (m_pBarLeftTop) return AddToTabs(pane, m_pBarLeftTop);
+    PlaceNewPane(*this, pane, *site, CRect(0, 0, firstPaneSize, firstPaneSize));
     m_pBarLeftTop = pane;
+    return pane;
+}
+
+// The pane goes back to its side with its share, or to the tabs of the pane that is there now.
+CDockablePane* CPaneContainer::AddRecentPane(CDockablePane* pane, BOOL left, int percent, const CRect& docked) {
+    const Part place = left ? Left(*this) : Right(*this), rest = left ? Right(*this) : Left(*this);
+    if (place.pane) return AddToTabs(pane, place.pane);
+    if (place.container) return place.container->AddPane(pane);
+    if (m_pSlider && rest.TakesSpace()) {
+        ShareSpace(*this, pane, left != FALSE, percent);
+    } else {
+        CWnd* site = DockSiteFrame(*this);
+        if (!site) impl__AfxThrowInvalidArgException__YAXXZ();
+        PlaceNewPane(*this, pane, *site, docked);
+    }
+    SetPane(pane, left);
     return pane;
 }
 

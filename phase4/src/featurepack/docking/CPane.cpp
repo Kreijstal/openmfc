@@ -8,6 +8,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/PaneContainerLayout.h"
+#include "detail/PaneContainers.h"
 #include "detail/SettingsStore.h"
 #include "detail/VirtualCall.h"
 
@@ -521,6 +522,15 @@ extern "C" void MS_ABI impl__EnterDragMode_CPane__MEAAXH_Z(CPane* pThis, int bCh
         CFrameWnd* owner = nullptr;
         openmfc::detail::BeginDockDrag(pThis->m_dragFrameImpl, *pThis, PaneDockingManager(*pThis, owner), cursor);
         pThis->m_rectDragImmediate = WindowBounds(pThis->m_hWnd);
+        if (As<CDockablePane>(pThis)) {
+            // The outline is as large as the floating frame and contains the mouse.
+            constexpr LONG inside = 5;
+            const CSize size = CRect(pThis->m_recentDockInfo.m_layout.m_rectRecentFloatingRect).Size();
+            CPoint origin = pThis->m_rectDragImmediate.TopLeft();
+            if (cursor.x >= origin.x + size.cx) origin.x = cursor.x - inside;
+            if (cursor.y >= origin.y + size.cy) origin.y = cursor.y - inside;
+            pThis->m_dragFrameImpl.m_layout.m_rectDrag = *static_cast<const RECT*>(CRect(origin, size));
+        }
         pThis->SetDragMode(TRUE);
     }
     if (bChangeHotPoint) {
@@ -550,7 +560,7 @@ std::optional<openmfc::docking_state::PaneFloatRestore> CaptureFloatRestore(
         auto* tabs = group->GetTabs();
         restore.tabGroup = group->m_hWnd;
         restore.tabIndex = openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(tabs, pane.m_hWnd);
-        restore.detachable = tabs->IsTabDetachable(restore.tabIndex) != FALSE;
+        restore.detachable = restore.tabIndex < 0 || tabs->IsTabDetachable(restore.tabIndex);
     }
     if (!::GetWindowRect(pane.m_hWnd, &restore.bounds)) return std::nullopt;
     return restore;
@@ -584,7 +594,9 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
     if (dockable && dockable->IsAutoHideMode()) return FloatResult::refused;
     auto* group = static_cast<CBaseTabbedPane*>(
         impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(&pane));
-    if (!group && FloatingFrame(::GetParent(window))) return FloatResult::refused;
+    // In a frame with other panes it can get one of its own.
+    if (auto* shared = group ? nullptr : FloatingFrame(::GetParent(window));
+        shared && (!dockable || shared->GetPaneCount() < 2)) return FloatResult::refused;
 
     CFrameWnd* owner = nullptr;
     auto* ownManager = PaneDockingManager(pane, owner);
@@ -595,6 +607,13 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
 
     auto saved = CaptureFloatRestore(pane, *owner, dockable, group);
     if (!saved) return FloatResult::failed;
+    std::optional<openmfc::docking_state::PaneFloatRestore> docked;
+    if (dockable && pane.GetParentMiniFrame(FALSE)) {
+        // The pane left its docked place before it came to this floating frame.
+        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
+        const auto found = g_paneCoreState_Mfccore.find(&pane);
+        if (found != g_paneCoreState_Mfccore.end()) docked = found->second.floatRestore;
+    }
     auto& restore = *saved;
     auto* divider = DockDivider(restore.divider);
     CRect bounds(dockable && ::IsRectEmpty(&requested) ? restore.bounds : requested);
@@ -606,7 +625,10 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
                                 : CreatePaneFrame(pane, owner, manager, *static_cast<const RECT*>(bounds));
     if (!mini) return FloatResult::failed;
 
-    const DWORD dockedAlignment = pane.GetCurrentAlignment();
+    // Only the active tab has a visible window.
+    const bool visibleTab = group && (restore.tabIndex < 0 || group->GetTabs()->IsTabVisible(restore.tabIndex));
+    const bool visible = !dockable || visibleTab || (::GetWindowLongPtrW(window, GWL_STYLE) & WS_VISIBLE) != 0;
+    const DWORD dockedAlignment = group ? group->GetCurrentAlignment() : pane.GetCurrentAlignment();
     if (method != DM_MOUSE) pane.StoreRecentDockSiteInfo();
     auto* previous = PermanentWindow(restore.parent);
     const bool continueDrag = method == DM_MOUSE && ::GetCapture() == window;
@@ -616,7 +638,7 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
             return FloatResult::failed;
         }
         if (continueDrag) EndDragging(pane);
-        group->RemovePane(&pane);
+        if (restore.tabIndex >= 0) group->RemovePane(&pane);
     } else {
         pane.OnBeforeChangeParent(mini, FALSE);
         pane.m_pParentDockBar = nullptr;
@@ -630,6 +652,7 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
             restore.reservedDivider = openmfc::detail::ReserveDividerPane(*divider, *dockable, restore.bounds);
     }
     if (dockable) impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(dockable, nullptr);
+    divider = DockDivider(restore.divider);
     if (divider && !divider->GetFirstPane()) ::ShowWindow(divider->m_hWnd, SW_HIDE);
 
     if (dockable) {
@@ -637,13 +660,12 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
         pane.m_pDockSite = reinterpret_cast<CDockSite*>(owner);
         pane.m_bRecentFloatingState = TRUE;
         pane.m_bWasFloatingBeforeTabbed = FALSE;
-        pane.m_rectSavedDockedRect = CRect(restore.bounds);
-        auto& recent = pane.m_recentDockInfo.m_layout;
-        recent.m_rectRecentFloatingRect = *static_cast<const RECT*>(bounds);
-        recent.m_dwRecentAlignmentToFrame = dockedAlignment;
-        recent.m_hRecentDefaultSlider = restore.divider;
-        recent.m_hRecentMiniFrame = mini->m_hWnd;
-        recent.m_nRecentTabNumber = restore.tabIndex;
+        if (!docked) {
+            pane.m_rectSavedDockedRect = CRect(restore.bounds);
+            auto& recent = pane.m_recentDockInfo.m_layout;
+            recent.m_dwRecentAlignmentToFrame = dockedAlignment;
+            recent.m_hRecentDefaultSlider = restore.divider;
+        }
     }
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
@@ -652,14 +674,15 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
         state.tabbed = FALSE;
         state.tabWindow = nullptr;
         state.floatingFrame = mini->m_hWnd;
-        state.floatRestore = restore;
+        state.floatRestore = docked ? docked : saved;
     }
     mini->AddPane(&pane);
     // The border depends on the pane.
     ::SetWindowPos(mini->m_hWnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     RECT client{};
     ::GetClientRect(mini->m_hWnd, &client);
-    ::SetWindowPos(window, nullptr, 0, 0, client.right, client.bottom, SWP_NOZORDER | SWP_NOACTIVATE);
+    ::SetWindowPos(window, nullptr, 0, 0, client.right, client.bottom,
+        SWP_NOZORDER | SWP_NOACTIVATE | (visible ? 0 : SWP_NOSIZE));
     pane.OnAfterChangeParent(previous);
     pane.OnAfterFloat();
     pane.SetPaneStyle(pane.GetPaneStyle() | CBRS_FLOATING);
@@ -668,10 +691,19 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
     AddDockingPane(manager, &pane);
     EnsureDockingState(manager).floatingPanes.insert(&pane);
     if (show && !dockable) mini->SizeToContent();
-    if (method == DM_MOUSE && !dockable) MoveFrameToMouse(pane, *mini);
-    if (show) manager->ShowPane(&pane);
+    if (method == DM_MOUSE && (!dockable || !continueDrag)) MoveFrameToMouse(pane, *mini);
+    if (show && visible) manager->ShowPane(&pane);
     else manager->HidePane(&pane);
+    // A hidden pane gets its frame, but stays hidden.
+    if (show && !visible) ::ShowWindow(mini->m_hWnd, SW_SHOWNOACTIVATE);
     if (restore.reservedDivider) manager->RecalcLayout();
+    if (show && visible && dockable && PermanentWindow(window) == &pane) {
+        // The new frame is active and in front of the others.
+        const HWND frame = mini->m_hWnd;
+        ::SetActiveWindow(frame);
+        ::SetFocus(window);
+        if (::IsWindow(frame)) ::BringWindowToTop(frame);
+    }
     if (show && continueDrag) mini->BeginPaneDrag();
     return FloatResult::floats;
 }
@@ -723,7 +755,7 @@ bool openmfc::detail::RestorePaneInFloatingFrame(
     ::GetWindowRect(frame.m_hWnd, &recent.m_rectRecentFloatingRect);
     if (restore) {
         pane.m_rectSavedDockedRect = restore->bounds;
-        recent.m_dwRecentAlignmentToFrame = restore->style & CBRS_ALIGN_ANY;
+        recent.m_dwRecentAlignmentToFrame = (oldGroup ? oldGroup->GetCurrentAlignment() : restore->style) & CBRS_ALIGN_ANY;
         recent.m_hRecentDefaultSlider = restore->divider;
         recent.m_nRecentTabNumber = restore->tabIndex;
     }
@@ -749,6 +781,27 @@ bool openmfc::detail::RestorePaneInFloatingFrame(
     ::ShowWindow(pane.m_hWnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
     if (restore && restore->reservedDivider) manager.RecalcLayout();
     return true;
+}
+
+namespace {
+// The place of a tabbed group is one half of the container that had it.
+struct TabPlace {
+    CPaneContainer* container;
+    CDockablePane* pane;   // the one that is there now
+};
+
+TabPlace RecentTabPlace(CPane& pane) {
+    const auto& recent = pane.m_recentDockInfo.m_layout.m_recentSliderInfo;
+    auto* container = static_cast<CPaneContainer*>(static_cast<void*>(recent.m_pRecentContainerOfTabWnd));
+    if (!container) return {};
+    return {container, recent.m_bIsRecentLeftBar ? container->m_pBarLeftTop : container->m_pBarRightBottom};
+}
+
+// A pane that comes back opens its group when that was closed.
+void ShowGroupOf(CPane& pane) {
+    auto* group = static_cast<CBaseTabbedPane*>(impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(&pane));
+    if (group && !(group->GetStyle() & WS_VISIBLE)) group->ShowPane(TRUE, FALSE, FALSE);
+}
 }
 
 BOOL CPane::DockToRecentPosition() {
@@ -782,22 +835,44 @@ BOOL CPane::DockToRecentPosition() {
     auto* tabbedWindow = static_cast<CWnd*>(FromHandlePermanent(restore->tabGroup));
     auto* group = tabbedWindow && tabbedWindow->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))
         ? static_cast<CBaseTabbedPane*>(tabbedWindow) : nullptr;
+    auto* neighbor = !group ? As<CDockablePane>(tabbedWindow) : nullptr;   // the last pane when the group is gone
+    const auto place = tabbedWindow ? RecentTabPlace(*this) : TabPlace{};
+    if (place.pane && place.pane != this && place.pane != group && place.pane != neighbor) {
+        // The pane joins whatever has the place of its group now.
+        group = nullptr;
+        neighbor = place.pane;
+    } else if (place.container && !place.pane) {
+        // Nobody is there, the pane gets the place for itself.
+        openmfc::detail::ReservePlace(*this, *place.container);
+        if (!openmfc::detail::ReservedPaneDivider(*this))
+            return static_cast<CDockablePane*>(this)->DockToFrameWindow(
+                restore->style & CBRS_ALIGN_ANY, &restore->bounds, 0, nullptr, -1, FALSE);
+        group = nullptr;
+        neighbor = nullptr;
+        restore->tabGroup = nullptr;
+        restore->parent = restore->owner;
+        restore->style = (restore->style & ~CBRS_ALIGN_ANY) | m_recentDockInfo.m_layout.m_dwRecentAlignmentToFrame;
+        restore->reservedDivider = restore->dividerVisible = true;
+    }
+    if (neighbor && neighbor != this) {
+        const DWORD side = place.container ? m_recentDockInfo.m_layout.m_dwRecentAlignmentToFrame : neighbor->GetCurrentAlignment();
+        if (!static_cast<CDockablePane*>(this)->AttachToTabWnd(neighbor, DM_DBL_CLICK, TRUE, nullptr)) return FALSE;
+        SetPaneAlignment(side);
+        ShowGroupOf(*this);
+        return TRUE;
+    }
     const HWND miniWindow = mini->m_hWnd;
-    RECT floating{};
-    ::GetWindowRect(miniWindow, &floating);
     if (group && !group->InsertTab(this, restore->tabIndex, TRUE, TRUE, restore->detachable)) return FALSE;
     const HWND parent = ::IsWindow(restore->parent) && !restore->tabGroup ? restore->parent : restore->owner;
     if (!group && !ReparentPane(m_hWnd, parent)) return FALSE;
 
-    m_recentDockInfo.m_layout.m_rectRecentFloatingRect = floating;
-    m_recentDockInfo.m_layout.m_hRecentMiniFrame = nullptr;
     m_dwStyle = restore->style;
     m_bRecentFloatingState = FALSE;
     if (!group) mini->RemovePane(this);
     CPaneDivider* restoredDivider = nullptr;
     if (group) {
         RemoveDockingPane(manager, this);
-        ::ShowWindow(group->m_hWnd, SW_SHOWNOACTIVATE);
+        ShowGroupOf(*this);
     } else {
         auto* parentWindow = static_cast<CWnd*>(FromHandlePermanent(parent));
         const auto& bounds = restore->bounds;
@@ -809,7 +884,7 @@ BOOL CPane::DockToRecentPosition() {
             restoredDivider->AddPane(static_cast<CDockablePane*>(this));
             if (restore->dividerVisible) ::ShowWindow(restoredDivider->m_hWnd, SW_SHOWNOACTIVATE);
         }
-        manager->DockPane(this);
+        openmfc::detail::mfccore::RegisterDockedPane(*manager, *this);
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
         g_paneCoreState_Mfccore[this].parent = parentWindow;
     }

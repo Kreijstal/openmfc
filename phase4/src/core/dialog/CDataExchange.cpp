@@ -4,6 +4,7 @@
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
 #include "openmfc/afxdb.h"
+#include "detail/RealText.h"
 #include "detail/Numeric128.h"
 
 #include <commctrl.h>
@@ -313,9 +314,7 @@ extern "C" void MS_ABI impl__AfxTextFloatFormat__YAXPEAVCDataExchange__HPEAXNH_Z
     const HWND control = exchange.PrepareEditCtrl(nIDC);
     wchar_t text[400]{};
     if (!exchange.m_bSaveAndValidate) {
-        char digits[64]{};
-        ::_gcvt_s(digits, value, nSizeGcvt);     // rounds halves up, unlike printf
-        SetText(control, CString(digits).GetString());
+        SetText(control, CString(openmfc::detail::RealText(value, nSizeGcvt).c_str()).GetString());
         return;
     }
     ::GetWindowTextW(control, text, sizeof(text) / sizeof(text[0]));

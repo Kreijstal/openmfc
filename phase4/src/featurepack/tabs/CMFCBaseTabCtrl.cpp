@@ -2007,6 +2007,11 @@ BOOL CMFCBaseTabCtrl::DetachTab(int method, int index, BOOL hide) {
     if (!IsTabDetachable(index)) return FALSE;
     auto* page = GetTabWnd(index);
     if (!page || !page->IsKindOf(RUNTIME_CLASS(CDockablePane))) return FALSE;
+    auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
+    if (parent && parent->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
+        m_bReadyToDetach = FALSE;
+        return openmfc::detail::mfccore::DetachGroupTab(static_cast<CBaseTabbedPane&>(*parent), index, method, hide);
+    }
     auto* pane = static_cast<CDockablePane*>(page);
     CRect bounds;
     if (!::GetWindowRect(pane->m_hWnd, bounds)) return FALSE;
@@ -2112,6 +2117,7 @@ void CMFCBaseTabCtrl::HandleTabMouse(UINT message, UINT flags, CPoint point) {
             return;
         }
         const bool release = ActivateOnBtnUp();
+        m_bWindowPosChanged = FALSE;
         if (release) {
             m_iPressed = m_iHighlighted = hit;
             if (hit != m_iActiveTab) openmfc::detail::tabs::RepaintNow(control);

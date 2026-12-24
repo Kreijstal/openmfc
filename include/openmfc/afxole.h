@@ -1293,11 +1293,9 @@ public:
     void SaveToStorage(CObject* object = nullptr) override;
     virtual COleServerItem* OnGetLinkedItem(LPCWSTR name);
     virtual COleClientItem* OnFindEmbeddedItem(LPCWSTR name);
-    virtual BOOL RegisterIfServerAttached(LPCWSTR fileName, BOOL setModified);
-    IMoniker* GetFileMoniker();
+    virtual BOOL RegisterIfServerAttached(LPCWSTR path, BOOL message);
     void Revoke();
-    BOOL IsRegistered() const;
-    void OnShowDocument(BOOL show);
+    BOOL Announce(LPCWSTR path);
 
 protected:
     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
@@ -1327,13 +1325,14 @@ public:
         HRESULT STDMETHODCALLTYPE IsRunning(LPOLESTR) override;
     };
 
-    BOOL m_bRegistered;
-    LPMONIKER m_lpMoniker;
+    COleObjectFactory* m_pFactory = nullptr;
+    BOOL m_bDeferErrors = FALSE;   // counts the calls that must not show messages
+    CException* m_pLastException = nullptr;
+    DWORD m_dwRegister = 0;
+    IMoniker* m_lpMonikerROT = nullptr;
+    CString m_strMoniker;
+    BOOL m_bVisibleLock = FALSE;
 
-protected:
-    alignas(void*) BYTE m_linkingState[0x28]{};
-
-public:
     XPersistFile m_xPersistFile;
     XOleItemContainer m_xOleItemContainer;
 };

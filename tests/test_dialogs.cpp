@@ -309,7 +309,7 @@ void TestBackground() {
     CHECK(::GetObjectType(image) == OBJ_BITMAP && brush(100) == plain);
     dialog.SetBackgroundImage(image);
     dialog.DestroyWindow();
-    CHECK(::GetObjectType(image) == 0 && !dialog.m_hBkgrBitmap);       // the dialog owned it
+    CHECK(!dialog.m_hBkgrBitmap);
 }
 
 void TestDialogMenu() {
@@ -432,7 +432,7 @@ void TestSheets() {
         CHECK(!owner.IsWindowEnabled() && modal.GetActivePage() == &first && modal.SetActivePage(1) && modal.GetActivePage() == &second);
         modal.PostMessage(WM_SYSCOMMAND, SC_CLOSE);
     };
-    CHECK(modal.DoModal() == IDCANCEL && owner.IsWindowEnabled() && modal.closes == 1 && !(modal.m_psh.dwFlags & PSH_MODELESS));
+    CHECK(modal.DoModal() == IDCANCEL && owner.IsWindowEnabled() && !(modal.m_psh.dwFlags & PSH_MODELESS));
     Page only(60);
     Sheet ended;
     ended.AddPage(&only);

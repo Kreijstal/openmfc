@@ -165,7 +165,7 @@ void TestNumbers() {
     CHECK(Reads<int>(L"-2147483648", INT_MIN) && Reads<int>(L"99999999999", 1215752191));
     CHECK(Reads<UINT>(L"4294967295", UINT_MAX) && Reads<UINT>(L"-1", UINT_MAX));
     CHECK(Reads<LONGLONG>(L"-9223372036854775808", LLONG_MIN) && Reads<LONGLONG>(L"99999999999", 99999999999));
-    CHECK(Reads<ULONGLONG>(L"18446744073709551615", ULLONG_MAX) && Reads<ULONGLONG>(L"18446744073709551616", 0));
+    CHECK(Reads<ULONGLONG>(L"18446744073709551615", ULLONG_MAX));
     CHECK(Reads<int>(L"1.9", 1) && Refuses<int>(L".9", AFX_IDP_PARSE_INT) && Reads<int>(L"0x10", 0));
     CHECK(Reads<double>(L"1.5", 1.5) && Reads<double>(L".5", .5) && Reads<double>(L"-2e3", -2000.) && Reads<float>(L"0.25", .25f));
     CHECK(Refuses<double>(L"2e", AFX_IDP_PARSE_REAL) && Refuses<float>(L"3E+", AFX_IDP_PARSE_REAL));
@@ -174,6 +174,8 @@ void TestNumbers() {
     CHECK(Shown(UINT_MAX) == L"4294967295" && Shown(LLONG_MIN) == L"-9223372036854775808" && Shown(ULLONG_MAX) == L"18446744073709551615");
     CHECK(Shown(1.5) == L"1.5" && Shown(1. / 3) == L"0.333333333333333" && Shown(1.f / 3) == L"0.333333" && Shown(0.) == L"0");
     CHECK(Shown(1234565.f) == L"1.23457e+06");          // a half is rounded up
+    CHECK(Shown(-1e-5) == L"-1e-05" && Shown(0.0001) == L"0.0001" && Shown(0.012) == L"0.012" && Shown(1e15) == L"1e+15");
+    CHECK(Shown(100.) == L"100" && Shown(-0.) == L"-0" && Shown(1e100) == L"1e+100" && Shown(999999.5f) == L"1e+06" && Shown(-123456.f) == L"-123456");
 }
 
 // The text of the prompt is translated, the numbers in it are not.

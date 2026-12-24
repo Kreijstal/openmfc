@@ -6,6 +6,7 @@
 #include "openmfc/afxctrlcontainer.h"
 #include "openmfc/afxdb.h"
 #include "openmfc/afxole.h"
+#include "detail/RealText.h"
 
 #include <commctrl.h>
 #include <oleauto.h>
@@ -113,16 +114,16 @@ CString GetText(HWND control) {
 
 // ---- Text and numbers -------------------------------------------------------
 
-// Reads a number at the start of the text and ignores what follows it. Numbers that
-// are too large lose their upper digits, as in integer arithmetic.
-bool ParseInteger(const wchar_t* text, ULONGLONG& number) {
+// Reads a number at the start of the text and ignores what follows it. A number that does
+// not fit in 64 bits becomes the nearest one that does.
+template<class Wide>
+bool ParseInteger(const wchar_t* text, Wide& number) {
     while (std::iswspace(*text)) ++text;
     const bool negative = *text == L'-';
-    if (negative || *text == L'+') ++text;
-    if (*text < L'0' || *text > L'9') return false;
-    number = 0;
-    for (; *text >= L'0' && *text <= L'9'; ++text) number = number * 10 + (*text - L'0');
-    if (negative) number = 0 - number;
+    const wchar_t* digits = negative || *text == L'+' ? text + 1 : text;
+    if (*digits < L'0' || *digits > L'9') return false;
+    if constexpr (std::is_signed_v<Wide>) number = std::wcstoll(text, nullptr, 10);
+    else number = std::wcstoull(text, nullptr, 10);
     return true;
 }
 
@@ -144,8 +145,8 @@ void ExchangeInteger(void* target, int id, Integer& value) {
     }
     wchar_t text[64]{};
     ::GetWindowTextW(control, text, 64);
-    ULONGLONG number = 0;
     constexpr bool isByte = std::is_same_v<Integer, BYTE>;
+    std::conditional_t<isByte || std::is_signed_v<Integer>, LONGLONG, ULONGLONG> number = 0;
     if (!ParseInteger(text, number) || (isByte && static_cast<int>(number) > 255)) {
         constexpr UINT prompt = isByte ? BytePrompt : std::is_signed_v<Integer> ? IntegerPrompt : UnsignedPrompt;
         impl__AfxMessageBox__YAHIII_Z(prompt, MB_OK, prompt);
@@ -408,10 +409,8 @@ void CheckRange(void* target, Value value, Value minimum, Value maximum) {
     if (!exchange.m_bSaveAndValidate || !(value < minimum || value > maximum)) return;
     if constexpr (std::is_floating_point_v<Value>) {
         constexpr int digits = std::is_same_v<Value, float> ? FLT_DIG : DBL_DIG;
-        char first[32], last[32];
-        ::_gcvt_s(first, minimum, digits);
-        ::_gcvt_s(last, maximum, digits);
-        RejectRange(exchange, CString(first), CString(last), RealRangePrompt);
+        const auto first = openmfc::detail::RealText(minimum, digits), last = openmfc::detail::RealText(maximum, digits);
+        RejectRange(exchange, CString(first.c_str()), CString(last.c_str()), RealRangePrompt);
     } else {
         wchar_t first[32], last[32];
         FormatInteger(first, minimum);

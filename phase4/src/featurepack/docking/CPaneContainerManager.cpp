@@ -57,6 +57,9 @@ extern "C" int MS_ABI impl__AddPaneAndPaneContainer_CPaneContainerManager__IEAAH
     void*, void* original, void* container, DWORD alignment);
 extern "C" int MS_ABI impl__AddPaneAndPaneDivider_CPaneContainerManager__IEAAHPEAVCDockablePane__0PEAU__POSITION__K_Z(
     void*, void* original, void* added, void* position, unsigned long alignment);
+extern "C" int MS_ABI impl__IsRecentLeftPane_CRecentDockSiteInfo__QEAAHH_Z(void*, int atFrame);
+extern "C" void* MS_ABI impl__GetRecentDockedRect_CRecentDockSiteInfo__QEAAAEAVCRect__H_Z(void*, int atFrame);
+extern "C" int MS_ABI impl__GetRecentDockedPercent_CRecentDockSiteInfo__QEAAHH_Z(void*, int atFrame);
 extern "C" void MS_ABI impl__CalcRects_CPaneContainerManager__QEAAXAEAVCRect__00AEAKKVCSize__2_Z(
     void*, RECT* original, RECT* inserted, RECT* divider, unsigned long* style, unsigned long alignment,
     unsigned long long minimumOriginal, unsigned long long minimumInserted);
@@ -384,6 +387,10 @@ bool openmfc::detail::ReserveDividerPane(CPaneDivider& divider, CDockablePane& p
 CPaneDivider* openmfc::detail::ReservedPaneDivider(CPane& pane) {
     auto* container = ReservedPlaces::Instance().Get(pane);
     return container && container->m_pContainerManager ? container->m_pContainerManager->m_pDefaultSlider : nullptr;
+}
+
+void openmfc::detail::ReservePlace(CPane& pane, CPaneContainer& container) {
+    ReservedPlaces::Instance().Set(pane, container);
 }
 
 void openmfc::detail::ForgetDividerPane(CPane& pane) { ReservedPlaces::Instance().Remove(pane); }
@@ -841,16 +848,12 @@ extern "C" void* MS_ABI impl__AddPaneToRecentPaneContainer_CPaneContainerManager
         !container->m_pLeftContainer && !container->m_pRightContainer;
     if (!container->m_pSlider && !empty)
         AttachDivider(*container, MakeDivider(manager, container->m_rectRecentSlider, container->m_dwRecentSliderStyle));
-    // A container without a free half puts the pane into a tab group.
-    auto* added = impl__AddPane_CPaneContainer__QEAAPEAVCDockablePane__PEAV2__Z(container, pane);
-    if (added == pane) {
-        manager.m_lstControlBars.AddHead(pane);
-        BOOL left = FALSE;
-        if (!impl__FindPaneContainer_CPaneContainerManager__UEAAPEAVCPaneContainer__PEAVCDockablePane__AEAH_Z(&manager, pane, &left)) {
-            left = !container->m_pBarLeftTop && !container->m_pLeftContainer;
-            impl__SetPane_CPaneContainer__QEAAXPEAVCDockablePane__H_Z(container, pane, left);
-        }
-    }
+    const BOOL atFrame = !MiniFrame(manager.m_pDockSite);
+    auto* added = container->AddRecentPane(pane,
+        impl__IsRecentLeftPane_CRecentDockSiteInfo__QEAAHH_Z(&pane->m_recentDockInfo, atFrame),
+        impl__GetRecentDockedPercent_CRecentDockSiteInfo__QEAAHH_Z(&pane->m_recentDockInfo, atFrame),
+        *static_cast<const CRect*>(impl__GetRecentDockedRect_CRecentDockSiteInfo__QEAAAEAVCRect__H_Z(&pane->m_recentDockInfo, atFrame)));
+    if (added == pane) manager.m_lstControlBars.AddHead(pane);
     if (added && manager.m_pRootContainer) impl__CheckPaneDividerVisibility_CPaneContainer__QEAAXXZ(manager.m_pRootContainer);
     return added;
 }

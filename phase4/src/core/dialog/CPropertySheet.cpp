@@ -250,8 +250,14 @@ extern "C" LRESULT MS_ABI impl__OnSetDefID_CPropertySheet__IEAA_J_K_J_Z(
 // Symbol: ?OnSysCommand@CPropertySheet@@IEAAXI_J@Z
 extern "C" void MS_ABI impl__OnSysCommand_CPropertySheet__IEAAXI_J_Z(
     CPropertySheet* pThis, UINT nID, LPARAM) {
-    // WM_CLOSE follows and ends the sheet.
-    if ((nID & 0xFFF0) == SC_CLOSE) pThis->m_nModalResult = IDCANCEL;
+    if ((nID & 0xFFF0) == SC_CLOSE) {
+        pThis->m_nModalResult = IDCANCEL;
+        // The common control of Windows would cancel without WM_CLOSE.
+        if (pThis->m_bModeless) {
+            pThis->SendMessage(WM_CLOSE);
+            return;
+        }
+    }
     pThis->Default();
 }
 // Symbol: ?PreTranslateMessage@CPropertySheet@@UEAAHPEAUtagMSG@@@Z
