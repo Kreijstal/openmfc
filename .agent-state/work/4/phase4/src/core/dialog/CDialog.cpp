@@ -6,8 +6,6 @@
 #include "detail/DlgcoreSupport.h"
 #include "detail/WindowMessageSupport.h"
 
-#include <cstddef>
-
 // ---- sibling impl__ exports called by the bodies below ----------------------
 // Each matches a definition that exists today; the defining file is named.
 extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
@@ -37,23 +35,32 @@ const DLGTEMPLATE* LoadDialogTemplate(const wchar_t* name, HINSTANCE& module) {
     return data ? static_cast<const DLGTEMPLATE*>(::LockResource(data)) : nullptr;
 }
 
-// Native command routing uses CCmdTarget virtual slot 5.
-constexpr std::size_t kVs_OnCmdMsg = 5;
-using OnCmdMsgFn = int (MS_ABI*)(void* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
+struct ExtendedTemplate {          // the documented DLGTEMPLATEEX up to the position
+    WORD version, signature;
+    DWORD helpId, exStyle, style;
+    WORD itemCount;
+    short x, y;
+};
 
-template <typename Fn>
-inline Fn VSlot(const void* pObj, std::size_t nSlot) {
-    return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObj))[nSlot]);
-}
-
-int DispatchOnCmdMsg(CCmdTarget* target,UINT id,int code,void* extra,AFX_CMDHANDLERINFO* info) {
-    return VSlot<OnCmdMsgFn>(target,kVs_OnCmdMsg)(target,id,code,extra,info);
+const ExtendedTemplate* ExtendedTemplateOf(const DLGTEMPLATE* data) {
+    const auto* extended = reinterpret_cast<const ExtendedTemplate*>(data);
+    return extended->signature == 0xFFFF ? extended : nullptr;
 }
 
 } // namespace
 
 // Symbol: ?CheckAutoCenter@CDialog@@UEAAHXZ
-extern "C" int MS_ABI impl__CheckAutoCenter_CDialog__UEAAHXZ(CDialog* pThis) { REWRITE; }
+extern "C" int MS_ABI impl__CheckAutoCenter_CDialog__UEAAHXZ(CDialog* pThis) {
+    // Only a template without a position of its own is centered. A dialog of another origin always is.
+    HINSTANCE module;
+    const DLGTEMPLATE* data = pThis->m_lpszTemplateName
+        ? LoadDialogTemplate(pThis->m_lpszTemplateName, module) : IndirectTemplateOf(pThis);
+    if (!data) return TRUE;
+    constexpr DWORD placed = DS_CENTER | DS_CENTERMOUSE | DS_ABSALIGN;
+    if (const auto* extended = ExtendedTemplateOf(data))
+        return !(extended->style & placed) && !extended->x && !extended->y;
+    return !(data->style & placed) && !data->x && !data->y;
+}
 // Symbol: ?PreTranslateMessage@CDialog@@UEAAHPEAUtagMSG@@@Z
 extern "C" BOOL MS_ABI impl__PreTranslateMessage_CDialog__UEAAHPEAUtagMSG___Z(
     CDialog* dialog, MSG* message) {
@@ -137,11 +144,33 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDialog__SAPEAUCRuntimeClass
 }
 // Symbol: ?OnCmdMsg@CDialog@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_CDialog__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-    CDialog* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) { REWRITE; }
+    CDialog* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
+    if (impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(pThis, nID, nCode, pExtra, pHandlerInfo))
+        return TRUE;
+    // Commands of the program, but not those of controls and of the system, go on to the owner.
+    const bool routed = (nCode == CN_COMMAND || nCode == CN_UPDATE_COMMAND_UI) && (nID & 0x8000) && nID < 0xF000;
+    if (!routed) return FALSE;
+    CWnd* owner = CWnd::FromHandle(::GetParent(pThis->m_hWnd));
+    if (owner && owner->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) return TRUE;
+    CWinThread* thread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
+    return thread && thread->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);
+}
 // Symbol: ?PostModal@CDialog@@IEAAXXZ
-extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog* pThis) { REWRITE; }
+extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog* pThis) {
+    impl__AfxUnhookWindowCreate__YAHXZ();
+    pThis->Detach();
+    if (::IsWindow(pThis->m_hWndTop)) ::EnableWindow(pThis->m_hWndTop, TRUE);
+    pThis->m_hWndTop = nullptr;
+    if (AfxGetApp()) impl__DoEnableModeless_CWinApp__SAXH_Z(TRUE);
+}
 // Symbol: ?PreModal@CDialog@@IEAAPEAUHWND__@@XZ
-extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog* pThis) { REWRITE; }
+extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog* pThis) {
+    if (AfxGetApp()) impl__DoEnableModeless_CWinApp__SAXH_Z(FALSE);
+    const HWND owner = impl__GetSafeOwner__CWnd__SAPEAUHWND____PEAU2_PEAPEAU2__Z(
+        pThis->m_pParentWnd ? pThis->m_pParentWnd->GetSafeHwnd() : nullptr, &pThis->m_hWndTop);
+    impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(pThis);
+    return owner;
+}
 
 // Symbol: ?DoModal@CDialog@@UEAA_JXZ
 extern "C" INT_PTR MS_ABI impl__DoModal_CDialog__UEAA_JXZ(CDialog* dialog) {

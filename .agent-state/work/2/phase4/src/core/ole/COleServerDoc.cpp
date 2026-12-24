@@ -1316,7 +1316,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(
     COleServerDoc* document, const wchar_t* path)
 {
     if (!document) return FALSE;
-    if (!path && !document->m_lpRootStg) AfxThrowInvalidArgException();
+    if (!path && !document->m_lpRootStg && !document->m_bCompoundFile) AfxThrowInvalidArgException();
     const BOOL remember = document->m_bRemember;
     if (!document->COleLinkingDoc::OnSaveDocument(path)) return FALSE;
     if (remember) document->NotifySaved();   // a copy doesn't change what links see
@@ -1500,8 +1500,10 @@ extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleServerDoc__UEAA
 {
     COleServerDoc* document = StorageOwner(part);
     ServerCall call(document);
+    if (!document->m_lpRootStg) return S_OK;
     ForEachStoredItem(document, [](COleClientItem* item, IPersistStorage* object) {
-        if (!std::exchange(item->m_bNeedCommit, TRUE)) object->HandsOffStorage();
+        object->HandsOffStorage();
+        item->m_bNeedCommit = TRUE;
     });
     ReplaceRootStorage(document, nullptr);
     return S_OK;

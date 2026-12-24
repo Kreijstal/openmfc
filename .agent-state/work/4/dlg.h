@@ -37,7 +37,7 @@ struct Tpl {                                  // builds DLGTEMPLATE or DLGTEMPLA
         ++d[count]; return *this;
     }
     const DLGTEMPLATE* get() const { return reinterpret_cast<const DLGTEMPLATE*>(d.data()); }
-    HGLOBAL global() const { HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, d.size() * 2); memcpy(GlobalLock(h), d.data(), d.size() * 2); GlobalUnlock(h); return h; }
+    HGLOBAL global() const { HGLOBAL h = GlobalAlloc(GMEM_FIXED, d.size() * 2); memcpy(GlobalLock(h), d.data(), d.size() * 2); GlobalUnlock(h); return h; }
 };
 template<class F> bool Guard(const char* what, F&& f) {
     __try { f(); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { printf("CRASH %s %lx\n", what, GetExceptionCode()); return false; }

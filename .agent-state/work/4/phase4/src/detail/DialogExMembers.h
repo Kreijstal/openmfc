@@ -5,6 +5,7 @@
 #include <new>
 
 extern "C" void* MS_ABI impl___0CDialogImpl__IEAA_AEAVCWnd___Z(void* pThis, void* pWnd);   // core/dialog/CDialogImpl.cpp
+extern "C" void MS_ABI impl___1CDialogImpl__MEAA_XZ(void* pThis);                              // likewise
 
 namespace openmfc::detail {
 
@@ -34,6 +35,14 @@ inline void ConstructMembers(CDialogEx* dialog) {
     auto& members = MembersOf(dialog);
     new (&members) DialogExMembers{};
     impl___0CDialogImpl__IEAA_AEAVCWnd___Z(&members.m_Impl, dialog);
+}
+
+// For the destructors of the dialogs in this library. The compiler of the program
+// generates the same for its own classes.
+inline void DestroyMembers(CDialogEx* dialog) {
+    auto& members = MembersOf(dialog);
+    impl___1CDialogImpl__MEAA_XZ(&members.m_Impl);
+    members.m_brBkgr.~CBrush();
 }
 
 } // namespace openmfc::detail

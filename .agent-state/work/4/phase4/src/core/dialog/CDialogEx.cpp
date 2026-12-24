@@ -16,6 +16,7 @@ void MS_ABI impl__OnActivate_CDialogImpl__IEAAXIPEAVCWnd___Z(void* pThis, unsign
 void MS_ABI impl__OnNcActivate_CDialogImpl__IEAAXAEAH_Z(void* pThis, int* pbActive);
 void MS_ABI impl__OnDestroy_CDialogImpl__IEAAXXZ(void* pThis);
 void MS_ABI impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(void* pThis, CMFCPopupMenu* pMenu);
+int MS_ABI impl__SetBkMode_CDC__QEAAHH_Z(CDC* pThis, int nBkMode);
 HBRUSH MS_ABI impl__OnCtlColor_CWnd__IEAAPEAUHBRUSH____PEAVCDC__PEAV1_I_Z(CWnd* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);
 void MS_ABI impl__OnSysColorChange_CWnd__IEAAXXZ(CWnd* pThis);
@@ -167,7 +168,7 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CDialogEx__IEAAPEAUHBRUSH____PEAVCDC__
     CDialogEx* pThis, CDC* pDC, CWnd* pWnd, UINT nCtlColor) {
     const HBRUSH brush = BackgroundBrush(pThis);
     if ((brush || MembersOf(pThis).m_hBkgrBitmap) && pWnd && nCtlColor == CTLCOLOR_STATIC && ShowsDialogBackground(pWnd)) {
-        pDC->SetBkMode(TRANSPARENT);
+        impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
         return brush ? brush : static_cast<HBRUSH>(::GetStockObject(HOLLOW_BRUSH));
     }
     return impl__OnCtlColor_CWnd__IEAAPEAUHBRUSH____PEAVCDC__PEAV1_I_Z(pThis, pDC, pWnd, nCtlColor);
@@ -230,7 +231,7 @@ extern "C" void MS_ABI impl__SetBackgroundColor_CDialogEx__QEAAXKH_Z(
     CDialogEx* pThis, COLORREF color, BOOL bRepaint) {
     auto& brush = MembersOf(pThis).m_brBkgr;
     if (brush.GetSafeHandle()) brush.DeleteObject();
-    if (color != CLR_INVALID) brush.CreateSolidBrush(color);
+    if (color != CLR_INVALID) brush.Attach(::CreateSolidBrush(color));
     if (bRepaint && pThis->m_hWnd) {
         ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
         ::UpdateWindow(pThis->m_hWnd);

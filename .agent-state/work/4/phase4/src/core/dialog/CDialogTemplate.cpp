@@ -299,18 +299,29 @@ extern "C" int MS_ABI impl__SetSystemFont_CDialogTemplate__QEAAHG_Z(void* pThis,
 
 namespace openmfc::detail::dlgcore {
 
+namespace {
+HGLOBAL CopyWithSystemFont(const DLGTEMPLATE* dialog, const SystemFont& font) {
+    DialogTemplate copy{};
+    if (!Copy(copy, dialog, TemplateSize(dialog))) impl__AfxThrowMemoryException__YAXXZ();
+    ReplaceFont(copy, font.name, font.size);
+    return copy.m_hTemplate;
+}
+}
+
 // The pages of a property sheet have the font of the sheet, which is that of the system.
 // Returns a copy with this font for the page to own, or null if the template has it.
 HGLOBAL PageTemplateWithSystemFont(const DLGTEMPLATE* dialog) {
     const SystemFont system = DialogFont();
     CString name;
     WORD size = 0;
-    if (ReadFont(dialog, name, size) && size == system.size && std::wcscmp(name.GetString(), system.name) == 0)
-        return nullptr;
-    DialogTemplate copy{};
-    if (!Copy(copy, dialog, TemplateSize(dialog))) impl__AfxThrowMemoryException__YAXXZ();
-    ReplaceFont(copy, system.name, system.size);
-    return copy.m_hTemplate;
+    const bool same = ReadFont(dialog, name, size) && size == system.size && std::wcscmp(name.GetString(), system.name) == 0;
+    return same ? nullptr : CopyWithSystemFont(dialog, system);
+}
+
+// Returns a copy with the font of the system for the caller to free, or null if the
+// template names a font.
+HGLOBAL TemplateWithDefaultFont(const DLGTEMPLATE* dialog) {
+    return HasFont(dialog) ? nullptr : CopyWithSystemFont(dialog, DialogFont());
 }
 
 } // namespace openmfc::detail::dlgcore
