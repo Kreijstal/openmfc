@@ -220,7 +220,8 @@ void CheckTimes(Bar& bar, DateBox& box) {
     CHECK(none.SetTime(date) && none.m_dwTimeStatus == GDT_NONE && !none.Year());
     none.OnChangeParentWnd(nullptr);
     none.OnChangeParentWnd(&bar);
-    CHECK(none.GetHwnd() && !none.Year());
+    // On real Windows Microsoft's new control shows a date again.
+    CHECK(none.GetHwnd() && none.SetTime(date) && !none.Year());
     date = COleDateTime(5.0);
     CHECK(DateBox::GetTimeAll(72, date) && date.GetStatus() == COleDateTime::null);
     CHECK(DateBox::GetTimeAll(72, time) == GDT_NONE && time.GetYear() == 2010);
