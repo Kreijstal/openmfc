@@ -684,7 +684,9 @@ extern "C" int MS_ABI impl__MovePane_CDockSite__UEAAHPEAVCPane__IVCPoint___Z(
     auto* row = FindRow(site, pWnd);
     if (!row) return FALSE;
     const bool horizontal = site.IsHorizontal() != FALSE;
-    const int across = horizontal ? offset.y : offset.x, height = Thickness(rect.Size(), horizontal);
+    const int height = Thickness(rect.Size(), horizontal);
+    // A bar that is thicker than its row counts from the inner edge of the row.
+    const int across = (horizontal ? offset.y : offset.x) + (std::max)(0, height - row->m_nRowHeight);
     const bool overlaps = std::abs(across) < row->m_nRowHeight;
     // The bar holds on to its row for two thirds of its thickness.
     const bool leaves = std::abs(across) > height * 2 / 3;
@@ -695,9 +697,14 @@ extern "C" int MS_ABI impl__MovePane_CDockSite__UEAAHPEAVCPane__IVCPoint___Z(
         if (added) added->AddPaneFromRow(pWnd, dockByMouse);
         return FALSE;
     }
-    // The center of the bar chooses another row.
+    // Its center chooses another row. Across, it counts from the start of its row.
+    CRect own;
+    row->GetWindowRect(own);
+    CPoint center = rect.CenterPoint();
+    if (horizontal) center.y = own.top + offset.y + height / 2;
+    else center.x = own.left + offset.x + height / 2;
     bool outer = false;
-    auto* next = leaves ? RowFromPoint(site, rect.CenterPoint(), outer) : row;
+    auto* next = leaves ? RowFromPoint(site, center, outer) : nullptr;
     if (next == row || (!next && (overlaps || !horizontal))) {
         HDWP positions = nullptr;
         row->MovePane(pWnd, offset, TRUE, positions);

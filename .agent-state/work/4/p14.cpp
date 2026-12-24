@@ -1,0 +1,3 @@
+#include "dp.h"
+struct Z : P { LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (m == WM_WINDOWPOSCHANGING) { auto* p = (WINDOWPOS*)l; if (!(p->flags & SWP_NOSIZE)) Log("** pos %d %d %d %d %x", p->x, p->y, p->cx, p->cy, p->flags); } return P::WindowProc(m, w, l); } };
+int main() { F* f = Start(); f->EnableDocking(CBRS_ALIGN_ANY); f->ShowWindow(SW_SHOWNOACTIVATE); Z a; ++quiet; a.Create(L"a", f, CRect(0, 0, 200, 150), TRUE, 5, WS_CHILD | WS_VISIBLE | CBRS_LEFT | CBRS_FLOAT_MULTI); a.EnableDocking(CBRS_ALIGN_ANY); f->DockPane(&a); --quiet; a.FloatPane(CRect(300, 300, 500, 450)); a.Place("a"); a.GetParentMiniFrame()->SetWindowPos(0, 300, 300, 240, 180, 0); a.Place("a"); Done(); }

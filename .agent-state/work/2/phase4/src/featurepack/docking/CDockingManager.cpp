@@ -289,7 +289,8 @@ struct PublicMembers {
     BYTE m_lstBarsHiddenInPreview[sizeof(CObList)];
     CPaneFrameWnd* m_pActiveSlidingWnd;
     BOOL m_layoutFlags[4];
-    BYTE m_hiddenWindowLists[3][sizeof(CObList)];
+    BYTE m_hiddenWindowLists[2][sizeof(CObList)];
+    CList<HWND, HWND> m_lstHiddenMDITabbedBars;
     CObject* m_pSDManager;
     BYTE m_mapControlBarsInMenu[sizeof(CObList)];
     BOOL m_bControlBarsMenuIsShown;
@@ -313,6 +314,7 @@ PublicMembers* PublicMembersOf(CDockingManager* manager) {
         members->m_bEnableAdjustLayout = TRUE;
         ::new (&members->m_lstControlBars) CObList;
         ::new (&members->m_lstMiniFrames) CObList;
+        ::new (&members->m_lstHiddenMDITabbedBars) CList<HWND, HWND>;
     }
     return members;
 }
@@ -341,6 +343,9 @@ void PublishState(CDockingManager* manager) {
     members->m_lstControlBars.RemoveAll();
     for (const auto& entry : state.dockSites) members->m_lstControlBars.AddTail(entry.site);
     for (auto* pane : DockedPanesOf(state)) members->m_lstControlBars.AddTail(pane);
+    members->m_lstHiddenMDITabbedBars.RemoveAll();
+    for (std::size_t i = 0; i < state.hiddenMDITabbedBarCount; ++i)
+        members->m_lstHiddenMDITabbedBars.AddTail(reinterpret_cast<HWND>(state.hiddenMDITabbedBars[i]));
 }
 
 // The smart docking manager is created by an inline function of the program.
@@ -350,6 +355,7 @@ void ReleasePublicMembers(CDockingManager* manager) {
     auto* members = reinterpret_cast<PublicMembers*>(manager);
     delete std::exchange(members->m_pSDManager, nullptr);
     members->m_lstMiniFrames.~CObList();
+    members->m_lstHiddenMDITabbedBars.RemoveAll();
     members->m_lstControlBars.~CObList();
 }
 }
@@ -370,6 +376,7 @@ extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
     auto& panes = EnsureDockingState(pThis).panes;
     if (ContainsPtr(panes, pPane)) return FALSE;
     panes.insert(tail ? panes.end() : panes.begin(), pPane);
+    PublishState(pThis);
     return TRUE;
 }
 // Symbol: ?AdjustDockingLayout@CDockingManager@@UEAAXPEAX@Z
@@ -530,7 +537,8 @@ extern "C" void MS_ABI impl__BringBarsToTop_CDockingManager__QEAAXKH_Z(
     if (!state) return;
     auto panes = DockedPanesOf(*state);
     for (auto pane = panes.rbegin(); pane != panes.rend(); ++pane) {
-        if ((excludeDocked && !(*pane)->IsAutoHideMode()) || !HasVisibleStyle((*pane)->m_hWnd) && (*pane)->IsAutoHideMode()) continue;
+        const bool skipped = (*pane)->IsAutoHideMode() ? !HasVisibleStyle((*pane)->m_hWnd) : excludeDocked != FALSE;
+        if (skipped) continue;
         if (alignment && !((*pane)->GetCurrentAlignment() & alignment)) continue;
         ::SetWindowPos((*pane)->m_hWnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
     }
@@ -922,6 +930,7 @@ extern "C" int MS_ABI impl__InsertPane_CDockingManager__QEAAHPEAVCBasePane__0H_Z
     const auto position = std::find(panes.begin(), panes.end(), target);
     if (position == panes.end()) return FALSE;
     panes.insert(after ? std::next(position) : position, pane);
+    PublishState(manager);
     return TRUE;
 }
 // Symbol: ?LoadState@CDockingManager@@UEAAHPEB_WI@Z
@@ -1159,6 +1168,7 @@ extern "C" void MS_ABI impl__RemoveHiddenMDITabbedBar_CDockingManager__QEAAXPEAV
         std::move(entry + 1, end, entry);
         --state.hiddenMDITabbedBarCount;
     }
+    PublishState(pThis);
 }
 // Symbol: ?RemoveMiniFrame@CDockingManager@@UEAAHPEAVCPaneFrameWnd@@@Z
 extern "C" int MS_ABI impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(CDockingManager* pThis, void* pFrame) {
@@ -1184,6 +1194,7 @@ extern "C" void MS_ABI impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEA
         auto& panes = EnsureDockingState(pThis).panes;
         if (!ContainsPtr(panes, replacement)) panes.insert(panes.begin() + position, replacement);
     }
+    PublishState(pThis);
     if (destroy) pPane->DestroyWindow();
     if (adjustLayout) pThis->AdjustDockingLayout(nullptr);
 }
@@ -1197,6 +1208,7 @@ extern "C" int MS_ABI impl__ReplacePane_CDockingManager__QEAAHPEAVCDockablePane_
     *it = pNewPane;
     state.hiddenPanes.erase(pOldPane);
     state.floatingPanes.erase(pOldPane);
+    PublishState(pThis);
     return TRUE;
 }
 // Symbol: ?ResortMiniFramesForZOrder@CDockingManager@@QEAAXXZ
@@ -1925,6 +1937,7 @@ extern "C" void MS_ABI impl__AddHiddenMDITabbedBar_CDockingManager__QEAAXPEAVCDo
     auto& state = EnsureDockingState(pThis);
     InsertManagerStateEntry(state.hiddenMDITabbedBars, state.hiddenMDITabbedBarCount, state.hiddenMDITabbedBarCapacity,
                             state.hiddenMDITabbedBarCount, reinterpret_cast<CBasePane*>(pPane->m_hWnd));
+    PublishState(pThis);
 }
 
 // Symbol: ?AlignByRect@CDockingManager@@IEAAXAEBVCRect@@AEAV2@KHH@Z

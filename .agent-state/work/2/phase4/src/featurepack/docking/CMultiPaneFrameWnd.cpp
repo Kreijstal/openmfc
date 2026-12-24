@@ -142,6 +142,19 @@ void DropMovedPanes(CMultiPaneFrameWnd& frame) {
     }
 }
 
+// Restoring a layout can leave a pane in its old frame without a record. It would be destroyed with the empty frame.
+void RecordStrayPanes(CMultiPaneFrameWnd& frame) {
+    const HWND window = frame.m_hWnd;
+    for (HWND child = ::GetWindow(window, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+        auto* pane = CWnd::FromHandlePermanent(child);
+        if (!pane || !static_cast<CWnd*>(pane)->IsKindOf(RUNTIME_CLASS(CDockablePane))) continue;
+        auto* stray = static_cast<CDockablePane*>(static_cast<CWnd*>(pane));
+        const auto known = PanesOf(frame);
+        if (std::find(known.begin(), known.end(), stray) == known.end()) frame.AddPane(stray);
+        if (!IsPermanent(window, &frame)) return;
+    }
+}
+
 // Docks the panes at their last places in the main frame.
 void DockToRecentPlaces(CMultiPaneFrameWnd& frame, const std::vector<CDockablePane*>& panes) {
     const HWND window = frame.m_hWnd;
@@ -587,6 +600,7 @@ extern "C" int MS_ABI impl__LoadState_CMultiPaneFrameWnd__UEAAHPEB_WI_Z(void* pT
 extern "C" __int64 MS_ABI impl__OnCheckEmptyState_CMultiPaneFrameWnd__IEAA_J_K_J_Z(void* pThis, unsigned __int64, __int64) {
     auto* frame = AsFrame(pThis);
     DropMovedPanes(*frame);
+    if (PanesOf(*frame).empty()) RecordStrayPanes(*frame);
     if (!PanesOf(*frame).empty()) return 0;
     // Panes may still remember their place in an empty frame.
     if (impl__GetTotalRefCount_CPaneContainerManager__QEBAHXZ(frame->GetContainerManager())) ::ShowWindow(frame->m_hWnd, SW_HIDE);
@@ -599,6 +613,7 @@ extern "C" int MS_ABI impl__OnCreate_CMultiPaneFrameWnd__IEAAHPEAUtagCREATESTRUC
 
 // Symbol: ?OnDockToRecentPos@CMultiPaneFrameWnd@@UEAAXXZ
 extern "C" void MS_ABI impl__OnDockToRecentPos_CMultiPaneFrameWnd__UEAAXXZ(void* pThis) {
+    RecordStrayPanes(*AsFrame(pThis));
     const auto panes = PanesOf(*AsFrame(pThis));
     for (auto* pane : panes) pane->StoreRecentDockSiteInfo();
     const HWND window = AsFrame(pThis)->m_hWnd;

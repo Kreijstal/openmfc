@@ -1,6 +1,6 @@
 #include "dock.h"
 #ifndef SEED0
-#define SEED0 1201
+#define SEED0 1601
 #endif
 #ifndef STEPS
 #define STEPS 60

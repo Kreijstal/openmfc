@@ -1,0 +1,2 @@
+#include "dp.h"
+int main() { F* f = Start(); ++quiet; P a; a.Create(L"a", f, CSize(100, 90), TRUE, 5, WS_CHILD | WS_VISIBLE | CBRS_LEFT); --quiet; for (int i = 0; i < a.m_arrButtons.GetSize(); ++i) { auto* b = a.m_arrButtons[i]; Log("%d hit %d left %d hidden %d en %d find %d", i, b->GetHit(), b->m_bLeftAlign, b->m_bHidden, b->m_bEnabled, a.FindButtonByHit(b->GetHit()) == b); } Log("20: %d", a.FindButtonByHit(20) != 0); Log("en null %d", a.IsButtonEnabled(99)); a.EnableButton(99, 0); Done(); }

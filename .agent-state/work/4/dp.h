@@ -21,10 +21,10 @@ class P : public CDockablePane {
 public:
     int chat = 0;
     std::map<std::string, std::string> old;
-    LOGV(void, OnBeforeChangeParent, (CWnd* w, BOOL d), (w, d), "%s %d", W(w).c_str(), d)
+    LOGV(void, OnBeforeChangeParent, (CWnd* w, BOOL d = FALSE), (w, d), "%s %d", W(w).c_str(), d)
     LOGV(void, OnAfterChangeParent, (CWnd* w), (w), "%s", W(w).c_str())
-    LOGR(BOOL, LoadState, (LPCTSTR s, int i, UINT u), , (s, i, u), "%d %x", i, u)
-    LOGR(BOOL, SaveState, (LPCTSTR s, int i, UINT u), , (s, i, u), "%d %x", i, u)
+    LOGR(BOOL, LoadState, (LPCTSTR s, int i = -1, UINT u = (UINT)-1), , (s, i, u), "%d %x", i, u)
+    LOGR(BOOL, SaveState, (LPCTSTR s, int i = -1, UINT u = (UINT)-1), , (s, i, u), "%d %x", i, u)
     LOGR(BOOL, CanAcceptPane, (const CBasePane* p), const, (p), "%s", N(p).c_str())
     LOGR(BOOL, IsVisible, (), const, (), "")
     LOGR(BOOL, IsDocked, (), const, (), "")
@@ -38,10 +38,10 @@ public:
     LOGV(void, Slide, (BOOL a, BOOL b = TRUE), (a, b), "%d %d", a, b)
     LOGV(void, ToggleAutoHide, (), (), "")
     LOGR(AFX_CS_STATUS, GetDockingStatus, (CPoint p, int n), , (p, n), "")
-    LOGR(CDockablePane*, AttachToTabWnd, (CDockablePane* p, AFX_DOCK_METHOD m, BOOL a, CDockablePane** t), , (p, m, a, t), "%s %d %d", N(p).c_str(), m, a)
+    LOGR(CDockablePane*, AttachToTabWnd, (CDockablePane* p, AFX_DOCK_METHOD m, BOOL a = TRUE, CDockablePane** t = nullptr), , (p, m, a, t), "%s %d %d", N(p).c_str(), m, a)
     LOGR(CTabbedPane*, CreateTabbedPane, (), , (), "")
     LOGV(BOOL, DockToFrameWindow, (DWORD a, LPCRECT r = nullptr, DWORD f = DT_DOCK_LAST, CBasePane* p = nullptr, int i = -1, BOOL o = FALSE), (a, r, f, p, i, o), "%x %s %x %s %d %d", a, R(r).c_str(), f, N(p).c_str(), i, o)
-    LOGV(BOOL, DockToWindow, (CDockablePane* p, DWORD a, LPCRECT r), (p, a, r), "%s %x %s", N(p).c_str(), a, R(r).c_str())
+    LOGV(BOOL, DockToWindow, (CDockablePane* p, DWORD a, LPCRECT r = nullptr), (p, a, r), "%s %x %s", N(p).c_str(), a, R(r).c_str())
     LOGV(BOOL, DockPaneContainer, (CPaneContainerManager& m, DWORD a, AFX_DOCK_METHOD d), (m, a, d), "%x %d", a, d)
     LOGV(void, UndockPane, (BOOL b), (b), "%d", b)
     LOGV(void, UnSetAutoHideMode, (CDockablePane* p), (p), "%s", N(p).c_str())
@@ -113,7 +113,7 @@ public:
         M(m_bPinState) M(m_nAutoHideConditionTimerID) M(m_nSlideTimer) M(m_nSlideStep) M(m_nSlideDelta) M(m_rectRestored) M(m_bIsSliding) M(m_bIsResizing) M(m_bIsHiding) M(m_ahSlideMode)
         Log("[%s] %s", title, out.c_str());
     }
-    void Tail(const char* title) {   // members our compact class doesn't have
+    void Tail(const char* title) { if (::GetModuleHandleW(L"openmfc.dll")) return;
         std::string out;
         M((const void*)m_pAutoHideButton) M((const void*)m_pAutoHideBar) M(m_pTabbedControlBarRTC) M((const void*)m_pToolTip) M(m_hDefaultSlider) M(m_hRestoredDefaultSlider) M(m_nHot) M(m_nHit) M(m_bCaptionButtonsCaptured)
         Log("[tail %s] %s buttons %d", title, out.c_str(), (int)m_arrButtons.GetSize());
