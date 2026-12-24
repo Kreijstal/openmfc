@@ -1,6 +1,6 @@
 #define TOT 160
 #ifndef SEEDS
-#define SEEDS 1,2,3,4,5,6
+#define SEEDS 7,8,9,10,11,12
 #endif
 #define STEPS 14
 #define Lin LinOld

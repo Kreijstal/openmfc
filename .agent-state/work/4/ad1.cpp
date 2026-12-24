@@ -1,0 +1,17 @@
+#include "pch.h"
+App app; Frame f; bool lg=true;
+struct W1:CWnd{ int n=0; LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(lg&&(m==WM_SIZE||m==WM_WINDOWPOSCHANGING||m==WM_SHOWWINDOW||m==WM_DESTROY||m==WM_SETTEXT||m==WM_ENABLE)){ P("   wnd%d msg %x",n,m); if(m==WM_WINDOWPOSCHANGING){WINDOWPOS*q=(WINDOWPOS*)l;P(" %d,%d %dx%d fl %x",q->x,q->y,q->cx,q->cy,q->flags);} P("\n"); } return CWnd::WindowProc(m,w,l);} };
+struct Ad:CDockablePaneAdapter{ using CDockablePaneAdapter::m_pWnd; using CBasePane::m_dwEnabledAlignment; CWnd*GetWrappedWnd()const override{ if(lg)P("   GetWrappedWnd\n"); return CDockablePaneAdapter::GetWrappedWnd();} BOOL SetWrappedWnd(CWnd*w)override{ BOOL r=CDockablePaneAdapter::SetWrappedWnd(w); if(lg)P("   SetWrappedWnd=%d\n",r); return r;} 
+ BOOL LoadState(LPCTSTR a,int b,UINT c)override{ if(lg)P("   LoadState %d %x\n",b,c); return CDockablePaneAdapter::LoadState(a,b,c);} void PostNcDestroy()override{P("   PostNcDestroy\n");} };
+void St(const char*t,Ad&a,CWnd*w){ P("%s wrapped %d wrappedparent %d style %x ex %x vis %d id %d rc",t,a.m_pWnd==w&&w,w&&w->m_hWnd?w->GetParent()==&a:-1,w&&w->m_hWnd?w->GetStyle():0,w&&w->m_hWnd?w->GetExStyle():0,w&&w->m_hWnd?w->IsWindowVisible():0,w&&w->m_hWnd?w->GetDlgCtrlID():0); R("",w&&w->m_hWnd?In(w,&a):CRect(0,0,0,0)); }
+#define T(x) try{ P("%s = %d\n",#x,(int)(x)); }catch(CException*e){ P("%s threw %s\n",#x,e->GetRuntimeClass()->m_lpszClassName);} 
+int main(){ Start(); f.Make(); f.EnableDocking(CBRS_ALIGN_ANY); f.ShowWindow(SW_SHOW); Pump(50); app.m_pszProfileName; app.SetRegistryBase(L"Ad"); 
+ { Ad a; P("initial align %x rect",a.m_dwEnabledAlignmentInitial); R("",a.m_rectInitial); P("wnd %d enabled %x class %s\n",a.m_pWnd!=0,a.m_dwEnabledAlignment,a.GetRuntimeClass()->m_lpszClassName);    W1 w; lg=false; w.Create(AfxRegisterWndClass(0),L"title",WS_CHILD|WS_VISIBLE,CRect(1,2,30,40),&f,77); lg=true; T(a.SetWrappedWnd(&w)); St("no adapter window",a,&w); P("frame child %d\n",w.GetParent()==&f); w.DestroyWindow(); }
+ Ad a; T(a.Create(L"Adapter",&f,CRect(0,0,150,160),TRUE,1234,WS_CHILD|WS_VISIBLE|CBRS_LEFT|CBRS_FLOAT_MULTI));  
+ W1 w[3]; lg=false; w[0].Create(AfxRegisterWndClass(0),L"child",WS_CHILD|WS_BORDER,CRect(1,2,30,40),&f,77); w[1].CreateEx(WS_EX_TOOLWINDOW,AfxRegisterWndClass(0),L"popup",WS_POPUP|WS_CAPTION|WS_VISIBLE,CRect(1,2,130,140),&f,0); w[2].Create(AfxRegisterWndClass(0),L"disabled",WS_CHILD|WS_DISABLED|WS_VISIBLE,CRect(1,2,30,40),&f,79); for(int i=0;i<3;++i)w[i].n=i; lg=true;
+ for(int i=0;i<3;++i){ P("-- wrap %d\n",i); T(a.SetWrappedWnd(&w[i])); St("wrapped",a,&w[i]); if(i)St("former",a,&w[i-1]); CString t; a.GetWindowText(t); P("title '%ls'\n",(LPCWSTR)t); }
+ P("-- wrap same\n"); T(a.SetWrappedWnd(&w[2]));  T(a.SetWrappedWnd(&w[2]));
+ a.EnableDocking(CBRS_ALIGN_ANY); f.DockPane(&a); f.RecalcLayout(); Pump(50); St("docked",a,&w[2]); P("resize\n"); a.SetWindowPos(0,0,0,99,88,SWP_NOMOVE|SWP_NOZORDER); St("resized",a,&w[2]); P("send WM_SIZE\n"); a.SendMessage(WM_SIZE,SIZE_RESTORED,MAKELPARAM(20,30)); St("WM_SIZE 20x30",a,&w[2]); a.SendMessage(WM_SIZE,SIZE_MINIMIZED,MAKELPARAM(11,12)); St("minimized",a,&w[2]);
+ P("dead wrapped, WM_SIZE\n"); w[2].DestroyWindow(); a.SendMessage(WM_SIZE,SIZE_RESTORED,MAKELPARAM(21,31)); a.DestroyWindow(); lg=false; w[0].DestroyWindow(); w[1].DestroyWindow();
+ auto*o=CDockablePaneAdapter::CreateObject(); P("object %d %s schema %x size %d\n",o!=0,o->GetRuntimeClass()->m_lpszClassName,o->GetRuntimeClass()->m_wSchema,(int)o->GetRuntimeClass()->m_nObjectSize); delete o;
+ END; }

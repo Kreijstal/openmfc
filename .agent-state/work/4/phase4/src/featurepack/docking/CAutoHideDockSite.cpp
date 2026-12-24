@@ -78,6 +78,7 @@ extern "C" void MS_ABI impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_D
     if (!row) row = AddButtonRow(site, horizontal ? size.cy : size.cx);
     if (!row) return;
     site.m_lstControlBars.AddTail(pane);
+    if (site.m_hWnd && !(site.GetStyle() & WS_VISIBLE)) site.ShowWindow(SW_SHOWNA);
     row->AddPane(pane, dockAtRect, rect, TRUE);
     site.AdjustDockingLayout();
     CRect unused(0, 0, 0, 0);

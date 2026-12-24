@@ -1,0 +1,20 @@
+#include "bed.h"
+MAIN({
+    for (int opt = 0; opt < 4; ++opt) for (int mod = 0; mod < 2; ++mod) for (int ans : {IDYES, IDNO, IDCANCEL}) { if (ans != IDYES && !(opt == 2 && mod)) continue; for (int vis = 0; vis < 2; ++vis) {
+        Bed b; char n[80]; sprintf(n, "close opt%d mod%d ans%d vis%d", opt, mod, ans, vis); g_answer = ans; g_on = false; if (vis) b.d->OnShowDocument(TRUE); b.d->SetModifiedFlag(mod); g_on = true; SECTION(n); SAFE(SH(b.o->Close(opt))); b.St("closed"); b.End(); } }
+    { Bed b; SECTION("close save fails"); b.f.site.save = E_FAIL; g_on = false; b.d->SetModifiedFlag(TRUE); g_on = true; SAFE(SH(b.o->Close(OLECLOSE_SAVEIFDIRTY))); b.St("closed"); b.End(); }
+    { Bed b(false); SECTION("close modified without site"); g_on = false; b.d->SetModifiedFlag(TRUE); g_on = true; g_answer = IDYES; b.d->nosave = true; SAFE(SH(b.o->Close(OLECLOSE_SAVEIFDIRTY))); b.St("closed"); b.End(); }
+    { Bed b(false); SECTION("close nosave modified without site"); g_on = false; b.d->SetModifiedFlag(TRUE); g_on = true; g_answer = IDYES; b.d->nosave = true; SAFE(SH(b.o->Close(OLECLOSE_NOSAVE))); b.St("closed"); b.End(); }
+    for (int e = 0; e < 2; ++e) for (int ans : {IDYES, IDNO, IDCANCEL}) { for (int site = 0; site < 2; ++site) for (int path = 0; path < 2; ++path) { Bed b(site); g_on = false; b.d->CDocument::m_bEmbedded = e; if (path) b.d->m_strPathName = L"C:\\pp.xyz"; b.d->SetModifiedFlag(TRUE); b.d->nosave = true; g_on = true; char n[90]; sprintf(n, "savemodified emb%d ans%d site%d path%d", e, ans, site, path); SECTION(n); g_answer = ans; SAFE(SI(b.d->SaveModified())); b.d->SetModifiedFlag(TRUE); SAFE(SI(b.d->SaveModifiedPrompt())); b.St("after"); b.End(); } }
+    { Bed b; SECTION("savemodified clean"); SAFE(SI(b.d->SaveModified())); SAFE(SI(b.d->SaveModifiedPrompt())); b.End(); }
+    { Bed b; SECTION("update document"); SAFE(SI(b.d->OnUpdateDocument())); b.d->SetModifiedFlag(TRUE); b.d->State("m"); SAFE(SI(b.d->OnUpdateDocument())); b.d->State("m"); b.f.site.save = E_FAIL; b.d->SetModifiedFlag(TRUE); SAFE(SI(b.d->OnUpdateDocument())); b.d->State("m"); b.f.site.save = S_FALSE; SAFE(SI(b.d->OnUpdateDocument())); b.d->throwsave = 1; SAFE(SI(b.d->OnUpdateDocument())); b.End(); }
+    { Bed b(false); SECTION("update document no site"); g_on = false; b.d->CDocument::m_bEmbedded = FALSE; g_on = true; b.d->nosave = true; SAFE(SI(b.d->OnUpdateDocument())); b.End(); }
+    { Bed b; SECTION("save embedding"); SAFE(b.d->SaveEmbedding()); b.f.site.save = E_ABORT; SAFE(b.d->SaveEmbedding()); b.f.site.save = S_FALSE; SAFE(b.d->SaveEmbedding()); b.End(); }
+    { Bed b; SECTION("file update"); SAFE(b.d->OnFileUpdate()); b.d->SetModifiedFlag(TRUE); SAFE(b.d->OnFileUpdate()); b.f.site.save = E_ABORT; b.d->SetModifiedFlag(TRUE); SAFE(b.d->OnFileUpdate()); b.End(); }
+    { Bed b; SECTION("copy as"); b.d->nosave = true; SAFE(b.d->OnFileSaveCopyAs()); b.End(); }
+    { Bed b; SECTION("can close frame"); g_on = false; b.d->OnShowDocument(TRUE); g_on = true; CFrameWnd* m = nullptr; { POSITION p = b.d->GetFirstViewPosition(); m = b.d->GetNextView(p)->GetParentFrame(); } SAFE(SI(b.d->CanCloseFrame(m))); b.St("c"); SAFE(b.o->Close(1)); b.St("c1"); if (b.Alive()) { b.d->m_bClosing = FALSE; b.d->SetModifiedFlag(TRUE); g_answer = IDCANCEL; SAFE(SI(b.d->CanCloseFrame(m))); b.St("c2"); g_answer = IDNO;  b.f.site.save = E_FAIL; SAFE(SI(b.d->CanCloseFrame(m))); b.St("c3"); b.d->m_bClosing = FALSE; b.f.site.save = S_OK; g_answer = IDYES; SAFE(m->SendMessage(WM_CLOSE)); b.St("frame closed"); } b.End(); }
+    { Bed b; SECTION("close doc active"); SAFE(b.d->ActivateInPlace()); SAFE(b.d->OnCloseDocument()); b.St("gone"); b.End(); }
+    { Bed b; SECTION("close doc visible"); SAFE(b.d->OnShowDocument(TRUE)); SAFE(b.d->OnCloseDocument()); b.St("gone"); b.End(); }
+    { Bed b; SECTION("close active"); g_on = false; b.d->ActivateInPlace(); g_on = true; SAFE(b.o->Close(0)); b.St("gone"); b.End(); }
+    { Bed b; SECTION("close active modified"); g_on = false; b.d->ActivateInPlace(); b.d->SetModifiedFlag(TRUE); g_on = true; SAFE(b.o->Close(0)); b.St("gone"); b.End(); }
+})

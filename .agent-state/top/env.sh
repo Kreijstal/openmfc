@@ -20,3 +20,5 @@ rf ()
     grep -n "CRASH\|exit\|build" /tmp/sp1/$1.ref /tmp/sp1/$1.our | head -5;
     python3 /tmp/sp1/first.py /tmp/sp1/$1.ref /tmp/sp1/$1.our
 }
+G(){ sed "$N" $1 | sed '/^     mf /d;/^ *top ?/d;s/ ref[0-9]*$//;s/div def hidden.*/x/;s/div in hidden.*/x/' | grep -v ' x$\|^ *x$'; }
+dg(){ [ "$2" = o ] || ./run-probe $1 ref > /tmp/sp1/$1.ref; ./run-probe $1 our > /tmp/sp1/$1.our; diff <(G /tmp/sp1/$1.ref) <(G /tmp/sp1/$1.our); }

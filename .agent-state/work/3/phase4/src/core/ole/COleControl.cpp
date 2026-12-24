@@ -61,6 +61,7 @@ IUnknown* MS_ABI impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(CCmdTar
 IUnknown* MS_ABI impl__GetControllingUnknown_CCmdTarget__QEAAPEAUIUnknown__XZ(CCmdTarget*);
 unsigned long MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
 unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget*);
+unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget*);
 unsigned long MS_ABI impl__ExternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget*);
 unsigned long MS_ABI impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
 void MS_ABI impl__EnableAutomation_CCmdTarget__QEAAXXZ(CCmdTarget*);
@@ -322,6 +323,18 @@ public:
     ModuleScope& operator=(const ModuleScope&) = delete;
 private:
     void* state_[4];
+};
+
+// A message can make the program release the control. It lives until the
+// message is done.
+class KeepAlive {
+public:
+    explicit KeepAlive(COleControl* control) : m_control(control) { impl__ExternalAddRef_CCmdTarget__QEAAKXZ(control); }
+    ~KeepAlive() { impl__ExternalRelease_CCmdTarget__QEAAKXZ(m_control); }
+    KeepAlive(const KeepAlive&) = delete;
+    KeepAlive& operator=(const KeepAlive&) = delete;
+private:
+    COleControl* m_control;
 };
 
 // ---- coordinates ----
@@ -818,23 +831,27 @@ private:
     BOOL m_enabled;
 };
 
+// The part of a control that the container hides at the left and at the top.
+CPoint HiddenPart(const RECT& rect, const RECT& clip) {
+    return CPoint(std::min(0L, rect.left - clip.left), std::min(0L, rect.top - clip.top));
+}
+
 // The tracker works in client coordinates of the control.
-void PlaceTracker(COleControl* control) {
-    ControlTracker* tracker = Tracker(control);
-    if (!tracker) return;
-    // The frame that the window has, which can differ from the properties.
+void PlaceTracker(COleControl* control, int dx, int dy) {
+    if (ControlTracker* tracker = Tracker(control))
+        ::SetRect(tracker->base.rect, -dx, -dy, control->m_rcPos.Width() - dx, control->m_rcPos.Height() - dy);
+}
+void PlaceFramedTracker(COleControl* control) {
     int dx = 0, dy = 0;
-    if (!control->m_bInPlaceSiteWndless && control->m_hWnd) {
-        if (::GetWindowLongW(control->m_hWnd, GWL_STYLE) & WS_BORDER) {
-            dx += ::GetSystemMetrics(SM_CXBORDER);
-            dy += ::GetSystemMetrics(SM_CYBORDER);
-        }
-        if (::GetWindowLongW(control->m_hWnd, GWL_EXSTYLE) & WS_EX_CLIENTEDGE) {
-            dx += ::GetSystemMetrics(SM_CXEDGE);
-            dy += ::GetSystemMetrics(SM_CYEDGE);
-        }
+    if (::GetWindowLongW(control->m_hWnd, GWL_STYLE) & WS_BORDER) {
+        dx += ::GetSystemMetrics(SM_CXBORDER);
+        dy += ::GetSystemMetrics(SM_CYBORDER);
     }
-    ::SetRect(tracker->base.rect, -dx, -dy, control->m_rcPos.Width() - dx, control->m_rcPos.Height() - dy);
+    if (::GetWindowLongW(control->m_hWnd, GWL_EXSTYLE) & WS_EX_CLIENTEDGE) {
+        dx += ::GetSystemMetrics(SM_CXEDGE);
+        dy += ::GetSystemMetrics(SM_CYEDGE);
+    }
+    PlaceTracker(control, dx, dy);
 }
 
 // The text of a subclassed control can change without the control.
@@ -908,6 +925,7 @@ void ReleaseInterfaces(COleControl* control) {
 // What every way of loading or resetting the state ends with.
 void StateReady(COleControl* control) {
     control->m_bInitialized = TRUE;
+    control->m_bCountOnAmbients = TRUE;
     ambientCache.Clear();
 }
 void ResetState(COleControl* control) {
@@ -1050,6 +1068,7 @@ extern "C" void MS_ABI impl__ButtonDown_COleControl__IEAAXGIVCPoint___Z(
     if (!(StockEvents(pThis) & kButtonEvents) && !pThis->m_bPendingUIActivation) return;
     if (!pThis->m_iButtonState) pThis->SetCapture();
     pThis->m_iButtonState |= nButton;
+    pThis->m_iDblClkState &= ~nButton;
     if (StockEvents(pThis) & kMouseDown)
         pThis->FireMouseDown(nButton, GetShiftState(), PtX(pt), PtY(pt));
 }
@@ -1059,7 +1078,7 @@ extern "C" void MS_ABI impl__ButtonDblClk_COleControl__IEAAXGIVCPoint___Z(
     unsigned long long /*pt*/)
 {
     if (!(StockEvents(pThis) & kButtonEvents)) return;
-    if (!pThis->m_iButtonState) pThis->SetCapture();
+    pThis->SetCapture();
     pThis->m_iButtonState |= nButton;
     if (StockEvents(pThis) & kDblClick) {
         pThis->m_iDblClkState |= nButton;
@@ -1422,7 +1441,6 @@ extern "C" void MS_ABI impl__CreateTracker_COleControl__IEAAXHHPEBUtagRECT___Z(
     impl___0CRectTracker__QEAA_PEBUtagRECT__I_Z(tracker, rect, style);
     tracker->clip = lpRect ? CRect(*lpRect) : CRect(0, 0, 0, 0);
     pThis->m_pRectTracker = tracker;
-    PlaceTracker(pThis);
     const CRect clip(lpRect ? *lpRect : ToRect(pThis->m_rcPos));
     pThis->OnSetObjectRects(pThis->m_rcPos, clip);
 }
@@ -1551,7 +1569,6 @@ extern "C" void MS_ABI impl__OnAppearanceChanged_COleControl__UEAAXXZ(
     COleControl* pThis)
 {
     if (pThis->m_hWnd) ToggleFrameStyle(pThis->m_hWnd, GWL_EXSTYLE, WS_EX_CLIENTEDGE);
-    PlaceTracker(pThis);
     impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(pThis, nullptr, TRUE);
 }
 // Symbol: ?OnBackColorChanged@COleControl@@UEAAXXZ
@@ -1565,7 +1582,6 @@ extern "C" void MS_ABI impl__OnBorderStyleChanged_COleControl__UEAAXXZ(
     COleControl* pThis)
 {
     if (pThis->m_hWnd) ToggleFrameStyle(pThis->m_hWnd, GWL_STYLE, WS_BORDER);
-    PlaceTracker(pThis);
     impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(pThis, nullptr, TRUE);
 }
 // Symbol: ?OnEnabledChanged@COleControl@@UEAAXXZ
@@ -1657,10 +1673,8 @@ extern "C" void MS_ABI impl__OnFinalRelease_COleControl__MEAAXXZ(COleControl* pT
     // Releasing the interfaces below must not end up here again.
     if (pThis->m_bFinalReleaseCalled) return;
     pThis->m_bFinalReleaseCalled = TRUE;
-    pThis->m_dwRef = 1;
-    if (pThis->m_bInPlaceActive) Deactivate(pThis);
-    pThis->DestroyWindow();
     ReleaseInterfaces(pThis);
+    pThis->DestroyWindow();
     delete pThis;
 }
 // COleControl::OnFrameClose, called while the open (not in-place) frame window
@@ -1670,15 +1684,14 @@ extern "C" void MS_ABI impl__OnFinalRelease_COleControl__MEAAXXZ(COleControl* pT
 // Symbol: ?OnFrameClose@COleControl@@MEAAXXZ
 extern "C" void MS_ABI impl__OnFrameClose_COleControl__MEAAXXZ(COleControl* pThis)
 {
-    CWnd* frame = pThis->m_bOpen ? pThis->m_pWndOpenFrame : nullptr;
-    if (pThis->m_hWnd) {
-        ::ShowWindow(pThis->m_hWnd, SW_HIDE);
-        // The window survives the frame.
-        if (frame) ::SetParent(pThis->m_hWnd, ParkingWindow());
+    // The window of the control survives the frame.
+    if (HWND window = impl__GetOuterWindow_COleControl__IEBAPEAVCWnd__XZ(pThis)->m_hWnd) {
+        ::ShowWindow(window, SW_HIDE);
+        ::SetParent(window, nullptr);
     }
-    OleObjectPart(pThis)->Close(OLECLOSE_SAVEIFDIRTY);
     pThis->m_pWndOpenFrame = nullptr;
     pThis->m_bOpen = FALSE;
+    OleObjectPart(pThis)->Close(OLECLOSE_SAVEIFDIRTY);
     impl__SendAdvise_COleControl__IEAAXI_Z(pThis, kHideWindow);
     impl__SendAdvise_COleControl__IEAAXI_Z(pThis, kClosed);
 }
@@ -1705,6 +1718,8 @@ extern "C" long MS_ABI impl__OnActivateInPlace_COleControl__MEAAJHPEAUtagMSG___Z
     if (!pThis->m_pClientSite) return E_UNEXPECTED;
     const bool found = FindInPlaceSite(pThis);
     if (pThis->m_bInPlaceActive && (!bUIActivate || pThis->m_bUIActive)) {
+        HWND window = impl__GetOuterWindow_COleControl__IEBAPEAVCWnd__XZ(pThis)->m_hWnd;
+        if (window && !pThis->m_bInPlaceSiteWndless) ::ShowWindow(window, SW_SHOWNA);
         pThis->OnSetObjectRects(pThis->m_rcPos, nullptr);
         return S_OK;
     }
@@ -1720,7 +1735,7 @@ extern "C" long MS_ABI impl__OnActivateInPlace_COleControl__MEAAJHPEAUtagMSG___Z
         if (pThis->m_bInPlaceSiteEx) {
             BOOL noRedraw = FALSE;
             InPlaceSiteEx(pThis)->OnInPlaceActivateEx(&noRedraw, pThis->m_bInPlaceSiteWndless ? ACTIVATE_WINDOWLESS : 0);
-            if (!pThis->m_bInPlaceSiteWndless) pThis->m_bNoRedraw = noRedraw != FALSE;
+            if (pThis->GetControlFlags() & kNoFlickerActivate) pThis->m_bNoRedraw = noRedraw != FALSE;
         } else {
             site->OnInPlaceActivate();
         }
@@ -1738,6 +1753,7 @@ extern "C" long MS_ABI impl__OnActivateInPlace_COleControl__MEAAJHPEAUtagMSG___Z
     pThis->m_pInPlaceFrame = frame;
     pThis->m_pInPlaceDoc = document;
     const RECT visible = Intersection(ToRect(pThis->m_rcPos), clip);
+    if (!pThis->m_bInPlaceSiteWndless) pThis->m_ptOffset = HiddenPart(ToRect(pThis->m_rcPos), visible);
     if (SUCCEEDED(result) && !pThis->m_bInPlaceSiteWndless &&
         !pThis->CreateControlWindow(parent, CRect(pThis->m_rcPos), &visible))
         result = E_FAIL;
@@ -2292,8 +2308,8 @@ void COleControl::SetEnabled(BOOL bEnabled) {
     if (!BoundPropertyRequestEdit(DISPID_ENABLED)) impl__SetNotPermitted_COleControl__QEAAXXZ(this);
     m_bEnabled = bEnabled;
     m_bModified = TRUE;
-    if (!bEnabled && m_bUIActive) InPlaceObjectPart(this)->UIDeactivate();
     if (m_hWnd) ::EnableWindow(m_hWnd, bEnabled);
+    if (!bEnabled && m_bUIActive) InPlaceObjectPart(this)->UIDeactivate();
     OnEnabledChanged();
     BoundPropertyChanged(DISPID_ENABLED);
 }
@@ -2479,17 +2495,18 @@ LONG COleControl::OnPosRectChange(LPCRECT lprcPosRect) {
 // rectangle in m_ptOffset.
 BOOL COleControl::OnSetObjectRects(LPCRECT lprcPosRect, LPCRECT lprcClipRect) {
     m_rcPos = *lprcPosRect;
-    PlaceTracker(this);
+    PlaceTracker(this, 0, 0);   // OnNcCalcSize adds the frame of the window
     CRect window(m_rcPos);
     const int border = TrackerBorder(this);
     window.InflateRect(border, border);
-    const RECT clip = lprcClipRect ? *lprcClipRect : RECT{};
-    m_ptOffset = CPoint(std::min(0L, window.left - clip.left), std::min(0L, window.top - clip.top));
+    const bool clipped = lprcClipRect && !::IsRectEmpty(lprcClipRect);
+    const RECT clip = clipped ? *lprcClipRect : RECT{};
+    m_ptOffset = HiddenPart(ToRect(window), clip);
 
     CWnd* outer = impl__GetOuterWindow_COleControl__IEBAPEAVCWnd__XZ(this);
     if (!outer->m_hWnd || m_bInPlaceSiteWndless) return TRUE;
     // Not every container clips, so the window gets the visible part as region.
-    RECT visible = lprcClipRect ? Intersection(ToRect(window), clip) : ToRect(window);
+    RECT visible = clipped ? Intersection(ToRect(window), clip) : ToRect(window);
     ::OffsetRect(&visible, -window.left, -window.top);
     ::SetWindowRgn(outer->m_hWnd, ::CreateRectRgnIndirect(&visible), TRUE);
     PlaceWindow(outer->m_hWnd, ToRect(window));
@@ -3183,12 +3200,11 @@ extern "C" void MS_ABI impl__OnMove_COleControl__IEAAXHH_Z(
 extern "C" void MS_ABI impl__OnNcCalcSize_COleControl__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
     COleControl* pThis, int /*bCalcValidRects*/, void* lpncsp)
 {
-    const int border = TrackerBorder(pThis);
-    if (border) {
-        ::InflateRect(&static_cast<NCCALCSIZE_PARAMS*>(lpncsp)->rgrc[0], -border, -border);
-        PlaceTracker(pThis);
-    }
     impl__Default_CWnd__IEAA_JXZ(pThis);
+    if (const int border = TrackerBorder(pThis)) {
+        ::InflateRect(&static_cast<NCCALCSIZE_PARAMS*>(lpncsp)->rgrc[0], -border, -border);
+        PlaceFramedTracker(pThis);
+    }
 }
 
 // Symbol: ?OnNcCreate@COleControl@@IEAAHPEAUtagCREATESTRUCTW@@@Z
@@ -3203,8 +3219,10 @@ extern "C" __int64 MS_ABI impl__OnNcHitTest_COleControl__IEAA_JVCPoint___Z(
     COleControl* pThis, unsigned long long point)
 {
     const LRESULT hit = impl__Default_CWnd__IEAA_JXZ(pThis);
-    (void)point;
-    return hit == HTNOWHERE && Tracker(pThis) ? HTBORDER : hit;
+    if (hit != HTNOWHERE || !Tracker(pThis)) return hit;
+    RECT window;
+    ::GetWindowRect(pThis->m_hWnd, &window);
+    return ::PtInRect(&window, UnpackPoint(point)) ? HTBORDER : HTNOWHERE;
 }
 
 // Symbol: ?OnNcLButtonDown@COleControl@@IEAAXIVCPoint@@@Z
@@ -3613,7 +3631,13 @@ extern "C" void MS_ABI impl__RecreateControlWindow_COleControl__QEAAXXZ(COleCont
         return;
     }
     pThis->DestroyWindow();
-    CreateIdleWindow(pThis);
+    if (pThis->m_bOpen && pThis->m_pWndOpenFrame) {
+        CRect client;
+        ::GetClientRect(pThis->m_pWndOpenFrame->m_hWnd, client);
+        pThis->CreateControlWindow(pThis->m_pWndOpenFrame->m_hWnd, client, client);
+    } else {
+        CreateIdleWindow(pThis);
+    }
 }
 
 // Symbol: ?Refresh@COleControl@@QEAAXXZ
@@ -3979,6 +4003,7 @@ extern "C" int MS_ABI impl__WillAmbientsBeValidDuringLoad_COleControl__QEAAHXZ(C
 extern "C" __int64 MS_ABI impl__WindowProc_COleControl__UEAA_JI_K_J_Z(COleControl* control, unsigned int message, unsigned __int64 wParam, __int64 lParam)
 {
     ModuleScope scope(control);
+    const KeepAlive alive(control);
     LRESULT result = 0;
     if (impl__IgnoreWindowMessage_COleControl__IEAAHI_K_JPEA_J_Z(control, message, wParam, lParam, &result)) return result;
     // The container of a simple frame control sees the messages before and after.
@@ -4585,8 +4610,10 @@ extern "C" long MS_ABI impl__InPlaceDeactivate_XOleInPlaceObject_COleControl__UE
     control->m_bInPlaceActive = FALSE;
     const bool flickerFree = control->m_bInPlaceSiteEx && (control->GetControlFlags() & kNoFlickerActivate);
     // The container keeps the last picture, so it has to be complete.
-    if (flickerFree && control->m_hWnd) ::UpdateWindow(control->m_hWnd);
-    control->m_bNoRedraw = FALSE;
+    if (flickerFree && !control->m_bInPlaceSiteWndless) {
+        if (control->m_hWnd) ::UpdateWindow(control->m_hWnd);
+        control->m_bNoRedraw = FALSE;
+    }
     if (!flickerFree || !control->m_bInPlaceSiteWndless) control->OnHide();
     if (flickerFree) InPlaceSiteEx(control)->OnInPlaceDeactivateEx(TRUE);
     else if (InPlaceSite(control)) InPlaceSite(control)->OnInPlaceDeactivate();
@@ -4823,6 +4850,7 @@ extern "C" long MS_ABI impl__OnWindowMessage_XOleInPlaceObject_COleControl__UEAA
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleInPlaceObject);
     ModuleScope scope(control);
+    const KeepAlive alive(control);
     LRESULT ignored = 0;
     return control->OnWindowlessMessage(msg, wParam, lParam, plResult ? plResult : &ignored) ? S_OK : S_FALSE;
 }
@@ -4976,6 +5004,7 @@ extern "C" long MS_ABI impl__SetClientSite_XOleObject_COleControl__UEAAJPEAUIOle
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleObject);
     ModuleScope scope(control);
+    control->m_bCountOnAmbients = FALSE;
     if (pClientSite) pClientSite->AddRef();
     // Everything that came from the previous site.
     control->m_ambientDispDriver.ReleaseDispatch();
@@ -5047,7 +5076,7 @@ extern "C" long MS_ABI impl__SetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE
     rect.bottom = rect.top + size.cy;
     if (changed) control->m_bModified = TRUE;
     if (changed) impl__InvalidateControl_COleControl__QEAAXPEBUtagRECT__H_Z(control, nullptr, TRUE);
-    if (control->m_bInPlaceActive || control->m_bOpen) control->OnPosRectChange(rect);   // the container decides
+    if (control->m_bOpen || (control->m_bInPlaceActive && control->m_pInPlaceSite)) control->OnPosRectChange(rect);   // the container decides
     else {
         control->m_rcPos = rect;
         if (control->m_hWnd)
@@ -5093,6 +5122,7 @@ extern "C" long MS_ABI impl__UIDeactivate_XOleInPlaceObject_COleControl__UEAAJXZ
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleInPlaceObject);
     ModuleScope scope(control);
+    control->m_bPendingUIActivation = FALSE;
     if (!control->m_bUIActive) return S_OK;
     control->m_bUIActive = FALSE;
     impl__DestroyTracker_COleControl__IEAAXXZ(control);

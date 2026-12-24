@@ -17,6 +17,7 @@ extern "C" {
 int MS_ABI impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
     CDockablePane* pThis, CBasePane* pTargetBar, const RECT* lpRect, int dockMethod);
 CPaneDivider* MS_ABI impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(const CDockablePane*);
+int MS_ABI impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_Z(CPane* pane, const RECT* rect, int method, bool show);
 int MS_ABI impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(const CMFCBaseTabCtrl*, HWND);
 int MS_ABI impl__GetTabID_CMFCBaseTabCtrl__QEBAHH_Z(const CMFCBaseTabCtrl* pThis, int iTab);
 int MS_ABI impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z(const CMFCBaseTabCtrl*, int);
@@ -69,19 +70,32 @@ HICON WindowIcon(const CWnd& window, BOOL big) {
     return reinterpret_cast<HICON>(::SendMessageW(window.m_hWnd, WM_GETICON, big ? ICON_BIG : ICON_SMALL, 0));
 }
 
+template<class Function> void WithPaneState(const CWnd& pane, Function function) {
+    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
+    function(g_paneCoreState_Mfccore[&pane]);
+}
+
 void RecordTabMembership(CWnd* window, CWnd* parent, BOOL tabbed) {
     if (!As<CDockablePane>(window)) return;
-    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-    auto& state = g_paneCoreState_Mfccore[window];
-    state.tabbed = tabbed;
-    state.tabWindow = tabbed && parent ? parent->m_hWnd : nullptr;
-    state.parent = parent;
+    WithPaneState(*window, [&](auto& state) {
+        state.tabbed = tabbed;
+        state.tabWindow = tabbed && parent ? parent->m_hWnd : nullptr;
+        state.parent = parent;
+    });
 }
 }
 
 void openmfc::detail::FinishTabInsertion(CBaseTabbedPane& group, CWnd& pane, HWND previous) {
-    if (previous != ::GetParent(group.m_hWnd) && As<CPane>(&pane))
-        static_cast<CPane&>(pane).ReleaseFloatingFrame();
+    if (auto* floating = As<CPane>(&pane); floating && previous != ::GetParent(group.m_hWnd)) {
+        auto* mini = static_cast<CPaneFrameWnd*>(As<CPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(previous))));
+        if (mini && group.GetParentMiniFrame(FALSE)) {
+            // The pane still floats and remembers its docked place.
+            WithPaneState(pane, [](auto& state) { state.floatingFrame = nullptr; });
+            mini->RemovePane(floating);
+        } else {
+            floating->ReleaseFloatingFrame();
+        }
+    }
     RecordTabMembership(&pane, group.GetTabs(), TRUE);
 }
 
@@ -331,7 +345,7 @@ extern "C" CWnd* MS_ABI impl__FindPaneByID_CBaseTabbedPane__UEAAPEAVCWnd__I_Z(
 // Symbol: ?FloatPane@CBaseTabbedPane@@MEAAHVCRect@@W4AFX_DOCK_METHOD@@_N@Z
 extern "C" int MS_ABI impl__FloatPane_CBaseTabbedPane__MEAAHVCRect__W4AFX_DOCK_METHOD___N_Z(
     CBaseTabbedPane* group, const CRect* bounds, int method, bool show) {
-    return group && bounds && group->FloatPaneWindow(*static_cast<const RECT*>(*bounds), method, show);
+    return impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_Z(group, *bounds, method, show);
 }
 
 // Symbol: ?FloatTab@CBaseTabbedPane@@UEAAHPEAVCWnd@@HW4AFX_DOCK_METHOD@@H@Z
@@ -539,19 +553,13 @@ extern "C" CMFCAutoHideBar* MS_ABI impl__SetAutoHideMode_CBaseTabbedPane__UEAAPE
         panes.insert(panes.begin(), window);
         if (!::IsWindow(group)) return pCurrAutoHideBar;
     }
+    tabs->RecalcLayout();
     int order = 0;
     for (HWND window : panes) {
         auto* pane = As<CDockablePane>(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)));
         if (!pane) continue;
         pane->SetAutoHideMode(TRUE, dwAlignment, nullptr, std::exchange(bUseTimer, FALSE));
-        // One of them brings back all.
-        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-        const auto found = g_paneCoreState_Mfccore.find(pane);
-        if (found == g_paneCoreState_Mfccore.end() || !found->second.autoHideRestore) continue;
-        auto& restore = *found->second.autoHideRestore;
-        restore.tabGroup = group;
-        restore.tabOrder = order++;
-        restore.tabActive = window == activeWindow;
+        openmfc::detail::mfccore::RememberHiddenTab(*pane, group, order++, window == activeWindow);
     }
     if (::IsWindow(group) && tabs->GetTabsNum() > 0) pThis->ShowPane(FALSE, TRUE, FALSE);
     return pCurrAutoHideBar;
