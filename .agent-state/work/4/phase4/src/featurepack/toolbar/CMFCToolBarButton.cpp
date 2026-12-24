@@ -18,6 +18,7 @@
 #include <memory>
 #include <string>
 #include "detail/VirtualCall.h"
+#include "ToolBarGlobals.h"
 
 extern "C" BOOL MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();
@@ -30,6 +31,8 @@ extern "C" void* MS_ABI impl__FindTool_CUserToolsManager__QEBAPEAVCUserTool__I_Z
 extern "C" openmfc::detail::ButtonIndexMap impl__m_DefaultImages_CMFCToolBar__1V__CMap_IIHH__A;
 extern "C" std::int32_t impl__m_bWrapText_CMFCToolBarButton__2HA;
 extern "C" std::uint16_t impl__m_cFormat_CMFCToolBarButton__2GA;
+
+using openmfc::detail::toolbar::Global;
 
 namespace {
 void* FindUserTool(UINT command) {
@@ -277,21 +280,26 @@ SIZE ToolbarTextExtent(HDC dc, const std::wstring& label) {
 
 // The font of vertical toolbars runs from top to bottom. The label is centered below the image.
 void PaintVerticalLabel(HDC dc, const CRect& bounds, const CMFCToolBarButton& button) {
+    // The toolbar of this library leaves its horizontal font selected.
+    LOGFONTW font{};
+    ::GetObjectW(::GetCurrentObject(dc, OBJ_FONT), sizeof(font), &font);
+    const HGDIOBJ oldFont = font.lfEscapement ? nullptr : ::SelectObject(dc, Global().fontVert.m_hObject);
     const auto label = ParseToolbarLabel(button);
     const SIZE size = ToolbarTextExtent(dc, label.text);
     const int left = bounds.CenterPoint().x - size.cy / 2;
     const int top = bounds.top + std::max(0, (bounds.Height() - static_cast<int>(size.cx)) / 2);
     ::ExtTextOutW(dc, left + size.cy, top, 0, bounds, label.text.data(), static_cast<UINT>(label.text.size()), nullptr);
-    if (label.mnemonic >= label.text.size()) return;
-
-    const int start = top + ToolbarTextExtent(dc, label.text.substr(0, label.mnemonic)).cx;
-    const int end = start + ToolbarTextExtent(dc, label.text.substr(label.mnemonic, 1)).cx;
-    const HPEN pen = ::CreatePen(PS_SOLID, 1, ::GetTextColor(dc));
-    const auto old = ::SelectObject(dc, pen);
-    ::MoveToEx(dc, left, end, nullptr);
-    ::LineTo(dc, left, start);
-    ::SelectObject(dc, old);
-    ::DeleteObject(pen);
+    if (label.mnemonic < label.text.size()) {
+        const int start = top + ToolbarTextExtent(dc, label.text.substr(0, label.mnemonic)).cx;
+        const int end = start + ToolbarTextExtent(dc, label.text.substr(label.mnemonic, 1)).cx;
+        const HPEN pen = ::CreatePen(PS_SOLID, 1, ::GetTextColor(dc));
+        const auto oldPen = ::SelectObject(dc, pen);
+        ::MoveToEx(dc, left, end, nullptr);
+        ::LineTo(dc, left, start);
+        ::SelectObject(dc, oldPen);
+        ::DeleteObject(pen);
+    }
+    if (oldFont) ::SelectObject(dc, oldFont);
 }
 } // namespace
 
@@ -501,51 +509,83 @@ extern "C" void MS_ABI impl__OnDraw_CMFCToolBarButton__UEAAXPEAVCDC__AEBVCRect__
                                                      drawBorder, grayDisabled);
 }
 
+struct tagAFXDrawState {
+    HBITMAP hbmMono;
+    HGDIOBJ hbmMonoOld;
+    HGDIOBJ hbmOldGlyphs;
+};
+
 extern "C" CSize* MS_ABI impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(CSize*);
 extern "C" void* impl__m_pUserImages_CMFCToolBar__1PEAVCMFCToolBarImages__EA;
-extern "C" CMFCToolBarImages impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A;
 extern "C" CMFCToolBarImages impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
 
-int CMFCToolBarButton::OnDrawOnCustomizeList(CDC* dc, const CRect& bounds, BOOL selected) {
+namespace {
+void InvertFrame(HDC dc, const CRect& rect) {
+    const auto old = ::SelectObject(dc, ::GetStockObject(WHITE_BRUSH));
+    ::PatBlt(dc, rect.left, rect.top + 1, 1, rect.Height() - 1, PATINVERT);
+    ::PatBlt(dc, rect.left, rect.top, rect.Width() - 1, 1, PATINVERT);
+    ::PatBlt(dc, rect.right - 1, rect.top, 1, rect.Height() - 1, PATINVERT);
+    ::PatBlt(dc, rect.left + 1, rect.bottom - 1, rect.Width() - 1, 1, PATINVERT);
+    ::SelectObject(dc, old);
+}
+}
+
+int CMFCToolBarButton::OnDrawOnCustomizeList(CDC* dc, const CRect& rect, BOOL selected) {
     const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return 0;
-    const int saved = ::SaveDC(hdc);
-    if (!saved) return 0;
-    ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-    ::FillRect(hdc, bounds, ::GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
-
+    if (!hdc) return 0;
+    auto& global = Global();
+    CSize menuImage;
+    impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(&menuImage);
+    constexpr int margin = 3;
     const int index = GetImage();
-    auto* images = m_bUserButton ?
-        static_cast<CMFCToolBarImages*>(impl__m_pUserImages_CMFCToolBar__1PEAVCMFCToolBarImages__EA) :
-        &impl__m_MenuImages_CMFCToolBar__1VCMFCToolBarImages__A;
-    if (!m_bUserButton && (index < 0 || index >= images->GetCount()))
-        images = &impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
-    CSize cell;
-    impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(&cell);
-    const int width = cell.cx > 0 ? cell.cx : 16;
-    const int height = cell.cy > 0 ? cell.cy : 15;
-    const int imageSpace = width + 6;
-    const int y = bounds.top + (std::max)(0, (bounds.Height() - height) / 2);
-    const CRect glyph(bounds.left + 3, y, bounds.left + 3 + width, y + height);
-    void* tool = nullptr;
-    if (!m_bUserButton && impl__afxUserToolsManager__3PEAVCUserToolsManager__EA)
-        tool = impl__FindTool_CUserToolsManager__QEBAPEAVCUserTool__I_Z(
-            impl__afxUserToolsManager__3PEAVCUserToolsManager__EA, m_nID);
-    if (tool) impl__DrawToolIcon_CUserTool__QEAAXPEAVCDC__AEBVCRect___Z(tool, dc, &glyph);
-    else if (images && index >= 0 && index < images->GetCount())
-        images->DrawEx(dc, glyph, index, 3, 3);
+    const int imageWidth = menuImage.cx + 2 * margin;
 
-    CRect label = bounds;
-    label.left += imageSpace;
-    int used = imageSpace;
-    if (!m_strText.IsEmpty() && !label.IsRectEmpty()) {
-        ::SetBkMode(hdc, TRANSPARENT);
-        ::SetTextColor(hdc, ::GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
-        ::DrawTextW(hdc, m_strText, m_strText.GetLength(), label, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        used += (std::min)(label.Width(), static_cast<int>(ToolbarTextExtent(hdc, ParseToolbarLabel(*this).text).cx));
+    if (selected) {
+        // The highlight leaves a frame around the image.
+        CRect highlight = rect;
+        if (index >= 0) {
+            highlight.left += imageWidth;
+            const CRect frame(rect.left, rect.top, highlight.left, rect.bottom);
+            const auto edge = [&](int left, int top, int right, int bottom, COLORREF color) {
+                const CRect line(left, top, right, bottom);
+                ::SetBkColor(hdc, color);
+                ::ExtTextOutW(hdc, 0, 0, ETO_OPAQUE, line, nullptr, 0, nullptr);
+            };
+            edge(frame.left, frame.top, frame.right - 1, frame.top + 1, global.clrBtnHilite);
+            edge(frame.left, frame.top, frame.left + 1, frame.bottom - 1, global.clrBtnHilite);
+            edge(frame.right - 1, frame.top, frame.right, frame.bottom, global.clrBtnShadow);
+            edge(frame.left, frame.bottom - 1, frame.right, frame.bottom, global.clrBtnShadow);
+        }
+        ::FillRect(hdc, highlight, static_cast<HBRUSH>(global.brHilite.m_hObject));
+        highlight.DeflateRect(1, 1);
+        InvertFrame(hdc, highlight);
+    } else {
+        ::FillRect(hdc, rect, static_cast<HBRUSH>(global.brBtnFace.m_hObject));
     }
-    ::RestoreDC(hdc, saved);
-    return used;
+
+    const CPoint place(rect.left + margin, rect.top + margin);
+    if (void* const tool = m_bUserButton ? nullptr : FindUserTool(m_nID)) {
+        const CRect icon(place, menuImage);
+        impl__DrawToolIcon_CUserTool__QEAAXPEAVCDC__AEBVCRect___Z(tool, dc, &icon);
+    } else if (index >= 0) {
+        auto* images = m_bUserButton ?
+            static_cast<CMFCToolBarImages*>(impl__m_pUserImages_CMFCToolBar__1PEAVCMFCToolBarImages__EA) :
+            &impl__m_Images_CMFCToolBar__1VCMFCToolBarImages__A;
+        tagAFXDrawState state{};
+        if (images && images->PrepareDrawImage(state, m_bUserButton ? menuImage : CSize(0, 0))) {
+            images->Draw(dc, place.x, place.y, index);
+            images->EndDrawImage(state);
+        }
+    }
+
+    if (m_strText.IsEmpty()) return imageWidth;
+    CRect label = rect;
+    label.left += imageWidth + 4;
+    const COLORREF oldColor = ::SetTextColor(hdc, selected ? global.clrTextHilite : global.clrBtnText);
+    ::SetBkMode(hdc, TRANSPARENT);
+    ::DrawTextW(hdc, m_strText, m_strText.GetLength(), label, DT_SINGLELINE | DT_VCENTER);
+    ::SetTextColor(hdc, oldColor);
+    return imageWidth + std::min<int>(label.Width(), ToolbarTextExtent(hdc, static_cast<const wchar_t*>(m_strText)).cx);
 }
 
 // Symbol: ?OnDrawOnCustomizeList@CMFCToolBarButton@@UEAAHPEAVCDC@@AEBVCRect@@H@Z

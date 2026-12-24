@@ -28,6 +28,12 @@ static HBITMAP Mk(int w,int h,int bpp,bool ddb=false,unsigned seed=1,int alpha=0
   if(!ddb)return b; HDC dc=GetDC(0); HDC a=CreateCompatibleDC(dc),d=CreateCompatibleDC(dc); HBITMAP n=bpp==1?CreateBitmap(w,h,1,1,0):CreateCompatibleBitmap(dc,w,h); auto o1=SelectObject(a,b),o2=SelectObject(d,n); BitBlt(d,0,0,w,h,a,0,0,SRCCOPY); SelectObject(a,o1);SelectObject(d,o2);DeleteDC(a);DeleteDC(d);ReleaseDC(0,dc);DeleteObject(b);return n; }
 static BOOL Reset(I&i,int bpp,int n=3,int w=4,int h=3,unsigned seed=1,int alpha=0){ i.Clear(); i.SetImageSize(CSize(w,h)); HBITMAP b=Mk(w*n,h,bpp,false,seed,alpha); int r=i.AddImage(b,TRUE); DeleteObject(b); return r; }
 struct S{ CDC dc; HBITMAP b; DWORD*p; int w,h; S(int w,int h,DWORD fill=0x406080):w(w),h(h){BITMAPINFO bi{};bi.bmiHeader={40,w,-h,1,32};b=CreateDIBSection(0,&bi,0,(void**)&p,0,0);dc.CreateCompatibleDC(0);SelectObject(dc,b);Fill(fill);} void Fill(DWORD f=0x406080){GdiFlush();for(int i=0;i<w*h;i++)p[i]=f;} void Show(int x0=0,int y0=0){GdiFlush();for(int y=y0;y<h;y++){printf("   ");for(int x=x0;x<w;x++)if(p[y*w+x]==0x406080)printf("..");else printf(p[y*w+x]>>24?"%08lx":"%06lx",p[y*w+x]),putchar(' ');puts("");}} unsigned H(){GdiFlush();return Hash(p,w*h*4);} };
-struct App:CWinApp{} theApp;
+#ifndef APPBASE
+#define APPBASE CWinApp
+#endif
+#ifndef APPBODY
+#define APPBODY
+#endif
+struct App:APPBASE{APPBODY} theApp;
 #define START setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0);
 #define DONE TerminateProcess(GetCurrentProcess(),0);

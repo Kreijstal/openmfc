@@ -1,3 +1,0 @@
-#include "pf.h"
-int main(){ MakeMain(); SetCursorPos(1200,900); PaneX*p=MakePane(100); F*f=MkP(p); f->ShowWindow(SW_SHOWNA); f->Btns(); f->FindButton(20u)->m_bEnabled=FALSE; f->Btns(); f->SendMessage(WM_NCPAINT); f->Btns(); 
- CMFCToolBar::SetCustomizeMode(TRUE); f->SendMessage(WM_NCPAINT); f->Btns(); CMFCToolBar::SetCustomizeMode(FALSE); f->Btns(); f->SendMessage(WM_NCPAINT); f->Btns(); f->FindButton(20u)->m_bEnabled=FALSE; f->RedrawCaptionButton(f->FindButton(20u)); f->Btns(); f->FindButton(20u)->m_bEnabled=FALSE; CClientDC dc(f); f->OnDrawCaptionButtons(&dc); f->Btns(); f->FindButton(20u)->m_bEnabled=FALSE; f->OnTrackCaptionButtons(CPoint(240,75)); f->Btns(); f->SetCaptionButtons(31); f->Btns(); END; }
