@@ -1,0 +1,8 @@
+#include "mfs.h"
+int main(int ac,char**av){ Multi w; auto&a=w.a,&b=w.b,&c=w.c,&d=w.d; MF*f=w.f; MF::msgs=true;
+ puts("close"); f->SendMessage(WM_CLOSE); Pump(); printf("alive %d\n",Alive(f)); w.Show(); puts("reshow"); a.ShowPane(1,0,0); b.ShowPane(1,0,0); Pump(); w.Show();
+ puts("no close style"); b.SetControlBarStyle(AFX_CBRS_FLOAT|AFX_CBRS_RESIZE); f->SendMessage(WM_CLOSE); Pump(); w.Show(); b.SetControlBarStyle(AFX_DEFAULT_DOCKING_PANE_STYLE); a.ShowPane(1,0,0); a.SetControlBarStyle(AFX_CBRS_FLOAT|AFX_CBRS_RESIZE); puts("a"); f->SendMessage(WM_CLOSE); Pump(); w.Show();
+ { Quiet q; a.ShowPane(1,0,0); b.ShowPane(1,0,0); Pump(); }
+ puts("rollup styles"); for(int i=0;i<3;++i){ a.SetControlBarStyle(i==0?AFX_DEFAULT_DOCKING_PANE_STYLE|AFX_CBRS_AUTO_ROLLUP:i==1?AFX_DEFAULT_DOCKING_PANE_STYLE:AFX_DEFAULT_DOCKING_PANE_STYLE|AFX_CBRS_AUTO_ROLLUP); b.SetControlBarStyle(i==0?AFX_DEFAULT_DOCKING_PANE_STYLE:AFX_DEFAULT_DOCKING_PANE_STYLE|AFX_CBRS_AUTO_ROLLUP); f->OnSetRollUpTimer(); printf("timer %u buttons %lx\n",f->m_nRollTimerID,f->m_dwCaptionButtons); f->OnKillRollUpTimer(); printf("timer %u buttons %lx\n",f->m_nRollTimerID,f->m_dwCaptionButtons); }
+ puts("hidden rollup"); b.ShowWindow(SW_HIDE); a.SetControlBarStyle(AFX_DEFAULT_DOCKING_PANE_STYLE); f->OnSetRollUpTimer(); printf("timer %u buttons %lx\n",f->m_nRollTimerID,f->m_dwCaptionButtons); b.ShowWindow(SW_SHOWNA); f->OnSetRollUpTimer(); printf("timer %u buttons %lx\n",f->m_nRollTimerID,f->m_dwCaptionButtons); b.ShowWindow(SW_HIDE); f->OnKillRollUpTimer(); printf("timer %u buttons %lx\n",f->m_nRollTimerID,f->m_dwCaptionButtons);
+ Done(); }

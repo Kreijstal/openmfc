@@ -1,0 +1,29 @@
+#include "spy.h"
+#include <functional>
+PROBE_APP
+struct VmDefault : SpyManagerT<CMFCVisualManager> { DECLARE_DYNCREATE(VmDefault) }; IMPLEMENT_DYNCREATE(VmDefault, CMFCVisualManager)
+SpyFrame* f;
+struct Bar : CMFCToolBar { using CMFCToolBar::m_iHighlighted; };
+SpyButton* B(CMFCToolBar& b, int i) { return (SpyButton*)b.GetButton(i); }
+void Move(CPoint c) { SetCursorPos(c.x, c.y); Pump(30); }
+CMFCPopupMenu* Open(Bar& h, int i) { bool q = g_quiet; g_quiet = true; B(h, i)->OpenPopupMenu(&h); Pump(50); g_quiet = q; auto* p = B(h, i)->GetPopupMenu(); if (p) SpyPopup::of(*p).name = "tear"; return p; }
+void St(const char* n, CMFCPopupMenu& q) { auto& p = SpyPopup::of(q); Log("%s: track %d active %d rc %d,%d,%d,%d tip %d", n, p.m_bTearOffTracking, p.m_bIsTearOffCaptionActive, R4(p.m_rectTearOffCaption), p.m_wndToolTip.m_hWnd != 0); }
+BOOL CALLBACK Enum(HWND w, LPARAM) { DWORD id; GetWindowThreadProcessId(w, &id); if (id == GetCurrentProcessId() && IsWindowVisible(w)) { CRect r; GetWindowRect(w, r); auto* o = CWnd::FromHandlePermanent(w); wchar_t t[60] = L""; GetWindowTextW(w, t, 60); Log("window %s %dx%d '%ls'", o ? o->GetRuntimeClass()->m_lpszClassName : "?", r.Width(), r.Height(), t); for (HWND c = GetWindow(w, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) if (auto* k = CWnd::FromHandlePermanent(c)) { wchar_t u[60] = L""; GetWindowTextW(c, u, 60); Log("  child %s id %d '%ls' visible %d count %d", k->GetRuntimeClass()->m_lpszClassName, GetDlgCtrlID(c), u, ::IsWindowVisible(c), k->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) ? ((CMFCToolBar*)k)->GetCount() : -1); } } return TRUE; }
+void Raw(DWORD fl) { INPUT in{}; in.type = INPUT_MOUSE; in.mi.dwFlags = fl; ::SendInput(1, &in, sizeof in); }
+struct Tr { CPoint a, b; HWND w; };
+DWORD WINAPI Mover(void* v) { auto* m = (Tr*)v; SetCursorPos(m->a.x, m->a.y); Sleep(60); Raw(MOUSEEVENTF_LEFTDOWN); Sleep(60); for (int i = 1; i <= 8; ++i) { SetCursorPos(m->a.x + (m->b.x - m->a.x) * i / 8, m->a.y + (m->b.y - m->a.y) * i / 8); Sleep(60); } Raw(MOUSEEVENTF_LEFTUP); Sleep(200); return 0; }
+void Run() {
+    f = NewFrame(); CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(VmDefault)); SpyManagerT<CMFCVisualManager>::on = false; g_messages = false;
+    theApp.EnableTearOffMenus(L"Tear", 7000, 7010); g_quiet = true;
+    static Bar h; h.Create(f, WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_TOOLTIPS, 1001); { HMENU m = SampleMenu(1); SpyButton a(-1, m, -1, L"&File"); a.SetTearOff(7003); h.InsertButton(a); SpyButton b(120, m, -1, L"Drop"); h.InsertButton(b); SpyButton c(-1, m, -1, L"Quick"); c.EnableQuickCustomize(); h.InsertButton(c); SpyButton d(-1, m, -1, L"Pal"); d.SetMenuPaletteMode(TRUE, 2); h.InsertButton(d); SpyButton e(-1, m, -1, L"Msg"); e.SetMessageWnd(&h); h.InsertButton(e); for (int i = 0; i < h.GetCount(); ++i) h.GetButton(i)->m_bText = TRUE; }
+    f->EnableDocking(CBRS_ALIGN_ANY); h.EnableDocking(CBRS_ALIGN_ANY); f->DockPane(&h); f->RecalcLayout(); Pump(200); g_quiet = false; Names()[h.m_hWnd] = "toolbar";
+    Section("tearoff"); auto* p = Open(h, 0); Geo("tear", *p); St("open", *p); { CRect w; p->GetWindowRect(w); std::string s; int last = -2; static const char* const areas[] = {"M", "R", "B", "L", "o", "T"}; for (int y = w.top - 1; y < w.top + 20; ++y) { int a = p->CheckArea(CPoint(w.left + 40, y)); if (a != last) { char b[30]; sprintf(b, " %d:%s", y - w.top, areas[a]); s += b; last = a; } } for (int y : {1, 5, 11}) { char b[40]; sprintf(b, " hit%d=%d", y, (int)p->SendMessage(WM_NCHITTEST, 0, MAKELPARAM(w.left + 40, w.top + y))); s += b; } Log("areas%s", s.c_str()); }
+    SpyManagerT<CMFCVisualManager>::on = true; p->RedrawWindow(0, 0, RDW_INVALIDATE | RDW_UPDATENOW); CRect c = SpyPopup::of(*p).m_rectTearOffCaption; p->ClientToScreen(c); Section("hover caption"); Move(c.CenterPoint()); Move(c.CenterPoint() + CPoint(1, 0)); St("hover", *p); Section("leave"); Move(c.CenterPoint() + CPoint(0, 40)); St("left", *p); Move(c.CenterPoint());
+    SpyManagerT<CMFCVisualManager>::on = false; Section("down"); Mouse(MOUSEEVENTF_LEFTDOWN); St("down", *p); Log("capture %d", ::GetCapture() == p->m_hWnd); Section("up on caption"); { HWND w = p->m_hWnd; Mouse(MOUSEEVENTF_LEFTUP); Log("open %d", IsWindow(w)); if (IsWindow(w)) { St("up", *p); } } EnumWindows(Enum, 0);
+    if (CMFCPopupMenu::GetActiveMenu()) { CMFCPopupMenu::GetActiveMenu()->CloseMenu(); }
+    p = Open(h, 0); Section("tear by mouse"); { CRect c = SpyPopup::of(*p).m_rectTearOffCaption; p->ClientToScreen(c); Tr t{c.CenterPoint(), CPoint(500, 600), p->m_hWnd}; HWND w = p->m_hWnd; HANDLE x = CreateThread(0, 0, Mover, &t, 0, 0); while (WaitForSingleObject(x, 0) != WAIT_OBJECT_0) Pump(20); Pump(50); Log("popup alive %d active %d", IsWindow(w), CMFCPopupMenu::GetActiveMenu() != 0); EnumWindows(Enum, 0); }
+    if (CMFCPopupMenu::GetActiveMenu()) CMFCPopupMenu::GetActiveMenu()->CloseMenu(); p = Open(h, 0); Section("reopened"); if (p) { St("again", *p); { CRect c = SpyPopup::of(*p).m_rectTearOffCaption; p->ClientToScreen(c); Tr t{c.CenterPoint(), CPoint(300, 650), p->m_hWnd}; HANDLE x = CreateThread(0, 0, Mover, &t, 0, 0); while (WaitForSingleObject(x, 0) != WAIT_OBJECT_0) Pump(20); Pump(50); EnumWindows(Enum, 0); } if (CMFCPopupMenu::GetActiveMenu()) CMFCPopupMenu::GetActiveMenu()->CloseMenu(); }
+    for (int i = 2; i < 5; ++i) { p = Open(h, i); Section(i == 2 ? "quick" : i == 3 ? "palette" : "message"); Geo("menu", *p); SpyPopup::of(*p).Windows("x"); SpyPopup::of(*p).Members("x"); if (i == 4) { g_messages = true; BOOL r = p->PostCommand(102); Log("post = %d", r); Pump(20); r = 0; } if (CMFCPopupMenu::GetActiveMenu()) CMFCPopupMenu::GetActiveMenu()->CloseMenu(); }
+    p = Open(h, 1); Section("post drop"); { BOOL r = p->PostCommand(102); Log("post = %d", r); Pump(20); } if (CMFCPopupMenu::GetActiveMenu()) CMFCPopupMenu::GetActiveMenu()->CloseMenu(); Log("last from button %d", CMFCToolBar::IsLastCommandFromButton(B(h, 1)));
+}
+PROBE_MAIN()

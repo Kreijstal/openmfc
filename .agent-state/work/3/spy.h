@@ -180,7 +180,7 @@ struct SpyApp : CWinAppEx {
 };
 template<class Base = CFrameWndEx> struct SpyFrameT : Base {
     CMFCMenuBar menuBar; BOOL allow = TRUE;
-    BOOL OnShowPopupMenu(CMFCPopupMenu* p) override { CALL("frame.OnShowPopupMenu(%d) hwnd %d visible %d active %d", p != 0, p && p->m_hWnd, p && p->IsWindowVisible(), p && CMFCPopupMenu::GetActiveMenu() == p); return allow && Base::OnShowPopupMenu(p); }
+    BOOL OnShowPopupMenu(CMFCPopupMenu* p) override { CALL("frame.OnShowPopupMenu(%d) hwnd %d visible %d active %d count %d", p != 0, p && p->m_hWnd, p && p->IsWindowVisible(), p && CMFCPopupMenu::GetActiveMenu() == p, p ? p->GetMenuItemCount() : -1); return allow && Base::OnShowPopupMenu(p); }
     void OnClosePopupMenu(CMFCPopupMenu* p) override { CALL("frame.OnClosePopupMenu hwnd %d active %d", p && p->m_hWnd != 0, CMFCPopupMenu::GetActiveMenu() == p); Base::OnClosePopupMenu(p); }
     BOOL OnTearOffMenu(CMFCPopupMenu* p, CPane* b) override { CALL("frame.OnTearOffMenu"); return Base::OnTearOffMenu(p, b); }
     BOOL OnShowCustomizePane(CMFCPopupMenu* p, UINT i) override { CALL("frame.OnShowCustomizePane(%u)", i); return Base::OnShowCustomizePane(p, i); }

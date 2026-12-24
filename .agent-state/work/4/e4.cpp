@@ -18,6 +18,11 @@ int main(){ START; char n[199]; const CRect r(20,12,95,30); auto&fr=*new Fr; fr.
  GBRUSH(X)
 #undef X
  for(int bk=0;bk<2;++bk)for(int i=0;i<3;++i){ w.SetTabBkColor(i,bk?RGB(99,250,9):-1); printf("tab%d own%d %06x\n",i,bk,(int)col()); w.SetTabBkColor(i,-1);} w.SetActiveTab(2); printf("act2 %06x\n",(int)col());
- for(int l=0;l<2;++l)for(int st:{0,3,6,7,4}){ Tabs&t=MakeTabs(&fr,st,l); t.fixed=1; t.area=w.area; for(COLORREF c:{RGB(10,20,30),RGB(200,210,220)}){ m->Dark(c); Img(FMT("s%d l%d %06x",st,l,(int)c),[&](CDC*d){m->OnEraseTabsFrame(d,r,&t);}); } if(st==6)break; }
+ { Tabs&t=MakeTabs(&fr,0,0); t.fixed=1; t.area=w.area; auto H=[&](auto f){ CDC dc; dc.CreateCompatibleDC(0); BITMAPINFO bi={{40,120,-40,1,32}}; void*bits; HBITMAP bm=CreateDIBSection(0,&bi,0,&bits,0,0); dc.SelectObject(CBitmap::FromHandle(bm)); memset(bits,0,19200); f(&dc); GdiFlush(); unsigned h=0; for(int i=0;i<4800;++i)h=h*31+(((DWORD*)bits)[i]&0xffffff); return h; };
+ m->Dark(RGB(200,210,220)); unsigned h=H([&](CDC*d){m->OnEraseTabsFrame(d,r,&t);}); for(int an=0;an<360;an+=5) for(int sw=0;sw<2;++sw) for(COLORREF c:{RGB(255,255,255),CDrawingManager::PixelAlpha(RGB(200,210,220),130)}) if(H([&](CDC*d){ COLORREF k=RGB(200,210,220); CDrawingManager(*d).FillGradient2(r,sw?c:k,sw?k:c,an); })==h) printf("angle %d swap %d %06x\n",an,sw,(int)c); }
+ { AFX_GLOBAL_DATA& g=*GetGlobalData();
+#define Y(m) { auto o=g.m; g.m^=0x7f3f5f; COLORREF c=col(); if(c!=c0)printf(#m " %06x->%06x -> %06x\n",(int)o,(int)g.m,(int)c); g.m=o; }
+ for(int k=0;k<31;++k){ COLORREF o=GetSysColor(k), v=o^0x7f3f5f; SetSysColors(1,&k,&v); COLORREF c=col(); SetSysColors(1,&k,&o); if(c!=c0)printf("sys %d %06x -> %06x\n",k,(int)o,(int)c); }
+ for(int k=0;k<31;++k){ COLORREF o=GetSysColor(k), v=o^0x7f3f5f; SetSysColors(1,&k,&v); g.UpdateSysColors(); m->OnUpdateSystemColors(); COLORREF c=col(); SetSysColors(1,&k,&o); if(c!=c0)printf("upd %d %06x -> %06x\n",k,(int)o,(int)c); } }
  CWnd inner; inner.Create(0,L"",WS_CHILD|WS_VISIBLE,CRect(30,40,280,180),&fr,99); CFrameWnd f2; f2.Create(0,L"",WS_CHILD|WS_VISIBLE|WS_BORDER,CRect(7,9,200,120),&inner); CWnd in3; in3.Create(0,L"",WS_CHILD|WS_VISIBLE|WS_BORDER,CRect(3,4,200,120),&f2,99); w.SetParent(&inner); S("inner", m->OnEraseTabsArea(d,r,&w)); w.SetParent(&in3);  S("in3", m->OnEraseTabsArea(d,r,&w)); S("null", m->OnEraseTabsArea(d,r,0)); S("nullf", printf("%d ",m->OnEraseTabsFrame(d,r,0)));
  DONE }

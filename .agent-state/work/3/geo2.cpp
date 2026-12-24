@@ -1,0 +1,25 @@
+#include "spy.h"
+#include <afxvisualmanageroffice2003.h>
+#include <afxvisualmanageroffice2007.h>
+#include <afxvisualmanagerwindows.h>
+#include <afxvisualmanagerwindows7.h>
+#include <functional>
+PROBE_APP
+SpyFrame* f;
+SpyPopup* New(int x, int y, HMENU m, std::function<void(SpyPopup&)> pre = {}) { g_quiet = true; auto* p = new SpyPopup("p"); if (pre) pre(*p); p->Create(f, x, y, m); Pump(20); g_quiet = false; return p; }
+void End(SpyPopup* p) { g_quiet = true; if (p->m_hWnd) p->SendMessage(WM_CLOSE); Pump(10); g_quiet = false; }
+SpyButton Btn(CMFCToolBar& h, HMENU m, std::function<void(SpyPopup&)> = {}) { SpyButton b(-1, m, -1, L"T"); return b; }
+struct TB : SpyButton { std::function<void(SpyPopup&)> pre; CMFCPopupMenu* CreatePopupMenu() override { auto* p = new SpyPopup("t"); if (pre) pre(*p); return p; } };
+void Run() {
+    f = NewFrame(); g_messages = false; 
+    for (int h = 122; h >= 30; h -= (h > 95 ? 1 : 9)) { auto* p = New(100, 100, LongMenu(5), [h](SpyPopup& q) { q.m_nMaxHeight = h; }); char b[40]; sprintf(b, "h%d up %d dn %d row", h, p->Up(), p->Dn()); Geo(b, *p); if (h < 100) { p->SendMessage(WM_KEYDOWN, VK_END); Geo("  end", *p); } End(p); }
+    CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerOffice2003)); { auto* p = New(100, 100, LongMenu(80)); Geo("2003", *p); p->SendMessage(WM_MOUSEWHEEL, MAKEWPARAM(0, -120), 0); Geo("2003 +1", *p); p->SendMessage(WM_KEYDOWN, VK_END); Geo("2003 end", *p); End(p); p = New(1200, 100, SampleMenu(1)); g_quiet = true; (DYNAMIC_DOWNCAST(CMFCToolBarMenuButton, p->GetMenuBar()->GetButton(5)))->OpenPopupMenu(p->GetMenuBar()); Pump(30); g_quiet = false; Geo("2003 parent", *p); Geo("2003 sub", *SubOf(*p, 5)); End(p); }
+    for (auto* c : {RUNTIME_CLASS(CMFCVisualManagerOfficeXP), RUNTIME_CLASS(CMFCVisualManagerOffice2007), RUNTIME_CLASS(CMFCVisualManagerWindows), RUNTIME_CLASS(CMFCVisualManagerWindows7)}) { CMFCVisualManager::SetDefaultManager(c); auto* p = New(100, 100, SampleMenu(0)); Geo(c->m_lpszClassName, *p); Log("shadowwnd %d border %d", p->m_pWndShadow != 0, p->GetBorderSize()); End(p); }
+    CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManager));
+    Section("combos"); theApp.EnableTearOffMenus(L"Tear", 7000, 7010); static CMFCToolBar h; g_quiet = true; h.Create(f, WS_CHILD | WS_VISIBLE | CBRS_TOP, 1001); f->EnableDocking(CBRS_ALIGN_ANY); h.EnableDocking(CBRS_ALIGN_ANY); f->DockPane(&h); f->RecalcLayout(); Pump(100); g_quiet = false;
+    for (int y : {50, 880}) { f->SetWindowPos(0, 50, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER); for (int k = 0; k < 9; ++k) { TB b; b.m_nID = -1; b.m_strText = L"T"; HMENU m = SampleMenu(0); if (k == 8) m = LongMenu(80); b.CreateFromMenu(m); b.m_pWndParent = &h; b.SetRect(CRect(10, 0, 50, 20)); if (k != 7) b.SetTearOff(7001); b.pre = [k](SpyPopup& p) { if (k >= 1 && k <= 4) p.EnableMenuLogo(20, (CMFCPopupMenu::LOGO_LOCATION)(k - 1)); if (k == 5 || k == 3) p.EnableResize(CSize(20, 20)); }; g_quiet = true; b.OpenPopupMenu(&h); Pump(30); g_quiet = false; auto* p = b.GetPopupMenu(); char t[40]; sprintf(t, "y%d combo %d", y, k); if (p) { Geo(t, *p); CRect r = SpyPopup::of(*p).m_rectTearOffCaption; Log("   caption %d,%d,%d,%d", R4(r)); g_quiet = true; if (k == 8) { p->SendMessage(WM_MOUSEWHEEL, MAKEWPARAM(0, -120), 0); g_quiet = false; Geo("   scrolled", *p); g_quiet = true; } p->CloseMenu(); Pump(10); g_quiet = false; } } }
+    f->SetWindowPos(0, 50, 50, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+    Section("sub overflow"); for (CPoint c : {CPoint(100, 870), CPoint(100, 750)}) for (int n : {5, 20, 80}) { HMENU m = SampleMenu(0); AppendMenuW(m, MF_POPUP, (UINT_PTR)LongMenu(n), L"Long"); auto* p = New(c.x, c.y, m); if (c.y == 870) { p->MoveTo(CPoint(100, 870)); } g_quiet = true; (DYNAMIC_DOWNCAST(CMFCToolBarMenuButton, p->GetMenuBar()->GetButton(6)))->OpenPopupMenu(p->GetMenuBar()); Pump(30); g_quiet = false; Geo("parent", *p); Geo("sub", *SubOf(*p, 6)); End(p); }
+    Section("moveto"); { auto* p = New(100, 100, SampleMenu(0)); p->MoveTo(CPoint(300, 300)); Geo("moved", *p); p->MoveTo(CPoint(1200, 1000)); Geo("moved corner", *p); p->MoveTo(CPoint(300, 300)); Geo("moved back", *p); p->SetMaxWidth(90); Geo("maxw", *p); p->RecalcLayout(TRUE); Geo("maxw recalc", *p); p->EnableMenuLogo(30, CMFCPopupMenu::MENU_LOGO_TOP); Geo("logo", *p); p->EnableResize(CSize(10, 10)); Geo("resize", *p); p->RecalcLayout(TRUE); Geo("resize recalc", *p); p->EnableVertResize(5); Geo("vresize", *p); p->SetRightAlign(); p->RecalcLayout(TRUE); Geo("right", *p); p->AdjustScroll(TRUE); p->AdjustScroll(FALSE); Log("adjust %d %d", p->AdjustScroll(TRUE), p->AdjustScroll(FALSE)); End(p); { SpyPopup q("fresh"); Section("fresh"); Log("max"); q.SetMaxWidth(50); Log("resize"); q.EnableResize(CSize(10, 10)); Log("vresize"); q.EnableVertResize(10); Log("logo"); q.EnableMenuLogo(5); q.Members("fresh"); q.EnableResize(CSize(0, 0)); Log("resizable %d", q.IsResizeble()); q.EnableResize(CSize(-3, -3)); Log("resizable %d min %dx%d", q.IsResizeble(), q.m_sizeMinResize.cx, q.m_sizeMinResize.cy); } }
+}
+PROBE_MAIN()

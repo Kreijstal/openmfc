@@ -32,6 +32,7 @@ extern "C" void MS_ABI impl___1CDrawingManager__UEAA_XZ(void*);
 extern "C" int MS_ABI impl__HighlightRect_CDrawingManager__QEAAHVCRect__HKHK_Z(void*, CRect*, int, unsigned long, int, unsigned long);
 extern "C" COLORREF MS_ABI impl__PixelAlpha_CDrawingManager__SAKKH_Z(COLORREF, int);
 extern "C" void MS_ABI impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(void*, CRect*, unsigned long, unsigned long, int, int, int);
+extern "C" void MS_ABI impl__FillGradient2_CDrawingManager__QEAAXVCRect__KKH_Z(void*, CRect*, unsigned long, unsigned long, int);
 extern "C" void MS_ABI impl__DrawEllipse_CDrawingManager__QEAAXAEBVCRect__KK_Z(void*, const CRect*, unsigned long, unsigned long);
 extern "C" int MS_ABI impl__DrawShadow_CDrawingManager__QEAAHVCRect__HHHPEAVCBitmap__1KH_Z(
     void*, CRect*, int, int, int, CBitmap*, CBitmap*, unsigned long, int);
@@ -217,6 +218,9 @@ public:
     void Gradient(CRect rect, COLORREF first, COLORREF last, BOOL down) {
         impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(storage_, &rect, first, last, down, 0, 0);
     }
+    void Diagonal(CRect rect, COLORREF first, COLORREF last) {
+        impl__FillGradient2_CDrawingManager__QEAAXVCRect__KKH_Z(storage_, &rect, first, last, 45);
+    }
     void Ellipse(const CRect& rect, COLORREF fill, COLORREF line) {
         impl__DrawEllipse_CDrawingManager__QEAAXAEBVCRect__KK_Z(storage_, &rect, fill, line);
     }
@@ -303,6 +307,7 @@ struct HeaderMembers : CWnd {
 struct TabMembers : CMFCBaseTabCtrl {
     using CMFCBaseTabCtrl::m_bIsDlgControl;
 };
+bool TabsOnDialog(const CMFCBaseTabCtrl* tabs) { return static_cast<const TabMembers*>(tabs)->m_bIsDlgControl != FALSE; }
 bool HeaderOnDialog(const CMFCHeaderCtrl* header) { return reinterpret_cast<const HeaderMembers*>(header)->m_bIsDlgControl != FALSE; }
 bool GridOnBar(const CMFCPropertyGridCtrl* grid) { return grid && openmfc::detail::propertygrid::Of(grid).m_bControlBarColors; }
 
@@ -937,7 +942,13 @@ void CMFCVisualManager::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active,
 // Symbol: ?OnFillTab@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManager* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill,
-    int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) { openmfc::detail::visual::FillTab(pDC, rectFill, pbrFill, iTab, bIsActive, pTabWnd); }
+    int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) {
+    const auto* styled = openmfc::detail::visual::StyledTabs(pTabWnd);
+    const bool page = bIsActive && styled && (styled->IsOneNoteStyle() || styled->IsVS2005Style() || styled->IsLeftRightRounded()) &&
+                      pTabWnd->GetTabBkColor(iTab) == CLR_INVALID;
+    if (page) Fill(pDC, rectFill, Global().brWindow);
+    else if (pbrFill) Fill(pDC, rectFill, *pbrFill);
+}
 void CMFCVisualManager::OnDrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs, COLORREF text) {
     openmfc::detail::visual::DrawTabContent(dc, bounds, index, active, tabs, text);
 }
@@ -970,7 +981,7 @@ extern "C" void MS_ABI impl__GetTabFrameColors_CMFCVisualManager__UEAAXPEBVCMFCB
     unsigned long& clrBlack, unsigned long& clrHighlight, unsigned long& clrFace,
     unsigned long& clrDarkShadow, unsigned long& clrLight, CBrush*& pbrFace, CBrush*& pbrBlack) {
     auto& global = Global();
-    if (pTabWnd && static_cast<const TabMembers*>(pTabWnd)->m_bIsDlgControl) {
+    if (pTabWnd && TabsOnDialog(pTabWnd)) {
         clrDark = global.clrBtnShadow;
         clrBlack = global.clrBtnText;
         clrHighlight = pTabWnd->IsVS2005Style() ? global.clrBtnShadow : global.clrBtnHilite;
@@ -1920,14 +1931,126 @@ struct RoundedOutline {
 };
 }
 
-void EraseTabs(TabStyle, CDC* dc, CRect bounds, const CMFCBaseTabCtrl*, CMFCButton*) { Fill(dc, bounds, Global().brBarFace); }
-BOOL EraseTabFrame(CDC*, CRect, const CMFCBaseTabCtrl*) { return FALSE; }
+namespace {
+// The colours of Office XP and the looks that derive from it.
+struct OfficeXPLook : CMFCVisualManagerOfficeXP {
+    using CMFCVisualManagerOfficeXP::m_brHighlight;
+    using CMFCVisualManagerOfficeXP::m_brHighlightChecked;
+    using CMFCVisualManagerOfficeXP::m_brHighlightDn;
+    using CMFCVisualManagerOfficeXP::m_bDrawLastTabLine;
+    using CMFCVisualManagerOfficeXP::m_clrInactiveTabText;
+    using CMFCVisualManagerOfficeXP::m_clrMenuItemBorder;
+    using CMFCVisualManagerOfficeXP::m_clrPressedButtonBorder;
+    using CMFCVisualManagerOfficeXP::m_penMenuItemBorder;
+    using CMFCVisualManagerOfficeXP::OnFillHighlightedArea;
+};
+OfficeXPLook* CurrentOfficeXP() {
+    auto* manager = CMFCVisualManager::GetInstance();
+    return manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)) ? static_cast<OfficeXPLook*>(manager) : nullptr;
+}
+
+// The colours of the looks from Office 2003 on.
+struct GradientLook : CMFCVisualManagerOffice2003 {
+    using CMFCVisualManagerOfficeXP::m_clrHighlight;
+    using CMFCVisualManagerOffice2003::m_clrBarGradientDark;
+    using CMFCVisualManagerOffice2003::m_clrBarGradientLight;
+    // The gradient colours follow each other as in the public header.
+    COLORREF ToolBarDark() const { return m_gradients[0]; }
+    COLORREF ToolBarLight() const { return m_gradients[1]; }
+};
+const GradientLook* CurrentGradients() {
+    const auto* manager = CMFCVisualManager::GetInstance();
+    return manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2003)) ? static_cast<const GradientLook*>(manager) : nullptr;
+}
+
+bool Below(const CMFCBaseTabCtrl* tabs) { return tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_BOTTOM; }
+
+// Visual Studio 2008 shows its documents on a gradient over the whole width of the frame.
+void FillDocumentBar(CDC* dc, const CRect& rect, const CWnd* window, const GradientLook& look) {
+    CRect bar(0, 0, Global().rectVirtual.Width() + 10, rect.bottom);
+    if (const auto* frame = window->GetParentFrame()) {
+        POINT origin{};
+        ::MapWindowPoints(window->m_hWnd, frame->m_hWnd, &origin, 1);
+        bar.left -= origin.x;
+        bar.right -= origin.x;
+        bar.top -= origin.y;
+    }
+    DrawingManager(*dc).Gradient(bar, look.m_clrBarGradientDark, look.m_clrBarGradientLight, FALSE);
+}
+}
+
+void EraseTabs(TabStyle style, CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs, CMFCButton* button) {
+    if (!Handle(dc)) return;
+    const auto& global = Global();
+    const auto* look = style == TabStyle::Classic ? nullptr : CurrentGradients();
+    const bool flat = !tabs || tabs->IsFlatTab();
+    if (look && tabs && TabsOnDialog(tabs) && (!flat || style == TabStyle::OfficeXP)) {
+        Fill(dc, bounds, global.brBtnFace);
+        return;
+    }
+    if (!look || flat) {
+        Fill(dc, bounds, global.brBarFace);
+        return;
+    }
+    if (button) {
+        // The button shows the part of the tab area behind it.
+        CRect behind, area(0, 0, 0, 0);
+        tabs->GetClientRect(behind);
+        tabs->GetTabsRect(area);
+        if (Below(tabs)) behind.top = area.top;
+        else behind.bottom = area.bottom;
+        ::MapWindowPoints(tabs->m_hWnd, button->m_hWnd, reinterpret_cast<POINT*>(&behind), 2);
+        const HRGN region = ::CreateRectRgnIndirect(bounds);
+        ::SelectClipRgn(Handle(dc), region);
+        ::DeleteObject(region);
+        if (style == TabStyle::VS2008 && tabs->IsVS2005Style()) FillDocumentBar(dc, bounds, button, *look);
+        else CMFCVisualManager::GetInstance()->OnEraseTabsArea(dc, behind, tabs);
+        ::SelectClipRgn(Handle(dc), nullptr);
+        return;
+    }
+    if (style == TabStyle::OfficeXP) {
+        const bool below = Below(tabs);
+        DrawingManager(*dc).Gradient(bounds, below ? look->ToolBarDark() : look->ToolBarLight(), below ? look->ToolBarLight() : look->ToolBarDark(), TRUE);
+    } else if (style == TabStyle::VS2008 && tabs->IsVS2005Style()) {
+        FillDocumentBar(dc, bounds, tabs, *look);
+    } else {
+        Fill(dc, bounds, tabs->IsOneNoteStyle() || tabs->IsVS2005Style() ? global.brBarFace : global.brBtnFace);
+    }
+}
+
+BOOL EraseTabFrame(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs) {
+    const auto* look = CurrentGradients();
+    if (!Handle(dc) || !tabs || !look || tabs->IsFlatTab()) return FALSE;
+    if (tabs->IsVS2005Style() && CMFCVisualManager::GetInstance()->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
+        const COLORREF own = tabs->GetTabBkColor(tabs->GetActiveTab());
+        Fill(dc, bounds, own == CLR_INVALID ? look->m_clrHighlight : own);
+        return TRUE;
+    }
+    if (TabsOnDialog(tabs)) return FALSE;
+    if (tabs->IsOneNoteStyle() || tabs->IsVS2005Style()) {
+        Fill(dc, bounds, Global().brWindow);
+        return TRUE;
+    }
+    const COLORREF color = look->m_clrBarGradientDark, light = impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, 130);
+    const bool below = Below(tabs);
+    DrawingManager(*dc).Diagonal(bounds, below ? light : color, below ? color : light);
+    return TRUE;
+}
 
 void DrawTabButton(CDC* dc, CRect bounds, CMFCButton* button, UINT state) {
     CMFCVisualManager::GetInstance()->CMFCVisualManager::OnDrawTabsButtonBorder(dc, bounds, button, state, nullptr);
 }
 
-void DrawResizeBar(CDC* dc, CRect bounds, const CMFCBaseTabCtrl*, BOOL vertical, CBrush* brush, CPen* pen) {
+void DrawResizeBar(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs, BOOL vertical, CBrush* brush, CPen* pen) {
+    const auto* look = CurrentGradients();
+    if (Handle(dc) && tabs && look && !tabs->IsFlatTab() && CMFCVisualManager::GetInstance()->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
+        const HRGN region = ::CreateRectRgnIndirect(bounds);
+        ::SelectClipRgn(Handle(dc), region);
+        ::DeleteObject(region);
+        FillDocumentBar(dc, bounds, tabs, *look);
+        ::SelectClipRgn(Handle(dc), nullptr);
+        return;
+    }
     if (brush) Fill(dc, bounds, *brush);
     if (!pen) return;
     const PenScope line(dc, *pen);
@@ -1935,12 +2058,31 @@ void DrawResizeBar(CDC* dc, CRect bounds, const CMFCBaseTabCtrl*, BOOL vertical,
     else line.Line(bounds.left, bounds.top, bounds.right, bounds.top);
 }
 
+// The tabs of Office 2003 and Visual Studio: gradients in the colour of the tab.
 void FillTab(CDC* dc, CRect bounds, CBrush* brush, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
-    const auto* styled = StyledTabs(tabs);
-    const bool page = active && styled && (styled->IsOneNoteStyle() || styled->IsVS2005Style() || styled->IsLeftRightRounded()) &&
-                      tabs->GetTabBkColor(index) == CLR_INVALID;
-    if (page) Fill(dc, bounds, Global().brWindow);
-    else if (brush) Fill(dc, bounds, *brush);
+    if (!Handle(dc) || !tabs) return;
+    const COLORREF own = tabs->GetTabBkColor(index);
+    const bool colored = own != CLR_INVALID, flat = tabs->IsFlatTab() != FALSE;
+    const bool rounded = tabs->IsVS2005Style() || tabs->IsLeftRightRounded(), styled = rounded || tabs->IsOneNoteStyle();
+    const auto* look = CurrentGradients();
+    if (flat || TabsOnDialog(tabs) || !look) {
+        if (colored && !active) Fill(dc, bounds, own);
+        else if (active && !colored && styled && !flat) Fill(dc, bounds, Global().brWindow);
+        else if (brush && (active || (styled && !flat))) Fill(dc, bounds, *brush);
+        return;
+    }
+    if (!colored) {
+        const bool all = rounded || CMFCVisualManager::GetInstance()->AlwaysHighlight3DTabs();
+        if (all && active) {
+            Fill(dc, bounds, Global().brWindow);
+            return;
+        }
+        if (!all && !active) return;
+    }
+    const COLORREF color = colored ? own : impl__PixelAlpha_CDrawingManager__SAKKH_Z(look->m_clrBarGradientDark, 105);
+    const COLORREF light = impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, 120);
+    const bool below = Below(tabs);
+    DrawingManager(*dc).Gradient(bounds, below ? light : color, below ? color : light, TRUE);
 }
 
 void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs, COLORREF text) {
@@ -2164,10 +2306,60 @@ CRect DrawRoundedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int
 }
 }
 
-void DrawTab(TabStyle, CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+namespace {
+// Tabs of Office XP: only the active tab has a face, the others are separated by lines.
+void DrawSeparatedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    COLORREF dark, black, highlight, face, darkShadow, light;
+    CBrush* faceBrush = nullptr;
+    CBrush* blackBrush = nullptr;
+    manager->GetTabFrameColors(tabs, dark, black, highlight, face, darkShadow, light, faceBrush, blackBrush);
+    const auto* look = CurrentOfficeXP();
+    const bool last = index >= tabs->GetVisibleTabsNum() - 1;
+    if (index + 1 != tabs->GetActiveTab() && (!last || !look || look->m_bDrawLastTabLine)) PenScope(dc, dark).Line(rect.right, rect.top + 3, rect.right, rect.bottom - 3);
+    if (active) {
+        const bool below = Below(tabs);
+        CRect inside = rect;
+        if (below) {
+            --inside.top;
+        } else {
+            ++inside.left;
+            ++inside.bottom;
+        }
+        manager->OnFillTab(dc, inside, faceBrush, index, active, tabs);
+        {
+            const PenScope pen(dc, black);
+            pen.Line(rect.right, below ? rect.top : rect.bottom, rect.right, below ? rect.bottom : rect.top);
+            if (below) pen.To(rect.left, rect.bottom);
+        }
+        const PenScope pen(dc, highlight);
+        if (!below) {
+            pen.To(rect.right, rect.top);
+            pen.To(rect.left, rect.top);
+        }
+        pen.To(rect.left, below ? rect.top - 2 : rect.bottom);
+    }
+
+    COLORREF text = black;
+    if (!active) text = look && !TabsOnDialog(tabs) ? look->m_clrInactiveTabText : Global().clrBtnText;
+    manager->OnDrawTabContent(dc, rect, index, active, tabs, text);
+}
+
+bool IsAnyColored(const CMFCBaseTabCtrl* tabs) {
+    for (int i = 0; i < tabs->GetTabsNum(); ++i)
+        if (tabs->GetTabBkColor(i) != CLR_INVALID) return true;
+    return false;
+}
+}
+
+void DrawTab(TabStyle style, CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     const HDC target = Handle(dc);
     if (!target || !tabs) return;
     auto* manager = CMFCVisualManager::GetInstance();
+    if (style == TabStyle::OfficeXP && !tabs->IsFlatTab() && !tabs->IsOneNoteStyle() && !tabs->IsVS2005Style() &&
+        !tabs->IsLeftRightRounded() && !IsAnyColored(tabs)) {
+        DrawSeparatedTab(manager, dc, bounds, index, active, tabs);
+        return;
+    }
     RECT clip{};
     ::GetClipBox(target, &clip);
     if (tabs->IsFlatTab()) {
@@ -2204,7 +2396,20 @@ void DrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL hor
     }
 }
 
-void ExtendMenuButton(CMFCToolBarMenuButton* button, CRect* rect) { (void)button; (void)rect; }
+// The button and its open menu look like one piece.
+void ExtendMenuButton(CMFCToolBarMenuButton* button, CRect* rect) {
+    struct Members : CMFCPopupMenu { using CMFCPopupMenu::m_DropDirection; };
+    const auto* menu = button && rect ? static_cast<const Members*>(button->GetPopupMenu()) : nullptr;
+    if (!menu) return;
+    enum { Bottom = 1, Top, Right, Left };   // CMFCPopupMenu::DROP_DIRECTION
+    enum { Overlap = 4 };
+    switch (menu->m_DropDirection) {
+    case Bottom: rect->bottom += Overlap; break;
+    case Top: rect->top -= Overlap; break;
+    case Right: rect->right += Overlap; break;
+    case Left: rect->left -= Overlap; break;
+    }
+}
 
 CMFCRibbonBar* RibbonBar(CWnd* window) { (void)window; return nullptr; }
 BOOL HasRibbon(CWnd* window) {
@@ -2218,6 +2423,112 @@ void DrawNcButton(CDC*, CRect, UINT, int, BOOL, HANDLE) {}
 void DrawNcText(CDC*, CRect, const CString*, const CString*, BOOL, BOOL, BOOL, BOOL, COLORREF) {}
 void DrawNcCaption(CDC*, CRect, DWORD, DWORD, const CString*, const CString*, HICON, BOOL, BOOL, BOOL, const CObList*) {}
 BOOL PaintFrame(CWnd*, const CObList*, CRect, BOOL) { return FALSE; }
-COLORREF DrawRibbon(CDC*, const void*, RibbonPart, const CRect*) { return CLR_INVALID; }
+namespace {
+bool IsPanelButton(const CMFCRibbonButton* button) { return openmfc::ribbon_side::IsKindOf(button, "CMFCRibbonDefaultPanelButton"); }
+
+void FillRibbonButton(OfficeXPLook& look, CDC* dc, const CMFCRibbonButton* button) {
+    const auto& state = State(button);
+    const bool open = !state.bIsDisabled && state.bIsDroppedDown, hot = !state.bIsDisabled && state.bIsHighlighted;
+    if (IsEdit(button)) {
+        const CRect& edit = button->m_rectCommand;
+        if (hot || open) {
+            Fill(dc, edit, Global().brWindow);
+        } else {
+            Fill(dc, edit, Global().brBarFace);
+            Highlight(dc, edit);
+        }
+        Frame(dc, state.rect, Global().clrBarShadow);
+        return;
+    }
+    if (IsPanelButton(button)) return;
+
+    const CRect &menu = button->m_rectMenu, &command = button->m_rectCommand;
+    const bool split = !menu.IsRectEmpty();
+    if (hot || open) {
+        const bool pressed = state.bIsPressed || state.bIsDroppedDown;
+        if (!split) {
+            look.OnFillHighlightedArea(dc, state.rect, pressed || state.bIsChecked ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+            return;
+        }
+        // The half without the mouse is paler.
+        const auto half = [&](const CRect& rect, BOOL under) {
+            const bool current = hot && under;
+            look.OnFillHighlightedArea(dc, rect, current && pressed ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+            if (!current) Highlight(dc, rect);
+        };
+        half(command, button->m_bIsCommandHighlighted);
+        half(menu, button->m_bIsMenuHighlighted);
+    } else if (state.bIsChecked) {
+        look.OnFillHighlightedArea(dc, split ? command : CRect(state.rect), &look.m_brHighlightChecked, nullptr);
+    }
+}
+
+void DrawRibbonBorder(OfficeXPLook& look, CDC* dc, const CMFCRibbonButton* button) {
+    if (IsEdit(button) || IsPanelButton(button)) return;
+    const auto& state = State(button);
+    const bool lit = !state.bIsDisabled && (state.bIsHighlighted || state.bIsDroppedDown);
+    if (!lit && !state.bIsChecked) return;
+    Frame(dc, state.rect, state.bIsPressed || state.bIsDroppedDown ? look.m_clrPressedButtonBorder : look.m_clrMenuItemBorder);
+    const CRect& menu = button->m_rectMenu;
+    if (menu.IsRectEmpty()) return;
+    const PenScope pen(dc, look.m_penMenuItemBorder);
+    if (button->m_bMenuOnBottom) pen.Line(menu.left, menu.top, menu.right, menu.top);
+    else pen.Line(menu.left, menu.top, menu.left, menu.bottom);
+}
+
+void DrawScroll(OfficeXPLook& look, CDC* dc, const CMFCRibbonCategoryScroll* scroll) {
+    const auto& state = State(openmfc::ribbon_side::Element(scroll));
+    CRect rect = state.rect;
+    --rect.bottom;
+    look.OnFillHighlightedArea(dc, rect, state.bIsHighlighted ? &look.m_brHighlight : &Global().brBarFace, nullptr);
+    DrawImage(dc, scroll->left ? ArrowLeftLarge : ArrowRightLarge, rect);
+    Frame(dc, rect, Global().clrBarShadow);
+}
+
+void DrawStatusPane(OfficeXPLook& look, CDC* dc, const CMFCRibbonStatusBarPane* pane) {
+    const auto& state = State(pane);
+    const CRect rect = state.rect;
+    if (state.bIsHighlighted) {
+        const CRect inside = Deflated(rect);
+        look.OnFillHighlightedArea(dc, inside, state.bIsPressed ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+        Frame(dc, inside, look.m_clrMenuItemBorder);
+    }
+    // A line separates the pane from the next one.
+    Frame(dc, CRect(rect.right - 1, rect.top + 2, rect.right, rect.bottom - 2), Global().clrBarShadow);
+}
+}
+
+// The parts of the ribbon as Office XP draws them. Looks that do not derive from it use those of the base.
+COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect*) {
+    if (!Handle(dc) || !element) return CLR_INVALID;
+    auto* look = CurrentOfficeXP();
+    auto* manager = CMFCVisualManager::GetInstance();
+    auto* object = const_cast<void*>(element);
+    auto* button = static_cast<CMFCRibbonButton*>(object);
+    switch (part) {
+    case RibbonPart::Fill:
+        if (!look) return impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(manager, dc, button);
+        FillRibbonButton(*look, dc, button);
+        break;
+    case RibbonPart::Border:
+        if (look) DrawRibbonBorder(*look, dc, button);
+        else manager->CMFCVisualManager::OnDrawRibbonButtonBorder(dc, button);
+        break;
+    case RibbonPart::Scroll:
+        if (look) DrawScroll(*look, dc, static_cast<const CMFCRibbonCategoryScroll*>(element));
+        else manager->CMFCVisualManager::OnDrawRibbonCategoryScroll(dc, static_cast<CMFCRibbonCategoryScroll*>(object));
+        break;
+    case RibbonPart::Pane:
+        if (!look) return manager->CMFCVisualManager::OnDrawRibbonStatusBarPane(dc, nullptr, static_cast<CMFCRibbonStatusBarPane*>(object));
+        DrawStatusPane(*look, dc, static_cast<const CMFCRibbonStatusBarPane*>(element));
+        break;
+    case RibbonPart::Caption:
+        manager->CMFCVisualManager::OnDrawRibbonCaptionButton(dc, static_cast<CMFCRibbonCaptionButton*>(object));
+        break;
+    case RibbonPart::Group:   // groups have no background of their own
+        break;
+    }
+    return CLR_INVALID;
+}
 
 }

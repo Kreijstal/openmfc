@@ -103,7 +103,7 @@ inline std::string& CallLog() { static std::string s; return s; }
 inline void LogSlot(int slot) { CallLog() += std::string(" ") + kSlots[slot]; }
 inline void Watch(CMFCVisualManager* m) {
     struct Q : CMFCVisualManager { using CMFCVisualManager::m_pVisManager; }; Q::m_pVisManager = m;
-    const int n = _countof(kSlots); void** old = *(void***)m; void** table = new void*[n + 1]; table[0] = old[-1]; ++table;
+    const int n = _countof(kSlots); void** old = *(void***)m; void** table = new void*[n + 61]; memcpy(table, old - 1, 8 * (n + 61)); ++table;
     BYTE* c = (BYTE*)VirtualAlloc(0, n * 64, MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     for (int i = 0; i < n; ++i, c += 64) { BYTE* p = c; auto put = [&](std::initializer_list<int> v) { for (int b : v) *p++ = (BYTE)b; }; auto ptr = [&](void* v) { memcpy(p, &v, 8); p += 8; };
         put({0x51, 0x52, 0x41, 0x50, 0x41, 0x51, 0x48, 0x83, 0xec, 0x28, 0xb9, i, 0, 0, 0, 0x48, 0xb8}); ptr((void*)LogSlot); put({0xff, 0xd0, 0x48, 0x83, 0xc4, 0x28, 0x41, 0x59, 0x41, 0x58, 0x5a, 0x59, 0x48, 0xb8}); ptr(old[i]); put({0xff, 0xe0}); table[i] = c; }
