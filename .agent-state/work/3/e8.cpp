@@ -1,5 +1,0 @@
-#include "ctl.h"
-#include "ctlimpl.h"
-struct Mod : AFX_MODULE_STATE { Mod() : AFX_MODULE_STATE(TRUE, AfxWndProc, _MFC_VER) {} };
-#define SH(n) __if_exists(AFX_MODULE_STATE::n) { Log("%zu " #n, (size_t)&((AFX_MODULE_STATE*)0)->n); }
-void T::Run() { for (int fill : {0, 0xcc}) { void* p = malloc(sizeof(Mod)); memset(p, fill, sizeof(Mod)); auto* m = ::new (p) Mod; Log("fill %x slot%d", fill, m->m_thread.m_nSlot); CStringA t; int* i = (int*)p; for (size_t k = 0; k < sizeof(Mod) / 4; ++k) if (i[k] == (int)0xcccccccc) t.AppendFormat("%zu ", k * 4); Log("untouched %s", t.GetString()); }  SH(m_pCurrentWinApp); SH(m_hCurrentInstanceHandle); SH(m_hCurrentResourceHandle); SH(m_lpszCurrentAppName); SH(m_bDLL); SH(m_bSystem); SH(m_fRegisteredClasses); SH(m_pClassInit); SH(m_pFactoryInit); SH(m_dwVersion); SH(m_nObjCount); SH(m_bUserCtrl); SH(m_szUnregisterList); SH(m_pfnAfxWndProc); SH(m_typeLibCache); SH(m_pTypeLibCacheMap); SH(m_pfnFilterToolTipMessage);}

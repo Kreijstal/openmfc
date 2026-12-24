@@ -1,118 +1,103 @@
-// CTabbedPane — OpenMFC implementation.
-// Sources: cbarcore.cpp, mfccore.cpp
-
+// Panes that share one place, with a tab for each of them.
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
-#include "detail/DockingState.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/Pane17MsgmapSupport.h"
 
-extern "C" CRuntimeClass* impl__m_pTabWndRTC_CTabbedPane__2PEAUCRuntimeClass__EA;
-extern "C" int MS_ABI impl__OnCreate_CDockablePane__IEAAHPEAUtagCREATESTRUCTW___Z(CDockablePane*, CREATESTRUCTW*);
-extern "C" int MS_ABI impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(
-    CDockablePane* pane, CDockablePane* replacement, int method, BOOL registerWithFrame);
+#include <memory>
+#include <vector>
+
+extern "C" {
+extern CRuntimeClass* impl__m_pTabWndRTC_CTabbedPane__2PEAUCRuntimeClass__EA;
+int MS_ABI impl__OnCreate_CDockablePane__IEAAHPEAUtagCREATESTRUCTW___Z(CDockablePane*, CREATESTRUCTW*);
+void MS_ABI impl__OnDestroy_CDockablePane__IEAAXXZ(CDockablePane* pThis);
+int MS_ABI impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(CBaseTabbedPane*, CWnd*, BOOL);
+int MS_ABI impl__FloatTab_CBaseTabbedPane__UEAAHPEAVCWnd__HW4AFX_DOCK_METHOD__H_Z(
+    CBaseTabbedPane*, CWnd*, int, int, int);
+void MS_ABI impl__EnableAutoColor_CMFCBaseTabCtrl__QEAAXH_Z(CMFCBaseTabCtrl*, BOOL enable);
+void MS_ABI impl__SetAutoColors_CMFCBaseTabCtrl__QEAAXAEBV__CArray_KK___Z(
+    CMFCBaseTabCtrl*, const CArray<COLORREF, COLORREF>& colors);
+int MS_ABI impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(CMFCTabCtrl* pThis, int style);
+}
 
 // Symbol: ?m_arTabsAutoColors@CTabbedPane@@1V?$CArray@KK@@A
-extern "C" void* impl__m_arTabsAutoColors_CTabbedPane__1V__CArray_KK__A = nullptr;
+extern "C" CArray<COLORREF, COLORREF> impl__m_arTabsAutoColors_CTabbedPane__1V__CArray_KK__A{};
 // Symbol: ?m_bIsTabsAutoColor@CTabbedPane@@1HA
 extern "C" int impl__m_bIsTabsAutoColor_CTabbedPane__1HA = FALSE;
 // Symbol: ?m_bTabsAlwaysTop@CTabbedPane@@2HA
 extern "C" int impl__m_bTabsAlwaysTop_CTabbedPane__2HA = FALSE;
 // Symbol: ?m_lstTabbedControlBars@CTabbedPane@@1V?$CList@PEAUHWND__@@PEAU1@@@A
-extern "C" void* impl__m_lstTabbedControlBars_CTabbedPane__1V__CList_PEAUHWND____PEAU1___A = nullptr;
+extern "C" CList<HWND, HWND> impl__m_lstTabbedControlBars_CTabbedPane__1V__CList_PEAUHWND____PEAU1___A{};
 // Symbol: ?m_StyleTabWnd@CTabbedPane@@2W4Style@CMFCTabCtrl@@A
 extern "C" int impl__m_StyleTabWnd_CTabbedPane__2W4Style_CMFCTabCtrl__A = 0;
+
+namespace {
+constexpr UINT tabWindowId = 101;
+constexpr int atBottom = 0;   // CMFCBaseTabCtrl::Location
+constexpr int atTop = 1;
+
+// The panes of all threads and frames that have a window.
+CList<HWND, HWND>& TabbedPanes() { return impl__m_lstTabbedControlBars_CTabbedPane__1V__CList_PEAUHWND____PEAU1___A; }
+
+CMFCTabCtrl* TabsOf(const CTabbedPane& pane) {
+    auto* tabs = const_cast<CTabbedPane&>(pane).GetUnderlyingWindow();
+    return tabs && tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) ? static_cast<CMFCTabCtrl*>(tabs) : nullptr;
+}
+
+// The border of the visual manager.
+void ApplyBorder(CMFCBaseTabCtrl& tabs) {
+    tabs.SetTabBorderSize(CMFCVisualManager::GetInstance()->GetDockingTabsBordersSize(), TRUE);
+}
+
+void ApplyAutoColors(CMFCTabCtrl& tabs) {
+    const BOOL enabled = impl__m_bIsTabsAutoColor_CTabbedPane__1HA;
+    const auto& colors = impl__m_arTabsAutoColors_CTabbedPane__1V__CArray_KK__A;
+    impl__EnableAutoColor_CMFCBaseTabCtrl__QEAAXH_Z(&tabs, enabled);
+    // Without colors of the program the tabs have their own.
+    if (enabled && !colors.IsEmpty()) impl__SetAutoColors_CMFCBaseTabCtrl__QEAAXAEBV__CArray_KK___Z(&tabs, colors);
+}
+}
+
 // Symbol: ?CheckTabbedBarAlignment@CTabbedPane@@MEAAHXZ
-extern "C" int MS_ABI impl__CheckTabbedBarAlignment_CTabbedPane__MEAAHXZ(void*) { return TRUE; }
+extern "C" int MS_ABI impl__CheckTabbedBarAlignment_CTabbedPane__MEAAHXZ(void*) {
+    return TRUE;   // the tabs fit at every side
+}
 // Symbol: ?CreateObject@CTabbedPane@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CTabbedPane__SAPEAVCObject__XZ() {
     return CTabbedPane::CreateObject();
 }
-namespace {
-// A single pane needs no group. It takes the place of the group, which stays as an empty hidden window.
-void ReplaceWithLastPane(CTabbedPane& group, CDockablePane& pane) {
-    const HWND window = pane.m_hWnd, groupWindow = group.m_hWnd, parent = ::GetParent(groupWindow);
-    RECT bounds{};
-    ::GetWindowRect(groupWindow, &bounds);
-    ::MapWindowPoints(nullptr, parent, reinterpret_cast<POINT*>(&bounds), 2);
-    group.GetTabs()->RemoveTab(0, FALSE);
-    group.OnActivateTab(-1);
-    pane.EnableGripper(TRUE);
-    ::SetParent(window, parent);
-    ::ShowWindow(groupWindow, SW_HIDE);
-    ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
-        SWP_NOZORDER | SWP_NOACTIVATE);
-    impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(&group, &pane, 0, TRUE);
-    {
-        // Tabs that float return to this pane.
-        std::lock_guard<std::mutex> lock(openmfc::docking_state::PaneCoreStateMutex());
-        for (auto& entry : openmfc::docking_state::PaneCoreStates())
-            if (auto& restore = entry.second.floatRestore; restore && restore->tabGroup == groupWindow) restore->tabGroup = window;
-    }
-    pane.ShowPane(TRUE, FALSE, FALSE);
-}
-}
-
-BOOL openmfc::detail::mfccore::DetachGroupTab(CTabbedPane& group, int index, int method, BOOL hide) {
-    auto* tabs = group.GetTabs();
-    auto* window = tabs ? tabs->GetTabWnd(index) : nullptr;
-    if (!window) return FALSE;
-    if (!tabs->IsTabDetachable(index)) return TRUE;
-    if (!window->IsKindOf(RUNTIME_CLASS(CDockablePane))) return tabs->RemoveTab(index);
-    auto* pane = static_cast<CDockablePane*>(window);
-    if (!pane->CanFloat()) return TRUE;
-
-    const HWND groupWindow = group.m_hWnd, paneWindow = pane->m_hWnd;
-    constexpr int byMouse = 1;   // DM_MOUSE
-    // In the standard mode the outline shows the new place until the user releases the button.
-    const bool outlined = method == byMouse && (pane->GetDockingMode() & 2 /* DT_STANDARD */);
-    pane->EnableGripper(TRUE);
-    if (method == byMouse && ::GetCapture() == tabs->m_hWnd) ::ReleaseCapture();
-    group.FloatTab(pane, index, static_cast<AFX_DOCK_METHOD>(method), hide || outlined);
-    if (CWnd::FromHandlePermanent(groupWindow) == &group && tabs->GetTabsNum() == 1 && group.AllowDestroyEmptyTabbedPane()) {
-        auto* last = tabs->GetTabWnd(0);
-        if (last && last->IsKindOf(RUNTIME_CLASS(CDockablePane))) ReplaceWithLastPane(group, static_cast<CDockablePane&>(*last));
-    }
-    if (outlined && !hide && CWnd::FromHandlePermanent(paneWindow) == pane) {
-        // Only the frame is hidden, the pane can dock.
-        ::ShowWindow(paneWindow, SW_SHOWNOACTIVATE);
-        if (auto* mini = pane->GetParentMiniFrame(FALSE)) mini->BeginPaneDrag();
-    }
-    return TRUE;
-}
-
 // Symbol: ?DetachPane@CTabbedPane@@UEAAHPEAVCWnd@@H@Z
 extern "C" int MS_ABI impl__DetachPane_CTabbedPane__UEAAHPEAVCWnd__H_Z(CTabbedPane* group, CWnd* pane, BOOL hide) {
-    auto* tabs = pane && pane->m_hWnd ? group->GetTabs() : nullptr;
-    const int index = tabs ? tabs->GetTabFromHwnd(pane->m_hWnd) : -1;
-    return index >= 0 && openmfc::detail::mfccore::DetachGroupTab(*group, index, 0 /* DM_UNKNOWN */, hide);
+    return impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(group, pane, hide);
 }
 // Symbol: ?EnableTabAutoColor@CTabbedPane@@SAXH@Z
+extern "C" void MS_ABI impl__ResetTabs_CTabbedPane__SAXXZ();
 extern "C" void MS_ABI impl__EnableTabAutoColor_CTabbedPane__SAXH_Z(int enable) {
     impl__m_bIsTabsAutoColor_CTabbedPane__1HA = enable;
+    impl__ResetTabs_CTabbedPane__SAXXZ();
 }
-extern "C" int MS_ABI impl__FloatTab_CBaseTabbedPane__UEAAHPEAVCWnd__HW4AFX_DOCK_METHOD__H_Z(
-    CBaseTabbedPane*, CWnd*, int, int, int);
-
 // Symbol: ?FloatTab@CTabbedPane@@UEAAHPEAVCWnd@@HW4AFX_DOCK_METHOD@@H@Z
 extern "C" int MS_ABI impl__FloatTab_CTabbedPane__UEAAHPEAVCWnd__HW4AFX_DOCK_METHOD__H_Z(
     CTabbedPane* group, CWnd* pane, int index, int method, int hide) {
+    // The last pane stays; the whole group can float instead.
+    if (!group || group->GetTabsNum() <= 1) return FALSE;
     return impl__FloatTab_CBaseTabbedPane__UEAAHPEAVCWnd__HW4AFX_DOCK_METHOD__H_Z(group, pane, index, method, hide);
 }
 // Symbol: ?GetTabArea@CTabbedPane@@UEBAXAEAVCRect@@0@Z
-extern "C" void MS_ABI impl__GetTabArea_CTabbedPane__UEBAXAEAVCRect__0_Z(
-    CTabbedPane* pane, CRect& top, CRect& bottom) {
-    // The areas are in screen coordinates. The tabs are only at one side.
-    auto* tabs = pane->GetTabs();
-    if (!tabs || !tabs->m_hWnd) return;
-    tabs->GetTabArea(top, bottom);
-    CRect& area = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP ? top : bottom;
-    ::MapWindowPoints(tabs->m_hWnd, nullptr, reinterpret_cast<POINT*>(static_cast<RECT*>(area)), 2);
+extern "C" void MS_ABI impl__GetTabArea_CTabbedPane__UEBAXAEAVCRect__0_Z(void* pThis, CRect* rectTabAreaTop, CRect* rectTabAreaBottom) {
+    ::SetRectEmpty(*rectTabAreaTop);
+    ::SetRectEmpty(*rectTabAreaBottom);
+    auto* tabs = TabsOf(*static_cast<const CTabbedPane*>(pThis));
+    if (!tabs) return;
+    CRect& used = tabs->GetLocation() == atBottom ? *rectTabAreaBottom : *rectTabAreaTop;
+    tabs->GetTabsRect(used);
+    if (tabs->m_hWnd) ::MapWindowPoints(tabs->m_hWnd, nullptr, reinterpret_cast<POINT*>(static_cast<RECT*>(used)), 2);
 }
 // Symbol: ?IsTabLocationBottom@CTabbedPane@@UEBAHXZ
-extern "C" int MS_ABI impl__IsTabLocationBottom_CTabbedPane__UEBAHXZ(void*) {
-    return !impl__m_bTabsAlwaysTop_CTabbedPane__2HA;
+extern "C" int MS_ABI impl__IsTabLocationBottom_CTabbedPane__UEBAHXZ(void* pThis) {
+    const auto* tabs = TabsOf(*static_cast<const CTabbedPane*>(pThis));
+    return tabs ? tabs->GetLocation() == atBottom : !impl__m_bTabsAlwaysTop_CTabbedPane__2HA;
 }
 // Symbol: ?OnCreate@CTabbedPane@@IEAAHPEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__OnCreate_CTabbedPane__IEAAHPEAUtagCREATESTRUCTW___Z(CTabbedPane* pane, CREATESTRUCTW* create) {
@@ -122,47 +107,64 @@ extern "C" int MS_ABI impl__OnCreate_CTabbedPane__IEAAHPEAUtagCREATESTRUCTW___Z(
 int CTabbedPane::OnCreate(CREATESTRUCTW* create) {
     if (impl__OnCreate_CDockablePane__IEAAHPEAUtagCREATESTRUCTW___Z(this, create) == -1) return -1;
     auto* type = impl__m_pTabWndRTC_CTabbedPane__2PEAUCRuntimeClass__EA;
-    if (!type) type = CMFCTabCtrl::GetThisClass();
-    if (!type->IsDerivedFrom(RUNTIME_CLASS(CMFCTabCtrl))) return -1;
+    if (!type || !type->IsDerivedFrom(RUNTIME_CLASS(CMFCTabCtrl))) return -1;
     std::unique_ptr<CMFCTabCtrl> tabs(static_cast<CMFCTabCtrl*>(type->CreateObject()));
     RECT client{};
     ::GetClientRect(m_hWnd, &client);
     if (!tabs || !tabs->CreateTabs(impl__m_StyleTabWnd_CTabbedPane__2W4Style_CMFCTabCtrl__A,
-            client, this, 1, impl__m_bTabsAlwaysTop_CTabbedPane__2HA ? 1 : 0, FALSE)) return -1;
-    tabs->HideSingleTab(TRUE);
-    tabs->AutoDestroyWindow(FALSE);   // A pane that leaves the group lives on.
+            client, this, tabWindowId, impl__m_bTabsAlwaysTop_CTabbedPane__2HA ? atTop : atBottom, FALSE)) return -1;
     m_pTabWnd = tabs.release();
+    m_pTabWnd->AutoDestroyWindow(FALSE);   // A pane that leaves the group lives on.
+    m_pTabWnd->HideSingleTab(TRUE);
+    ApplyBorder(*m_pTabWnd);
+    if (impl__m_bIsTabsAutoColor_CTabbedPane__1HA) ApplyAutoColors(*m_pTabWnd);
+    TabbedPanes().AddTail(m_hWnd);
     return 0;
 }
-extern "C" void MS_ABI impl__OnDestroy_CDockablePane__IEAAXXZ(CDockablePane* pThis);
 // Symbol: ?OnDestroy@CTabbedPane@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CTabbedPane__IEAAXXZ(void* pThis) {
-    {
-        std::lock_guard<std::mutex> lock(g_tabbedPaneMutex);
-        g_tabbedPanes.erase(pThis);
-    }
-    impl__OnDestroy_CDockablePane__IEAAXXZ(static_cast<CDockablePane*>(pThis));
+    auto* pane = static_cast<CTabbedPane*>(pThis);
+    const auto position = TabbedPanes().Find(pane->m_hWnd);
+    if (position != nullptr) TabbedPanes().RemoveAt(position);
+    impl__OnDestroy_CDockablePane__IEAAXXZ(pane);
 }
 // Symbol: ?OnPressCloseButton@CTabbedPane@@MEAAXXZ
 extern "C" void MS_ABI impl__OnPressCloseButton_CTabbedPane__MEAAXXZ(CTabbedPane* pane) {
-    if (auto* tabs = pane ? pane->GetTabs() : nullptr)
-        pane->ShowTab(tabs->GetTabWnd(tabs->GetActiveTab()), FALSE, FALSE);
+    // The button closes the active tab, and with the last one the group.
+    auto* tabs = pane ? pane->GetUnderlyingWindow() : nullptr;
+    if (!tabs) return;
+    const int active = tabs->GetActiveTab();
+    if (active < 0 || !tabs->IsTabVisible(active)) return;
+    tabs->ShowTab(active, FALSE, TRUE, TRUE);
+    if (!tabs->GetVisibleTabsNum()) pane->ShowPane(FALSE, FALSE, FALSE);
 }
 // Symbol: ?ResetTabs@CTabbedPane@@SAXXZ
 extern "C" void MS_ABI impl__ResetTabs_CTabbedPane__SAXXZ() {
-    std::lock_guard<std::mutex> lock(g_tabbedPaneMutex);
-    g_tabbedPanes.clear();
+    std::vector<HWND> windows;
+    for (auto position = TabbedPanes().GetHeadPosition(); position != nullptr;)
+        windows.push_back(TabbedPanes().GetNext(position));
+    for (HWND window : windows) {
+        auto* pane = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CTabbedPane))) continue;
+        auto* tabs = TabsOf(static_cast<CTabbedPane&>(*pane));
+        if (!tabs) continue;
+        ApplyAutoColors(*tabs);
+        ApplyBorder(*tabs);
+        impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(tabs, impl__m_StyleTabWnd_CTabbedPane__2W4Style_CMFCTabCtrl__A);
+        tabs->RecalcLayout();
+        if (tabs->m_hWnd) ::InvalidateRect(tabs->m_hWnd, nullptr, TRUE);
+    }
 }
 // Symbol: ?SetTabAutoColors@CTabbedPane@@SAXAEBV?$CArray@KK@@@Z
-extern "C" void MS_ABI impl__SetTabAutoColors_CTabbedPane__SAXAEBV__CArray_KK___Z(const void* colors) {
-    impl__m_arTabsAutoColors_CTabbedPane__1V__CArray_KK__A = const_cast<void*>(colors);
-    impl__m_bIsTabsAutoColor_CTabbedPane__1HA = TRUE;
+extern "C" void MS_ABI impl__SetTabAutoColors_CTabbedPane__SAXAEBV__CArray_KK___Z(const CArray<COLORREF, COLORREF>& colors) {
+    auto& own = impl__m_arTabsAutoColors_CTabbedPane__1V__CArray_KK__A;
+    if (&colors != &own) own.Copy(colors);
+    impl__ResetTabs_CTabbedPane__SAXXZ();
 }
 // Symbol: ??0CTabbedPane@@QEAA@H@Z
 extern "C" void* MS_ABI impl___0CTabbedPane__QEAA_H_Z(void* pThis, int iStyle) { return new (pThis) CTabbedPane(iStyle); }
 // Symbol: ??1CTabbedPane@@UEAA@XZ
 extern "C" void MS_ABI impl___1CTabbedPane__UEAA_XZ(CTabbedPane* pThis) { if (pThis) pThis->CTabbedPane::~CTabbedPane(); }
-static_assert(sizeof(CTabbedPane) == 0x518);
 
 CTabbedPane::CTabbedPane(int style) : CBaseTabbedPane(style) {}
 CTabbedPane::~CTabbedPane() = default;

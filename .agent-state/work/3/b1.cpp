@@ -1,6 +1,0 @@
-#include "ctl.h"
-#include "ctlimpl.h"
-void T::Run() { CStringA t; for (int i = 0; i < 31; ++i) t.AppendFormat("%d:%06lx ", i, GetSysColor(i)); Log("%s", t.GetString());
- struct X { static int CALLBACK P(HDC, HANDLETABLE*, const ENHMETARECORD* e, int, LPARAM) { if (e->iType == EMR_CREATEBRUSHINDIRECT) Log("brush %lx", e->dParm[2]); return 1; } };
- for (UINT ed : {(UINT)BDR_RAISEDOUTER, (UINT)BDR_SUNKENOUTER, (UINT)EDGE_BUMP, (UINT)EDGE_SUNKEN}) for (UINT f : {(UINT)BF_RECT, (UINT)(BF_RECT | BF_MONO), (UINT)(BF_RECT | BF_FLAT)}) { HDC m = CreateEnhMetaFileW(nullptr, nullptr, nullptr, nullptr); RECT r{5, 6, 65, 46}; DrawEdge(m, &r, ed, f); HENHMETAFILE h = CloseEnhMetaFile(m); Log("edge %x flags %x", ed, f); EnumEnhMetaFile(nullptr, h, X::P, nullptr, nullptr); }
- auto* c = new Ctl; for (DWORD fore : {0x112233, 0x445566}) for (int b : {2, 3}) { c->m_clrForeColor = fore; c->m_sAppearance = b & 1; c->m_sBorderStyle = b >> 1; HDC m = CreateEnhMetaFileW(nullptr, nullptr, nullptr, nullptr); RECTL r{5, 6, 65, 46}; c->m_xViewObject.Draw(1, -1, nullptr, nullptr, nullptr, m, &r, nullptr, nullptr, 0); HENHMETAFILE h = CloseEnhMetaFile(m); Log("fore %lx b%d", fore, b); EnumEnhMetaFile(nullptr, h, X::P, nullptr, nullptr); } }

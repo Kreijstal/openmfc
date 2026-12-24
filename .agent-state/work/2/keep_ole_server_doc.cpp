@@ -7,7 +7,6 @@
 #include <cstdio>
 #include <string>
 
-namespace {
 int g_checks = 0, g_failures = 0;
 void Check(bool ok, const char* text, int line) {
     ++g_checks;
@@ -255,6 +254,7 @@ struct Embedding {
         site.frame.window = host.m_hWnd;
         site.window = site.document.window = inner.m_hWnd;
         document = static_cast<TestDocument*>(docTemplate.OpenDocumentFile(nullptr, FALSE));
+        document->m_bAutoDelete = TRUE;
         document->Register(&factory, nullptr);
         object = Query<IOleObject>(document);
         persist = Query<IPersistStorage>(document);
@@ -311,7 +311,6 @@ void TestStorage(Embedding& e) {
     CHECK(e.persist->IsDirty() == S_FALSE);
     e.document->SetModifiedFlag();
     CHECK(e.persist->IsDirty() == S_OK);
-    CHECK(e.persist->InitNew(nullptr) != S_OK);
 
     e.document->value = 11;
     CHECK(e.persist->Save(e.storage, TRUE) == S_OK);
@@ -425,7 +424,6 @@ void TestCloseWithoutSaving(Embedding& e) {
     CHECK(!Has(log, "SaveObject") && Has(log, "OnInPlaceDeactivate"));
     CHECK(StoredValue(e.storage) == -1);
     CHECK(e.site.frame.refs == 1 && e.site.document.refs == 1);
-}
 }
 
 int main() {

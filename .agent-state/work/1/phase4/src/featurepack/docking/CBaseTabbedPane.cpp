@@ -3,12 +3,14 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/DockingState.h"
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/Pane15MsgmapSupport.h"
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <utility>
 #include <vector>
 #include "detail/VirtualCall.h"
@@ -16,6 +18,8 @@
 extern "C" {
 int MS_ABI impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
     CDockablePane* pThis, CBasePane* pTargetBar, const RECT* lpRect, int dockMethod);
+int MS_ABI impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(
+    CDockablePane* pane, CDockablePane* replacement, int method, BOOL registerWithFrame);
 CPaneDivider* MS_ABI impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(const CDockablePane*);
 int MS_ABI impl__FloatPane_CPane__UEAAHVCRect__W4AFX_DOCK_METHOD___N_Z(CPane* pane, const RECT* rect, int method, bool show);
 int MS_ABI impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z(const CMFCBaseTabCtrl*, HWND);
@@ -192,7 +196,9 @@ BOOL CBaseTabbedPane::InsertTab(CWnd* window, int index, BOOL visible, BOOL acti
         pane->EnableGripper(FALSE);   // the group has the caption
     }
     if (index < 0 || index > tabs->GetTabsNum()) index = tabs->GetTabsNum();
-    if (!tabs->InsertTab(window, nullptr, index, static_cast<UINT>(-1), detachable)) {
+    std::wstring label(::GetWindowTextLengthW(window->m_hWnd) + 1, L'\0');
+    label.resize(::GetWindowTextW(window->m_hWnd, label.data(), static_cast<int>(label.size())));
+    if (!tabs->InsertTab(window, label.c_str(), index, static_cast<UINT>(-1), detachable)) {
         if (oldParent != tabs->m_hWnd) ::SetParent(window->m_hWnd, oldParent);
         return FALSE;
     }
@@ -272,20 +278,65 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z(
     }
 }
 
+namespace {
+// A single pane needs no group. It takes the place of the group, which stays as an empty hidden window.
+void ReplaceWithLastPane(CBaseTabbedPane& group, CDockablePane& pane) {
+    const HWND window = pane.m_hWnd, groupWindow = group.m_hWnd, parent = ::GetParent(groupWindow);
+    RECT bounds{};
+    ::GetWindowRect(groupWindow, &bounds);
+    ::MapWindowPoints(nullptr, parent, reinterpret_cast<POINT*>(&bounds), 2);
+    group.GetTabs()->RemoveTab(0, FALSE);
+    group.OnActivateTab(-1);
+    pane.EnableGripper(TRUE);
+    ::SetParent(window, parent);
+    ::ShowWindow(groupWindow, SW_HIDE);
+    ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
+    impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(&group, &pane, 0, TRUE);
+    {
+        // Tabs that float return to this pane.
+        std::lock_guard<std::mutex> lock(openmfc::docking_state::PaneCoreStateMutex());
+        for (auto& entry : openmfc::docking_state::PaneCoreStates())
+            if (auto& restore = entry.second.floatRestore; restore && restore->tabGroup == groupWindow) restore->tabGroup = window;
+    }
+    pane.ShowPane(TRUE, FALSE, FALSE);
+}
+}
+
+BOOL openmfc::detail::mfccore::DetachGroupTab(CBaseTabbedPane& group, int index, int method, BOOL hide) {
+    auto* tabs = group.GetTabs();
+    auto* window = tabs ? tabs->GetTabWnd(index) : nullptr;
+    if (!window) return FALSE;
+    if (!tabs->IsTabDetachable(index)) return TRUE;
+    if (!window->IsKindOf(RUNTIME_CLASS(CDockablePane))) return tabs->RemoveTab(index);
+    auto* pane = static_cast<CDockablePane*>(window);
+    if (!pane->CanFloat()) return TRUE;
+
+    const HWND groupWindow = group.m_hWnd, paneWindow = pane->m_hWnd;
+    constexpr int byMouse = 1;   // DM_MOUSE
+    // In the standard mode the outline shows the new place until the user releases the button.
+    const bool outlined = method == byMouse && (pane->GetDockingMode() & 2 /* DT_STANDARD */);
+    pane->EnableGripper(TRUE);
+    if (method == byMouse && ::GetCapture() == tabs->m_hWnd) ::ReleaseCapture();
+    group.FloatTab(pane, index, static_cast<AFX_DOCK_METHOD>(method), hide || outlined);
+    if (CWnd::FromHandlePermanent(groupWindow) == &group && tabs->GetTabsNum() == 1 && group.AllowDestroyEmptyTabbedPane()) {
+        auto* last = tabs->GetTabWnd(0);
+        if (last && last->IsKindOf(RUNTIME_CLASS(CDockablePane))) ReplaceWithLastPane(group, static_cast<CDockablePane&>(*last));
+    }
+    if (outlined && !hide && CWnd::FromHandlePermanent(paneWindow) == pane) {
+        // Only the frame is hidden, the pane can dock.
+        ::ShowWindow(paneWindow, SW_SHOWNOACTIVATE);
+        if (auto* mini = pane->GetParentMiniFrame(FALSE)) mini->BeginPaneDrag();
+    }
+    return TRUE;
+}
+
 // Symbol: ?DetachPane@CBaseTabbedPane@@UEAAHPEAVCWnd@@H@Z
 extern "C" int MS_ABI impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(
     CBaseTabbedPane* pThis, CWnd* pBar, int bHide) {
     auto* tabs = pThis->GetTabs();
     const int index = tabs ? TabOf(*tabs, pBar) : -1;
-    if (index < 0) return FALSE;
-    // A tab that has to stay is no failure.
-    if (!tabs->IsTabDetachable(index)) return TRUE;
-    auto* pane = As<CDockablePane>(tabs->GetTabWnd(index));
-    if (!pane) return tabs->RemoveTab(index);
-    if (!pane->CanFloat()) return TRUE;
-    pane->EnableGripper(TRUE);
-    pThis->FloatTab(pane, index, DM_UNKNOWN, bHide);
-    return TRUE;
+    return index >= 0 && openmfc::detail::mfccore::DetachGroupTab(*pThis, index, DM_UNKNOWN, bHide);
 }
 
 // Symbol: ?Dock@CBaseTabbedPane@@MEAAHPEAVCBasePane@@PEBUtagRECT@@W4AFX_DOCK_METHOD@@@Z

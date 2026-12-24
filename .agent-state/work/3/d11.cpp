@@ -1,4 +1,0 @@
-#include "ctl.h"
-#include "ctlimpl.h"
-struct M : Ctl { friend struct T; bool on = false; LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (on) Log("> %x %llx open%d par%s vis%d", m, m < 0x10 || m == 0x18 ? (long long)w : 0, m_bOpen, ::GetAncestor(m_hWnd, GA_PARENT) == ::GetDesktopWindow() ? "desk" : "?", (::GetWindowLongW(m_hWnd, GWL_STYLE) & WS_VISIBLE) != 0); return Ctl::WindowProc(m, w, l); } };
-void T::Run() { HWND host = Host(); for (int ac = 0; ac < 2; ++ac) { Site s; s.window = s.frame.window = s.doc.window = host; if (ac) s.Amb(DISPID_AMBIENT_AUTOCLIP, CComVariant(true)); auto* c = new M; c->m_xOleObject.SetClientSite(&s); c->OnOpen(0, 0); c->on = true; Log("close"); c->OnFrameClose(); c->on = false; Log("closed foc%d", ::GetFocus() == c->m_hWnd); c->m_xOleObject.SetClientSite(nullptr); c->DestroyWindow(); c->ExternalRelease(); } }

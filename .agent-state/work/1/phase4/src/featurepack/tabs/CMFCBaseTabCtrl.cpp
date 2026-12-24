@@ -2008,9 +2008,9 @@ BOOL CMFCBaseTabCtrl::DetachTab(int method, int index, BOOL hide) {
     auto* page = GetTabWnd(index);
     if (!page || !page->IsKindOf(RUNTIME_CLASS(CDockablePane))) return FALSE;
     auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
-    if (parent && parent->IsKindOf(RUNTIME_CLASS(CTabbedPane))) {
+    if (parent && parent->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
         m_bReadyToDetach = FALSE;
-        return openmfc::detail::mfccore::DetachGroupTab(static_cast<CTabbedPane&>(*parent), index, method, hide);
+        return openmfc::detail::mfccore::DetachGroupTab(static_cast<CBaseTabbedPane&>(*parent), index, method, hide);
     }
     auto* pane = static_cast<CDockablePane*>(page);
     CRect bounds;
