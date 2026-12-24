@@ -22,7 +22,16 @@ extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(
     return TRUE;
 }
 
+namespace openmfc::detail::dlgcore {
+HGLOBAL TemplateWithDefaultFont(const DLGTEMPLATE* dialog);    // core/dialog/CDialogTemplate.cpp
+}
+
 namespace {
+struct TemplateCopy {
+    HGLOBAL handle = nullptr;
+    ~TemplateCopy() { if (handle) ::GlobalFree(handle); }
+};
+
 const DLGTEMPLATE* PrepareOleTemplate(COccManager* manager, _AFX_OCC_DIALOG_INFO* info,
                                     const DLGTEMPLATE* dialog) {
     using Prepare = const DLGTEMPLATE* (MS_ABI*)(COccManager*, _AFX_OCC_DIALOG_INFO*, const DLGTEMPLATE*);
@@ -65,9 +74,13 @@ int CWnd::CreateDlgIndirect(const DLGTEMPLATE* dialog, void* parent, HINSTANCE m
 
     HWND window = nullptr;
     bool attached = false;
+    TemplateCopy copy;
     try {
         if (manager) dialog = PrepareOleTemplate(manager, &info, dialog);
         if (dialog) {
+            // Without a font Windows would take the old system font, which is larger.
+            copy.handle = openmfc::detail::dlgcore::TemplateWithDefaultFont(dialog);
+            if (copy.handle) dialog = static_cast<const DLGTEMPLATE*>(::LockResource(copy.handle));
             m_nModalResult = -1;
             m_nFlags |= openmfc::detail::wfContinueModal;
             impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);

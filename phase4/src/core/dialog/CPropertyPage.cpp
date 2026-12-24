@@ -19,7 +19,8 @@ extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_
 extern "C" void MS_ABI impl__AfxThrowResourceException__YAXXZ();
 
 namespace openmfc::detail::dlgcore {
-HGLOBAL CopyPropertyTemplate(const DLGTEMPLATE* source, BOOL wizard);
+HGLOBAL PageTemplateWithSystemFont(const DLGTEMPLATE* dialog);
+void AddPageToLayout(CPropertySheet& sheet, HWND page);
 }
 
 extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
@@ -114,7 +115,7 @@ const DLGTEMPLATE* CPropertyPage::InitDialogInfo(const DLGTEMPLATE* source) {
     return manager->PreCreateDialog(m_pOccDialogInfo, source);
 }
 
-void CPropertyPage::PreProcessPageTemplate(PROPSHEETPAGEW& page, BOOL wizard) {
+void CPropertyPage::PreProcessPageTemplate(PROPSHEETPAGEW& page, BOOL) {
     const DLGTEMPLATE* source = nullptr;
     if (page.dwFlags & PSP_DLGINDIRECT) {
         source = page.pResource;
@@ -128,15 +129,17 @@ void CPropertyPage::PreProcessPageTemplate(PROPSHEETPAGEW& page, BOOL wizard) {
         return;
     }
     const auto* prepared = InitDialogInfo(source);
-    auto copy = prepared ? CopyPropertyTemplate(prepared, wizard) : nullptr;
-    if (!copy) {
+    if (!prepared) {
         impl__AfxThrowResourceException__YAXXZ();
         return;
     }
-    if (m_hDialogTemplate) ::GlobalFree(m_hDialogTemplate);
-    m_hDialogTemplate = copy;
+    if (const HGLOBAL copy = PageTemplateWithSystemFont(prepared)) {
+        if (m_hDialogTemplate) ::GlobalFree(m_hDialogTemplate);
+        m_hDialogTemplate = copy;
+        prepared = static_cast<const DLGTEMPLATE*>(::LockResource(copy));
+    }
     page.dwFlags |= PSP_DLGINDIRECT;
-    page.pResource = static_cast<const DLGTEMPLATE*>(copy);
+    page.pResource = prepared;
 }
 
 LRESULT CPropertyPage::MapWizardResult(LRESULT value) {
@@ -163,7 +166,12 @@ BOOL CPropertyPage::OnNotify(WPARAM wParam, LPARAM lParam, LRESULT* result) {
     if (!lParam || !result) return FALSE;
     auto* header = reinterpret_cast<NMHDR*>(lParam);
     switch (header->code) {
-    case PSN_SETACTIVE: *result = OnSetActive() ? 0 : -1; break;
+    case PSN_SETACTIVE:
+        *result = OnSetActive() ? 0 : -1;
+        if (auto* sheet = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
+            *result == 0 && sheet && sheet->IsKindOf(CPropertySheet::GetThisClass()))
+            AddPageToLayout(*static_cast<CPropertySheet*>(sheet), m_hWnd);
+        break;
     case PSN_KILLACTIVE: *result = !OnKillActive(); break;
     case PSN_APPLY: *result = OnApply() ? PSNRET_NOERROR : PSNRET_INVALID; break;
     case PSN_RESET: OnReset(); *result = 0; break;

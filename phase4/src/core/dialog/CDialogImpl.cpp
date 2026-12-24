@@ -152,8 +152,12 @@ extern "C" void MS_ABI impl__OnActivate_CDialogImpl__IEAAXIPEAVCWnd___Z(void* pT
     const CWnd* active = nState == WA_INACTIVE ? pWndOther : &dialog;
     const bool stay = active == &dialog ||
                       (active && ::SendMessageW(active->m_hWnd, WM_FLOATSTATUS, FS_SYNCACTIVE, 0) != 0);
-    if (stay) dialog.m_nFlags |= WF_STAYACTIVE;
-    else dialog.m_nFlags &= ~WF_STAYACTIVE;
+    if (stay) {
+        dialog.m_nFlags |= WF_STAYACTIVE;
+        return;
+    }
+    dialog.m_nFlags &= ~WF_STAYACTIVE;
+    ::SendMessageW(dialog.m_hWnd, WM_NCPAINT, 1, 0);
 }
 
 // Symbol: ?OnCommand@CDialogImpl@@IEAAH_K_J@Z

@@ -1,5 +1,6 @@
 #include "DlgcoreSupport.h"
 #include "detail/ClassTables.h"
+#include "detail/DialogExMembers.h"
 
 // Implementations this unit calls that are defined with their own class.
 extern "C" void MS_ABI impl__SetBackgroundImage_CDialogEx__QEAAXPEAUHBITMAP____W4BackgroundLocation_1_HH_Z(
@@ -18,14 +19,11 @@ const AFX_MSGMAP* EmptyMessageMap_Dlgcore() {
     static const AFX_MSGMAP msgMap = {nullptr, entries};
     return &msgMap;
 }
-std::map<CDialogEx*, CDialogExBackgroundState> g_dialogExBackgroundState;
-CDialogExAccess* DialogExAccess(CDialogEx* pThis) {
-    return static_cast<CDialogExAccess*>(pThis);
-}
 // Symbol: ??0CDialogEx@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CDialogEx__QEAA_XZ(CDialogEx* pThis) {
     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogEx);
     impl___0CDialog__QEAA_XZ(pThis);
+    openmfc::detail::ConstructMembers(pThis);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(pThis);
     return pThis;
 }
@@ -35,6 +33,7 @@ extern "C" void* MS_ABI impl___0CDialogEx__QEAA_IPEAVCWnd___Z(
 {
     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogEx);
     impl___0CDialog__QEAA_IPEAVCWnd___Z(pThis, nIDTemplate, pParentWnd);
+    openmfc::detail::ConstructMembers(pThis);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(pThis);
     return pThis;
 }
@@ -44,6 +43,7 @@ extern "C" void* MS_ABI impl___0CDialogEx__QEAA_PEB_WPEAVCWnd___Z(
 {
     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDialogEx);
     impl___0CDialog__QEAA_PEB_WPEAVCWnd___Z(pThis, lpszTemplateName, pParentWnd);
+    openmfc::detail::ConstructMembers(pThis);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(pThis);
     return pThis;
 }
@@ -119,11 +119,14 @@ int CALLBACK PropSheetCallback(HWND hDlg, UINT message, LPARAM) {
 } } }  // namespace openmfc::detail::dlgcore
 
 CDialogEx::CDialogEx() {
+    openmfc::detail::ConstructMembers(this);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(this);
 }
 CDialogEx::CDialogEx(UINT id, CWnd* parent) : CDialog(id, parent) {
+    openmfc::detail::ConstructMembers(this);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(this);
 }
 CDialogEx::CDialogEx(const wchar_t* name, CWnd* parent) : CDialog(name, parent) {
+    openmfc::detail::ConstructMembers(this);
     impl__CommonConstruct_CDialogEx__IEAAXXZ(this);
 }

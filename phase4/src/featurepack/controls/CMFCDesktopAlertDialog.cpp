@@ -1,4 +1,5 @@
 #include "detail/CMFCDesktopAlertWndButtonSupport.h"
+#include "detail/DialogExMembers.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/FeatureDialogTemplate.h"
 #include <algorithm>
@@ -40,7 +41,7 @@ HFONT TextFont() {
 
 CMFCDesktopAlertDialog::~CMFCDesktopAlertDialog() {
     if (m_hWnd) DestroyWindow();
-    g_dialogExBackgroundState.erase(this);
+    openmfc::detail::DestroyMembers(this);
 }
 
 CRuntimeClass* CMFCDesktopAlertDialog::GetRuntimeClass() const {

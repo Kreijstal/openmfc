@@ -1459,6 +1459,9 @@ extern "C" int MS_ABI impl__InitMenuBar_CMFCPopupMenu__MEAAHXZ(void* pThis) {
         const std::unique_ptr<CObject> button(impl__GetThisClass_CMFCShowAllButton__SAPEAUCRuntimeClass__XZ()->CreateObject());
         if (button) bar->InsertButton(static_cast<const CMFCToolBarButton&>(*button), INT_PTR(-1));
     }
+    // A dialog has no frame that disables commands without a handler, so they stay enabled.
+    if (auto* target = popup->m_pParentBtn ? nullptr : bar->GetCommandTarget())
+        bar->OnUpdateCmdUI(static_cast<CFrameWnd*>(target), FALSE);
     popup->RecalcLayout(TRUE);
     return TRUE;
 }

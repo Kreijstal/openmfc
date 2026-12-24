@@ -174,13 +174,17 @@ BOOL CMFCPopupMenuBar::ImportFromMenu(HMENU menu, BOOL showAll) {
     m_bAreAllCommandsShown = TRUE;
     if (!::IsMenu(menu)) return FALSE;
 
-    // The frame brings the items up to date, as before the menu of a menu bar opens.
+    // The window that opens a menu brings its items up to date, as before any other menu.
+    // The menu of a menu bar asks its frame.
+    const auto* popup = PopupOf(*this);
+    const auto state = popup && !popup->m_pParentBtn ? g_popupMenuStates.find(popup) : g_popupMenuStates.end();
+    const auto* opener = state != g_popupMenuStates.end() ? state->second.parent : nullptr;
     auto* frame = static_cast<CFrameWnd*>(impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA);
     if (!frame && m_hWnd) frame = impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(this);
     if (auto* window = frame ? nullptr : AfxGetMainWnd(); window && window->IsKindOf(RUNTIME_CLASS(CFrameWnd)))
         frame = static_cast<CFrameWnd*>(window);
-    if (frame && frame->GetSafeHwnd())
-        ::SendMessageW(frame->GetSafeHwnd(), WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(menu), 0);
+    if (const HWND window = opener && opener->m_hWnd ? opener->m_hWnd : frame ? frame->GetSafeHwnd() : nullptr)
+        ::SendMessageW(window, WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(menu), 0);
 
     m_uiDefaultMenuCmdId = ::GetMenuDefaultItem(menu, FALSE, GMDI_USEDISABLED);
     const bool hideRare = !showAll && !IsCustomizing() && impl__m_bRecentlyUsedMenus_CMFCMenuBar__1HA;

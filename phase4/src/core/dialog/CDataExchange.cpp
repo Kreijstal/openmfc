@@ -294,9 +294,10 @@ extern "C" int MS_ABI impl__AfxFieldText__YAHPEAVCDataExchange__HPEAXPEAVCRecord
     auto& records = *static_cast<CRecordset*>(pRecordset);
     const HWND control = exchange.PrepareEditCtrl(nIDC);
     if (exchange.m_bSaveAndValidate) {
-        const BOOL null = ::GetWindowTextLengthW(control) == 0 && records.IsFieldNullable(pv);
-        records.SetFieldNull(pv, null);
-        return null;
+        const BOOL empty = ::GetWindowTextLengthW(control) == 0;
+        if (empty && !records.IsFieldNullable(pv)) return FALSE;      // the exchange rejects the text
+        records.SetFieldNull(pv, empty);
+        return empty;
     }
     // The control shows no value of a field that has none.
     if (!records.IsOpen() || records.IsFieldNull(pv)) SetText(control, L"");
@@ -312,14 +313,15 @@ extern "C" void MS_ABI impl__AfxTextFloatFormat__YAXPEAVCDataExchange__HPEAXNH_Z
     const HWND control = exchange.PrepareEditCtrl(nIDC);
     wchar_t text[400]{};
     if (!exchange.m_bSaveAndValidate) {
-        std::swprintf(text, sizeof(text) / sizeof(text[0]), L"%.*g", nSizeGcvt, value);
-        SetText(control, text);
+        char digits[64]{};
+        ::_gcvt_s(digits, value, nSizeGcvt);     // rounds halves up, unlike printf
+        SetText(control, CString(digits).GetString());
         return;
     }
     ::GetWindowTextW(control, text, sizeof(text) / sizeof(text[0]));
-    wchar_t* end;
-    const double number = std::wcstod(text, &end);
-    if (end == text) Reject(exchange, NumberPrompt);
+    // Unlike strtod, scanf also rejects a number with an incomplete exponent.
+    double number = 0;
+    if (std::swscanf(text, L"%lf", &number) != 1) Reject(exchange, NumberPrompt);
     // The precision tells which type the caller has.
     if (nSizeGcvt == FLT_DIG) *static_cast<float*>(pData) = static_cast<float>(number);
     else *static_cast<double*>(pData) = number;

@@ -3,9 +3,11 @@
 
 #include "openmfc/afxstat_.h"
 #include "detail/DlgcoreSupport.h"
+#include "openmfc/afxlayout.h"
 #include "detail/WindowModalSupport.h"
 
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include "detail/MessageMapEntries.h"
@@ -28,6 +30,10 @@ extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
     CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags);        // core/window/CWnd.cpp
 extern "C" __int64 MS_ABI impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(
     CWnd* pWnd, HWND hWnd, unsigned int nMsg, unsigned __int64 wParam, __int64 lParam);
+
+namespace openmfc::detail::dlgcore {
+void AddPageToLayout(CPropertySheet& sheet, HWND page);      // for CPropertyPage.cpp
+}
 
 namespace {
 constexpr UINT kWM_COMMANDHELP = 0x0365;
@@ -216,9 +222,9 @@ extern "C" HBRUSH MS_ABI impl__OnCtlColor_CPropertySheet__IEAAPEAUHBRUSH____PEAV
 // Symbol: ?OnGetMinMaxInfo@CPropertySheet@@IEAAXPEAUtagMINMAXINFO@@@Z
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CPropertySheet__IEAAXPEAUtagMINMAXINFO___Z(
     CPropertySheet* pThis, MINMAXINFO* lpMMI) {
-    (void)lpMMI;   // retail reads lpMMI only in the omitted clamp; Default() takes no arguments
-    if (!pThis) return;
-    (void)impl__Default_CWnd__IEAA_JXZ(pThis);
+    // Controls that follow the size of the sheet need at least the space of their template.
+    if (pThis->IsDynamicLayoutEnabled()) lpMMI->ptMinTrackSize = {pThis->m_sizeMin.cx, pThis->m_sizeMin.cy};
+    else pThis->Default();
 }
 // Symbol: ?OnKickIdle@CPropertySheet@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnKickIdle_CPropertySheet__IEAA_J_K_J_Z(
@@ -244,13 +250,8 @@ extern "C" LRESULT MS_ABI impl__OnSetDefID_CPropertySheet__IEAA_J_K_J_Z(
 // Symbol: ?OnSysCommand@CPropertySheet@@IEAAXI_J@Z
 extern "C" void MS_ABI impl__OnSysCommand_CPropertySheet__IEAAXI_J_Z(
     CPropertySheet* pThis, UINT nID, LPARAM) {
-    if ((nID & 0xFFF0) == SC_CLOSE) {
-        pThis->m_nModalResult = IDCANCEL;
-        if (pThis->m_bModeless) {
-            pThis->EndDialog(IDCANCEL);
-            return;
-        }
-    }
+    // WM_CLOSE follows and ends the sheet.
+    if ((nID & 0xFFF0) == SC_CLOSE) pThis->m_nModalResult = IDCANCEL;
     pThis->Default();
 }
 // Symbol: ?PreTranslateMessage@CPropertySheet@@UEAAHPEAUtagMSG@@@Z
@@ -261,7 +262,13 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CPropertySheet__UEAAHPEAUtagMSG_
     if (pMsg->message == WM_KEYDOWN && ::GetAsyncKeyState(VK_CONTROL) < 0 &&
         (pMsg->wParam == VK_TAB || pMsg->wParam == VK_PRIOR || pMsg->wParam == VK_NEXT) &&
         ::SendMessageW(pThis->m_hWnd, PSM_ISDIALOGMESSAGE, 0, reinterpret_cast<LPARAM>(pMsg))) return TRUE;
-    return pThis->PreTranslateInput(pMsg);
+    if (pThis->PreTranslateInput(pMsg)) return TRUE;
+    // The common control only forgets its page when the user closes a modeless sheet.
+    if (pThis->m_bModeless && pThis->m_hWnd && !PropSheet_GetCurrentPageHwnd(pThis->m_hWnd)) {
+        pThis->DestroyWindow();      // may delete the sheet
+        return TRUE;
+    }
+    return FALSE;
 }
 
 OPENMFC_BEGIN_MESSAGE_MAP(CPropertySheet, CWnd)
@@ -351,12 +358,14 @@ bool CreateSheet(CPropertySheet& sheet, HWND owner) {
     impl__AfxRegisterMFCCtrlClasses__YAXXZ();   // for the templates of the pages
     sheet.BuildPropPageArray();
     auto& header = sheet.m_psh;
+    const DWORD modeless = sheet.m_bModeless ? 0 : PSH_MODELESS;    // a modal sheet runs a loop of its own
     header.dwFlags |= PSH_MODELESS;
     header.hInstance = AfxGetInstanceHandle();
     header.hwndParent = owner;
     impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(&sheet);
     const INT_PTR window = ::PropertySheetW(&header);
-    if (!impl__AfxUnhookWindowCreate__YAHXZ()) sheet.PostNcDestroy();   // may delete the sheet
+    impl__AfxUnhookWindowCreate__YAHXZ();
+    header.dwFlags &= ~modeless;
     return window != 0 && window != -1;
 }
 }
@@ -472,7 +481,7 @@ void CPropertySheet::PressButton(int button) {
 }
 void CPropertySheet::EndDialog(int result) {
     if (!m_hWnd) return;
-    EndModalLoop(result);
+    CWnd::EndModalLoop(result);
     ::PostMessageW(m_hWnd, PSM_PRESSBUTTON, PSBTN_CANCEL, 0);
 }
 INT_PTR CPropertySheet::DoModal() {
@@ -504,8 +513,10 @@ INT_PTR CPropertySheet::DoModal() {
     return result;
 }
 BOOL CPropertySheet::Create(CWnd* parent, DWORD style, DWORD exStyle) {
-    if (style == 0xffffffff)
-        style = DS_MODALFRAME | DS_3DLOOK | DS_CONTEXTHELP | DS_SETFONT | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU;
+    if (style == 0xffffffff) {
+        style = DS_MODALFRAME | DS_3DLOOK | DS_CONTEXTHELP | DS_SETFONT | WS_POPUP | WS_VISIBLE | WS_CAPTION;
+        if (!IsWizard(m_psh)) style |= WS_SYSMENU;      // a wizard has a button to cancel
+    }
     // AfxPropSheetCallback puts the styles into the template of the sheet.
     auto* state = AfxGetThreadState();
     state->m_dwPropStyle = style;
@@ -515,8 +526,87 @@ BOOL CPropertySheet::Create(CWnd* parent, DWORD style, DWORD exStyle) {
     m_psh.pfnCallback = impl__AfxPropSheetCallback__YAHPEAUHWND____I_J_Z;
     return CreateSheet(*this, parent ? parent->GetSafeHwnd() : nullptr);
 }
+namespace {
+RECT ChildRect(HWND parent, HWND child) {
+    RECT bounds{};
+    ::GetWindowRect(child, &bounds);
+    ::MapWindowPoints(nullptr, parent, reinterpret_cast<POINT*>(&bounds), 2);
+    return bounds;
+}
+
+LONG TemplateHeight(const DLGTEMPLATE* dialog) {
+    // DLGTEMPLATEEX has 26 bytes before the font, the last of them the height.
+    const auto* words = reinterpret_cast<const short*>(dialog);
+    return words[1] == -1 ? words[12] : dialog->cy;
+}
+
+// The common control never makes the pages lower than its own default. The sheet
+// is as high as the highest page needs.
+void ShrinkToPages(CPropertySheet& sheet) {
+    const HWND window = sheet.m_hWnd;
+    RECT needed{};
+    const auto* page = reinterpret_cast<const BYTE*>(sheet.m_psh.ppsp);
+    for (UINT i = 0; i < sheet.m_psh.nPages; ++i) {
+        const auto& data = *reinterpret_cast<const PROPSHEETPAGEW*>(page);
+        if (!(data.dwFlags & PSP_DLGINDIRECT) || !data.pResource) return;
+        needed.bottom = (std::max)(needed.bottom, TemplateHeight(data.pResource));
+        page += data.dwSize;
+    }
+    ::MapDialogRect(window, &needed);
+
+    const HWND tab = PropSheet_GetTabControl(window);
+    if (!tab || !needed.bottom) return;
+    const RECT tabs = ChildRect(window, tab);
+    RECT area = tabs;
+    TabCtrl_AdjustRect(tab, FALSE, &area);
+    const LONG surplus = area.bottom - area.top - needed.bottom;
+    if (surplus <= 0) return;
+
+    const auto resize = [surplus](HWND target, const RECT& bounds) {
+        ::SetWindowPos(target, nullptr, 0, 0, bounds.right - bounds.left, bounds.bottom - bounds.top - surplus,
+                       SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    for (HWND child = ::GetTopWindow(window); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+        const RECT bounds = ChildRect(window, child);
+        if (bounds.top >= tabs.bottom)          // the buttons
+            ::SetWindowPos(child, nullptr, bounds.left, bounds.top - surplus, 0, 0,
+                           SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    resize(tab, tabs);
+    if (const HWND active = PropSheet_GetCurrentPageHwnd(window)) resize(active, ChildRect(window, active));
+    RECT whole{};
+    ::GetWindowRect(window, &whole);
+    resize(window, whole);
+}
+}
+
+namespace {
+// In a sheet that the user can resize the buttons move with the lower right corner and
+// everything else grows. The pages join in when they are shown.
+void AddControls(CMFCDynamicLayout& layout, HWND sheet) {
+    for (HWND child = ::GetTopWindow(sheet); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+        if (layout.HasItem(child)) continue;
+        wchar_t type[16]{};
+        ::GetClassNameW(child, type, 16);
+        if (::lstrcmpiW(type, L"Button") == 0)
+            layout.AddItem(child, CMFCDynamicLayout::MoveHorizontalAndVertical(100, 100), CMFCDynamicLayout::SizeNone());
+        else
+            layout.AddItem(child, CMFCDynamicLayout::MoveNone(), CMFCDynamicLayout::SizeHorizontalAndVertical(100, 100));
+    }
+}
+}
+
+void openmfc::detail::dlgcore::AddPageToLayout(CPropertySheet& sheet, HWND page) {
+    auto* layout = sheet.GetDynamicLayout();
+    // The first page is shown before the sheet has its size, and OnInitDialog adds it.
+    if (!layout || !layout->HasItem(PropSheet_GetTabControl(sheet.m_hWnd))) return;
+    if (layout->HasItem(page) || !sheet.CanAddPageToDynamicLayout()) return;
+    layout->AddItem(page, CMFCDynamicLayout::MoveNone(), CMFCDynamicLayout::SizeHorizontalAndVertical(100, 100));
+}
+
 BOOL CPropertySheet::OnInitDialog() {
     const BOOL result = static_cast<BOOL>(Default());
+    if (!IsWizard(m_psh)) ShrinkToPages(*this);
     if (!m_bStacked) impl__EnableStackedTabs_CPropertySheet__QEAAXH_Z(this, FALSE);
     if (m_bModeless && !IsWizard(m_psh)) {
         // A modeless sheet has no buttons and ends above their place.
@@ -534,9 +624,12 @@ BOOL CPropertySheet::OnInitDialog() {
             }
         }
     }
-    RECT bounds{};
-    ::GetWindowRect(m_hWnd, &bounds);
-    m_sizeMin = {bounds.right - bounds.left, bounds.bottom - bounds.top};
+    if (auto* layout = GetDynamicLayout()) {
+        AddControls(*layout, m_hWnd);
+        RECT bounds{};
+        ::GetWindowRect(m_hWnd, &bounds);
+        m_sizeMin = {bounds.right - bounds.left, bounds.bottom - bounds.top};
+    }
     if (!(GetStyle() & WS_CHILD)) CenterWindow(nullptr);
     return result;
 }

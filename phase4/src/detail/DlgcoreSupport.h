@@ -33,7 +33,6 @@ using namespace openmfc::detail::dlgcore;
 
 // Forward declaration
 
-#include <map>
 namespace openmfc { namespace detail { namespace dlgcore {
 extern thread_local CPropertySheet* g_pendingPropertySheet;
 } } }
@@ -41,33 +40,6 @@ extern thread_local CPropertySheet* g_pendingPropertySheet;
 namespace openmfc { namespace detail { namespace dlgcore {
 const AFX_MSGMAP* EmptyMessageMap_Dlgcore();
 } } }
-
-namespace openmfc { namespace detail { namespace dlgcore {
-struct CDialogExAccess : CDialogEx {
-    using CDialogEx::m_clrBackground;
-    using CDialogEx::m_hBackgroundImage;
-};
-} } }
-
-
-
-namespace openmfc { namespace detail { namespace dlgcore {
-struct CDialogExBackgroundState {
-    int location = 0;
-    bool ownsBitmap = false;
-    HBRUSH brush = nullptr;
-};
-} } }
-
-namespace openmfc { namespace detail { namespace dlgcore {
-extern std::map<CDialogEx*, CDialogExBackgroundState> g_dialogExBackgroundState;
-} } }
-
-namespace openmfc { namespace detail { namespace dlgcore {
-CDialogExAccess* DialogExAccess(CDialogEx* pThis);
-} } }
-
-
 
 extern "C" void MS_ABI impl__CommonConstruct_CDialogEx__IEAAXXZ(CDialogEx* pThis);
 
