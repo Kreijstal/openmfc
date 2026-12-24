@@ -16,7 +16,7 @@ jobs:
       - run: gh run download 51660792327 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          python tests/build_ui_clients.py --build clients --reference --client wfloat
+          python tests/build_ui_clients.py --build clients --reference --client wclose
           echo ==== ours
-          python tests/build_ui_clients.py --build clients --client wfloat
+          python tests/build_ui_clients.py --build clients --client wclose
           exit /b 0
