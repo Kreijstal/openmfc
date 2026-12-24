@@ -15,6 +15,7 @@
   #define MS_ABI
 #endif
 
+#include "TabLayout.h"
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
@@ -581,11 +582,6 @@
 
 
 
-// CMFCBaseTabCtrl::AddTab lived here under 32-bit markers (PAVCWnd/PB_W) that
-// matched no export, and the resource-id overload was one parameter short of
-// its retail signature. Both are now in ctrl_mfcbasetabctrl_addtab.cpp with the
-// correct 64-bit mangling. They are NOT emitted by gen_thunks.py, so keeping
-// them here would lose them on the next regeneration.
 
 
 
@@ -1116,7 +1112,7 @@
 // Symbol: ??0CMFCBaseTabCtrl@@QEAA@XZ
 // Constructor: CMFCBaseTabCtrl::CMFCBaseTabCtrl
 extern "C" void* MS_ABI impl___0CMFCBaseTabCtrl__QEAA_XZ(void* pThis) {
-    return new(pThis) CMFCBaseTabCtrl();
+    return pThis ? new(pThis) CMFCBaseTabCtrl() : nullptr;
 }
 // Symbol: ??0CMFCTabCtrl@@QEAA@XZ
 // Constructor: CMFCTabCtrl::CMFCTabCtrl
@@ -1146,31 +1142,20 @@ extern "C" int MS_ABI impl__IsTabDetachable_CMFCBaseTabCtrl__UEBAHH_Z(const CMFC
 // Symbol: ?SetTabBorderSize@CMFCBaseTabCtrl@@UEAAXHH@Z
 // CMFCBaseTabCtrl::SetTabBorderSize
 extern "C" void MS_ABI impl__SetTabBorderSize_CMFCBaseTabCtrl__UEAAXHH_Z(CMFCBaseTabCtrl* pThis, int p0, int p1) {
-    (void)p1;
-    if (!pThis) {
-        return;
-    }
-    if (auto* pTabCtrl = dynamic_cast<CMFCTabCtrl*>(pThis)) {
-        pTabCtrl->SetTabBorderSize(p0);
-    }
+    if (!pThis) return;
+    openmfc::detail::tabs::BaseTabAccess::Of(*pThis).m_nTabBorderSize = p0;
+    pThis->RecalcLayout();
+    if (p1 && pThis->m_hWnd) ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
 }
 // Symbol: ?SetTabsHeight@CMFCBaseTabCtrl@@UEAAXXZ
 // CMFCBaseTabCtrl::SetTabsHeight
 extern "C" void MS_ABI impl__SetTabsHeight_CMFCBaseTabCtrl__UEAAXXZ(CMFCBaseTabCtrl* pThis) {
-    if (!pThis) {
-        return;
-    }
-    if (auto* pTabCtrl = dynamic_cast<CMFCTabCtrl*>(pThis)) {
-        pTabCtrl->SetTabsHeight(0);
-    }
+    if (pThis) openmfc::detail::tabs::BaseTabAccess::Of(*pThis).FitHeight();
 }
 // Symbol: ?SetTabsHeight@CMFCTabCtrl@@MEAAXXZ
 // CMFCTabCtrl::SetTabsHeight
 extern "C" void MS_ABI impl__SetTabsHeight_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis) {
-    if (!pThis) {
-        return;
-    }
-    pThis->CMFCTabCtrl::SetTabsHeight(0);
+    if (pThis) openmfc::detail::tabs::BaseTabAccess::Of(*pThis).FitHeight();
 }
 // Symbol: ?RemoveTab@CMFCBaseTabCtrl@@UEAAHHH@Z
 // CMFCBaseTabCtrl::RemoveTab

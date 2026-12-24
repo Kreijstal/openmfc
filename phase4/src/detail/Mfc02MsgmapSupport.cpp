@@ -1,6 +1,17 @@
 #include "Mfc02MsgmapSupport.h"
 #include "detail/MessageMapEntries.h"
 #include "openmfc/afxmfc.h"
+extern "C" void MS_ABI impl__OnLButtonDown_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(CMFCBaseTabCtrl*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnRButtonDown_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(CMFCBaseTabCtrl*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnLButtonUp_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(CMFCBaseTabCtrl*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(CMFCBaseTabCtrl*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnMouseMove_CMFCBaseTabCtrl__IEAAXIVCPoint___Z(CMFCBaseTabCtrl*, UINT, CPoint);
+extern "C" void MS_ABI impl__OnCancelMode_CMFCBaseTabCtrl__IEAAXXZ(CMFCBaseTabCtrl*);
+extern "C" void MS_ABI impl__OnDestroy_CMFCBaseTabCtrl__IEAAXXZ(CMFCBaseTabCtrl*);
+extern "C" int MS_ABI impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCBaseTabCtrl*, CREATESTRUCTW*);
+extern "C" void MS_ABI impl__OnSysColorChange_CMFCBaseTabCtrl__IEAAXXZ(CMFCBaseTabCtrl*);
+extern "C" void MS_ABI impl__OnWindowPosChanged_CMFCBaseTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(CMFCBaseTabCtrl*, WINDOWPOS*);
+extern "C" int MS_ABI impl__OnNeedTipText_CMFCBaseTabCtrl__IEAAHIPEAUtagNMHDR__PEA_J_Z(CMFCBaseTabCtrl*, UINT, NMHDR*, LRESULT*);
 extern "C" void impl__OnNcDestroy_CMFCAutoHideBar__IEAAXXZ();
 
 extern const AFX_MSGMAP_ENTRY CMFCAcceleratorKeyAssignCtrlEntries[];   // featurepack/customize/CMFCAcceleratorKeyAssignCtrl.cpp
@@ -31,7 +42,23 @@ const AFX_MSGMAP_ENTRY autoHideBarEntries[] = {
 };
 }
 const AFX_MSGMAP classCMFCAutoHideBar_msgmap = { gbm_CMFCAutoHideBar, autoHideBarEntries };
-const AFX_MSGMAP classCMFCBaseTabCtrl_msgmap = { gbm_CMFCBaseTabCtrl, g_emptyMsgEntries_Mfc02Msgmap };
+namespace {
+const AFX_MSGMAP_ENTRY CMFCBaseTabCtrlEntries[] = {
+    OPENMFC_EXPORTED_HANDLER(WM_LBUTTONDOWN, 0, 0, 0, AfxSig_v_u_p, impl__OnLButtonDown_CMFCBaseTabCtrl__IEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_RBUTTONDOWN, 0, 0, 0, AfxSig_v_u_p, impl__OnRButtonDown_CMFCBaseTabCtrl__IEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_LBUTTONUP, 0, 0, 0, AfxSig_v_u_p, impl__OnLButtonUp_CMFCBaseTabCtrl__IEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_LBUTTONDBLCLK, 0, 0, 0, AfxSig_v_u_p, impl__OnLButtonDblClk_CMFCBaseTabCtrl__IEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_MOUSEMOVE, 0, 0, 0, AfxSig_v_u_p, impl__OnMouseMove_CMFCBaseTabCtrl__IEAAXIVCPoint___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_CANCELMODE, 0, 0, 0, AfxSig_v_v_v, impl__OnCancelMode_CMFCBaseTabCtrl__IEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CMFCBaseTabCtrl__IEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnCreate_CMFCBaseTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_SYSCOLORCHANGE, 0, 0, 0, AfxSig_v_v_v, impl__OnSysColorChange_CMFCBaseTabCtrl__IEAAXXZ)
+    OPENMFC_EXPORTED_HANDLER(WM_WINDOWPOSCHANGED, 0, 0, 0, AfxSig_v_v_WINDOWPOS, impl__OnWindowPosChanged_CMFCBaseTabCtrl__IEAAXPEAUtagWINDOWPOS___Z)
+    OPENMFC_EXPORTED_HANDLER(WM_NOTIFY, static_cast<WORD>(TTN_NEEDTEXTW), 0, 0, AfxSigNotify_EX, impl__OnNeedTipText_CMFCBaseTabCtrl__IEAAHIPEAUtagNMHDR__PEA_J_Z)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
+}
+const AFX_MSGMAP classCMFCBaseTabCtrl_msgmap = { gbm_CMFCBaseTabCtrl, CMFCBaseTabCtrlEntries };
 const AFX_MSGMAP classCMFCBaseToolBar_msgmap = { gbm_CMFCBaseToolBar, g_emptyMsgEntries_Mfc02Msgmap };
 const AFX_MSGMAP classCMFCButton_msgmap = { gbm_CMFCButton, g_emptyMsgEntries_Mfc02Msgmap };
 const AFX_MSGMAP classCMFCCaptionBar_msgmap = { gbm_CMFCCaptionBar, g_emptyMsgEntries_Mfc02Msgmap };

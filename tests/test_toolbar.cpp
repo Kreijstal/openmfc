@@ -9,7 +9,7 @@
 #include <vector>
 
 #define CHECK(condition) do { if (!(condition)) { \
-    std::fprintf(stderr, "failed line %d: %s\n", __LINE__, #condition); ::TerminateProcess(::GetCurrentProcess(), 1); \
+    std::printf("failed line %d: %s\n", __LINE__, #condition); ::TerminateProcess(::GetCurrentProcess(), 1); \
 } } while (0)
 
 namespace toolbar_buttons {
@@ -273,7 +273,11 @@ void Bar::Focus(CFrameWnd& frame) {
     m_hwndLastFocus = edit.m_hWnd;
     CMFCToolBar::RestoreFocus();
     CHECK(::GetFocus() == edit.m_hWnd && !GetHwndLastFocus());
-    m_hwndLastFocus = reinterpret_cast<HWND>(77);
+    CEdit gone;
+    CHECK(gone.Create(WS_CHILD, CRect(0, 0, 10, 10), &frame, 10));
+    const HWND destroyed = gone.m_hWnd;
+    gone.DestroyWindow();
+    m_hwndLastFocus = destroyed;
     CMFCToolBar::RestoreFocus();
     CHECK(::GetFocus() == edit.m_hWnd && !GetHwndLastFocus());
     edit.DestroyWindow();
