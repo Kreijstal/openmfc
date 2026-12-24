@@ -1,20 +1,53 @@
+# Programs that use the library like an application does, on real Windows. They
+# also run on the Microsoft DLL: a test that fails there is itself wrong.
 name: Application clients
+
 on:
   push:
-    paths: ['tests/**', '.github/workflows/app_clients.yml']
+    paths: &paths
+      - 'phase4/src/**'
+      - 'include/openmfc/**'
+      - 'phase4/scripts/build_msvc.py'
+      - 'mfc_complete_ordinal_mapping.json'
+      - 'tests/test_*.cpp'
+      - 'tests/build_ui_clients.py'
+      - '.github/workflows/build_openmfc.yml'
+      - '.github/workflows/app_clients.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
 jobs:
-  diagnose:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
+  openmfc:
+    name: OpenMFC
+    needs: build
     runs-on: windows-latest
-    timeout-minutes: 20
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - run: gh run download 51521600430 -n openmfc-dll -D clients
-      - shell: cmd
-        run: |
-          python tests/build_ui_clients.py --build clients --client mdi_frames --client docking_manager --client base_pane
-          exit /b 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: clients
+      - name: Build and run the clients
+        shell: cmd
+        run: python tests/build_ui_clients.py --build clients
+
+  microsoft:
+    name: Microsoft MFC
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build and run the clients
+        shell: cmd
+        run: python tests/build_ui_clients.py --build clients --reference

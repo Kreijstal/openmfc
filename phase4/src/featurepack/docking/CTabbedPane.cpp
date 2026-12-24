@@ -81,6 +81,7 @@ int CTabbedPane::OnCreate(CREATESTRUCTW* create) {
     ::GetClientRect(m_hWnd, &client);
     if (!tabs || !tabs->CreateTabs(impl__m_StyleTabWnd_CTabbedPane__2W4Style_CMFCTabCtrl__A,
             client, this, 1, impl__m_bTabsAlwaysTop_CTabbedPane__2HA ? 1 : 0, FALSE)) return -1;
+    tabs->AutoDestroyWindow(FALSE);   // A pane that leaves the group lives on.
     m_pTabWnd = tabs.release();
     return 0;
 }

@@ -83,6 +83,8 @@ bool DockBarLeftOf(CPane& bar, CPane& neighbor);
 void RemoveBarFromSite(CPane& bar);
 // Places the bars and returns the thickness of the site.
 int LayoutDockSiteRows(CDockSite& site, int available);
+// A site has its new size before a row is in its list, or has left it.
+bool DockSiteRowsChange();
 // Makes a bar of the library a toolbar control of Windows.
 void UseCommonControl(CMFCToolBar& bar);
 // Lays out the frame that owns the bar, after the bar was shown or hidden.
