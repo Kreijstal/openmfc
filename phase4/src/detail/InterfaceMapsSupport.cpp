@@ -47,7 +47,34 @@ const AFX_INTERFACEMAP_ENTRY clientItemInterfaces[] = {
 }
 const AFX_INTERFACEMAP g_imap_COleClientItem = { gib_COleClientItem, clientItemInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleControl() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COleControl = { gib_COleControl, g_ifaceEnd };
+namespace {
+const AFX_INTERFACEMAP_ENTRY oleControlInterfaces[] = {
+    { &IID_IQuickActivate, offsetof(COleControl, m_xQuickActivate) },
+    { &IID_IOleObject, offsetof(COleControl, m_xOleObject) },
+    { &IID_IViewObjectEx, offsetof(COleControl, m_xViewObject) },
+    { &IID_IPersistMemory, offsetof(COleControl, m_xPersistMemory) },
+    { &IID_IPersistStreamInit, offsetof(COleControl, m_xPersistStreamInit) },
+    { &IID_IProvideClassInfo2, offsetof(COleControl, m_xProvideClassInfo) },
+    { &IID_IConnectionPointContainer, offsetof(COleControl, m_xConnPtContainer) },
+    { &IID_IOleControl, offsetof(COleControl, m_xOleControl) },
+    { &IID_IOleInPlaceObject, offsetof(COleControl, m_xOleInPlaceObject) },
+    { &IID_IOleInPlaceObjectWindowless, offsetof(COleControl, m_xOleInPlaceObject) },
+    { &IID_IOleInPlaceActiveObject, offsetof(COleControl, m_xOleInPlaceActiveObject) },
+    { &IID_IDispatch, offsetof(COleControl, m_xDispatch) },
+    { &IID_IOleCache, offsetof(COleControl, m_xOleCache) },
+    { &IID_IViewObject, offsetof(COleControl, m_xViewObject) },
+    { &IID_IViewObject2, offsetof(COleControl, m_xViewObject) },
+    { &IID_IDataObject, offsetof(COleControl, m_xDataObject) },
+    { &IID_IPersistPropertyBag, offsetof(COleControl, m_xPersistPropertyBag) },
+    { &IID_ISpecifyPropertyPages, offsetof(COleControl, m_xSpecifyPropertyPages) },
+    { &IID_IPerPropertyBrowsing, offsetof(COleControl, m_xPerPropertyBrowsing) },
+    { &IID_IProvideClassInfo, offsetof(COleControl, m_xProvideClassInfo) },
+    { &IID_IPersistStorage, offsetof(COleControl, m_xPersistStorage) },
+    { &IID_IPersist, offsetof(COleControl, m_xPersistStorage) },
+    { nullptr, static_cast<size_t>(-1) }
+};
+}
+const AFX_INTERFACEMAP g_imap_COleControl = { gib_COleControl, oleControlInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleControlContainer() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 namespace {
 const AFX_INTERFACEMAP_ENTRY OleControlContainerInterfaces[] = {
