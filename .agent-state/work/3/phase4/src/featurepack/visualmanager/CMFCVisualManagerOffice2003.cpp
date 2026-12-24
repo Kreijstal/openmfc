@@ -349,6 +349,17 @@ COLORREF TextOn(COLORREF background) {
     return light ? RGB(0, 0, 0) : RGB(255, 255, 255);
 }
 
+bool HasThemeColors(const Look& look) { return look.m_bIsStandardWinXPTheme && !Plain(); }
+
+typedef S_Cmfctaskspanetaskgroup TaskGroup;
+typedef S_Cmfctaskspanetask Task;
+typedef S_MfcFeature20Impl TasksPane;
+
+const TasksPane* PaneOf(const TaskGroup& group) {
+    const auto* page = static_cast<const S_Cmfctaskspanepropertypage*>(group.m_pPage);
+    return page ? static_cast<const TasksPane*>(page->m_pTaskPane) : nullptr;
+}
+
 // Office XP mixes its palette with the window colour, which this look takes from the theme.
 void UpdateOfficeXPColors(CMFCVisualManagerOffice2003* manager) {
     GlobalData& global = Global();
@@ -567,14 +578,33 @@ extern "C" void MS_ABI impl__OnDrawTabsButtonBorder_CMFCVisualManagerOffice2003_
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect& rect, CMFCButton* pButton,
     unsigned int uiState, CMFCBaseTabCtrl* pWndTab)
 {
-    openmfc::detail::visual::DrawTabButton(pDC, rect, pButton, uiState);
+    if (pButton && (pButton->m_bPushed || pButton->m_bHighlighted)) Frame(pDC, rect, Of(pThis).m_clrMenuItemBorder);
 }
 
 // Symbol: ?OnDrawTask@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCTasksPaneTask@@PEAVCImageList@@HH@Z
 extern "C" void MS_ABI impl__OnDrawTask_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCTasksPaneTask__PEAVCImageList__HH_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCTasksPaneTask* pTask, CImageList* pIcons,
     int bIsHighlighted, int bIsSelected)
-{ REWRITE; }
+{
+    if (!pTask) return;
+    const auto& task = *reinterpret_cast<const Task*>(pTask);
+    // Only separators and links under the mouse differ from Office XP.
+    const bool link = bIsHighlighted && task.m_bEnabled && task.m_uiCommandID != 0 && task.m_clrTextHot == CLR_INVALID;
+    if (Plain() || (!task.m_bIsSeparator && !link)) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawTask(pDC, pTask, pIcons, bIsHighlighted, bIsSelected);
+        return;
+    }
+    if (task.m_bIsSeparator) {
+        const CRect bounds = task.m_rect;
+        const int y = bounds.CenterPoint().y;
+        Line(pDC, bounds.left, y, bounds.right, y, Of(pThis).m_penSeparator);
+        return;
+    }
+    // The link has the selection colour here.
+    Task colored = task;
+    colored.m_clrTextHot = Global().clrHilite;
+    pThis->CMFCVisualManagerOfficeXP::OnDrawTask(pDC, reinterpret_cast<CMFCTasksPaneTask*>(&colored), pIcons, bIsHighlighted, bIsSelected);
+}
 
 // Symbol: ?OnDrawTasksGroupAreaBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawTasksGroupAreaBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__HH_Z(
@@ -594,7 +624,66 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupAreaBorder_CMFCVisualManagerOffice2
 extern "C" void MS_ABI impl__OnDrawTasksGroupCaption_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHH_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCTasksPaneTaskGroup* pGroup,
     int bIsHighlighted, int bIsSelected, int bCanCollapse)
-{ REWRITE; }
+{
+    if (!pGroup) return;
+    const auto& group = *reinterpret_cast<const TaskGroup*>(pGroup);
+    if (Plain()) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawTasksGroupCaption(pDC, pGroup, bIsHighlighted, bIsSelected, bCanCollapse);
+        return;
+    }
+    Look& look = Of(pThis);
+    const Palette& colors = look.Colors();
+    const CRect bounds = group.m_rect;
+    const HDC target = pDC->GetSafeHdc();
+
+    // The upper left corner is round.
+    const int left = bounds.left, top = bounds.top;
+    const POINT outline[] = {{left + 4, top}, {bounds.right, top}, {bounds.right, bounds.bottom}, {left, bounds.bottom}, {left, top + 4},
+                             {left + 1, top + 4}, {left + 1, top + 2}, {left + 2, top + 2}, {left + 2, top + 1}, {left + 4, top + 1}};
+    const HRGN region = ::CreatePolygonRgn(outline, _countof(outline), WINDING);
+    ::SelectClipRgn(target, region);
+    ::DeleteObject(region);
+    if (group.m_bIsSpecial) Across(pDC, bounds, colors.groupCaptionSpecDark, colors.groupCaptionSpecLight);
+    else Across(pDC, bounds, colors.groupCaptionLight, colors.groupCaptionDark);
+    ::SelectClipRgn(target, nullptr);
+
+    const CString& name = reinterpret_cast<const CString&>(group.m_strName);
+    if (name.IsEmpty()) return;
+    // Offsets of a tasks pane are -1 until the program sets them.
+    const TasksPane* pane = PaneOf(group);
+    const int across = pane && pane->m_nGroupCaptionHorzOffset != -1 ? pane->m_nGroupCaptionHorzOffset : look.m_nGroupCaptionHorzOffset;
+    const int down = pane && pane->m_nGroupCaptionVertOffset != -1 ? pane->m_nGroupCaptionVertOffset : look.m_nGroupCaptionVertOffset;
+    CRect text = bounds;
+    if (group.m_hIcon && group.m_sizeIcon.cx < bounds.Width() - bounds.Height()) {
+        const int offset = 5;
+        pThis->OnDrawTasksGroupIcon(pDC, pGroup, offset, bIsHighlighted, bIsSelected, bCanCollapse);
+        text.left += group.m_sizeIcon.cx + offset;
+    } else {
+        text.left += across;
+    }
+    text.top += down;
+    text.right = (std::max)(static_cast<int>(text.left), static_cast<int>(bounds.right) - (bCanCollapse ? bounds.Height() : across));
+
+    COLORREF color = bCanCollapse && bIsHighlighted ? group.m_clrTextHot : group.m_clrText;
+    if (color == CLR_INVALID) color = group.m_bIsSpecial ? colors.groupBorder : Global().clrHilite;
+    const HGDIOBJ oldFont = ::SelectObject(target, Global().fontBold.GetSafeHandle());
+    const COLORREF oldColor = ::SetTextColor(target, color);
+    const int oldMode = ::SetBkMode(target, TRANSPARENT);
+    ::DrawTextW(target, name.GetString(), name.GetLength(), text, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    ::SetBkMode(target, oldMode);
+    ::SetTextColor(target, oldColor);
+    ::SelectObject(target, oldFont);
+
+    // The arrow is in a square at the right end.
+    const CSize size = ImageSize();
+    const int height = bounds.Height();
+    if (!bCanCollapse || height <= size.cy) return;
+    const CPoint corner((std::max)(static_cast<int>(bounds.left), static_cast<int>(bounds.right) - height + (height - size.cx - 1) / 2),
+                        bounds.top + (height - size.cy - 1) / 2);
+    const CRect button(corner, size);
+    if (bIsHighlighted) Frame(pDC, button, Global().clrWindow, Global().clrBarShadow);
+    DrawImage(pDC, group.m_bIsCollapsed ? ArrowDown : ArrowUp, button);
+}
 
 // Symbol: ?OnDrawTearOffCaption@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@H@Z
 extern "C" void MS_ABI impl__OnDrawTearOffCaption_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__H_Z(
@@ -629,8 +718,8 @@ extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOffice200
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectArea, const CMFCBaseTabCtrl* pTabWnd)
 {
-    using namespace openmfc::detail::visual;
-    EraseTabs(TabStyle::OfficeXP, pDC, rectArea, pTabWnd);
+    if (Plain()) pThis->CMFCVisualManagerOfficeXP::OnEraseTabsArea(pDC, rectArea, pTabWnd);
+    else openmfc::detail::visual::EraseTabs(openmfc::detail::visual::TabStyle::OfficeXP, pDC, rectArea, pTabWnd);
 }
 
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
@@ -638,6 +727,16 @@ extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOffice2003__UEAA
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, CMFCButton* pButton, CMFCBaseTabCtrl* pWndTab)
 {
     using namespace openmfc::detail::visual;
+    if (Plain() || !pWndTab || pWndTab->IsFlatTab()) {
+        pThis->CMFCVisualManagerOfficeXP::OnEraseTabsButton(pDC, rect, pButton, pWndTab);
+        return;
+    }
+    const Palette& colors = Colors(pThis);
+    if (pButton && pButton->m_bHighlighted && !OnDialog(pWndTab) && (pWndTab->IsOneNoteStyle() || pWndTab->IsVS2005Style())) {
+        const bool pressed = pButton->m_bPushed != FALSE;
+        Rise(pDC, rect, pressed ? colors.highlightDnDark : colors.highlightDark, pressed ? colors.highlightDnLight : colors.highlightLight);
+        return;
+    }
     EraseTabs(TabStyle::OfficeXP, pDC, rect, pWndTab, pButton);
 }
 
@@ -645,6 +744,7 @@ extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOffice2003__UEAA
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
 {
+    if (Plain()) return pThis->CMFCVisualManager::OnEraseTabsFrame(pDC, rect, pTabWnd);
     return openmfc::detail::visual::EraseTabFrame(pDC, rect, pTabWnd);
 }
 
@@ -755,20 +855,14 @@ extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerOffice2003__
     Look& look = Of(pThis);
     const Palette& colors = look.Colors();
     const bool item = IsMenuItem(pButton);
-    if (IsMenuButton(pButton) && !item && pButton->IsDroppedDown()) {
-        Rise(pDC, rect, Scale(colors.toolBarDark, 120), Scale(colors.toolBarLight, 110));
-        return;
-    }
     if (item && pBrush == &look.m_brHighlight && colors.highlightMenuItem != CLR_INVALID) {
         Fill(pDC, rect, colors.highlightMenuItem);
         return;
     }
     if (look.m_bIsStandardWinXPTheme) {
-        if (item) {
-            if (pBrush == &look.m_brHighlightDn || pBrush == &look.m_brHighlightChecked) {
-                Fill(pDC, rect, pBrush == &look.m_brHighlightDn ? colors.highlightDnLight : colors.highlightCheckedLight);
-                return;
-            }
+        if (item && (pBrush == &look.m_brHighlightDn || pBrush == &look.m_brHighlightChecked)) {
+            Fill(pDC, rect, pBrush == &look.m_brHighlightDn ? colors.highlightDnLight : colors.highlightCheckedLight);
+            return;
         }
         if (pBrush == &look.m_brHighlight) {
             Rise(pDC, rect, colors.highlightDark, colors.highlightLight);
@@ -782,6 +876,12 @@ extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerOffice2003__
             Rise(pDC, rect, colors.highlightCheckedDark, colors.highlightCheckedLight);
             return;
         }
+    }
+    if (IsMenuButton(pButton) && !item && pButton->IsDroppedDown()) {
+        // The button looks like the start of its menu.
+        const COLORREF dark = Scale(colors.toolBarDark, look.m_bIsStandardWinXPTheme ? 101 : 120);
+        Rise(pDC, rect, dark, Scale(colors.toolBarLight, 110));
+        return;
     }
     pThis->CMFCVisualManagerOfficeXP::OnFillHighlightedArea(pDC, rect, pBrush, pButton);
 }
@@ -826,7 +926,8 @@ extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManagerOffice
 extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectFill, CBrush* pBrush, int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd)
 {
-    openmfc::detail::visual::FillTab(pDC, rectFill, pBrush, iTab, bIsActive, pTabWnd);
+    if (Plain()) pThis->CMFCVisualManagerOfficeXP::OnFillTab(pDC, rectFill, pBrush, iTab, bIsActive, pTabWnd);
+    else openmfc::detail::visual::FillTab(pDC, rectFill, pBrush, iTab, bIsActive, pTabWnd);
 }
 
 // Symbol: ?OnFillTasksGroupInterior@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@H@Z
@@ -957,7 +1058,21 @@ extern "C" void MS_ABI impl__GetTabFrameColors_CMFCVisualManagerOffice2003__UEAA
     CMFCVisualManagerOffice2003* pThis, const CMFCBaseTabCtrl* pTabWnd, unsigned long& clrDark,
     unsigned long& clrBlack, unsigned long& clrHighlight, unsigned long& clrFace,
     unsigned long& clrDarkShadow, unsigned long& clrLight, CBrush*& pbrFace, CBrush*& pbrBlack)
-{ REWRITE; }
+{
+    pThis->CMFCVisualManager::GetTabFrameColors(pTabWnd, clrDark, clrBlack, clrHighlight, clrFace, clrDarkShadow, clrLight, pbrFace, pbrBlack);
+    if (!pTabWnd) return;
+    const GlobalData& global = Global();
+    const COLORREF own = pTabWnd->GetTabBkColor(pTabWnd->GetActiveTab());
+    if (HasThemeColors(Of(pThis)) && !pTabWnd->IsOneNoteStyle() && !openmfc::detail::visual::OnDialog(pTabWnd)) {
+        // Soft lines, and the active tab continues the page.
+        if (own == CLR_INVALID) clrFace = global.clrWindow;
+        clrDark = clrDarkShadow = global.clrBarShadow;
+        clrBlack = global.clrBarDkShadow;
+        clrHighlight = pTabWnd->IsVS2005Style() ? global.clrBarShadow : global.clrBarLight;
+        clrLight = global.clrBarFace;
+    }
+    if (pTabWnd->IsOneNoteStyle() && own != CLR_INVALID) clrFace = own;
+}
 
 // Symbol: ?GetThemeColor@CMFCVisualManagerOffice2003@@IEBAKPEAXH@Z
 extern "C" unsigned long MS_ABI impl__GetThemeColor_CMFCVisualManagerOffice2003__IEBAKPEAXH_Z(

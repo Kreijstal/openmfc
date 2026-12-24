@@ -291,6 +291,8 @@ void ReplaceWithLastPane(CBaseTabbedPane& group, CDockablePane& pane) {
     ::ShowWindow(groupWindow, SW_HIDE);
     ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
         SWP_NOZORDER | SWP_NOACTIVATE);
+    // The pane belongs to the side where the group was, not where it was docked itself before.
+    pane.SetPaneAlignment(group.GetCurrentAlignment());
     impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(&group, &pane, 0, TRUE);
     {
         // Tabs that float return to this pane.

@@ -1,0 +1,4 @@
+#include "o3.h"
+CWinApp theApp; struct MB:CMFCToolBarMenuButton{ BOOL IsDroppedDown()const override{return 1;} };
+int main(){ Start(); M3 m; MB b; CDC d; d.CreateCompatibleDC(0); BITMAPINFO i{}; i.bmiHeader={sizeof(BITMAPINFOHEADER),4,-1000,1,32,0}; DWORD*p; HBITMAP h=CreateDIBSection(d.m_hDC,&i,0,(void**)&p,0,0); SelectObject(d.m_hDC,h);
+ for(int s=0;s<2;++s)for(COLORREF dk:{RGB(100,150,200),RGB(10,20,30),RGB(255,200,0)})for(COLORREF lt:{RGB(50,100,200),RGB(201,99,180)}){ m.m_bIsStandardWinXPTheme=s; m.m_clrToolBarGradientDark=dk; m.m_clrToolBarGradientLight=lt; m.OnFillHighlightedArea(&d,CRect(0,0,4,1000),&m.m_brBarBkgnd,&b); GdiFlush(); auto P=[&](int y){ COLORREF c=d.GetPixel(1,y); printf(" (%d,%d,%d)",GetRValue(c),GetGValue(c),GetBValue(c)); }; printf("std%d dark %06lx light %06lx:",s,dk,lt); P(999); P(998); P(500); P(1); P(0); puts(""); } Quit(); }

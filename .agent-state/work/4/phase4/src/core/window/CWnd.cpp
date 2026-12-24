@@ -1606,9 +1606,8 @@ LONGLONG CWnd::OnNTCtlColor(ULONGLONG dc, LONGLONG window) {
     const MSG* message = GetCurrentMessage();
     struct { HWND window; HDC dc; UINT type; } color{
         reinterpret_cast<HWND>(window), reinterpret_cast<HDC>(dc), message->message - WM_CTLCOLORMSGBOX};
-    LRESULT result = 0;
-    if (openmfc::detail::DispatchWindowMessageMap(this, 0x19, 0, reinterpret_cast<LPARAM>(&color), &result) && result) return result;
-    return Default();
+    const LRESULT brush = WindowProc(0x19 /* WM_CTLCOLOR */, 0, reinterpret_cast<LPARAM>(&color));
+    return brush ? brush : Default();
 }
 void CWnd::OnParentNotify(UINT message, LONGLONG child) {
     if (LOWORD(message) != WM_CREATE || !ReflectLastMsg(reinterpret_cast<HWND>(child), nullptr))
