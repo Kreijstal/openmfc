@@ -41,11 +41,11 @@ extern "C" std::uint32_t impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_
 // Symbol: ?m_bAlwaysShowEmptyToolsEntry@CMFCPopupMenu@@1HA
 extern "C" std::int32_t impl__m_bAlwaysShowEmptyToolsEntry_CMFCPopupMenu__1HA = 0;
 // Symbol: ?m_bForceMenuFocus@CMFCPopupMenu@@1HA
-extern "C" std::int32_t impl__m_bForceMenuFocus_CMFCPopupMenu__1HA = 0;
+extern "C" std::int32_t impl__m_bForceMenuFocus_CMFCPopupMenu__1HA = 1;
 // Symbol: ?m_bForceShadow@CMFCPopupMenu@@1HA
 extern "C" std::int32_t impl__m_bForceShadow_CMFCPopupMenu__1HA = 1;
 // Symbol: ?m_bMenuSound@CMFCPopupMenu@@1HA
-extern "C" std::int32_t impl__m_bMenuSound_CMFCPopupMenu__1HA = 0;
+extern "C" std::int32_t impl__m_bMenuSound_CMFCPopupMenu__1HA = 1;
 // Symbol: ?m_bSendMenuSelectMsg@CMFCPopupMenu@@1HA
 extern "C" std::int32_t impl__m_bSendMenuSelectMsg_CMFCPopupMenu__1HA = 0;
 // Symbol: ?m_nMinWidth@CMFCPopupMenu@@1HA

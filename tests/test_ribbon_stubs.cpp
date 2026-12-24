@@ -790,7 +790,17 @@ void CheckRibbonSystemMenu(void* bar, HWND owner) {
     CHECK(system);
     const POINT point{60, 75};
     show(bar, &point);
-    auto* popup = active();
+    // Without a frame of the library no menu becomes the active one.
+    CHECK(!active());
+    struct Search { HWND owner, found; } search{owner, nullptr};
+    ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND candidate, LPARAM data) -> BOOL {
+        auto& search = *reinterpret_cast<Search*>(data);
+        if (::GetWindow(candidate, GW_OWNER) != search.owner || !::IsWindowVisible(candidate)) return TRUE;
+        search.found = candidate;
+        return FALSE;
+    }, reinterpret_cast<LPARAM>(&search));
+    CHECK(search.found);
+    auto* popup = method<void*(HWND)>("?FromHandlePermanent@CWnd@@SAPEAV1@PEAUHWND__@@@Z")(search.found);
     CHECK(popup && count(popup) > 0);
     CHECK(::GetMenuDefaultItem(system, FALSE, 0) == SC_CLOSE);
     CHECK(::GetMenuState(system, SC_MINIMIZE, MF_BYCOMMAND) == static_cast<UINT>(-1));

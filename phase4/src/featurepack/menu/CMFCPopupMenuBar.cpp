@@ -189,7 +189,8 @@ BOOL CMFCPopupMenuBar::ImportFromMenu(HMENU menu, BOOL showAll) {
     for (int i = 0; i < count; ++i) {
         const UINT state = ::GetMenuState(menu, i, MF_BYPOSITION);
         if (state == UINT(-1)) continue;
-        if ((state & MF_SEPARATOR) && !(state & (MF_MENUBREAK | MF_MENUBARBREAK))) {
+        // The state of a submenu has its number of items in the high byte.
+        if (!::GetSubMenu(menu, i) && (state & MF_SEPARATOR) && !(state & (MF_MENUBREAK | MF_MENUBARBREAK))) {
             separator = true;
             continue;
         }

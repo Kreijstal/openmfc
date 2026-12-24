@@ -1304,6 +1304,9 @@ extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__
         g_popupMenuStates[popup].menuLifetime.reset(panes, ::DestroyMenu);
     }
 
+    // A pane of "Add or Remove Buttons" gets its items when it opens.
+    if (auto* bar = CustomizedToolBar(popup)) PopulateQuickCustomizePane(*popup, *bar, pThis);
+
     if (impl__m_bForceMenuFocus_CMFCPopupMenu__1HA) {
         auto* bar = ParentToolBar(popup);
         if (bar && bar->IsDocked()) ::SetFocus(bar->m_hWnd);
