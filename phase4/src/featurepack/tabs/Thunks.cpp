@@ -1143,7 +1143,10 @@ extern "C" int MS_ABI impl__IsTabDetachable_CMFCBaseTabCtrl__UEBAHH_Z(const CMFC
 // CMFCBaseTabCtrl::SetTabBorderSize
 extern "C" void MS_ABI impl__SetTabBorderSize_CMFCBaseTabCtrl__UEAAXHH_Z(CMFCBaseTabCtrl* pThis, int p0, int p1) {
     if (!pThis) return;
-    openmfc::detail::tabs::BaseTabAccess::Of(*pThis).m_nTabBorderSize = p0;
+    if (p0 < 0) p0 = 2;   // the size of a new control
+    auto& size = openmfc::detail::tabs::BaseTabAccess::Of(*pThis).m_nTabBorderSize;
+    if (size == p0) return;
+    size = p0;
     pThis->RecalcLayout();
     if (p1 && pThis->m_hWnd) ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
 }

@@ -554,7 +554,6 @@ extern "C" void* MS_ABI impl__GetParentTabWnd_CBasePane__QEBAPEAVCMFCBaseTabCtrl
 extern "C" __int64 MS_ABI impl__HandleInitDialog_CBasePane__IEAA_J_K_J_Z(
     CBasePane* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    pThis->Default();
     if (!pThis->ExecuteDlgInit(pThis->m_lpszBarTemplateName)) return FALSE;
     pThis->UpdateData(FALSE);
     return TRUE;
