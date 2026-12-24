@@ -90,8 +90,6 @@ CMiniDockFrameWnd::CMiniDockFrameWnd() {
 }
 
 CMiniDockFrameWnd::~CMiniDockFrameWnd() {
-    // The dock bar must not outlive the frame that it is a part of.
-    if (m_hWnd) DestroyWindow();
     impl___1CDockBar__UEAA_XZ(m_wndDockBar);
 }
 
