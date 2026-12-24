@@ -123,7 +123,7 @@ IMPLEMENT_DYNCREATE(LPn,CDockablePane)
 struct LApp:CWinAppEx{ using CWinAppEx::SetRegistryKey; BOOL InitInstance(){return TRUE;} } theApp;
 struct LF:CFrameWndEx{ LF(){} void PostNcDestroy(){} using CFrameWndEx::m_dockManager; };
 static void Start(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); AfxOleInit(); theApp.SetRegistryKey(L"OpenMfcDividerTest"); theApp.InitInstance(); }
-static LF* MakeFrame(int w=600,int h=400){ LF*f=new LF; f->Create(0,L"f",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CRect(10,10,10+w,10+h)); f->EnableDocking(CBRS_ALIGN_ANY); g_names[f]="F"; return f; }
+static LF* MakeFrame(int w=600,int h=400){ LF*f=new LF; f->Create(0,L"f",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CRect(10,10,10+w,10+h)); f->EnableDocking(CBRS_ALIGN_ANY); static CWnd view; view.Create(0,L"v",WS_CHILD|WS_VISIBLE,CRect(0,0,9,9),f,AFX_IDW_PANE_FIRST); g_names[f]="F"; return f; }
 static LPn* MakePane(CWnd*f,const char*nm,UINT id,int w=100,int h=100){ LPn*p=new LPn; p->nm=nm; g_names[p]=nm; CStringA a(nm); p->Create(CString(a),f,CRect(0,0,w,h),TRUE,id,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|CBRS_LEFT|CBRS_FLOAT_MULTI); return p; }
 static int CrashF(EXCEPTION_POINTERS*e){ printf("CRASH %lx\n",e->ExceptionRecord->ExceptionCode); return EXCEPTION_EXECUTE_HANDLER; }
 static void Guard(void(*f)()){ __try{ f(); }__except(CrashF(GetExceptionInformation())){} }

@@ -1,0 +1,2 @@
+#include "combo.h"
+int main(){ Start(); Host h; h.CreateEx(0,AfxRegisterWndClass(0),L"h",WS_POPUP|WS_VISIBLE,0,0,700,300,0,0); CClientDC dc(&h); for(DWORD st:{1,3,2}) for(int k=0;k<3;++k){ Combo c(9,-1,st,70); c.log=true; if(k==1)c.m_rect.SetRect(10,10,10,30); if(k==2)c.m_rect.SetRect(10,10,80,5); Trace(c,h); gTrace=1; c.OnChangeParentWnd(&h); gTrace=0; c.Dump("x"); SIZE z=c.OnCalculateSize(&dc,CSize(23,22),1); P("%d %d\n",z.cx,z.cy); c.OnMove(); c.Dump("y"); } Done(); }

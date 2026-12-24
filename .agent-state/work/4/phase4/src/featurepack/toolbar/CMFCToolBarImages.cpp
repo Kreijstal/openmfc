@@ -638,6 +638,9 @@ class ImageOperations : public CMFCToolBarImages {
 public:
     static ImageOperations& Of(CMFCToolBarImages& images) { return static_cast<ImageOperations&>(images); }
 
+    // Loads images without a record of the resource.
+    BOOL ReadResource(const wchar_t* name, HINSTANCE& module, BOOL append);
+
     BOOL UpdateImage(int index, HBITMAP bitmap) {
         if (!m_bUserImagesList || m_bIsTemporary) return FALSE;
         {
@@ -759,16 +762,7 @@ BOOL CMFCToolBarImages::Load(UINT nIDResource, HINSTANCE hInstRes, BOOL bAdd) {
     return LoadStr(MAKEINTRESOURCEW(nIDResource), hInstRes, bAdd);
 }
 
-// Symbol: ?LoadStr@CMFCToolBarImages@@QEAAHPEB_WPEAUHINSTANCE__@@H@Z
-BOOL CMFCToolBarImages::LoadStr(const wchar_t* name, HINSTANCE module, BOOL append) {
-    if (m_bIsTemporary || !name) return FALSE;
-    const UINT id = IS_INTRESOURCE(name) ? static_cast<UINT>(reinterpret_cast<UINT_PTR>(name)) : 0;
-    if (append && id && GetResourceOffset(id) >= 0) return TRUE;
-    if (!append) {
-        ReleaseImageWell();
-        ClearResources();
-    }
-
+BOOL ImageOperations::ReadResource(const wchar_t* name, HINSTANCE& module, BOOL append) {
     auto bitmap = LoadImageResource(name, module, m_bMapTo3DColors, m_bAutoCheckPremlt);
     const int depth = BitmapDepth(bitmap.get());
     if (!depth) return FALSE;
@@ -782,7 +776,7 @@ BOOL CMFCToolBarImages::LoadStr(const wchar_t* name, HINSTANCE module, BOOL appe
     }
 
     if (m_dblScale != 1) {
-        CMFCToolBarImages scaled;
+        ImageOperations scaled;
         scaled.m_hbmImageWell = bitmap.release();
         scaled.m_nBitsPerPixel = depth;
         scaled.m_clrTransparent = m_clrTransparentOriginal;
@@ -791,9 +785,22 @@ BOOL CMFCToolBarImages::LoadStr(const wchar_t* name, HINSTANCE module, BOOL appe
         bitmap.reset(std::exchange(scaled.m_hbmImageWell, nullptr));
     }
     if (impl__m_bIsRTL_CMFCToolBarImages__1HA) MirrorCells(bitmap.get(), m_sizeImage.cx, false);
+    return AddImage(bitmap.get()) >= 0;
+}
+
+// Symbol: ?LoadStr@CMFCToolBarImages@@QEAAHPEB_WPEAUHINSTANCE__@@H@Z
+BOOL CMFCToolBarImages::LoadStr(const wchar_t* name, HINSTANCE module, BOOL append) {
+    if (m_bIsTemporary || !name) return FALSE;
+    const UINT id = IS_INTRESOURCE(name) ? static_cast<UINT>(reinterpret_cast<UINT_PTR>(name)) : 0;
+    if (append && id && GetResourceOffset(id) >= 0) return TRUE;
+    if (!append) {
+        ReleaseImageWell();
+        ClearResources();
+    }
+
     const int offset = m_iCount;
-    if (AddImage(bitmap.get()) < 0) return FALSE;
-    if (id) {
+    if (!ImageOperations::Of(*this).ReadResource(name, module, append)) return FALSE;
+    if (append && id) {
         m_lstOrigResIds.AddTail(id);
         m_lstOrigResInstances.AddTail(module);
         m_mapOrigResOffsets.Add(id, offset);
@@ -853,18 +860,13 @@ void CMFCToolBarImages::OnSysColorChange() {
     } else if (!m_lstOrigResIds.IsEmpty()) {
         // Only images from resources can be loaded again.
         unscale();
-        CList<UINT, UINT> ids;
-        CList<HINSTANCE, HINSTANCE> modules;
-        for (auto pos = m_lstOrigResIds.GetHeadPosition(); pos != nullptr;) ids.AddTail(m_lstOrigResIds.GetNext(pos));
-        for (auto pos = m_lstOrigResInstances.GetHeadPosition(); pos != nullptr;)
-            modules.AddTail(m_lstOrigResInstances.GetNext(pos));
         ReleaseImageWell();
-        ClearResources();
         m_iCount = m_nBitsPerPixel = 0;
-        auto module = modules.GetHeadPosition();
-        for (auto id = ids.GetHeadPosition(); id != nullptr && module != nullptr;) {
-            const UINT resource = ids.GetNext(id);
-            Load(resource, modules.GetNext(module), TRUE);
+        auto module = m_lstOrigResInstances.GetHeadPosition();
+        for (auto id = m_lstOrigResIds.GetHeadPosition(); id != nullptr && module != nullptr;) {
+            const wchar_t* const name = MAKEINTRESOURCEW(m_lstOrigResIds.GetNext(id));
+            HINSTANCE instance = m_lstOrigResInstances.GetNext(module);
+            ImageOperations::Of(*this).ReadResource(name, instance, TRUE);
         }
     } else {
         return;

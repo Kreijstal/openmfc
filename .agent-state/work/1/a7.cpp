@@ -2,7 +2,7 @@
 static std::string U(LD*d){ return WRS(d); }
 static void Du(LD*d,const char*t){ L("%s min %d max %d step %d capt %d last%s bounds%s hot %d,%d %d,%d win %s",t,d->m_nMinOffset,d->m_nMaxOffset,d->m_nStep,d->m_bCaptured,RS(d->m_rectLastDragRect).c_str(),RS(d->m_rectDragBounds).c_str(),d->m_ptHotTotal.x,d->m_ptHotTotal.y,d->m_ptHotDrag.x,d->m_ptHotDrag.y,WRS(d)); }
 int main(int c,char**v){ Start(); g_log=false; f=MakeFrame(700,500); p=MakePane(f,"p",101,200,300); q=MakePane(f,"q",102,150,120); r=0; x=MakePane(f,"x",104); Rtc();
- f->DockPane(p); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); x->EnableDocking(CBRS_ALIGN_ANY); x->DockToFrameWindow(CBRS_ALIGN_RIGHT); Pump();
+ (p->EnableDocking(CBRS_ALIGN_ANY),p->DockToFrameWindow(CBRS_ALIGN_LEFT)); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); x->EnableDocking(CBRS_ALIGN_ANY); x->DockToFrameWindow(CBRS_ALIGN_RIGHT); Pump();
  static LD*a=Dv(p),*b=Inner(2),*e=Dv(x);
  #define Q(z) {g_log=false; z; g_log=true;}
  g_log=true;

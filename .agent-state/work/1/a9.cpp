@@ -6,7 +6,7 @@ IMPLEMENT_DYNCREATE(VM,CMFCVisualManager)
 static void Du(LD*d,const char*t){ L("%s min %d max %d step %d capt %d last%s bounds%s ah %d win %s vis %d al %lx",t,d->m_nMinOffset,d->m_nMaxOffset,d->m_nStep,d->m_bCaptured,RS(d->m_rectLastDragRect).c_str(),RS(d->m_rectDragBounds).c_str(),d->m_bAutoHideMode,WRS(d),(d->GetStyle()&WS_VISIBLE)!=0,d->CBasePane::GetCurrentAlignment()); }
 static const char* Cur(HCURSOR h){ if(h==AfxGetApp()->LoadStandardCursor(IDC_ARROW))return "arrow"; if(h==AfxGetApp()->LoadStandardCursor(IDC_SIZENS))return "ns"; if(h==AfxGetApp()->LoadStandardCursor(IDC_SIZEWE))return "we"; if(h==afxGlobalData.m_hcurStretch)return "stretch"; if(h==afxGlobalData.m_hcurStretchVert)return "stretchvert"; return h?"other":"null"; }
 int main(int c,char**v){ Start(); g_log=false; f=MakeFrame(700,500); p=MakePane(f,"p",101,200,300); q=MakePane(f,"q",102,150,120); r=MakePane(f,"r",105); x=MakePane(f,"x",104); Rtc();
- f->EnableAutoHidePanes(CBRS_ALIGN_ANY); f->DockPane(p); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); Pump();
+ f->EnableAutoHidePanes(CBRS_ALIGN_ANY); (p->EnableDocking(CBRS_ALIGN_ANY),p->DockToFrameWindow(CBRS_ALIGN_LEFT)); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); Pump();
  g_log=true; static LD*a=Dv(p),*b=Inner(2);
  Try("cursors",[]{ L("before %s %s",Cur(afxGlobalData.m_hcurStretch),Cur(afxGlobalData.m_hcurStretchVert)); for(LD*d:{a,b}) for(UINT ht:{HTCLIENT,HTCAPTION,HTNOWHERE,HTERROR}) { ::SetCursor(0); LRESULT l=d->SendMessage(WM_SETCURSOR,(WPARAM)d->m_hWnd,MAKELPARAM(ht,WM_MOUSEMOVE)); L("%d ret %d cur %s",(int)(short)ht,(int)l,Cur(::GetCursor())); } 
    ICONINFO i; for(HCURSOR h:{afxGlobalData.m_hcurStretch,afxGlobalData.m_hcurStretchVert}){ if(h&&GetIconInfo(h,&i)) L("hot %d %d icon %d",i.xHotspot,i.yHotspot,i.fIcon);} });

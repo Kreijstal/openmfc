@@ -1,0 +1,17 @@
+#include "fo.h"
+static int calls; struct FC:FB{ FC(UINT i,int im,int t=7,BYTE c=1,BYTE p=0):FB(i,im,t,c,CBS_DROPDOWN,0,p){} virtual BOOL AddFont(ENUMLOGFONT*e,int t,LPCTSTR s){calls++;return FB::AddFont(e,t,s);} };
+static ENUMLOGFONTEX E(LPCWSTR n,BYTE cs,BYTE pf,LPCWSTR scr,LPCWSTR full=0){ ENUMLOGFONTEX e{}; lstrcpyW(e.elfLogFont.lfFaceName,n); lstrcpyW(e.elfFullName,full?full:n); lstrcpyW(e.elfStyle,L"Regular"); lstrcpyW(e.elfScript,scr); e.elfLogFont.lfCharSet=cs; e.elfLogFont.lfPitchAndFamily=pf; return e; }
+static void Hex(FB&b){ CMemFile f; { CArchive ar(&f,CArchive::store); b.Serialize(ar);} ULONGLONG n=f.GetLength(); BYTE*p=f.Detach(); unsigned h=0; for(int i=0;i<n;i++)h=h*31+p[i]; printf("ser n%d hash %08x tail",(int)n,h); for(int i=n<64?0:(int)n-24;i<n;i++)printf(" %02x",p[i]); puts(""); CMemFile g(p,(UINT)n); try{ CArchive ar(&g,CArchive::load); FB c; int cnt=FB::m_nCount; c.Serialize(ar); printf("  load t%d cs%d pf%x id%d w%d st%x left%d cnt%+d st%d",c.m_nFontType,c.m_nCharSet,c.m_nPitchAndFamily,c.m_nID,c.m_iWidth,c.m_dwStyle,(int)(g.GetLength()-g.GetPosition()),FB::m_nCount-cnt,(int)FB::m_lstFonts.GetCount()); Items("",c); }catch(CException*x){puts("  load exc");} free(p); }
+int main(){ START AfxOleInit(); FB d; 
+ // callbacks
+ { FB c(5,3); c.log=9; NEWTEXTMETRICEX tm{}; for(LPCWSTR scr:{L"Western",L""})for(int t:{0,1,2,4,7})for(int pr=0;pr<2;pr++){ ENUMLOGFONTEX e=E(L"Cb",0,0x22,scr,L"Cb Full"); FB::ClearFonts(); c.log=9; printf("cb%d t%d:",pr,t); int r=pr?FB::EnumFamPrinterCallBackEx(&e,&tm,t,&c):FB::EnumFamScreenCallBackEx(&e,&tm,t,&c); printf(" r%d n%d\n",r,(int)FB::m_lstFonts.GetCount()); }
+  for(int pr=0;pr<2;pr++){ ENUMLOGFONTEX e=E(L"@v",0,0x22,L"W"); c.log=9; printf("cb@%d",pr); int r=pr?FB::EnumFamPrinterCallBackEx(&e,&tm,4,&c):FB::EnumFamScreenCallBackEx(&e,&tm,4,&c); printf(" r%d n%d\n",r,(int)FB::m_lstFonts.GetCount()); } 
+  { ENUMLOGFONTEX e=E(L"Dup",0,0x22,L"W"); for(int i=0;i<2;i++){c.log=9; printf(" r%d\n",FB::EnumFamScreenCallBackEx(&e,&tm,4,&c));} } FB::ClearFonts(); }
+ // SetFont with a list of our own
+ { FB c(5,3); auto A=[&](LPCWSTR n,BYTE cs,BYTE pf,int t,LPCWSTR scr){ ENUMLOGFONTEX e=E(n,cs,pf,scr); c.DoAdd((ENUMLOGFONT*)&e,t,scr);}; A(L"Alpha",0,0x22,4,L"Western"); A(L"Alphabet",161,0x22,4,L"Greek"); A(L"Beta",238,0x31,2,L"CE"); A(L"Sym",2,2,4,L"Symbol"); 
+  FB::m_lstFonts.AddTail(new CMFCFontInfo(_T("Two"),_T("Western"),0,0x22,4)); FB::m_lstFonts.AddTail(new CMFCFontInfo(_T("Two"),_T("Greek"),161,0x22,4)); c.SetContext(); printf("GFC %d\n",FB::GetFontsCount(_T("Two"))); Items("own",c,9);
+  for(LPCTSTR n:{_T("Alpha"),_T("alpha"),_T("ALPHABET"),_T("Alph"),_T("A"),_T(""),_T("Beta"),_T("Two"),_T("Two (Greek)"),_T("Two (greek)"),_T("Sym"),_T("nope")})for(int cs:{1,0,161,2,238})for(int ex=0;ex<2;ex++){ c.SelectItem(0); int r=c.SetFont(n,cs,ex); printf("SF '%S' cs%d ex%d r%d sel%d edit'%S'\n",n,cs,ex,r,c.GetCurSel(),(LPCWSTR)c.m_strEdit); }
+  c.SelectItem(1); Hex(c); FB n(9,4,4,161,CBS_DROPDOWNLIST,77,0x20); n.CopyFrom(c); printf("copy t%d cs%d pf%x id%d w%d ext%d st%x",n.m_nFontType,n.m_nCharSet,n.m_nPitchAndFamily,n.m_nID,n.m_iWidth,n.m_pLstFontsExternal!=0,n.m_dwStyle); Items("",n); FB::m_lstFonts.GetCount(); 
+  CObList ext; ext.AddTail(new CMFCFontInfo(_T("Ext"),_T("W"),0,2,4)); {FB z(&ext,4,0,2); printf("ext n%d\n",(int)ext.GetCount()); FB z2(3,3); z2.CopyFrom(z); printf("copyext %d",z2.m_pLstFontsExternal==&ext); Items("",z2); Hex(z); } printf("ext after %d\n",(int)ext.GetCount());
+  FB::ClearFonts(); c.RemoveAllItems(); Hex(c); FB e2; Hex(e2); }
+ DONE }

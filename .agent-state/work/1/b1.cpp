@@ -4,7 +4,7 @@
 static void Hex(const char*t,CMemFile&m){ UINT n=(UINT)m.GetLength(); BYTE*b=m.Detach(); std::string s; for(UINT i=0;i+3<n&&i<400;i+=4){ int v=*(int*)(b+i); s+=std::to_string(v)+" "; } L("%s %u: %s",t,n,s.c_str()); }
 static void Store(LD*d,CMemFile&m){ CArchive ar(&m,CArchive::store|CArchive::bNoFlushOnDelete); d->Serialize(ar); ar.Close(); }
 int main(int c,char**v){ Start(); g_log=false; f=MakeFrame(700,500); p=MakePane(f,"p",101,200,300); q=MakePane(f,"q",102,150,120); r=MakePane(f,"r",105); x=MakePane(f,"x",104); Rtc();
- f->EnableAutoHidePanes(CBRS_ALIGN_ANY); f->DockPane(p); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); Pump();
+ f->EnableAutoHidePanes(CBRS_ALIGN_ANY); (p->EnableDocking(CBRS_ALIGN_ANY),p->DockToFrameWindow(CBRS_ALIGN_LEFT)); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); Pump();
  g_log=true; static LD*a=Dv(p),*b=Inner(2);
  Try("handle min",[]{ CPane::m_bHandleMinSize=TRUE; for(CSize s:{CSize(200,300),CSize(23,300),CSize(24,300),CSize(25,300),CSize(200,43),CSize(200,44),CSize(200,45)}) { CRect z(CPoint(16,42),s); HDWP h=0; L("size %d,%d",s.cx,s.cy); a->RepositionPanes(z,h); L("%s div %s p %s q %s",RS(z).c_str(),WRS(a),WRS(p),WRS(q)); } CPane::m_bHandleMinSize=FALSE; CRect z(16,42,220,504); HDWP h=0; Q(a->RepositionPanes(z,h)); });
  Try("calc",[]{ x->ShowWindow(SW_SHOWNA); for(CPoint o:{CPoint(20,60),CPoint(100,45),CPoint(100,200),CPoint(100,370),CPoint(100,375),CPoint(18,300),CPoint(210,200),CPoint(214,450),CPoint(100,500),CPoint(500,300),CPoint(222,300)}) { CRect z(1,2,3,4); BOOL t=7; CDockablePane*g=x; Q(a->CalcExpectedDockedRect(x,o,z,t,&g)); L("%d,%d: %s tab %d %s",o.x,o.y,RS(z).c_str(),t,N(g).c_str()); } CRect z;BOOL t;CDockablePane*g=x; a->CalcExpectedDockedRect(x,CPoint(18,300),z,t,&g); });

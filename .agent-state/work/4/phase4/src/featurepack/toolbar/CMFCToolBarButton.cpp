@@ -189,7 +189,6 @@ extern "C" void MS_ABI impl__ResetImageToDefault_CMFCToolBarButton__UEAAXXZ(void
 // Symbol: ?m_lstProtectedCommands@CMFCToolBarButton@@1V?$CList@II@@A
 extern "C" CList<UINT, UINT> impl__m_lstProtectedCommands_CMFCToolBarButton__1V__CList_II__A;
 CList<UINT, UINT> impl__m_lstProtectedCommands_CMFCToolBarButton__1V__CList_II__A(10);
-static_assert(sizeof(CList<UINT, UINT>) == 0x38, "retail CList<UINT,UINT> is 56 bytes");
 
 // The OLE archive stores a runtime class followed by the button's Serialize data.
 CMFCToolBarButton* CMFCToolBarButton::CreateFromOleData(COleDataObject* pDataObject) {

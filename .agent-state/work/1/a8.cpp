@@ -3,7 +3,7 @@ static void Du(LD*d,const char*t){ L("%s min %d max %d step %d capt %d last%s bo
 static void Wait(int ms){ DWORD e=GetTickCount()+ms; while(GetTickCount()<e){Pump();Sleep(5);} }
 #define Q(z) {g_log=false; z; g_log=true;}
 int main(int c,char**v){ Start(); g_log=false; f=MakeFrame(700,500); p=MakePane(f,"p",101,200,300); q=MakePane(f,"q",102,150,120); r=0; x=MakePane(f,"x",104); Rtc();
- f->EnableAutoHidePanes(CBRS_ALIGN_ANY); f->DockPane(p); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); Pump();
+ f->EnableAutoHidePanes(CBRS_ALIGN_ANY); (p->EnableDocking(CBRS_ALIGN_ANY),p->DockToFrameWindow(CBRS_ALIGN_LEFT)); q->DockToWindow(p,CBRS_ALIGN_BOTTOM); Pump();
  g_log=true;
  Try("step stop",[]{ LD*a=Dv(p); g_step=10; for(int m:{8,17,-17,-23}){ Q(MouseAt(a,WM_LBUTTONDOWN,2,3)); Q(MouseAt(a,WM_MOUSEMOVE,2+m,3)); Q(a->StopTracking(TRUE)); L("%d",m); Du(a,"s");} LD*b=Inner(2); for(int m:{8,17,-17,-23}){ Q(MouseAt(b,WM_LBUTTONDOWN,2,3)); Q(MouseAt(b,WM_MOUSEMOVE,2,2+m)); Q(b->StopTracking(TRUE)); L("%d",m); Du(b,"s");}  g_step=0; });
  for(DWORD al:{CBRS_ALIGN_LEFT,CBRS_ALIGN_RIGHT,CBRS_ALIGN_TOP,CBRS_ALIGN_BOTTOM}) Try("autohide",[=]{ L("al %lx",al); g_log=false; x->ShowWindow(SW_SHOWNA); x->EnableDocking(CBRS_ALIGN_ANY); x->DockToFrameWindow(al); Pump(); g_log=true; x->ToggleAutoHide(); LD*a=Dv(x); L("div %s",N(a).c_str()); Du(a,"ah"); a->Dump("ah"); 
