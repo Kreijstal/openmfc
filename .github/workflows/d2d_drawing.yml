@@ -1,0 +1,44 @@
+name: Direct2D drawing
+
+on:
+  push:
+    paths: &paths
+      - 'phase4/src/**'
+      - 'include/openmfc/**'
+      - 'phase4/scripts/build_msvc.py'
+      - 'tests/*_tests.h'
+      - 'tests/d2d_test_support.h'
+      - 'tests/client_framework_exception.h'
+      - 'tests/test_rendertarget_drawing.cpp'
+      - 'tests/test_d2d_resources.cpp'
+      - 'tests/typelib_cache_fixture.*'
+      - 'tests/database_exception_fixture.rc'
+      - 'tests/build_drawing.py'
+      - 'tests/production_library.py'
+      - '.github/workflows/build_openmfc.yml'
+      - '.github/workflows/d2d_drawing.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+jobs:
+  build:
+    uses: ./.github/workflows/build_openmfc.yml
+
+  drawing:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Download the library of the production objects
+        uses: actions/download-artifact@v8
+        with:
+          name: openmfc-dll
+          path: production
+      - name: Verify ABI forwarding and rendered pixels on native Windows
+        shell: cmd
+        run: python tests/build_drawing.py --build "%RUNNER_TEMP%/drawing" --library production/openmfc_objects.lib
