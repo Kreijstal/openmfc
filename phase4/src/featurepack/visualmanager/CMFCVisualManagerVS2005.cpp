@@ -823,7 +823,6 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2005__UEAAXPEAVCDC__VC
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::VS2005, pDC, rectTab, iTab, bIsActive, pTabWnd);
-    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 
 // CMFCVisualManagerVS2005::OnDrawToolBoxFrame(CDC*, const CRect&) -- entry
@@ -1034,5 +1033,4 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2005__UEAAX
 void CMFCVisualManagerVS2005::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::VS2005, dc, bounds, index, active, tabs);
-    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }

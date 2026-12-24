@@ -123,7 +123,7 @@ void checkToolbarCustomization(void* frame) {
 }
 
 void checkFrameInput(void* frame, HWND root) {
-    alignas(8) BYTE impl[0x190]{}, menu[0x19c8]{};
+    alignas(8) BYTE impl[0x190]{};
     CHECK(load<void* (*)(void*, void*)>("??0CFrameImpl@@QEAA@PEAVCFrameWnd@@@Z")(impl, frame) == impl);
     auto key = load<BOOL (*)(void*, int, BOOL*)>("?ProcessKeyboard@CFrameImpl@@IEAAHHPEAH@Z");
     auto move = load<BOOL (*)(void*, POINT)>("?ProcessMouseMove@CFrameImpl@@IEAAHUtagPOINT@@@Z");
@@ -133,7 +133,13 @@ void checkFrameInput(void* frame, HWND root) {
     CHECK(!key(impl, VK_F4, &accel) && accel);
     HMENU items = CreatePopupMenu();
     CHECK(items && AppendMenuW(items, MF_STRING, 101, L"First") && AppendMenuW(items, MF_STRING, 102, L"Second"));
-    CHECK(load<void* (*)(void*)>("??0CMFCPopupMenu@@QEAA@XZ")(menu) == menu);
+    // A menu deletes itself when it closes.
+    auto create = [] {
+        auto* type = load<void* (*)()>("?GetThisClass@CMFCPopupMenu@@SAPEAUCRuntimeClass@@XZ")();
+        return static_cast<BYTE*>(load<void* (*)(void*)>("?CreateObject@CRuntimeClass@@QEAAPEAVCObject@@XZ")(type));
+    };
+    BYTE* menu = create();
+    CHECK(menu);
     auto open = load<BOOL (*)(void*, void*, int, int, HMENU, BOOL, BOOL)>(
         "?Create@CMFCPopupMenu@@UEAAHPEAVCWnd@@HHPEAUHMENU__@@HH@Z");
     auto selected = load<BYTE* (*)(void*)>("?GetSelItem@CMFCPopupMenu@@QEAAPEAVCMFCToolBarMenuButton@@XZ");
@@ -151,10 +157,14 @@ void checkFrameInput(void* frame, HWND root) {
     CHECK(!move(impl, inside) && move(impl, outside));
     CHECK(!click(impl, WM_LBUTTONDOWN, inside, popup) && active() == menu);
     CHECK(!click(impl, WM_LBUTTONDOWN, outside, root) && !active());
-    CHECK(open(menu, frame, 200, 200, items, FALSE, FALSE));
+    // A closed menu destroys its menu handle.
+    CHECK(!IsMenu(items));
+    items = CreatePopupMenu();
+    CHECK(items && AppendMenuW(items, MF_STRING, 101, L"First"));
+    menu = create();
+    CHECK(menu && open(menu, frame, 200, 200, items, FALSE, FALSE));
     CHECK(key(impl, VK_ESCAPE, nullptr) && !active());
-    load<void (*)(void*)>("??1CMFCPopupMenu@@UEAA@XZ")(menu);
-    if (IsMenu(items)) DestroyMenu(items);
+    CHECK(!IsMenu(items));
     load<void (*)(void*)>("??1CFrameImpl@@UEAA@XZ")(impl);
 }
 

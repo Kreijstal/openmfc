@@ -1209,7 +1209,7 @@ bool DrawsItself(const CMFCToolBar* bar) { return SelfDrawnBars().count(bar) != 
 bool NeedsCommonControl(const CMFCToolBar& bar) {
     if (CommonControlBars().count(&bar)) return true;
     for (auto* type = bar.GetRuntimeClass(); type; type = type->m_pfnGetBaseClass ? type->m_pfnGetBaseClass() : nullptr)
-        for (const char* name : {"CMFCPopupMenuBar", "CMFCOutlookBarPane", "CMFCOutlookBarToolBar",
+        for (const char* name : {"CMFCOutlookBarPane", "CMFCOutlookBarToolBar",
                                  "CMFCTasksPaneToolBar", "CMFCImageEditorPaletteBar"})
             if (!std::strcmp(type->m_lpszClassName, name)) return true;
     return false;

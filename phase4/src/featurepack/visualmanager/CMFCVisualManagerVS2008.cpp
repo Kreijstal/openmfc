@@ -720,7 +720,6 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerVS2008__UEAAXPEAVCDC__VC
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::VS2008, pDC, rectTab, iTab, bIsActive, pTabWnd);
-    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 
 // Symbol: ?OnDrawTabResizeBar@CMFCVisualManagerVS2008@@UEAAXPEAVCDC@@PEAVCMFCBaseTabCtrl@@HVCRect@@PEAVCBrush@@PEAVCPen@@@Z
@@ -1105,5 +1104,4 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerVS2008__UEAAX
 void CMFCVisualManagerVS2008::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::VS2008, dc, bounds, index, active, tabs);
-    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }
