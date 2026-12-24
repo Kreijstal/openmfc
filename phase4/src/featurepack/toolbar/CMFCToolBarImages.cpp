@@ -465,7 +465,10 @@ void CMFCToolBarImages::Initialize() {
     m_clrTransparent = m_clrTransparentOriginal = CLR_INVALID;
     m_nLightPercentage = 130;
     m_bMapTo3DColors = m_bCreateMonoDC = TRUE;
-    m_clrImageShadow = Global().clrBtnShadow;
+    // The library has image lists of its own that are constructed while it loads.
+    // They must not set up the global data that early.
+    const auto& global = *reinterpret_cast<const openmfc::detail::toolbar::GlobalData*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    m_clrImageShadow = global.initialized ? global.clrBtnShadow : ::GetSysColor(COLOR_BTNSHADOW);
     m_bInitialized = TRUE;
 }
 
