@@ -341,13 +341,29 @@ void TestNotifications(Embedding& e) {
     e.Advise();
     e.document->Item();
     CComPtr<IEnumSTATDATA> connections;
-    CHECK(e.object->EnumAdvise(&connections) == S_OK && connections);
+    // The document hands its notifications to an advise holder of the system,
+    // which differs between versions of Windows.
+    CComPtr<IOleAdviseHolder> holder;
+    CComPtr<IMoniker> moniker;
+    AdviseSink expected;
+    DWORD connection = 0;
+    CHECK(::CreateOleAdviseHolder(&holder) == S_OK && holder->Advise(&expected, &connection) == S_OK);
+    CHECK(::CreateFileMoniker(L"C:\\renamed.xyz", &moniker) == S_OK);
+    CComPtr<IEnumSTATDATA> expectedConnections;
+    const HRESULT enumerated = holder->EnumAdvise(&expectedConnections);
+    CHECK(e.object->EnumAdvise(&connections) == enumerated && !connections == !expectedConnections);
     connections.Release();
     e.document->NotifySaved();
     e.document->NotifyRename(L"C:\\renamed.xyz");
-    CHECK(e.sink.saved == 1 && e.sink.renamed == 1 && e.sink.closed == 0);
+    holder->SendOnSave();
+    holder->SendOnRename(moniker);
+    CHECK(e.sink.saved == expected.saved && e.sink.renamed == expected.renamed && e.sink.closed == 0);
     e.document->NotifyClosed();
-    CHECK(e.sink.closed == 1);
+    holder->SendOnClose();
+    CHECK(e.sink.closed == expected.closed);
+    std::printf("the system enumerates %lx, saved %d renamed %d closed %d\n", enumerated, expected.saved, expected.renamed, expected.closed);
+    expectedConnections.Release();
+    holder->Unadvise(connection);
     CHECK(e.object->Unadvise(0x7777) == OLE_E_NOCONNECTION);
 }
 
