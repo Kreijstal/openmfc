@@ -3421,15 +3421,17 @@ extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(COleControl* pTh
 {
     const wchar_t* value = text ? text : L"";
     if (CurrentText(pThis) == value) return 0;
-    // One value behind two properties.
-    if (!pThis->BoundPropertyRequestEdit(DISPID_CAPTION) || !pThis->BoundPropertyRequestEdit(DISPID_TEXT)) return -1;
+    // One value behind two properties, of which the class can have one or both.
+    const DWORD own = StockProperties(pThis);
+    if ((own & kCaption) && !pThis->BoundPropertyRequestEdit(DISPID_CAPTION)) return -1;
+    if ((own & kText) && !pThis->BoundPropertyRequestEdit(DISPID_TEXT)) return -1;
     int result = 0;
     if (pThis->m_hWnd) result = static_cast<int>(pThis->DefWindowProcW(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(text)));
     pThis->m_strText = value;
     pThis->m_bModified = TRUE;
     pThis->OnTextChanged();
-    pThis->BoundPropertyChanged(DISPID_CAPTION);
-    pThis->BoundPropertyChanged(DISPID_TEXT);
+    if (own & kCaption) pThis->BoundPropertyChanged(DISPID_CAPTION);
+    if (own & kText) pThis->BoundPropertyChanged(DISPID_TEXT);
     return result;
 }
 

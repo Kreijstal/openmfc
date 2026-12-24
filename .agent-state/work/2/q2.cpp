@@ -1,0 +1,5 @@
+#include "bed.h"
+struct TV : View { DECLARE_DYNCREATE(TV) static inline bool t = false; void OnActivateView(BOOL b, CView* a, CView* d) override { if (t) { printf("ACT %d\n", b); void* s[30]; int n = CaptureStackBackTrace(0, 30, s, nullptr); auto m = (BYTE*)GetModuleHandleW(L"openmfc.dll"); for (int i = 0; i < n; ++i) printf("RVA %llx\n", (long long)((BYTE*)s[i] - m)); } CView::OnActivateView(b, a, d); } };
+IMPLEMENT_DYNCREATE(TV, View)
+struct T2 : Tmpl { CFrameWnd* CreateNewFrame(CDocument* d, CFrameWnd* o) override { auto* f = new Main; f->Create(nullptr, L"main", WS_OVERLAPPEDWINDOW, CRect(0, 0, 300, 200)); CCreateContext c{}; c.m_pCurrentDoc = d; c.m_pNewViewClass = RUNTIME_CLASS(TV); f->CreateView(&c, AFX_IDW_PANE_FIRST); return f; } };
+MAIN({ Fixture f; g_on = false; f.t = new T2; f.t->Menus(); Doc* d = f.Make(); auto* o = (IOleObject*)&d->m_xOleObject; o->AddRef(); o->SetClientSite(&f.site); d->GetEmbeddedItem(); d->ActivateInPlace(); d->OnDeactivate(); puts("again"); TV::t = true; d->ActivateInPlace(); })

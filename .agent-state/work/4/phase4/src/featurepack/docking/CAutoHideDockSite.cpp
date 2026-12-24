@@ -28,6 +28,15 @@ CDockingPanesRow* FirstRow(const CDockSite& site) {
         static_cast<CDockingPanesRow*>(const_cast<CObject*>(site.m_lstDockBarRows.GetHead()));
 }
 
+// The buttons keep the order in which the panes were hidden. The bars of a
+// tabbed group find each other by it.
+void MoveToEnd(CDockingPanesRow& row, CPane& bar) {
+    const auto pos = row.m_lstControlBars.Find(&bar);
+    if (pos == nullptr || row.m_lstControlBars.GetTail() == &bar) return;
+    row.m_lstControlBars.RemoveAt(pos);
+    row.m_lstControlBars.AddTail(&bar);
+}
+
 CDockingPanesRow* AddButtonRow(CDockSite& site, int thickness) {
     const int extra = impl__m_nExtraSpace_CAutoHideDockSite__1HA;
     auto* row = static_cast<CDockingPanesRow*>(
@@ -78,8 +87,11 @@ extern "C" void MS_ABI impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_D
     if (!row) row = AddButtonRow(site, horizontal ? size.cy : size.cx);
     if (!row) return;
     site.m_lstControlBars.AddTail(pane);
+    // A bar that did not come through PrepareToDock must still find the site when it goes away.
+    if (!pane->m_pParentDockBar) pane->m_pParentDockBar = reinterpret_cast<CDockBar*>(&site);
     if (site.m_hWnd && !(site.GetStyle() & WS_VISIBLE)) site.ShowWindow(SW_SHOWNA);
     row->AddPane(pane, dockAtRect, rect, TRUE);
+    if (!rect || ::IsRectEmpty(rect)) MoveToEnd(*row, *pane);
     site.AdjustDockingLayout();
     CRect unused(0, 0, 0, 0);
     site.RepositionPanes(unused);

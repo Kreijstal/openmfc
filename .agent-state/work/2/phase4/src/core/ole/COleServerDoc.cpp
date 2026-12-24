@@ -46,6 +46,8 @@ extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(
 extern "C" void MS_ABI impl__GetItemName_COleClientItem__QEBAXPEA_W_Z(const COleClientItem* item, wchar_t* name);
 extern "C" void MS_ABI impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(
     COleLinkingDoc* document, int visible, int removeRefs);
+extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(
+    COleLinkingDoc* document, COleObjectFactory* factory, const wchar_t* path);
 extern "C" long MS_ABI impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(COleLinkingDoc* document, long sc);
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException* error);
 
@@ -128,7 +130,6 @@ constexpr UINT kIdExitMenu = 0xF08C;             // AFX_IDS_EXIT_MENU
 constexpr UINT kIdAskToUpdate = 0xF187;          // AFX_IDP_ASK_TO_UPDATE
 constexpr UINT kIdFailedToUpdate = 0xF188;       // AFX_IDP_FAILED_TO_UPDATE
 constexpr UINT kIdContextHelp = 0xE145;          // ID_CONTEXT_HELP
-constexpr UINT kExitHelpMode = 0x0367;           // WM_EXITHELPMODE
 constexpr int kTempHide = 4;                     // CControlBar::tempHide
 constexpr int kFileNewName = 2;                  // CDocTemplate::fileNewName
 
@@ -326,37 +327,27 @@ void DestroyContainerBarFrame(COleCntrFrameWnd* frame) {
     delete frame;
 }
 
-// What a frame got from the container for one activation.
-class ContainerWindows {
-public:
-    explicit ContainerWindows(COleIPFrameWnd* frame) {
-        auto& members = Members(frame);
-        main_.reset(members.m_lpFrame);
-        document_.reset(members.m_lpDocFrame);
-        bars_[0] = members.m_pMainFrame;
-        bars_[1] = members.m_pDocFrame;
-    }
-    ContainerWindows(const ContainerWindows&) = delete;
-    ContainerWindows& operator=(const ContainerWindows&) = delete;
-    // Takes everything away from the frame, which is about to be destroyed.
-    void ReleaseFrom(COleIPFrameWnd* frame) {
-        auto& members = Members(frame);
-        members.m_lpFrame = nullptr;
-        members.m_lpDocFrame = nullptr;
-        members.m_pMainFrame = members.m_pDocFrame = nullptr;
-        for (auto* bars : bars_) DestroyContainerBarFrame(bars);
-        main_.reset();
-        document_.reset();
-    }
+// Gives back what the frame got from the container for one activation. A frame
+// that is destroyed without the document has to do this itself.
+void ReleaseContainerWindows(COleIPFrameWnd* frame) {
+    auto& members = Members(frame);
+    DestroyContainerBarFrame(std::exchange(members.m_pMainFrame, nullptr));
+    DestroyContainerBarFrame(std::exchange(members.m_pDocFrame, nullptr));
+    if (auto* window = std::exchange(members.m_lpDocFrame, nullptr)) window->Release();
+    if (auto* window = std::exchange(members.m_lpFrame, nullptr)) window->Release();
+}
 
-private:
-    Owner<IOleInPlaceFrame> main_;
-    Owner<IOleInPlaceUIWindow> document_;
-    COleCntrFrameWnd* bars_[2];
-};
-
+// The frame may drop its pointer together with the menu, but not the reference.
 BOOL BuildSharedMenu(COleIPFrameWnd* frame) {
-    return (frame->*static_cast<BOOL (COleIPFrameWnd::*)()>(&COleIPFrameWnd::BuildSharedMenu))();
+    IOleInPlaceFrame* const container = Members(frame).m_lpFrame;
+    const BOOL built = (frame->*static_cast<BOOL (COleIPFrameWnd::*)()>(&COleIPFrameWnd::BuildSharedMenu))();
+    Members(frame).m_lpFrame = container;
+    return built;
+}
+void DestroySharedMenu(COleIPFrameWnd* frame) {
+    IOleInPlaceFrame* const container = Members(frame).m_lpFrame;
+    frame->DestroySharedMenu();
+    Members(frame).m_lpFrame = container;
 }
 void InstallSharedMenu(COleIPFrameWnd* frame) {
     auto& members = Members(frame);
@@ -507,10 +498,10 @@ void COleServerDoc::NotifySaved() {
 
 // Only a document of a registered server has a name that links depend on.
 void COleServerDoc::NotifyRename(const wchar_t* name) {
-    CLSID clsid;
-    if (FAILED(m_xPersistFile.GetClassID(&clsid))) return;
-    if (name) COleLinkingDoc::RegisterIfServerAttached(name, FALSE);
-    else Revoke();
+    COleObjectFactory* factory = ServerDocAccess::Linking(this).factory;
+    if (!factory) return;
+    Revoke();
+    if (name) impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(this, factory, name);
     Owner<IMoniker> moniker(GetMoniker(OLEGETMONIKER_ONLYIFTHERE));
     impl__NotifyAllItems_COleServerDoc__IEAAXW4OLE_NOTIFICATION___K_Z(
         this, OLE_RENAMED, reinterpret_cast<DWORD_PTR>(moniker.get()));
@@ -533,10 +524,11 @@ extern "C" void MS_ABI impl__DeleteContents_COleServerDoc__UEAAXXZ(COleServerDoc
     if (!document) return;
     document->COleDocument::DeleteContents();
     POSITION position = document->GetStartPosition();
-    while (COleServerItem* item = document->GetNextServerItem(position)) {
+    while (COleServerItem* item = document->GetNextServerItem(position))
         if (item->m_bAutoDelete) delete item;
-        else if (!item->m_dwRef) item->OnFinalRelease();
-    }
+    position = document->GetStartPosition();
+    while (COleServerItem* item = document->GetNextServerItem(position))
+        if (!item->m_dwRef) item->OnFinalRelease();
 }
 void COleServerDoc::DeleteContents() {
     impl__DeleteContents_COleServerDoc__UEAAXXZ(this);
@@ -700,7 +692,6 @@ void ShowInContainer(COleServerDoc* document, COleIPFrameWnd* frame, const CStri
 void CancelActivation(COleServerDoc* document, IOleInPlaceSite* site, bool uiActive) {
     if (uiActive) site->OnUIDeactivate(FALSE);
     if (COleIPFrameWnd* frame = Members(document).m_pInPlaceFrame) {
-        ContainerWindows(frame).ReleaseFrom(frame);
         document->DestroyInPlaceFrame(frame);
         Members(document).m_pInPlaceFrame = nullptr;
     }
@@ -875,6 +866,7 @@ void COleServerDoc::DestroyInPlaceFrame(COleIPFrameWnd* frame) {
         impl__ConnectView_COleServerDoc__IEAAXPEAVCWnd__PEAVCView___Z(this, parent, view);
     }
     frame->SetActiveView(nullptr, TRUE);
+    ReleaseContainerWindows(frame);
     frame->DestroyWindow();
 }
 
@@ -889,9 +881,7 @@ void COleServerDoc::OnDeactivate() {
     if (!frame) return;
     if (Members(frame).m_bUIActive) OnDeactivateUI(FALSE);
     if (members.m_pInPlaceFrame != frame) return;
-    ContainerWindows container(frame);
-    frame->DestroySharedMenu();
-    container.ReleaseFrom(frame);
+    DestroySharedMenu(frame);
     SetActiveFrame(frame, FALSE);
     DestroyInPlaceFrame(frame);
     members.m_pInPlaceFrame = nullptr;
@@ -1131,7 +1121,12 @@ extern "C" int MS_ABI impl__GetZoomFactor_COleServerDoc__QEBAHPEAUtagSIZE__0PEBU
 //=============================================================================
 namespace {
 void ShowDocumentWindow(COleServerDoc* document) {
-    if (CFrameWnd* frame = FirstFrame(document)) {
+    CFrameWnd* frame = FirstFrame(document);
+    CWnd* window = frame ? frame : impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
+    // The container scrolls the object into view before a window opens for it.
+    auto* site = Members(document).m_lpClientSite;
+    if (site && !(window && ::IsWindowVisible(window->m_hWnd))) site->ShowObject();
+    if (frame) {
         frame->ActivateFrame(-1);
         CFrameWnd* top = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(frame);
         if (top) top->ActivateFrame(-1);
@@ -1141,10 +1136,9 @@ void ShowDocumentWindow(COleServerDoc* document) {
         return;
     }
     // A document without a frame shows the window of the application.
-    CWnd* main = impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
-    if (!main || !main->m_hWnd) return;
-    if (!::IsWindowVisible(main->m_hWnd)) ::ShowWindow(main->m_hWnd, SW_SHOWNORMAL);
-    ::SetForegroundWindow(main->m_hWnd);
+    if (!window || !window->m_hWnd) return;
+    if (!::IsWindowVisible(window->m_hWnd)) ::ShowWindow(window->m_hWnd, SW_SHOWNORMAL);
+    ::SetForegroundWindow(window->m_hWnd);
 }
 
 // An application that runs only for its containers disappears with the document,
@@ -1195,7 +1189,6 @@ extern "C" void MS_ABI impl__OnShowDocument_COleServerDoc__MEAAXH_Z(COleServerDo
     auto& members = Members(document);
     if (show) {
         if (members.m_pInPlaceFrame) document->OnDeactivate();
-        if (members.m_lpClientSite && !members.m_bCntrVisible) members.m_lpClientSite->ShowObject();
         ShowDocumentWindow(document);
         SetContainerVisible(document, TRUE);
         impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(document, TRUE, FALSE);
@@ -1268,7 +1261,7 @@ extern "C" void MS_ABI impl__OnCloseDocument_COleServerDoc__UEAAXXZ(COleServerDo
         // An active item has to be deactivated first. Without views the frame is
         // being destroyed together with the container's window.
         if (FirstView(document)) return;
-        ContainerWindows(frame).ReleaseFrom(frame);
+        ReleaseContainerWindows(frame);
         SetActiveFrame(frame, FALSE);
         members.m_pInPlaceFrame = nullptr;
         members.m_pOrigParent = nullptr;
@@ -1308,7 +1301,7 @@ extern "C" int MS_ABI impl__OnUpdateDocument_COleServerDoc__UEAAHXZ(COleServerDo
         document->SaveEmbedding();
     } catch (CException* error) {
         if (error) error->Delete();
-        impl__AfxMessageBox__YAHIII_Z(kIdFailedToUpdate, MB_OK, static_cast<UINT>(-1));
+        impl__AfxMessageBox__YAHIII_Z(kIdFailedToUpdate, MB_OK, kIdFailedToUpdate);
         return FALSE;
     }
     return TRUE;
@@ -1382,19 +1375,21 @@ extern "C" void MS_ABI impl__OnFileSaveCopyAs_COleServerDoc__IEAAXXZ(COleServerD
 }
 
 namespace {
-// A server must not show message boxes while its container works: errors of
-// loading come back as an exception.
-template<class Load> void LoadQuietly(COleServerDoc* document, Load load) {
+// A server must not show message boxes while its container works: the errors of
+// loading and saving come back as an exception.
+template<class Work> void WithoutMessages(COleServerDoc* document, Work work) {
     ++ServerDocAccess::Linking(document).deferErrors;
-    BOOL loaded = FALSE;
+    BOOL done = FALSE;
     try {
-        loaded = load();
+        done = work();
     } catch (...) {
         impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(document, S_OK);
         throw;
     }
     const SCODE sc = impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(document, E_OUTOFMEMORY);
-    if (!loaded) impl__AfxThrowOleException__YAXJ_Z(sc);
+    if (done) return;
+    if (sc == E_OUTOFMEMORY) AfxThrowMemoryException();
+    impl__AfxThrowOleException__YAXJ_Z(sc);
 }
 void PrepareEmbedding(COleServerDoc* document, IStorage* storage) {
     document->DeleteContents();
@@ -1410,7 +1405,7 @@ extern "C" void MS_ABI impl__OnNewEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z
 {
     if (!document) return;
     PrepareEmbedding(document, storage);
-    LoadQuietly(document, [document] { return document->OnNewDocument(); });
+    WithoutMessages(document, [document] { return document->OnNewDocument(); });
     // A new object has to be saved once, even when the user changes nothing.
     document->SetModifiedFlag(TRUE);
     impl__SendInitialUpdate_CDocument__QEAAXXZ(document);
@@ -1425,7 +1420,7 @@ extern "C" void MS_ABI impl__OnOpenEmbedding_COleServerDoc__MEAAXPEAUIStorage___
 {
     if (!document) return;
     PrepareEmbedding(document, storage);
-    LoadQuietly(document, [document] { return document->OnOpenDocument(nullptr); });
+    WithoutMessages(document, [document] { return document->OnOpenDocument(nullptr); });
     document->SetModifiedFlag(FALSE);
     impl__SendInitialUpdate_CDocument__QEAAXXZ(document);
 }
@@ -1438,7 +1433,7 @@ void COleServerDoc::OnOpenEmbedding(IStorage* storage) {
 extern "C" void MS_ABI impl__OnSaveEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(
     COleServerDoc* document, IStorage*)
 {
-    if (document) document->OnSaveDocument(nullptr);
+    if (document) WithoutMessages(document, [document] { return document->OnSaveDocument(nullptr); });
 }
 void COleServerDoc::OnSaveEmbedding(IStorage* storage) {
     impl__OnSaveEmbedding_COleServerDoc__MEAAXPEAUIStorage___Z(this, storage);
@@ -1456,8 +1451,9 @@ extern "C" long MS_ABI impl__GetClassID_XPersistStorage_COleServerDoc__UEAAJPEAU
 extern "C" long MS_ABI impl__IsDirty_XPersistStorage_COleServerDoc__UEAAJXZ(void* part)
 {
     COleServerDoc* document = StorageOwner(part);
-    CmdTargetModuleScope state(document->m_pModuleState);
-    return document->IsModified() ? S_OK : S_FALSE;
+    BOOL modified = FALSE;
+    const HRESULT result = WithErrorCode(document, [&] { modified = document->IsModified(); });
+    return FAILED(result) || modified ? result : S_FALSE;
 }
 
 // Symbol: ?InitNew@XPersistStorage@COleServerDoc@@UEAAJPEAUIStorage@@@Z
@@ -1482,6 +1478,7 @@ extern "C" long MS_ABI impl__Save_XPersistStorage_COleServerDoc__UEAAJPEAUIStora
     auto* storage = static_cast<IStorage*>(target);
     return WithErrorCode(document, [&] {
         if (sameAsLoad && !document->IsModified()) return;
+        if (!sameAsLoad && !storage) AfxThrowInvalidArgException();
         struct Restore {
             COleServerDoc* document;
             IStorage* root;
@@ -1608,10 +1605,12 @@ extern "C" long MS_ABI impl__GetMoniker_XOleObject_COleServerDoc__UEAAJKKPEAPEAU
     void* part, unsigned long assign, unsigned long, void** result)
 {
     if (!result) return E_POINTER;
+    *result = nullptr;
     COleServerDoc* document = ObjectOwner(part);
-    CmdTargetModuleScope state(document->m_pModuleState);
-    *result = document->GetMoniker(static_cast<OLEGETMONIKER>(assign));
-    return *result ? S_OK : E_FAIL;
+    const HRESULT status = WithErrorCode(document, [&] {
+        *result = document->GetMoniker(static_cast<OLEGETMONIKER>(assign));
+    });
+    return FAILED(status) || *result ? status : E_FAIL;
 }
 
 // Symbol: ?InitFromData@XOleObject@COleServerDoc@@UEAAJPEAUIDataObject@@HK@Z
@@ -1619,9 +1618,9 @@ extern "C" long MS_ABI impl__InitFromData_XOleObject_COleServerDoc__UEAAJPEAUIDa
     void* part, void* data, int creation, unsigned long)
 {
     return ItemCall(part, [&](COleServerItem* item) -> HRESULT {
-        COleDataObject source;
+        COleDataObject source;   // empty if the container has no data for the item
         if (data) source.Attach(static_cast<IDataObject*>(data), FALSE);
-        return item->OnInitFromData(data ? &source : nullptr, creation) ? S_OK : E_NOTIMPL;
+        return item->OnInitFromData(&source, creation) ? S_OK : S_FALSE;
     });
 }
 
@@ -1826,7 +1825,7 @@ HRESULT InPlaceWindow(COleServerDoc* document, HWND* window) {
     return *window ? S_OK : E_FAIL;
 }
 
-// The modes are switched by messages, because the container is in the middle of a call.
+// The command is posted, because the container is in the middle of a call.
 HRESULT InPlaceHelpMode(COleServerDoc* document, BOOL enter) {
     ServerCall call(document);
     COleIPFrameWnd* frame = Members(document).m_pInPlaceFrame;
@@ -1836,7 +1835,7 @@ HRESULT InPlaceHelpMode(COleServerDoc* document, BOOL enter) {
         if (!impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(frame)) return E_UNEXPECTED;
         ::PostMessageW(frame->m_hWnd, WM_COMMAND, kIdContextHelp, 0);
     } else {
-        ::PostMessageW(frame->m_hWnd, kExitHelpMode, 0, 0);
+        frame->ExitHelpMode();
     }
     return S_OK;
 }
