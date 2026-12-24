@@ -4,7 +4,7 @@
 #include <map>
 struct Frame:CFrameWndEx{ using CFrameWndEx::m_dockManager; protected: void PostNcDestroy()override{} };
 struct Pane:CDockablePane{ CString nm; int minW=20;
- using CDockablePane::Dock; using CBasePane::m_dwEnabledAlignment; using CDockablePane::m_nLastPercent;using CDockablePane::m_hDefaultSlider;using CDockablePane::m_bHasGripper;
+ using CDockablePane::Dock;using CPane::m_ptClientHotSpot; using CBasePane::m_dwEnabledAlignment; using CDockablePane::m_nLastPercent;using CDockablePane::m_hDefaultSlider;using CDockablePane::m_bHasGripper;
  BOOL Make(CWnd*p,LPCWSTR n,UINT id,DWORD st=CBRS_LEFT,CSize z=CSize(150,120)){ nm=n; BOOL b=Create(n,p,CRect(CPoint(0,0),z),TRUE,id,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|st|CBRS_FLOAT_MULTI); EnableDocking(CBRS_ALIGN_ANY); return b;}
  void GetMinSize(CSize&s)const override{s=CSize(minW,minW);} };
 inline CRect InF(HWND f,HWND w){ CRect r; ::GetWindowRect(w,r); ::MapWindowPoints(0,f,(POINT*)&r,2); return r; }

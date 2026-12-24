@@ -143,33 +143,33 @@ struct IPFrame : COleIPFrameWnd {
     static inline bool s_bar = false; static inline bool s_docbar = false; static inline bool s_failbars = false; static inline bool s_failmenu = false;
     IPFrame() { g_names[this] = "ipframe"; L("IPFrame()"); }
     ~IPFrame() { L("~IPFrame"); }
-    BOOL OnCreateControlBars(CWnd* a, CWnd* b) override { In i("ip.OnCreateControlBars(CWnd) %s %s", a ? a->GetRuntimeClass()->m_lpszClassName : "null", b ? b->GetRuntimeClass()->m_lpszClassName : "null"); return COleIPFrameWnd::OnCreateControlBars(a, b); }
+    BOOL OnCreateControlBars(CWnd* a, CWnd* b) override { if (0) In("ip.OnCreateControlBars(CWnd) %s %s", a ? a->GetRuntimeClass()->m_lpszClassName : "null", b ? b->GetRuntimeClass()->m_lpszClassName : "null"); return COleIPFrameWnd::OnCreateControlBars(a, b); }
     BOOL OnCreateControlBars(CFrameWnd* a, CFrameWnd* b) override { In i("ip.OnCreateControlBars(CFrameWnd) %d %d", a != nullptr, b != nullptr);
         L("frame hwnd%d parent%d temp%d", ::IsWindow(a->m_hWnd), a->GetParent() != nullptr, 0);
         if (s_bar) { SI(bar.CreateEx(this, TBSTYLE_FLAT, WS_CHILD | WS_VISIBLE | CBRS_TOP)); static const UINT ids[] = {0xE101}; CBitmap b1; TBBUTTON tb{0, 200, TBSTATE_ENABLED, 0}; bar.GetToolBarCtrl().AddButtons(1, &tb); bar.SetSizes(CSize(24, 22), CSize(16, 15)); bar.SetBarStyle(CBRS_TOP); bar.SetParent(s_docbar && b ? b : a); bar.SetOwner(this); if (getenv("ADD")) { (s_docbar && b ? b : a)->AddControlBar(&bar); } }
         return !s_failbars && COleIPFrameWnd::OnCreateControlBars(a, b); }
     void RepositionFrame(LPCRECT p, LPCRECT c) override { In i("ip.RepositionFrame %s %s", R(p).c_str(), R(c).c_str()); COleIPFrameWnd::RepositionFrame(p, c); }
-    void RecalcLayout(BOOL b) override { In i("ip.RecalcLayout %d", b); COleIPFrameWnd::RecalcLayout(b); }
+    void RecalcLayout(BOOL b) override {  COleIPFrameWnd::RecalcLayout(b); }
     BOOL BuildSharedMenu() override { In i("ip.BuildSharedMenu"); if (s_failmenu) return FALSE; BOOL r = COleIPFrameWnd::BuildSharedMenu(); L("shared%d ole%d w %ld %ld %ld %ld %ld %ld", m_hSharedMenu != nullptr, m_hOleMenu != nullptr, m_menuWidths.width[0], m_menuWidths.width[1], m_menuWidths.width[2], m_menuWidths.width[3], m_menuWidths.width[4], m_menuWidths.width[5]); return r; }
     void DestroySharedMenu() override { In i("ip.DestroySharedMenu"); COleIPFrameWnd::DestroySharedMenu(); }
-    HMENU GetInPlaceMenu() override { HMENU m = COleIPFrameWnd::GetInPlaceMenu(); L("ip.GetInPlaceMenu %d", m != nullptr); return m; }
+    static inline HMENU s_menu = nullptr; HMENU GetInPlaceMenu() override { HMENU m = COleIPFrameWnd::GetInPlaceMenu(); if (!m) m = IsMenu(s_menu) ? s_menu : nullptr; L("ip.GetInPlaceMenu %d", m != nullptr); return m; }
     void OnRequestPositionChange(LPCRECT r) override { In i("ip.OnRequestPositionChange %s", R(r).c_str()); COleIPFrameWnd::OnRequestPositionChange(r); }
     BOOL LoadFrame(UINT id, DWORD s, CWnd* p, CCreateContext* c) override { In i("ip.LoadFrame %u %lx parent%d ctx%d", id, s, p != nullptr, c != nullptr); if (c) L("ctx doc%s view%d tmpl%d lastview%d frame%d", N(c->m_pCurrentDoc), c->m_pNewViewClass != nullptr, c->m_pNewDocTemplate != nullptr, c->m_pLastView != nullptr, c->m_pCurrentFrame != nullptr); return COleIPFrameWnd::LoadFrame(id, s, p, c); }
     BOOL PreCreateWindow(CREATESTRUCT& cs) override { BOOL r = COleIPFrameWnd::PreCreateWindow(cs); L("ip.PreCreate style%lx ex%lx (%d,%d,%d,%d)", cs.style, cs.dwExStyle, cs.x, cs.y, cs.cx, cs.cy); return r; }
     void ActivateFrame(int n) override { In i("ip.ActivateFrame %d", n); COleIPFrameWnd::ActivateFrame(n); }
     void PostNcDestroy() override { In i("ip.PostNcDestroy"); COleIPFrameWnd::PostNcDestroy(); }
     BOOL DestroyWindow() override { In i("ip.DestroyWindow"); return COleIPFrameWnd::DestroyWindow(); }
-    void Dump() { if (!g_on) return; L("ipframe ui%d frame%d docframe%d main%s doc%s shared%d ole%d pos%s clip%s inside%d preview%d info cb%u mdi%d hwnd%d acc%d/%u vis%d", m_bUIActive, m_lpFrame != nullptr, m_lpDocFrame != nullptr, m_pMainFrame ? "Y" : "null", m_pDocFrame ? "Y" : "null", m_hSharedMenu != nullptr, m_hOleMenu != nullptr, RC(m_rectPos).c_str(), RC(m_rectClip).c_str(), m_bInsideRecalc, m_bPreviewMode, m_frameInfo.cb, m_frameInfo.fMDIApp, m_frameInfo.hwndFrame != nullptr, m_frameInfo.haccel != nullptr, m_frameInfo.cAccelEntries, ::IsWindowVisible(m_hWnd)); }
+    void Dump() { if (!g_on) return; L("ipframe ui%d frame%d docframe%d main%s doc%s shared%d ole%d pos%s clip%s inside%d info cb%u mdi%d hwnd%d acc%d/%u vis%d", m_bUIActive, m_lpFrame != nullptr, m_lpDocFrame != nullptr, m_pMainFrame ? "Y" : "null", m_pDocFrame ? "Y" : "null", m_hSharedMenu != nullptr, m_hOleMenu != nullptr, RC(m_rectPos).c_str(), RC(m_rectClip).c_str(), m_bInsideRecalc, m_frameInfo.cb, m_frameInfo.fMDIApp, m_frameInfo.hwndFrame != nullptr, m_frameInfo.haccel != nullptr, m_frameInfo.cAccelEntries, ::IsWindowVisible(m_hWnd)); }
 };
 struct View : CView {
     DECLARE_DYNCREATE(View)
     View() { g_names[this] = "view"; L("View()"); }
-    ~View() { L("~View"); }
+    
     void OnDraw(CDC*) override {}
     void OnActivateView(BOOL b, CView* a, CView* d) override { In i("view.OnActivateView %d %s %s", b, N(a), N(d)); CView::OnActivateView(b, a, d); }
-    void OnActivateFrame(UINT n, CFrameWnd* f) override { In i("view.OnActivateFrame %u", n); CView::OnActivateFrame(n, f); }
+    void OnActivateFrame(UINT n, CFrameWnd* f) override {  CView::OnActivateFrame(n, f); }
     void OnInitialUpdate() override { In i("view.OnInitialUpdate"); CView::OnInitialUpdate(); }
-    void OnUpdate(CView* s, LPARAM h, CObject* o) override { L("view.OnUpdate %ld", (long)h); }
+    void OnUpdate(CView* s, LPARAM h, CObject* o) override {}
     BOOL PreCreateWindow(CREATESTRUCT& cs) override { return CView::PreCreateWindow(cs); }
     BOOL DestroyWindow() override { L("view.DestroyWindow"); return CView::DestroyWindow(); }
 };
@@ -210,7 +210,7 @@ struct Doc : COleServerDoc {
     BOOL OnSaveDocument(LPCTSTR p) override { In i("doc.OnSaveDocument %ls stg%d same%d remember%d", p ? p : L"(null)", m_lpRootStg != nullptr, m_bSameAsLoad, m_bRemember); BOOL r = COleServerDoc::OnSaveDocument(p); L("-> %d", r); return r; }
     BOOL OnNewDocument() override { In i("doc.OnNewDocument"); BOOL r = COleServerDoc::OnNewDocument(); L("-> %d", r); return r; }
     BOOL OnOpenDocument(LPCTSTR p) override { In i("doc.OnOpenDocument %ls stg%d", p ? p : L"(null)", m_lpRootStg != nullptr); BOOL r = COleServerDoc::OnOpenDocument(p); L("-> %d", r); return r; }
-    void OnCloseDocument() override { In i("doc.OnCloseDocument"); COleServerDoc::OnCloseDocument(); }
+    void OnCloseDocument() override { In i("doc.OnCloseDocument ipframe%d auto%d", m_pInPlaceFrame != nullptr, m_bAutoDelete); COleServerDoc::OnCloseDocument(); }
     void DeleteContents() override { In i("doc.DeleteContents"); COleServerDoc::DeleteContents(); }
     LPMONIKER GetMoniker(OLEGETMONIKER a) override { In i("doc.GetMoniker %d", a); return COleServerDoc::GetMoniker(a); }
     COleServerItem* OnGetLinkedItem(LPCTSTR n) override { In i("doc.OnGetLinkedItem %ls", n ? n : L"(null)"); return COleServerDoc::OnGetLinkedItem(n); }
@@ -228,7 +228,7 @@ struct Doc : COleServerDoc {
     void Serialize(CArchive& ar) override { L("doc.Serialize store%d", ar.IsStoring()); if (ar.IsStoring()) ar << value; else ar >> value; }
     void SetModifiedFlag(BOOL b) override { L("doc.SetModifiedFlag %d", b); COleServerDoc::SetModifiedFlag(b); }
     BOOL IsModified() override { BOOL b = COleServerDoc::IsModified(); L("doc.IsModified %d", b); return b; }
-    void UpdateFrameCounts() override { L("doc.UpdateFrameCounts"); COleServerDoc::UpdateFrameCounts(); }
+    void UpdateFrameCounts() override {  COleServerDoc::UpdateFrameCounts(); }
     void SetTitle(LPCTSTR s) override { L("doc.SetTitle '%ls'", s ? s : L"(null)"); COleServerDoc::SetTitle(s); }
     void SetPathName(LPCTSTR s, BOOL b) override { L("doc.SetPathName '%ls' %d", s ? s : L"(null)", b); COleServerDoc::SetPathName(s, b); }
     void OnShowViews(BOOL b) override { In i("doc.OnShowViews %d", b); COleServerDoc::OnShowViews(b); }
@@ -236,10 +236,10 @@ struct Doc : COleServerDoc {
     void ReportSaveLoadException(LPCTSTR p, CException* e, BOOL b, UINT id) override { In i("doc.ReportSaveLoadException %s %d %x", e->GetRuntimeClass()->m_lpszClassName, b, id); COleServerDoc::ReportSaveLoadException(p, e, b, id); }
     void OnIdle() override { L("doc.OnIdle"); COleServerDoc::OnIdle(); }
     void OnFinalRelease() override { In i("doc.OnFinalRelease"); COleServerDoc::OnFinalRelease(); }
-    void OnChangedViewList() override { In i("doc.OnChangedViewList"); COleServerDoc::OnChangedViewList(); }
+    void OnChangedViewList() override {  COleServerDoc::OnChangedViewList(); }
     int value = 0; void m_bEmb() { CDocument::m_bEmbedded = TRUE; }
-    using COleServerDoc::m_pInPlaceFrame; using COleServerDoc::m_lpClientSite; using COleServerDoc::m_strHostObj; using COleServerDoc::m_bCntrVisible; using COleServerDoc::m_bClosing; using COleServerDoc::m_pEmbeddedItem; using COleServerDoc::m_pOrigParent; using COleServerDoc::m_dwOrigStyle; using COleServerDoc::m_dwOrigStyleEx; using COleServerDoc::m_pDocObjectServer; using COleServerDoc::ConnectView; using COleServerDoc::NotifyAllItems; using COleServerDoc::SaveModifiedPrompt; using COleServerDoc::OnFileUpdate; using COleServerDoc::OnFileSaveCopyAs; using COleServerDoc::OnUpdateFileUpdate; using COleServerDoc::OnUpdateFileExit; using COleServerDoc::UpdateUsingHostObj; using COleDocument::m_lpRootStg; using COleDocument::m_bRemember; using COleDocument::m_bSameAsLoad; using CDocument::m_strPathName; using CDocument::m_bModified; using CDocument::m_strTitle; using CDocument::m_pDocTemplate; using COleServerDoc::GetDefaultMenu; using COleServerDoc::GetDefaultAccelerator;
-    void State(const char* tag) { L("%s: act%d ref%ld embedded%d site%d host'%ls' cntrvis%d closing%d item%d frame%d orig%d docobj%d mod%d stg%d compound%d same%d remember%d title'%ls' path'%ls' userctrl%d visiblelock%d", tag, m_pInPlaceFrame ? AfxGetThread()->m_pActiveWnd == m_pInPlaceFrame : AfxGetThread()->m_pActiveWnd != nullptr, m_dwRef, CDocument::m_bEmbedded, m_lpClientSite != nullptr, host ? L"" : (LPCWSTR)m_strHostObj, m_bCntrVisible, m_bClosing, m_pEmbeddedItem != nullptr, m_pInPlaceFrame != nullptr, m_pOrigParent != nullptr, m_pDocObjectServer != nullptr, m_bModified, m_lpRootStg != nullptr, m_bCompoundFile, m_bSameAsLoad, m_bRemember, m_strTitle.GetString(), m_strPathName.GetString(), AfxOleGetUserCtrl(), m_bVisibleLock); }
+    using COleServerDoc::m_pInPlaceFrame; using COleServerDoc::m_lpClientSite; using COleServerDoc::m_strHostObj; using COleServerDoc::m_bCntrVisible; using COleServerDoc::m_bClosing; using COleServerDoc::m_pEmbeddedItem; using COleServerDoc::m_pOrigParent; using COleServerDoc::m_dwOrigStyle; using COleServerDoc::m_dwOrigStyleEx; using COleServerDoc::m_pDocObjectServer; using COleServerDoc::ConnectView; using COleServerDoc::NotifyAllItems; using COleServerDoc::SaveModifiedPrompt; using COleServerDoc::OnFileUpdate; using COleServerDoc::OnFileSaveCopyAs; using COleServerDoc::OnUpdateFileUpdate; using COleServerDoc::OnUpdateFileExit; using COleServerDoc::UpdateUsingHostObj; using COleDocument::m_lpRootStg; using COleLinkingDoc::m_dwRegister; using COleLinkingDoc::m_lpMonikerROT; using COleLinkingDoc::m_strMoniker; using COleLinkingDoc::m_bVisibleLock; using COleLinkingDoc::m_bDeferErrors; using COleDocument::m_bRemember; using COleDocument::m_bSameAsLoad; using CDocument::m_strPathName; using CDocument::m_bModified; using CDocument::m_strTitle; using CDocument::m_pDocTemplate; using COleServerDoc::GetDefaultMenu; using COleServerDoc::GetDefaultAccelerator;
+    void State(const char* tag) { L("%s: act%d ref%ld embedded%d site%d host'%ls' cntrvis%d closing%d item%d frame%d orig%d docobj%d mod%d stg%d compound%d same%d remember%d title'%ls' path'%ls' userctrl%d ", tag, m_pInPlaceFrame ? AfxGetThread()->m_pActiveWnd == m_pInPlaceFrame : AfxGetThread()->m_pActiveWnd != nullptr, m_dwRef, CDocument::m_bEmbedded, m_lpClientSite != nullptr, host ? L"" : (LPCWSTR)m_strHostObj, m_bCntrVisible, m_bClosing, m_pEmbeddedItem != nullptr, m_pInPlaceFrame != nullptr, m_pOrigParent != nullptr, m_pDocObjectServer != nullptr, m_bModified, m_lpRootStg != nullptr, m_bCompoundFile, m_bSameAsLoad, m_bRemember, m_strTitle.GetString(), m_strPathName.GetString(), AfxOleGetUserCtrl()); }
     static inline bool host = false;   // skip the host object string
     IPFrame* Frame() { return (IPFrame*)m_pInPlaceFrame; }
 };
@@ -257,7 +257,7 @@ struct Tmpl : CSingleDocTemplate {
     BOOL GetDocString(CString& s, enum DocStringIndex i) const override { return AfxExtractSubString(s, str, (int)i); }
     CFrameWnd* CreateNewFrame(CDocument* d, CFrameWnd* o) override { In i("tmpl.CreateNewFrame"); auto* f = new Main; f->Create(nullptr, L"main", WS_OVERLAPPEDWINDOW, CRect(0, 0, 300, 200)); CCreateContext c{}; c.m_pCurrentDoc = d; c.m_pNewViewClass = RUNTIME_CLASS(View); f->CreateView(&c, AFX_IDW_PANE_FIRST); return f; }
     void Menus() { auto mk = [](LPCWSTR a, LPCWSTR b) { HMENU m = CreateMenu(); AppendMenuW(m, MF_STRING, 201, a); AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, 202, b); AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING, 203, L"SHelp"); return m; };
-        m_hMenuInPlaceServer = mk(L"SEdit", L"SObject"); m_hMenuEmbedding = CreateMenu(); AppendMenuW(m_hMenuEmbedding, MF_STRING, 201, L"Emb"); ACCEL a{FVIRTKEY, VK_F5, 201}; m_hAccelInPlaceServer = CreateAcceleratorTable(&a, 1); }
+        m_hMenuInPlaceServer = mk(L"SEdit", L"SObject"); m_hMenuEmbedding = CreateMenu(); AppendMenuW(m_hMenuEmbedding, MF_STRING, 201, L"Emb"); ACCEL a{FVIRTKEY, VK_F5, 201}; m_hAccelInPlaceServer = CreateAcceleratorTable(&a, 1); IPFrame::s_menu = m_hMenuInPlaceServer; }
 };
 inline const CLSID kClsid = {0x7a6d1c31, 0x4d10, 0x4b0c, {0x9a, 0x11, 0x61, 0x22, 0x5b, 0x0c, 0x3d, 0x55}};
 inline HWND Host(int x = 0, int y = 0, int w = 640, int h = 480, HWND p = nullptr) { return CreateWindowW(L"STATIC", L"", (p ? WS_CHILD : WS_POPUP) | WS_VISIBLE | WS_CLIPCHILDREN, x, y, w, h, p, nullptr, nullptr, nullptr); }
@@ -266,7 +266,7 @@ struct Fixture {
     COleObjectFactory* fac = nullptr;
     Fixture() { t = new Tmpl; t->Menus(); host = Host(); docw = Host(20, 40, 500, 300, host); site.frame.w = host; site.doc.w = docw; site.w = docw;
         CreateILockBytesOnHGlobal(nullptr, TRUE, &bytes); StgCreateDocfileOnILockBytes(bytes, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &stg); WriteClassStg(stg, kClsid); }
-    Doc* Make(bool factory = true) { Doc* d = (Doc*)t->OpenDocumentFile(nullptr, FALSE); if (factory) { if (!fac) fac = new COleObjectFactory(kClsid, RUNTIME_CLASS(Doc), FALSE, L"Probe.Doc"); d->m_pFactory = fac; } return d; }
+    Doc* Make(bool factory = true) { Doc* d = (Doc*)t->OpenDocumentFile(nullptr, FALSE); if (factory) { if (!fac) fac = new COleObjectFactory(kClsid, RUNTIME_CLASS(Doc), FALSE, L"Probe.Doc"); bool on = g_on; g_on = false; d->Register(fac, nullptr); g_on = on; } return d; }
 };
 inline void Pump(int n = 50) { MSG m; while (n-- && PeekMessage(&m, nullptr, 0, 0, PM_REMOVE)) { if (!AfxPreTranslateMessage(&m)) { TranslateMessage(&m); DispatchMessage(&m); } } }
 #define MAIN(...) App app; int main() { setvbuf(stdout, nullptr, _IONBF, 0); if (!AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0) || !AfxOleInit()) return 2; app.m_pszAppName = _tcsdup(L"ProbeApp"); try { __VA_ARGS__ } catch (CException* e) { printf("UNCAUGHT %s\n", e->GetRuntimeClass()->m_lpszClassName); } puts("done"); ::TerminateProcess(::GetCurrentProcess(), 0); }

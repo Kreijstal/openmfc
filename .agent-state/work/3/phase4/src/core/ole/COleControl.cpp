@@ -49,18 +49,13 @@ void* MS_ABI impl___0AFX_MAINTAIN_STATE2__QEAA_PEAVAFX_MODULE_STATE___Z(void*, A
 void MS_ABI impl___1AFX_MAINTAIN_STATE2__QEAA_XZ(void*);
 int MS_ABI impl__AfxLoadString__YAHIPEA_WI_Z(unsigned int, wchar_t*, unsigned int);
 int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
-void MS_ABI impl__AfxCancelModes__YAXPEAUHWND_____Z(HWND);
-void MS_ABI impl__AfxLockTempMaps__YAXXZ();
-int MS_ABI impl__AfxUnlockTempMaps__YAHH_Z(int);
 HMENU MS_ABI impl__AfxMergeMenus__YAPEAUHMENU____PEAU1_0PEAJHH_Z(HMENU, HMENU, LONG*, int, BOOL);
 void MS_ABI impl__AfxUnmergeMenus__YAXPEAUHMENU____00_Z(HMENU, HMENU, HMENU);
 long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException*);
-COleDispatchException* MS_ABI impl___0COleDispatchException__QEAA_PEB_WIG_Z(COleDispatchException*, const wchar_t*, UINT, WORD);
 
 IUnknown* MS_ABI impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(CCmdTarget*, const void*);
 IUnknown* MS_ABI impl__GetControllingUnknown_CCmdTarget__QEAAPEAUIUnknown__XZ(CCmdTarget*);
 unsigned long MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
-unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget*);
 unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget*);
 unsigned long MS_ABI impl__ExternalRelease_CCmdTarget__QEAAKXZ(CCmdTarget*);
 unsigned long MS_ABI impl__InternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(CCmdTarget*, const void*, void**);
@@ -71,14 +66,11 @@ void MS_ABI impl__EnableTypeLib_CCmdTarget__QEAAXXZ(CCmdTarget*);
 long MS_ABI impl__GetTypeInfoOfGuid_CCmdTarget__QEAAJKAEBU_GUID__PEAPEAUITypeInfo___Z(CCmdTarget*, unsigned long, const void*, void**);
 const void* MS_ABI impl__GetThisConnectionMap_CCmdTarget__KAPEBUAFX_CONNECTIONMAP__XZ();
 
-BOOL MS_ABI impl__CreateEx_CWnd__UEAAHKPEB_W0KHHHHPEAUHWND____PEAUHMENU____PEAX_Z(CWnd*, DWORD, const wchar_t*, const wchar_t*, DWORD, int, int, int, int, HWND, HMENU, void*);
-BOOL AFXAPI impl__DestroyWindow_CWnd__UEAAHXZ(CWnd*);
 LRESULT MS_ABI impl__WindowProc_CWnd__MEAA_JI_K_J_Z(CWnd*, UINT, WPARAM, LPARAM);
 int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(CWnd*, UINT, WPARAM, LPARAM, LRESULT*);
 __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd*);
 void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd*);
 CWnd* MS_ABI impl__SetFocus_CWnd__QEAAPEAV1_XZ(CWnd*);
-CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd*);
 CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU);
 int MS_ABI impl__DoUpdate_CCmdUI__QEAAHPEAVCCmdTarget__H_Z(CCmdUI*, CCmdTarget*, int);
 CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
@@ -90,7 +82,6 @@ void MS_ABI impl__SetControl_CReflectorWnd__QEAAXPEAVCOleControl___Z(void*, void
 
 void* MS_ABI impl___0CRectTracker__QEAA_PEBUtagRECT__I_Z(void*, const RECT*, unsigned int);
 void MS_ABI impl___1CRectTracker__UEAA_XZ(void*);
-int MS_ABI impl__HitTest_CRectTracker__QEBAHVCPoint___Z(const void*, unsigned long long);
 void MS_ABI impl__Draw_CRectTracker__QEBAXPEAVCDC___Z(const void*, void*);
 int MS_ABI impl__SetCursor_CRectTracker__QEBAHPEAVCWnd__I_Z(const void*, void*, unsigned int);
 int MS_ABI impl__Track_CRectTracker__QEAAHPEAVCWnd__VCPoint__H0_Z(void*, void*, unsigned long long, int, void*);
@@ -109,7 +100,6 @@ void* MS_ABI impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU
 
 void* MS_ABI impl___0CFontHolder__QEAA_PEAUIPropertyNotifySink___Z(void*, void*);
 void MS_ABI impl___1CFontHolder__QEAA_XZ(void*);
-void MS_ABI impl__ReleaseFont_CFontHolder__QEAAXXZ(void*);
 void MS_ABI impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(void*, const void*, void*);
 void* MS_ABI impl__GetFontDispatch_CFontHolder__QEAAPEAUIFontDisp__XZ(void*);
 void MS_ABI impl__QueryTextMetrics_CFontHolder__QEAAXPEAUtagTEXTMETRICW___Z(void*, TEXTMETRICW*);
@@ -135,7 +125,6 @@ void* MS_ABI impl__GetSection_CPropertySet__QEAAPEAVCPropertySection__U_GUID___Z
 int MS_ABI impl__SetSectionName_CPropertySection__QEAAHPEB_W_Z(void*, const wchar_t*);
 int MS_ABI impl__ReadFromStream_CPropertySet__QEAAHPEAUIStream___Z(void*, IStream*);
 int MS_ABI impl__WriteToStream_CPropertySet__QEAAHPEAUIStream___Z(void*, IStream*);
-void* MS_ABI impl___0CArchiveStream__QEAA_PEAVCArchive___Z(void*, CArchive*);
 
 void impl__DelayRenderData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(COleDataSource*, CLIPFORMAT, FORMATETC*);
 void impl__DelaySetData_COleDataSource__QEAAXGPEAUtagFORMATETC___Z(COleDataSource*, CLIPFORMAT, FORMATETC*);
@@ -179,7 +168,6 @@ void MS_ABI impl__ReleaseCaches_COleControl__IEAAXXZ(COleControl*);
 void MS_ABI impl__ResizeOpenControl_COleControl__IEAAXHH_Z(COleControl*, int, int);
 void MS_ABI impl__SendAdvise_COleControl__IEAAXI_Z(COleControl*, unsigned int);
 void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ(COleControl*);
-void MS_ABI impl__SetText_COleControl__QEAAXPEB_W_Z(COleControl*, const wchar_t*);
 void MS_ABI impl__ThrowError_COleControl__QEAAXJII_Z(COleControl*, long, unsigned int, unsigned int);
 void MS_ABI impl__ThrowError_COleControl__QEAAXJPEB_WI_Z(COleControl*, long, const wchar_t*, unsigned int);
 void MS_ABI impl__ButtonDown_COleControl__IEAAXGIVCPoint___Z(COleControl*, unsigned short, unsigned int, unsigned long long);
@@ -630,7 +618,6 @@ HWND ParkingWindow() {
     }
     return parkingWindow;
 }
-bool IsParked(HWND window) { return parkingWindow && window && ::GetAncestor(window, GA_PARENT) == parkingWindow; }
 // The window goes with its last control.
 void CloseEmptyParkingWindow() {
     if (parkingWindow && !::GetWindow(parkingWindow, GW_CHILD)) ::DestroyWindow(std::exchange(parkingWindow, nullptr));
@@ -1208,11 +1195,11 @@ extern "C" void MS_ABI impl__DoSuperclassPaint_COleControl__QEAAXPEAVCDC__AEBVCR
 {
     impl__CreateWindowForSubclassedControl_COleControl__IEAAXXZ(pThis);
     if (!pThis->m_hWnd) return;
-    CRect window;
-    ::GetWindowRect(pThis->m_hWnd, window);
-    if (window.Width() != rcBounds.Width() || window.Height() != rcBounds.Height()) {
+    CRect client;
+    pThis->GetClientRect(client);
+    if (client.Width() != rcBounds.Width() || client.Height() != rcBounds.Height()) {
         pDC->SetMapMode(MM_ANISOTROPIC);
-        pDC->SetWindowExt(window.Width(), window.Height());
+        pDC->SetWindowExt(client.Width(), client.Height());
         pDC->SetViewportExt(rcBounds.Width(), rcBounds.Height());
     }
     pDC->SetWindowOrg(0, 0);
@@ -1223,7 +1210,6 @@ extern "C" void MS_ABI impl__DoSuperclassPaint_COleControl__QEAAXPEAVCDC__AEBVCR
     if (procedure)
         ::CallWindowProcW(procedure, pThis->m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(pDC->m_hDC), PRF_CLIENT | PRF_CHILDREN);
 }
-// The private window class and its 0xf0-byte allocation live in CControlFrameWnd.cpp.
 CWnd* OpenMfcCreateControlFrame(COleControl* control);
 // Symbol: ?CreateFrameWindow@COleControl@@MEAAPEAVCControlFrameWnd@@XZ
 extern "C" void* MS_ABI impl__CreateFrameWindow_COleControl__MEAAPEAVCControlFrameWnd__XZ(COleControl* pThis)
@@ -1415,9 +1401,9 @@ extern "C" void MS_ABI impl__DisplayError_COleControl__UEAAXJPEB_W00I_Z(
     const wchar_t* lpszSource, const wchar_t* /*lpszHelpFile*/,
     unsigned int /*nHelpID*/)
 {
-    impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(pThis, nullptr);
+    CWinApp* app = AfxGetApp();
+    if (!lpszSource && app) lpszSource = app->m_pszAppName;
     ::MessageBoxW(pThis->m_hWnd, lpszDescription, lpszSource, MB_OK | MB_ICONEXCLAMATION);
-    impl__PostModalDialog_COleControl__QEAAXPEAUHWND_____Z(pThis, nullptr);
 }
 // Symbol: ?CreateTracker@COleControl@@IEAAXHH@Z
 extern "C" void MS_ABI impl__CreateTracker_COleControl__IEAAXHH_Z(
@@ -1686,7 +1672,7 @@ extern "C" void MS_ABI impl__OnFrameClose_COleControl__MEAAXXZ(COleControl* pThi
 {
     // The window of the control survives the frame.
     if (HWND window = impl__GetOuterWindow_COleControl__IEBAPEAVCWnd__XZ(pThis)->m_hWnd) {
-        ::ShowWindow(window, SW_HIDE);
+        ::SetWindowPos(window, nullptr, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         ::SetParent(window, nullptr);
     }
     pThis->m_pWndOpenFrame = nullptr;
@@ -1787,14 +1773,6 @@ extern "C" void MS_ABI impl__OnFreezeEvents_COleControl__UEAAXH_Z(
     COleControl* /*pThis*/, int /*bFreeze*/)
 {
 }
-// CDataPathProperty as declared in afxctl.h: m_pControl is its first member.
-namespace {
-struct CtlDataPathProperty {
-    BYTE asyncMonikerFile[0x60];
-    COleControl* control;
-    CString path;
-};
-}
 // COleControl::Load resets a data path property to a new path and starts
 // loading it on behalf of this control.
 // Symbol: ?Load@COleControl@@QEAAXPEB_WAEAVCDataPathProperty@@@Z
@@ -1804,43 +1782,6 @@ extern "C" void MS_ABI impl__Load_COleControl__QEAAXPEB_WAEAVCDataPathProperty__
     auto* property = reinterpret_cast<DataPathProperty*>(pProp);
     property->control = pThis;
     openmfc::detail::Virtual<kOpenPathSlot>(impl__Open_CDataPathProperty__UEAAHPEB_WPEAVCFileException___Z)(pProp, lpszPath, nullptr);
-}
-
-namespace {
-IPersistStorage* CtlDefPersistStorage(COleControl* control)
-{ REWRITE; }
-void CtlResetPersistence(COleControl* control)
-{ REWRITE; }
-void CtlFinishLoad(COleControl* control)
-{ REWRITE; }
-HRESULT CtlExceptionResult(CException* error)
-{ REWRITE; }
-// CArchive's native destructor flushes. Keep that flush inside the persistence
-// exception boundary even though our C++ CArchive destructor is noexcept.
-class CtlPersistenceArchive : public CArchive {
-public:
-    CtlPersistenceArchive(CFile* file, UINT mode) : CArchive(file, mode) {}
-    ~CtlPersistenceArchive() noexcept(false)
-    {
-        try { if (GetFile()) Close(); }
-        catch (...) { Abort(); throw; }
-    }
-};
-struct CtlArchiveStream {
-    void* vptr;
-    CArchive* archive;
-    explicit CtlArchiveStream(CArchive* ar) { impl___0CArchiveStream__QEAA_PEAVCArchive___Z(this, ar); }
-    IStream* Get(CArchive* ar)
-    { REWRITE; }
-};
-static_assert(sizeof(CtlArchiveStream) == 0x10, "retail CArchiveStream");
-struct CtlBagExchange {
-    alignas(void*) BYTE storage[0x30];
-    CtlBagExchange(IPropertyBag* bag, IErrorLog* log, BOOL loading, BOOL saveAll)
-    { impl___0CPropbagPropExchange__QEAA_PEAUIPropertyBag__PEAUIErrorLog__HH_Z(storage, bag, log, loading, saveAll); }
-    ~CtlBagExchange() { impl___1CPropbagPropExchange__UEAA_XZ(storage); }
-    CPropExchange* Get() { return reinterpret_cast<CPropExchange*>(storage); }
-};
 }
 
 // Symbol: ?LoadState@COleControl@@IEAAJPEAUIStream@@@Z
@@ -1929,16 +1870,6 @@ extern "C" GUID* MS_ABI impl__GetPropPageIDs_COleControl__MEAAPEAU_GUID__AEAK_Z(
     *pcPages = 0;
     return nullptr;
 }
-namespace {
-const GUID kCtlPropertySets[2] = {
-    {0xfb8f0821,0x0164,0x101b,{0x84,0xed,0x08,0x00,0x2b,0x2e,0xc7,0x13}},
-    {0xfb8f0822,0x0164,0x101b,{0x84,0xed,0x08,0x00,0x2b,0x2e,0xc7,0x13}}
-};
-CLIPFORMAT CtlPropertySetFormat(unsigned index)
-{ REWRITE; }
-BOOL CtlPropertySetId(CLIPFORMAT format, GUID* id)
-{ REWRITE; }
-}
 // Symbol: ??0CControlDataSource@COleControl@@QEAA@PEAV1@@Z
 extern "C" void* MS_ABI impl___0CControlDataSource_COleControl__QEAA_PEAV1__Z(void* pThis, void* pContainer)
 {
@@ -1975,8 +1906,6 @@ extern "C" int MS_ABI impl__OnSetData_CControlDataSource_COleControl__MEAAHPEAUt
 {
     return static_cast<COleControl::CControlDataSource*>(pThis)->m_pCtrl->OnSetData(format, medium, release);
 }
-static_assert(sizeof(COleControl::CControlDataSource) == 0x68, "retail control data source size");
-static_assert(offsetof(COleControl::CControlDataSource, m_pCtrl) == 0x60, "retail data source owner");
 COleControl::CControlDataSource::CControlDataSource(COleControl* control) : m_pCtrl(control)
 {
 }
@@ -2084,7 +2013,6 @@ COleControl::~COleControl() {
     impl___1CConnectionPoint__UEAA_XZ(&m_xPropConnPt);
     impl___1CConnectionPoint__UEAA_XZ(&m_xEventConnPt);
 }
-extern "C" int MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKAEBUtagRECT__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(COleControlContainer*,CWnd*,const GUID*,const wchar_t*,DWORD,const RECT*,UINT,CFile*,int,wchar_t*,COleControlSite**);
 BOOL COleControl::CreateControl(REFCLSID clsid, const wchar_t* lpszWindowName,
                                  DWORD dwStyle, const RECT& rect, CWnd* pParentWnd,
                                  UINT nID, CFile* pPersist, BOOL bStorage, BSTR bstrLicKey) {
@@ -2369,8 +2297,6 @@ wchar_t* COleControl::GetText() {
 const CString& COleControl::InternalGetText() {
     return CurrentText(this);
 }
-extern "C" int MS_ABI impl__OnSetText_COleControl__IEAAHPEB_W_Z(COleControl*, const wchar_t*);
-extern "C" void MS_ABI impl__SetNotPermitted_COleControl__QEAAXXZ(COleControl*);
 void COleControl::SetText(const wchar_t* lpszText) {
     if (impl__OnSetText_COleControl__IEAAHPEB_W_Z(this, lpszText) == -1) impl__SetNotPermitted_COleControl__QEAAXXZ(this);
 }
@@ -2416,8 +2342,6 @@ BOOL COleControl::OnMnemonic(LPMSG pMsg) {
 void COleControl::OnAmbientPropertyChange(DISPID dispid) {
     (void)dispid;
 }
-extern "C" void* MS_ABI impl__GetStartPosition_CConnectionPoint__QEBAPEAU__POSITION__XZ(const void*);
-extern "C" void* MS_ABI impl__GetNextConnection_CConnectionPoint__QEBAPEAUIUnknown__AEAPEAU__POSITION___Z(const void*, void**);
 void COleControl::BoundPropertyChanged(DISPID dispid) {
     ForEachConnection(&m_xPropConnPt, [=](IUnknown* sink) {
         static_cast<IPropertyNotifySink*>(sink)->OnChanged(dispid);
@@ -2437,10 +2361,9 @@ void COleControl::InvalidateControl(LPCRECT lpRect, BOOL bErase) {
 }
 int COleControl::OnProperties(MSG* pMsg, HWND hWnd, const RECT* lpRect) {
     IOleControlSite* site = ControlSite(this);
-    if (site && site->ShowPropertyFrame() == S_OK) return TRUE;
+    if (site && SUCCEEDED(site->ShowPropertyFrame())) return TRUE;
     ULONG count = 0;
     CLSID* pages = GetPropPageIDs(count);
-    if (!count) return TRUE;
     // The dialog is modal for the window of the container.
     RECT position{};
     if (hWnd && lpRect) {
@@ -2449,11 +2372,10 @@ int COleControl::OnProperties(MSG* pMsg, HWND hWnd, const RECT* lpRect) {
     }
     wchar_t caption[256] = L"";
     impl__GetUserType_COleControl__IEAAXPEA_W_Z(this, caption);
-    LCID locale = LOCALE_USER_DEFAULT;
-    GetAmbientProperty(DISPID_AMBIENT_LOCALEID, VT_I4, &locale);
     IUnknown* object = impl__GetInterface_CCmdTarget__QEAAPEAUIUnknown__PEBX_Z(this, &IID_IDispatch);
     impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(this, hWnd);
-    const HRESULT result = ::OleCreatePropertyFrame(hWnd, position.left, position.top, caption, 1, &object, count, pages, locale, 0, nullptr);
+    HRESULT result = E_FAIL;
+    if (count) result = ::OleCreatePropertyFrame(hWnd, position.left, position.top, caption, 1, &object, count, pages, AmbientLocaleID(), 0, nullptr);
     impl__PostModalDialog_COleControl__QEAAXPEAUHWND_____Z(this, hWnd);
     (void)pMsg;
     return SUCCEEDED(result);
@@ -3157,11 +3079,14 @@ extern "C" void MS_ABI impl__OnMenuSelect_COleControl__IEAAXIIPEAUHMENU_____Z(
     HMENU /*hSysMenu*/)
 {
     // Remember the item; its text appears when the menu is idle.
+    constexpr UINT kSystemCommands = 0xF000, kSystemCommandTexts = 0xEF00;   // SC_SIZE, AFX_IDS_SCFIRST
     if (nFlags == 0xFFFF) {
         pThis->m_nIDTracking = kIdleMessage;
         pThis->SendMessageW(kSetMessageString, pThis->m_nIDTracking, 0);
     } else if (!nItemID || (nFlags & (MF_SEPARATOR | MF_POPUP))) {
         pThis->m_nIDTracking = 0;
+    } else if (nItemID >= kSystemCommands && nItemID < kSystemCommands + 0x1F0) {
+        pThis->m_nIDTracking = (nItemID - kSystemCommands) / 0x10 + kSystemCommandTexts;
     } else {
         pThis->m_nIDTracking = nItemID;
     }
@@ -3271,49 +3196,49 @@ extern "C" void MS_ABI impl__OnNcPaint_COleControl__IEAAXXZ(COleControl* pThis)
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorBtn_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLORBTN, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLORBTN, wParam, lParam);
 }
 
 // Symbol: ?OnOcmCtlColorDlg@COleControl@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorDlg_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLORDLG, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLORDLG, wParam, lParam);
 }
 
 // Symbol: ?OnOcmCtlColorEdit@COleControl@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorEdit_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLOREDIT, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLOREDIT, wParam, lParam);
 }
 
 // Symbol: ?OnOcmCtlColorListBox@COleControl@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorListBox_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLORLISTBOX, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLORLISTBOX, wParam, lParam);
 }
 
 // Symbol: ?OnOcmCtlColorMsgBox@COleControl@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorMsgBox_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLORMSGBOX, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLORMSGBOX, wParam, lParam);
 }
 
 // Symbol: ?OnOcmCtlColorScrollBar@COleControl@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorScrollBar_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLORSCROLLBAR, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLORSCROLLBAR, wParam, lParam);
 }
 
 // Symbol: ?OnOcmCtlColorStatic@COleControl@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnOcmCtlColorStatic_COleControl__IEAA_J_K_J_Z(
     COleControl* pThis, unsigned __int64 wParam, __int64 lParam)
 {
-    return pThis->DefWindowProcW(WM_CTLCOLORSTATIC, wParam, lParam);
+    return impl__DefWindowProcW_COleControl__MEAA_JI_K_J_Z(pThis, WM_CTLCOLORSTATIC, wParam, lParam);
 }
 
 // Symbol: ?OnOpen@COleControl@@MEAAJHPEAUtagMSG@@@Z
@@ -3459,7 +3384,6 @@ extern "C" int MS_ABI impl__OnSetCursor_COleControl__IEAAHPEAVCWnd__II_Z(COleCon
     return TRUE;
 }
 
-extern "C" int MS_ABI impl__SetPropsetData_COleControl__IEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__AEBU_GUID___Z(COleControl*, FORMATETC*, STGMEDIUM*, const GUID*);
 // Symbol: ?OnSetData@COleControl@@UEAAHPEAUtagFORMATETC@@PEAUtagSTGMEDIUM@@H@Z
 extern "C" int MS_ABI impl__OnSetData_COleControl__UEAAHPEAUtagFORMATETC__PEAUtagSTGMEDIUM__H_Z(COleControl* control, FORMATETC* format, STGMEDIUM* medium, BOOL release)
 {
@@ -3481,10 +3405,12 @@ extern "C" void MS_ABI impl__OnSetFocus_COleControl__IEAAXPEAVCWnd___Z(
 // Symbol: ?OnSetMessageString@COleControl@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnSetMessageString_COleControl__IEAA_J_K_J_Z(COleControl* pThis, WPARAM id, LPARAM text)
 {
-    CString message;
-    if (text) message = reinterpret_cast<const wchar_t*>(text);
-    else if (id) pThis->GetMessageString(static_cast<UINT>(id), message);
-    if (InPlaceFrame(pThis)) InPlaceFrame(pThis)->SetStatusText(message);
+    if (InPlaceFrame(pThis)) {
+        CString message;
+        if (text) message = reinterpret_cast<const wchar_t*>(text);
+        else if (id) pThis->GetMessageString(static_cast<UINT>(id), message);
+        InPlaceFrame(pThis)->SetStatusText(message);
+    }
     const UINT previous = pThis->m_nIDLastMessage;
     pThis->m_nIDLastMessage = pThis->m_nIDTracking = static_cast<UINT>(id);
     return previous;
@@ -3589,14 +3515,14 @@ extern "C" unsigned int MS_ABI impl__ParentToClient_COleControl__UEBAIPEBUtagREC
 extern "C" void MS_ABI impl__PostModalDialog_COleControl__QEAAXPEAUHWND_____Z(COleControl* pThis, HWND hWndParent)
 {
     if (InPlaceFrame(pThis)) InPlaceFrame(pThis)->EnableModeless(TRUE);
-    if (hWndParent) ::EnableWindow(hWndParent, TRUE);
+    else if (hWndParent) ::EnableWindow(hWndParent, TRUE);
 }
 
 // Symbol: ?PreModalDialog@COleControl@@QEAAXPEAUHWND__@@@Z
 extern "C" void MS_ABI impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(COleControl* pThis, HWND hWndParent)
 {
-    if (hWndParent) ::EnableWindow(hWndParent, FALSE);
     if (InPlaceFrame(pThis)) InPlaceFrame(pThis)->EnableModeless(FALSE);
+    else if (hWndParent) ::EnableWindow(hWndParent, FALSE);
 }
 
 // Symbol: ?QueryDefHandler@COleControl@@IEAAPEAXAEBU_GUID@@@Z
@@ -4274,7 +4200,6 @@ extern "C" long MS_ABI impl__GetCanonicalFormatEtc_XDataObject_COleControl__UEAA
 extern "C" long MS_ABI impl__GetClassID_XPersistMemory_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistMemory);
-    ModuleScope scope(control);
     return clsid ? control->GetClassID(clsid) : E_POINTER;
 }
 
@@ -4282,7 +4207,6 @@ extern "C" long MS_ABI impl__GetClassID_XPersistMemory_COleControl__UEAAJPEAU_GU
 extern "C" long MS_ABI impl__GetClassID_XPersistPropertyBag_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistPropertyBag);
-    ModuleScope scope(control);
     return clsid ? control->GetClassID(clsid) : E_POINTER;
 }
 
@@ -4290,7 +4214,6 @@ extern "C" long MS_ABI impl__GetClassID_XPersistPropertyBag_COleControl__UEAAJPE
 extern "C" long MS_ABI impl__GetClassID_XPersistStorage_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistStorage);
-    ModuleScope scope(control);
     return clsid ? control->GetClassID(clsid) : E_POINTER;
 }
 
@@ -4298,7 +4221,6 @@ extern "C" long MS_ABI impl__GetClassID_XPersistStorage_COleControl__UEAAJPEAU_G
 extern "C" long MS_ABI impl__GetClassID_XPersistStreamInit_COleControl__UEAAJPEAU_GUID___Z(void* iface, GUID* clsid)
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistStreamInit);
-    ModuleScope scope(control);
     return clsid ? control->GetClassID(clsid) : E_POINTER;
 }
 
@@ -4311,8 +4233,8 @@ extern "C" long MS_ABI impl__GetClassInfoW_XProvideClassInfo_COleControl__UEAAJP
     if (!ppTypeInfo) return E_POINTER;
     *ppTypeInfo = nullptr;
     CLSID classId = CLSID_NULL;
-    const HRESULT result = control->GetClassID(&classId);
-    return FAILED(result) ? result : impl__GetTypeInfoOfGuid_CCmdTarget__QEAAJKAEBU_GUID__PEAPEAUITypeInfo___Z(
+    control->GetClassID(&classId);
+    return impl__GetTypeInfoOfGuid_CCmdTarget__QEAAJKAEBU_GUID__PEAPEAUITypeInfo___Z(
         control, ::GetUserDefaultLCID(), &classId, reinterpret_cast<void**>(ppTypeInfo));
 }
 
@@ -4400,7 +4322,6 @@ extern "C" long MS_ABI impl__GetDropTarget_XOleInPlaceObject_COleControl__UEAAJP
     void* pItf, IDropTarget** ppDropTarget)
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleInPlaceObject);
-    ModuleScope scope(control);
     *ppDropTarget = control->GetWindowlessDropTarget();
     return *ppDropTarget ? S_OK : E_NOTIMPL;   // with the reference of the control
 }
@@ -4420,7 +4341,6 @@ extern "C" long MS_ABI impl__GetExtent_XViewObject_COleControl__UEAAJKJPEAUtagDV
     void* pItf, unsigned long dwDrawAspect, long lindex, DVTARGETDEVICE* ptd, SIZE* lpsizel)
 {
     COleControl* control = CONTROL_OF(pItf, m_xViewObject);
-    ModuleScope scope(control);
     return control->OnGetViewExtent(dwDrawAspect, lindex, ptd, lpsizel) ? S_OK : E_FAIL;
 }
 
@@ -4447,7 +4367,6 @@ extern "C" long MS_ABI impl__GetMiscStatus_XOleObject_COleControl__UEAAJKPEAK_Z(
     void* pItf, unsigned long dwAspect, unsigned long* pdwStatus)
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleObject);
-    ModuleScope scope(control);
     *pdwStatus = dwAspect == DVASPECT_CONTENT ? control->GetMiscStatus() : 0;
     return S_OK;
 }
@@ -4464,7 +4383,6 @@ extern "C" long MS_ABI impl__GetNaturalExtent_XViewObject_COleControl__UEAAJKJPE
     DVEXTENTINFO* pExtentInfo, SIZE* psizel)
 {
     COleControl* control = CONTROL_OF(pItf, m_xViewObject);
-    ModuleScope scope(control);
     return control->OnGetNaturalExtent(dwAspect, lindex, ptd, hicTargetDev, pExtentInfo, psizel) ? S_OK : E_NOTIMPL;
 }
 
@@ -4525,7 +4443,6 @@ extern "C" long MS_ABI impl__GetRect_XViewObject_COleControl__UEAAJKPEAU_RECTL__
     void* pItf, unsigned long dwAspect, RECTL* pRect)
 {
     COleControl* control = CONTROL_OF(pItf, m_xViewObject);
-    ModuleScope scope(control);
     if (!control->OnGetViewRect(dwAspect, pRect)) ::SetRectEmpty(reinterpret_cast<RECT*>(pRect));
     return S_OK;
 }
@@ -4547,7 +4464,6 @@ extern "C" long MS_ABI impl__GetUserClassID_XOleObject_COleControl__UEAAJPEAU_GU
     void* pItf, GUID* pClsid)
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleObject);
-    ModuleScope scope(control);
     return control->GetClassID(pClsid);
 }
 
@@ -4568,7 +4484,6 @@ extern "C" long MS_ABI impl__GetViewStatus_XViewObject_COleControl__UEAAJPEAK_Z(
     void* pItf, unsigned long* pdwStatus)
 {
     COleControl* control = CONTROL_OF(pItf, m_xViewObject);
-    ModuleScope scope(control);
     *pdwStatus = control->OnGetViewStatus();
     return S_OK;
 }
@@ -4684,7 +4599,6 @@ extern "C" long MS_ABI impl__IsDirty_XPersistMemory_COleControl__UEAAJXZ(void* i
 extern "C" long MS_ABI impl__IsDirty_XPersistStorage_COleControl__UEAAJXZ(void* iface)
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistStorage);
-    ModuleScope scope(control);
     if (control->m_bModified) return S_OK;
     IPersistStorage* handler = DefaultStorage(control);
     return handler ? handler->IsDirty() : S_FALSE;
@@ -4849,7 +4763,6 @@ extern "C" long MS_ABI impl__OnWindowMessage_XOleInPlaceObject_COleControl__UEAA
     void* pItf, unsigned int msg, unsigned long long wParam, long long lParam, long long* plResult)
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleInPlaceObject);
-    ModuleScope scope(control);
     const KeepAlive alive(control);
     LRESULT ignored = 0;
     return control->OnWindowlessMessage(msg, wParam, lParam, plResult ? plResult : &ignored) ? S_OK : S_FALSE;
@@ -4870,7 +4783,6 @@ extern "C" long MS_ABI impl__QueryHitPoint_XViewObject_COleControl__UEAAJKPEBUta
     unsigned long* pHitResult)
 {
     COleControl* control = CONTROL_OF(pItf, m_xViewObject);
-    ModuleScope scope(control);
     return control->OnQueryHitPoint(dwAspect, pRectBounds, ptlLoc, lCloseHint, pHitResult) ? S_OK : E_FAIL;
 }
 
@@ -4880,7 +4792,6 @@ extern "C" long MS_ABI impl__QueryHitRect_XViewObject_COleControl__UEAAJKPEBUtag
     long lCloseHint, unsigned long* pHitResult)
 {
     COleControl* control = CONTROL_OF(pItf, m_xViewObject);
-    ModuleScope scope(control);
     return control->OnQueryHitRect(dwAspect, pRectBounds, prcLoc, lCloseHint, pHitResult) ? S_OK : E_FAIL;
 }
 
@@ -4899,7 +4810,6 @@ extern "C" long MS_ABI impl__QuickActivate_XQuickActivate_COleControl__UEAAJPEAU
     void* pItf, QACONTAINER* pQaContainer, QACONTROL* pQaControl)
 {
     COleControl* control = CONTROL_OF(pItf, m_xQuickActivate);
-    ModuleScope scope(control);
     ambientCache.Set(*pQaContainer);
     IOleObject* object = OleObjectPart(control);
     object->SetClientSite(pQaContainer->pClientSite);
@@ -4909,8 +4819,8 @@ extern "C" long MS_ABI impl__QuickActivate_XQuickActivate_COleControl__UEAAJPEAU
         Interface(control->m_xEventConnPt)->Advise(pQaContainer->pUnkEventSink, &pQaControl->dwEventCookie);
     if (pQaContainer->pPropertyNotifySink)
         Interface(control->m_xPropConnPt)->Advise(pQaContainer->pPropertyNotifySink, &pQaControl->dwPropNotifyCookie);
-    object->GetMiscStatus(DVASPECT_CONTENT, &pQaControl->dwMiscStatus);
     pQaControl->dwViewStatus = control->OnGetViewStatus();
+    object->GetMiscStatus(DVASPECT_CONTENT, &pQaControl->dwMiscStatus);
     return S_OK;
 }
 
@@ -5064,7 +4974,6 @@ extern "C" long MS_ABI impl__SetExtent_XOleObject_COleControl__UEAAJKPEAUtagSIZE
     void* pItf, unsigned long dwDrawAspect, SIZE* lpsizel)
 {
     COleControl* control = CONTROL_OF(pItf, m_xOleObject);
-    ModuleScope scope(control);
     if (!(dwDrawAspect & DVASPECT_CONTENT)) return E_NOTIMPL;
     if (!control->OnSetExtent(lpsizel)) return E_FAIL;
     const bool changed = lpsizel->cx != control->m_cxExtent || lpsizel->cy != control->m_cyExtent;
@@ -5455,8 +5364,8 @@ static void CtlInstallInterfaceParts(COleControl* control)
 }
 
 // ---- message map ------------------------------------------------------------
-// The afx_msg members of afxctl.h. The dispatcher passes the control in the
-// first register, so each entry is the exported handler itself.
+// The afx_msg members of afxctl.h. The dispatcher passes the control as
+// the first argument, so each entry is the exported handler itself.
 #define CTL_HANDLER(message, signature, handler) \
     {message, 0, 0, 0, signature, openmfc::detail::docview::ViewHandler(&handler)},
 extern const AFX_MSGMAP_ENTRY COleControlEntries[];

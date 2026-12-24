@@ -1,0 +1,1 @@
+. /tmp/sp1/env.sh; ./run-probe $1 $2 >/dev/null; cd run/$2; WINEPREFIX=$W/wp WINEDEBUG=-all,+event,+x11drv WINEDLLOVERRIDES='msvcp140,vcruntime140,vcruntime140_1,mfc140u=n;mscoree,mshtml=' timeout -s KILL 40 xvfb-run -n 288 -a wine $1.exe > /tmp/sp1/ev.$2 2>&1
