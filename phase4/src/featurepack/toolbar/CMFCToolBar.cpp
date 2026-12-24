@@ -2968,11 +2968,6 @@ LRESULT CALLBACK FeatureToolbarPaintSubclass(HWND window, UINT message, WPARAM w
     } else if (message == WM_NCDESTROY) {
         CloseToolbarMenus(*toolbar);
         ::RemoveWindowSubclass(window, FeatureToolbarPaintSubclass, id);
-    } else if (message == WM_COMMAND && toolbar->OnCommand(wp, lp)) {
-        return 0;
-    } else if (message == WM_NOTIFY && lp &&
-               HandleToolbarDateTimeChange(*toolbar, *reinterpret_cast<const NMHDR*>(lp))) {
-        return 0;
     } else if (message == WM_DRAWITEM && lp &&
                DrawToolbarFontItem(*toolbar, *reinterpret_cast<DRAWITEMSTRUCT*>(lp))) {
         return TRUE;
