@@ -1,0 +1,3 @@
+#include "img.h"
+static DWORD One(DWORD px,COLORREF b,COLORREF t){ I a; a.SetImageSize(CSize(1,1)); BITMAPINFO bi{}; bi.bmiHeader={40,1,1,1,24}; BYTE*p; HBITMAP h=CreateDIBSection(0,&bi,0,(void**)&p,0,0); memcpy(p,&px,3); a.AddImage(h,TRUE); a.AdaptColors(b,t); BITMAP m; GetObject(a.m_hbmImageWell,sizeof m,&m); DWORD r=0; memcpy(&r,m.bmBits,3); return r; }
+int main(){ START for(COLORREF b:{0x808080,0xff0000,0x0000ff,0x600000,0xffc0c0})for(COLORREF t:{0xffc0c0,0xffe0c0,0xffffc0,0xffc0ff,0xe08080,0x600000,0x404000,0x404100,0x404001,0x414000})printf("%06lx %06lx: %06lx %06lx %06lx\n",b,t,One(0x0000ff,b,t),One(0x808080,b,t),One(0x3070a0,b,t)); DONE }

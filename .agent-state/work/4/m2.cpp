@@ -1,0 +1,2 @@
+#include "img.h"
+int main(){ START for(int d:{24,32})for(int ix:{0,1}){ I a; a.SetImageSize(CSize(5,4)); a.AddImage(Mk(10,4,d,0,3,2),TRUE); if(d==24)a.SetTransparentColor(0xffffff); S s(11,11); if(!ix){a.DrawEx(&s.dc,CRect(1,1,10,10),0); s.Show();} for(CRect u:{CRect(2,2,8,9),CRect(3,0,8,4),CRect(0,2,5,6),CRect(-2,-2,3,3),CRect(5,5,9,9)}){printf("%d ix%d %ld,%ld,%ld,%ld\n",d,ix,u); printf("%d,%d,%d\n",u.top,u.right,u.bottom); s.Fill();a.DrawEx(&s.dc,CRect(1,1,10,10),ix,I::ImageAlignHorzLeft,I::ImageAlignVertTop,u);s.Show();}} DONE }

@@ -1,0 +1,4 @@
+#include "pf.h"
+int main(){ MakeMain();
+ SetCursorPos(1200,900); PaneX*q; QUIET(q=MakePane(101)); g_log=true; F*f=MkP(q); f->ShowWindow(SW_SHOWNA); f->EnterDragMode(0); ReleaseCapture(); puts("up to pane"); q->SendMessage(WM_LBUTTONUP,0,MAKELPARAM(20,20)); printf("cap %d\n",f->m_bCaptured); puts("down to pane"); q->SendMessage(WM_LBUTTONDOWN,1,MAKELPARAM(20,20)); printf("cap %d fr %d\n",f->m_bCaptured,GetCapture()==*f); g_log=false; f->SendMessage(WM_CANCELMODE);
+ CDockingManager::SetDockingMode(DT_IMMEDIATE); f->EnterDragMode(0); SetCursorPos(307,450); f->SendMessage(WM_MOUSEMOVE,1,0); DWORD t=GetTickCount(); HWND h=*f; while(GetTickCount()-t<3000 && q->GetParent()==f) Pump(5); DWORD d=GetTickCount()-t; fprintf(stderr,"docked after %d\n",d); printf("docked %s\n",d<3000?d<900?"soon":"late":"never"); FILE*o=fopen("time.txt","w"); fprintf(o,"%d",d); fclose(o); END; }

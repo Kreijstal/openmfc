@@ -47,11 +47,16 @@ extern "C" void* MS_ABI impl__CreateObject_CMFCBaseToolBar__SAPEAVCObject__XZ() 
 // Symbol: ?OnAfterStretch@CMFCBaseToolBar@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnAfterStretch_CMFCBaseToolBar__MEAAXH_Z(
     void* pThis, int /*width*/) {
-    const HWND window = static_cast<CMFCBaseToolBar*>(pThis)->GetSafeHwnd();
-    // Without a window the call would redraw the whole desktop.
-    if (window) ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+    auto& bar = *static_cast<CMFCBaseToolBar*>(pThis);
+    // Without a window the calls below would redraw the whole desktop.
+    const HWND window = bar.GetSafeHwnd();
+    if (!window) return;
+    CRect client;
+    ::GetClientRect(window, client);
+    if (client.Width() == bar.m_rectVirtual.Width()) return;
+    ::InvalidateRect(window, nullptr, TRUE);
+    ::UpdateWindow(window);
 }
-
 // Symbol: ?OnAfterChangeParent@CMFCBaseToolBar@@UEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnAfterChangeParent_CMFCBaseToolBar__UEAAXPEAVCWnd___Z(
     void* /*pThis*/, void* /*pWnd*/) {

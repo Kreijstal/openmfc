@@ -6,7 +6,7 @@ int main(){ MakeMain();
     CWnd* w=new CWnd; w->Create(0,L"",WS_CHILD,CRect(0,0,10,10),g_main,3); F* k=new F; TRY(printf("child parent %d\n",k->Create(L"T",WS_POPUP,CRect(1,2,103,204),w))); if(k->m_hWnd) {k->M("cp");k->DestroyWindow();}
     CWnd dead; F* d=new F; TRY(printf("dead parent %d\n",d->Create(L"T",WS_POPUP,CRect(1,2,103,204),&dead)));
     F* e=new F; TRY(printf("empty rect %d\n",e->Create(L"T",WS_POPUP,CRect(0,0,0,0),g_main))); e->R("empty"); e->M("e"); e->DestroyWindow();
-    F* c=new F; TRY(printf("child style %d\n",c->Create(L"T",WS_CHILD,CRect(0,0,50,50),g_main))); 
+    F* c=new F; TRY(printf("child style %d\n",c->Create(L"T",WS_CHILD,CRect(0,0,50,50),g_main))); printf("hwnd %d le %d\n",c->m_hWnd!=0,GetLastError()); 
     F* c2=new F; TRY(printf("dm set\n")); c2->SetDockingManager(&g_main->DM()); c2->Create(0,WS_POPUP,CRect(0,0,50,50),g_main); c2->M("dm"); printf("frames in dm %d\n",(int)g_main->DM().GetMiniFrames().GetCount()); c2->DestroyWindow(); }
   g_log=false;
   puts("--geometry");

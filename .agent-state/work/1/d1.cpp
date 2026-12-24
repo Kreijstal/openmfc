@@ -1,0 +1,14 @@
+#include "pc.h"
+struct DD : CPaneDivider { using CPaneDivider::m_pContainerManager; };
+void App::Main() {
+    g_log = false; Pane* p[4]; const char* nm[] = { "P0", "P1", "P2", "P3" };
+    for (int i = 0; i < 4; ++i) { p[i] = MakePane(nm[i], 400 + i, CRect(0, 0, 150 + 10 * i, 120 + 10 * i)); p[i]->EnableDocking(CBRS_ALIGN_ANY); p[i]->mn = CSize(20 + 5 * i, 30 + 5 * i); }
+    auto Show = [&](const char* t) { printf("#### %s\n", t); CObList seen; for (int i = 0; i < 4; ++i) { CPaneContainerManager* q = 0; CPaneDivider* d = p[i]->GetDefaultPaneDivider(); if (d) q = ((DD*)d)->m_pContainerManager; else if (CPaneFrameWnd* f = p[i]->GetParentMiniFrame()) { if (f->IsKindOf(RUNTIME_CLASS(CMultiPaneFrameWnd))) q = &((CMultiPaneFrameWnd*)f)->GetPaneContainerManager(); }
+        if (!q) { printf("%s no manager\n", nm[i]); continue; } if (seen.Find(q)) continue; seen.AddTail(q); CPoint o = g_org; if (!d) g_org = WR(p[i]->GetParentMiniFrame()).TopLeft(); if (((Mgr*)q)->m_pRootContainer) Tree(((Mgr*)q)->m_pRootContainer, 0, nm[i]); g_org = o; } };
+    g_frame->DockPane(p[0], AFX_IDW_DOCKBAR_LEFT); Show("one"); p[1]->DockToWindow(p[0], CBRS_ALIGN_BOTTOM); Show("two"); p[2]->DockToWindow(p[0], CBRS_ALIGN_RIGHT); p[3]->DockToWindow(p[1], CBRS_ALIGN_RIGHT); g_frame->RecalcLayout(); Show("four");
+    g_frame->SetWindowPos(0, 50, 50, 800, 500, SWP_NOZORDER); g_frame->RecalcLayout(); Show("smaller"); g_frame->SetWindowPos(0, 50, 50, 900, 900, SWP_NOZORDER); g_frame->RecalcLayout(); Show("larger");
+    p[2]->ShowPane(FALSE, FALSE, FALSE); g_frame->RecalcLayout(); Show("hide 2"); p[0]->ShowPane(FALSE, FALSE, FALSE); Show("hide 0"); g_frame->SetWindowPos(0, 50, 50, 900, 700, SWP_NOZORDER); g_frame->RecalcLayout(); Show("resized"); p[2]->ShowPane(TRUE, FALSE, FALSE); p[0]->ShowPane(TRUE, FALSE, FALSE); g_frame->RecalcLayout(); Show("shown");
+    if (p[0]->GetDefaultPaneDivider()) { Mgr* q = (Mgr*)((DD*)p[0]->GetDefaultPaneDivider())->m_pContainerManager; for (POSITION pos = q->m_lstSliders.GetHeadPosition(); pos;) { CPaneDivider* d = (CPaneDivider*)q->m_lstSliders.GetNext(pos); CPoint by(15, 25); if (d->IsHorizontal()) by.x = 0; else by.y = 0; d->Move(by); Show("divider moved"); } }
+    p[2]->FloatPane(CRect(500, 200, 700, 400)); g_frame->RecalcLayout(); Show("float 2"); p[3]->FloatPane(CRect(500, 400, 700, 600)); Show("float 3"); p[3]->DockToWindow(p[2], CBRS_ALIGN_BOTTOM); Show("floating pair"); p[0]->FloatPane(CRect(100, 400, 300, 600)); Show("float 0"); p[1]->FloatPane(CRect(100, 200, 300, 400)); Show("all floating"); 
+    if (CWnd* w = p[2]->GetParentMiniFrame()) { w->SetWindowPos(0, 0, 0, 330, 440, SWP_NOMOVE | SWP_NOZORDER); Show("frame resized"); } p[2]->ShowPane(FALSE, FALSE, FALSE); Show("hidden in frame"); p[2]->ShowPane(TRUE, FALSE, FALSE); Show("shown in frame");
+}

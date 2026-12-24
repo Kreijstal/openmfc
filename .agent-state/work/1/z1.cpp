@@ -13,7 +13,7 @@ void App::Main() {
         auto Build = [&](auto& self, int depth, CRect rc) -> Cont* {
             bool hz = Rn(2) != 0; Div* d = 0; int side = 2 + Rn(3) % 3; if (nd[hz] < 16) { d = divs[nd[hz]]; nd[hz] += 2; }
             sprintf(nm[27 + nc], "C%d", nc); Cont* c = MakeCont(nm[27 + nc++], &m, 0, 0, d); all.push_back(c); int th = d ? (Rn(3) ? 4 : Rn(10)) : 0;
-            int len = hz ? rc.Height() : rc.Width(), cut = len > th ? Rn(len - th + 1) : 0; CRect a = rc, b = rc, s = rc; if (hz) { a.bottom = a.top + cut; s.top = a.bottom; s.bottom = b.top = s.top + th; } else { a.right = a.left + cut; s.left = a.right; s.right = b.left = s.left + th; }
+            int len = hz ? rc.Height() : rc.Width(), cut = len > th + 2 ? 1 + Rn(len - th - 1) : 1; CRect a = rc, b = rc, s = rc; if (hz) { a.bottom = a.top + cut; s.top = a.bottom; s.bottom = b.top = s.top + th; } else { a.right = a.left + cut; s.left = a.right; s.right = b.left = s.left + th; }
             if (d) { d->m_nWidth = th; ::SetWindowPos(d->m_hWnd, 0, s.left, s.top, s.Width(), s.Height(), SWP_NOZORDER | (Rn(shown ? 12 : 4) ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)); }
             for (int k = 0; k < 2; ++k) { CRect q = k ? b : a; int what = Rn(9); if (what < 3 && depth < 2 && nc < 7) c->SetPaneContainer(self(self, depth + 1, q), !k); else if (what < 8 && np < 8) { Pane* p = panes[np++]; p->mn = CSize(Rn(2) ? 1 : Rn(120), Rn(2) ? 1 : Rn(120)); p->m_nLastPercent = Rn(100); ::SetWindowPos(p->m_hWnd, 0, q.left, q.top, q.Width(), q.Height(), SWP_NOZORDER | (Rn(shown ? 12 : 3) ? SWP_SHOWWINDOW : SWP_HIDEWINDOW)); c->SetPane(p, !k); } }
             return c; };
@@ -22,7 +22,7 @@ void App::Main() {
         Cont* c = all[Rn((int)all.size())]; int op = Rn(16), n = Rn(2) ? Rn(60) - 30 : Rn(600) - 300, f = Rn(8); HDWP h = 0; Pane* p = panes[Rn(8)]; CRect rc; CSize z;
         CRect big(Rn(60), Rn(60), 60 + Rn(700), 60 + Rn(600)); bool defer = Rn(2); if (defer) h = ::BeginDeferWindowPos(8);
         printf("#### %d op %d on %s n %d f %d big %s p %s auto %d m %d r %d\n", it, op, N(c), n, f, R0(big).c_str(), N(p), def->IsAutoHideMode(), CPaneContainer::m_bMaintainPercentage, CPaneContainer::m_bRetainInternalSliderPosition);
-        if (Rn(4) == 0) { puts("before"); Tree(top); }
+        Rn(4); puts("before"); Tree(top); puts("after");
         TRY(c->GetWindowRect(rc, f & 1); c->GetMinSize(z); printf("%s %d,%d", R(rc).c_str(), (int)z.cx, (int)z.cy)); TRY(c->GetMinSizeLeft(z); printf("%d,%d", (int)z.cx, (int)z.cy); c->GetMinSizeRight(z); printf(" %d,%d\n", (int)z.cx, (int)z.cy));
         TRY(z = c->CalcAvailableSpace(CSize(n, -n * 2), f & 1); printf("space %d,%d vis %d %d %d %d e %d %d %d n %d\n", (int)z.cx, (int)z.cy, c->IsVisible(), c->IsLeftPartEmpty(TRUE), c->IsRightPartEmpty(TRUE), c->IsPaneDividerHorz(), c->IsEmpty(), c->IsLeftPartEmpty(), c->IsRightPartEmpty(), c->GetNodeCount()));
         if (c->m_pSlider) TRY(printf("ps %d %d\n", c->CalcAvailablePaneSpace(n, c->m_pBarLeftTop, c->m_pLeftContainer, f & 1), c->CalcAvailablePaneSpace(n, c->m_pBarRightBottom, c->m_pRightContainer, f & 1)));

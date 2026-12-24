@@ -227,7 +227,8 @@ void PlaceNewPane(CPaneContainer& node, CDockablePane* pane, CWnd& site) {
         const int thickness = Thickness(visible->m_pSlider);
         if (divider) {
             const int position = left ? Far(rect, across) : Near(rect, across) - thickness;
-            positions = divider->MoveWindow(Strip(outer, position, thickness, across), FALSE, positions);
+            const CRect present = ToClient(&site, ScreenRect(visible->m_pSlider));
+            positions = divider->MoveWindow(Strip(present, position, thickness, across), FALSE, positions);
         }
         const int space = Length(rect, across) + thickness;
         visible->ResizePartOfPaneContainer(left ? space : -space, !left, positions);
@@ -238,14 +239,20 @@ void PlaceNewPane(CPaneContainer& node, CDockablePane* pane, CWnd& site) {
 // Gives the space of a removed pane to the rest of the node or to its neighbour.
 void FillReleasedSpace(CPaneContainer& node, CDockablePane* removed, const CRect& bounds) {
     HDWP positions = ::BeginDeferWindowPos(deferredWindows);
-    CPaneContainer* parent = node.m_pParentContainer;
     if (CDockablePane* rest = node.m_pBarLeftTop ? node.m_pBarLeftTop : node.m_pBarRightBottom) {
         rest->MovePane(bounds, FALSE, positions);
     } else if (!node.IsEmpty()) {
         if (const CWnd* site = DockSiteFrame(node)) node.Resize(ToClient(site, bounds), positions, FALSE);
-    } else if (parent && parent->m_pSlider) {
-        const bool left = parent->m_pLeftContainer == &node, horz = IsHorz(parent->m_pSlider);
-        if (!(left ? Right(*parent) : Left(*parent)).IsEmpty()) {
+    } else {
+        // The neighbour is on the other side of the first parent that is not empty now.
+        const CPaneContainer* branch = &node;
+        CPaneContainer* parent = node.m_pParentContainer;
+        while (parent && parent->IsEmpty()) {
+            branch = parent;
+            parent = parent->m_pParentContainer;
+        }
+        if (parent && parent->m_pSlider) {
+            const bool left = parent->m_pLeftContainer == branch, horz = IsHorz(parent->m_pSlider);
             // The parent's divider goes half the way, so ask for twice the space.
             const int space = 2 * (Length(ScreenRect(removed), horz) + 1) + Thickness(parent->m_pSlider);
             parent->StretchPaneContainer(left ? -space : space, !horz, !left, TRUE, positions);
@@ -320,6 +327,7 @@ void CPaneContainer::AddNode(CPaneContainer* container) {
 // The new node takes the place of the pane that it shares with this tree.
 BOOL CPaneContainer::AddSubPaneContainer(CPaneContainer* container, BOOL rightNodeNew) {
     if (!container) return FALSE;
+    if (!m_pSlider && !container->m_pSlider) impl__AfxThrowInvalidArgException__YAXXZ();
     CDockablePane* shared = rightNodeNew ? container->m_pBarLeftTop : container->m_pBarRightBottom;
     for (const auto side : {BC_FIND_BY_LEFT_BAR, BC_FIND_BY_RIGHT_BAR}) {
         if (CPaneContainer* node = FindSubPaneContainer(shared, side)) {
@@ -417,8 +425,11 @@ void CPaneContainer::GetWindowRect(CRect& rect, BOOL ignoreVisibility) const {
         CRect side = part.WindowRect(ignoreVisibility);
         if (side.IsRectNull()) continue;
         // A union leaves out empty rectangles, but the place of a flat pane counts.
-        if (side.Width() == 0) ++side.right;
-        if (side.Height() == 0) ++side.bottom;
+        if (side.IsRectEmpty()) {
+            const CSize minimum = part.MinSize();
+            if (side.Width() == 0) side.right += minimum.cx;
+            if (side.Height() == 0) side.bottom += minimum.cy;
+        }
         ::UnionRect(rect, rect, side);
     }
 }
@@ -430,7 +441,12 @@ void CPaneContainer::GetMinSize(CSize& size) const {
     if (!m_pContainerManager) impl__AfxThrowInvalidArgException__YAXXZ();
     const CSize left = Left(*this).MinSize(), right = Right(*this).MinSize();
     size = CSize((std::max)(left.cx, right.cx), (std::max)(left.cy, right.cy));
-    if (!IsShown(m_pSlider) && !(m_pSlider && IsAutoHideMode(*this))) return;
+    if (!IsShown(m_pSlider) && !(m_pSlider && IsAutoHideMode(*this))) {
+        // Without a divider the size of a container counts more than that of a pane.
+        if (!m_pBarLeftTop && Left(*this).TakesSpace()) size = left;
+        if (!m_pBarRightBottom && Right(*this).TakesSpace()) size = right;
+        return;
+    }
     if (IsHorz(m_pSlider)) size.cy = left.cy + right.cy + Thickness(m_pSlider);
     else size.cx = left.cx + right.cx + Thickness(m_pSlider);
 }
@@ -457,19 +473,20 @@ void CPaneContainer::Resize(CRect rect, HDWP& positions, BOOL redraw) {
         return;
     }
     int before = 0;
-    double share = MeasureLeftShare(*this, before);
-    const bool horz = IsHorz(m_pSlider);
-    const int change = Length(rect, horz) - before;
-    if (!impl__m_bMaintainPercentage_CPaneContainer__2HA) {
-        if (impl__m_bRetainInternalSliderPosition_CPaneContainer__2HA) {
-            share = 0;
-            left.SetRecentPercent(0);
-            right.SetRecentPercent(100);
-        } else if (change > 0) {
-            share = 100 - share;
-        }
+    const double share = MeasureLeftShare(*this, before);
+    const bool horz = IsHorz(m_pSlider), keepsShares = impl__m_bMaintainPercentage_CPaneContainer__2HA != FALSE;
+    int length;
+    if (impl__m_bRetainInternalSliderPosition_CPaneContainer__2HA && !keepsShares) {
+        CRect present = ToClient(DockSite(*this), ScreenRect(m_pSlider));
+        length = Near(present, horz) - Near(rect, horz);
+        // The stored share is the part of one here, not of a hundred.
+        const int part = before > 0 ? length / before : 0;
+        left.SetRecentPercent(part);
+        right.SetRecentPercent(100 - part);
+    } else {
+        const int change = Length(rect, horz) - before;
+        length = Length(left.WindowRect(FALSE), horz) + int(change * (change > 0 && !keepsShares ? 100 - share : share) / 100);
     }
-    const int length = Length(left.WindowRect(FALSE), horz) + int(change * share / 100);
     CRect leftRect = rect, rightRect = rect;
     Far(leftRect, horz) = Near(rect, horz) + length;
     const CRect divider = Strip(rect, Far(leftRect, horz), Thickness(m_pSlider), horz);
@@ -556,7 +573,7 @@ int CPaneContainer::StretchPaneContainer(int offset, BOOL horizontal, BOOL leftB
     ResizePane(available, m_pBarLeftTop, m_pLeftContainer, horizontal, leftBar, positions);
     ResizePane(available, m_pBarRightBottom, m_pRightContainer, horizontal, leftBar, positions);
     const CWnd* site = DockSite(*this);
-    if (moveDivider && m_pSlider && site) {
+    if (moveDivider && IsShown(m_pSlider) && site) {
         CRect rect = ScreenRect(m_pSlider);
         (leftBar ? Far(rect, !horz) : Near(rect, !horz)) += available;
         positions = m_pSlider->MoveWindow(ToClient(site, rect), FALSE, positions);
@@ -597,7 +614,7 @@ void CPaneContainer::MoveWnd(CWnd* window, int offset, BOOL horizontal) {
                                rect.Width(), rect.Height(), placeFlags);
 }
 
-// When a pane disappears the other side takes the whole node.
+// When a pane disappears another one takes the whole node.
 void CPaneContainer::OnShowPane(CDockablePane* pane, BOOL show) {
     if (show) return;
     CWnd* site = DockSiteFrame(*this);
@@ -605,12 +622,14 @@ void CPaneContainer::OnShowPane(CDockablePane* pane, BOOL show) {
     CRect rect;
     GetWindowRect(rect, TRUE);
     rect = ToClient(site, rect);
-    const Part other = pane && pane == m_pBarLeftTop ? Right(*this) : Left(*this);
-    if (other.pane) {
-        other.pane->SetWindowPos(nullptr, rect.left, rect.top, rect.Width(), rect.Height(), placeFlags, nullptr);
-    } else if (other.container) {
+    for (CDockablePane* other : {m_pBarLeftTop, m_pBarRightBottom}) {
+        if (!other || other == pane) continue;
+        other->SetWindowPos(nullptr, rect.left, rect.top, rect.Width(), rect.Height(), placeFlags, nullptr);
+        return;
+    }
+    if (CPaneContainer* container = m_pLeftContainer ? m_pLeftContainer : m_pRightContainer) {
         HDWP positions = nullptr;
-        other.container->Resize(rect, positions, TRUE);
+        container->Resize(rect, positions, TRUE);
     }
 }
 
@@ -632,11 +651,17 @@ void CPaneContainer::RemovePane(CDockablePane* pane) {
 void CPaneContainer::DeletePane(CDockablePane* pane, BC_FIND_CRITERIA side) {
     CRect bounds;
     GetWindowRect(bounds, FALSE);
-    if (!pane || (side != BC_FIND_BY_LEFT_BAR && side != BC_FIND_BY_RIGHT_BAR)) return;
-    CDockablePane*& place = side == BC_FIND_BY_LEFT_BAR ? m_pBarLeftTop : m_pBarRightBottom;
-    if (place != pane) return;
-    place = nullptr;
-    FillReleasedSpace(*this, pane, bounds);
+    if (!pane) return;
+    CDockablePane** place = side == BC_FIND_BY_LEFT_BAR ? &m_pBarLeftTop : side == BC_FIND_BY_RIGHT_BAR ? &m_pBarRightBottom : nullptr;
+    if (place && *place == pane) {
+        *place = nullptr;
+        FillReleasedSpace(*this, pane, bounds);
+    }
+    // A node without a divider has only one pane, so nothing is left.
+    if (!m_pSlider) {
+        m_pBarLeftTop = m_pBarRightBottom = nullptr;
+        m_pLeftContainer = m_pRightContainer = nullptr;
+    }
 }
 
 // Adds a pane to the first left side in the tree that has no container, or to the tabs there.

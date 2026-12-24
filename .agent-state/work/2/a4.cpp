@@ -33,7 +33,6 @@ int main(){ MakeMain(); NONCLIENTMETRICS n={sizeof n};
  MSGN("nchittest", for(POINT q: {CPoint(100,80),CPoint(100,75),CPoint(61,71),CPoint(258,150),CPoint(150,218),CPoint(245,85),CPoint(100,150),CPoint(5,5)}) S(WM_NCHITTEST,0,MAKELPARAM(q.x,q.y)));
  MSGN("ncmousemove cap", S(WM_NCMOUSEMOVE,HTCAPTION,MAKELPARAM(100,80))); MSGN("ncmousemove btn", S(WM_NCMOUSEMOVE,HTCLIENT,MAKELPARAM(245,85))); f->Btns();
  MSGN("ncmousemove away", S(WM_NCMOUSEMOVE,HTCAPTION,MAKELPARAM(100,80))); f->Btns();
- MSGN("nclbuttondown btn", S(WM_NCLBUTTONDOWN,HTCAPTION,MAKELPARAM(245,85))); f->Btns();
  MSGN("nclbuttondblclk", S(WM_NCLBUTTONDBLCLK,HTCAPTION,MAKELPARAM(100,80)));
  if(IsWindow(h)) MSGN("close", f->PostMessage(WM_CLOSE); Pump(20)); printf("alive %d vis %d panevis %d\n",IsWindow(h),IsWindowVisible(h),p->m_hWnd&&(p->GetStyle()&WS_VISIBLE)!=0);
  END; }

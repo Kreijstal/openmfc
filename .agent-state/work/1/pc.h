@@ -116,7 +116,7 @@ inline void Tree(const CPaneContainer* p, int d = 0, const char* tag = "root") {
         (int)c->m_nSavedLeftBarID, (int)c->m_nSavedRightBarID, (int)c->m_nSavedSliderID, c->m_bSavedSliderVisibility, c->m_bIsRecentSliderHorz, (int)c->m_dwRecentSliderStyle, c->m_rectRecentSlider.IsRectNull() ? "" : (" rcS " + R(c->m_rectRecentSlider)).c_str(), c->m_rectSavedSliderRect.IsRectNull() ? "" : (" rcSS " + R(c->m_rectSavedSliderRect)).c_str());
     printf(" ids"); for (POSITION q = c->m_lstSavedSiblingBarIDsLeft.GetHeadPosition(); q;) printf(" %u", c->m_lstSavedSiblingBarIDsLeft.GetNext(q));
     printf("|"); for (POSITION q = c->m_lstSavedSiblingBarIDsRight.GetHeadPosition(); q;) printf(" %u", c->m_lstSavedSiblingBarIDsRight.GetNext(q)); printf("\n");
-    auto pane = [&](const char* t, CDockablePane* b) { if (b) printf("%*s%s %s %s style %d pct %d\n", d * 2 + 2, "", t, N(b), R(WR(b)).c_str(), b->m_hWnd ? (b->GetStyle() & WS_VISIBLE) != 0 : -1, ((Pane*)b)->m_nLastPercent); };
+    auto pane = [&](const char* t, CDockablePane* b) { if (b) printf("%*s%s %s %s style %d pct %d min %d,%d\n", d * 2 + 2, "", t, N(b), R(WR(b)).c_str(), b->m_hWnd ? (b->GetStyle() & WS_VISIBLE) != 0 : -1, ((Pane*)b)->m_nLastPercent, (int)((Pane*)b)->mn.cx, (int)((Pane*)b)->mn.cy); };
     pane("L", c->m_pBarLeftTop); pane("R", c->m_pBarRightBottom);
     if (c->m_pSlider) printf("%*sS %s %s horz %d style %d\n", d * 2 + 2, "", N(c->m_pSlider), R(WR(c->m_pSlider)).c_str(), c->m_pSlider->IsHorizontal() != 0, c->m_pSlider->m_hWnd ? (c->m_pSlider->GetStyle() & WS_VISIBLE) != 0 : -1);
     if (c->m_pLeftContainer) Tree(c->m_pLeftContainer, d + 1, "LC"); if (c->m_pRightContainer) Tree(c->m_pRightContainer, d + 1, "RC");

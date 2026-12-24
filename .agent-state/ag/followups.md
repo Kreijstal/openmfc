@@ -107,3 +107,4 @@
 - !! afxwin.h CRect::UnionRect includes empty rectangles, Windows ignores them
 - after CPaneContainer is merged drop the assignment of m_bIsRecentSliderHorz in CPaneContainerManager AttachDivider
 - CMFCPropertySheet.cpp:43,50 destroys windows while g_stateMutex is held (Windows can re-enter: crash)
+- Batch 32 report: CPaneContainerManager CleanUp/FreeReleasedPaneContainer must delete a program-derived divider; CPaneDivider::Move moves its window through the virtual SetWindowPos and keeps window and shares in step (68 vs 72 percent); !! hiding a docked pane leaves dividers visible and gives the space to nobody (manager OnShowPane is right, the call from pane/divider is missing); AttachToTabWnd of never docked panes returns null in Microsoft's; pane serialization: screen rectangle first, then client; PaneSplitOffsets/MovePaneSplit unused

@@ -1,0 +1,7 @@
+#include "pf.h"
+struct WF : F { bool on=false; LRESULT WindowProc(UINT m,WPARAM w,LPARAM l) override { if(m==WM_WINDOWPOSCHANGING&&on){ WINDOWPOS*p=(WINDOWPOS*)l; printf("  CHANGING in %d %d %d %d after%d fl %x",p->x,p->y,p->cx,p->cy,p->hwndInsertAfter!=0,p->flags); LRESULT r=F::WindowProc(m,w,l); printf(" -> %d %d %d %d after%d fl %x\n",p->x,p->y,p->cx,p->cy,p->hwndInsertAfter!=0,p->flags); return r; } return F::WindowProc(m,w,l);} };
+int main(){ MakeMain(); SetCursorPos(1200,900); WF*f=new WF; f->on=true; puts("create"); f->Create(L"T",WS_POPUP,CRect(50,60,250,210),g_main); puts("pane"); PaneX*p=MakePane(100); p->SetParent(f); f->AddPane(p); puts("show"); f->ShowWindow(SW_SHOWNOACTIVATE); puts("size"); f->SetWindowPos(0,0,0,220,160,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE); puts("floatstatus"); for(int i:{1,2,1}) f->SendMessage(0x36D,i,0); puts("settext"); f->SetWindowText(L"x"); puts("raw");
+ for(UINT fl:{0u,1u,2u,3u,0x10u,0x13u,0x33u}) { WINDOWPOS w={*f,0,5000,-5000,50,60,fl}; f->SendMessage(WM_WINDOWPOSCHANGING,0,(LPARAM)&w); }
+ puts("zero"); WF*g=new WF; g->on=true; g->Create(L"T",WS_POPUP,CRect(0,0,0,0),g_main); CRect r; g->GetWindowRect(r); printf("%d %d\n",r.left,r.top);
+ HRGN h=CreateRectRgn(0,0,50,50); f->on=false; f->SetWindowRgn(h,TRUE); f->SetWindowPos(0,0,0,230,160,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE); HRGN q=CreateRectRgn(0,0,0,0); printf("rgn after size %d\n",GetWindowRgn(*f,q));
+ END; }
