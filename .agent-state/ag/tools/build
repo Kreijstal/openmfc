@@ -15,10 +15,11 @@ if '-all' not in sys.argv:
         o=W/'obj'/p.relative_to(W/'src').with_suffix('.obj'); return o.exists() and o.stat().st_nlink==1 and o.stat().st_mtime>max([p.stat().st_mtime]+[h.stat().st_mtime for h in hd])
     todo=[p for p in todo if not fresh(p)]
 def one(p):
-    o=W/'obj'/p.relative_to(W/'src').with_suffix('.obj'); o.parent.mkdir(parents=True,exist_ok=True); o.unlink(missing_ok=True); g=list(fl)
+    o=W/'obj'/p.relative_to(W/'src').with_suffix('.obj'); o.parent.mkdir(parents=True,exist_ok=True); g=list(fl)
     if '{ REWRITE; }' in p.read_text(errors='replace'):
         if p.relative_to(W/'src').as_posix() not in (W/'batch.txt').read_text(): return p,'has bodies of another batch: only your own files can be built'
         g.append('/DREWRITE=__fastfail(7)')
+    o.unlink(missing_ok=True)      # it may be a link to the object of the main build
     r=subprocess.run(b.compile_command(p,o,'clang-cl',g),cwd=W,env=env,capture_output=True,text=True); return p,(r.stdout+r.stderr if r.returncode else '')
 bad=0
 with cf.ThreadPoolExecutor(2) as ex:

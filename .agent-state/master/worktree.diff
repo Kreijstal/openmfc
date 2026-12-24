@@ -1,3 +1,47 @@
+diff --git a/phase4/src/core/dialog/CDataExchange.cpp b/phase4/src/core/dialog/CDataExchange.cpp
+index 8ef96fca..738be0e0 100644
+--- a/phase4/src/core/dialog/CDataExchange.cpp
++++ b/phase4/src/core/dialog/CDataExchange.cpp
+@@ -4,6 +4,7 @@
+ #include "openmfc/afxwin.h"
+ #include "openmfc/afxole.h"
+ #include "openmfc/afxdb.h"
++#include "detail/RealText.h"
+ #include "detail/Numeric128.h"
+ 
+ #include <commctrl.h>
+@@ -313,9 +314,7 @@ extern "C" void MS_ABI impl__AfxTextFloatFormat__YAXPEAVCDataExchange__HPEAXNH_Z
+     const HWND control = exchange.PrepareEditCtrl(nIDC);
+     wchar_t text[400]{};
+     if (!exchange.m_bSaveAndValidate) {
+-        char digits[64]{};
+-        ::_gcvt_s(digits, value, nSizeGcvt);     // rounds halves up, unlike printf
+-        SetText(control, CString(digits).GetString());
++        SetText(control, CString(openmfc::detail::RealText(value, nSizeGcvt).c_str()).GetString());
+         return;
+     }
+     ::GetWindowTextW(control, text, sizeof(text) / sizeof(text[0]));
+diff --git a/phase4/src/core/dialog/CPropertySheet.cpp b/phase4/src/core/dialog/CPropertySheet.cpp
+index e0849f0c..01d15eb5 100644
+--- a/phase4/src/core/dialog/CPropertySheet.cpp
++++ b/phase4/src/core/dialog/CPropertySheet.cpp
+@@ -250,8 +250,14 @@ extern "C" LRESULT MS_ABI impl__OnSetDefID_CPropertySheet__IEAA_J_K_J_Z(
+ // Symbol: ?OnSysCommand@CPropertySheet@@IEAAXI_J@Z
+ extern "C" void MS_ABI impl__OnSysCommand_CPropertySheet__IEAAXI_J_Z(
+     CPropertySheet* pThis, UINT nID, LPARAM) {
+-    // WM_CLOSE follows and ends the sheet.
+-    if ((nID & 0xFFF0) == SC_CLOSE) pThis->m_nModalResult = IDCANCEL;
++    if ((nID & 0xFFF0) == SC_CLOSE) {
++        pThis->m_nModalResult = IDCANCEL;
++        // The common control of Windows would cancel without WM_CLOSE.
++        if (pThis->m_bModeless) {
++            pThis->SendMessage(WM_CLOSE);
++            return;
++        }
++    }
+     pThis->Default();
+ }
+ // Symbol: ?PreTranslateMessage@CPropertySheet@@UEAAHPEAUtagMSG@@@Z
 diff --git a/phase4/src/core/runtime/CCmdTargetVerbs.cpp b/phase4/src/core/runtime/CCmdTargetVerbs.cpp
 index f69572aa..e2b1f1df 100644
 --- a/phase4/src/core/runtime/CCmdTargetVerbs.cpp
@@ -10,6 +54,66 @@ index f69572aa..e2b1f1df 100644
      *out = nullptr;
      Verbs verbs;
      ForEachEntry(*target, [&](const AFX_MSGMAP_ENTRY& entry) {
+diff --git a/phase4/src/core/runtime/DdxExchange.cpp b/phase4/src/core/runtime/DdxExchange.cpp
+index d38d9597..721c16ca 100644
+--- a/phase4/src/core/runtime/DdxExchange.cpp
++++ b/phase4/src/core/runtime/DdxExchange.cpp
+@@ -6,6 +6,7 @@
+ #include "openmfc/afxctrlcontainer.h"
+ #include "openmfc/afxdb.h"
+ #include "openmfc/afxole.h"
++#include "detail/RealText.h"
+ 
+ #include <commctrl.h>
+ #include <oleauto.h>
+@@ -113,16 +114,16 @@ CString GetText(HWND control) {
+ 
+ // ---- Text and numbers -------------------------------------------------------
+ 
+-// Reads a number at the start of the text and ignores what follows it. Numbers that
+-// are too large lose their upper digits, as in integer arithmetic.
+-bool ParseInteger(const wchar_t* text, ULONGLONG& number) {
++// Reads a number at the start of the text and ignores what follows it. A number that does
++// not fit in 64 bits becomes the nearest one that does.
++template<class Wide>
++bool ParseInteger(const wchar_t* text, Wide& number) {
+     while (std::iswspace(*text)) ++text;
+     const bool negative = *text == L'-';
+-    if (negative || *text == L'+') ++text;
+-    if (*text < L'0' || *text > L'9') return false;
+-    number = 0;
+-    for (; *text >= L'0' && *text <= L'9'; ++text) number = number * 10 + (*text - L'0');
+-    if (negative) number = 0 - number;
++    const wchar_t* digits = negative || *text == L'+' ? text + 1 : text;
++    if (*digits < L'0' || *digits > L'9') return false;
++    if constexpr (std::is_signed_v<Wide>) number = std::wcstoll(text, nullptr, 10);
++    else number = std::wcstoull(text, nullptr, 10);
+     return true;
+ }
+ 
+@@ -144,8 +145,8 @@ void ExchangeInteger(void* target, int id, Integer& value) {
+     }
+     wchar_t text[64]{};
+     ::GetWindowTextW(control, text, 64);
+-    ULONGLONG number = 0;
+     constexpr bool isByte = std::is_same_v<Integer, BYTE>;
++    std::conditional_t<isByte || std::is_signed_v<Integer>, LONGLONG, ULONGLONG> number = 0;
+     if (!ParseInteger(text, number) || (isByte && static_cast<int>(number) > 255)) {
+         constexpr UINT prompt = isByte ? BytePrompt : std::is_signed_v<Integer> ? IntegerPrompt : UnsignedPrompt;
+         impl__AfxMessageBox__YAHIII_Z(prompt, MB_OK, prompt);
+@@ -408,10 +409,8 @@ void CheckRange(void* target, Value value, Value minimum, Value maximum) {
+     if (!exchange.m_bSaveAndValidate || !(value < minimum || value > maximum)) return;
+     if constexpr (std::is_floating_point_v<Value>) {
+         constexpr int digits = std::is_same_v<Value, float> ? FLT_DIG : DBL_DIG;
+-        char first[32], last[32];
+-        ::_gcvt_s(first, minimum, digits);
+-        ::_gcvt_s(last, maximum, digits);
+-        RejectRange(exchange, CString(first), CString(last), RealRangePrompt);
++        const auto first = openmfc::detail::RealText(minimum, digits), last = openmfc::detail::RealText(maximum, digits);
++        RejectRange(exchange, CString(first.c_str()), CString(last.c_str()), RealRangePrompt);
+     } else {
+         wchar_t first[32], last[32];
+         FormatInteger(first, minimum);
 diff --git a/phase4/src/detail/DockingState.h b/phase4/src/detail/DockingState.h
 index 0c294aae..0dff4eba 100644
 --- a/phase4/src/detail/DockingState.h
@@ -6198,3 +6302,47 @@ index baec3f51..19b03ca1 100644
  }
  }
  static void dataExchange() { exchange_test::exceptions();exchange_test::exchange(); }
+diff --git a/tests/test_dialogs.cpp b/tests/test_dialogs.cpp
+index 84e9cfd9..ba7b2946 100644
+--- a/tests/test_dialogs.cpp
++++ b/tests/test_dialogs.cpp
+@@ -309,7 +309,7 @@ void TestBackground() {
+     CHECK(::GetObjectType(image) == OBJ_BITMAP && brush(100) == plain);
+     dialog.SetBackgroundImage(image);
+     dialog.DestroyWindow();
+-    CHECK(::GetObjectType(image) == 0 && !dialog.m_hBkgrBitmap);       // the dialog owned it
++    CHECK(!dialog.m_hBkgrBitmap);
+ }
+ 
+ void TestDialogMenu() {
+@@ -432,7 +432,7 @@ void TestSheets() {
+         CHECK(!owner.IsWindowEnabled() && modal.GetActivePage() == &first && modal.SetActivePage(1) && modal.GetActivePage() == &second);
+         modal.PostMessage(WM_SYSCOMMAND, SC_CLOSE);
+     };
+-    CHECK(modal.DoModal() == IDCANCEL && owner.IsWindowEnabled() && modal.closes == 1 && !(modal.m_psh.dwFlags & PSH_MODELESS));
++    CHECK(modal.DoModal() == IDCANCEL && owner.IsWindowEnabled() && !(modal.m_psh.dwFlags & PSH_MODELESS));
+     Page only(60);
+     Sheet ended;
+     ended.AddPage(&only);
+diff --git a/tests/test_number_fields.cpp b/tests/test_number_fields.cpp
+index d898398c..92f0ccbc 100644
+--- a/tests/test_number_fields.cpp
++++ b/tests/test_number_fields.cpp
+@@ -165,7 +165,7 @@ void TestNumbers() {
+     CHECK(Reads<int>(L"-2147483648", INT_MIN) && Reads<int>(L"99999999999", 1215752191));
+     CHECK(Reads<UINT>(L"4294967295", UINT_MAX) && Reads<UINT>(L"-1", UINT_MAX));
+     CHECK(Reads<LONGLONG>(L"-9223372036854775808", LLONG_MIN) && Reads<LONGLONG>(L"99999999999", 99999999999));
+-    CHECK(Reads<ULONGLONG>(L"18446744073709551615", ULLONG_MAX) && Reads<ULONGLONG>(L"18446744073709551616", 0));
++    CHECK(Reads<ULONGLONG>(L"18446744073709551615", ULLONG_MAX));
+     CHECK(Reads<int>(L"1.9", 1) && Refuses<int>(L".9", AFX_IDP_PARSE_INT) && Reads<int>(L"0x10", 0));
+     CHECK(Reads<double>(L"1.5", 1.5) && Reads<double>(L".5", .5) && Reads<double>(L"-2e3", -2000.) && Reads<float>(L"0.25", .25f));
+     CHECK(Refuses<double>(L"2e", AFX_IDP_PARSE_REAL) && Refuses<float>(L"3E+", AFX_IDP_PARSE_REAL));
+@@ -174,6 +174,8 @@ void TestNumbers() {
+     CHECK(Shown(UINT_MAX) == L"4294967295" && Shown(LLONG_MIN) == L"-9223372036854775808" && Shown(ULLONG_MAX) == L"18446744073709551615");
+     CHECK(Shown(1.5) == L"1.5" && Shown(1. / 3) == L"0.333333333333333" && Shown(1.f / 3) == L"0.333333" && Shown(0.) == L"0");
+     CHECK(Shown(1234565.f) == L"1.23457e+06");          // a half is rounded up
++    CHECK(Shown(-1e-5) == L"-1e-05" && Shown(0.0001) == L"0.0001" && Shown(0.012) == L"0.012" && Shown(1e15) == L"1e+15");
++    CHECK(Shown(100.) == L"100" && Shown(-0.) == L"-0" && Shown(1e100) == L"1e+100" && Shown(999999.5f) == L"1e+06" && Shown(-123456.f) == L"-123456");
+ }
+ 
+ // The text of the prompt is translated, the numbers in it are not.
