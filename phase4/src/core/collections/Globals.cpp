@@ -264,12 +264,9 @@ extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* lpszText,
 // Symbol: ?AfxMessageBox@@YAHIII@Z
 extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType, UINT nIDHelp)
 {
+    // A missing text still shows a box, so that the answer is one of the user.
     CString strPrompt;
     impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHI_Z(&strPrompt, nIDPrompt);
-    
-    if (strPrompt.IsEmpty())
-    {
-        return 0;
-    }
+    if (nIDHelp == static_cast<UINT>(-1)) nIDHelp = nIDPrompt;
     return impl__AfxMessageBox__YAHPEB_WII_Z(strPrompt.GetString(), nType, nIDHelp);
 }

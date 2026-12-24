@@ -2,6 +2,7 @@
 // toolbar customization dialog passes a working copy until the user accepts.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CMFCImageEditorSupport.h"
+#include "detail/DialogExMembers.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/FeatureDialogTemplate.h"
 #include "detail/MessageMapEntries.h"
@@ -197,7 +198,7 @@ CMFCImageEditorDialog::CMFCImageEditorDialog(CBitmap* bitmap, CWnd* parent, int 
 
 CMFCImageEditorDialog::~CMFCImageEditorDialog() {
     if (m_hWnd) DestroyWindow();
-    g_dialogExBackgroundState.erase(this);
+    openmfc::detail::DestroyMembers(this);
 }
 
 void CMFCImageEditorDialog::DoDataExchange(CDataExchange* exchange) {

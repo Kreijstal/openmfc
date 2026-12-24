@@ -358,7 +358,7 @@ void TestNotifications(Embedding& e) {
     holder->SendOnSave();
     holder->SendOnRename(moniker);
     CHECK(e.sink.saved == expected.saved && e.sink.closed == 0);
-    // An embedded document has no name of its own. Only Wine passes this on to the sink.
+    // On real Windows no new name of this embedded document reaches the sink, with either library.
     CHECK(e.sink.renamed <= expected.renamed);
     e.document->NotifyClosed();
     holder->SendOnClose();

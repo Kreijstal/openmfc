@@ -1,4 +1,5 @@
 #include "detail/CMFCColorDialogSupport.h"
+#include "detail/DialogExMembers.h"
 #include "detail/DlgcoreSupport.h"
 #include <cwchar>
 #include <new>
@@ -22,7 +23,7 @@ CMFCColorDialog::~CMFCColorDialog() {
     ClearPages();
     if (m_pPalette && !m_bIsMyPalette) m_pPalette->Detach();
     delete m_pPalette;
-    g_dialogExBackgroundState.erase(this);
+    openmfc::detail::DestroyMembers(this);
 }
 
 void CMFCColorDialog::ClearPages() {

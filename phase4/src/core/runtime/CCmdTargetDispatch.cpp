@@ -3,56 +3,42 @@
 #include <cstring>
 extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long);
 
-// Symbol: ?GetDispEntry@CCmdTarget@@IEAAPEBUAFX_DISPMAP_ENTRY@@J@Z
-extern "C" const void* MS_ABI impl__GetDispEntry_CCmdTarget__IEAAPEBUAFX_DISPMAP_ENTRY__J_Z(CCmdTarget* pThis, long memid) {
-    if (!pThis) return nullptr;
-    const AFX_DISPMAP* pMap = pThis->GetDispatchMap();
-    if (!pMap) return nullptr;
+namespace {
+constexpr unsigned short VT_MFCVALUE = 0xFFF;       // afxdisp.h
 
-    if (memid == 0) {
-        const AFX_DISPMAP_ENTRY* pValue = nullptr;
-        for (const AFX_DISPMAP* pM = pMap; pM != nullptr && pValue == nullptr;
-             pM = pM->pfnGetBaseMap ? pM->pfnGetBaseMap() : nullptr) {
-            for (const AFX_DISPMAP_ENTRY* e = pM->lpEntries; e->nPropOffset != (size_t)-1; ++e) {
-                if (e->vt == 0xfff) { pValue = e; break; }   // VT_MFCVALUE
-            }
-        }
-        if (pValue != nullptr) {
-            memid = pValue->lDispID;
-            if (memid == -1) {
-                memid = impl__MemberIDFromName_CCmdTarget__KAJPEBUAFX_DISPMAP__PEB_W_Z(pMap, pValue->lpszName);
-                if (memid == -1) return nullptr;
-            }
-        }
-    }
+const AFX_DISPMAP* BaseOf(const AFX_DISPMAP* map) {
+    return map->pfnGetBaseMap ? map->pfnGetBaseMap() : nullptr;
+}
 
-    if (memid > 0) {
-        const unsigned int nInherit = static_cast<unsigned int>(memid >> 16) & 0xffffu;
-        const AFX_DISPMAP* pM = pMap;
-        for (unsigned int i = 0; i < nInherit; ++i) {
-            if (!pM->pfnGetBaseMap) break;
-            pM = pM->pfnGetBaseMap();
-            if (!pM) break;
-        }
-        if (pM != nullptr) {
-            const unsigned int nIndex = static_cast<unsigned int>(memid) & 0xffffu;
-            // The `nIndex != 0` half of this test is an OpenMFC addition: retail
-            // computes lpEntries - 0x40 + nIndex * 0x40 unguarded and would read
-            // one record before the table when LOWORD(memid) is 0.
-            if (nIndex != 0 && nIndex <= impl__GetEntryCount_CCmdTarget__KAIPEBUAFX_DISPMAP___Z(pM)) {
-                const AFX_DISPMAP_ENTRY* e = pM->lpEntries + (nIndex - 1);
-                if (e->lDispID == -1 || e->lDispID == memid) return e;
-            }
-        }
-    }
-
-    for (const AFX_DISPMAP* pM = pMap; pM != nullptr;
-         pM = pM->pfnGetBaseMap ? pM->pfnGetBaseMap() : nullptr) {
-        for (const AFX_DISPMAP_ENTRY* e = pM->lpEntries; e->nPropOffset != (size_t)-1; ++e) {
-            if (e->lDispID == memid) return e;
-        }
+template<class Condition>
+const AFX_DISPMAP_ENTRY* FindEntry(const AFX_DISPMAP* map, Condition condition) {
+    for (; map; map = BaseOf(map)) {
+        const UINT count = impl__GetEntryCount_CCmdTarget__KAIPEBUAFX_DISPMAP___Z(map);
+        for (UINT i = 0; i < count; ++i)
+            if (condition(map->lpEntries[i])) return &map->lpEntries[i];
     }
     return nullptr;
+}
+}
+
+// Symbol: ?GetDispEntry@CCmdTarget@@IEAAPEBUAFX_DISPMAP_ENTRY@@J@Z
+extern "C" const void* MS_ABI impl__GetDispEntry_CCmdTarget__IEAAPEBUAFX_DISPMAP_ENTRY__J_Z(CCmdTarget* pThis, long memid) {
+    const AFX_DISPMAP* first = pThis->GetDispatchMap();
+    if (memid == DISPID_VALUE) {
+        // DISP_DEFVALUE names the default property.
+        const auto* value = FindEntry(first, [](const AFX_DISPMAP_ENTRY& entry) { return entry.vt == VT_MFCVALUE; });
+        if (value) memid = impl__MemberIDFromName_CCmdTarget__KAJPEBUAFX_DISPMAP__PEB_W_Z(first, value->lpszName);
+    }
+    // An entry without an identifier is found by the level of its class and its
+    // position in the map, which MemberIDFromName has returned.
+    const AFX_DISPMAP* map = first;
+    for (int level = HIWORD(memid); map && level > 0; --level) map = BaseOf(map);
+    const UINT position = LOWORD(memid);
+    if (map && position && position <= impl__GetEntryCount_CCmdTarget__KAIPEBUAFX_DISPMAP___Z(map)) {
+        const auto& entry = map->lpEntries[position - 1];
+        if (entry.lDispID == DISPID_UNKNOWN) return &entry;
+    }
+    return FindEntry(first, [memid](const AFX_DISPMAP_ENTRY& entry) { return entry.lDispID == memid; });
 }
 
 // Symbol: ?GetEntryCount@CCmdTarget@@KAIPEBUAFX_DISPMAP@@@Z
@@ -76,7 +62,7 @@ extern "C" long MS_ABI impl__MemberIDFromName_CCmdTarget__KAJPEBUAFX_DISPMAP__PE
         const unsigned int nCount = impl__GetEntryCount_CCmdTarget__KAIPEBUAFX_DISPMAP___Z(pMap);
         for (unsigned int i = 0; i < nCount; ++i) {
             const AFX_DISPMAP_ENTRY* e = pMap->lpEntries + i;
-            if (e->vt == 0xfff) continue;              // VT_MFCVALUE
+            if (e->vt == VT_MFCVALUE) continue;
             if (::CompareStringW(0x7f /*LOCALE_INVARIANT*/, NORM_IGNORECASE,
                                  e->lpszName, -1, lpszName, -1) != CSTR_EQUAL)
                 continue;

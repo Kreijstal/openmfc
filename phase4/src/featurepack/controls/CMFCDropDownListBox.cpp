@@ -61,7 +61,8 @@ extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd)
 extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDialogEx__SAPEAUCRuntimeClass__XZ();                     // core/dialog/CDialogEx.cpp
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPropertyPage__SAPEAUCRuntimeClass__XZ();              // featurepack/propertygrid/RuntimeClasses.cpp
-extern "C" void MS_ABI impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(void* pThis, void* pMenu);   // core/dialog/CDialogImpl.cpp
+extern "C" void MS_ABI impl__SetActiveMenu_CDialogEx__IEAAXPEAVCMFCPopupMenu___Z(CDialogEx* pThis, void* pMenu);           // core/dialog/CDialogEx.cpp
+extern "C" void MS_ABI impl__SetActiveMenu_CMFCPropertyPage__IEAAXPEAVCMFCPopupMenu___Z(void* pThis, void* pMenu); // propertygrid/CMFCPropertyPage.cpp
 
 namespace {
 bool UsesForeignDropDownLayout(const DropDownListBox* list) {
@@ -145,13 +146,13 @@ void TrackNativeDropDown(void* pThis, long long point, CWnd* pWndOwner) {
         CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd));
         if (pParent != nullptr &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParent, impl__GetThisClass_CDialogEx__SAPEAUCRuntimeClass__XZ()))
-            impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(reinterpret_cast<unsigned char*>(pParent) + 0x158, pThis);
+            impl__SetActiveMenu_CDialogEx__IEAAXPEAVCMFCPopupMenu___Z(static_cast<CDialogEx*>(pParent), pThis);
     }
     if (impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd)) != nullptr) {
         CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pWndOwner->m_hWnd));
         if (pParent != nullptr &&
             impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParent, impl__GetThisClass_CMFCPropertyPage__SAPEAUCRuntimeClass__XZ()))
-            impl__SetActiveMenu_CDialogImpl__IEAAXPEAVCMFCPopupMenu___Z(reinterpret_cast<unsigned char*>(pParent) + 0x158, pThis);
+            impl__SetActiveMenu_CMFCPropertyPage__IEAAXPEAVCMFCPopupMenu___Z(pParent, pThis);
     }
 }
 }

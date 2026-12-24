@@ -583,11 +583,6 @@
 
 
 
-// CMFCBaseTabCtrl::AddTab lived here under 32-bit markers (PAVCWnd/PB_W) that
-// matched no export, and the resource-id overload was one parameter short of
-// its retail signature. Both are now in ctrl_mfcbasetabctrl_addtab.cpp with the
-// correct 64-bit mangling. They are NOT emitted by gen_thunks.py, so keeping
-// them here would lose them on the next regeneration.
 
 
 
@@ -1117,9 +1112,7 @@
 // Errors (could not parse): 0
 // Symbol: ??B?$CSimpleStringT@_W$00@ATL@@QEAAAEAV?$CSimpleStringT@_W$0A@@1@XZ
 extern "C" void* MS_ABI impl___B__CSimpleStringT__W_00_ATL__QEAAAEAV__CSimpleStringT__W_0A__1_XZ(void* pThis) {
-    openmfc_str::AtlStrT<wchar_t>* self = reinterpret_cast<openmfc_str::AtlStrT<wchar_t>*>(pThis);
-    (void)self;
-    return pThis;
+    return pThis;        // both kinds of string have the same data
 }
 // Symbol: ??B?$CStringT@DV?$StrTraitMFC_DLL@DV?$ChTraitsCRT@D@ATL@@@@@ATL@@QEAAAEAV?$CSimpleStringT@D$0A@@1@XZ
 extern "C" void* MS_ABI impl___B__CStringT_DV__StrTraitMFC_DLL_DV__ChTraitsCRT_D_ATL_____ATL__QEAAAEAV__CSimpleStringT_D_0A__1_XZ(void* pThis) {

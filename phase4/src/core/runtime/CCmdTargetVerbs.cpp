@@ -11,25 +11,35 @@ extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long);
 extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(UINT);
 
 namespace {
-struct Entry {
-    UINT message,code,first,last;
-    UINT_PTR signature;
-    BOOL (MS_ABI* handler)(CCmdTarget*,MSG*,HWND,const RECT*);
-};
-struct Map {
-    const Map* (MS_ABI* base)();
-    const Entry* entries;
-};
-static_assert(sizeof(Entry)==32 && offsetof(Entry,handler)==24,"native message entry");
-static_assert(sizeof(AFX_PMSG)==8 && sizeof(AFX_MSGMAP_ENTRY)==32,"client message-map ABI");
-const Map* MessageMap(CCmdTarget* target) {
-    using Getter=const Map* (MS_ABI*)(CCmdTarget*);
-    auto** vtable=*reinterpret_cast<void***>(target);
-    return reinterpret_cast<Getter>(vtable[12])(target);
+constexpr UINT verbMessage = 0xC002;       // afxole.h: ON_OLEVERB and ON_STDOLEVERB
+
+// ON_OLEVERB writes 1 as the verb. Such verbs are numbered from 0 in the order of the maps.
+bool IsCustomVerb(const AFX_MSGMAP_ENTRY& entry) {
+    return entry.nMessage == verbMessage && entry.nCode == 0 && entry.nID <= 1 && entry.nLastID >= 1;
 }
-bool Custom(const Entry& entry) {
-    return entry.message==0xc002 && entry.code==0 && entry.first<=1 && entry.last>=1;
+
+bool IsStandardVerb(const AFX_MSGMAP_ENTRY& entry, UINT verb) {
+    return entry.nMessage == verbMessage && entry.nCode == 0 && entry.nID <= verb && entry.nLastID >= verb;
 }
+
+// Calls the function with the entries of the class and then those of its base classes until
+// it returns true.
+template<class Function>
+bool ForEachEntry(const CCmdTarget& target, Function function) {
+    struct Access : CCmdTarget {
+        using CCmdTarget::GetMessageMap;
+    };
+    const AFX_MSGMAP* map = static_cast<const Access&>(target).GetMessageMap();
+    while (map) {
+        for (const auto* entry = map->lpEntries; entry->nSig != AfxSig_end; ++entry)
+            if (function(*entry)) return true;
+        map = map->pfnGetBaseMap ? map->pfnGetBaseMap() : nullptr;
+    }
+    return false;
+}
+
+using VerbHandler = BOOL (CCmdTarget::*)(MSG*, HWND, const RECT*);
+
 // Allocation is staged so failed resource/name/object allocation releases all
 // entries already collected, including when an MFC exception unwinds the walk.
 struct Verbs {
@@ -62,41 +72,38 @@ struct Verbs {
 };
 }
 
-// Retail mfc140u RVA 0x2711e0. Negative verb IDs compare as UINT ranges;
-// nonnegative IDs count custom entries across the inherited message maps.
 // Symbol: ?DoOleVerb@CCmdTarget@@QEAAHJPEAUtagMSG@@PEAUHWND__@@PEBUtagRECT@@@Z
 extern "C" int MS_ABI impl__DoOleVerb_CCmdTarget__QEAAHJPEAUtagMSG__PEAUHWND____PEBUtagRECT___Z(
     CCmdTarget* target,long verb,void* message,void* parent,const void* rectangle) {
-    LONG ordinal=-1;
-    for(const Map* map=MessageMap(target);map && map->base;map=map->base()) {
-        for(const Entry* entry=map->entries;entry->signature;++entry) {
-            if(entry->message!=0xc002 || entry->code!=0)continue;
-            bool match=verb<0 ? entry->first<=static_cast<UINT>(verb) && entry->last>=static_cast<UINT>(verb)
-                              : Custom(*entry) && ++ordinal==verb;
-            if(!match)continue;
-            if(entry->handler(target,static_cast<MSG*>(message),static_cast<HWND>(parent),static_cast<const RECT*>(rectangle)))return TRUE;
-            impl__AfxThrowOleException__YAXJ_Z(S_OK);
-            return FALSE;
-        }
-    }
-    return FALSE;
+    AFX_PMSG handler = nullptr;
+    long number = 0;
+    ForEachEntry(*target, [&](const AFX_MSGMAP_ENTRY& entry) {
+        const bool found = IsCustomVerb(entry) ? number++ == verb : IsStandardVerb(entry, static_cast<UINT>(verb));
+        if (found) handler = entry.pfn;
+        return found;
+    });
+    if (!handler) return FALSE;
+    const BOOL done = (target->*reinterpret_cast<VerbHandler>(handler))(
+        static_cast<MSG*>(message), static_cast<HWND>(parent), static_cast<const RECT*>(rectangle));
+    if (!done) impl__AfxThrowOleException__YAXJ_Z(S_OK);
+    return TRUE;
 }
 
-// Retail mfc140u RVA 0x270f70. Only custom entries appear in this enumerator.
 // Symbol: ?EnumOleVerbs@CCmdTarget@@QEAAHPEAPEAUIEnumOLEVERB@@@Z
 extern "C" int MS_ABI impl__EnumOleVerbs_CCmdTarget__QEAAHPEAPEAUIEnumOLEVERB___Z(CCmdTarget* target,void** out) {
-    if(!out) { impl__AfxThrowInvalidArgException__YAXXZ();return FALSE; }
-    *out=nullptr;
+    *out = nullptr;
     Verbs verbs;
-    for(const Map* map=MessageMap(target);map && map->base;map=map->base())
-        for(const Entry* entry=map->entries;entry->signature;++entry)
-            if(Custom(*entry))verbs.Append(static_cast<UINT>(entry->signature));
-    if(!verbs.count)return FALSE;
-    auto* enumerator=new(std::nothrow)CEnumOleVerb;
-    if(!enumerator) { impl__AfxThrowMemoryException__YAXXZ();return FALSE; }
-    enumerator->SetVerbs(verbs.data,verbs.count);
-    verbs.data=nullptr;verbs.count=0;
-    *out=enumerator->Interface();return TRUE;
+    ForEachEntry(*target, [&](const AFX_MSGMAP_ENTRY& entry) {
+        if (IsCustomVerb(entry)) verbs.Append(static_cast<UINT>(entry.nSig));
+        return false;
+    });
+    if (!verbs.count) return FALSE;
+    auto* enumerator = new CEnumOleVerb;
+    enumerator->SetVerbs(verbs.data, verbs.count);
+    verbs.data = nullptr;            // the enumerator owns them now
+    verbs.count = 0;
+    *out = enumerator->Interface();
+    return TRUE;
 }
 
 BOOL CCmdTarget::DoOleVerb(LONG verb,MSG* message,HWND parent,const RECT* rectangle) {

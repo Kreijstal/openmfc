@@ -20,6 +20,7 @@
 #include <windows.h>
 #include <cstring>
 #include <cwchar>
+#include <string>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -61,8 +62,7 @@
 
 
 
-// MFC HashKey<> template helpers for string pointer keys.
-// Standard MFC hash: nHash = (nHash << 5) + nHash + ch  (i.e. *33).
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 
 
 #include "openmfc/afxstr.h"
@@ -193,27 +193,22 @@ extern "C" unsigned int impl__AFX_WM_WINDOW_HELP__3IA =
     RegisterAfxMessage(L"WINDOW_HELP");
 // Native CNoTrackObject allocation lives in _AFX_THREAD_STATE.cpp.
 // Array allocation/deletion exports live in NativeMemoryOperators.cpp.
-// Symbol: ??$HashKey@PEB_W@@YAIPEB_W@Z
-extern "C" unsigned int MS_ABI impl____HashKey_PEB_W__YAIPEB_W_Z(const wchar_t* key) {
-    // Retail 0x2731c0. Sample at length/10+1, multiply before XOR.
-    if (!key) { AfxThrowInvalidArgException(); return 0; }
-    const UINT length = static_cast<UINT>(std::wcslen(key));
-    const UINT stride = length / 10 + 1;
-    UINT hash = 0x811c9dc5;
-    for (UINT i = 0; i < length; i += stride) hash = hash * 0x1000193 ^ static_cast<UINT>(key[i]);
+namespace {
+// The FNV-1 hash of the characters. Long texts are sampled at about ten places.
+template<class Char>
+unsigned int HashText(const Char* key) {
+    if (!key) impl__AfxThrowInvalidArgException__YAXXZ();
+    const std::size_t length = std::char_traits<Char>::length(key);
+    const std::size_t step = 1 + length / 10;
+    unsigned int hash = 2166136261u;
+    for (std::size_t i = 0; i < length; i += step) hash = hash * 16777619u ^ static_cast<unsigned int>(key[i]);
     return hash;
 }
-// Symbol: ??$HashKey@PEBD@@YAIPEBD@Z
-extern "C" unsigned int MS_ABI impl____HashKey_PEBD__YAIPEBD_Z(const char* key) {
-    unsigned int nHash = 0;
-    if (key) {
-        while (*key) {
-            nHash = (nHash << 5) + nHash +
-                    static_cast<unsigned int>(static_cast<unsigned char>(*key++));
-        }
-    }
-    return nHash;
 }
+// Symbol: ??$HashKey@PEB_W@@YAIPEB_W@Z
+extern "C" unsigned int MS_ABI impl____HashKey_PEB_W__YAIPEB_W_Z(const wchar_t* key) { return HashText(key); }
+// Symbol: ??$HashKey@PEBD@@YAIPEBD@Z
+extern "C" unsigned int MS_ABI impl____HashKey_PEBD__YAIPEBD_Z(const char* key) { return HashText(key); }
 // AfxLoadLibrary - Load a DLL with MFC-style error handling
 // Symbol: ?AfxLoadLibrary@@YAPEAUHINSTANCE__@@PEB_W@Z
 // Ordinal: 2260
@@ -338,48 +333,35 @@ extern "C" int MS_ABI impl__AfxIsValidAtom__YAHPEB_W_Z(const wchar_t* lpszAtomNa
 }
 extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
 extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
+namespace {
+constexpr int registerClassLock = 1;       // of the locks for AfxLockGlobals
+
+class ListLock {
+public:
+    explicit ListLock(int number) : number_(number) { impl__AfxLockGlobals__YAXH_Z(number); }
+    ~ListLock() { impl__AfxUnlockGlobals__YAXH_Z(number_); }
+    ListLock(const ListLock&) = delete;
+    ListLock& operator=(const ListLock&) = delete;
+
+private:
+    int number_;
+};
+}
 // AfxRegisterClass - Register a window class with MFC-style defaults
 // Symbol: ?AfxRegisterClass@@YAHPEAUtagWNDCLASSW@@@Z
 // Ordinal: 2311
 extern "C" int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW* lpWndClass) {
-    if (!lpWndClass) return FALSE;
+    WNDCLASSW existing;
+    if (::GetClassInfoW(lpWndClass->hInstance, lpWndClass->lpszClassName, &existing)) return TRUE;
+    // Without an instance the query above only knows the classes of the system.
+    if (!::RegisterClassW(lpWndClass)) return ::GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
 
-    // Set default instance handle if not specified
-    if (!lpWndClass->hInstance) {
-        lpWndClass->hInstance = AfxGetInstanceHandle();
-    }
-
-    // Register the class
-    ATOM atom = ::RegisterClassW(lpWndClass);
-    if (atom == 0) {
-        // Check if already registered
-        DWORD err = ::GetLastError();
-        if (err == ERROR_CLASS_ALREADY_EXISTS) {
-            return TRUE;  // Already registered, that's ok
-        }
-        return FALSE;
-    }
-
-    // Retail 0x28c41f..0x28c477 tracks newly registered DLL classes in
-    // the current module's newline-separated unregister list.
-    auto* module = ResolveCurrentModuleState();
-    if (module->m_bDLL) {
-        impl__AfxLockGlobals__YAXH_Z(1);
-        try {
-            module->m_strUnregisterList += lpWndClass->lpszClassName;
-            module->m_strUnregisterList += L'\n';
-        } catch (...) {
-            impl__AfxUnlockGlobals__YAXH_Z(1);
-            throw;
-        }
-        impl__AfxUnlockGlobals__YAXH_Z(1);
-    }
-
-    // Track the registered class
-    if (g_numRegisteredClasses < 256) {
-        g_registeredClasses[g_numRegisteredClasses++] = atom;
-    }
-
+    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    if (!module->m_bDLL) return TRUE;
+    // The classes of a library do not go away with it. It removes those of this list at the end.
+    const ListLock lock(registerClassLock);
+    module->m_strUnregisterList += lpWndClass->lpszClassName;
+    module->m_strUnregisterList += L"\n";
     return TRUE;
 }
 // AfxRegisterWndClass - Create and register a window class with given style/cursor/brush/icon

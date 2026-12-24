@@ -8,8 +8,7 @@
 // Native runtime metadata access lives in CObjectMetadata.cpp.
 // Symbol: ?IsSerializable@CObject@@QEBAHXZ
 extern "C" int MS_ABI impl__IsSerializable_CObject__QEBAHXZ(
-    const CObject* pThis  // RCX = this pointer
+    const CObject* pThis
 ) {
-    const CRuntimeClass* pClass = GetObjectRuntimeClass(pThis);
-    return pClass && pClass->m_wSchema != 0xFFFF ? TRUE : FALSE;
+    return pThis->GetRuntimeClass()->m_wSchema != 0xFFFF;
 }

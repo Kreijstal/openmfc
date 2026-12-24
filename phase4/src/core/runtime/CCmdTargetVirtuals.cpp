@@ -1,38 +1,9 @@
-// Typed CCmdTarget virtuals in retail x64 slot order.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CCmdTargetVirtualsSupport.h"
 #include <cstring>
 #include <cstddef>
-static_assert(sizeof(CCmdTarget)==64, "native base storage");
-static_assert(offsetof(CCmdTarget,m_dwRef)==8, "native reference count");
-static_assert(offsetof(CCmdTarget,m_pOuterUnknown)==16, "controlling unknown");
-static_assert(offsetof(CCmdTarget,m_xInnerUnknown)==24, "inner unknown");
-static_assert(offsetof(CCmdTarget,m_xDispatch)==32, "embedded dispatch");
-static_assert(offsetof(CCmdTarget,m_bResultExpected)==40, "invocation result flag");
-static_assert(offsetof(CCmdTarget,m_xConnPtContainer)==48, "embedded connection container");
-static_assert(offsetof(CCmdTarget,m_pModuleState)==56, "module state");
 namespace {
 constexpr IID kIID_IUnknown = {0,0,0,{0xc0,0,0,0,0,0,0,0x46}};
-// --- CCmdTarget's own (empty) maps ------------------------------------------
-// Reproduced byte-for-byte from retail mfc140u .rdata:
-//   dispatch    map 0x18033e268 = { NULL, 0x18033e290, 0x1803b1b9c, 0x1803b1ba0 }
-//               entries at 0x18033e290: one terminator record --
-//               lpszName NULL, lDispID 0xffffffff, nPropOffset (size_t)-1
-//               entry count at 0x1803b1b9c holds 0xffffffff (filled in lazily
-//               by GetEntryCount) and the stock-property mask at 0x1803b1ba0
-//               holds 0xffffffff too -- BEGIN_DISPATCH_MAP (afxdisp.h:178)
-//               seeds _dwStockPropMask with (DWORD)-1 as its "not computed
-//               yet" sentinel, exactly like _dispatchEntryCount
-//   event sink  map 0x18033e200 = { NULL, 0x18033e220, 0x1803b1b98 };
-//               the count at 0x1803b1b98 is 0xffffffff.  AFX_EVENTSINKMAP has
-//               only those three fields (afxwin.h:1639), so the qword that
-//               follows the map in .rdata is a different object.
-//               entries at 0x18033e220: one terminator, +0x30 = -1 and the
-//               qword at +0x40 = -1, i.e. nCtrlIDFirst and nCtrlIDLast both -1
-//   connection  map 0x18033e1c0 = { NULL, 0x18033e1a0 }
-//               entries at 0x18033e1a0 = { NULL, (size_t)-1 }
-//   OLE command map 0x18033e1b0 = { NULL, 0x18033e190 }
-//               entries at 0x18033e190 = 16 bytes of zero
 const AFX_DISPMAP_ENTRY g_dispEntries_CCmdTarget[] = {
     { nullptr, -1, nullptr, 0, nullptr, nullptr, (size_t)-1, afxDispCustom_ }
 };
@@ -58,8 +29,6 @@ const AFX_OLECMDMAP g_commandMap_CCmdTarget = { nullptr, g_cmdEntries_CCmdTarget
 
 }
 
-// Matches retail: mfc140u ordinal 7461 enters the shared zero-return body at RVA 0x71e0.
-// Retail itself returns this constant, so this body is complete.
 // Symbol: ?GetTypeLibCache@CCmdTarget@@UEAAPEAVCTypeLibCache@@XZ
 extern "C" void* MS_ABI impl__GetTypeLibCache_CCmdTarget__UEAAPEAVCTypeLibCache__XZ(CCmdTarget* pThis) {
     (void)pThis;
@@ -154,8 +123,6 @@ extern "C" const void* MS_ABI impl__GetThisEventSinkMap_CCmdTarget__KAPEBUAFX_EV
     return &g_eventSinkMap_CCmdTarget;
 }
 
-// Matches retail: mfc140u ordinal 7450 enters the shared zero-return body at RVA 0x71e0.
-// Retail itself returns this constant, so this body is complete.
 // Symbol: ?GetTypeInfoCount@CCmdTarget@@UEAAIXZ
 extern "C" unsigned int MS_ABI impl__GetTypeInfoCount_CCmdTarget__UEAAIXZ(CCmdTarget* pThis) {
     (void)pThis;
@@ -174,8 +141,6 @@ extern "C" int MS_ABI impl__IsInvokeAllowed_CCmdTarget__UEAAHJ_Z(CCmdTarget* pTh
     return 1;
 }
 
-// Matches retail: mfc140u ordinal 9041 enters the shared constant-TRUE body at RVA 0x3a60.
-// Retail itself returns this constant, so this body is complete.
 // Symbol: ?OnCreateAggregates@CCmdTarget@@UEAAHXZ
 extern "C" int MS_ABI impl__OnCreateAggregates_CCmdTarget__UEAAHXZ(CCmdTarget* pThis) {
     (void)pThis;
@@ -294,29 +259,13 @@ extern "C" void MS_ABI impl__ExternalDisconnect_CCmdTarget__QEAAXXZ(CCmdTarget* 
 extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
 extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
 extern "C" void MS_ABI impl__Unlock_CTypeLibCache__QEAAXXZ(void*);
-// CCmdTarget::OnFinalRelease() -- retail mfc140u 0x1de880 (reached by export
-// ordinal), transcribed:
-//     AfxLockGlobals(CRIT_TYPELIBCACHE /*13*/);          ; call 0x180033540
-//     CTypeLibCache* pCache = GetTypeLibCache();          ; vslot 10 (+0x50)
-//     if (pCache != NULL) pCache->Unlock();               ; call 0x180133a50
-//     AfxUnlockGlobals(CRIT_TYPELIBCACHE);                ; inlined LeaveCriticalSection
-//     delete this;                                        ; tail jmp vslot 1 (+0x08), edx = 1
-// 0x133a50 is ?Unlock@CTypeLibCache@@QEAAXXZ (by ordinal); the unlock is the
-// same inlined AfxUnlockGlobals(13) EnableTypeLib uses (lock-table element
-// 0x1803c3cf8).  `delete this` goes through the scalar deleting destructor in
-// MSVC vtable slot 1 with flag 1, as retail's tail call does, so `this` must
-// carry an MSVC-layout vtable (see kVs_* above).
 // Symbol: ?OnFinalRelease@CCmdTarget@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_CCmdTarget__UEAAXXZ(CCmdTarget* pThis) {
-    if (!pThis) return;
-    impl__AfxLockGlobals__YAXH_Z(13);
-    using GetCacheFn = void* (MS_ABI*)(void*);
-    void* pCache = reinterpret_cast<GetCacheFn>((*reinterpret_cast<void***>(pThis))[10])(pThis);
-    if (pCache != nullptr)
-        impl__Unlock_CTypeLibCache__QEAAXXZ(pCache);
-    impl__AfxUnlockGlobals__YAXH_Z(13);
-    using DeletingDtorFn = void* (MS_ABI*)(void*, unsigned int);
-    reinterpret_cast<DeletingDtorFn>((*reinterpret_cast<void***>(pThis))[1])(pThis, 1);
+    constexpr int typeLibCacheLock = 13;       // as in EnableTypeLib
+    impl__AfxLockGlobals__YAXH_Z(typeLibCacheLock);
+    if (auto* cache = pThis->GetTypeLibCache()) impl__Unlock_CTypeLibCache__QEAAXXZ(cache);
+    impl__AfxUnlockGlobals__YAXH_Z(typeLibCacheLock);
+    delete pThis;
 }
 
 

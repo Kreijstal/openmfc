@@ -33,7 +33,7 @@ void CWnd::InitDynamicLayout() {
     DWORD style=static_cast<DWORD>(::GetWindowLongW(m_hWnd,GWL_STYLE));
     if(!(style & WS_CHILD) && (dialog || sheet)) {
         RECT rect{};::GetClientRect(m_hWnd,&rect);
-        const DWORD resizedStyle=(style & ~DS_MODALFRAME) | WS_THICKFRAME | WS_MAXIMIZEBOX;
+        const DWORD resizedStyle=(style & ~DS_MODALFRAME) | WS_THICKFRAME | (sheet ? 0 : WS_MAXIMIZEBOX);
         if(resizedStyle!=style)::SetWindowLongW(m_hWnd,GWL_STYLE,resizedStyle);
         style=resizedStyle;
         const DWORD exStyle=static_cast<DWORD>(::GetWindowLongW(m_hWnd,GWL_EXSTYLE));

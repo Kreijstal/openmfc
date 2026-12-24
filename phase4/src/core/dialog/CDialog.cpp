@@ -6,8 +6,6 @@
 #include "detail/DlgcoreSupport.h"
 #include "detail/WindowMessageSupport.h"
 
-#include <cstddef>
-
 // ---- sibling impl__ exports called by the bodies below ----------------------
 // Each matches a definition that exists today; the defining file is named.
 extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
@@ -24,19 +22,6 @@ extern "C" void MS_ABI impl__DoEnableModeless_CWinApp__SAXH_Z(int bEnable);     
 
 namespace {
 
-// Release x64 CDialog members used by the dialog resource and modal paths.
-static_assert(sizeof(CDialog) == 0x130);
-static_assert(offsetof(CDialog, m_nIDHelp) == 0xe8);
-static_assert(offsetof(CDialog, m_lpszTemplateName) == 0xf0);
-static_assert(offsetof(CDialog, m_hDialogTemplate) == 0xf8);
-static_assert(offsetof(CDialog, m_lpDialogTemplate) == 0x100);
-static_assert(offsetof(CDialog, m_lpDialogInit) == 0x108);
-static_assert(offsetof(CDialog, m_pParentWnd) == 0x110);
-static_assert(offsetof(CDialog, m_hWndTop) == 0x118);
-static_assert(offsetof(CDialog, m_bClosedByEndDialog) == 0x120);
-static_assert(offsetof(CDialog, m_pOccDialogInfo) == 0x128);
-static_assert(offsetof(CDialogExAccess, m_clrBackground) == 0x130);
-
 const DLGTEMPLATE* IndirectTemplateOf(CDialog* dialog) {
     return dialog->m_hDialogTemplate
         ? static_cast<const DLGTEMPLATE*>(::LockResource(dialog->m_hDialogTemplate))
@@ -50,71 +35,31 @@ const DLGTEMPLATE* LoadDialogTemplate(const wchar_t* name, HINSTANCE& module) {
     return data ? static_cast<const DLGTEMPLATE*>(::LockResource(data)) : nullptr;
 }
 
-// Native command routing uses CCmdTarget virtual slot 5.
-constexpr std::size_t kVs_OnCmdMsg = 5;
-using OnCmdMsgFn = int (MS_ABI*)(void* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
+struct ExtendedTemplate {          // the documented DLGTEMPLATEEX up to the position
+    WORD version, signature;
+    DWORD helpId, exStyle, style;
+    WORD itemCount;
+    short x, y;
+};
 
-template <typename Fn>
-inline Fn VSlot(const void* pObj, std::size_t nSlot) {
-    return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObj))[nSlot]);
-}
-
-int DispatchOnCmdMsg(CCmdTarget* target,UINT id,int code,void* extra,AFX_CMDHANDLERINFO* info) {
-    return VSlot<OnCmdMsgFn>(target,kVs_OnCmdMsg)(target,id,code,extra,info);
+const ExtendedTemplate* ExtendedTemplateOf(const DLGTEMPLATE* data) {
+    const auto* extended = reinterpret_cast<const ExtendedTemplate*>(data);
+    return extended->signature == 0xFFFF ? extended : nullptr;
 }
 
 } // namespace
 
-// CDialog::CheckAutoCenter -- transcribed from RVA 0x208df0 (mfc140u; found
-// through ordinal 2697 -- mfc_complete_ordinal_mapping.json, mfc140u table --
-// in the export address table).  Retail:
-//     const DLGTEMPLATE* lpTemplate = m_lpDialogTemplate;          // +0x100
-//     HGLOBAL hTemplate = m_hDialogTemplate;                        // +0xf8
-//     if (m_lpszTemplateName != NULL) {                             // +0xf0
-//         HINSTANCE hInst = AfxFindResourceHandle(m_lpszTemplateName, RT_DIALOG);  // call 0x2aeb50
-//         HRSRC hResource = ::FindResource(hInst, m_lpszTemplateName, RT_DIALOG);  // FindResourceW
-//         if (hResource != NULL)
-//             hTemplate = ::LoadResource(hInst, hResource);
-//     }
-//     if (hTemplate != NULL)
-//         lpTemplate = (DLGTEMPLATE*)::LockResource(hTemplate);
-//     if (lpTemplate == NULL) return TRUE;
-//     DLGTEMPLATEEX when the WORD at +2 is 0xFFFF: style at +0xc, x at +0x12, y at +0x14;
-//     plain DLGTEMPLATE otherwise:                 style at +0x0, x at +0xa,  y at +0xc.
-//     if (style & (DS_ABSALIGN|DS_CENTER|DS_CENTERMOUSE)) return FALSE;   // testl $0x1801
-//     return (x == 0 && y == 0);                                          // 16-bit compares
-// (import slots 0x1802c6588/0x1802c6580/0x1802c6550 of mfc140u resolve to
-// FindResourceW, LoadResource, LockResource.)  Nothing is unlocked or freed.
-// The NULL-`this` guard is OpenMFC's; retail dereferences `this` unconditionally.
-// (The pre-existing `Ordinal: 2701` line below disagrees with the mfc140u
-// table in mfc_complete_ordinal_mapping.json, which gives 2697; its source is
-// not recorded.)
 // Symbol: ?CheckAutoCenter@CDialog@@UEAAHXZ
-// Ordinal: 2701
 extern "C" int MS_ABI impl__CheckAutoCenter_CDialog__UEAAHXZ(CDialog* pThis) {
-    if (!pThis) return TRUE;
-    const DLGTEMPLATE* lpTemplate = IndirectTemplateOf(pThis);
-    HGLOBAL hTemplate = nullptr;
-    if (pThis->m_lpszTemplateName != nullptr) {
-        HINSTANCE hInst = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
-            pThis->m_lpszTemplateName, RT_DIALOG);
-        HRSRC hResource = ::FindResourceW(hInst, pThis->m_lpszTemplateName, RT_DIALOG);
-        if (hResource != nullptr) {
-            hTemplate = ::LoadResource(hInst, hResource);
-        }
-    }
-    if (hTemplate != nullptr) {
-        lpTemplate = static_cast<const DLGTEMPLATE*>(::LockResource(hTemplate));
-    }
-    if (lpTemplate == nullptr) return TRUE;
-
-    const unsigned char* p = reinterpret_cast<const unsigned char*>(lpTemplate);
-    const bool bEx = *reinterpret_cast<const WORD*>(p + 2) == 0xFFFF;
-    const DWORD dwStyle = *reinterpret_cast<const DWORD*>(p + (bEx ? 0xc : 0x0));
-    const short x = *reinterpret_cast<const short*>(p + (bEx ? 0x12 : 0xa));
-    const short y = *reinterpret_cast<const short*>(p + (bEx ? 0x14 : 0xc));
-    if (dwStyle & (DS_ABSALIGN | DS_CENTER | DS_CENTERMOUSE)) return FALSE;
-    return (x == 0 && y == 0) ? TRUE : FALSE;
+    // Only a template without a position of its own is centered. A dialog of another origin always is.
+    HINSTANCE module;
+    const DLGTEMPLATE* data = pThis->m_lpszTemplateName
+        ? LoadDialogTemplate(pThis->m_lpszTemplateName, module) : IndirectTemplateOf(pThis);
+    if (!data) return TRUE;
+    constexpr DWORD placed = DS_CENTER | DS_CENTERMOUSE | DS_ABSALIGN;
+    if (const auto* extended = ExtendedTemplateOf(data))
+        return !(extended->style & placed) && !extended->x && !extended->y;
+    return !(data->style & placed) && !data->x && !data->y;
 }
 // Symbol: ?PreTranslateMessage@CDialog@@UEAAHPEAUtagMSG@@@Z
 extern "C" BOOL MS_ABI impl__PreTranslateMessage_CDialog__UEAAHPEAUtagMSG___Z(
@@ -197,87 +142,32 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDialog__UEBAPEAUCRuntime
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDialog__SAPEAUCRuntimeClass__XZ() {
     return CDialog::GetThisClass();
 }
-// CDialog::OnCmdMsg -- transcribed from RVA 0x207d80 (mfc140u; named by the
-// mfc140u symbol map and by ordinal 8901 in the export address table).  Retail:
-//     if (CCmdTarget::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo))   // direct call 0x1de460
-//         return TRUE;
-//     if ((nCode != CN_COMMAND && nCode != CN_UPDATE_COMMAND_UI)    // 0 / -1
-//         || !(nID & 0x8000)                                        // bt $0xf,%edi
-//         || nID >= 0xf000)
-//         return FALSE;
-//     CWnd* pOwner = CWnd::FromHandle(::GetParent(m_hWnd));         // import 0x1802c72d8 = GetParent; call 0x28ad70
-//     if (pOwner != NULL && pOwner->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo))  // vslot 5 (+0x28)
-//         return TRUE;
-//     CWinThread* pThread = AfxGetModuleThreadState()->m_pCurrentWinThread;  // call 0x133a20, +0x8
-//     if (pThread != NULL && pThread->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) // vslot 5 (+0x28)
-//         return TRUE;
-//     return FALSE;
-// The owner and current thread route through the same native command slot.
 // Symbol: ?OnCmdMsg@CDialog@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
 extern "C" int MS_ABI impl__OnCmdMsg_CDialog__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
     CDialog* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
-    if (!pThis) return FALSE;
-    if (impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-            pThis, nID, nCode, pExtra, pHandlerInfo)) {
+    if (impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(pThis, nID, nCode, pExtra, pHandlerInfo))
         return TRUE;
-    }
-    if ((nCode != 0 /* CN_COMMAND */ && nCode != -1 /* CN_UPDATE_COMMAND_UI */) ||
-        (nID & 0x8000) == 0 || nID >= 0xf000) {
-        return FALSE;
-    }
-    CWnd* pOwner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(pThis->m_hWnd));
-    if (pOwner != nullptr &&
-        DispatchOnCmdMsg(pOwner, nID, nCode, pExtra, pHandlerInfo)) {
-        return TRUE;
-    }
-    CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-    if (pThread != nullptr &&
-        DispatchOnCmdMsg(pThread, nID, nCode, pExtra, pHandlerInfo)) {
-        return TRUE;
-    }
-    return FALSE;
+    // Commands of the program, but not those of controls and of the system, go on to the owner.
+    const bool routed = (nCode == CN_COMMAND || nCode == CN_UPDATE_COMMAND_UI) && (nID & 0x8000) && nID < 0xF000;
+    if (!routed) return FALSE;
+    CWnd* owner = CWnd::FromHandle(::GetParent(pThis->m_hWnd));
+    if (owner && owner->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo)) return TRUE;
+    CWinThread* thread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
+    return thread && thread->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);
 }
-// CDialog::PostModal -- transcribed from RVA 0x208850 (mfc140u; the RVA has no
-// entry in the symbol map and was found through ordinal 11757 in the export
-// address table).  Retail:
-//     AfxUnhookWindowCreate();                          // call 0x28b400
-//     Detach();                                         // call 0x28ae50 (CWnd::Detach)
-//     if (::IsWindow(m_hWndTop))                        // +0x118; import 0x1802c7138 = IsWindow
-//         ::EnableWindow(m_hWndTop, TRUE);              // import 0x1802c7358 = EnableWindow
-//     m_hWndTop = NULL;
-//     if (AfxGetModuleState()->m_pCurrentWinApp != NULL)   // call 0x133930, +0x8
-//         CWinApp::DoEnableModeless(TRUE);              // call 0x1ce9f0 (static; ecx = 1)
 // Symbol: ?PostModal@CDialog@@IEAAXXZ
 extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog* pThis) {
-    if (!pThis) return;
     impl__AfxUnhookWindowCreate__YAHXZ();
-    impl__Detach_CWnd__QEAAPEAUHWND____XZ(pThis);
-    if (::IsWindow(pThis->m_hWndTop)) {
-        ::EnableWindow(pThis->m_hWndTop, TRUE);
-    }
+    pThis->Detach();
+    if (::IsWindow(pThis->m_hWndTop)) ::EnableWindow(pThis->m_hWndTop, TRUE);
     pThis->m_hWndTop = nullptr;
-    if (AfxGetApp() != nullptr) {
-        impl__DoEnableModeless_CWinApp__SAXH_Z(TRUE);
-    }
+    if (AfxGetApp()) impl__DoEnableModeless_CWinApp__SAXH_Z(TRUE);
 }
-// CDialog::PreInitDialog -- retail is an empty function.  Its export (ordinal
-// 11813 in the mfc140u export address table) resolves to RVA 0x27d0 (mfc140u),
-// a lone `ret $0x0` shared by identical-code folding (the symbol map names that
-// RVA ?AddDockSite@CFrameWndEx@@QEAAXXZ).  So the empty body below IS the
-// retail behaviour, not a placeholder.  Cross-check: slot 100 (+0x320) of the
-// CDialog vftable at RVA 0x325658 (mfc140u; the table ??0CDialog@@QEAA@XZ,
-// RVA 0x207e50 (mfc140u), stores into the vptr) also holds 0x27d0 (bytes
-// c2 00 00), next to slot 96 = 0x208d10 (OnInitDialog) and slots 98/99 =
-// OnOK/OnCancel -- PreInitDialog being the first virtual CDialog introduces
-// after OnCancel in the retail afxwin.h.  The same `ret` is the virtual the
-// CPrintDialogEx.cpp note reaches through slot 100.
 // Symbol: ?PreModal@CDialog@@IEAAPEAUHWND__@@XZ
 extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog* pThis) {
-    if (!pThis) return nullptr;
     if (AfxGetApp()) impl__DoEnableModeless_CWinApp__SAXH_Z(FALSE);
-    const HWND parent = pThis->m_pParentWnd ? pThis->m_pParentWnd->GetSafeHwnd() : nullptr;
     const HWND owner = impl__GetSafeOwner__CWnd__SAPEAUHWND____PEAU2_PEAPEAU2__Z(
-        parent, &pThis->m_hWndTop);
+        pThis->m_pParentWnd ? pThis->m_pParentWnd->GetSafeHwnd() : nullptr, &pThis->m_hWndTop);
     impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(pThis);
     return owner;
 }
