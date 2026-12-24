@@ -6,7 +6,7 @@ struct World{ Frame&fr=*new Frame; Pane a{"a"},b{"b"},c{"c"},d{"d"}; MF*f=0,*g=0
   fr.DockPane(&a); fr.DockPane(&b);fr.DockPane(&c); fr.DockPane(&d); Pump(); }
  MF*Float(Pane&p,CRect r){ Quiet q; p.FloatPane(r); Pump(); return MF::last; }
 };
-static LONG WINAPI Crash(EXCEPTION_POINTERS*e){ puts("CRASH"); TerminateProcess(GetCurrentProcess(),0); return 0; }
+static LONG WINAPI Crash(EXCEPTION_POINTERS*e){ puts("CRASH"); { HMODULE h=GetModuleHandleA("openmfc.dll"); if(!h)h=GetModuleHandleA("mfc140u.dll"); printf("%x %llx at +%llx\n",e->ExceptionRecord->ExceptionCode,(long long)e->ExceptionRecord->ExceptionInformation[1],(long long)e->ExceptionRecord->ExceptionAddress-(long long)h); CONTEXT c=*e->ContextRecord; if(GetModuleHandleA("openmfc.dll"))for(int i=0;i<26&&c.Rip;++i){ printf(" +%llx",(long long)c.Rip-(long long)h); DWORD64 b; auto*f=RtlLookupFunctionEntry(c.Rip,&b,0); if(!f){c.Rip=*(DWORD64*)c.Rsp;c.Rsp+=8;continue;} void*hd;DWORD64 ef; RtlVirtualUnwind(0,b,c.Rip,f,&c,&hd,&ef,0);} puts(""); } TerminateProcess(GetCurrentProcess(),0); return 0; }
 static bool Alive(MF*h){ return Names().count(h)!=0; }
 struct Multi:World{ // a over b in one floating frame, c alone in another, d docked
  Multi(){ SetUnhandledExceptionFilter(Crash); f=Float(a,CRect(300,100,600,400)); { Quiet q; Join(b,CPoint(450,390)); } }

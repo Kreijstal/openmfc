@@ -61,7 +61,6 @@ int MS_ABI impl__GetPaneAndAlignFromPoint_CGlobalUtils__QEAAHAEAVCPaneContainerM
 void MS_ABI impl__CalcExpectedDockedRect_CGlobalUtils__QEAAXAEAVCPaneContainerManager__PEAVCWnd__VCPoint__AEAVCRect__AEAHPEAPEAVCDockablePane___Z(
     void*, void*, CWnd*, long long, RECT*, int*, void**);
 void MS_ABI impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z(CBaseTabbedPane*, int);
-void MS_ABI impl__SendMessageToDescendants_CWnd__SAXPEAUHWND____I_K_JHH_Z(HWND, UINT, WPARAM, LPARAM, BOOL, BOOL);
 extern int impl__m_nDockSensitivity_CDockingManager__2HA;
 extern unsigned int impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA;
 }
@@ -324,6 +323,7 @@ void CMultiPaneFrameWnd::OnSize(UINT, int, int) {
     Default();
     impl__ArrangeCaptionButtons_CPaneFrameWnd__IEAAXXZ(this);
     OnPaneRecalcLayout();
+    ::SendMessageW(m_hWnd, WM_NCPAINT, 0, 0);
 }
 
 LRESULT CMultiPaneFrameWnd::OnCaptionDoubleClick(WPARAM hit, LPARAM position) {
@@ -538,7 +538,9 @@ extern "C" int MS_ABI impl__DockPane_CMultiPaneFrameWnd__UEAAHPEAVCDockablePane_
         nullptr, frame->GetContainerManager(), Pack(CursorPosition()), &found, &side, &tabArea, &caption);
     if (!found || found == pane || tabArea || caption || !side) return TRUE;
 
+    auto* previous = As<CMultiPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd))));
     pane->UndockPane(FALSE);
+    if (previous && openmfc::detail::ContainerHasPane(previous->GetContainerManager(), pane)) previous->RemovePane(pane, FALSE, TRUE);
     ::SetParent(pane->m_hWnd, frame->m_hWnd);
     if (Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
             frame->GetContainerManager(), pane, found, side, nullptr, 0 /* DM_UNKNOWN */))
@@ -619,9 +621,7 @@ void CMultiPaneFrameWnd::OnGetMinMaxInfo(MINMAXINFO* limits) {
 
 // Symbol: ?OnIdleUpdateCmdUI@CMultiPaneFrameWnd@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnIdleUpdateCmdUI_CMultiPaneFrameWnd__IEAA_J_K_J_Z(void* pThis, unsigned __int64 wParam, __int64) {
-    const auto result = impl__OnIdleUpdateCmdUI_CPaneFrameWnd__IEAA_J_K_J_Z(pThis, wParam, 0);
-    impl__SendMessageToDescendants_CWnd__SAXPEAUHWND____I_K_JHH_Z(AsFrame(pThis)->m_hWnd, 0x0363 /* WM_IDLEUPDATECMDUI */, TRUE, 0, TRUE, TRUE);
-    return result;
+    return impl__OnIdleUpdateCmdUI_CPaneFrameWnd__IEAA_J_K_J_Z(pThis, wParam, 0);   // also asks the panes
 }
 
 // Symbol: ?OnKillRollUpTimer@CMultiPaneFrameWnd@@UEAAXXZ

@@ -1,3 +1,0 @@
-#include "vmrec.h"
-TheApp app;
-int main(){ START; static M m; KnownColors(); for(int o=0;o<2;++o){ printf("horz%d:",o); for(int h=-6;h<34;++h){ CRect r(100,100,o?102+h:200,o?200:102+h); std::string t=Records([&](CDC*d){m.OnDrawSpinButtons(d,r,1,o,0);}); /* frames: 1 whole, 2 first, 3 second */ std::vector<CRect> v; size_t p=0; while((p=t.find("solid ",p))!=t.npos){ CRect q; int a,b,c,d; sscanf(t.c_str()+p,"solid %d,%d,%d,%d",&a,&b,&c,&d); v.push_back(CRect(a,b,c,d)); p+=5; } if(v.size()==12){ if(!o) printf(" %d:%d..%d,%d..%d",h,(int)v[4].top-101,(int)v[7].top-101,(int)v[8].top-101,(int)v[11].top-101); else printf(" %d:%d..%d,%d..%d",h,(int)v[8].left-101,(int)v[10].left-101,(int)v[4].left-101,(int)v[6].left-101);} } puts(""); } DONE }

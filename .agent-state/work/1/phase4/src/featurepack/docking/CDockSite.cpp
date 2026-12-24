@@ -210,7 +210,10 @@ CDockingPanesRow* RowForBar(CDockSite& site, CPane& pane, AFX_DOCK_METHOD method
             pos = recent.m_nRecentRowIndex >= 0 ? rows.FindIndex(recent.m_nRecentRowIndex) : RowPosition(nullptr);
         if (pos != nullptr) row = AsRow(rows.GetAt(pos));
     }
-    if (!row) return AddRow(site, nullptr, height);
+    if (!row) {
+        row = AddRow(site, nullptr, height);
+        if (!row || (method != dockAtRect && method != dockByDoubleClick)) return row;
+    }
     if ((row->IsExclusiveRow() || !pane.DoesAllowSiblingBars()) && !row->IsEmpty())
         return method == dockByDoubleClick ? AddRow(site, rows.Find(row), height) : AddRowAfter(site, row, height);
     return row;
@@ -410,16 +413,16 @@ extern "C" void MS_ABI impl__DockPane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METH
         SitesWithBars().insert(&site);
     }
     if (site.m_lstControlBars.Find(pPane) == nullptr) site.m_lstControlBars.AddTail(pPane);
+    // The pane goes back to where it was the last time.
+    const bool recent = method == dockAtRect || method == dockByDoubleClick;
+    CRect place(0, 0, 0, 0);
+    if (recent) place = CRect(pPane->m_recentDockInfo.m_layout.m_recentSliderInfo.m_rectDockedRect);
+    else if (lpRect) place = CRect(*lpRect);
+    if (method == dockByDoubleClick && site.m_hWnd) site.ClientToScreen(place);
     const bool horizontal = site.IsHorizontal() != FALSE;
     auto* row = RowForBar(site, *pPane, method, lpRect, Thickness(pPane->CalcFixedLayout(FALSE, horizontal), horizontal));
     if (!row) return;
-    CRect place;
-    if (method == dockAtRect || method == dockByDoubleClick) {
-        place = CRect(pPane->m_recentDockInfo.m_layout.m_recentSliderInfo.m_rectDockedRect);
-        if (site.m_hWnd) site.ClientToScreen(place);
-    } else if (lpRect) {
-        place = CRect(*lpRect);
-    }
+    if (method == dockAtRect && site.m_hWnd) site.ClientToScreen(place);   // a new row may have moved the site
     row->AddPane(pPane, method, place, FALSE);
     site.AdjustDockingLayout();
     if (site.m_hWnd && !(site.GetStyle() & WS_VISIBLE)) ::ShowWindow(site.m_hWnd, SW_SHOWNA);
@@ -446,9 +449,11 @@ extern "C" int MS_ABI impl__DockPaneLeftOf_CDockSite__UEAAHPEAVCPane__0_Z(void* 
     const RowPosition pos = site.m_lstControlBars.Find(pLeftOf);
     if (!row || pos == nullptr) return FALSE;
     if (site.m_lstControlBars.Find(pPaneToDock) == nullptr) site.m_lstControlBars.InsertBefore(pos, pPaneToDock);
+    row->m_bIgnoreBarVisibility = TRUE;   // hidden bars keep their place in the order
     row->AddPane(pPaneToDock, dockAtRect, place, FALSE);
     site.AdjustDockingLayout();
     site.FixupVirtualRects();
+    row->m_bIgnoreBarVisibility = FALSE;
     return TRUE;
 }
 
@@ -582,7 +587,7 @@ extern "C" void MS_ABI impl__CalcWindowRect_CDockSite__MEAAXPEAUtagRECT__I_Z(
 
 // Symbol: ?CanAcceptPane@CDockSite@@UEBAHPEBVCBasePane@@@Z
 extern "C" int MS_ABI impl__CanAcceptPane_CDockSite__UEBAHPEBVCBasePane___Z(const void* pThis, const CBasePane* pBar) {
-    return TRUE;
+    return pBar != nullptr;
 }
 
 // Symbol: ?CreateRow@CDockSite@@UEAAPEAVCDockingPanesRow@@PEAV1@HH@Z
@@ -678,33 +683,31 @@ extern "C" int MS_ABI impl__MovePane_CDockSite__UEAAHPEAVCPane__IVCPoint___Z(
 
     auto* row = FindRow(site, pWnd);
     if (!row) return FALSE;
-    // The center of the bar chooses its row.
-    bool outer = false;
-    CRect own;
-    row->GetWindowRect(own);
-    auto* next = ::PtInRect(own, rect.CenterPoint()) ? row : RowFromPoint(site, rect.CenterPoint(), outer);
     const bool horizontal = site.IsHorizontal() != FALSE;
-    const bool inwards = (horizontal ? offset.y : offset.x) > 0;
-    const bool alone = row->m_lstControlBars.GetCount() < 2;
-    if (next == row || (!next && !horizontal && (alone || !inwards))) {
-        HDWP positions = nullptr;
-        row->MovePane(pWnd, offset, TRUE, positions);
+    const int across = horizontal ? offset.y : offset.x, height = Thickness(rect.Size(), horizontal);
+    const bool overlaps = std::abs(across) < row->m_nRowHeight;
+    // The bar holds on to its row for two thirds of its thickness.
+    const bool leaves = std::abs(across) > height * 2 / 3;
+    if (leaves && row->m_lstControlBars.GetCount() > 1 && (across > 0 || overlaps)) {
+        // It gets a row of its own next to the one of its neighbors.
+        row->RemovePane(pWnd);
+        auto* added = across > 0 ? AddRowAfter(site, row, height) : AddRow(site, site.m_lstDockBarRows.Find(row), height);
+        if (added) added->AddPaneFromRow(pWnd, dockByMouse);
         return FALSE;
     }
-    if (inwards && !outer && !alone) {
-        // It leaves the other bars of its row for a row of its own.
-        const int height = Thickness(rect.Size(), horizontal);
-        row->RemovePane(pWnd);
-        if (auto* added = AddRowAfter(site, row, height)) added->AddPaneFromRow(pWnd, dockByMouse);
+    // The center of the bar chooses another row.
+    bool outer = false;
+    auto* next = leaves ? RowFromPoint(site, rect.CenterPoint(), outer) : row;
+    if (next == row || (!next && (overlaps || !horizontal))) {
+        HDWP positions = nullptr;
+        row->MovePane(pWnd, offset, TRUE, positions);
+    } else if (next && row->IsExclusiveRow()) {
+        impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(&site, next, row);
+    } else if (next && next->IsExclusiveRow()) {
+        impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(&site, row, next);
     } else if (next) {
-        if (row->IsExclusiveRow()) {
-            impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(&site, next, row);
-        } else if (next->IsExclusiveRow()) {
-            impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(&site, row, next);
-        } else {
-            row->RemovePane(pWnd);
-            next->AddPaneFromRow(pWnd, dockByMouse);
-        }
+        row->RemovePane(pWnd);
+        next->AddPaneFromRow(pWnd, dockByMouse);
     }
     return FALSE;
 }

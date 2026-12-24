@@ -82,3 +82,10 @@
 - Visual manager (batch 54 report): VS2005/VS2008/Office2003 OnDrawTab must draw their own tabs (DrawTab draws the classic look); FillTab lacks a style argument (VS2005 fills all 3D tabs); DrawNcButton needs small/MDI arguments, DrawNcText the rectangle by reference and glow size (callers Office2007, Windows7); Office2007::OnSetWindowRegion can return visual::SetWindowRegion(window,size)
 - !! m_ActivateFlag of Office2007/Windows7 must be CMap<HWND,HWND,BOOL,BOOL> as in the public header; a derived program that reads it crashes
 - CMFCRibbonDefaultPanelButton DrawImage -> OnDrawDefaultRibbonImage without icon; CMFCToolBarImages AddImage/loader reject vertical strips; CMFCToolBarMenuButton OnClick(NULL) must open the menu, m_DropDirection stays 0; MfccoreSupport visual manager copies (g_pVisualManager, SyncVisualManagerExports, FrameSolid, FillAndFrame, g_visual*, ApplyVisualPaletteForClass) obsolete once Office2007.cpp is rewritten; CDrawingManager::DrawShadow tiny rectangles
+- !! USER VISIBLE CMFCPopupMenuBar.cpp palette mode: plain CMFCToolBarButton items wrapped into m_bPaletteRows rows; menu with shortcuts 10 px wider; WM_INITMENUPOPUP goes to the message window/dialog
+- !! USER VISIBLE CDialogEx.cpp SetActiveMenu/OnCommand stubs, PreTranslateMessage only base: a click in the dialog does not close its menu; raw offsets there and in CMFCDropDownListBox.cpp
+- CMFCToolBar.cpp: click must call virtual OnClick, UpdateButton lacks TBBS_CHECKBOX, CalcSize missing at creation, vertical text buttons 40 instead of 38, status texts go to the message window
+- CFrameImpl.cpp ProcessMouseClick: virtual GetParentArea, WM_CLOSE to the active menu
+- dialogs without template font (CreateIndirect) are taller than Microsoft's
+- visual managers: OnDrawMenuShadow fills saved bitmaps, last argument BOOL bRTL; shadow depth 3 for Office2003/2007; popup border 2 for Office2007/Windows7
+- CMFCColorPopupMenu passes null frame to ActivatePopupMenu (special case in CMFCPopupMenu.cpp); unused: detail/CMFCPopupMenuSupport.h struct, g_forceMenuFocus, g_pActivePopupMenu; CMFCRibbonBar ShowSysMenu still marked: test_ribbon_stubs fails at 794 in ag workspaces

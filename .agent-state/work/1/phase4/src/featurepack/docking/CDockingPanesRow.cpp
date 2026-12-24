@@ -589,7 +589,7 @@ void CDockingPanesRow::RepositionPanes(CRect& area, UINT side, BOOL expand, int 
     CRect row;
     GetWindowRect(row);
     if (IsExclusiveRow()) {
-        FindFirstVisiblePane(TRUE)->SetWindowPos(nullptr, row.left, row.top,
+        AsPane(m_lstControlBars.GetHead())->SetWindowPos(nullptr, row.left, row.top,
             IsHorizontal() ? area.Width() : row.Width(), IsHorizontal() ? row.Height() : area.Height(),
             placeFlags | SWP_NOMOVE, nullptr);
         return;

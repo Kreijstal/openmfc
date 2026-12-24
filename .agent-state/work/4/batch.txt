@@ -1,1 +1,1 @@
-phase4/src/featurepack/visualmanager/CMFCVisualManager.cpp
+phase4/src/featurepack/docking/CDockablePane.cpp

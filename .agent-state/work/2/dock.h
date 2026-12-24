@@ -18,6 +18,7 @@ static std::string H(HWND h){ return h?W(CWnd::FromHandlePermanent(h)):"0"; }
 static std::string R(const RECT*r){ if(!r)return "null"; char b[90]; sprintf(b,"(%ld,%ld,%ld,%ld)",r->left,r->top,r->right,r->bottom); return b; }
 static std::string WR(CWnd*w){ CRect r; if(!w||!w->m_hWnd)return "-"; w->GetWindowRect(r); return R(r)+(w->GetStyle()&WS_VISIBLE?"v":"h"); }
 static void P(const char*f,...){ if(!logging)return; printf("%*s",depth*2,""); va_list a; va_start(a,f); vprintf(f,a); va_end(a); puts(""); }
+static void Stack(){ HMODULE h=GetModuleHandleA("openmfc.dll"); NT_TIB*t=(NT_TIB*)NtCurrentTeb(); for(DWORD64*q=(DWORD64*)&h;q<(DWORD64*)t->StackBase;++q){ long long o=(long long)*q-(long long)h; if(o>0x1000&&o<0x700000){ BYTE*c=(BYTE*)*q; if(c[-5]==0xE8||c[-2]==0xFF||c[-3]==0xFF||c[-6]==0xFF)printf(" +%llx",o);} } puts(""); }
 struct Deeper{Deeper(){++depth;}~Deeper(){--depth;}};
 #define L(...) P(__VA_ARGS__); Deeper deeper_
 struct Pane:CDockablePane{
@@ -59,7 +60,7 @@ struct Pane:CDockablePane{
   void SetDockState(CDockingManager*m)override{L("%s.SetDockState(%d)",n,m!=0);CDockablePane::SetDockState(m);}
   CMFCAutoHideBar*SetAutoHideMode(BOOL b,DWORD a,CMFCAutoHideBar*c,BOOL t)override{L("%s.SetAutoHideMode(%d,%lx,%d,%d)",n,b,a,c!=0,t);return CDockablePane::SetAutoHideMode(b,a,c,t);}
   static bool msgs; void OnUpdateCmdUI(CFrameWnd*f,BOOL d)override{ if(msgs)P("%s.OnUpdateCmdUI(%s,%d)",n,W(f).c_str(),d); CDockablePane::OnUpdateCmdUI(f,d);} 
-  LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(msgs&&logging){ if(m==WM_WINDOWPOSCHANGING){ auto*p=(WINDOWPOS*)l; P("%s:poschanging %x after=%d %d,%d %dx%d",n,p->flags,p->hwndInsertAfter!=0,p->x,p->y,p->cx,p->cy);} else if(m==WM_IDLEUPDATECMDUI)P("%s:idle %d",n,(int)w); else if(m==WM_NCPAINT)P("%s:ncpaint",n);} Deeper d; return CDockablePane::WindowProc(m,w,l);}
+  LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(m==WM_DESTROY&&GetEnvironmentVariableA("DS",0,0)){ printf("%s destroyed chain",n); for(HWND q=m_hWnd;q;q=::GetParent(q))printf(" %p:%s",q,H(q).c_str()); puts(""); Stack(); } if(msgs&&logging){ if(m==WM_WINDOWPOSCHANGING){ auto*p=(WINDOWPOS*)l; P("%s:poschanging %x after=%d %d,%d %dx%d",n,p->flags,p->hwndInsertAfter!=0,p->x,p->y,p->cx,p->cy);} else if(m==WM_IDLEUPDATECMDUI)P("%s:idle %d",n,(int)w); else if(m==WM_NCPAINT)P("%s:ncpaint",n);} Deeper d; return CDockablePane::WindowProc(m,w,l);}
   void Slide(BOOL b,BOOL t)override{L("%s.Slide(%d,%d)",n,b,t);CDockablePane::Slide(b,t);}
 };
 bool Pane::msgs=false;

@@ -1,4 +1,0 @@
-phase4/src/featurepack/menu/CMFCPopupMenu.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarMenuButton.cpp
-phase4/src/detail/Mfc06MsgmapSupport.cpp
-phase4/src/featurepack/toolbar/CMFCToolBar.cpp

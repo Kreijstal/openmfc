@@ -1,0 +1,23 @@
+#include "dp.h"
+static void Where(P& a, const char* t) { a.Dump(t); a.Place(t); if (a.GetDefaultPaneDivider()) { CRect d; a.GetDefaultPaneDivider()->GetWindowRect(d); a.GetParent()->ScreenToClient(d); Log(" divider %s vis %d", R(d).c_str(), a.GetDefaultPaneDivider()->IsWindowVisible()); } }
+static void Cond(P& a, const char* t, UINT id = 0) { a.m_nSlideTimer = 0; a.m_bIsSliding = 0; int c = a.CheckAutoHideCondition(); bool k = ::KillTimer(a, 0xEC03); Log("cond %s: %d timer %d (killed %d) sliding %d", t, c, a.m_nAutoHideConditionTimerID != 0, k, a.m_bIsSliding); ::KillTimer(a, 0xEC01); }
+int main() {
+    F* f = Start(); f->EnableDocking(CBRS_ALIGN_ANY); f->EnableAutoHidePanes(CBRS_ALIGN_ANY); f->ShowWindow(SW_SHOWNOACTIVATE); ::SetCursorPos(1000, 700); ++quiet;
+    P a, b; a.Create(L"a", f, CSize(100, 90), TRUE, 200, WS_CHILD | WS_VISIBLE | CBRS_LEFT); b.Create(L"b", f, CSize(100, 90), TRUE, 201, WS_CHILD | WS_VISIBLE | CBRS_BOTTOM);
+    for (P* p : {&a, &b}) { p->EnableDocking(CBRS_ALIGN_ANY); f->DockPane(p); } --quiet;
+    ++quiet; for (P* p : {&a, &b}) { p->SetAutoHideMode(TRUE, p->GetCurrentAlignment()); PumpFor(300); p->Dump(""); }  --quiet;
+    for (P* p : {&a, &b}) { puts("== mode 2"); p->m_ahSlideMode = 2; p->Slide(TRUE); Where(*p, "start"); ++quiet; PumpFor(300); --quiet; Where(*p, "end"); p->Slide(FALSE); Where(*p, "in"); for (int i = 0; i < 3; ++i) { p->SendMessage(WM_TIMER, 0xEC01); Where(*p, "step"); } ++quiet; PumpFor(300); --quiet; Where(*p, "in end"); p->Slide(TRUE); for (int i = 0; i < 2; ++i) { p->SendMessage(WM_TIMER, 0xEC02); Where(*p, "step"); }++quiet; PumpFor(300); --quiet; Where(*p, "out"); p->Slide(FALSE, FALSE); Where(*p, "in now"); ++quiet; p->Slide(TRUE); PumpFor(300); --quiet; Where(*p, "out");
+        for (UINT mode : {2u, 1u}) { p->m_ahSlideMode = mode; ++quiet; CRect r = p->Bounds(); std::string s; for (int d = -2; d <= 2; ++d) for (int w : {-1, 0, 1, 50, 90, 91, 99, 100, 101}) { CRect q = p == &a ? CRect(CPoint(20 + d, 0), CSize(w, 562)) : CRect(CPoint(20, 541 - w + d), CSize(700, w)); ::MoveWindow(*p, q.left, q.top, q.Width(), q.Height(), TRUE); char b[30]; sprintf(b, "%d/%d:%d%d ", d, w, p->CheckStopSlideCondition(0), p->CheckStopSlideCondition(1)); s += b; }
+            for (int d : {-100, -99, -101, -80}) { ::MoveWindow(*p, r.left + (p == &a ? d : 0), r.top + (p == &a ? 0 : -d), 100, 90, TRUE); char b[30]; sprintf(b, "%d:%d%d ", d, p->CheckStopSlideCondition(0), p->CheckStopSlideCondition(1)); s += b; } ::MoveWindow(*p, r.left, r.top, r.Width(), r.Height(), TRUE); --quiet; Log("stop mode %d %s", mode, s.c_str()); }
+        ++quiet; p->m_ahSlideMode = 1; p->Slide(FALSE); PumpFor(300); --quiet; }
+    puts("== conditions"); ++quiet; a.m_ahSlideMode = 1; a.Slide(TRUE); PumpFor(300); --quiet; Where(a, "out"); CRect w; a.GetWindowRect(w);
+    Cond(a, "outside"); ::SetCursorPos(w.left + 30, w.top + 100); Cond(a, "inside"); ::SetCursorPos(w.right + 2, w.top + 100); Cond(a, "divider"); ::SetCursorPos(w.right + 40, w.top + 100); a.m_bActive = TRUE; Cond(a, "active"); a.m_bActive = FALSE; a.SetFocus(); Cond(a, "focus"); f->SetFocus(); a.m_bCaptured = TRUE; Cond(a, "captured"); a.m_bCaptured = FALSE; a.m_bIsResizing = TRUE; Cond(a, "resizing"); a.m_bIsResizing = FALSE; a.m_bIsHiding = TRUE; Cond(a, "hiding"); a.m_bIsHiding = FALSE;
+    a.GetAutoHideToolBar()->GetWindowRect(w); ::SetCursorPos(w.left + 5, w.top + 10); Cond(a, "button"); ::SetCursorPos(w.left + 5, w.bottom + 100); Cond(a, "bar site");
+    ::SetCursorPos(1000, 700); a.m_nSlideTimer = 5; Log("sliding timer set: %d", a.CheckAutoHideCondition()); a.m_nSlideTimer = 0; a.m_bIsSliding = TRUE;  Log("sliding: %d", a.CheckAutoHideCondition()); a.m_bIsSliding = 0; ::KillTimer(a, 0xEC01); a.EnableWindow(FALSE); Cond(a, "disabled"); a.EnableWindow(TRUE);
+    a.Dump(""); a.SetResizeMode(TRUE); a.Dump("resize on"); a.SetResizeMode(FALSE); a.Dump("resize off"); a.m_bIsSliding = FALSE; a.m_nSlideTimer = 0; Where(a, "");
+    puts("== steps"); CDockablePane::m_nSlideSteps = 4; a.Slide(TRUE); Where(a, "4 steps"); PumpFor(100); Where(a, "4 done"); CDockablePane::m_bDisableAnimation = TRUE; a.Slide(FALSE); Where(a, "no animation in"); PumpFor(100); Where(a, "later"); a.Slide(TRUE); Where(a, "no animation out"); PumpFor(100); Where(a, "later");
+    puts("== auto"); CDockablePane::m_nTimeOutBeforeAutoHide = 50; a.Slide(FALSE); a.Slide(TRUE); PumpFor(400); Where(a, "auto");
+    puts("== timers"); a.SendMessage(WM_TIMER, 0xEC03); Where(a, "ec03"); a.SendMessage(WM_TIMER, 77); Where(a, "77");
+    P d; Log("no window slide"); d.Slide(TRUE, TRUE); d.SetAutoHideParents(nullptr, nullptr); d.SetResizeMode(TRUE); Log("%d", d.m_bIsResizing);
+    Done();
+}

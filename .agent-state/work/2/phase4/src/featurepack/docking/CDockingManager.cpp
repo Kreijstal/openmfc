@@ -2309,6 +2309,20 @@ LONG MeasureStoredEdge(const CPaneDivider& divider, RECT& remaining, HWND owner)
     return (std::max)(thickness, 1L);
 }
 
+// Restoring moves pages out of the present tab groups, so these must not destroy them.
+void KeepPagesOf(CBasePane* pane) {
+    if (!pane || !pane->m_hWnd) return;
+    auto* group = pane->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane)) ? static_cast<CBaseTabbedPane*>(pane) :
+        static_cast<CBaseTabbedPane*>(impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(pane));
+    if (group && group->GetTabs()) group->GetTabs()->AutoDestroyWindow(FALSE);
+}
+
+void KeepRestoredPages(CDockingManager& manager, CBaseTabbedPane& restored) {
+    const auto* state = restored.GetTabs() ? FindTabCtrlState(restored.GetTabs()) : nullptr;
+    if (!state || !state->restoredTabs) return;
+    for (const auto& tab : *state->restoredTabs) KeepPagesOf(LayoutPane(manager, tab.controlId));
+}
+
 bool RestoreDockedPane(CDockingManager& manager, CFrameWnd& owner, CPaneDivider& edge,
                        CDockablePane& pane, BOOL visible) {
     if (!pane.m_hWnd) return false;
@@ -2323,6 +2337,7 @@ bool RestoreDockedPane(CDockingManager& manager, CFrameWnd& owner, CPaneDivider&
     openmfc::detail::AdoptTransferredPane(pane, owner, parent, &edge);
     if (pane.IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
         auto* tabs = static_cast<CBaseTabbedPane*>(&pane);
+        KeepRestoredPages(manager, *tabs);
         openmfc::detail::Virtual<247>(impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z)(tabs, TRUE);
         if (!tabs->GetTabs() || !tabs->GetTabs()->GetTabsCount()) {
             edge.RemovePane(tabs);
@@ -2352,6 +2367,7 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
         pane->m_bRecentVisibleState = saved != restored.visibility.end() ? saved->second :
             (!state.hiddenPanes.count(pane) && (::GetWindowLongPtrW(pane->m_hWnd, GWL_STYLE) & WS_VISIBLE) != 0);
     }
+    for (auto* pane : state.panes) KeepPagesOf(pane);
     impl__m_bRestoringDockState_CDockingManager__2HA = TRUE;
 
     auto previousEdges = std::exchange(state.edgePanes, {});
@@ -2385,6 +2401,7 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
             auto& values = EnsureTabCtrlState(tabs);
             values.restoredTabs = std::move(record.tabs);
             values.restoredActiveTab = record.active;
+            KeepRestoredPages(manager, *group);
             openmfc::detail::Virtual<247>(impl__ApplyRestoredTabInfo_CBaseTabbedPane__UEAAXH_Z)(group, TRUE);
         }
     }
