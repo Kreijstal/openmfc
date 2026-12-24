@@ -1147,6 +1147,9 @@ extern "C" void MS_ABI impl__RemoveView_CDocument__QEAAXPEAVCView___Z(CDocument*
 // CDocItem::Serialize
 extern "C" void MS_ABI impl__Serialize_CDocItem__UEAAXAEAVCArchive___Z(CDocItem* pThis, CArchive* p0) {
     pThis->CCmdTarget::Serialize((*p0));
+    // An item that is read becomes an item of the document.
+    if (p0->IsLoading() && !pThis->m_pDocument && p0->m_pDocument && p0->m_pDocument->IsKindOf(COleDocument::GetThisClass()))
+        static_cast<COleDocument*>(p0->m_pDocument)->AddItem(pThis);
 }
 // Symbol: ?UpdateAllViews@CDocument@@QEAAXPEAVCView@@_JPEAVCObject@@@Z
 // CDocument::UpdateAllViews

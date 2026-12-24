@@ -15,4 +15,7 @@ extern "C" int MS_ABI impl__IsBlank_CDocItem__UEBAHXZ(const CDocItem* pThis) {
 }
 static_assert(sizeof(CDocItem) == 0x48 && offsetof(CDocItem, m_pDocument) == 0x40);
 CDocItem::CDocItem() : m_pDocument(nullptr) {}
-CDocItem::~CDocItem() {}
+CDocItem::~CDocItem() {
+    auto* document = static_cast<COleDocument*>(m_pDocument);
+    if (document && document->m_docItemList.Find(this).pNode) document->RemoveItem(this);
+}

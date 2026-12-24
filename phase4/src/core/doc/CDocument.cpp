@@ -129,6 +129,7 @@ extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
 extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
 
 namespace {
+constexpr UINT kInvalidFormat = 0xf120;
 constexpr UINT kSaveFile = 0xf001, kUntitled = 0xf003, kSaveFileCopy = 0xf004;
 constexpr UINT kIncorrectFileName = 0xf100, kFailedToOpen = 0xf101, kFailedToSave = 0xf102, kAskToSave = 0xf103;
 constexpr int kFilterExtension = 4;   // CDocTemplate::DocStringIndex
@@ -271,6 +272,7 @@ extern "C" void MS_ABI impl__SetPathName_CDocument__UEAAXPEB_WH_Z(
     CDocument* pThis, const wchar_t* lpszPathName, int bAddToMRU)
 {
     if (!pThis) return;
+    pThis->m_bEmbedded = FALSE;
     if (!lpszPathName || !*lpszPathName) {
         pThis->m_strPathName.Empty();
         return;
@@ -374,13 +376,13 @@ extern "C" void MS_ABI impl__ReleaseFile_CDocument__UEAAXPEAVCFile__H_Z(CDocumen
 // Symbol: ?ClearPathName@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__ClearPathName_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->m_strPathName.Empty(); }
 // Symbol: ?CanCloseFrame@CDocument@@UEAAHPEAVCFrameWnd@@@Z
-extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd* frame) {
+extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd*) {
     if (!pThis) return TRUE;
-    // The document stays open while another frame window shows it.
+    // A numbered window is one of several that show the document, which stays open.
     for (auto position = pThis->GetFirstViewPosition(); position;) {
         auto* view = pThis->GetNextView(position);
-        auto* other = view ? view->GetParentFrame() : nullptr;
-        if (other && other != frame) return TRUE;
+        auto* shown = view ? view->GetParentFrame() : nullptr;
+        if (shown && shown->m_retailPrefix.m_nWindow > 0) return TRUE;
     }
     return pThis->SaveModified();
 }
@@ -443,7 +445,16 @@ extern "C" void MS_ABI impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCE
             return;
         }
     }
-    impl__AfxMessageBox__YAHIII_Z(prompt, MB_ICONEXCLAMATION, prompt);
+    UINT message = prompt;
+    if (error && error->IsKindOf(RUNTIME_CLASS(CArchiveException))) {
+        switch (static_cast<CArchiveException*>(error)->m_cause) {
+        case CArchiveException::endOfFile: case CArchiveException::badIndex:
+        case CArchiveException::badClass: case CArchiveException::badSchema: message = kInvalidFormat;
+        }
+    }
+    CString text;
+    AfxFormatString1(text, message, path ? DisplayName(path).GetString() : L"");
+    impl__AfxMessageBox__YAHPEB_WII_Z(text, MB_ICONEXCLAMATION, prompt);
 }
 // Chunk/read-preview state.
 // Symbol: ?ClearChunkList@CDocument@@UEAAXXZ
@@ -501,28 +512,20 @@ extern "C" void MS_ABI impl__RemoveChunk_CDocument__UEAAXAEBU_GUID__K_Z(
 extern "C" long MS_ABI impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, DWORD mode) {
     return pThis ? pThis->OnLoadDocumentFromStream(static_cast<IStream*>(stream), mode) : E_POINTER;
 }
-static HRESULT LoadDocumentData(CDocument* pThis, void* stream) {
-    if (!pThis || !stream) return E_POINTER;
-    IStream* pStream = static_cast<IStream*>(stream);
-    CMemFile memFile;
-    BYTE buffer[4096];
-    for (;;) {
-        ULONG read = 0;
-        HRESULT hr = pStream->Read(buffer, sizeof(buffer), &read);
-        if (FAILED(hr)) return hr;
-        if (read == 0) break;
-        memFile.Write(buffer, read);
-    }
-    memFile.Seek(0, CFile::begin);
-    CArchive archive(&memFile, CArchive::load);
-    pThis->DeleteContents();
+// Symbol: ?OnLoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
+extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) {
+    (void)mode;
+    if (!pThis || !stream) return E_INVALIDARG;
+    COleStreamFile file;
+    file.Attach(static_cast<IStream*>(stream));
+    CArchive archive(&file, CArchive::load | CArchive::bNoFlushOnDelete);
+    archive.m_pDocument = pThis;
+    archive.m_bForceFlat = FALSE;
     pThis->Serialize(archive);
     archive.Close();
-    pThis->SetModifiedFlag(FALSE);
+    file.Detach();
     return S_OK;
 }
-// Symbol: ?OnLoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
-extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) { return LoadDocumentData(pThis, stream); }
 // Symbol: ?GetThumbnail@CDocument@@UEAAHIPEAPEAUHBITMAP__@@PEAW4WTS_ALPHATYPE@@@Z
 extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(CDocument*, CDC* dc, RECT* rect);
 // Symbol: ?OnDrawThumbnail@CDocument@@UEAAXAEAVCDC@@PEAUtagRECT@@@Z
@@ -561,9 +564,11 @@ extern "C" int MS_ABI impl__OnCreatePreviewFrame_CDocument__UEAAHXZ(CDocument* p
 // Symbol: ?OnDocumentEvent@CDocument@@UEAAXW4DocumentEvent@1@@Z
 extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(CDocument* pThis, int eventId) { if (pThis) pThis->UpdateAllViews(nullptr, static_cast<LPARAM>(eventId), nullptr); }
 // Symbol: ?OnFinalRelease@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis && pThis->m_bAutoDelete) delete pThis; }
+extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) {
+    if (pThis) pThis->OnCloseDocument();
+}
 // Symbol: ?OnIdle@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->UpdateAllViews(nullptr, 0, nullptr); }
+extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument*) {}
 // Symbol: ?OnRichPreviewUnload@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__OnRichPreviewUnload_CDocument__UEAAXXZ(CDocument* doc) {
     if (!doc) return;

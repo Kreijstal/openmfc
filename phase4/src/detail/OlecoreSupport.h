@@ -1127,10 +1127,6 @@ void RemoveServerDocState(COleServerDoc* document);
 } } }
 
 namespace openmfc { namespace detail { namespace olecore {
-BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, BOOL setModified);
-} } }
-
-namespace openmfc { namespace detail { namespace olecore {
 OleControlState* GetOleControlState(COleControl* control, bool create);
 } } }
 
