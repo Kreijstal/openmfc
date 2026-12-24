@@ -258,6 +258,23 @@ BOOL OnItemSelected(CMFCToolBarComboBoxButton& button) {
     return TRUE;
 }
 
+bool IsOwnerDrawn(const CComboBox& combo) {
+    return (::GetWindowLongW(combo.GetSafeHwnd(), GWL_STYLE) & (CBS_OWNERDRAWFIXED | CBS_OWNERDRAWVARIABLE)) != 0;
+}
+
+void DrawSelectedItem(CComboBox& combo, CDC& dc, const CRect& bounds, bool disabled) {
+    DRAWITEMSTRUCT item{};
+    item.CtlType = ODT_COMBOBOX;
+    item.CtlID = ::GetDlgCtrlID(combo.GetSafeHwnd());
+    item.itemID = combo.GetCurSel();
+    item.itemState = ODS_COMBOBOXEDIT | (disabled ? ODS_DISABLED : 0);
+    item.hwndItem = combo.GetSafeHwnd();
+    item.hDC = dc.GetSafeHdc();
+    ::CopyRect(&item.rcItem, bounds);
+    item.itemData = combo.GetItemData(item.itemID);
+    combo.DrawItem(&item);
+}
+
 void DrawBox(CMFCToolBarComboBoxButton& button, CDC& dc, COLORREF textColor, bool disabled, bool hot) {
     ComboMembers& own = Own(button);
     GlobalData& global = Global();
@@ -279,9 +296,13 @@ void DrawBox(CMFCToolBarComboBoxButton& button, CDC& dc, COLORREF textColor, boo
         CRect text = own.m_rectCombo;
         text.DeflateRect(kTextInset, kTextInset);
         text.right = own.m_rectButton.left - kBorder;
-        dc.SetTextColor(global.clrWindowText);
-        dc.DrawText(own.m_strEdit, own.m_strEdit.GetLength(), text, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-        dc.SetTextColor(textColor);
+        if (IsOwnerDrawn(*own.m_pWndCombo)) {
+            DrawSelectedItem(*own.m_pWndCombo, dc, text, disabled);
+        } else {
+            dc.SetTextColor(global.clrWindowText);
+            dc.DrawText(own.m_strEdit, own.m_strEdit.GetLength(), text, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            dc.SetTextColor(textColor);
+        }
     }
     dc.SetTextColor(textColor);
 }

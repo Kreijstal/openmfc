@@ -1,4 +1,2 @@
-phase4/src/featurepack/toolbar/CMFCToolBarImages.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarComboBoxEdit.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarFontComboBox.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarButton.cpp
+phase4/src/core/controlbar/CToolBar.cpp
+phase4/src/core/controlbar/CStatusBar.cpp

@@ -1,2 +1,0 @@
-#include "img.h"
-int main(){ START void*p; BITMAPINFO bi{}; bi.bmiHeader={40,4,-4,1,32}; HBITMAP c=CreateDIBSection(0,&bi,0,&p,0,0); for(int i=0;i<16;i++)((DWORD*)p)[i]=0x111111*(i+1)&0xffffff; BYTE m[8]={}; HBITMAP k=CreateBitmap(4,4,1,1,m); ICONINFO ii{TRUE,0,0,k,c}; HICON h=CreateIconIndirect(&ii); for(int al:{0,1})for(int z:{6,8,3}){I a;a.SetImageSize(CSize(z,z));a.AddIcon(h,al);D("",a,1);} DONE }

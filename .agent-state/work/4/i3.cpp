@@ -1,7 +1,0 @@
-#include "img.h"
-static const int B5[]={1,4,8,24,32};
-int main(){ START printf("btnface %lx shadow %lx hi %lx\n",GetSysColor(COLOR_BTNFACE),GetSysColor(COLOR_BTNSHADOW),GetSysColor(COLOR_BTNHIGHLIGHT));
- for(int s:{24,32}) for(int d:{0,24,32}){ I a,b; if(d){Reset(a,d,1);a.SetTransparentColor(0xff00ff);} Reset(b,s,2,4,3,3); b.SetTransparentColor(0xc0c0c0); D("src",b,1); a.AddImage(b,1); D("list",a,1);}
- {I b; Reset(b,24,2); b.SetTransparentColor(0xc0c0c0); I a; a.m_sizeImage=CSize(4,3); a.AddImage(b,0); I t; t.SetTransparentColor(0x123456); t.m_nLightPercentage=3; t.m_dblScale=3; b.m_bIsGray=1; b.CopyTemp(t); D("t",t); I u; t.CopyTo(u); D("u",u); t.Clear(); D("t clear",t);  D("b",b); t.SetTransparentColor(5); D("t",t); }
- puts("== light"); for(int d:B5){ I a; Reset(a,d,2); a.SetTransparentColor(0xc0c0c0); D("set",a,1); printf("upd0 %d",a.UpdateInternalImage(0)); D("",a,1); printf("upd1 %d",a.UpdateInternalImage(1)); D("",a,1); printf("upd2 %d",a.UpdateInternalImage(2)); D("",a); printf("upd-1 %d",a.UpdateInternalImage(-1)); D("",a);  a.SetAlwaysLight(); printf("al %d",a.UpdateInternalImage(0)); D("",a,1); printf("sh %d",a.UpdateInternalImage(1)); D("",a);a.SetLightPercentage(-1); printf("lp-1 %d",a.UpdateInternalImage(0)); D("",a,1); a.SetLightPercentage(50);printf("lp50 %d",a.UpdateInternalImage(0)); D("",a,1); printf("lp200"); a.SetLightPercentage(200); a.UpdateInternalImage(0); D("",a,1);}
- DONE }

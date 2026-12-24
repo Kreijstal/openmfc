@@ -1,2 +1,1 @@
-phase4/src/featurepack/toolbar/CMFCToolBarDateTimeCtrl.cpp
-phase4/src/featurepack/toolbar/CMFCToolBarEditBoxButton.cpp
+phase4/src/featurepack/controls/CMFCStatusBar.cpp

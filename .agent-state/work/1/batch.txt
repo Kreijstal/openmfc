@@ -1,1 +1,5 @@
-phase4/src/featurepack/docking/CPaneDivider.cpp
+phase4/src/featurepack/docking/CSmartDockingManager.cpp
+phase4/src/featurepack/docking/CBaseTabbedPane.cpp
+phase4/src/featurepack/docking/CSmartDockingStandaloneGuide.cpp
+phase4/src/featurepack/docking/CSmartDockingGroupGuide.cpp
+phase4/src/featurepack/docking/CRecentDockSiteInfo.cpp

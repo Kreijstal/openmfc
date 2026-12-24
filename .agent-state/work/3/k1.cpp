@@ -1,0 +1,18 @@
+#include "combo.h"
+#include <afxadv.h>
+struct CB2:Combo{ DECLARE_SERIAL(CB2) public: CB2(){} CB2(UINT i,int m,DWORD s,int w):Combo(i,m,s,w){} };
+IMPLEMENT_SERIAL(CB2,Combo,1)
+struct Frm:CFrameWnd{ DECLARE_MESSAGE_MAP() void OnC(){ P("   [frame command]\n"); } void OnU(CCmdUI*u){ u->Enable(en); } public: BOOL en=TRUE; };
+BEGIN_MESSAGE_MAP(Frm,CFrameWnd) ON_COMMAND(100,&Frm::OnC) ON_COMMAND(102,&Frm::OnC) ON_UPDATE_COMMAND_UI(100,&Frm::OnU) ON_CONTROL(CBN_SELENDOK,100,&Frm::OnC) END_MESSAGE_MAP()
+struct Bar:CMFCToolBar{ using CMFCToolBar::m_bCustomizeMode; using CMFCToolBar::InsertButton; CB2*Add(UINT id,DWORD st,const char*n){ CB2*b=new CB2(id,-1,st,100); b->nm=n; CMFCToolBar::InsertButton(b,-1); return b;} };
+void Pump(){ MSG m; for(int i=0;i<200&&PeekMessage(&m,0,0,0,PM_REMOVE);++i){ if(!AfxPreTranslateMessage(&m)){TranslateMessage(&m);DispatchMessage(&m);} } }
+int main(){ Start(); Frm*f=new Frm; f->Create(0,L"f",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CRect(0,0,600,300)); app.m_pMainWnd=f; Bar a; a.Create(f,WS_CHILD|WS_VISIBLE|CBRS_TOP,1001); a.SetWindowPos(0,0,0,500,40,SWP_NOZORDER); a.SetOwner(f); a.SetRouteCommandsViaFrame(TRUE);
+ CB2*x=a.Add(100,3,"X"),*y=a.Add(102,2,"Y"); for(auto c:{x,y}) for(LPCWSTR s:{L"one",L"two",L"three"})c->AddItem(s,7); a.AdjustLayout(); Pump(); auto sel=[&]{ for(auto c:{x,y}) P(" %s:%d,%d'%ls'",c->nm,c->m_iSelIndex,c->m_pWndCombo->GetCurSel(),(LPCWSTR)c->m_strEdit); P(" drop%d%d focus f%d\n",x->m_pWndCombo->GetDroppedState(),y->m_pWndCombo->GetDroppedState(),GetFocus()==f->m_hWnd); };
+ auto key=[&](int vk){ HWND w=::GetFocus(); ::PostMessage(w,WM_KEYDOWN,vk,1); Pump();  P(" key%x",vk); sel(); };
+ for(auto c:{x,y})c->log=true; for(auto c:{x,y}){ P("== %s\n",c->nm); c->SelectItem(0,0); sel(); c->OnClick(&a,0); sel(); key(VK_DOWN); key(VK_DOWN); key(VK_RETURN); f->SetFocus(); sel(); c->OnClick(&a,0); key(VK_UP); key(VK_ESCAPE); f->SetFocus(); sel(); }
+ P("== type\n"); y->m_pWndEdit->SetFocus(); y->m_pWndEdit->SetWindowText(L"typed"); sel(); key(VK_RETURN); sel(); y->m_pWndEdit->SetFocus(); key(VK_ESCAPE); sel(); f->SetFocus();
+ P("== update ui\n"); f->en=0; a.OnUpdateCmdUI(f,TRUE); P("en %d %d st%x\n",x->m_pWndCombo->IsWindowEnabled(),y->m_pWndCombo->IsWindowEnabled(),x->m_nStyle); f->en=1; a.OnUpdateCmdUI(f,TRUE); P("en %d %d st%x\n",x->m_pWndCombo->IsWindowEnabled(),y->m_pWndCombo->IsWindowEnabled(),x->m_nStyle);
+ P("== drag\n"); for(auto c:{x,y})c->log=false; try{ COleDataSource*src=new COleDataSource; x->SelectItem(2); P("prep %d\n",x->PrepareDrag(*src)); src->SetClipboard(); COleDataObject o; o.AttachClipboard(); CMFCToolBarButton*b=CMFCToolBarButton::CreateFromOleData(&o); P("from %s\n",b?b->GetRuntimeClass()->m_lpszClassName:"null"); if(b&&b->IsKindOf(RUNTIME_CLASS(CB2))){ ((CB2*)b)->Dump("dropped"); a.InsertButton(b,0); a.AdjustLayout(); ((CB2*)b)->Dump("inserted"); } OleSetClipboard(0); }catch(CException*e){ P("throw %s\n",e->GetRuntimeClass()->m_lpszClassName); e->Delete(); }
+ { Bar::m_bCustomizeMode=1; for(int i=0;i<a.GetCount();++i){ CB2*b=(CB2*)a.GetButton(i); b->SetStyle(b->m_nStyle); P("cust %d en%d\n",i,b->m_pWndCombo->IsWindowEnabled()); } Bar::m_bCustomizeMode=0; }
+ { Bar b; b.Create(f,WS_CHILD|WS_VISIBLE|CBRS_TOP,1002); CMemFile m; { CArchive ar(&m,CArchive::store); a.Serialize(ar);} m.SeekToBegin(); { CArchive ar(&m,CArchive::load); try{ b.Serialize(ar);}catch(CException*e){ P("throw %s\n",e->GetRuntimeClass()->m_lpszClassName); e->Delete(); } } P("bar n%d\n",b.GetCount()); for(int i=0;i<b.GetCount();++i){ CMFCToolBarButton*q=b.GetButton(i); if(q->IsKindOf(RUNTIME_CLASS(CB2)))((CB2*)q)->Dump("bar"); } b.DestroyWindow(); }
+ Done(); }

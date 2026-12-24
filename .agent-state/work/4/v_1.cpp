@@ -1,4 +1,0 @@
-#include "btn.h"
-struct T2:TB{ virtual BOOL AllowChangeTextLabels()const{return TRUE;} using CMFCToolBar::m_bTextLabels; };
-int main(){ START AfxOleInit(); Fr*f=new Fr; theApp.m_pMainWnd=f; f->EnableDocking(CBRS_ALIGN_ANY); for(DWORD al:{(DWORD)CBRS_TOP,(DWORD)CBRS_LEFT}){ T2*t=new T2; t->Create(f,WS_CHILD|WS_VISIBLE|al|CBRS_TOOLTIPS|CBRS_SIZE_DYNAMIC,al==CBRS_TOP?80:81); t->EnableDocking(CBRS_ALIGN_ANY); for(int i=0;i<3;i++){B b(500+i,-1,i==0?_T("Text"):i==1?_T("A long &one"):_T("x")); b.m_bText=1; t->InsertButton(b);} t->InsertButton(B(510,0,_T("im"))); f->DockPane(t); f->RecalcLayout(); CSize s=t->CalcFixedLayout(FALSE,al==CBRS_TOP); printf("bar horz%d %ld,%ld\n",t->IsHorizontal(),s.cx,s.cy); for(int i=0;i<t->GetCount();i++){CRect r=t->GetButton(i)->Rect(); printf(" %d: %ld,%ld,%ld,%ld (%ldx%ld)\n",i,r.left,r.top,r.right,r.bottom,r.Width(),r.Height());} }
- DONE }

@@ -1,4 +1,0 @@
-#include "combo.h"
-int main(){ Start(); Host h; h.CreateEx(0,AfxRegisterWndClass(0),L"h",WS_POPUP|WS_VISIBLE,0,0,700,300,0,0); 
- for(int flat:{1,0}) for(DWORD st:{3,2,1}) for(int foc=0;foc<4;++foc) for(int n:{0,-1,3}){ Combo::SetFlatMode(flat); Combo c(9,-1,st,70); c.m_rect.SetRect(10,10,80,30); c.OnChangeParentWnd(&h); c.AddItem(L"one"); c.AddItem(L"two"); h.SetFocus(); if(foc==1)c.m_pWndCombo->SetFocus(); if(foc==2){ if(c.m_pWndEdit)c.m_pWndEdit->SetFocus(); else ::SetFocus(::GetWindow(*c.m_pWndCombo,GW_CHILD)); } if(foc==3)c.m_pWndCombo->ShowDropDown(); Trace(c,h); P("== flat%d st%d focus%d n%d\n",flat,st,foc,n); gTrace=1; int r=c.NotifyCommand(n); gTrace=0; P(" %d sel%d '%ls' focus h%d c%d drop%d\n",r,c.m_iSelIndex,(LPCWSTR)c.m_strEdit,GetFocus()==h.m_hWnd,GetFocus()==c.m_pWndCombo->m_hWnd,c.m_pWndCombo->GetDroppedState()); if(foc==3)c.m_pWndCombo->ShowDropDown(0); }
- Done(); }
