@@ -2,13 +2,13 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/CMemDCSupport.h"
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/VirtualCall.h"
 #include "featurepack/toolbar/ToolBarGlobals.h"
 
 #include <algorithm>
-#include <climits>
 #include <commctrl.h>
 #include <cstdlib>
 #include <cwchar>
@@ -51,8 +51,6 @@ void MS_ABI impl__OnDestroy_CPane__IEAAXXZ(CPane* pThis);
 int MS_ABI impl__AllocElements_CPane__QEAAHHH_Z(CPane* pThis, int nElements, int cbElement);
 void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(const CPane* pThis, RECT* rect, BOOL bHorz);
 BOOL MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(CDockingManager*, CBasePane*, BOOL, BOOL, BOOL);
-void* MS_ABI impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(void* pThis, void* pDC, void* pWnd);
-void MS_ABI impl___1CMemDC__UEAA_XZ(void* pThis);
 
 void MS_ABI impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(CMFCStatusBar* pThis, int nIndex);
 unsigned int MS_ABI impl__GetPaneStyle_CMFCStatusBar__QEBAIH_Z(const CMFCStatusBar* pThis, int nIndex);
@@ -127,6 +125,14 @@ CRect InsideRect(const CMFCStatusBar* bar) {
     return rect;
 }
 
+// What has to be painted again when the content of a pane changes: not its border, if it has one
+CRect ContentRect(const CMFCStatusBarPaneInfo& pane) {
+    CRect rect(pane.rect);
+    if (pane.nStyle & SBPS_NOBORDERS) --rect.top;
+    else rect.DeflateRect(1, 1);
+    return rect;
+}
+
 void Redraw(CMFCStatusBar* bar, const RECT* rect, BOOL erase) {
     if (!bar->m_hWnd) return;
     ::InvalidateRect(bar->m_hWnd, rect, erase);
@@ -138,9 +144,11 @@ void LayoutAgain(CMFCStatusBar* bar) {
     Redraw(bar, nullptr, TRUE);
 }
 
+// What a picture takes of the width of a pane that has text too
+int IconRoom(const CMFCStatusBarPaneInfo& pane) { return pane.cxIcon > 0 ? pane.cxIcon + kIconGap : 0; }
+
 int PaneWidth(const CMFCStatusBarPaneInfo& pane) {
-    const int gap = pane.cxText > 0 && pane.cxIcon > 0 ? kIconGap : 0;
-    return pane.cxText + pane.cxIcon + gap + kPaneMargins;
+    return kPaneMargins + (pane.cxText > 0 ? pane.cxText + IconRoom(pane) : pane.cxText + pane.cxIcon);
 }
 
 // Measures and draws with the font of the bar.
@@ -169,22 +177,25 @@ private:
     HGDIOBJ old_;
 };
 
-// CMemDC of afxcontrolbarutil.h: the target, whether a buffer is in use, and the buffer.
+// Draws through a buffer unless the program switched CMemDC off.
 class PaintBuffer {
 public:
-    PaintBuffer(CDC* target, CWnd* window) { impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(this, target, window); }
-    ~PaintBuffer() { impl___1CMemDC__UEAA_XZ(this); }
+    PaintBuffer(CDC* target, CWnd* window) : target_(target) {
+        impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(&buffer_, target, window);
+        if (buffer_.m_bMemDC) memory_.Attach(buffer_.m_dcMem.m_hDC);
+    }
+    ~PaintBuffer() {
+        memory_.Detach();
+        impl___1CMemDC__UEAA_XZ(&buffer_);
+    }
     PaintBuffer(const PaintBuffer&) = delete;
     PaintBuffer& operator=(const PaintBuffer&) = delete;
-    CDC* Target() { return buffered_ ? reinterpret_cast<CDC*>(memory_) : target_; }
+    CDC* Target() { return buffer_.m_bMemDC ? &memory_ : target_; }
 
 private:
-    void* table_;
+    openmfc::detail::cmemdc::S_Cmemdc buffer_{};
+    CDC memory_;
     CDC* target_;
-    BOOL buffered_;
-    HANDLE paint_;
-    alignas(8) unsigned char memory_[sizeof(CDC)];
-    alignas(8) unsigned char rest_[128];
 };
 
 // The size of the picture; a monochrome icon has its two masks in one bitmap.
@@ -200,16 +211,40 @@ CSize IconSize(HICON icon) {
     return size;
 }
 
+// Pictures are drawn with their mask only, so the list has the format of the screen and no alpha channel.
+HIMAGELIST CreateImages(CSize size, int count) {
+    if (size.cx <= 0 || size.cy <= 0) return nullptr;
+    return ::ImageList_Create(size.cx, size.cy, ILC_COLORDDB | ILC_MASK, count, 0);
+}
+
+// A bitmap with a palette would lose its transparent colour in the image list, so the list gets a copy for the screen.
+void AddBitmap(HIMAGELIST images, HBITMAP bitmap, CSize size, COLORREF transparent) {
+    const HDC screen = ::GetDC(nullptr);
+    const HDC from = ::CreateCompatibleDC(screen);
+    const HDC to = ::CreateCompatibleDC(screen);
+    const HBITMAP copy = ::CreateCompatibleBitmap(screen, size.cx, size.cy);
+    const HGDIOBJ oldFrom = ::SelectObject(from, bitmap);
+    const HGDIOBJ oldTo = ::SelectObject(to, copy);
+    ::BitBlt(to, 0, 0, size.cx, size.cy, from, 0, 0, SRCCOPY);
+    ::SelectObject(from, oldFrom);
+    ::SelectObject(to, oldTo);
+    ::ImageList_AddMasked(images, copy, transparent);
+    ::DeleteObject(copy);
+    ::DeleteDC(to);
+    ::DeleteDC(from);
+    ::ReleaseDC(nullptr, screen);
+}
+
 // Gives the pane a picture that is not animated. The pane keeps its width when it loses the picture.
 template<class AddPicture>
 void SetPicture(CMFCStatusBar* bar, int index, bool given, CSize size, BOOL update, AddPicture add) {
     auto* pane = PanePtr(bar, index);
     if (!pane) return;
     ReleaseImage(bar, *pane);
-    if (given && size.cx > 0 && size.cy > 0) {
-        pane->hImage = ::ImageList_Create(size.cx, size.cy, ILC_COLOR32 | ILC_MASK, 1, 0);
+    if (given) {
         pane->cxIcon = size.cx;
         pane->cyIcon = size.cy;
+        pane->hImage = CreateImages(size, 1);
         if (pane->hImage) add(pane->hImage);
         bar->RecalcLayout();
     }
@@ -458,11 +493,7 @@ extern "C" void* MS_ABI impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneIn
 
 // Symbol: ?InvalidatePaneContent@CMFCStatusBar@@QEAAXH@Z
 extern "C" void MS_ABI impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(CMFCStatusBar* pThis, int nIndex) {
-    const auto* pane = PanePtr(pThis, nIndex);
-    if (!pane) return;
-    CRect rect(pane->rect);
-    rect.DeflateRect(1, 1);
-    Redraw(pThis, rect, FALSE);
+    if (const auto* pane = PanePtr(pThis, nIndex)) Redraw(pThis, ContentRect(*pane), FALSE);
 }
 
 // Symbol: ?OnCreate@CMFCStatusBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
@@ -502,7 +533,7 @@ extern "C" void MS_ABI impl__OnDrawPane_CMFCStatusBar__MEAAXPEAVCDC__PEAVCMFCSta
         const int top = rect.top + std::max(0, (rect.Height() - pane->cyIcon) / 2);
         ::ImageList_Draw(pane->hImage, pane->nCurrFrame, dc, rect.left, top, ILD_NORMAL);
     }
-    if (pane->cxIcon > 0) rect.left += pane->cxIcon + kIconGap;
+    rect.left += IconRoom(*pane);
 
     if (pane->nProgressTotal > 0) {
         rect.DeflateRect(1, 1);
@@ -552,12 +583,11 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCStatusBar__IEAAXIVCPoint___Z(CM
 
 // Symbol: ?OnNcHitTest@CMFCStatusBar@@IEAA_JVCPoint@@@Z
 extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCStatusBar__IEAA_JVCPoint___Z(CMFCStatusBar* pThis, long long ptPacked) {
-    // The frame can be sized at the box, and at nothing left of it even if the program changed the size.
+    // The frame can be sized at the end of the bar, wherever the size box is drawn.
     CRect rect = InsideRect(pThis);
-    POINT point = UnpackPoint(ptPacked);
-    ::ScreenToClient(pThis->m_hWnd, &point);
     rect.left = std::max(rect.right - rect.Height(), rect.right - pThis->m_cxSizeBox + 1);
-    if (rect.PtInRect(point))
+    ::MapWindowPoints(pThis->m_hWnd, nullptr, reinterpret_cast<POINT*>(static_cast<RECT*>(rect)), 2);
+    if (rect.PtInRect(UnpackPoint(ptPacked)))
         return ::GetWindowLongW(pThis->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL ? HTBOTTOMLEFT : HTBOTTOMRIGHT;
     return impl__Default_CWnd__IEAA_JXZ(pThis);
 }
@@ -609,8 +639,7 @@ extern "C" void MS_ABI impl__OnTimer_CMFCStatusBar__IEAAX_K_Z(CMFCStatusBar* pTh
     auto* pane = PanePtr(pThis, impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, static_cast<UINT>(nIDEvent)));
     if (!pane) return;
     if (++pane->nCurrFrame >= pane->nFrameCount) pane->nCurrFrame = 0;
-    CRect rect(pane->rect);
-    rect.DeflateRect(1, 1);
+    CRect rect = ContentRect(*pane);
     rect.right = rect.left + pane->cxIcon;
     Redraw(pThis, rect, FALSE);
 }
@@ -648,7 +677,10 @@ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCStatusBar__MEAAXPEAVCFrameWnd__H_
 
 // Symbol: ?PreCreateWindow@CMFCStatusBar@@UEAAHAEAUtagCREATESTRUCTW@@@Z
 extern "C" int MS_ABI impl__PreCreateWindow_CMFCStatusBar__UEAAHAEAUtagCREATESTRUCTW___Z(CMFCStatusBar* pThis, CREATESTRUCTW* cs) {
-    return impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pThis, *cs);
+    if (!impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pThis, *cs)) return FALSE;
+    // The usual bar at the bottom needs no border of its own.
+    if ((pThis->m_dwStyle & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY)) == CBRS_BOTTOM) pThis->m_dwStyle &= ~(CBRS_BORDER_ANY | CBRS_BORDER_3D);
+    return TRUE;
 }
 
 // Symbol: ?RecalcLayout@CMFCStatusBar@@MEAAXXZ
@@ -658,7 +690,9 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(CMFCStatusBar* 
     CRect& box = pThis->m_rectSizeBox;
     box.SetRectEmpty();
     pThis->m_cxSizeBox = 0;
-    if ((::GetWindowLongW(pThis->m_hWnd, GWL_STYLE) & SBARS_SIZEGRIP) && !::IsZoomed(::GetParent(pThis->m_hWnd))) {
+    const CFrameWnd* frame = pThis->GetParentFrame();
+    const bool zoomed = frame && ::IsZoomed(frame->m_hWnd);
+    if (!zoomed && (::GetWindowLongW(pThis->m_hWnd, GWL_STYLE) & SBARS_SIZEGRIP)) {
         pThis->m_cxSizeBox = std::min(inside.Height(), ::GetSystemMetrics(SM_CXVSCROLL) + 1);
         if (pThis->m_cxSizeBox) box.SetRect(inside.right - pThis->m_cxSizeBox, inside.top, inside.right, inside.bottom);
     }
@@ -686,12 +720,11 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(CMFCStatusBar* 
         }
         left = right + pThis->m_cxDefaultGap;
     }
-    if (pThis->m_cxSizeBox && last) box.MoveToX(last->rect.right);
+    if (pThis->m_cxSizeBox && last) box.OffsetRect(last->rect.right - box.left, 0);
 }
 
 // Symbol: ?SetIndicators@CMFCStatusBar@@QEAAHPEBIH@Z
 extern "C" int MS_ABI impl__SetIndicators_CMFCStatusBar__QEAAHPEBIH_Z(CMFCStatusBar* pThis, const unsigned int* lpIDArray, int nIDCount) {
-    if (nIDCount < 0) AfxThrowInvalidArgException();
     ReleasePanes(pThis);
     if (!impl__AllocElements_CPane__QEAAHHH_Z(pThis, nIDCount, sizeof(CMFCStatusBarPaneInfo))) return FALSE;
     BOOL result = TRUE;
@@ -726,7 +759,13 @@ extern "C" void MS_ABI impl__SetPaneAnimation_CMFCStatusBar__QEAAXHPEAU_IMAGELIS
     int cx = 0, cy = 0;
     const int frames = hImageList && ::ImageList_GetIconSize(hImageList, &cx, &cy) ? ::ImageList_GetImageCount(hImageList) : 0;
     if (frames > 0) {
-        pane->hImage = ::ImageList_Duplicate(hImageList);
+        pane->hImage = CreateImages(CSize(cx, cy), frames);
+        for (int i = 0; pane->hImage && i < frames; ++i) {
+            if (const HICON icon = ::ImageList_GetIcon(hImageList, i, ILD_NORMAL)) {
+                ::ImageList_AddIcon(pane->hImage, icon);
+                ::DestroyIcon(icon);
+            }
+        }
         pane->nFrameCount = frames;
         pane->cxIcon = cx;
         pane->cyIcon = cy;
@@ -749,8 +788,9 @@ extern "C" void MS_ABI impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHBITMAP____KH_
     CMFCStatusBar* pThis, int nIndex, HBITMAP hBmp, unsigned long clrTransparent, int bUpdate) {
     BITMAP bitmap{};
     if (hBmp) ::GetObjectW(hBmp, sizeof bitmap, &bitmap);
-    SetPicture(pThis, nIndex, hBmp != nullptr, CSize(bitmap.bmWidth, bitmap.bmHeight), bUpdate,
-               [=](HIMAGELIST images) { ::ImageList_AddMasked(images, hBmp, clrTransparent); });
+    const CSize size(bitmap.bmWidth, bitmap.bmHeight);
+    SetPicture(pThis, nIndex, hBmp != nullptr, size, bUpdate,
+               [=](HIMAGELIST images) { AddBitmap(images, hBmp, size, clrTransparent); });
 }
 
 // Symbol: ?SetPaneIcon@CMFCStatusBar@@QEAAXHPEAUHICON__@@H@Z
@@ -766,8 +806,12 @@ extern "C" void MS_ABI impl__SetPaneInfo_CMFCStatusBar__QEAAXHIIH_Z(CMFCStatusBa
     if (!pane) return;
     pane->nID = nID;
     impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(pThis, nIndex, nStyle);
-    if (impl__GetPaneWidth_CMFCStatusBar__QEBAHH_Z(pThis, nIndex) != cxWidth + kPaneMargins)
-        impl__SetPaneWidth_CMFCStatusBar__QEAAXHH_Z(pThis, nIndex, cxWidth);
+    // The width on the screen decides: a stretched or clipped pane is measured again.
+    if (impl__GetPaneWidth_CMFCStatusBar__QEBAHH_Z(pThis, nIndex) == cxWidth + kPaneMargins) return;
+    // Painting may have changed the panes.
+    if (!(pane = PanePtr(pThis, nIndex))) return;
+    pane->cxText = std::max(cxWidth - IconRoom(*pane), 0);
+    LayoutAgain(pThis);
 }
 
 // Symbol: ?SetPaneStyle@CMFCStatusBar@@QEAAXHI@Z
@@ -788,10 +832,8 @@ extern "C" void MS_ABI impl__SetPaneTextColor_CMFCStatusBar__QEAAXHKH_Z(CMFCStat
 
 // Symbol: ?SetPaneWidth@CMFCStatusBar@@QEAAXHH@Z
 extern "C" void MS_ABI impl__SetPaneWidth_CMFCStatusBar__QEAAXHH_Z(CMFCStatusBar* pThis, int nIndex, int cx) {
-    auto* pane = PanePtr(pThis, nIndex);
-    if (!pane) return;
-    pane->cxText = std::max(cx, 0);
-    LayoutAgain(pThis);
+    if (const auto* pane = PanePtr(pThis, nIndex))
+        impl__SetPaneInfo_CMFCStatusBar__QEAAXHIIH_Z(pThis, nIndex, pane->nID, pane->nStyle, cx);
 }
 
 // Symbol: ?SetTipText@CMFCStatusBar@@QEAAXHPEB_W@Z

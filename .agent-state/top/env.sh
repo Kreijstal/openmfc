@@ -8,3 +8,4 @@ our(){ ./run-probe $1 our > /tmp/sp1/$1.our; diff <(tail -n +2 /tmp/sp1/$1.ref) 
 N='s/ cls 820/ cls/;/^ *px /d;s/mk000011111/mk000000000/;/^CRASH/d'
 cmpr(){ ./run-probe $1 ref > /tmp/sp1/$1.ref; our $1 $2; }
 our(){ ./run-probe $1 our > /tmp/sp1/$1.our; diff <(tail -n +2 /tmp/sp1/$1.ref|sed "$N") <(tail -n +2 /tmp/sp1/$1.our|sed "$N") | head -c ${2:-4000}; }
+b(){ ./build || kill -INT $$; }

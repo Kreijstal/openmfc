@@ -47,7 +47,7 @@ constexpr int imageMarginY = 7;
 
 constexpr DWORD borderless = TBSTYLE_FLAT | TBSTYLE_TRANSPARENT;
 
-// Asks every window that is not derived from a command target of its own.
+// The code of ON_UPDATE_COMMAND_UI_REFLECT.
 constexpr int reflectedUpdate = MAKELONG(CN_UPDATE_COMMAND_UI, WM_COMMAND + WM_REFLECT_BASE);
 
 // A toolbar resource.

@@ -4,6 +4,7 @@
 #include <afxvisualmanagervs2008.h>
 #include <cstdio>
 #include <string>
+#include <functional>
 #include <vector>
 class App : public CWinAppEx { public: App(){ SetRegistryKey(L"OmSd"); } } app;
 inline void Pump(){ MSG m; while(::PeekMessage(&m,0,0,0,PM_REMOVE)){ ::TranslateMessage(&m); ::DispatchMessage(&m);} }

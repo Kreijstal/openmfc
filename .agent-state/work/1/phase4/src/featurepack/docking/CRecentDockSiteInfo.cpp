@@ -137,7 +137,7 @@ extern "C" void MS_ABI impl__SaveListOfRecentPanes_CRecentDockSiteInfo__QEAAXAEA
     if (!pLstOrg) return;
     const auto& source = *static_cast<const CList<HWND, HWND>*>(pLstOrg);
     std::vector<HWND> panes;
-    for (auto position = source.GetHeadPosition(); position;) panes.push_back(source.GetNext(position));
+    for (auto position = source.GetHeadPosition(); position != nullptr;) panes.push_back(source.GetNext(position));
     ReplacePanes(PlaceOf(pThis, bForSlider), panes);
 }
 
