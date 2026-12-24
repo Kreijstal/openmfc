@@ -1,0 +1,7 @@
+#include "tab.h"
+TheApp app;
+int main(){ START; static M m; Watch(&m); char n[199]; auto&fr=*new Fr; fr.Create(0,L"f",WS_POPUP|WS_VISIBLE,CRect(0,0,300,200)); KnownColors();
+ auto box=[&](const DrawFn&f){ Canvas a(200,99),b(200,99); HGDIOBJ of=SelectObject(a.dc.m_hDC,GetGlobalData()->fontRegular.m_hObject); f(&a.dc); SelectObject(a.dc.m_hDC,of); GdiFlush(); int L=999,T=999,R=-1,Bo=-1; for(int y=0;y<99;++y)for(int x=0;x<200;++x)if((a.bits[y*200+x]^b.bits[y*200+x])&0xffffff){ L=__min(L,x);T=__min(T,y);R=__max(R,x);Bo=__max(Bo,y);} printf(" pixels %d,%d,%d,%d %08x\n",L,T,R+1,Bo+1,a.Hash()); };
+ for(int im=0;im<3;++im)for(HICON ic:{LoadIcon(0,IDI_ERROR),(HICON)LoadImage(0,IDI_ERROR,IMAGE_ICON,16,16,0)}){ Tabs&w=MakeTabs(&fr,0,0); w.fixed=1; if(im){ HIMAGELIST h=ImageList_Create(im*16,16,ILC_COLOR32,2,1); ImageList_AddIcon(h,LoadIcon(0,IDI_APPLICATION)); w.SetImageList(h); } w.SetTabHicon(1,CopyIcon(ic)); w.SetTabIconOnly(1); for(int hh:{16,18,30,45}){ CSize z=w.GetImageSize(); printf("im%d h%d size %d,%d",im,hh,(int)z.cx,(int)z.cy); box([&](CDC*d){m.OnDrawTabContent(d,CRect(10,10,100,10+hh),1,0,&w,-1);}); } }
+ auto&tp=*new CMFCTasksPane; tp.Create(L"tasks",&fr,CRect(0,0,150,150),TRUE,78,WS_CHILD); int g1=tp.AddGroup(L"Special",FALSE,TRUE,LoadIcon(0,IDI_APPLICATION)); auto*p=tp.GetTaskGroup(g1); for(int hh:{20,32,40,60})for(int o:{0,1,5}){ p->m_rect=CRect(14,20,170,20+hh); printf("grpicon h%d o%d",hh,o); box([&](CDC*d){m.OnDrawTasksGroupIcon(d,p,o,0,0,0);}); }
+ DONE }

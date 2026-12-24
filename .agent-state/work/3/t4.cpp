@@ -1,8 +1,0 @@
-#include "p5.h"
-struct B2 : Bar { int n = 0, g = 0; void EnableDocking(DWORD d) override { ++n; Bar::EnableDocking(d); } BOOL CanBeResized() const override { P("(resized?)"); return Bar::CanBeResized(); } BOOL CanBeClosed() const override { P("(closed?)"); return Bar::CanBeClosed(); } BOOL CanAutoHide() const override { P("(hide?)"); return Bar::CanAutoHide(); } };
-int main() { Start();
-    for (DWORD v : {0ul, (DWORD)WS_VISIBLE}) for (DWORD cb : {0, 1, 2, 4, 8, 0x10, 0x20, 0x40, 3, 0x20 | 4}) { B2 b; P("vis %d cbs %lx: ", v != 0, cb); b.Create(L"h", fr, CRect(0, 0, 100, 100), 950, WS_CHILD | CBRS_LEFT | v, cb); CRect r; b.GetWindowRect(r); P(" dock %d cbs %lx vis %d inlist %d rect %s site %d\n", b.n, b.GetControlBarStyle(), b.IsVisible(), afxGlobalUtils.GetDockingManager(fr)->FindPaneByID(950) == &b, R(r).c_str(), b.m_pDockSite != 0); b.DestroyWindow(); }
-    { Bar* b = Make(0); CRect r; b->GetWindowRect(r); CPoint o(700, 700), in(50, 200); auto st = [&](const char* n) { P("%s: %d %d vis %d num %d\n", n, b->GetDockingStatus(o, 5), b->GetDockingStatus(in, 5), b->m_pTabWnd->GetVisibleTabsNum(), b->m_pTabWnd->GetTabsNum()); };
-      st("empty"); b->force = 1; st("empty floats"); b->force = -1; b->SetControlBarStyle(0xf); st("empty f"); b->CreateCustomPage(L"a"); st("one"); b->SetControlBarStyle(4); st("one 4"); b->m_pTabWnd->ShowTab(0, FALSE, TRUE, FALSE); st("hidden tab"); auto* t = b->m_pTabWnd; b->m_pTabWnd = nullptr; b->m_pTabWnd = t; Kill(b); 
-      b = Make(1); st("2003 empty"); CButton w; w.Create(L"W", WS_CHILD, CRect(0,0,10,10), b->m_pTabWnd, 300); ((Tabs*)b->m_pTabWnd)->AddControl(&w, L"W", 0, 1); st("2003 one"); b->SetControlBarStyle(0xf); st("2003 one f"); Kill(b); }
-    DONE; }

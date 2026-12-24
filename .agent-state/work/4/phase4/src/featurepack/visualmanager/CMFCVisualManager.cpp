@@ -30,6 +30,7 @@ extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
 extern "C" void* MS_ABI impl___0CDrawingManager__QEAA_AEAVCDC___Z(void*, void*);
 extern "C" void MS_ABI impl___1CDrawingManager__UEAA_XZ(void*);
 extern "C" int MS_ABI impl__HighlightRect_CDrawingManager__QEAAHVCRect__HKHK_Z(void*, CRect*, int, unsigned long, int, unsigned long);
+extern "C" COLORREF MS_ABI impl__PixelAlpha_CDrawingManager__SAKKH_Z(COLORREF, int);
 extern "C" void MS_ABI impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(void*, CRect*, unsigned long, unsigned long, int, int, int);
 extern "C" void MS_ABI impl__DrawEllipse_CDrawingManager__QEAAXAEBVCRect__KK_Z(void*, const CRect*, unsigned long, unsigned long);
 extern "C" int MS_ABI impl__DrawShadow_CDrawingManager__QEAAHVCRect__HHHPEAVCBitmap__1KH_Z(
@@ -99,7 +100,7 @@ struct Look : CMFCVisualManager {
     using CMFCVisualManager::m_bEnableToolbarButtonFill;
     using CMFCVisualManager::m_bAlwaysFillTab;
     using CMFCVisualManager::m_b3DTabWideBorder;
-    using CMFCVisualManager::m_nTasksIconHorzOffset;
+    using CMFCVisualManager::m_nGroupCaptionVertOffset;
 };
 const Look& Of(const CMFCVisualManager* manager) { return *static_cast<const Look*>(manager); }
 
@@ -143,17 +144,13 @@ void Fill(CDC* dc, const CRect& rect, COLORREF color) {
 // Draws like CDC::FillSolidRect with a position and a size, which may be negative.
 void FillArea(CDC* dc, int x, int y, int width, int height, COLORREF color) {
     const RECT area{x, y, x + width, y + height};
-    const COLORREF background = ::SetBkColor(Handle(dc), color);
+    ::SetBkColor(Handle(dc), color);
     ::ExtTextOutW(Handle(dc), 0, 0, ETO_OPAQUE, &area, nullptr, 0, nullptr);
-    ::SetBkColor(Handle(dc), background);
 }
 void FillArea(CDC* dc, const CRect& rect, COLORREF color) { FillArea(dc, rect.left, rect.top, rect.Width(), rect.Height(), color); }
 
 void Frame(CDC* dc, const CRect& rect, COLORREF topLeft, COLORREF bottomRight) {
-    if (!Handle(dc)) return;
-    const COLORREF background = ::GetBkColor(Handle(dc));
-    impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc, rect, topLeft, bottomRight);
-    ::SetBkColor(Handle(dc), background);
+    if (Handle(dc)) impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc, rect, topLeft, bottomRight);
 }
 void Frame(CDC* dc, const CRect& rect, COLORREF color) { Frame(dc, rect, color, color); }
 
@@ -279,7 +276,9 @@ struct TasksPane {
 
 const TasksPane* PaneOf(const TaskGroup* group) {
     const CDockablePane* pane = group && group->m_pPage ? group->m_pPage->m_pTaskPane : nullptr;
-    return pane ? reinterpret_cast<const TasksPane*>(pane + 1) : nullptr;
+    // CDockablePane of the public headers is larger than the class of this library.
+    constexpr std::size_t dockablePaneSize = 0x4e0;
+    return pane ? reinterpret_cast<const TasksPane*>(reinterpret_cast<const char*>(pane) + dockablePaneSize) : nullptr;
 }
 // A pane may have offsets of its own.
 int Offset(int own, int inherited) { return own == -1 ? inherited : own; }
@@ -298,7 +297,7 @@ struct ButtonMembers : CMFCButton {
 
 // CMFCHeaderCtrl of afxheaderctrl.h
 struct HeaderMembers : CWnd {
-    CMap<int, int, int, int> m_mapColumnsStatus;
+    void* m_mapColumnsStatus[7];   // a CMap
     BOOL m_bIsMousePressed, m_bMultipleSort, m_bAscending, m_bTracked, m_bIsDlgControl;
 };
 struct TabMembers : CMFCBaseTabCtrl {
@@ -525,7 +524,7 @@ extern "C" void MS_ABI impl__OnDrawMenuShadow_CMFCVisualManager__UEAAXPEAVCDC__A
     CBitmap* pBmp, CBitmap* pBmp2, COLORREF color) { pThis->CMFCVisualManager::OnDrawMenuShadow(pDC, rectClient, rectExclude, nDepth, iMinBrightness, iMaxBrightness, pBmp, pBmp2, color); }
 void CMFCVisualManager::OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect&, int nDepth, int iMinBrightness,
                                          int iMaxBrightness, CBitmap* bottom, CBitmap* side, COLORREF rightToLeft) {
-    if (Handle(pDC)) DrawingManager(*pDC).Shadow(rectClient, nDepth, iMinBrightness, iMaxBrightness, bottom, side, m_clrMenuShadowBase, !rightToLeft);
+    if (Handle(pDC)) DrawingManager(*pDC).Shadow(rectClient, nDepth, iMinBrightness, iMaxBrightness, bottom, side, CLR_INVALID, !rightToLeft);
 }
 
 // Symbol: ?OnDrawMenuLabel@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@@Z
@@ -875,17 +874,13 @@ void CMFCVisualManager::OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar*, CRect 
 // Marlett has the pattern of the size box as a letter.
 void CMFCVisualManager::OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar*, CRect rect) {
     const HDC target = Handle(pDC);
-    const int extent = std::min(rect.Width(), rect.Height());
-    const HFONT font = ::CreateFontW(std::min(extent, ::GetSystemMetrics(SM_CXVSCROLL)), 0, 0, 0, 0, FALSE, FALSE, FALSE,
-        SYMBOL_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Marlett");
-    const HGDIOBJ oldFont = ::SelectObject(target, font);
+    const HGDIOBJ font = ::SelectObject(target, Handle(Global().fontMarlett));
     const UINT align = ::SetTextAlign(target, TA_RIGHT | TA_BOTTOM);
     const COLORREF color = ::SetTextColor(target, Global().clrBarShadow);
     ::ExtTextOutW(target, rect.right, rect.bottom, ETO_CLIPPED, rect, L"o", 1, nullptr);
-    ::SelectObject(target, oldFont);
+    ::SelectObject(target, font);
     ::SetTextColor(target, color);
     ::SetTextAlign(target, align);
-    ::DeleteObject(font);
 }
 
 // Symbol: ?OnFillOutlookPageButton@CMFCVisualManager@@UEAAXPEAVCDC@@AEBVCRect@@HHAEAK@Z
@@ -1087,8 +1082,9 @@ void CMFCVisualManager::OnDrawTasksGroupCaption(CDC* dc, CMFCTasksPaneTaskGroup*
     CRect text = rect;
     const int horizontal = Offset(pane->m_nGroupCaptionHorzOffset, m_nGroupCaptionHorzOffset);
     if (group->m_hIcon) {
-        OnDrawTasksGroupIcon(dc, item, m_nTasksIconHorzOffset, hot, selected, collapse);
-        text.left += group->m_sizeIcon.cx + m_nTasksIconHorzOffset;
+        constexpr int iconOffset = 5;
+        OnDrawTasksGroupIcon(dc, item, iconOffset, hot, selected, collapse);
+        text.left += group->m_sizeIcon.cx + iconOffset;
     } else {
         text.left += horizontal;
     }
@@ -1115,9 +1111,13 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCD
     CMFCVisualManager* pThis, CDC* pDC, CMFCTasksPaneTaskGroup* pGroup,
     int nIconHOffset, int bIsHighlighted, int bIsSelected, int bCanCollapse) {
     const auto* group = reinterpret_cast<const TaskGroup*>(pGroup);
-    if (group && group->m_hIcon)
-        ::DrawIconEx(Handle(pDC), group->m_rect.left + nIconHOffset / 2, group->m_rect.bottom - group->m_sizeIcon.cy,
-                     group->m_hIcon, 0, 0, 0, nullptr, DI_NORMAL);
+    if (!group || !group->m_hIcon) return;
+    // In the middle of the space for the text, or at the bottom if that is too low.
+    const CRect& rect = group->m_rect;
+    const auto* pane = PaneOf(group);
+    const int text = Offset(pane ? pane->m_nGroupCaptionVertOffset : -1, Of(pThis).m_nGroupCaptionVertOffset);
+    const int below = std::max<int>(0, (rect.Height() - text - group->m_sizeIcon.cy) / 2);
+    ::DrawIconEx(Handle(pDC), rect.left + std::max(0, nIconHOffset / 2), rect.bottom - group->m_sizeIcon.cy - below, group->m_hIcon, 0, 0, 0, nullptr, DI_NORMAL);
 }
 
 // Symbol: ?OnFillTasksGroupInterior@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@H@Z
@@ -1253,9 +1253,9 @@ void CMFCVisualManager::OnDrawSpinButtons(CDC* dc, CRect bounds, int state, BOOL
     // The first button increases the value.
     CRect up = bounds, down = bounds;
     if (horizontal) {
-        up.left = down.right = bounds.CenterPoint().x;
+        up.left = down.right = bounds.right - bounds.Width() / 2;
     } else {
-        up.bottom = bounds.CenterPoint().y + 1;
+        up.bottom = bounds.bottom - bounds.Height() / 2;
         down.top = up.bottom + 1;
     }
     const int color = state & Disabled ? Gray : Black, pressed = state & (PressedUp | PressedDown);
@@ -1283,7 +1283,7 @@ void CMFCVisualManager::OnDrawPopupWindowBorder(CDC* pDC, CRect rect) {
     Frame(pDC, Deflated(rect), Global().clrBarHilite, Global().clrBarShadow);
 }
 COLORREF CMFCVisualManager::OnDrawPopupWindowCaption(CDC* pDC, CRect rectCaption, CMFCDesktopAlertWnd*) {
-    Fill(pDC, rectCaption, Global().brActiveCaption);
+    Fill(pDC, rectCaption, Global().clrActiveCaption);
     return Global().clrCaptionText;
 }
 // Symbol: ?OnErasePopupWindowButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCDesktopAlertWndButton@@@Z
@@ -1347,6 +1347,14 @@ void ElementBorder(CDC* dc, const CMFCRibbonElementState& state, const CRect& re
 bool IsHot(const CMFCRibbonElementState& state) { return state.bIsHighlighted || state.bIsFocused; }
 }
 
+namespace {
+HICON SmallIcon(HWND window) {
+    if (const auto icon = ::SendMessageW(window, WM_GETICON, ICON_SMALL, 0)) return reinterpret_cast<HICON>(icon);
+    if (const auto icon = ::GetClassLongPtrW(window, GCLP_HICONSM)) return reinterpret_cast<HICON>(icon);
+    return ::LoadIconW(nullptr, IDI_APPLICATION);
+}
+}
+
 COLORREF CMFCVisualManager::OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar*, CRect rectTab) {
     const PenScope pen(pDC, Global().clrBarShadow);
     pen.Line(rectTab.left, rectTab.top, rectTab.right, rectTab.top);
@@ -1354,11 +1362,13 @@ COLORREF CMFCVisualManager::OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar*, CRec
 }
 
 void CMFCVisualManager::OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCategory, CRect rect) {
+    const CRect whole = rect;
     rect.right -= 2;
     rect.bottom -= 2;
     Fill(pDC, rect, Global().brBarFace);
     if (!pCategory) return;
     const CRect tab = openmfc::ribbon_side::Rect(openmfc::ribbon_bar::Tab(pCategory));
+    {
     const PenScope pen(pDC, Global().clrBarShadow);
     // The line is open below the tab of the category.
     pen.Line(rect.left, rect.top, tab.left + 1, rect.top);
@@ -1367,6 +1377,8 @@ void CMFCVisualManager::OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCate
     pen.To(rect.right, rect.bottom);
     pen.To(rect.left, rect.bottom);
     pen.To(rect.left, rect.top);
+    }
+    Highlight(pDC, whole);
 }
 
 COLORREF CMFCVisualManager::OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* tab, BOOL active) {
@@ -1374,13 +1386,20 @@ COLORREF CMFCVisualManager::OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* tab
     if (!tab) return CLR_INVALID;
     const auto& state = State(tab);
     const auto* bar = state.pRibbonBar;
+    const auto* category = tab->GetParentCategory();
     if (bar && (bar->m_dwHideFlags & hideElements)) active = FALSE;
     const bool hot = state.bIsHighlighted != FALSE;
-    if (!active && !hot) return global.clrBarText;
-
     CRect rect = state.rect;
     rect.top += 3;
     const int right = rect.right - 2;
+
+    // Truncated tabs get a line between them that is darker the less they show.
+    if (const int ratio = bar ? bar->m_nTabTruncateRatio : 0; ratio > 0) {
+        const PenScope pen(pDC, impl__PixelAlpha_CDrawingManager__SAKKH_Z(global.clrBarFace, 100 - ratio / 2));
+        pen.Line(right + 1, rect.top, right + 1, rect.bottom);
+    }
+    if (!active && !hot) return global.clrBarText;
+
     const POINT outline[] = {{rect.left, rect.bottom}, {rect.left + 1, rect.bottom - 1}, {rect.left + 1, rect.top + 2}, {rect.left + 3, rect.top},
                              {right - 3, rect.top}, {right - 1, rect.top + 2}, {right - 1, rect.bottom - 1}, {right, rect.bottom}};
     const HDC dc = Handle(pDC);
@@ -1390,7 +1409,7 @@ COLORREF CMFCVisualManager::OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* tab
         ::SelectClipRgn(dc, region);
         ::DeleteObject(region);
         const CRect face(rect.left, rect.top, right, rect.bottom);
-        const COLORREF color = state.bIsFocused ? CLR_INVALID : RibbonCategoryColorToRGB(static_cast<AFX_RibbonCategoryColor>(tab->m_Color));
+        const COLORREF color = state.bIsFocused ? CLR_INVALID : RibbonCategoryColorToRGB(static_cast<AFX_RibbonCategoryColor>(category ? OpenMfcCategoryContext(category).color : tab->m_Color));
         if (state.bIsFocused) Fill(pDC, face, global.clrBarHilite);
         else if (color != CLR_INVALID) Fill(pDC, face, color);
         else Fill(pDC, face, hot ? global.brWindow : global.brBarFace);
@@ -1452,7 +1471,7 @@ void CMFCVisualManager::OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel* pPan
     const bool active = OpenMfcPanelHighlighted(pPanel);
     rectCaption.DeflateRect(1, 1);
     rectCaption.right -= 2;
-    Fill(pDC, rectCaption, active ? global.brActiveCaption : global.brInactiveCaption);
+    Fill(pDC, rectCaption, active ? global.clrActiveCaption : global.clrInactiveCaption);
     const COLORREF old = ::SetTextColor(Handle(pDC), active ? global.clrCaptionText : global.clrInactiveCaptionText);
     Text(pDC, pPanel->GetName(), rectCaption, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
     ::SetTextColor(Handle(pDC), old);
@@ -1461,6 +1480,7 @@ void CMFCVisualManager::OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel* pPan
 namespace {
 void ButtonWithImage(CMFCVisualManager* manager, CDC* dc, CMFCRibbonButton* button, int image) {
     manager->OnFillRibbonButton(dc, button);
+    if (image < 0) return;
     DrawImage(dc, image, State(button).rect, State(button).bIsDisabled ? Gray : Black);
     manager->OnDrawRibbonButtonBorder(dc, button);
 }
@@ -1472,23 +1492,44 @@ extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPE
 
 void CMFCVisualManager::OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton* button) {
     if (!button) return;
-    int image;
+    int image = -1;
     switch (button->GetID()) {
     case SC_CLOSE: image = Close; break;
     case SC_MINIMIZE: image = Minimize; break;
     case SC_MAXIMIZE: image = Maximize; break;
     case SC_RESTORE: image = Restore; break;
-    default: return;
     }
     ButtonWithImage(this, pDC, button, image);
 }
 
 void CMFCVisualManager::OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton* button) { OnDrawRibbonDefaultPaneButtonContext(pDC, button); }
-void CMFCVisualManager::OnDrawRibbonDefaultPaneButtonContext(CDC*, CMFCRibbonButton*) {}
+void CMFCVisualManager::OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbonButton* button) {
+    if (!pDC || !button) return;
+    const auto& state = State(button);
+    const CRect rect = state.rect;
+    const int center = (rect.left + rect.right) / 2;
+    button->DrawImage(pDC, CMFCRibbonBaseElement::RibbonImageLarge, CRect(CPoint(center - 16, rect.top + 2), CSize(32, 32)));
+
+    const CString text = button->GetText();
+    if (text.IsEmpty()) return;
+    CRect line = rect;
+    line.top += 40;
+    Text(pDC, text, line, DT_CENTER | DT_SINGLELINE);
+    SIZE extent{};
+    ::GetTextExtentPoint32W(Handle(pDC), text.GetString(), text.GetLength(), &extent);
+    const CSize size = ImageSize();
+    CRect arrow(CPoint((rect.left + rect.right - size.cx) / 2, line.top + extent.cy + 2), size);
+    if (arrow.bottom > rect.bottom) return;
+    CRect light = arrow;
+    light.OffsetRect(0, 1);
+    DrawImage(pDC, ArrowDown, light, White);
+    DrawImage(pDC, ArrowDown, arrow, state.bIsDisabled ? Gray : Black);
+}
 // Symbol: ?OnDrawRibbonDefaultPaneButtonIndicator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect, int bIsSelected, int bHighlighted) {
-    const CRect box(CPoint(rect.right - 7, rect.bottom - 7), CSize(6, 6));
+    rect.left = rect.right - rect.Height();
+    const CRect box = Deflated(rect);
     Fill(pDC, box, Global().brBarFace);
     Frame(pDC, box, Global().clrBarShadow);
     CRect light = box;
@@ -1526,8 +1567,8 @@ void CMFCVisualManager::OnDrawRibbonButtonBorder(CDC* pDC, CMFCRibbonButton* but
     const CRect& menu = button->m_rectMenu;
     if (menu.IsRectEmpty()) return;
     const PenScope pen(pDC, Global().penBarShadow);
-    if (button->m_bMenuOnBottom) pen.Line(rect.left, menu.top, rect.right, menu.top);
-    else pen.Line(menu.left, rect.top, menu.left, rect.bottom);
+    if (button->m_bMenuOnBottom) pen.Line(menu.left, menu.top, menu.right, menu.top);
+    else pen.Line(menu.left, menu.top, menu.left, menu.bottom);
 }
 void CMFCVisualManager::OnDrawRibbonMainPanelButtonBorder(CDC* pDC, CMFCRibbonButton* button) { OnDrawRibbonButtonBorder(pDC, button); }
 
@@ -1562,13 +1603,30 @@ extern "C" void MS_ABI impl__OnFillRibbonEdit_CMFCVisualManager__UEAAXPEAVCDC__P
     }
 }
 
-void CMFCVisualManager::OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* bar, CRect, CRect rectText) {
-    if (!Handle(pDC) || !bar) return;
-    CWnd* frame = static_cast<CWnd*>(CWnd::FromHandle(::GetParent(bar->m_hWnd)));
-    if (!frame) return;
-    std::vector<wchar_t> buffer(::GetWindowTextLengthW(frame->m_hWnd) + 1);
-    const CString title(buffer.data(), ::GetWindowTextW(frame->m_hWnd, buffer.data(), static_cast<int>(buffer.size())));
+void CMFCVisualManager::OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* bar, CRect rectCaption, CRect rectText) {
+    if (!Handle(pDC) || !bar || !bar->m_hWnd) return;
+    const HWND frame = ::GetParent(bar->m_hWnd);
+
+    // A frame without a border has no caption that the ribbon replaces, so no icon.
+    if (::GetWindowLongW(frame, GWL_STYLE) & (WS_BORDER | WS_DLGFRAME | WS_THICKFRAME)) {
+        const CSize size(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
+        const int space = std::max((rectCaption.Height() - static_cast<int>(size.cy)) / 2, 0), margin = std::min(space, 5);
+        if (const HICON icon = SmallIcon(frame))
+            ::DrawIconEx(Handle(pDC), rectCaption.left + margin, rectCaption.top + space, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
+        const int width = std::min<int>(rectCaption.Height(), size.cx + 2 * 5);
+        rectText.left = std::max<int>(rectText.left, rectCaption.left + width);
+    }
+
+    std::vector<wchar_t> buffer(::GetWindowTextLengthW(frame) + 1);
+    const CString title(buffer.data(), ::GetWindowTextW(frame, buffer.data(), static_cast<int>(buffer.size())));
     const TextScope scope(pDC, CLR_INVALID, Handle(Global().fontBold));
+    if (title.IsEmpty() || rectText.IsRectEmpty()) return;
+    SIZE extent{};
+    ::GetTextExtentPoint32W(Handle(pDC), title.GetString(), title.GetLength(), &extent);
+    if (extent.cx < rectText.Width()) {
+        rectText.left += (rectText.Width() - extent.cx) / 2;
+        rectText.right = rectText.left + extent.cx;
+    }
     DrawTextOnGlass(pDC, title, rectText, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX, 0, CLR_INVALID);
 }
 
@@ -1686,9 +1744,9 @@ void CMFCVisualManager::OnDrawRibbonSliderThumb(CDC* pDC, CMFCRibbonSlider* pSli
     COLORREF line = 0, fill = 0;
     GetRibbonSliderColors(pSlider, bIsHighlighted, bIsPressed, bIsDisabled, line, fill);
     const CPoint center = rect.CenterPoint();
-    const int half = rect.Width() / 2 - 1;
-    const POINT shape[] = {{center.x - half, center.y - 2 * half}, {center.x - half, center.y + half}, {center.x, center.y + 2 * half},
-                           {center.x + half, center.y + half}, {center.x + half, center.y - 2 * half}};
+    const int left = rect.left + 1, right = rect.right - 1, width = right - left;
+    const POINT shape[] = {{left, center.y - width}, {left, center.y + width - width / 2}, {(left + right) / 2, center.y + width},
+                           {right, center.y + width - width / 2}, {right, center.y - width}};
     const PenScope pen(pDC, line);
     const HBRUSH brush = ::CreateSolidBrush(fill);
     const HGDIOBJ old = ::SelectObject(Handle(pDC), brush);
@@ -1712,10 +1770,17 @@ void CMFCVisualManager::OnDrawRibbonQuickAccessToolBarSeparator(CDC* pDC, CMFCRi
 // Symbol: ?OnDrawRibbonKeyTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonBaseElement@@VCRect@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonBaseElement* pElement, CRect rect, CString str) {
+    const HTHEME theme = pThis->Theme(CMFCBaseVisualManager::Tooltip);
     COLORREF text = ::GetSysColor(COLOR_INFOTEXT), line = text;
-    CRect tip = rect;
-    if (pThis->Theme(CMFCBaseVisualManager::Tooltip)) tip.InflateRect(2, 2);
-    pThis->CMFCVisualManager::OnFillToolTip(pDC, nullptr, tip, text, line);
+    if (theme) {
+        CRect tip = rect;
+        tip.InflateRect(2, 2);
+        ::DrawThemeBackground(theme, Handle(pDC), TTP_STANDARD, 0, tip, nullptr);
+        ::GetThemeColor(theme, TTP_STANDARD, 0, TMT_TEXTCOLOR, &text);
+        ::GetThemeColor(theme, TTP_STANDARD, 0, TMT_EDGELIGHTCOLOR, &line);
+    } else {
+        ::FillRect(Handle(pDC), rect, ::GetSysColorBrush(COLOR_INFOBK));
+    }
     if (pElement && State(pElement).bIsDisabled) text = Global().clrGrayedText;
     str.MakeUpper();
     const COLORREF old = ::SetTextColor(Handle(pDC), text);
@@ -1786,12 +1851,6 @@ void SlantedOutline(const CRect& rect, bool top, POINT (&points)[8]) {
     std::copy(std::begin(outline), std::end(outline), points);
 }
 
-void SetClip(HDC dc, const CRect& rect) {
-    const HRGN region = ::CreateRectRgnIndirect(rect);
-    ::SelectClipRgn(dc, region);
-    ::DeleteObject(region);
-}
-
 // The colour of a tab. Without one of its own the active tab looks like the page.
 struct TabColor {
     TabColor(const CMFCBaseTabCtrl* tabs, int index, BOOL active) : fill(tabs->GetTabBkColor(index)) {
@@ -1801,9 +1860,9 @@ struct TabColor {
 };
 
 // The bar of two lines that joins the active tab to the page.
-void Bar(CDC* dc, const CRect& rect, COLORREF own, const CBrush* face) {
+void Bar(CDC* dc, const CRect& rect, COLORREF own) {
     if (own != CLR_INVALID) Fill(dc, rect, own);
-    else if (face) Fill(dc, rect, *face);
+    else Fill(dc, rect, Global().brBarFace);
 }
 
 // Steep sides of two lines for each pixel, then a round corner, then the edge away
@@ -1908,11 +1967,12 @@ void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBas
     enum { TextMargin = 6, ImageMargin = 4 };
     const HICON icon = tabs->GetTabHicon(index);
     const UINT image = tabs->GetTabIcon(index);
-    if (icon || image != static_cast<UINT>(-1)) {
-        const CSize size = tabs->GetImageSize();
-        if (size.cx + 2 * ImageMargin > bounds.Width()) return;
+    const bool hasImage = icon || image != static_cast<UINT>(-1);
+    const CSize size = hasImage ? tabs->GetImageSize() : CSize(0, 0);
+    if (size.cx + 2 * ImageMargin > bounds.Width()) return;
+    if (hasImage) {
         const CPoint origin(bounds.left + ImageMargin, bounds.top + (bounds.Height() - size.cy) / 2);
-        if (icon) ::DrawIconEx(Handle(dc), origin.x, origin.y, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
+        if (icon) ::DrawIconEx(Handle(dc), origin.x, origin.y, icon, 0, 0, 0, nullptr, DI_NORMAL);
         else if (const auto* list = tabs->GetImageList())
             ::ImageList_Draw(list->GetSafeHandle(), static_cast<int>(image), Handle(dc), origin.x, origin.y, ILD_TRANSPARENT);
         bounds.left += size.cx;
@@ -1920,7 +1980,7 @@ void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBas
         // A text that is cut needs some room on the right.
         SIZE extent{};
         ::GetTextExtentPoint32W(Handle(dc), label.GetString(), label.GetLength(), &extent);
-        if (extent.cx > bounds.Width() - TextMargin && !tabs->IsLeftRightRounded()) bounds.right -= TextMargin / 2;
+        if (extent.cx > bounds.Width() && !tabs->IsLeftRightRounded()) bounds.right -= TextMargin / 2;
     }
     bounds.left += TextMargin;
 
@@ -1932,13 +1992,17 @@ void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBas
 
 namespace {
 
-// The text of a tab in its own colour.
-void DrawContent(CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
-    auto* manager = CMFCVisualManager::GetInstance();
+// The text of a tab in its own colour. The region for the outline has replaced the clip box.
+void DrawContent(CDC* dc, const CRect& rect, const CRect& clip, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = Handle(dc);
     const COLORREF own = active ? CLR_INVALID : tabs->GetTabTextColor(index);
-    const COLORREF old = own == CLR_INVALID ? CLR_INVALID : ::SetTextColor(Handle(dc), own);
-    manager->OnDrawTabContent(dc, rect, index, active, tabs, CLR_INVALID);
-    if (old != CLR_INVALID) ::SetTextColor(Handle(dc), old);
+    const COLORREF old = own == CLR_INVALID ? CLR_INVALID : ::SetTextColor(target, own);
+    const HRGN region = ::CreateRectRgnIndirect(clip);
+    ::SelectClipRgn(target, region);
+    ::DeleteObject(region);
+    CMFCVisualManager::GetInstance()->OnDrawTabContent(dc, rect, index, active, tabs, CLR_INVALID);
+    if (old != CLR_INVALID) ::SetTextColor(target, old);
+    ::SelectClipRgn(target, nullptr);
 }
 
 void DrawFlatTab(CDC* dc, CRect rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs, const CRect& clip) {
@@ -1959,27 +2023,23 @@ void DrawFlatTab(CDC* dc, CRect rect, int index, BOOL active, const CMFCBaseTabC
         ::DeleteObject(brush);
     }
     if (top) rect.left += 2;
-    SetClip(target, clip);
-    DrawContent(dc, rect, index, active, tabs);
-    ::SelectClipRgn(target, nullptr);
+    DrawContent(dc, rect, clip, index, active, tabs);
 }
 
 void DrawSquareTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     const HDC target = Handle(dc);
-    COLORREF dark, black, light, face, darkShadow, unused;
-    CBrush *faceBrush = nullptr, *blackBrush = nullptr;
-    manager->CMFCVisualManager::GetTabFrameColors(tabs, dark, black, light, face, darkShadow, unused, faceBrush, blackBrush);
+    const auto& global = Global();
     const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP, wide = Of(manager).m_b3DTabWideBorder != FALSE;
     const COLORREF own = tabs->GetTabBkColor(index);
     if (own != CLR_INVALID || Of(manager).m_bAlwaysFillTab) {
         CBrush brush;
-    brush.Attach(::CreateSolidBrush(own == CLR_INVALID ? Global().clrBtnFace : own));
+    brush.Attach(::CreateSolidBrush(own == CLR_INVALID ? global.clrBtnFace : own));
         const CRect inside(rect.left + 1, rect.top + (top ? 1 : 0), rect.right - 1, rect.bottom - (top ? 0 : 1));
         manager->OnFillTab(dc, inside, &brush, index, active, tabs);
         ::SelectClipRgn(target, nullptr);
     }
 
-    const COLORREF left = wide ? light : dark, right = wide ? darkShadow : dark;
+    const COLORREF left = wide ? global.clrBarHilite : global.clrBarShadow, right = wide ? global.clrBarDkShadow : global.clrBarShadow;
     if (top) {
         const int end = active ? rect.bottom : rect.bottom - 1;
         {
@@ -1994,8 +2054,8 @@ void DrawSquareTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int i
             pen.To(rect.left, rect.top + 2);
             pen.To(rect.left, rect.bottom);
         }
-        if (wide) PenScope(dc, dark).Line(rect.right - 1, end, rect.right - 1, rect.top + 1);
-        if (active) Bar(dc, CRect(rect.left, rect.bottom, rect.right, rect.bottom + 2), own, faceBrush);
+        if (wide) PenScope(dc, global.clrBarShadow).Line(rect.right - 1, end, rect.right - 1, rect.top + 1);
+        if (active) Bar(dc, CRect(rect.left, rect.bottom, rect.right, rect.bottom + 2), own);
     } else {
         {
             const PenScope pen(dc, left);
@@ -2009,13 +2069,13 @@ void DrawSquareTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int i
             pen.To(rect.right, rect.top - 1);
         }
         if (wide) {
-            const PenScope pen(dc, dark);
+            const PenScope pen(dc, global.clrBarShadow);
             pen.Move(rect.left + 3, rect.bottom - 1);
             pen.To(rect.right - 2, rect.bottom - 1);
             pen.To(rect.right - 1, rect.bottom - 2);
             pen.To(rect.right - 1, rect.top - 1);
         }
-        if (active) Bar(dc, CRect(rect.left, rect.top - 2, rect.right, rect.top), own, faceBrush);
+        if (active) Bar(dc, CRect(rect.left, rect.top - 2, rect.right, rect.top), own);
     }
 }
 
@@ -2024,6 +2084,7 @@ CRect DrawSlantedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int
     const HDC target = Handle(dc);
     const auto& global = Global();
     const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP, studio = tabs->IsVS2005Style() != FALSE;
+    const bool wide = Of(manager).m_b3DTabWideBorder != FALSE;
     const int height = rect.Height(), gap = studio ? 3 : 2;
     const TabColor color(tabs, index, active);
 
@@ -2042,7 +2103,7 @@ CRect DrawSlantedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int
     tabs->GetTabsRect(area);
     ::GetClientRect(tabs->m_hWnd, &client);
     ::ExcludeClipRect(target, client.left, client.top, area.left - 1, client.bottom);
-    if (index > tabs->GetFirstVisibleTabNum() && !active) {
+    if (index > 0 && !active && index != tabs->GetFirstVisibleTabNum()) {
         const int above = top ? area.top : area.top - (studio ? 2 : 1), below = top ? area.bottom + (studio ? 2 : 1) : area.bottom;
         ::ExcludeClipRect(target, area.left, above, rect.left + height - 10, below);
     }
@@ -2057,9 +2118,9 @@ CRect DrawSlantedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int
         } else {
             pen.Line(rect.right - 1, rect.bottom - 3, rect.right - 1, rect.top - (active ? 2 : 1));
         }
-        if (top && active) pen.Line(rect.right - 1, rect.top + 2, rect.right - 1, rect.bottom);
+        if (top && (active || !wide)) pen.Line(rect.right - 1, rect.top + 2, rect.right - 1, rect.bottom);
     }
-    if (top && !active && Of(manager).m_b3DTabWideBorder) {
+    if (top && !active && wide) {
         const PenScope pen(dc, global.clrBarShadow);
         pen.Line(rect.right - 2, rect.top + 1, rect.right - 1, rect.top + 1);
         pen.Line(rect.right - 1, rect.top + 2, rect.right - 1, rect.bottom);
@@ -2121,9 +2182,7 @@ void DrawTab(TabStyle, CDC* dc, CRect bounds, int index, BOOL active, const CMFC
         else DrawSquareTab(manager, dc, bounds, index, active, tabs);
         ::SelectClipRgn(target, nullptr);
     }
-    SetClip(target, clip);
-    DrawContent(dc, content, index, active, tabs);
-    ::SelectClipRgn(target, nullptr);
+    DrawContent(dc, content, clip, index, active, tabs);
 }
 
 void DrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL horizontal, BOOL maximized, BOOL disabled, int image) {
