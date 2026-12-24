@@ -450,7 +450,6 @@ CMFCAutoHideBar* openmfc::detail::mfccore::AttachAutoHideBar(
             toolbar.get(), nullptr, WS_CHILD | WS_CLIPSIBLINGS, RECT{0, 0, 1, 1}, frame, 1, 0, nullptr))
         return nullptr;
     const HWND window = toolbar->m_hWnd;
-    if (!::SetParent(window, site.m_hWnd)) return nullptr;
     toolbar->m_dwStyle = alignment;
     toolbar->SetPaneAlignment(alignment);
     toolbar->m_pDockSite = reinterpret_cast<CDockSite*>(frame);
@@ -459,6 +458,8 @@ CMFCAutoHideBar* openmfc::detail::mfccore::AttachAutoHideBar(
     if (!toolbar->AddAutoHideWindow(&pane, alignment)) return nullptr;
     const CSize size = toolbar->LayoutButtons();
     ::SetWindowPos(window, nullptr, 0, 0, size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    toolbar->PrepareToDock(&site, static_cast<AFX_DOCK_METHOD>(4) /* DM_RECT */);
+    if (::GetParent(window) != site.m_hWnd) return nullptr;
     toolbar->m_bManagerOwned = true;
     openmfc::detail::Virtual<159>(impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT___Z)(
         &site, toolbar.get(), 4 /* DM_RECT */, nullptr);

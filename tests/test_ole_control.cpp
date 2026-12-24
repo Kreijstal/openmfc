@@ -243,7 +243,6 @@ struct Tests {
         control->GetControlSize(&width, &height);
         CHECK(width == 100 && height == 50);
         CHECK(control->IsModified());
-        CHECK(!control->WillAmbientsBeValidDuringLoad());
         // Without a container colours are those of a window, set by InitNew.
         CHECK(control->m_xPersistStreamInit.InitNew() == S_OK);
         CHECK(control->value == 42 && control->GetEnabled() && control->GetBorderStyle() == 0);

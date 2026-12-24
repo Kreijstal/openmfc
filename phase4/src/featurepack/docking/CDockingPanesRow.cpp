@@ -50,6 +50,11 @@ BOOL ResizeRow(CDockingPanesRow& row, int size) {
 }
 }
 
+static int AutoHideSpacing() {
+    constexpr size_t autoHideToolBarSpacing = 660;   // AFX_GLOBAL_DATA::m_nAutoHideToolBarSpacing
+    return *reinterpret_cast<const int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + autoHideToolBarSpacing);
+}
+
 CDockingPanesRow::CDockingPanesRow(CDockSite* site, int offset, int height)
     : m_nRowHeight(height), m_nRowOffset(offset), m_dwRowAlignment(site ? site->GetCurrentAlignment() : 0),
       m_pParentDockBar(site) {}
@@ -190,7 +195,7 @@ void CDockingPanesRow::AttachPane(CPane* pane, const CRect& rect, UINT flags) {
     impl__UpdateVirtualRect_CPane__QEAAXXZ(pane);
 }
 
-void CDockingPanesRow::AddPane(CPane* pane, AFX_DOCK_METHOD, LPCRECT screen, BOOL) {
+void CDockingPanesRow::AddPane(CPane* pane, AFX_DOCK_METHOD, LPCRECT screen, BOOL last) {
     if (!pane) return;
     const CSize size = pane->CalcFixedLayout(FALSE, IsHorizontal());
     CRect rect;
@@ -201,6 +206,8 @@ void CDockingPanesRow::AddPane(CPane* pane, AFX_DOCK_METHOD, LPCRECT screen, BOO
     } else if (m_nExtraAlignment == rowAlignBottom) {
         across += m_nExtraSpace;
     }
+    if (last && (!screen || ::IsRectEmpty(screen)) && !m_lstControlBars.IsEmpty())
+        rect.left = rect.top = CalcLastPaneOffset() + AutoHideSpacing();
     const CPoint corner = IsHorizontal() ? CPoint(rect.left, across) : CPoint(across, rect.top);
     AttachPane(pane, CRect(corner, size), placeFlags | SWP_FRAMECHANGED);
 }
