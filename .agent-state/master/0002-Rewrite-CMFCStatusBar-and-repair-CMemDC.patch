@@ -1,0 +1,2903 @@
+From 4c7e0cf69786b57507e20acc68ad9e3a2b9d8dcb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 12:01:52 +0000
+Subject: [PATCH 2/2] Rewrite CMFCStatusBar and repair CMemDC
+
+60 functions of CMFCStatusBar that came from the disassembly of
+Microsoft's DLL are written again from the public headers, the
+documentation and the observed behaviour of the DLL. 12,800 random
+layouts are the same in both libraries. Creation refuses parents without
+a docking manager, as Microsoft's does.
+
+CMemDC::GetDC returned a device context without a table of functions, so
+the first virtual call of a program on it crashed. It is a real CDC now.
+The class also buffers when m_bUseMemoryDC is off, as Microsoft's does.
+
+The new client status_bar runs against both libraries.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/detail/CMemDCSupport.cpp           |    4 +-
+ phase4/src/detail/CMemDCSupport.h             |   17 +-
+ .../featurepack/controls/CMFCStatusBar.cpp    | 2078 +++++------------
+ tests/build_ui_clients.py                     |    6 +-
+ tests/test_status_bar.cpp                     |  443 ++++
+ 5 files changed, 1038 insertions(+), 1510 deletions(-)
+ create mode 100644 tests/test_status_bar.cpp
+
+diff --git a/phase4/src/detail/CMemDCSupport.cpp b/phase4/src/detail/CMemDCSupport.cpp
+index bb23dc60..30303efc 100644
+--- a/phase4/src/detail/CMemDCSupport.cpp
++++ b/phase4/src/detail/CMemDCSupport.cpp
+@@ -44,8 +44,8 @@ namespace openmfc { namespace detail { namespace cmemdc {
+ void ConstructBuffer(S_Cmemdc* self) {
+     HDC hdcTarget = dc_hdc(self->m_dc);
+ 
+-    // Nothing to buffer against, or the app opted out: draw straight to the target DC.
+-    if (hdcTarget == nullptr || !impl__m_bUseMemoryDC_CMemDC__2HA) {
++    // Microsoft's class buffers whatever m_bUseMemoryDC says.
++    if (hdcTarget == nullptr) {
+         return;
+     }
+ 
+diff --git a/phase4/src/detail/CMemDCSupport.h b/phase4/src/detail/CMemDCSupport.h
+index 550be3da..004670ec 100644
+--- a/phase4/src/detail/CMemDCSupport.h
++++ b/phase4/src/detail/CMemDCSupport.h
+@@ -119,6 +119,11 @@ namespace openmfc { namespace detail { namespace cmemdc {
+ extern void* const g_CMemDC_vtbl[1];
+ } } }
+ 
++class CDC;
++class CBitmap;
++extern "C" CDC* MS_ABI impl___0CDC__QEAA_XZ(CDC* pThis);
++extern "C" CBitmap* MS_ABI impl___0CBitmap__QEAA_XZ(CBitmap* pThis);
++
+ // Zero the whole object, install the vptr, and record the target DC.
+ namespace openmfc { namespace detail { namespace cmemdc {
+ inline void InitCommon(S_Cmemdc* self, void* pDC) {
+@@ -127,13 +132,11 @@ inline void InitCommon(S_Cmemdc* self, void* pDC) {
+     self->m_bMemDC = FALSE;
+     self->_pad0 = 0;
+     self->m_hBufferedPaint = nullptr;
+-    self->m_dcMem.vfptr = nullptr;
+-    self->m_dcMem.m_hDC = nullptr;
+-    self->m_dcMem.m_hAttribDC = nullptr;
+-    self->m_dcMem.m_bPrinting = 0;
+-    self->m_dcMem._pad = 0;
+-    self->m_bmp.vfptr = nullptr;
+-    self->m_bmp.m_hObject = nullptr;
++    // GetDC() hands these out, so they are objects with a table of functions.
++    self->m_dcMem = {};
++    self->m_bmp = {};
++    impl___0CDC__QEAA_XZ(reinterpret_cast<CDC*>(&self->m_dcMem));
++    impl___0CBitmap__QEAA_XZ(reinterpret_cast<CBitmap*>(&self->m_bmp));
+     self->m_pOldBmp = nullptr;
+ }
+ } } }
+diff --git a/phase4/src/featurepack/controls/CMFCStatusBar.cpp b/phase4/src/featurepack/controls/CMFCStatusBar.cpp
+index c69935cd..6e74b7e5 100644
+--- a/phase4/src/featurepack/controls/CMFCStatusBar.cpp
++++ b/phase4/src/featurepack/controls/CMFCStatusBar.cpp
+@@ -1,327 +1,294 @@
+-// CMFCStatusBar — OpenMFC implementation.
+-// Sources: cbarcore.cpp, mfccore.cpp
+-//
+-// Every body below was transcribed from the retail mfc140u.dll disassembly
+-// (14.51.36231, x64); each thunk cites the entry RVA of the function it
+-// transcribes.  All RVAs in this file are mfc140u addresses unless a comment
+-// says otherwise.
+-//
++// CMFCStatusBar: a status bar whose panes can have icons, animations, colours and progress bars.
++
+ #define OPENMFC_APPCORE_IMPL
+ 
++#include "detail/CMemDCSupport.h"
+ #include "detail/CbarcoreSupport.h"
+ #include "detail/MfccoreSupport.h"
++#include "detail/VirtualCall.h"
++#include "featurepack/toolbar/ToolBarGlobals.h"
+ 
+ #include <algorithm>
+-#include <cstddef>
++#include <commctrl.h>
+ #include <cstdlib>
+-#include <cstring>
+ #include <cwchar>
+-#include <commctrl.h>
+-#include "detail/VirtualCall.h"
+ 
+-// ---------------------------------------------------------------------------
+-// Sibling thunks used below.  BRIEFING S1: the C++ methods do not exist inside
+-// this DLL, only these exports.  Every definition was located before being
+-// declared here (file:line in the trailing comment).
+-// ---------------------------------------------------------------------------
+-extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                      // core/window/Thunks.cpp:1183
+-extern "C" int MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
+-    CWnd* pThis, CREATESTRUCTW& cs);                                                        // core/window/CWnd.cpp:794
+-extern "C" void MS_ABI impl__OnDestroy_CWnd__IEAAXXZ(CWnd* pThis);                         // core/window/Thunks.cpp:1503
+-extern "C" int MS_ABI impl__EnableToolTips_CWnd__QEAAHH_Z(CWnd* pThis, int bEnable);       // core/window/Thunks.cpp:1213
+-extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);           // core/window/Thunks.cpp:1378
+-extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis);         // core/window/Thunks.cpp:1313
+-extern "C" void MS_ABI impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(
+-    const CWnd* pThis, RECT* lpRect);                                                       // core/window/Thunks.cpp:1163
+-extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);          // core/window/CWnd.cpp:591
+-extern "C" CWnd* MS_ABI impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd); // core/window/CWnd.cpp:915
+-extern "C" CFrameWnd* MS_ABI impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(
+-    const CWnd* pThis);                                                                     // core/window/Thunks.cpp:1353
+-extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(
+-    const CWnd* pWnd);                                                                      // featurepack/CMFC_misc_stubs.cpp:711
+-extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ();                             // detail/CWinAppSupport.cpp:123
+-extern "C" int MS_ABI impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z(
+-    CWnd* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
+-    unsigned long dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID,
+-    CCreateContext* pContext);                                                              // core/window/CWnd.cpp:603
+-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];                   // featurepack/CMFC_misc_stubs.cpp:3652
+-extern "C" unsigned char impl__afxGlobalUtils__3VCGlobalUtils__A[16];                      // featurepack/CMFC_misc_stubs.cpp:3665
+-extern "C" void* impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA;                         // core/runtime/StaticData.cpp (mirrored by detail/MfccoreSupport.cpp:608)
+-extern "C" void* impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA;                        // used the same way by featurepack/docking/CDockablePane.cpp:964
+-extern "C" void MS_ABI impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(
+-    RECT* lpRect);                                                                          // featurepack/menu/CMFCPopupMenu.cpp (defined there; being edited concurrently, so no line number)
+-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
+-    const CObject* pThis, const CRuntimeClass* pClass);                                     // core/runtime/CObject.cpp:49
+-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDialog__SAPEAUCRuntimeClass__XZ();    // core/dialog/CDialog.cpp:89
+-extern "C" void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(
+-    unsigned int nID);                                                                      // featurepack/CMFC_misc_stubs.cpp:1251
+-extern "C" int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
+-    CString* pThis, HINSTANCE hInst, UINT nID);                                             // core/collections/CStringT.cpp:283
+-extern "C" void MS_ABI impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(
+-    CWnd* pThis, CCmdTarget* pTarget, int bDisableIfNoHndler);                              // core/window/Thunks.cpp:1743
+-extern "C" LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
+-    const CWnd* pThis, CPoint point, TOOLINFOW* pTI);                                       // core/window/CWnd.cpp:1314
+-extern "C" int MS_ABI impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z(const CDC* pThis, RECT* lpRect); // core/gdi/CDC.cpp:419
+-extern "C" int MS_ABI impl__SetBkMode_CDC__QEAAHH_Z(CDC* pThis, int nBkMode);              // core/gdi/CDC.cpp:80
+-extern "C" unsigned long MS_ABI impl__SetTextColor_CDC__QEAAKK_Z(CDC* pThis, unsigned long clr); // detail/GdicoreSupport.cpp:101
+-extern "C" unsigned long MS_ABI impl__SetBkColor_CDC__QEAAKK_Z(CDC* pThis, unsigned long clr);   // detail/GdicoreSupport.cpp:93
+-extern "C" int MS_ABI impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(
+-    CDC* pThis, const wchar_t* lpszString, int nCount, RECT* lpRect, unsigned int nFormat); // detail/GdicoreSupport.cpp:140
+-extern "C" unsigned long MS_ABI impl__GetStatusBarPaneTextColor_CMFCVisualManager__UEAAKPEAVCMFCStatusBar__PEAVCMFCStatusBarPaneInfo___Z(
+-    CMFCVisualManager* pThis, CMFCStatusBar* pStatusBar, void* pPane);                      // featurepack/visualmanager/CMFCVisualManager.cpp:279
+-
+-// Thunks defined further down in THIS file (retail reaches most of them through
+-// the CMFCStatusBar vtable; here they are called directly, non-virtually).
+-extern "C" void MS_ABI impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(CMFCStatusBar* pThis);
+-extern "C" int MS_ABI impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(
+-    CMFCStatusBar* pThis, int nIndex, const wchar_t* lpszNewText, int bUpdate);
+-extern "C" void MS_ABI impl__SetTipText_CMFCStatusBar__QEAAXHPEB_W_Z(
+-    CMFCStatusBar* pThis, int nIndex, const wchar_t* pszTipText);
+-extern "C" void MS_ABI impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(
+-    CMFCStatusBar* pThis, int nIndex, HICON hIcon, int bUpdate);
+-extern "C" void MS_ABI impl__SetPaneAnimation_CMFCStatusBar__QEAAXHPEAU_IMAGELIST__IH_Z(
+-    CMFCStatusBar* pThis, int nIndex, HIMAGELIST hImageList, unsigned int nFrameRate, int bUpdate);
+-extern "C" void MS_ABI impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(CMFCStatusBar* pThis, int nIndex);
+-extern "C" void MS_ABI impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(CMFCStatusBar* pThis, int nIndex, unsigned int nStyle);
+-extern "C" void MS_ABI impl__SetPaneWidth_CMFCStatusBar__QEAAXHH_Z(CMFCStatusBar* pThis, int nIndex, int cx);
+-extern "C" int MS_ABI impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(const CMFCStatusBar* pThis, unsigned int nIDFind);
+-extern "C" void* MS_ABI impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(
+-    const CMFCStatusBar* pThis, long long ptPacked);
+-extern "C" HFONT MS_ABI impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(const CMFCStatusBar* pThis);
+-extern "C" void MS_ABI impl__OnDrawPane_CMFCStatusBar__MEAAXPEAVCDC__PEAVCMFCStatusBarPaneInfo___Z(
+-    CMFCStatusBar* pThis, CDC* pDC, void* pPane);
+-extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
+-    CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long dwCtrlStyle, unsigned long dwStyle, unsigned int nID);
++class CMFCStatusBarPaneInfo {
++public:
++    RECT rect{};
++    UINT nID = 0;
++    UINT nStyle = 0;
++    int cxText = 0;
++    int cxIcon = 0;
++    int cyIcon = 0;
++    COLORREF clrText = CLR_INVALID;
++    COLORREF clrBackground = CLR_INVALID;
++    LPCTSTR lpszText = nullptr;
++    LPCTSTR lpszToolTip = nullptr;
++    HIMAGELIST hImage = nullptr;
++    int nFrameCount = 0;
++    int nCurrFrame = 0;
++    long nProgressCurr = 0;
++    long nProgressTotal = -1;
++    BOOL bProgressText = FALSE;
++    COLORREF clrProgressBar = CLR_INVALID;
++    COLORREF clrProgressBarDest = CLR_INVALID;
++    COLORREF clrProgressText = CLR_INVALID;
++};
+ 
+ extern "C" {
+-int MS_ABI impl__AllocElements_CPane__QEAAHHH_Z(CPane*, int, int);
+-void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(const CPane*, RECT*, BOOL);
+-void MS_ABI impl__OnDestroy_CPane__IEAAXXZ(CPane*);
+-CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ();
+-CRuntimeClass* MS_ABI impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ();
+-BOOL MS_ABI impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(CFrameWndEx*, CBasePane*, BOOL);
+-BOOL MS_ABI impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(CMDIFrameWndEx*, CBasePane*, BOOL);
++extern unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
++void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
++void* MS_ABI impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(unsigned int nID);
++int MS_ABI impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
++    CString* pThis, HINSTANCE hInst, UINT nID);
++int MS_ABI impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW* type);
++__int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
++int MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(CWnd* pThis, CREATESTRUCTW& cs);
++LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(const CWnd* pThis, CPoint point, TOOLINFOW* pTI);
++void MS_ABI impl__OnSize_CBasePane__IEAAXIHH_Z(CBasePane* pThis, UINT nType, int cx, int cy);
++void MS_ABI impl__OnDestroy_CPane__IEAAXXZ(CPane* pThis);
++int MS_ABI impl__AllocElements_CPane__QEAAHHH_Z(CPane* pThis, int nElements, int cbElement);
++void MS_ABI impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(const CPane* pThis, RECT* rect, BOOL bHorz);
+ BOOL MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(CDockingManager*, CBasePane*, BOOL, BOOL, BOOL);
++
++void MS_ABI impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(CMFCStatusBar* pThis, int nIndex);
++unsigned int MS_ABI impl__GetPaneStyle_CMFCStatusBar__QEBAIH_Z(const CMFCStatusBar* pThis, int nIndex);
++void MS_ABI impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(CMFCStatusBar* pThis, int nIndex, unsigned int nStyle);
++int MS_ABI impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(const CMFCStatusBar* pThis, unsigned int nIDFind);
++int MS_ABI impl__GetPaneWidth_CMFCStatusBar__QEBAHH_Z(const CMFCStatusBar* pThis, int nIndex);
++void* MS_ABI impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(const CMFCStatusBar* pThis, long long ptPacked);
++HFONT MS_ABI impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(const CMFCStatusBar* pThis);
++int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long dwCtrlStyle, unsigned long dwStyle, unsigned int nID);
+ }
++
+ namespace {
+ 
+-// ---- retail constants (afxext.h / afxres.h values as they appear in the code)
+-constexpr UINT  kSBPS_NOBORDERS   = 0x00000100;   // SetIndicators 0x1340e0: `orl $0x8000100` on pane 0
+-constexpr UINT  kSBPS_POPOUT      = 0x00000200;   // CMFCStatusBarCmdUI::SetCheck 0x135ca0: bit 9
+-constexpr UINT  kSBPS_DISABLED    = 0x04000000;   // CMFCStatusBarCmdUI::Enable 0x135c30: bit 26
+-constexpr UINT  kSBPS_STRETCH     = 0x08000000;   // _GetPanePtr 0x133be0: `testl $0x8000000,0x14(%rax)`
+-constexpr DWORD kSBARS_SIZEGRIP   = 0x00000100;   // CreateEx `bts $0x8,%esi`; RecalcLayout `bt $0x8`
+-constexpr DWORD kCBRS_TOOLTIPS    = 0x00000010;   // SetTipText 0x134d10: `orl $0x10,0x104(%rsi)`
+-constexpr DWORD kCBRS_ALL         = 0x0040FFFF;   // CreateEx: `and $0x40ffff,%edx`
+-constexpr DWORD kCBRS_ALIGN_ANY   = 0x0000F000;   // CBasePane::SetPaneStyle 0x8810: `andl $0xffff0fff`
+-constexpr DWORD kCBRS_GRIPPER     = 0x00400000;   // CPane::CalcInsideRect 0xa1950
+-constexpr DWORD kWS_EX_LAYOUTRTL  = 0x00400000;
+-constexpr int   kSizeBoxBorder    = 4;            // CalcFixedLayout 0x134e40: `add $0x4,%ecx`
+-
+-// ---- CMFCStatusBarPaneInfo, retail layout (0x68 bytes; CommandToIndex steps
+-// `add $0x68,%rcx`).  Offsets from SetIndicators (0x1340e0), which zero-fills
+-// every field, and from the accessors named on each line.
+-struct SbPane {
+-    RECT      rect;                 // +0x00  GetItemRect 0x1343e0 (movups (%rax))
+-    UINT      nID;                  // +0x10  GetItemID 0x1343c0
+-    UINT      nStyle;               // +0x14  GetPaneStyle 0x134410
+-    int       cxText;               // +0x18  SetPaneWidth 0x1344d0 writes
+-    int       cxIcon;               // +0x1c  SetPaneIcon 0x1347d0 writes bmWidth
+-    int       cyIcon;               // +0x20  SetPaneIcon writes bmHeight
+-    COLORREF  clrText;              // +0x24  SetPaneTextColor 0x134c10
+-    COLORREF  clrBackground;        // +0x28  SetPaneBackgroundColor 0x134c50
+-    int       _pad2c;               // +0x2c  (alignment; retail never touches it)
+-    LPWSTR    lpszText;             // +0x30  SetPaneText 0x134720
+-    LPWSTR    lpszToolTip;          // +0x38  SetTipText 0x134d10
+-    HIMAGELIST hImage;              // +0x40  SetPaneAnimation 0x134a00 / SetPaneIcon
+-    int       nFrameCount;          // +0x48  SetPaneAnimation: ImageList_GetImageCount
+-    int       nCurrFrame;           // +0x4c  OnTimer 0x135280 increments it
+-    LONG      nProgressCurr;        // +0x50  GetPaneProgress 0x136060
+-    LONG      nProgressTotal;       // +0x54  EnablePaneProgressBar 0x134b40
+-    BOOL      bProgressText;        // +0x58  EnablePaneProgressBar
+-    COLORREF  clrProgressBar;       // +0x5c  EnablePaneProgressBar
+-    COLORREF  clrProgressBarDest;   // +0x60  EnablePaneProgressBar
+-    COLORREF  clrProgressText;      // +0x64  EnablePaneProgressBar
+-};
+-static_assert(sizeof(SbPane) == 0x68, "CMFCStatusBarPaneInfo is 0x68 bytes in retail");
+-static_assert(offsetof(SbPane, nID) == 0x10, "nID @0x10");
+-static_assert(offsetof(SbPane, nStyle) == 0x14, "nStyle @0x14");
+-static_assert(offsetof(SbPane, cxText) == 0x18, "cxText @0x18");
+-static_assert(offsetof(SbPane, cxIcon) == 0x1c, "cxIcon @0x1c");
+-static_assert(offsetof(SbPane, cyIcon) == 0x20, "cyIcon @0x20");
+-static_assert(offsetof(SbPane, clrText) == 0x24, "clrText @0x24");
+-static_assert(offsetof(SbPane, clrBackground) == 0x28, "clrBackground @0x28");
+-static_assert(offsetof(SbPane, lpszText) == 0x30, "lpszText @0x30");
+-static_assert(offsetof(SbPane, lpszToolTip) == 0x38, "lpszToolTip @0x38");
+-static_assert(offsetof(SbPane, hImage) == 0x40, "hImage @0x40");
+-static_assert(offsetof(SbPane, nFrameCount) == 0x48, "nFrameCount @0x48");
+-static_assert(offsetof(SbPane, nCurrFrame) == 0x4c, "nCurrFrame @0x4c");
+-static_assert(offsetof(SbPane, nProgressCurr) == 0x50, "nProgressCurr @0x50");
+-static_assert(offsetof(SbPane, nProgressTotal) == 0x54, "nProgressTotal @0x54");
+-static_assert(offsetof(SbPane, bProgressText) == 0x58, "bProgressText @0x58");
+-static_assert(offsetof(SbPane, clrProgressBar) == 0x5c, "clrProgressBar @0x5c");
+-static_assert(offsetof(SbPane, clrProgressBarDest) == 0x60, "clrProgressBarDest @0x60");
+-static_assert(offsetof(SbPane, clrProgressText) == 0x64, "clrProgressText @0x64");
+-
+-inline CMFCStatusBar& Own(CMFCStatusBar* p) { return *p; }
+-inline const CMFCStatusBar& Own(const CMFCStatusBar* p) { return *p; }
+-inline SbPane* Panes(const CMFCStatusBar* p) { return reinterpret_cast<SbPane*>(p->m_pData); }
+-
+-inline CPoint UnpackPoint(long long v) {
+-    return CPoint(static_cast<int>(static_cast<LONG>(v & 0xffffffff)),
+-                  static_cast<int>(static_cast<LONG>(static_cast<unsigned long long>(v) >> 32)));
+-}
+-
+-// CMFCStatusBar::_GetPanePtr(int) const -- retail RVA 0x133be0 (not exported;
+-// reached from every pane accessor).  Transcribed:
+-//     if (nIndex == 255) {                       // "first stretchy pane"
+-//         if (m_nCount < 255 && m_nCount > 0)
+-//             for (i = 0; i < m_nCount; i++) {
+-//                 p = _GetPanePtr(i); ENSURE(p);   // throws at 0x133c65
+-//                 if (p->nStyle & SBPS_STRETCH) return p;
+-//             }
+-//     } else if (nIndex < 0) return NULL;
+-//     if (nIndex >= m_nCount || m_pData == NULL) return NULL;
+-//     return &m_pData[nIndex];
+-// (Retail reads m_nCount at +0x1B8 and m_pData at +0x1C0; here they are the
+-// CControlBar members.)
+-SbPane* GetPanePtr(const CMFCStatusBar* pThis, int nIndex)
+-{
+-    if (nIndex == 255) {
+-        if (pThis->m_nCount < 255 && pThis->m_nCount > 0) {
+-            for (int i = 0; i < pThis->m_nCount; ++i) {
+-                SbPane* p = GetPanePtr(pThis, i);
+-                if (p == nullptr) return nullptr;   // retail: AfxThrowInvalidArgException
+-                if (p->nStyle & kSBPS_STRETCH) return p;
+-            }
+-        }
+-    } else if (nIndex < 0) {
+-        return nullptr;
++using openmfc::detail::toolbar::Global;
++
++// Pane styles of afxext.h
++constexpr UINT SBPS_NOBORDERS = 0x0100;
++constexpr UINT SBPS_POPOUT = 0x0200;
++constexpr UINT SBPS_DISABLED = 0x04000000;
++constexpr UINT SBPS_STRETCH = 0x08000000;
++
++// A pane is this much wider than its content.
++constexpr int kPaneMargins = 4;
++constexpr int kIconGap = 4;
++constexpr int kMaxExtent = 32767;
++
++CMFCStatusBarPaneInfo* PanePtr(const CMFCStatusBar* bar, int index) {
++    if (index < 0 || index >= bar->m_nCount) return nullptr;
++    return static_cast<CMFCStatusBarPaneInfo*>(bar->m_pData) + index;
++}
++
++CPoint UnpackPoint(long long packed) {
++    return CPoint(static_cast<int>(packed), static_cast<int>(packed >> 32));
++}
++
++LPCWSTR TextOf(LPCWSTR text) { return text ? text : L""; }
++
++// Replaces a string of a pane; an empty one is stored as none.
++void ReplaceText(LPCTSTR& stored, LPCWSTR text) {
++    LPWSTR copy = nullptr;
++    if (text && *text && !(copy = ::_wcsdup(text))) impl__AfxThrowMemoryException__YAXXZ();
++    std::free(const_cast<LPWSTR>(stored));
++    stored = copy;
++}
++
++void ReleaseImage(CMFCStatusBar* bar, CMFCStatusBarPaneInfo& pane) {
++    if (pane.nFrameCount > 0 && bar->m_hWnd) ::KillTimer(bar->m_hWnd, pane.nID);
++    if (pane.hImage) ::ImageList_Destroy(pane.hImage);
++    pane.hImage = nullptr;
++    pane.nFrameCount = pane.nCurrFrame = 0;
++}
++
++void ReleasePane(CMFCStatusBar* bar, CMFCStatusBarPaneInfo& pane) {
++    ReleaseImage(bar, pane);
++    ReplaceText(pane.lpszText, nullptr);
++    ReplaceText(pane.lpszToolTip, nullptr);
++}
++
++// The program sees through SetPaneText how the text of its panes goes away.
++void ReleasePanes(CMFCStatusBar* bar) {
++    for (int i = 0; i < bar->m_nCount; ++i) {
++        bar->SetPaneText(i, nullptr, FALSE);
++        if (auto* pane = PanePtr(bar, i)) ReleasePane(bar, *pane);
+     }
+-    if (nIndex >= pThis->m_nCount) return nullptr;
+-    if (pThis->m_pData == nullptr) return nullptr;
+-    return Panes(pThis) + nIndex;
+-}
+-
+-inline BOOL AllocElements(CMFCStatusBar* pThis, int nElements, int cbElement) {
+-    return impl__AllocElements_CPane__QEAAHHH_Z(pThis, nElements, cbElement);
+-}
+-inline void CalcInsideRect(const CMFCStatusBar* pThis, RECT& rect, BOOL bHorz) {
+-    impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(pThis, &rect, bHorz);
+-}
+-
+-// afxGlobalData accessors.  Retail reads the fields straight out of
+-// ?afxGlobalData@@3UAFX_GLOBAL_DATA@@A (RVA 0x3c1620) after an inlined
+-// "if (!afxGlobalData.<+0>) afxGlobalData.Initialize()" guard.  OpenMFC exports
+-// that object as a zero-filled 720-byte blob whose Initialize() never runs, so
+-// the colours are substituted with the ::GetSysColor index the retail
+-// initialiser stores into each field (the table in visualmanager/
+-// CMFCVisualManager.cpp:983 is the authority) and a NULL font handle falls back
+-// to the stock GUI font, as featurepack/controls/CMFCButton.cpp:223 already does.
+-inline HFONT GD_fontRegular() {                                  // +0x1b0 (CFont fontRegular @+0x1a8, m_hObject @+0x1b0)
+-    HFONT h = nullptr;
+-    std::memcpy(&h, impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + 0x1b0, sizeof(h));
+-    if (h == nullptr) h = static_cast<HFONT>(::GetStockObject(DEFAULT_GUI_FONT));
+-    return h;
+-}
+-inline COLORREF GD_clrBtnFace() { return ::GetSysColor(COLOR_BTNFACE); }   // +0x28
+-inline COLORREF GD_clrBtnText() { return ::GetSysColor(COLOR_BTNTEXT); }   // +0x34
+-inline COLORREF GD_clrHilite()  { return ::GetSysColor(COLOR_HIGHLIGHT); } // +0x48
+-
+-// The visual manager singleton.  Retail's inlined CMFCVisualManager::GetInstance
+-// (0x9774) first tests ?m_pVisManager@CMFCVisualManager@@1PEAV1@EA (0x3be3c0)
+-// and only creates the default manager when it is NULL.  The creating half is
+-// CMFCVisualManager::GetInstance(), a real C++ static in visualmanager/
+-// CMFCVisualManager.cpp:715 that BRIEFING S1 forbids calling from here (no
+-// impl__ thunk exists for it), so this reads the exported static only and the
+-// callers skip the visual-manager drawing while it is still NULL.
+-inline CMFCVisualManager* VisualManager() {
+-    return static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA);
+-}
+-
+-// ---- MSVC-layout CMFCStatusBarCmdUI for OnUpdateCmdUI ----------------------
+-// OnUpdateCmdUI (0x135d50) builds a CMFCStatusBarCmdUI on its stack and hands
+-// it to the target's OnCmdMsg, so the object a client's ON_UPDATE_COMMAND_UI
+-// handler receives must have the retail CCmdUI layout and an MSVC-style vtable
+-// [Enable, SetCheck, SetRadio, SetText] (retail's devirtualisation guard at
+-// 0x135e46 compares vtable slot 0 with &CMFCStatusBarCmdUI::Enable).  OpenMFC's
+-// CCmdUI (afxole.h:68) has a different layout and a virtual destructor, and the
+-// CMFCStatusBarCmdUI exports in featurepack/controls/CMFCStatusBarCmdUI.cpp cast to it, so
+-// the three overrides are transcribed here as file-local MS_ABI functions.
+-struct MsCmdUI {
+-    const void* const* vfptr;   // +0x00
+-    UINT     m_nID;             // +0x08
+-    int      m_nIndex;          // +0x0c
+-    void*    m_pMenu;           // +0x10
+-    void*    m_pSubMenu;        // +0x18
+-    void*    m_pOther;          // +0x20  (the CMFCStatusBar)
+-    BOOL     m_bEnableChanged;  // +0x28
+-    BOOL     m_bContinueRouting;// +0x2c
+-    UINT     m_nIndexMax;       // +0x30
+-    void*    m_pParentMenu;     // +0x38
++}
++
++CRect InsideRect(const CMFCStatusBar* bar) {
++    CRect rect(0, 0, 0, 0);
++    ::GetClientRect(bar->m_hWnd, rect);
++    impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(bar, rect, TRUE);
++    return rect;
++}
++
++// What has to be painted again when the content of a pane changes: not its border, if it has one
++CRect ContentRect(const CMFCStatusBarPaneInfo& pane) {
++    CRect rect(pane.rect);
++    if (pane.nStyle & SBPS_NOBORDERS) --rect.top;
++    else rect.DeflateRect(1, 1);
++    return rect;
++}
++
++void Redraw(CMFCStatusBar* bar, const RECT* rect, BOOL erase) {
++    if (!bar->m_hWnd) return;
++    ::InvalidateRect(bar->m_hWnd, rect, erase);
++    ::UpdateWindow(bar->m_hWnd);
++}
++
++void LayoutAgain(CMFCStatusBar* bar) {
++    bar->RecalcLayout();
++    Redraw(bar, nullptr, TRUE);
++}
++
++// What a picture takes of the width of a pane that has text too
++int IconRoom(const CMFCStatusBarPaneInfo& pane) { return pane.cxIcon > 0 ? pane.cxIcon + kIconGap : 0; }
++
++int PaneWidth(const CMFCStatusBarPaneInfo& pane) {
++    return kPaneMargins + (pane.cxText > 0 ? pane.cxText + IconRoom(pane) : pane.cxText + pane.cxIcon);
++}
++
++// Measures and draws with the font of the bar.
++class ScreenFont {
++public:
++    explicit ScreenFont(HFONT font) : dc_(::GetDC(nullptr)), old_(::SelectObject(dc_, font)) {}
++    ~ScreenFont() {
++        ::SelectObject(dc_, old_);
++        ::ReleaseDC(nullptr, dc_);
++    }
++    ScreenFont(const ScreenFont&) = delete;
++    ScreenFont& operator=(const ScreenFont&) = delete;
++    int Width(const CString& text) const {
++        SIZE size{};
++        ::GetTextExtentPoint32W(dc_, text, text.GetLength(), &size);
++        return size.cx;
++    }
++    int Height() const {
++        TEXTMETRICW metrics{};
++        ::GetTextMetricsW(dc_, &metrics);
++        return metrics.tmHeight;
++    }
++
++private:
++    HDC dc_;
++    HGDIOBJ old_;
+ };
+-static_assert(sizeof(MsCmdUI) == 0x40, "retail CCmdUI is 0x40 bytes");
+-static_assert(offsetof(MsCmdUI, m_pOther) == 0x20 && offsetof(MsCmdUI, m_bEnableChanged) == 0x28 &&
+-              offsetof(MsCmdUI, m_nIndexMax) == 0x30, "retail CCmdUI offsets");
+-
+-// CMFCStatusBarCmdUI::Enable(BOOL) -- retail RVA 0x135c30, transcribed:
+-//     m_bEnableChanged = TRUE;
+-//     CMFCStatusBar* pBar = (CMFCStatusBar*)m_pOther; ENSURE(pBar);
+-//     CMFCStatusBarPaneInfo* p = pBar->_GetPanePtr(m_nIndex);
+-//     UINT nStyle = (p ? p->nStyle : 0) & ~SBPS_DISABLED;
+-//     if (!bOn) nStyle |= SBPS_DISABLED;
+-//     pBar->SetPaneStyle(m_nIndex, nStyle);            // tail-jumps to 0x134430
+-void MS_ABI CmdUI_Enable(MsCmdUI* self, int bOn)
+-{
+-    self->m_bEnableChanged = TRUE;
+-    CMFCStatusBar* pBar = static_cast<CMFCStatusBar*>(self->m_pOther);
+-    if (pBar == nullptr) return;   // retail: AfxThrowInvalidArgException
+-    const SbPane* p = GetPanePtr(pBar, self->m_nIndex);
+-    UINT nStyle = (p ? p->nStyle : 0u) & ~kSBPS_DISABLED;
+-    if (!bOn) nStyle |= kSBPS_DISABLED;
+-    impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(pBar, self->m_nIndex, nStyle);
+-}
+-// CMFCStatusBarCmdUI::SetCheck(int) -- retail RVA 0x135ca0: same shape with
+-// SBPS_POPOUT (bit 9), set when nCheck != 0, and no m_bEnableChanged write.
+-void MS_ABI CmdUI_SetCheck(MsCmdUI* self, int nCheck)
+-{
+-    CMFCStatusBar* pBar = static_cast<CMFCStatusBar*>(self->m_pOther);
+-    if (pBar == nullptr) return;   // retail: AfxThrowInvalidArgException
+-    const SbPane* p = GetPanePtr(pBar, self->m_nIndex);
+-    UINT nStyle = (p ? p->nStyle : 0u) & ~kSBPS_POPOUT;
+-    if (nCheck) nStyle |= kSBPS_POPOUT;
+-    impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(pBar, self->m_nIndex, nStyle);
+-}
+-// CMFCStatusBarCmdUI does not override SetRadio: its vftable slot 2 is
+-// CCmdUI::SetRadio (retail RVA 0x1dea90, mfc140u), which calls the SetCheck
+-// virtual (slot 1) with (bOn != 0) and then runs a radio-bitmap path gated on
+-// (m_pMenu != NULL && m_pSubMenu == NULL) -- m_pMenu is always NULL for the
+-// status bar's CmdUI, so only the SetCheck forward is transcribed.
+-void MS_ABI CmdUI_SetRadio(MsCmdUI* self, int bOn) { CmdUI_SetCheck(self, bOn ? 1 : 0); }
+-// CMFCStatusBarCmdUI::SetText(LPCTSTR) -- retail RVA 0x135d10:
+-//     ENSURE(m_pOther); ((CMFCStatusBar*)m_pOther)->SetPaneText(m_nIndex, lpszText, TRUE); // vslot 202
+-void MS_ABI CmdUI_SetText(MsCmdUI* self, const wchar_t* lpszText)
+-{
+-    CMFCStatusBar* pBar = static_cast<CMFCStatusBar*>(self->m_pOther);
+-    if (pBar == nullptr) return;   // retail: AfxThrowInvalidArgException
+-    pBar->SetPaneText(self->m_nIndex, lpszText, TRUE);
+-}
+-const void* const g_msCmdUIVtbl[4] = {
+-    reinterpret_cast<const void*>(&CmdUI_Enable),
+-    reinterpret_cast<const void*>(&CmdUI_SetCheck),
+-    reinterpret_cast<const void*>(&CmdUI_SetRadio),
+-    reinterpret_cast<const void*>(&CmdUI_SetText),
++
++// Draws through a buffer unless the program switched CMemDC off.
++class PaintBuffer {
++public:
++    PaintBuffer(CDC* target, CWnd* window) : target_(target) {
++        impl___0CMemDC__QEAA_AEAVCDC__PEAVCWnd___Z(&buffer_, target, window);
++        if (buffer_.m_bMemDC) memory_.Attach(buffer_.m_dcMem.m_hDC);
++    }
++    ~PaintBuffer() {
++        memory_.Detach();
++        impl___1CMemDC__UEAA_XZ(&buffer_);
++    }
++    PaintBuffer(const PaintBuffer&) = delete;
++    PaintBuffer& operator=(const PaintBuffer&) = delete;
++    CDC* Target() { return buffer_.m_bMemDC ? &memory_ : target_; }
++
++private:
++    openmfc::detail::cmemdc::S_Cmemdc buffer_{};
++    CDC memory_;
++    CDC* target_;
+ };
+ 
+-// CCmdTarget::OnCmdMsg is MSVC vtable slot 5 (retail calls it as `mov
+-// 0x28(%rax),%rax` at 0x135e01); the target is a client-constructed frame with
+-// an MSVC vtable, so it is reached by raw slot, the way CMFCPopupMenu::OnCmdMsg
+-// in featurepack/menu/CMFCPopupMenu.cpp does (its VT_ONCMDMSG_SLOT; no line
+-// number, that file is being edited concurrently).
+-constexpr size_t kVtOnCmdMsgSlot = 5;
+-using OnCmdMsgFn = int (MS_ABI*)(void* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
+-constexpr int kCN_UPDATE_COMMAND_UI = -1;
+-constexpr int kCN_COMMAND = 0;
++// The size of the picture; a monochrome icon has its two masks in one bitmap.
++CSize IconSize(HICON icon) {
++    CSize size(0, 0);
++    ICONINFO info{};
++    if (!::GetIconInfo(icon, &info)) return size;
++    BITMAP bitmap{};
++    if (::GetObjectW(info.hbmColor ? info.hbmColor : info.hbmMask, sizeof bitmap, &bitmap))
++        size = CSize(bitmap.bmWidth, info.hbmColor ? bitmap.bmHeight : bitmap.bmHeight / 2);
++    if (info.hbmColor) ::DeleteObject(info.hbmColor);
++    if (info.hbmMask) ::DeleteObject(info.hbmMask);
++    return size;
++}
++
++// Pictures are drawn with their mask only, so the list has the format of the screen and no alpha channel.
++HIMAGELIST CreateImages(CSize size, int count) {
++    if (size.cx <= 0 || size.cy <= 0) return nullptr;
++    return ::ImageList_Create(size.cx, size.cy, ILC_COLORDDB | ILC_MASK, count, 0);
++}
++
++// A bitmap with a palette would lose its transparent colour in the image list, so the list gets a copy for the screen.
++void AddBitmap(HIMAGELIST images, HBITMAP bitmap, CSize size, COLORREF transparent) {
++    const HDC screen = ::GetDC(nullptr);
++    const HDC from = ::CreateCompatibleDC(screen);
++    const HDC to = ::CreateCompatibleDC(screen);
++    const HBITMAP copy = ::CreateCompatibleBitmap(screen, size.cx, size.cy);
++    const HGDIOBJ oldFrom = ::SelectObject(from, bitmap);
++    const HGDIOBJ oldTo = ::SelectObject(to, copy);
++    ::BitBlt(to, 0, 0, size.cx, size.cy, from, 0, 0, SRCCOPY);
++    ::SelectObject(from, oldFrom);
++    ::SelectObject(to, oldTo);
++    ::ImageList_AddMasked(images, copy, transparent);
++    ::DeleteObject(copy);
++    ::DeleteDC(to);
++    ::DeleteDC(from);
++    ::ReleaseDC(nullptr, screen);
++}
++
++// Gives the pane a picture that is not animated. The pane keeps its width when it loses the picture.
++template<class AddPicture>
++void SetPicture(CMFCStatusBar* bar, int index, bool given, CSize size, BOOL update, AddPicture add) {
++    auto* pane = PanePtr(bar, index);
++    if (!pane) return;
++    ReleaseImage(bar, *pane);
++    if (given) {
++        pane->cxIcon = size.cx;
++        pane->cyIcon = size.cy;
++        pane->hImage = CreateImages(size, 1);
++        if (pane->hImage) add(pane->hImage);
++        bar->RecalcLayout();
++    }
++    if (update) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(bar, index);
++}
++
++LPCWSTR RegisterStatusBarClass() {
++    static WCHAR name[96];
++    const HINSTANCE instance = AfxGetInstanceHandle();
++    const HCURSOR cursor = ::LoadCursorW(nullptr, IDC_ARROW);
++    const HBRUSH background = reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1));
++    const auto number = [](const void* handle) { return static_cast<UINT>(reinterpret_cast<UINT_PTR>(handle)); };
++    std::swprintf(name, std::size(name), L"Afx:StatusBar:%x:%x:%x:%x", number(instance), CS_DBLCLKS, number(cursor), number(background));
++    WNDCLASSW description{};
++    if (::GetClassInfoW(instance, name, &description)) return name;
++    description = {};
++    description.style = CS_DBLCLKS;
++    description.lpfnWndProc = ::DefWindowProcW;
++    description.hInstance = instance;
++    description.hCursor = cursor;
++    description.hbrBackground = background;
++    description.lpszClassName = name;
++    if (!impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(&description)) AfxThrowResourceException();
++    return name;
++}
++
++// State of the command of one pane
++class PaneCmdUI final : public CCmdUI {
++public:
++    void Enable(BOOL enable) override {
++        m_bEnableChanged = TRUE;
++        Change(SBPS_DISABLED, !enable);
++    }
++    void SetCheck(int check) override { Change(SBPS_POPOUT, check != 0); }
++    void SetRadio(BOOL on) override { SetCheck(on ? 1 : 0); }
++    void SetText(const wchar_t* text) override { Bar()->SetPaneText(static_cast<int>(m_nIndex), text, TRUE); }
++
++private:
++    CMFCStatusBar* Bar() const { return static_cast<CMFCStatusBar*>(m_pOther); }
++    void Change(UINT flag, bool on) {
++        const int index = static_cast<int>(m_nIndex);
++        const UINT style = impl__GetPaneStyle_CMFCStatusBar__QEBAIH_Z(Bar(), index);
++        impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(Bar(), index, on ? style | flag : style & ~flag);
++    }
++};
+ 
+ }  // namespace
+ 
+@@ -329,1431 +296,546 @@ CMFCStatusBar::CMFCStatusBar()
+     : m_hFont(nullptr), m_cxSizeBox(0), m_rectSizeBox(0, 0, 0, 0),
+       m_bPaneDoubleClick(FALSE), m_bDrawExtendedArea(FALSE) {
+     m_cxLeftBorder = 4;
+-    m_cxRightBorder = 0;
+     m_cyTopBorder = 2;
+-    m_cyBottomBorder = 0;
+-}
+-CMFCStatusBar::~CMFCStatusBar() {}
+-
+-// CMFCStatusBar::SetPaneText(int, LPCTSTR, BOOL) -- retail RVA 0x134720
+-// (vtable slot 202), transcribed:
+-//     p = _GetPanePtr(nIndex); if (!p) return FALSE;
+-//     if (p->lpszText != NULL) {
+-//         if (lpszNewText != NULL && lstrcmpW(p->lpszText, lpszNewText) == 0) return TRUE;
+-//         free(p->lpszText);
+-//     } else if (lpszNewText == NULL || *lpszNewText == 0) return TRUE;
+-//     BOOL bOK = TRUE;
+-//     if (lpszNewText != NULL && *lpszNewText != 0) {
+-//         p->lpszText = _wcsdup(lpszNewText); if (!p->lpszText) bOK = FALSE;
+-//     } else p->lpszText = NULL;
+-//     if (bUpdate) InvalidatePaneContent(nIndex);
+-//     return bOK;
+-// (Rewritten from an earlier body that forwarded to the CStatusBar common
+-// control; the pane array is now the retail CMFCStatusBarPaneInfo array.)
++    m_cxRightBorder = m_cyBottomBorder = 0;
++    m_cxDefaultGap = 2;
++}
++
++CMFCStatusBar::~CMFCStatusBar() {
++    for (int i = 0; i < m_nCount; ++i) ReleasePane(this, *PanePtr(this, i));
++    impl__AllocElements_CPane__QEAAHHH_Z(this, 0, 0);
++}
++
+ // Symbol: ?SetPaneText@CMFCStatusBar@@UEAAHHPEB_WH@Z
+ extern "C" int MS_ABI impl__SetPaneText_CMFCStatusBar__UEAAHHPEB_WH_Z(
+     CMFCStatusBar* pThis, int nIndex, const wchar_t* lpszNewText, int bUpdate) {
+-    if (pThis == nullptr) return FALSE;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return FALSE;
+-    if (p->lpszText != nullptr) {
+-        if (lpszNewText != nullptr && ::lstrcmpW(p->lpszText, lpszNewText) == 0) return TRUE;
+-        std::free(p->lpszText);
+-    } else if (lpszNewText == nullptr || *lpszNewText == 0) {
+-        return TRUE;
+-    }
+-    BOOL bOK = TRUE;
+-    if (lpszNewText != nullptr && *lpszNewText != 0) {
+-        p->lpszText = ::_wcsdup(lpszNewText);
+-        if (p->lpszText == nullptr) bOK = FALSE;
+-    } else {
+-        p->lpszText = nullptr;
+-    }
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane) return FALSE;
++    if (std::wcscmp(TextOf(pane->lpszText), TextOf(lpszNewText)) == 0) return TRUE;
++    ReplaceText(pane->lpszText, lpszNewText);
+     if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+-    return bOK;
+-}
+-// CMFCStatusBar::GetPaneText(int) const -- retail RVA 0x1346a0.  A by-value
+-// CString return: `this` in RCX, the hidden result slot in RDX, nIndex in R8D
+-// (`mov %rdx,%rbx ; mov %r8d,%edx ; call _GetPanePtr`).  Transcribed:
+-//     p = _GetPanePtr(nIndex);
+-//     return CString(p != NULL && p->lpszText != NULL ? p->lpszText : L"");
+-// (An earlier body here took the result slot in RCX and `this` in RDX, which
+-// is the wrong order for a member function; fixed to the retail order.)
++    return TRUE;
++}
+ // Symbol: ?GetPaneText@CMFCStatusBar@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
+ extern "C" CString* MS_ABI impl__GetPaneText_CMFCStatusBar__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+     const CMFCStatusBar* pThis, CString* __ret, int nIndex) {
+-    if (__ret == nullptr) return __ret;
+-    const SbPane* p = pThis ? GetPanePtr(pThis, nIndex) : nullptr;
+-    const wchar_t* psz = (p != nullptr && p->lpszText != nullptr) ? p->lpszText : L"";
+-    new (__ret) CString(psz);
+-    return __ret;
+-}
+-// CMFCStatusBar::GetPaneText(int, CString&) const -- retail RVA 0x134650:
+-//     p = _GetPanePtr(nIndex); if (!p) return;        // rString untouched
+-//     psz = p->lpszText ? p->lpszText : L"";
+-//     rString.SetString(psz, wcslen(psz));
++    const auto* pane = PanePtr(pThis, nIndex);
++    return new(__ret) CString(pane ? TextOf(pane->lpszText) : L"");
++}
+ // Symbol: ?GetPaneText@CMFCStatusBar@@QEBAXHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
+ extern "C" void MS_ABI impl__GetPaneText_CMFCStatusBar__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+     const CMFCStatusBar* pThis, int nIndex, CString* rString) {
+-    if (pThis == nullptr || rString == nullptr) return;
+-    const SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    *rString = (p->lpszText != nullptr) ? p->lpszText : L"";
+-}
+-// CMFCStatusBar::EnablePaneProgressBar(int, long, BOOL, COLORREF, COLORREF, COLORREF)
+-// -- retail RVA 0x134b40, transcribed:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     p->bProgressText = bDisplayText;  p->clrProgressBar = clrBar;
+-//     p->clrProgressBarDest = clrProgressBarDest; p->nProgressTotal = nTotal;
+-//     p->nProgressCurr = 0; p->clrProgressText = clrProgressText;
+-//     if (clrProgressBarDest != (COLORREF)-1 && bDisplayText) p->bProgressText = FALSE;
+-//     InvalidatePaneContent(nIndex);
+-// (Rewritten from an earlier body that kept the state in a process-wide map
+-// keyed by nIndex only.)
++    if (const auto* pane = PanePtr(pThis, nIndex)) *rString = TextOf(pane->lpszText);
++}
+ // Symbol: ?EnablePaneProgressBar@CMFCStatusBar@@QEAAXHJHKKK@Z
+ extern "C" void MS_ABI impl__EnablePaneProgressBar_CMFCStatusBar__QEAAXHJHKKK_Z(
+     CMFCStatusBar* pThis, int nIndex, long nTotal, int bDisplayText,
+     unsigned long clrBar, unsigned long clrProgressBarDest, unsigned long clrProgressText) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    p->bProgressText = bDisplayText;
+-    p->clrProgressBar = clrBar;
+-    p->clrProgressBarDest = clrProgressBarDest;
+-    p->nProgressTotal = nTotal;
+-    p->nProgressCurr = 0;
+-    p->clrProgressText = clrProgressText;
+-    if (clrProgressBarDest != 0xFFFFFFFFul && bDisplayText != 0) p->bProgressText = FALSE;
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane) return;
++    pane->nProgressTotal = nTotal;
++    pane->nProgressCurr = 0;
++    pane->clrProgressBar = clrBar;
++    pane->clrProgressBarDest = clrProgressBarDest;
++    pane->clrProgressText = clrProgressText;
++    // A gradient has no text.
++    pane->bProgressText = clrProgressBarDest == CLR_INVALID ? bDisplayText : FALSE;
+     impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+ }
+-// CMFCStatusBar::GetPaneProgress(int) const -- retail RVA 0x136060:
+-//     p = _GetPanePtr(nIndex); return p ? p->nProgressCurr : -1;
+ // Symbol: ?GetPaneProgress@CMFCStatusBar@@QEBAJH@Z
+ extern "C" long MS_ABI impl__GetPaneProgress_CMFCStatusBar__QEBAJH_Z(
+     const CMFCStatusBar* pThis, int nIndex) {
+-    const SbPane* p = pThis ? GetPanePtr(pThis, nIndex) : nullptr;
+-    return p ? p->nProgressCurr : -1;
+-}
+-// CMFCStatusBar::SetPaneProgress(int, long, BOOL) -- retail RVA 0x134bb0:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     nCurr = max(0, nCurr); nCurr = min(nCurr, p->nProgressTotal);
+-//     if (p->nProgressCurr == nCurr) return;
+-//     p->nProgressCurr = nCurr;
+-//     if (bUpdate) InvalidatePaneContent(nIndex);
++    const auto* pane = PanePtr(pThis, nIndex);
++    return pane ? pane->nProgressCurr : -1;
++}
+ // Symbol: ?SetPaneProgress@CMFCStatusBar@@QEAAXHJH@Z
+ extern "C" void MS_ABI impl__SetPaneProgress_CMFCStatusBar__QEAAXHJH_Z(
+     CMFCStatusBar* pThis, int nIndex, long nCurr, int bUpdate) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    if (nCurr < 0) nCurr = 0;
+-    if (nCurr > p->nProgressTotal) nCurr = p->nProgressTotal;
+-    if (p->nProgressCurr == nCurr) return;
+-    p->nProgressCurr = nCurr;
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane) return;
++    const long progress = std::min(std::max(nCurr, 0L), pane->nProgressTotal);
++    if (pane->nProgressCurr == progress) return;
++    pane->nProgressCurr = progress;
+     if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+ }
+-// CMFCStatusBar::CalcFixedLayout(BOOL bStretch, BOOL bHorz) -- retail RVA
+-// 0x134e40.  CSize is returned through a hidden slot: `this` in RCX, the slot
+-// in RDX (`mov %rdx,%rsi`), bStretch in R8D (unused), bHorz in R9D.  Transcribed:
+-//     CClientDC dc(NULL);
+-//     HFONT hFont = GetCurrentFont();
+-//     HGDIOBJ hOld = hFont ? ::SelectObject(dc, hFont) : NULL;
+-//     TEXTMETRICW tm; ::GetTextMetricsW(dc, &tm);
+-//     if (hOld) ::SelectObject(dc, hOld);
+-//     int cyIconMax = 0;
+-//     for each pane: cyIconMax = max(cyIconMax, pane->cyIcon);
+-//     CRect rect; rect.SetRectEmpty(); CalcInsideRect(rect, bHorz);
+-//     size.cx = 32767;
+-//     size.cy = max(cyIconMax, tm.tmHeight) - rect.bottom + rect.top + 4;
+ // Symbol: ?CalcFixedLayout@CMFCStatusBar@@UEAA?AVCSize@@HH@Z
+ extern "C" CSize* MS_ABI impl__CalcFixedLayout_CMFCStatusBar__UEAA_AVCSize__HH_Z(
+     CMFCStatusBar* pThis, CSize* pRet, int /*bStretch*/, int bHorz) {
+-    if (pRet == nullptr) return pRet;
+-    pRet->cx = 0;
+-    pRet->cy = 0;
+-    if (pThis == nullptr) return pRet;
+-
+-    HDC hdc = ::GetDC(nullptr);
+-    HFONT hFont = impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis);
+-    HGDIOBJ hOld = hFont ? ::SelectObject(hdc, hFont) : nullptr;
+-    TEXTMETRICW tm;
+-    std::memset(&tm, 0, sizeof(tm));
+-    ::GetTextMetricsW(hdc, &tm);
+-    if (hOld) ::SelectObject(hdc, hOld);
+-    ::ReleaseDC(nullptr, hdc);
+-
+-    int cyIconMax = 0;
+-    const SbPane* panes = Panes(pThis);
+-    for (int i = 0; i < pThis->m_nCount; ++i) {
+-        if (panes[i].cyIcon > cyIconMax) cyIconMax = panes[i].cyIcon;
+-    }
+-
+-    RECT rect;
+-    ::SetRectEmpty(&rect);
+-    CalcInsideRect(pThis, rect, bHorz);
+-
+-    pRet->cx = 32767;
+-    pRet->cy = std::max<int>(cyIconMax, tm.tmHeight) - rect.bottom + rect.top + kSizeBoxBorder;
+-    return pRet;
++    CRect borders(0, 0, 0, 0);
++    impl__CalcInsideRect_CPane__QEBAXAEAVCRect__H_Z(pThis, borders, bHorz);
++    int height = ScreenFont(impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis)).Height();
++    for (int i = 0; i < pThis->m_nCount; ++i) height = std::max(height, PanePtr(pThis, i)->cyIcon);
++    return new(pRet) CSize(kMaxExtent, height + kPaneMargins - borders.Height());
+ }
+ 
+-// CMFCStatusBar::CommandToIndex(UINT) const -- retail RVA 0x134390:
+-//     if (m_nCount <= 0 || m_pData == NULL) return -1;
+-//     for (i = 0; i < m_nCount; i++) if (m_pData[i].nID == nIDFind) return i;
+-//     return -1;
+ // Symbol: ?CommandToIndex@CMFCStatusBar@@QEBAHI@Z
+ extern "C" int MS_ABI impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(const CMFCStatusBar* pThis, unsigned int nIDFind) {
+-    if (pThis == nullptr || pThis->m_nCount <= 0 || pThis->m_pData == nullptr) return -1;
+-    const SbPane* panes = Panes(pThis);
+-    for (int i = 0; i < pThis->m_nCount; ++i) {
+-        if (panes[i].nID == nIDFind) return i;
+-    }
++    for (int i = 0; i < pThis->m_nCount; ++i)
++        if (PanePtr(pThis, i)->nID == nIDFind) return i;
+     return -1;
+ }
+ 
+-// CMFCStatusBar::Create(CWnd*, DWORD, UINT) -- retail RVA 0x133e00:
+-//     return CreateEx(pParentWnd, 0, dwStyle, nID);
+ // Symbol: ?Create@CMFCStatusBar@@QEAAHPEAVCWnd@@KI@Z
+ extern "C" int MS_ABI impl__Create_CMFCStatusBar__QEAAHPEAVCWnd__KI_Z(
+     CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long dwStyle, unsigned int nID) {
+     return impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(pThis, pParentWnd, 0, dwStyle, nID);
+ }
+ 
+-// CMFCStatusBar::CreateEx(CWnd*, DWORD, DWORD, UINT) -- retail RVA 0x133e20.
+-// Transcribed (dwCtrlStyle is never read by the retail body):
+-//     ENSURE(AfxIsExtendedFrameClass(pParentWnd));          // 0x6c840, throws at 0x1340ce
+-//     SetPaneStyle(dwStyle & CBRS_ALL);                     // vslot 122 = CBasePane::SetPaneStyle (0x8810):
+-//                                                           //   m_dwStyle = (m_dwStyle & ~CBRS_ALIGN_ANY) | x
+-//     CRect rect; rect.SetRectEmpty();
+-//     m_dwControlBarStyle = 0;                              // CBasePane +0x108
+-//     if (pParentWnd->GetStyle() & WS_THICKFRAME) {         // bit 18
+-//         BOOL bSizeGrip = TRUE;
+-//         if (pParentWnd->IsKindOf(RUNTIME_CLASS(CMDIChildWndEx))) {
+-//             CFrameWnd* pMain = pParentWnd->GetParentFrame();
+-//             if (pMain && pMain->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)) &&
+-//                 (pMain->+0x4574 || pMain->+0x4668)) bSizeGrip = FALSE;   // MDI-tab state
+-//         }
+-//         if (bSizeGrip) dwStyle |= SBARS_SIZEGRIP;
+-//     }
+-//     CString strClass = GetGlobalData()->RegisterWindowClass(L"Afx:StatusBar");  // 0x6bed0, literal at 0x342018
+-//     dwStyle |= WS_CLIPSIBLINGS;                           // bts $0x1a
+-//     if (!CWnd::Create(strClass, NULL, dwStyle, rect, pParentWnd, nID, NULL)) return FALSE;  // 0x28b690, direct
+-//     if (pParentWnd->IsKindOf(RUNTIME_CLASS(CFrameWndEx)))          ((CFrameWndEx*)pParentWnd)->AddPane(this, TRUE);
+-//     else if (IsKindOf(CMDIFrameWndEx))                               ((CMDIFrameWndEx*)p)->AddPane(this, TRUE);
+-//     else if (IsKindOf(COleIPFrameWndEx) || IsKindOf(COleDocIPFrameWndEx)) (p+0x428)->CDockingManager::AddPane(this, TRUE, 0, 0);
+-//     else if (IsKindOf(CMDIChildWndEx))                               (p+0x3a8)->AddPane(...);
+-//     else if (IsKindOf(COleCntrFrameWndEx))                           (p+0x1e0)->AddPane(...);
+-//     else if (IsKindOf(RUNTIME_CLASS(CDialog)) &&
+-//              pParentWnd->m_hWnd == AfxGetMainWnd()->m_hWnd)         afxGlobalUtils.m_bDialogApp = TRUE;   // 0x3b1d00
+-//     return TRUE;
+ // Symbol: ?CreateEx@CMFCStatusBar@@QEAAHPEAVCWnd@@KKI@Z
+ extern "C" int MS_ABI impl__CreateEx_CMFCStatusBar__QEAAHPEAVCWnd__KKI_Z(
+     CMFCStatusBar* pThis, CWnd* pParentWnd, unsigned long dwCtrlStyle, unsigned long dwStyle, unsigned int nID) {
+-    if (pThis == nullptr || pParentWnd == nullptr) return FALSE;
+-
+-    pThis->m_dwStyle = (pThis->m_dwStyle & ~kCBRS_ALIGN_ANY) | (dwStyle & kCBRS_ALL);
+-    pThis->m_dwControlBarStyle = dwCtrlStyle;
+-
+-    RECT rect;
+-    ::SetRectEmpty(&rect);
+-
+-    if (impl__GetStyle_CWnd__QEBAKXZ(pParentWnd) & WS_THICKFRAME) {
+-        dwStyle |= kSBARS_SIZEGRIP;
+-    }
+-
+-    // PreCreateWindow's m_dwStyle fix-up (retail runs it from inside CWnd::Create).
+-    if ((pThis->m_dwStyle & 0xff00) == 0x8200) pThis->m_dwStyle &= 0xfffff07f;
+-
+-    const CString strClass = openmfc::detail::mfccore::RegisterWindowClass(L"Afx:StatusBar");
+-    dwStyle |= WS_CLIPSIBLINGS;
+-
+-    if (!openmfc::detail::Virtual<23>(impl__Create_CWnd__UEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAUCCreateContext___Z)(
+-            pThis, static_cast<const wchar_t*>(strClass), nullptr, dwStyle, rect, pParentWnd, nID, nullptr)) {
+-        return FALSE;
+-    }
+-
+-    const auto is = [&](CRuntimeClass* type) {
+-        return impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pParentWnd, type) != FALSE;
+-    };
+-    if (is(impl__GetThisClass_CFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+-        impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(reinterpret_cast<CFrameWndEx*>(pParentWnd), pThis, TRUE);
+-    } else if (is(impl__GetThisClass_CMDIFrameWndEx__SAPEAUCRuntimeClass__XZ())) {
+-        impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(reinterpret_cast<CMDIFrameWndEx*>(pParentWnd), pThis, TRUE);
+-    } else if (auto* manager = openmfc::detail::mfccore::DockingManagerForFrame(pParentWnd)) {
+-        impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(manager, pThis, TRUE, FALSE, FALSE);
+-    } else if (is(impl__GetThisClass_CDialog__SAPEAUCRuntimeClass__XZ())) {
+-        // CDialog-hosted bar in the main window: afxGlobalUtils.m_bDialogApp = TRUE
+-        // (BOOL at +8 of the exported 16-byte CGlobalUtils object).
+-        CWnd* pMain = impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
+-        HWND hMain = pMain ? pMain->m_hWnd : nullptr;
+-        if (pParentWnd->m_hWnd == hMain) {
+-            const BOOL bTrue = TRUE;
+-            std::memcpy(impl__afxGlobalUtils__3VCGlobalUtils__A + 8, &bTrue, sizeof(bTrue));
+-        }
+-    }
++    // Only the frames of the feature pack have a place for the bar.
++    auto* manager = openmfc::detail::mfccore::DockingManagerForFrame(pParentWnd);
++    if (!pParentWnd || !manager) AfxThrowInvalidArgException();
++    pThis->m_dwStyle = dwStyle & CBRS_ALL;
++    dwStyle |= WS_CHILD | WS_CLIPSIBLINGS;
++    if (pParentWnd->m_hWnd && (::GetWindowLongW(pParentWnd->m_hWnd, GWL_STYLE) & WS_THICKFRAME)) dwStyle |= SBARS_SIZEGRIP;
++    const RECT rect{};
++    if (!pThis->CWnd::Create(RegisterStatusBarClass(), nullptr, dwStyle, rect, pParentWnd, nID, nullptr)) return FALSE;
++    impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(manager, pThis, TRUE, FALSE, FALSE);
+     return TRUE;
+ }
+ 
+-// CMFCStatusBar::DoPaint(CDC*) -- retail RVA 0x134f60.  Transcribed:
+-//     CRect rectClip; pDC->GetClipBox(rectClip);           // vslot 22; result unused afterwards
+-//     CRect rectClient; ::GetClientRect(m_hWnd, rectClient);   // likewise unused
+-//     CMemDC memDC(*pDC, this); CDC* pDC = &memDC.GetDC();  // 0x69f50 / +0x10,+0x20
+-//     CBasePane::DoPaint(pDC);                               // 0xb1b0: visual-manager bar background
+-//     HFONT hFont = GetCurrentFont();
+-//     HGDIOBJ hOldFont = hFont ? ::SelectObject(pDC->m_hDC, hFont) : NULL;
+-//     int nOldMode = pDC->SetBkMode(TRANSPARENT);            // 0x2a2860, direct
+-//     COLORREF clrOldText = pDC->SetTextColor(GetGlobalData()->clrBtnText);  // vslot 14, +0x34
+-//     COLORREF clrOldBk   = pDC->SetBkColor(GetGlobalData()->clrBtnFace);    // vslot 13, +0x28
+-//     for (i = 0; i < m_nCount; i++) OnDrawPane(pDC, &m_pData[i]);           // vslot 204
+-//     if (hOldFont) ::SelectObject(pDC->m_hDC, hOldFont);
+-//     if (!::IsRectEmpty(&m_rectSizeBox))
+-//         CMFCVisualManager::GetInstance()->OnDrawStatusBarSizeBox(pDC, this, m_rectSizeBox);  // vslot 28
+-//     pDC->SetTextColor(clrOldText); pDC->SetBkColor(clrOldBk); pDC->SetBkMode(nOldMode);
+-// Deviations: no CMemDC (its OpenMFC m_dcMem sub-object carries a NULL vptr,
+-// detail/CMemDCSupport.h:130, which the visual-manager virtuals below could
+-// dereference), so the panes are painted straight onto pDC; CBasePane::DoPaint
+-// is a no-op stub here (featurepack/docking/CBasePane.cpp:490).  Retail's
+-// CBasePane::DoPaint (0xb1b0) takes its own GetClipBox/GetClientRect and calls
+-// CMFCVisualManager::OnFillBarBackground(pDC, this, rectClient, rectClip, FALSE)
+-// (vslot 15); the base body (0x1845c0 mfc140u, 0x182bd0 in the ANSI image)
+-// ends, for a plain pane, in ::FillRect(pDC->m_hDC, rectClip -- or rectClient
+-// when the clip box is empty -- , afxGlobalData.brBarFace) where the HBRUSH
+-// sits at +0x120 of afxGlobalData (+0xb0, brBtnFace, for a dialog-control
+-// bar).  The colour initialiser (0x6b1c0) creates that brush from clrBarFace
+-// (+0x60), which it fills from ::GetSysColor(COLOR_BTNFACE) (`mov $0xf,%ebx`
+-// ... `mov %eax,0x60(%rdi)`), so the stand-in below fills the same rectangle
+-// with the COLOR_BTNFACE system brush.  OpenMFC's exported afxGlobalData is
+-// zero-filled, so the retail brush handle itself is unavailable.  The size box
+-// is only drawn once a visual manager instance exists.
+ // Symbol: ?DoPaint@CMFCStatusBar@@MEAAXPEAVCDC@@@Z
+ extern "C" void MS_ABI impl__DoPaint_CMFCStatusBar__MEAAXPEAVCDC___Z(CMFCStatusBar* pThis, CDC* pDC) {
+-    if (pThis == nullptr || pDC == nullptr || pDC->m_hDC == nullptr) return;
+-
+-    RECT rectClip;
+-    ::SetRectEmpty(&rectClip);
+-    openmfc::detail::Virtual<22>(impl__GetClipBox_CDC__UEBAHPEAUtagRECT___Z)(pDC, &rectClip);
+-    RECT rectClient;
+-    ::SetRectEmpty(&rectClient);
+-    ::GetClientRect(pThis->m_hWnd, &rectClient);
+-
+-    // stand-in for CBasePane::DoPaint -> OnFillBarBackground (see above):
+-    // the clip box unless it is empty, in the bar-face colour.
+-    ::FillRect(pDC->m_hDC, ::IsRectEmpty(&rectClip) ? &rectClient : &rectClip,
+-               reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1)));
+-
+-    HFONT hFont = impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis);
+-    HGDIOBJ hOldFont = hFont ? ::SelectObject(pDC->m_hDC, hFont) : nullptr;
+-    const int nOldMode = impl__SetBkMode_CDC__QEAAHH_Z(pDC, TRANSPARENT);
+-    const COLORREF clrOldText = impl__SetTextColor_CDC__QEAAKK_Z(pDC, GD_clrBtnText());
+-    const COLORREF clrOldBk = impl__SetBkColor_CDC__QEAAKK_Z(pDC, GD_clrBtnFace());
+-
+-    SbPane* panes = Panes(pThis);
+-    for (int i = 0; i < pThis->m_nCount; ++i) {
+-        pThis->OnDrawPane(pDC, reinterpret_cast<CMFCStatusBarPaneInfo*>(panes + i));
+-    }
+-
+-    if (hOldFont) ::SelectObject(pDC->m_hDC, hOldFont);
+-
+-    const CRect& rectSizeBox = Own(pThis).m_rectSizeBox;
+-    if (!::IsRectEmpty(rectSizeBox)) {
+-        if (CMFCVisualManager* pVM = VisualManager()) {
+-            pVM->OnDrawStatusBarSizeBox(pDC, pThis, CRect(rectSizeBox));
+-        }
+-    }
+-
+-    impl__SetTextColor_CDC__QEAAKK_Z(pDC, clrOldText);
+-    impl__SetBkColor_CDC__QEAAKK_Z(pDC, clrOldBk);
+-    impl__SetBkMode_CDC__QEAAHH_Z(pDC, nOldMode);
++    if (!pDC) AfxThrowInvalidArgException();
++    PaintBuffer buffer(pDC, pThis);
++    CDC* target = buffer.Target();
++    CRect clip(0, 0, 0, 0), client(0, 0, 0, 0);
++    target->GetClipBox(clip);
++    ::GetClientRect(pThis->m_hWnd, client);
++    auto* manager = CMFCVisualManager::GetInstance();
++    manager->OnFillBarBackground(target, pThis, client, clip, FALSE);
++
++    const HDC dc = target->GetSafeHdc();
++    const HGDIOBJ oldFont = ::SelectObject(dc, impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis));
++    ::SetBkMode(dc, TRANSPARENT);
++    for (int i = 0; i < pThis->m_nCount; ++i) pThis->OnDrawPane(target, PanePtr(pThis, i));
++    ::SelectObject(dc, oldFont);
++    if (!pThis->m_rectSizeBox.IsRectEmpty()) manager->OnDrawStatusBarSizeBox(target, pThis, pThis->m_rectSizeBox);
+ }
+ 
+-// CMFCStatusBar::EnablePaneDoubleClick(BOOL) -- retail RVA 0x134e30:
+-//     m_bPaneDoubleClick = bEnable;   (`mov %edx,0x414(%rcx)`)
+ // Symbol: ?EnablePaneDoubleClick@CMFCStatusBar@@QEAAXH@Z
+ extern "C" void MS_ABI impl__EnablePaneDoubleClick_CMFCStatusBar__QEAAXH_Z(CMFCStatusBar* pThis, int bEnable) {
+-    if (pThis == nullptr) return;
+-    Own(pThis).m_bPaneDoubleClick = bEnable;
++    pThis->m_bPaneDoubleClick = bEnable;
+ }
+ 
+-// CMFCStatusBar::GetCurrentFont() const -- retail RVA 0x136080:
+-//     return m_hFont != NULL ? m_hFont : GetGlobalData()->fontRegular;   // +0x1b0 of afxGlobalData
+ // Symbol: ?GetCurrentFont@CMFCStatusBar@@IEBAPEAUHFONT__@@XZ
+ extern "C" HFONT MS_ABI impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(const CMFCStatusBar* pThis) {
+-    if (pThis == nullptr) return nullptr;
+-    HFONT h = Own(pThis).m_hFont;
+-    return h != nullptr ? h : GD_fontRegular();
+-}
+-
+-// CMFCStatusBar::GetExtendedArea(CRect&) const -- retail RVA 0x136120:
+-//     if (!m_bDrawExtendedArea) return FALSE;
+-//     CRect rectClient; ::GetClientRect(m_hWnd, rectClient);
+-//     for (i = m_nCount - 1; i >= 0; i--) {
+-//         p = _GetPanePtr(i); ENSURE(p);
+-//         if (p->nStyle & SBPS_STRETCH) { rect = rectClient; rect.left = p->rect.right; return TRUE; }
+-//     }
+-//     return FALSE;
++    return pThis->m_hFont ? pThis->m_hFont : static_cast<HFONT>(Global().fontRegular.m_hObject);
++}
++
+ // Symbol: ?GetExtendedArea@CMFCStatusBar@@UEBAHAEAVCRect@@@Z
+ extern "C" int MS_ABI impl__GetExtendedArea_CMFCStatusBar__UEBAHAEAVCRect___Z(const CMFCStatusBar* pThis, CRect* rect) {
+-    if (pThis == nullptr || rect == nullptr) return FALSE;
+-    if (!Own(pThis).m_bDrawExtendedArea) return FALSE;
+-    RECT rectClient;
+-    ::SetRectEmpty(&rectClient);
+-    ::GetClientRect(pThis->m_hWnd, &rectClient);
++    if (!pThis->m_bDrawExtendedArea) return FALSE;
+     for (int i = pThis->m_nCount - 1; i >= 0; --i) {
+-        const SbPane* p = GetPanePtr(pThis, i);
+-        if (p == nullptr) return FALSE;   // retail: AfxThrowInvalidArgException
+-        if (p->nStyle & kSBPS_STRETCH) {
+-            *rect = rectClient;
+-            rect->left = p->rect.right;
+-            return TRUE;
+-        }
++        const auto& pane = *PanePtr(pThis, i);
++        if (!(pane.nStyle & SBPS_STRETCH)) continue;
++        // The area starts behind the last pane that stretches.
++        rect->SetRectEmpty();
++        ::GetClientRect(pThis->m_hWnd, *rect);
++        rect->left = pane.rect.right;
++        return TRUE;
+     }
+     return FALSE;
+ }
+ 
+-// CMFCStatusBar::GetItemID(int) const -- retail RVA 0x1343c0:
+-//     p = _GetPanePtr(nIndex); return p ? p->nID : 0;
+-// (Retail leaves EAX holding the NULL from _GetPanePtr, i.e. 0.)
+ // Symbol: ?GetItemID@CMFCStatusBar@@QEBAIH@Z
+ extern "C" unsigned int MS_ABI impl__GetItemID_CMFCStatusBar__QEBAIH_Z(const CMFCStatusBar* pThis, int nIndex) {
+-    const SbPane* p = pThis ? GetPanePtr(pThis, nIndex) : nullptr;
+-    return p ? p->nID : 0u;
++    const auto* pane = PanePtr(pThis, nIndex);
++    return pane ? pane->nID : 0;
+ }
+ 
+-// CMFCStatusBar::GetItemRect(int, LPRECT) const -- retail RVA 0x1343e0:
+-//     ENSURE(lpRect != NULL);                    // throws at 0x134405
+-//     p = _GetPanePtr(nIndex); if (p) *lpRect = p->rect;
+-// Deviation: a NULL lpRect returns instead of throwing.
+ // Symbol: ?GetItemRect@CMFCStatusBar@@QEBAXHPEAUtagRECT@@@Z
+ extern "C" void MS_ABI impl__GetItemRect_CMFCStatusBar__QEBAXHPEAUtagRECT___Z(const CMFCStatusBar* pThis, int nIndex, RECT* lpRect) {
+-    if (pThis == nullptr || lpRect == nullptr) return;
+-    const SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p != nullptr) *lpRect = p->rect;
++    if (!lpRect) AfxThrowInvalidArgException();
++    if (const auto* pane = PanePtr(pThis, nIndex)) *lpRect = pane->rect;
+ }
+ 
+-// CMFCStatusBar::GetPaneInfo(int, UINT&, UINT&, int&) const -- retail RVA 0x134590:
+-//     p = _GetPanePtr(nIndex); if (!p) return;         // outputs untouched
+-//     nID = p->nID; nStyle = p->nStyle;
+-//     CRect rect; ::CopyRect(&rect, &p->rect); cxWidth = rect.Width();
+ // Symbol: ?GetPaneInfo@CMFCStatusBar@@QEBAXHAEAI0AEAH@Z
+ extern "C" void MS_ABI impl__GetPaneInfo_CMFCStatusBar__QEBAXHAEAI0AEAH_Z(
+     const CMFCStatusBar* pThis, int nIndex, unsigned int* pnID, unsigned int* pnStyle, int* pcxWidth) {
+-    if (pThis == nullptr) return;
+-    const SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    if (pnID) *pnID = p->nID;
+-    if (pnStyle) *pnStyle = p->nStyle;
+-    if (pcxWidth) *pcxWidth = p->rect.right - p->rect.left;
++    const auto* pane = PanePtr(pThis, nIndex);
++    if (!pane) return;
++    *pnID = pane->nID;
++    *pnStyle = pane->nStyle;
++    *pcxWidth = pane->rect.right - pane->rect.left;
+ }
+ 
+-// CMFCStatusBar::GetPaneStyle(int) const -- retail RVA 0x134410:
+-//     p = _GetPanePtr(nIndex); return p ? p->nStyle : 0;
+ // Symbol: ?GetPaneStyle@CMFCStatusBar@@QEBAIH@Z
+ extern "C" unsigned int MS_ABI impl__GetPaneStyle_CMFCStatusBar__QEBAIH_Z(const CMFCStatusBar* pThis, int nIndex) {
+-    const SbPane* p = pThis ? GetPanePtr(pThis, nIndex) : nullptr;
+-    return p ? p->nStyle : 0u;
++    const auto* pane = PanePtr(pThis, nIndex);
++    return pane ? pane->nStyle : 0;
+ }
+ 
+-// CMFCStatusBar::GetPaneWidth(int) const -- retail RVA 0x134480:
+-//     p = _GetPanePtr(nIndex); if (!p) return 0;   // (EAX keeps the NULL)
+-//     CRect rect; ::CopyRect(&rect, &p->rect); return rect.Width();
+ // Symbol: ?GetPaneWidth@CMFCStatusBar@@QEBAHH@Z
+ extern "C" int MS_ABI impl__GetPaneWidth_CMFCStatusBar__QEBAHH_Z(const CMFCStatusBar* pThis, int nIndex) {
+-    const SbPane* p = pThis ? GetPanePtr(pThis, nIndex) : nullptr;
+-    return p ? (p->rect.right - p->rect.left) : 0;
++    const auto* pane = PanePtr(pThis, nIndex);
++    return pane ? pane->rect.right - pane->rect.left : 0;
+ }
+ 
+-// CMFCStatusBar::GetTipText(int) const -- retail RVA 0x134c90.  By-value
+-// CString return, same register order as GetPaneText (this=RCX, slot=RDX,
+-// nIndex=R8D).  Transcribed:
+-//     p = _GetPanePtr(nIndex);
+-//     return CString(p != NULL && p->lpszToolTip != NULL ? p->lpszToolTip : L"");
+ // Symbol: ?GetTipText@CMFCStatusBar@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
+ extern "C" CString* MS_ABI impl__GetTipText_CMFCStatusBar__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+     const CMFCStatusBar* pThis, CString* __ret, int nIndex) {
+-    if (__ret == nullptr) return __ret;
+-    const SbPane* p = pThis ? GetPanePtr(pThis, nIndex) : nullptr;
+-    const wchar_t* psz = (p != nullptr && p->lpszToolTip != nullptr) ? p->lpszToolTip : L"";
+-    new (__ret) CString(psz);
+-    return __ret;
+-}
+-
+-// CMFCStatusBar::HitTest(CPoint) const -- retail RVA 0x135fd0 (CPoint packed
+-// in RDX):
+-//     for (i = 0; i < m_nCount; i++) {
+-//         p = _GetPanePtr(i); ENSURE(p);
+-//         CRect rect; ::CopyRect(&rect, &p->rect);
+-//         if (::PtInRect(&rect, point)) return p;
+-//     }
+-//     return NULL;
++    const auto* pane = PanePtr(pThis, nIndex);
++    return new(__ret) CString(pane ? TextOf(pane->lpszToolTip) : L"");
++}
++
+ // Symbol: ?HitTest@CMFCStatusBar@@IEBAPEAVCMFCStatusBarPaneInfo@@VCPoint@@@Z
+ extern "C" void* MS_ABI impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(
+     const CMFCStatusBar* pThis, long long ptPacked) {
+-    if (pThis == nullptr) return nullptr;
+-    const CPoint pt = UnpackPoint(ptPacked);
+-    POINT point = { pt.x, pt.y };
+-    for (int i = 0; i < pThis->m_nCount; ++i) {
+-        SbPane* p = GetPanePtr(pThis, i);
+-        if (p == nullptr) return nullptr;   // retail: AfxThrowInvalidArgException
+-        RECT rect = p->rect;
+-        if (::PtInRect(&rect, point)) return p;
+-    }
++    const CPoint point = UnpackPoint(ptPacked);
++    for (int i = 0; i < pThis->m_nCount; ++i)
++        if (auto* pane = PanePtr(pThis, i); ::PtInRect(&pane->rect, point)) return pane;
+     return nullptr;
+ }
+ 
+-// CMFCStatusBar::InvalidatePaneContent(int) -- retail RVA 0x134d90:
+-//     if (this == NULL || m_hWnd == NULL) return;
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     CRect rect; ::CopyRect(&rect, &p->rect);
+-//     if (!(p->nStyle & SBPS_NOBORDERS)) ::InflateRect(&rect, -1, -1); else rect.top--;
+-//     ::InvalidateRect(m_hWnd, &rect, FALSE); ::UpdateWindow(m_hWnd);
+ // Symbol: ?InvalidatePaneContent@CMFCStatusBar@@QEAAXH@Z
+ extern "C" void MS_ABI impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(CMFCStatusBar* pThis, int nIndex) {
+-    if (pThis == nullptr || pThis->m_hWnd == nullptr) return;
+-    const SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    RECT rect = p->rect;
+-    if (!(p->nStyle & kSBPS_NOBORDERS)) ::InflateRect(&rect, -1, -1);
+-    else rect.top--;
+-    ::InvalidateRect(pThis->m_hWnd, &rect, FALSE);
+-    ::UpdateWindow(pThis->m_hWnd);
+-}
+-
+-// CMFCStatusBar::OnCreate(LPCREATESTRUCT) -- retail RVA 0x1351b0:
+-//     if (CWnd::Default() == -1) return -1;      // 0x28ac80, called directly: neither CPane nor
+-//                                                //   CBasePane exports an OnCreate, CWnd's is the inline Default()
+-//     EnableToolTips();                          // inlined: AfxGetModuleThreadState();
+-//                                                //   if (!(m_nFlags & WF_TOOLTIPS)) {
+-//                                                //     m_pModuleState->m_pfnFilterToolTipMessage = 0x2758a0;
+-//                                                //     m_nFlags |= WF_TOOLTIPS; }
+-//     return 0;
++    if (const auto* pane = PanePtr(pThis, nIndex)) Redraw(pThis, ContentRect(*pane), FALSE);
++}
++
+ // Symbol: ?OnCreate@CMFCStatusBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
+ extern "C" int MS_ABI impl__OnCreate_CMFCStatusBar__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCStatusBar* pThis, CREATESTRUCTW* /*lpCreateStruct*/) {
+-    if (pThis == nullptr) return -1;
+-    if (static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis)) == -1) return -1;
+-    impl__EnableToolTips_CWnd__QEAAHH_Z(pThis, TRUE);
++    if (impl__Default_CWnd__IEAA_JXZ(pThis) == -1) return -1;
++    pThis->EnableToolTips(TRUE);
+     return 0;
+ }
+ 
+-// CMFCStatusBar::OnDestroy() -- retail RVA 0x133d60:
+-//     for (i = 0; i < m_nCount; i++) {
+-//         SetPaneText(i, NULL, FALSE);          // vslot 202
+-//         SetTipText(i, NULL);                  // 0x134d10
+-//         SetPaneIcon(i, (HICON)NULL, FALSE);   // 0x1347d0
+-//     }
+-//     CPane::OnDestroy();                        // 0xa1780
+-// Deviation: CPane::OnDestroy's tabbed-pane detach runs on CPane vtable slots
+-// this object lacks; the chain ends at CWnd::OnDestroy instead.
+ // Symbol: ?OnDestroy@CMFCStatusBar@@IEAAXXZ
+ extern "C" void MS_ABI impl__OnDestroy_CMFCStatusBar__IEAAXXZ(CMFCStatusBar* pThis) {
+-    if (pThis == nullptr) return;
+-    for (int i = 0; i < pThis->m_nCount; ++i) {
+-        pThis->SetPaneText(i, nullptr, FALSE);
+-        impl__SetTipText_CMFCStatusBar__QEAAXHPEB_W_Z(pThis, i, nullptr);
+-        impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(pThis, i, nullptr, FALSE);
+-    }
++    ReleasePanes(pThis);
+     impl__OnDestroy_CPane__IEAAXXZ(pThis);
+ }
+ 
+-// CMFCStatusBar::OnDrawPane(CDC*, CMFCStatusBarPaneInfo*) -- retail RVA 0x1356d0.
+-// Transcribed:
+-//     ENSURE(pPane != NULL);
+-//     CRect rectPane; ::CopyRect(&rectPane, &pPane->rect);
+-//     if (::IsRectEmpty(&rectPane) || !pDC->RectVisible(rectPane)) return;   // vslot 24
+-//     if (pPane->clrBackground != (COLORREF)-1) {
+-//         CBrush brush(pPane->clrBackground);                     // 0x2a4060
+-//         CBrush* pOld = pDC->SelectObject(&brush);               // 0x2a2730
+-//         ::PatBlt(pDC->m_hDC, rectPane.left, rectPane.top, rectPane.Width(), rectPane.Height(), PATCOPY);
+-//         pDC->SelectObject(pOld);
+-//     }
+-//     CMFCVisualManager::GetInstance()->OnDrawStatusBarPaneBorder(pDC, this, rectPane, pPane->nID, pPane->nStyle);  // vslot 25
+-//     if (!(pPane->nStyle & SBPS_NOBORDERS)) ::InflateRect(&rectPane, -2, -1);
+-//     if (pPane->hImage != NULL && pPane->cxIcon > 0) {
+-//         int y = max(0, (rectPane.Height() - pPane->cyIcon) / 2) + rectPane.top;
+-//         ::ImageList_DrawEx(pPane->hImage, pPane->nCurrFrame, pDC->m_hDC, rectPane.left, y,
+-//                            pPane->cxIcon, pPane->cyIcon, CLR_NONE, 0, ILD_NORMAL);   // 0x136210 wrapper
+-//     }
+-//     CRect rectText = rectPane; rectText.left += pPane->cxIcon; if (pPane->cxIcon > 0) rectText.left += 4;
+-//     if (pPane->nProgressTotal > 0) {
+-//         CRect rectProgress = rectText; ::InflateRect(&rectProgress, -1, -1);
+-//         COLORREF clrBar = pPane->clrProgressBar;
+-//         if (clrBar == (COLORREF)-1) clrBar = GetGlobalData()->clrHilite;   // +0x48
+-//         CMFCVisualManager::GetInstance()->OnDrawStatusBarProgress(pDC, this, rectProgress,
+-//             pPane->nProgressTotal, pPane->nProgressCurr, clrBar, pPane->clrProgressBarDest,
+-//             pPane->clrProgressText, pPane->bProgressText);                      // vslot 27
+-//     } else if (pPane->lpszText != NULL && pPane->cxText > 0) {
+-//         COLORREF clrText = CMFCVisualManager::GetInstance()->GetStatusBarPaneTextColor(this, pPane);  // vslot 26
+-//         COLORREF clrOld = pDC->SetTextColor(clrText);                            // vslot 14
+-//         pDC->DrawText(pPane->lpszText, wcslen(pPane->lpszText), rectText,
+-//                       DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);                 // 0x824, vslot 28
+-//         pDC->SetTextColor(clrOld);
+-//     }
+-// Deviations: the CBrush wrapper is replaced by the equivalent raw GDI calls;
+-// RectVisible is ::RectVisible on m_hDC (no CDC thunk exists); the text colour
+-// comes from the exported base CMFCVisualManager::GetStatusBarPaneTextColor
+-// (OpenMFC's C++ CMFCVisualManager declares no such virtual, so derived
+-// managers' overrides are not reached); with no visual manager instance yet
+-// (see VisualManager()) the border and progress bar are skipped and the text
+-// colour falls back to the base manager's rule (SBPS_DISABLED ->
+-// COLOR_GRAYTEXT, explicit clrText, else COLOR_BTNTEXT).
+ // Symbol: ?OnDrawPane@CMFCStatusBar@@MEAAXPEAVCDC@@PEAVCMFCStatusBarPaneInfo@@@Z
+ extern "C" void MS_ABI impl__OnDrawPane_CMFCStatusBar__MEAAXPEAVCDC__PEAVCMFCStatusBarPaneInfo___Z(
+     CMFCStatusBar* pThis, CDC* pDC, void* pPaneRaw) {
+-    if (pThis == nullptr || pDC == nullptr || pDC->m_hDC == nullptr) return;
+-    if (pPaneRaw == nullptr) return;   // retail: AfxThrowInvalidArgException
+-    SbPane* pPane = static_cast<SbPane*>(pPaneRaw);
+-
+-    RECT rectPane = pPane->rect;
+-    if (::IsRectEmpty(&rectPane)) return;
+-    if (!::RectVisible(pDC->m_hDC, &rectPane)) return;
+-
+-    if (pPane->clrBackground != 0xFFFFFFFFul) {
+-        HBRUSH hBrush = ::CreateSolidBrush(pPane->clrBackground);
+-        if (hBrush != nullptr) {
+-            HGDIOBJ hOld = ::SelectObject(pDC->m_hDC, hBrush);
+-            ::PatBlt(pDC->m_hDC, rectPane.left, rectPane.top,
+-                     rectPane.right - rectPane.left, rectPane.bottom - rectPane.top, PATCOPY);
+-            ::SelectObject(pDC->m_hDC, hOld);
+-            ::DeleteObject(hBrush);
+-        }
+-    }
+-
+-    CMFCVisualManager* pVM = VisualManager();
+-    if (pVM != nullptr) {
+-        pVM->OnDrawStatusBarPaneBorder(pDC, pThis, CRect(rectPane), pPane->nID, pPane->nStyle);
+-    }
+-
+-    if (!(pPane->nStyle & kSBPS_NOBORDERS)) ::InflateRect(&rectPane, -2, -1);
+-
+-    if (pPane->hImage != nullptr && pPane->cxIcon > 0) {
+-        int y = ((rectPane.bottom - rectPane.top) - pPane->cyIcon) / 2;
+-        if (y < 0) y = 0;
+-        y += rectPane.top;
+-        ::ImageList_DrawEx(pPane->hImage, pPane->nCurrFrame, pDC->m_hDC, rectPane.left, y,
+-                           pPane->cxIcon, pPane->cyIcon, CLR_NONE, 0, ILD_NORMAL);
+-    }
+-
+-    RECT rectText = rectPane;
+-    rectText.left += pPane->cxIcon;
+-    if (pPane->cxIcon > 0) rectText.left += 4;
+-
+-    if (pPane->nProgressTotal > 0) {
+-        RECT rectProgress = rectText;
+-        ::InflateRect(&rectProgress, -1, -1);
+-        COLORREF clrBar = pPane->clrProgressBar;
+-        if (clrBar == 0xFFFFFFFFul) clrBar = GD_clrHilite();
+-        if (pVM != nullptr) {
+-            pVM->OnDrawStatusBarProgress(pDC, pThis, CRect(rectProgress),
+-                                         pPane->nProgressTotal, pPane->nProgressCurr, clrBar,
+-                                         pPane->clrProgressBarDest, pPane->clrProgressText,
+-                                         pPane->bProgressText);
+-        }
+-    } else if (pPane->lpszText != nullptr && pPane->cxText > 0) {
+-        COLORREF clrText;
+-        if (pVM != nullptr) {
+-            clrText = openmfc::detail::Virtual<26>(impl__GetStatusBarPaneTextColor_CMFCVisualManager__UEAAKPEAVCMFCStatusBar__PEAVCMFCStatusBarPaneInfo___Z)(
+-                pVM, pThis, pPane);
+-        } else if (pPane->nStyle & kSBPS_DISABLED) {
+-            clrText = ::GetSysColor(COLOR_GRAYTEXT);
+-        } else {
+-            clrText = (pPane->clrText != 0xFFFFFFFFul) ? pPane->clrText : GD_clrBtnText();
+-        }
+-        const COLORREF clrOld = impl__SetTextColor_CDC__QEAAKK_Z(pDC, clrText);
+-        impl__DrawTextW_CDC__QEAAHPEB_WHPEAUTAGRECT__I_Z(
+-            pDC, pPane->lpszText, static_cast<int>(::wcslen(pPane->lpszText)), &rectText,
+-            DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+-        impl__SetTextColor_CDC__QEAAKK_Z(pDC, clrOld);
++    const auto* pane = static_cast<const CMFCStatusBarPaneInfo*>(pPaneRaw);
++    if (!pane) AfxThrowInvalidArgException();
++    CRect rect(pane->rect);
++    if (rect.IsRectEmpty()) return;
++    if (!pDC) AfxThrowInvalidArgException();
++    if (!pDC->RectVisible(rect)) return;
++
++    const HDC dc = pDC->GetSafeHdc();
++    if (pane->clrBackground != CLR_INVALID) {
++        const HBRUSH brush = ::CreateSolidBrush(pane->clrBackground);
++        ::FillRect(dc, rect, brush);
++        ::DeleteObject(brush);
++    }
++    auto* manager = CMFCVisualManager::GetInstance();
++    manager->OnDrawStatusBarPaneBorder(pDC, pThis, rect, pane->nID, pane->nStyle);
++    if (!(pane->nStyle & SBPS_NOBORDERS)) rect.DeflateRect(2, 1);
++
++    if (pane->hImage) {
++        const int top = rect.top + std::max(0, (rect.Height() - pane->cyIcon) / 2);
++        ::ImageList_Draw(pane->hImage, pane->nCurrFrame, dc, rect.left, top, ILD_NORMAL);
++    }
++    rect.left += IconRoom(*pane);
++
++    if (pane->nProgressTotal > 0) {
++        rect.DeflateRect(1, 1);
++        const COLORREF bar = pane->clrProgressBar == CLR_INVALID ? Global().clrHilite : pane->clrProgressBar;
++        manager->OnDrawStatusBarProgress(pDC, pThis, rect, pane->nProgressTotal, pane->nProgressCurr, bar,
++                                         pane->clrProgressBarDest, pane->clrProgressText, pane->bProgressText);
++        return;
+     }
++    if (!pane->lpszText || pane->cxText <= 0) return;
++    const COLORREF color = manager->GetStatusBarPaneTextColor(pThis, static_cast<CMFCStatusBarPaneInfo*>(pPaneRaw));
++    const COLORREF old = pDC->SetTextColor(color);
++    pDC->DrawText(pane->lpszText, static_cast<int>(std::wcslen(pane->lpszText)), rect, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
++    pDC->SetTextColor(old);
+ }
+ 
+-// CMFCStatusBar::OnGetFont() -- retail RVA 0x135580: `jmp GetCurrentFont`.
+ // Symbol: ?OnGetFont@CMFCStatusBar@@IEAAPEAUHFONT__@@XZ
+ extern "C" HFONT MS_ABI impl__OnGetFont_CMFCStatusBar__IEAAPEAUHFONT____XZ(CMFCStatusBar* pThis) {
+     return impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis);
+ }
+ 
+-// CMFCStatusBar::OnGetText(int nMaxChars, LPTSTR lpszDest) -- retail RVA 0x1355f0:
+-//     if (nMaxChars == 0 || lpszDest == NULL) return 0;
+-//     int nLen = 0;
+-//     int nIndex = CommandToIndex(0);
+-//     if (nIndex >= 0) {
+-//         p = _GetPanePtr(nIndex); if (!p) return 0;
+-//         nLen = p->lpszText ? wcslen(p->lpszText) : 0;
+-//         if (nLen > nMaxChars) nLen = nMaxChars - 1;
+-//         memcpy(lpszDest, p->lpszText, nLen * sizeof(WCHAR));
+-//     }
+-//     lpszDest[nLen] = 0;
+-//     return nLen + 1;
+-// Retail quirk kept as-is: when nLen == nMaxChars the terminator lands at
+-// lpszDest[nMaxChars].
+ // Symbol: ?OnGetText@CMFCStatusBar@@IEAAHHPEA_W@Z
+ extern "C" int MS_ABI impl__OnGetText_CMFCStatusBar__IEAAHHPEA_W_Z(CMFCStatusBar* pThis, int nMaxChars, wchar_t* lpszDest) {
+-    if (pThis == nullptr || nMaxChars == 0 || lpszDest == nullptr) return 0;
+-    int nLen = 0;
+-    const int nIndex = impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0);
+-    if (nIndex >= 0) {
+-        const SbPane* p = GetPanePtr(pThis, nIndex);
+-        if (p == nullptr) return 0;
+-        nLen = p->lpszText ? static_cast<int>(::wcslen(p->lpszText)) : 0;
+-        if (nLen > nMaxChars) nLen = nMaxChars - 1;
+-        if (nLen > 0) std::memcpy(lpszDest, p->lpszText, static_cast<size_t>(nLen) * sizeof(wchar_t));
+-    }
+-    lpszDest[nLen] = 0;
+-    return nLen + 1;
++    if (nMaxChars <= 0 || !lpszDest) return 0;
++    const auto* pane = PanePtr(pThis, impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0));
++    const LPCWSTR text = pane ? TextOf(pane->lpszText) : L"";
++    const int length = std::min(static_cast<int>(std::wcslen(text)), nMaxChars - 1);
++    std::wmemcpy(lpszDest, text, length);
++    lpszDest[length] = L'\0';
++    // The result counts the end of the string.
++    return length + 1;
+ }
+ 
+-// CMFCStatusBar::OnGetTextLength() -- retail RVA 0x135680:
+-//     nIndex = CommandToIndex(0); if (nIndex < 0) return 0;
+-//     p = _GetPanePtr(nIndex); if (!p) return 0;
+-//     return p->lpszText ? wcslen(p->lpszText) : 0;
+ // Symbol: ?OnGetTextLength@CMFCStatusBar@@IEAAIXZ
+ extern "C" unsigned int MS_ABI impl__OnGetTextLength_CMFCStatusBar__IEAAIXZ(CMFCStatusBar* pThis) {
+-    if (pThis == nullptr) return 0;
+-    const int nIndex = impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0);
+-    if (nIndex < 0) return 0;
+-    const SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return 0;
+-    return p->lpszText ? static_cast<unsigned int>(::wcslen(p->lpszText)) : 0u;
+-}
+-
+-// CMFCStatusBar::OnLButtonDblClk(UINT, CPoint) -- retail RVA 0x135200 (point
+-// packed in R8):
+-//     if (m_bPaneDoubleClick) {
+-//         p = HitTest(point);
+-//         if (p) {
+-//             HWND hOwner = m_hWndOwner ? m_hWndOwner : ::GetParent(m_hWnd);   // CWnd +0xa0
+-//             CWnd* pOwner = CWnd::FromHandle(hOwner);                         // 0x28ad70
+-//             ::PostMessageW(pOwner->m_hWnd, WM_COMMAND, p->nID, 0);
+-//         }
+-//     }
+-//     CPane::OnLButtonDblClk(nFlags, point);       // tail-jump to 0xa1a50
+-// CPane::OnLButtonDblClk (0xa1a50) is:
+-//     OnProcessDblClk();                            // vslot 177 = CPane::OnProcessDblClk 0xa1ac0
+-//     if (CanFloat()) {                             // vslot 117 = CBasePane::CanFloat 0xc7c0
+-//         FloatPane(CRect(this+0x2c0), 2, TRUE);    // vslot 129
+-//         CWnd::Default();                          // 0x28ac80 -- ONLY inside this branch
+-//     }
+-// CBasePane::CanFloat (0xc7c0) returns (m_dwControlBarStyle & 1) for a pane
+-// that is not tabbed, and CreateEx (0x133e20) stores 0 into that member
+-// (+0x108), so for a status bar the whole branch is skipped and the retail
+-// handler returns without ever reaching DefWindowProc.
+-// Deviations: OpenMFC's CWnd has no m_hWndOwner, so the owner is always the
+-// parent; retail dereferences the FromHandle result unconditionally, here a
+-// NULL result falls back to the raw HWND; CPane::OnProcessDblClk (sets the
+-// +0x212 double-click flag and tears down a drag capture, +0x210) works on
+-// CPane members this object lacks and is not modelled.  Default() is NOT
+-// called, matching the CanFloat()==FALSE path retail takes for a status bar.
++    const auto* pane = PanePtr(pThis, impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0));
++    return pane ? static_cast<unsigned int>(std::wcslen(TextOf(pane->lpszText))) : 0;
++}
++
+ // Symbol: ?OnLButtonDblClk@CMFCStatusBar@@IEAAXIVCPoint@@@Z
+ extern "C" void MS_ABI impl__OnLButtonDblClk_CMFCStatusBar__IEAAXIVCPoint___Z(CMFCStatusBar* pThis, unsigned int /*nFlags*/, long long ptPacked) {
+-    if (pThis == nullptr) return;
+-    if (Own(pThis).m_bPaneDoubleClick) {
+-        const SbPane* p = static_cast<const SbPane*>(
+-            impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(pThis, ptPacked));
+-        if (p != nullptr) {
+-            HWND hOwner = ::GetParent(pThis->m_hWnd);
+-            CWnd* pOwner = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(hOwner);
+-            ::PostMessageW(pOwner ? pOwner->m_hWnd : hOwner, WM_COMMAND, p->nID, 0);
+-        }
+-    }
+-    // CPane::OnLButtonDblClk with CanFloat()==FALSE: nothing further (see above).
+-}
+-
+-// CMFCStatusBar::OnNcHitTest(CPoint) -- retail RVA 0x135380 (point packed in RDX):
+-//     DWORD dwExStyle = GetExStyle();
+-//     if (m_cxSizeBox != 0) {
+-//         CRect rect; ::GetClientRect(m_hWnd, rect);
+-//         CalcInsideRect(rect, TRUE);
+-//         rect.left = rect.right - min(m_cxSizeBox - 1, rect.Height());
+-//         ClientToScreen(rect);
+-//         if (::PtInRect(&rect, point))
+-//             return (dwExStyle & WS_EX_LAYOUTRTL) ? HTBOTTOMLEFT : HTBOTTOMRIGHT;
+-//     }
+-//     return CWnd::Default();
++    if (!pThis->m_bPaneDoubleClick) return;
++    const auto* pane = static_cast<const CMFCStatusBarPaneInfo*>(impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(pThis, ptPacked));
++    if (!pane) return;
++    const HWND owner = pThis->m_hWndOwner ? pThis->m_hWndOwner : ::GetParent(pThis->m_hWnd);
++    ::PostMessageW(owner, WM_COMMAND, pane->nID, 0);
++}
++
+ // Symbol: ?OnNcHitTest@CMFCStatusBar@@IEAA_JVCPoint@@@Z
+ extern "C" __int64 MS_ABI impl__OnNcHitTest_CMFCStatusBar__IEAA_JVCPoint___Z(CMFCStatusBar* pThis, long long ptPacked) {
+-    if (pThis == nullptr) return HTNOWHERE;
+-    const DWORD dwExStyle = impl__GetExStyle_CWnd__QEBAKXZ(pThis);
+-    if (Own(pThis).m_cxSizeBox != 0) {
+-        RECT rect;
+-        ::SetRectEmpty(&rect);
+-        ::GetClientRect(pThis->m_hWnd, &rect);
+-        CalcInsideRect(pThis, rect, TRUE);
+-        rect.left = rect.right - std::min<int>(Own(pThis).m_cxSizeBox - 1, rect.bottom - rect.top);
+-        impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rect);
+-        const CPoint pt = UnpackPoint(ptPacked);
+-        POINT point = { pt.x, pt.y };
+-        if (::PtInRect(&rect, point)) {
+-            return (dwExStyle & kWS_EX_LAYOUTRTL) ? HTBOTTOMLEFT : HTBOTTOMRIGHT;
+-        }
+-    }
++    // The frame can be sized at the end of the bar, wherever the size box is drawn.
++    CRect rect = InsideRect(pThis);
++    rect.left = std::max(rect.right - rect.Height(), rect.right - pThis->m_cxSizeBox + 1);
++    ::MapWindowPoints(pThis->m_hWnd, nullptr, reinterpret_cast<POINT*>(static_cast<RECT*>(rect)), 2);
++    if (rect.PtInRect(UnpackPoint(ptPacked)))
++        return ::GetWindowLongW(pThis->m_hWnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL ? HTBOTTOMLEFT : HTBOTTOMRIGHT;
+     return impl__Default_CWnd__IEAA_JXZ(pThis);
+ }
+ 
+-// CMFCStatusBar::OnSetFont(CFont*, BOOL) -- retail RVA 0x135520:
+-//     m_hFont = pFont ? (HFONT)pFont->m_hObject : NULL;
+-//     RecalcLayout();                                        // vslot 134
+-//     if (bRedraw) { ::InvalidateRect(m_hWnd, NULL, TRUE); ::UpdateWindow(m_hWnd); }
+ // Symbol: ?OnSetFont@CMFCStatusBar@@IEAAXPEAVCFont@@H@Z
+ extern "C" void MS_ABI impl__OnSetFont_CMFCStatusBar__IEAAXPEAVCFont__H_Z(CMFCStatusBar* pThis, CFont* pFont, int bRedraw) {
+-    if (pThis == nullptr) return;
+-    Own(pThis).m_hFont = pFont ? static_cast<HFONT>(pFont->m_hObject) : nullptr;
++    pThis->m_hFont = pFont ? static_cast<HFONT>(pFont->m_hObject) : nullptr;
+     pThis->RecalcLayout();
+-    if (bRedraw) {
+-        ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
+-        ::UpdateWindow(pThis->m_hWnd);
+-    }
++    if (bRedraw) Redraw(pThis, nullptr, TRUE);
+ }
+ 
+-// CMFCStatusBar::OnSetText(LPCTSTR) -- retail RVA 0x135590:
+-//     nIndex = CommandToIndex(0); if (nIndex < 0) return -1;
+-//     return SetPaneText(nIndex, lpszText, TRUE) ? 0 : -1;    // vslot 202
+ // Symbol: ?OnSetText@CMFCStatusBar@@IEAAHPEB_W@Z
+ extern "C" int MS_ABI impl__OnSetText_CMFCStatusBar__IEAAHPEB_W_Z(CMFCStatusBar* pThis, const wchar_t* lpszText) {
+-    if (pThis == nullptr) return -1;
+-    const int nIndex = impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0);
+-    if (nIndex < 0) return -1;
+-    return pThis->SetPaneText(nIndex, lpszText, TRUE) ? 0 : -1;
++    const int index = impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, 0);
++    return index >= 0 && pThis->SetPaneText(index, lpszText, TRUE) ? 0 : -1;
+ }
+ 
+-// CMFCStatusBar::OnSettingChange(UINT, LPCTSTR) -- retail RVA 0x133d30:
+-//     RecalcLayout();          // `mov 0x430(%rax),%rax ; jmp` -- vslot 134, nothing else
+ // Symbol: ?OnSettingChange@CMFCStatusBar@@IEAAXIPEB_W@Z
+ extern "C" void MS_ABI impl__OnSettingChange_CMFCStatusBar__IEAAXIPEB_W_Z(CMFCStatusBar* pThis, unsigned int /*uFlags*/, const wchar_t* /*lpszSection*/) {
+-    if (pThis == nullptr) return;
+     pThis->RecalcLayout();
+ }
+ 
+-// CMFCStatusBar::OnShowWindow(BOOL, UINT) -- retail RVA 0x1361d0:
+-//     CWnd::Default();                                            // 0x28ac80
+-//     if (GetParentFrame() != NULL)
+-//         ::PostMessageW(GetParentFrame()->m_hWnd, AFX_WM_CHANGEVISUALMANAGER, 0, 0);   // 0x3c2508
+-// AFX_WM_CHANGEVISUALMANAGER is read from the exported registered-message
+-// variable, the way the rest of the DLL reaches it.
+ // Symbol: ?OnShowWindow@CMFCStatusBar@@IEAAXHI@Z
+-extern "C" unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
+ extern "C" void MS_ABI impl__OnShowWindow_CMFCStatusBar__IEAAXHI_Z(CMFCStatusBar* pThis, int /*bShow*/, unsigned int /*nStatus*/) {
+-    if (pThis == nullptr) return;
+     impl__Default_CWnd__IEAA_JXZ(pThis);
+-    CFrameWnd* pFrame = impl__GetParentFrame_CWnd__QEBAPEAVCFrameWnd__XZ(pThis);
+-    if (pFrame != nullptr) {
+-        ::PostMessageW(pFrame->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
+-    }
++    if (CFrameWnd* frame = pThis->GetParentFrame()) ::PostMessageW(frame->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
+ }
+ 
+-// CMFCStatusBar::OnSize(UINT, int, int) -- retail RVA 0x1354d0:
+-//     CBasePane::OnSize(nType, cx, cy);        // 0xc2a0: Default(); m_pDockBarRow ? ->vslot23(this)
+-//     RecalcLayout();                           // vslot 134
+-//     ::InvalidateRect(m_hWnd, NULL, TRUE); ::UpdateWindow(m_hWnd);
+-// Deviation: the CBasePane part is its Default() only (no dock-bar row here).
+ // Symbol: ?OnSize@CMFCStatusBar@@IEAAXIHH@Z
+-extern "C" void MS_ABI impl__OnSize_CMFCStatusBar__IEAAXIHH_Z(CMFCStatusBar* pThis, unsigned int /*nType*/, int /*cx*/, int /*cy*/) {
+-    if (pThis == nullptr) return;
+-    impl__Default_CWnd__IEAA_JXZ(pThis);
+-    pThis->RecalcLayout();
+-    ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
+-    ::UpdateWindow(pThis->m_hWnd);
++extern "C" void MS_ABI impl__OnSize_CMFCStatusBar__IEAAXIHH_Z(CMFCStatusBar* pThis, unsigned int nType, int cx, int cy) {
++    impl__OnSize_CBasePane__IEAAXIHH_Z(pThis, nType, cx, cy);
++    LayoutAgain(pThis);
+ }
+ 
+-// CMFCStatusBar::OnStyleChanged(int, LPSTYLESTRUCT) -- retail RVA 0x1360c0:
+-//     CPane::OnStyleChanged(nStyleType, lpStyleStruct);            // 0xa2600
+-//     if ((lpStyleStruct->styleNew & SBARS_SIZEGRIP) && !(lpStyleStruct->styleOld & SBARS_SIZEGRIP))
+-//         RecalcLayout();                                           // vslot 134
+-// Deviation: CPane::OnStyleChanged is Default() plus an RTL-change notification
+-// through a CPane virtual; only the Default() part applies to this object.
+ // Symbol: ?OnStyleChanged@CMFCStatusBar@@IEAAXHPEAUtagSTYLESTRUCT@@@Z
+ extern "C" void MS_ABI impl__OnStyleChanged_CMFCStatusBar__IEAAXHPEAUtagSTYLESTRUCT___Z(CMFCStatusBar* pThis, int /*nStyleType*/, STYLESTRUCT* lpStyleStruct) {
+-    if (pThis == nullptr) return;
+     impl__Default_CWnd__IEAA_JXZ(pThis);
+-    if (lpStyleStruct == nullptr) return;   // retail dereferences it unconditionally
+-    if ((lpStyleStruct->styleNew & kSBARS_SIZEGRIP) && !(lpStyleStruct->styleOld & kSBARS_SIZEGRIP)) {
+-        pThis->RecalcLayout();
+-    }
++    if (lpStyleStruct->styleNew & ~lpStyleStruct->styleOld & SBARS_SIZEGRIP) pThis->RecalcLayout();
+ }
+ 
+-// CMFCStatusBar::OnSysCommand(UINT, LPARAM) -- retail RVA 0x135460:
+-//     if (m_cxSizeBox == 0 && (nID & 0xFFF0) == SC_SIZE) {
+-//         CFrameWnd* pFrame = AFXGetParentFrame(this);              // 0x6bd00
+-//         if (pFrame) { ::SendMessageW(pFrame->m_hWnd, WM_SYSCOMMAND, nID, lParam); return; }
+-//     }
+-//     CWnd::Default();
+ // Symbol: ?OnSysCommand@CMFCStatusBar@@IEAAXI_J@Z
+ extern "C" void MS_ABI impl__OnSysCommand_CMFCStatusBar__IEAAXI_J_Z(CMFCStatusBar* pThis, unsigned int nID, __int64 lParam) {
+-    if (pThis == nullptr) return;
+-    if (Own(pThis).m_cxSizeBox == 0 && (nID & 0xFFF0) == SC_SIZE) {
+-        CFrameWnd* pFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
+-        if (pFrame != nullptr) {
+-            ::SendMessageW(pFrame->m_hWnd, WM_SYSCOMMAND, nID, static_cast<LPARAM>(lParam));
+-            return;
+-        }
+-    }
+     impl__Default_CWnd__IEAA_JXZ(pThis);
+ }
+ 
+-// CMFCStatusBar::OnTimer(UINT_PTR) -- retail RVA 0x135280:
+-//     CWnd::Default();
+-//     nIndex = CommandToIndex((UINT)nIDEvent); if (nIndex < 0) return;
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     if (++p->nCurrFrame >= p->nFrameCount) p->nCurrFrame = 0;
+-//     CRect rect; ::CopyRect(&rect, &p->rect);
+-//     if (!(p->nStyle & SBPS_NOBORDERS)) ::InflateRect(&rect, -1, -1); else rect.top--;
+-//     rect.right = rect.left + p->cxIcon;
+-//     ::InvalidateRect(m_hWnd, &rect, FALSE); ::UpdateWindow(m_hWnd);
+-//     if (CMFCPopupMenu::m_pActivePopupMenu != NULL &&                       // 0x3be288
+-//         CWnd::FromHandlePermanent(m_pActivePopupMenu->m_hWnd) != NULL) {  // 0x28adc0
+-//         ClientToScreen(&rect);                                           // 0x2a3310
+-//         CMFCPopupMenu::UpdateAllShadows(&rect);                          // 0xbacd0
+-//     }
+ // Symbol: ?OnTimer@CMFCStatusBar@@IEAAX_K@Z
+ extern "C" void MS_ABI impl__OnTimer_CMFCStatusBar__IEAAX_K_Z(CMFCStatusBar* pThis, unsigned __int64 nIDEvent) {
+-    if (pThis == nullptr) return;
+     impl__Default_CWnd__IEAA_JXZ(pThis);
+-    const int nIndex = impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, static_cast<unsigned int>(nIDEvent));
+-    if (nIndex < 0) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    p->nCurrFrame++;
+-    if (p->nCurrFrame >= p->nFrameCount) p->nCurrFrame = 0;
+-    RECT rect = p->rect;
+-    if (!(p->nStyle & kSBPS_NOBORDERS)) ::InflateRect(&rect, -1, -1);
+-    else rect.top--;
+-    rect.right = rect.left + p->cxIcon;
+-    ::InvalidateRect(pThis->m_hWnd, &rect, FALSE);
+-    ::UpdateWindow(pThis->m_hWnd);
+-
+-    CWnd* pActivePopup = static_cast<CWnd*>(impl__m_pActivePopupMenu_CMFCPopupMenu__1PEAV1_EA);
+-    if (pActivePopup != nullptr &&
+-        impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pActivePopup->m_hWnd) != nullptr) {
+-        impl__ClientToScreen_CWnd__QEBAXPEAUtagRECT___Z(pThis, &rect);
+-        impl__UpdateAllShadows_CMFCPopupMenu__SAXPEAUtagRECT___Z(&rect);
+-    }
++    auto* pane = PanePtr(pThis, impl__CommandToIndex_CMFCStatusBar__QEBAHI_Z(pThis, static_cast<UINT>(nIDEvent)));
++    if (!pane) return;
++    if (++pane->nCurrFrame >= pane->nFrameCount) pane->nCurrFrame = 0;
++    CRect rect = ContentRect(*pane);
++    rect.right = rect.left + pane->cxIcon;
++    Redraw(pThis, rect, FALSE);
+ }
+ 
+-// CMFCStatusBar::OnToolHitTest(CPoint, TOOLINFO*) const -- retail RVA 0x135ea0
+-// (point packed in RDX, pTI in R8):
+-//     INT_PTR nHit = CWnd::OnToolHitTest(point, pTI);          // 0x28bcc0
+-//     if (nHit != -1) return nHit;
+-//     p = HitTest(point);
+-//     if (p != NULL && p->lpszToolTip != NULL) {
+-//         nHit = p->nID;
+-//         if (pTI != NULL) {
+-//             CString str(p->lpszToolTip);
+-//             pTI->lpszText = (LPWSTR)calloc(str.GetLength() + 1, sizeof(WCHAR));
+-//             ::lstrcpyW(pTI->lpszText, str);
+-//             pTI->rect = p->rect; pTI->uId = 0; pTI->hwnd = m_hWnd;
+-//         }
+-//     }
+-//     CToolTipCtrl* pToolTip = AfxGetModuleState()->m_thread->m_pToolTip;      // +0xf8 / +0x108
+-//     if (pToolTip && pToolTip->m_hWnd)
+-//         ::SendMessageW(pToolTip->m_hWnd, WM_SETFONT, GetGlobalData()->fontTooltip, 0);   // +0x1c0
+-//     return nHit;
+-// Deviation: OpenMFC's AFX_MODULE_THREAD_STATE (detail/RegcoreSupport.h:152)
+-// has no m_pToolTip, so the tooltip-font part is not modelled.
+ // Symbol: ?OnToolHitTest@CMFCStatusBar@@MEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
+ extern "C" __int64 MS_ABI impl__OnToolHitTest_CMFCStatusBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
+     const CMFCStatusBar* pThis, long long ptPacked, TOOLINFOW* pTI) {
+-    if (pThis == nullptr) return -1;
+-    const CPoint pt = UnpackPoint(ptPacked);
+-    __int64 nHit = impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(pThis, pt, pTI);
+-    if (nHit != -1) return nHit;
+-    const SbPane* p = static_cast<const SbPane*>(
+-        impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(pThis, ptPacked));
+-    if (p != nullptr && p->lpszToolTip != nullptr) {
+-        nHit = p->nID;
+-        if (pTI != nullptr) {
+-            const size_t nLen = ::wcslen(p->lpszToolTip);
+-            pTI->lpszText = static_cast<LPWSTR>(std::calloc(nLen + 1, sizeof(wchar_t)));
+-            if (pTI->lpszText != nullptr) ::lstrcpyW(pTI->lpszText, p->lpszToolTip);
+-            pTI->rect = p->rect;
+-            pTI->uId = 0;
+-            pTI->hwnd = pThis->m_hWnd;
+-        }
++    const LONGLONG child = impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(pThis, UnpackPoint(ptPacked), pTI);
++    if (child != -1) return child;
++    const auto* pane = static_cast<const CMFCStatusBarPaneInfo*>(impl__HitTest_CMFCStatusBar__IEBAPEAVCMFCStatusBarPaneInfo__VCPoint___Z(pThis, ptPacked));
++    if (!pane || !pane->lpszToolTip) return -1;
++    if (pTI) {
++        pTI->uId = 0;
++        pTI->hwnd = pThis->m_hWnd;
++        pTI->rect = pane->rect;
++        pTI->lpszText = ::_wcsdup(pane->lpszToolTip);
++        if (!pTI->lpszText) impl__AfxThrowMemoryException__YAXXZ();
+     }
+-    return nHit;
+-}
+-
+-// CMFCStatusBar::OnUpdateCmdUI(CFrameWnd*, BOOL) -- retail RVA 0x135d50:
+-//     CMFCStatusBarCmdUI state;  state.m_pOther = this;  state.m_nIndexMax = m_nCount;
+-//     for (state.m_nIndex = 0; state.m_nIndex < state.m_nIndexMax; state.m_nIndex++) {
+-//         state.m_nID = _GetPanePtr(state.m_nIndex)->nID;        // no NULL check in retail
+-//         if (state.m_nID == 0 || (WORD)state.m_nID == 0xFFFF) continue;
+-//         ENSURE(pTarget != NULL);
+-//         state.m_bEnableChanged = FALSE;
+-//         pTarget->OnCmdMsg(state.m_nID, CN_UPDATE_COMMAND_UI, &state, NULL);   // vslot 5
+-//         if (bDisableIfNoHndler && !state.m_bEnableChanged) {
+-//             AFX_CMDHANDLERINFO info; info.pTarget = NULL;
+-//             BOOL bHandler = pTarget->OnCmdMsg(state.m_nID, CN_COMMAND, &state, &info);
+-//             state.Enable(bHandler);                                // vslot 0 (devirtualised)
+-//         }
+-//     }
+-//     UpdateDialogControls(pTarget, bDisableIfNoHndler);            // 0x291460
++    return pane->nID;
++}
++
+ // Symbol: ?OnUpdateCmdUI@CMFCStatusBar@@MEAAXPEAVCFrameWnd@@H@Z
+ extern "C" void MS_ABI impl__OnUpdateCmdUI_CMFCStatusBar__MEAAXPEAVCFrameWnd__H_Z(CMFCStatusBar* pThis, CFrameWnd* pTarget, int bDisableIfNoHndler) {
+-    if (pThis == nullptr) return;
+-    MsCmdUI state;
+-    std::memset(&state, 0, sizeof(state));
+-    state.vfptr = g_msCmdUIVtbl;
++    PaneCmdUI state;
+     state.m_pOther = pThis;
+-    state.m_nIndexMax = static_cast<UINT>(pThis->m_nCount);
+-    for (state.m_nIndex = 0; static_cast<UINT>(state.m_nIndex) < state.m_nIndexMax; ++state.m_nIndex) {
+-        const SbPane* p = GetPanePtr(pThis, state.m_nIndex);
+-        if (p == nullptr) break;   // retail would fault here
+-        state.m_nID = p->nID;
+-        if (state.m_nID == 0 || static_cast<WORD>(state.m_nID) == 0xFFFF) continue;
+-        if (pTarget == nullptr) return;   // retail: AfxThrowInvalidArgException
+-        state.m_bEnableChanged = FALSE;
+-        void** vtbl = *reinterpret_cast<void***>(pTarget);
+-        OnCmdMsgFn fnOnCmdMsg = reinterpret_cast<OnCmdMsgFn>(vtbl[kVtOnCmdMsgSlot]);
+-        fnOnCmdMsg(pTarget, state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr);
+-        if (bDisableIfNoHndler && !state.m_bEnableChanged) {
+-            void* info[2] = { nullptr, nullptr };   // AFX_CMDHANDLERINFO { pTarget, pmf }
+-            const int bHandler = fnOnCmdMsg(pTarget, state.m_nID, kCN_COMMAND, &state, info);
+-            CmdUI_Enable(&state, bHandler);
+-        }
++    state.m_nIndexMax = pThis->m_nCount;
++    for (state.m_nIndex = 0; state.m_nIndex < state.m_nIndexMax; ++state.m_nIndex) {
++        const auto* pane = PanePtr(pThis, static_cast<int>(state.m_nIndex));
++        if (!pane) break;
++        state.m_nID = pane->nID;
++        state.DoUpdate(pTarget, bDisableIfNoHndler);
+     }
+-    impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(pThis, pTarget, bDisableIfNoHndler);
++    pThis->UpdateDialogControls(pTarget, bDisableIfNoHndler);
+ }
+ 
+-// CMFCStatusBar::PreCreateWindow(CREATESTRUCT&) -- retail RVA 0x133dd0:
+-//     if ((m_dwStyle & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY)) == CBRS_BOTTOM)   // & 0xff00 == 0x8200
+-//         m_dwStyle &= ~(CBRS_BORDER_ANY | CBRS_BORDER_3D);                  // & 0xfffff07f
+-//     return CWnd::PreCreateWindow(cs);                                     // jmp 0x28b640
+-// (m_dwStyle is CBasePane +0x104 in retail; CControlBar::m_dwStyle here.)
+ // Symbol: ?PreCreateWindow@CMFCStatusBar@@UEAAHAEAUtagCREATESTRUCTW@@@Z
+ extern "C" int MS_ABI impl__PreCreateWindow_CMFCStatusBar__UEAAHAEAUtagCREATESTRUCTW___Z(CMFCStatusBar* pThis, CREATESTRUCTW* cs) {
+-    if (pThis == nullptr || cs == nullptr) return FALSE;
+-    if ((pThis->m_dwStyle & 0xff00) == 0x8200) pThis->m_dwStyle &= 0xfffff07f;
+-    return impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pThis, *cs);
+-}
+-
+-// CMFCStatusBar::RecalcLayout() -- retail RVA 0x1359d0 (vslot 134).  Transcribed:
+-//     ENSURE(this != NULL && m_hWnd != NULL);
+-//     CRect rect; ::GetClientRect(m_hWnd, rect);
+-//     CalcInsideRect(rect, TRUE);
+-//     m_cxSizeBox = min(::GetSystemMetrics(SM_CXVSCROLL) + 1, rect.Height());
+-//     CFrameWnd* pFrame = AFXGetParentFrame(this);
+-//     if (pFrame && ::IsZoomed(pFrame->m_hWnd)) m_cxSizeBox = 0;
+-//     if (!(GetStyle() & SBARS_SIZEGRIP)) m_cxSizeBox = 0;
+-//     CClientDC dc(NULL);                                    // constructed, never used
+-//     rect.right -= m_cxSizeBox;
+-//     int xMax = (m_cxSizeBox == 0) ? rect.right + m_cxRightBorder + 1 : rect.right;
+-//     if (m_nCount > 0) {
+-//         int cxExtra = rect.Width() + m_cxDefaultGap;
+-//         for each pane: cxExtra -= pane->cxText + pane->cxIcon + m_cxDefaultGap + 4;
+-//                        if (pane->cxText > 0 && pane->cxIcon > 0) cxExtra -= 4;
+-//         for each pane {
+-//             if (rect.left >= xMax) { pane->rect = CRect(0,0,0,0); continue; }
+-//             int cx = pane->cxText + pane->cxIcon; if (both > 0) cx += 4;
+-//             if ((pane->nStyle & SBPS_STRETCH) && cxExtra > 0) { cx += cxExtra; cxExtra = 0; }
+-//             rect.right = min(xMax, rect.left + cx + 4);
+-//             pane->rect = rect;
+-//             rect.left = rect.right + m_cxDefaultGap;
+-//         }
+-//     }
+-//     if (m_cxSizeBox != 0) {
+-//         m_rectSizeBox = rect;                    // the running rect
+-//         m_rectSizeBox.left = rect.right;
+-//         m_rectSizeBox.right = rect.right + min(m_cxSizeBox, rect.Height() + m_cyTopBorder);
+-//     } else ::SetRectEmpty(&m_rectSizeBox);
++    if (!impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(pThis, *cs)) return FALSE;
++    // The usual bar at the bottom needs no border of its own.
++    if ((pThis->m_dwStyle & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY)) == CBRS_BOTTOM) pThis->m_dwStyle &= ~(CBRS_BORDER_ANY | CBRS_BORDER_3D);
++    return TRUE;
++}
++
+ // Symbol: ?RecalcLayout@CMFCStatusBar@@MEAAXXZ
+ extern "C" void MS_ABI impl__RecalcLayout_CMFCStatusBar__MEAAXXZ(CMFCStatusBar* pThis) {
+-    if (pThis == nullptr || pThis->m_hWnd == nullptr) return;   // retail: AfxThrowInvalidArgException
+-    CMFCStatusBar& own = *pThis;
+-
+-    RECT rect;
+-    ::SetRectEmpty(&rect);
+-    ::GetClientRect(pThis->m_hWnd, &rect);
+-    CalcInsideRect(pThis, rect, TRUE);
+-
+-    own.m_cxSizeBox = std::min<int>(::GetSystemMetrics(SM_CXVSCROLL) + 1, rect.bottom - rect.top);
+-    CFrameWnd* pFrame = impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(pThis);
+-    if (pFrame != nullptr && ::IsZoomed(pFrame->m_hWnd)) own.m_cxSizeBox = 0;
+-    if (!(impl__GetStyle_CWnd__QEBAKXZ(pThis) & kSBARS_SIZEGRIP)) own.m_cxSizeBox = 0;
+-
+-    rect.right -= own.m_cxSizeBox;
+-    const int xMax = (own.m_cxSizeBox == 0) ? rect.right + pThis->m_cxRightBorder + 1 : rect.right;
+-
+-    SbPane* panes = Panes(pThis);
+-    if (pThis->m_nCount > 0 && panes != nullptr) {
+-        int cxExtra = (rect.right - rect.left) + pThis->m_cxDefaultGap;
+-        for (int i = 0; i < pThis->m_nCount; ++i) {
+-            cxExtra -= panes[i].cxText + panes[i].cxIcon + pThis->m_cxDefaultGap + 4;
+-            if (panes[i].cxText > 0 && panes[i].cxIcon > 0) cxExtra -= 4;
+-        }
+-        for (int i = 0; i < pThis->m_nCount; ++i) {
+-            SbPane& pane = panes[i];
+-            if (rect.left >= xMax) {
+-                ::SetRectEmpty(&pane.rect);
+-                continue;
+-            }
+-            int cx = pane.cxText + pane.cxIcon;
+-            if (pane.cxText > 0 && pane.cxIcon > 0) cx += 4;
+-            if ((pane.nStyle & kSBPS_STRETCH) && cxExtra > 0) {
+-                cx += cxExtra;
+-                cxExtra = 0;
+-            }
+-            rect.right = std::min<int>(xMax, rect.left + cx + 4);
+-            pane.rect = rect;
+-            rect.left = rect.right + pThis->m_cxDefaultGap;
+-        }
++    if (!pThis->m_hWnd) AfxThrowInvalidArgException();
++    const CRect inside = InsideRect(pThis);
++    CRect& box = pThis->m_rectSizeBox;
++    box.SetRectEmpty();
++    pThis->m_cxSizeBox = 0;
++    const CFrameWnd* frame = pThis->GetParentFrame();
++    const bool zoomed = frame && ::IsZoomed(frame->m_hWnd);
++    if (!zoomed && (::GetWindowLongW(pThis->m_hWnd, GWL_STYLE) & SBARS_SIZEGRIP)) {
++        pThis->m_cxSizeBox = std::min(inside.Height(), ::GetSystemMetrics(SM_CXVSCROLL) + 1);
++        if (pThis->m_cxSizeBox) box.SetRect(inside.right - pThis->m_cxSizeBox, inside.top, inside.right, inside.bottom);
++    }
++
++    // The first pane with the style takes the free room.
++    int room = inside.Width() - pThis->m_cxSizeBox;
++    int stretched = -1;
++    for (int i = 0; i < pThis->m_nCount; ++i) {
++        const auto& pane = *PanePtr(pThis, i);
++        room -= PaneWidth(pane) + (i ? pThis->m_cxDefaultGap : 0);
++        if (stretched < 0 && (pane.nStyle & SBPS_STRETCH)) stretched = i;
+     }
+ 
+-    if (own.m_cxSizeBox != 0) {
+-        own.m_rectSizeBox = rect;
+-        own.m_rectSizeBox.left = rect.right;
+-        own.m_rectSizeBox.right = rect.right +
+-            std::min<int>(own.m_cxSizeBox, (rect.bottom - rect.top) + pThis->m_cyTopBorder);
+-    } else {
+-        ::SetRectEmpty(own.m_rectSizeBox);
++    // Panes behind the end are not shown, and the size box follows the last one.
++    const int limit = pThis->m_cxSizeBox ? box.left : inside.right + pThis->m_cxRightBorder + 1;
++    const CMFCStatusBarPaneInfo* last = nullptr;
++    int left = inside.left;
++    for (int i = 0; i < pThis->m_nCount; ++i) {
++        auto& pane = *PanePtr(pThis, i);
++        const int right = left + PaneWidth(pane) + (i == stretched ? std::max(room, 0) : 0);
++        ::SetRectEmpty(&pane.rect);
++        if (left < limit) {
++            ::SetRect(&pane.rect, left, inside.top, std::min(right, limit), inside.bottom);
++            last = &pane;
++        }
++        left = right + pThis->m_cxDefaultGap;
+     }
++    if (pThis->m_cxSizeBox && last) box.OffsetRect(last->rect.right - box.left, 0);
+ }
+ 
+-// CMFCStatusBar::SetIndicators(const UINT*, int) -- retail RVA 0x1340e0.  Transcribed:
+-//     for (i = 0; i < m_nCount; i++) { SetPaneText(i, NULL, FALSE); SetPaneIcon(i, (HICON)NULL, FALSE); SetTipText(i, NULL); }
+-//     if (!AllocElements(nIDCount, sizeof(CMFCStatusBarPaneInfo))) return FALSE;   // 0xa18c0
+-//     BOOL bResult = TRUE;
+-//     if (lpIDArray != NULL) {
+-//         HFONT hFont = GetCurrentFont(); ENSURE(hFont != NULL);        // throws at 0x134387
+-//         CString strText;
+-//         CClientDC dcScreen(NULL);
+-//         HGDIOBJ hOldFont = ::SelectObject(dcScreen.m_hDC, hFont);
+-//         for (i = 0; i < nIDCount; i++) {
+-//             p = _GetPanePtr(i); if (!p) { <release dc, strText>; return FALSE; }   // 0x134342, no RecalcLayout
+-//             <zero-fill p; clrText = clrBackground = -1; nProgressTotal = -1;
+-//              clrProgressBar = clrProgressBarDest = clrProgressText = -1>
+-//             p->nID = lpIDArray[i];
+-//             if (p->nID != 0) {
+-//                 HINSTANCE hInst = AfxFindStringResourceHandle(p->nID);   // 0x2aee00
+-//                 if (hInst == NULL || !strText.LoadString(hInst, p->nID)) { bResult = FALSE; break; }
+-//                 SIZE size; ::GetTextExtentPoint32W(dcScreen.m_hDC, strText, strText.GetLength(), &size);
+-//                 p->cxText = size.cx;
+-//                 if (!SetPaneText(i, strText, FALSE)) { bResult = FALSE; break; }   // vslot 202
+-//             } else {
+-//                 p->cxText = ::GetSystemMetrics(SM_CXSCREEN) / 4;
+-//                 if (i == 0) p->nStyle |= (SBPS_STRETCH | SBPS_NOBORDERS);
+-//             }
+-//         }
+-//         if (hOldFont) ::SelectObject(dcScreen.m_hDC, hOldFont);
+-//     }
+-//     RecalcLayout();                                                    // vslot 134
+-//     return bResult;
+-// The string lookup is transcribed as retail does it: the exported
+-// AfxFindStringResourceHandle (featurepack/CMFC_misc_stubs.cpp:1251, a real
+-// body that walks resource handle / instance handle / main module) followed by
+-// CString::LoadString(HINSTANCE, UINT) (core/collections/CStringT.cpp:283).
+-// (An earlier revision called CString::LoadString(UINT) instead and claimed it
+-// performed the same search; OpenMFC's LoadString(UINT) only tries
+-// AfxGetResourceHandle()/AfxGetInstanceHandle(), so that claim was false.)
+ // Symbol: ?SetIndicators@CMFCStatusBar@@QEAAHPEBIH@Z
+ extern "C" int MS_ABI impl__SetIndicators_CMFCStatusBar__QEAAHPEBIH_Z(CMFCStatusBar* pThis, const unsigned int* lpIDArray, int nIDCount) {
+-    if (pThis == nullptr) return FALSE;
+-
+-    for (int i = 0; i < pThis->m_nCount; ++i) {
+-        pThis->SetPaneText(i, nullptr, FALSE);
+-        impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(pThis, i, nullptr, FALSE);
+-        impl__SetTipText_CMFCStatusBar__QEAAXHPEB_W_Z(pThis, i, nullptr);
+-    }
+-
+-    if (!AllocElements(pThis, nIDCount, static_cast<int>(sizeof(SbPane)))) return FALSE;
+-
+-    BOOL bResult = TRUE;
+-    if (lpIDArray != nullptr) {
+-        HFONT hFont = impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis);
+-        if (hFont == nullptr) return FALSE;   // retail: AfxThrowInvalidArgException
+-        CString strText;
+-        HDC hdcScreen = ::GetDC(nullptr);
+-        HGDIOBJ hOldFont = ::SelectObject(hdcScreen, hFont);
+-
+-        for (int i = 0; i < nIDCount; ++i) {
+-            SbPane* p = GetPanePtr(pThis, i);
+-            if (p == nullptr) {
+-                // retail 0x134342: release the DC and the string, return FALSE
+-                // without the RecalcLayout that the other failure paths run
+-                if (hOldFont) ::SelectObject(hdcScreen, hOldFont);
+-                ::ReleaseDC(nullptr, hdcScreen);
+-                return FALSE;
+-            }
+-            std::memset(p, 0, sizeof(*p));
+-            p->clrText = 0xFFFFFFFFul;
+-            p->clrBackground = 0xFFFFFFFFul;
+-            p->nProgressTotal = -1;
+-            p->clrProgressBar = 0xFFFFFFFFul;
+-            p->clrProgressBarDest = 0xFFFFFFFFul;
+-            p->clrProgressText = 0xFFFFFFFFul;
+-            p->nID = lpIDArray[i];
+-            if (p->nID != 0) {
+-                HINSTANCE hInst = static_cast<HINSTANCE>(
+-                    impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(p->nID));
+-                if (hInst == nullptr ||
+-                    !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(
+-                        &strText, hInst, p->nID)) {
+-                    bResult = FALSE;
+-                    break;
+-                }
+-                SIZE size = { 0, 0 };
+-                ::GetTextExtentPoint32W(hdcScreen, static_cast<const wchar_t*>(strText), strText.GetLength(), &size);
+-                p->cxText = size.cx;
+-                if (!pThis->SetPaneText(i, static_cast<const wchar_t*>(strText), FALSE)) {
+-                    bResult = FALSE;
+-                    break;
+-                }
+-            } else {
+-                p->cxText = ::GetSystemMetrics(SM_CXSCREEN) / 4;
+-                if (i == 0) p->nStyle |= (kSBPS_STRETCH | kSBPS_NOBORDERS);
++    ReleasePanes(pThis);
++    if (!impl__AllocElements_CPane__QEAAHHH_Z(pThis, nIDCount, sizeof(CMFCStatusBarPaneInfo))) return FALSE;
++    BOOL result = TRUE;
++    if (lpIDArray) {
++        const ScreenFont font(impl__GetCurrentFont_CMFCStatusBar__IEBAPEAUHFONT____XZ(pThis));
++        for (int i = 0; result && i < pThis->m_nCount; ++i) {
++            auto& pane = *new(PanePtr(pThis, i)) CMFCStatusBarPaneInfo;
++            pane.nID = lpIDArray[i];
++            if (!pane.nID) {
++                pane.cxText = ::GetSystemMetrics(SM_CXSCREEN) / 4;
++                if (i == 0) pane.nStyle = SBPS_STRETCH | SBPS_NOBORDERS;
++                continue;
+             }
++            CString text;
++            const auto module = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(pane.nID));
++            result = module && impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(&text, module, pane.nID);
++            if (!result) break;
++            pane.cxText = font.Width(text);
++            result = pThis->SetPaneText(i, text, FALSE);
+         }
+-
+-        if (hOldFont) ::SelectObject(hdcScreen, hOldFont);
+-        ::ReleaseDC(nullptr, hdcScreen);
+     }
+-
+     pThis->RecalcLayout();
+-    return bResult;
+-}
+-
+-// CMFCStatusBar::SetPaneAnimation(int, HIMAGELIST, UINT, BOOL) -- retail RVA 0x134a00:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     if (p->nFrameCount > 0) ::KillTimer(m_hWnd, p->nID);
+-//     if (p->hImage) { ::ImageList_Destroy(p->hImage); p->hImage = NULL; }
+-//     p->nFrameCount = p->nCurrFrame = 0;
+-//     if (hImageList == NULL || (p->nFrameCount = ::ImageList_GetImageCount(hImageList)) == 0) {
+-//         if (bUpdate) InvalidatePaneContent(nIndex);
+-//         return;
+-//     }
+-//     ::ImageList_GetIconSize(hImageList, &p->cxIcon, &p->cyIcon);
+-//     p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK /*0xff*/, 1, 1);
+-//     for (i = 0; i < p->nFrameCount; i++) {
+-//         HICON hIcon = ::ImageList_GetIcon(hImageList, i, ILD_TRANSPARENT);
+-//         ::ImageList_ReplaceIcon(p->hImage, -1, hIcon);
+-//         ::DestroyIcon(hIcon);
+-//     }
+-//     RecalcLayout();                                        // vslot 134
+-//     if (bUpdate) InvalidatePaneContent(nIndex);
+-//     ::SetTimer(m_hWnd, p->nID, nFrameRate, NULL);
+-// (The comctl32 entry points are delay-load wrappers in retail, resolved by
+-// their import-name strings at 0x342060/0x342078/0x33f630/0x33f658/0x33f618/0x33f338.)
++    return result;
++}
++
+ // Symbol: ?SetPaneAnimation@CMFCStatusBar@@QEAAXHPEAU_IMAGELIST@@IH@Z
+ extern "C" void MS_ABI impl__SetPaneAnimation_CMFCStatusBar__QEAAXHPEAU_IMAGELIST__IH_Z(
+     CMFCStatusBar* pThis, int nIndex, HIMAGELIST hImageList, unsigned int nFrameRate, int bUpdate) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    if (p->nFrameCount > 0) ::KillTimer(pThis->m_hWnd, p->nID);
+-    if (p->hImage != nullptr) {
+-        ::ImageList_Destroy(p->hImage);
+-        p->hImage = nullptr;
+-    }
+-    p->nFrameCount = 0;
+-    p->nCurrFrame = 0;
+-    if (hImageList == nullptr || (p->nFrameCount = ::ImageList_GetImageCount(hImageList)) == 0) {
+-        if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+-        return;
+-    }
+-    ::ImageList_GetIconSize(hImageList, &p->cxIcon, &p->cyIcon);
+-    p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 1);
+-    for (int i = 0; i < p->nFrameCount; ++i) {
+-        HICON hIcon = ::ImageList_GetIcon(hImageList, i, ILD_TRANSPARENT);
+-        ::ImageList_ReplaceIcon(p->hImage, -1, hIcon);
+-        ::DestroyIcon(hIcon);
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane) return;
++    ReleaseImage(pThis, *pane);
++    int cx = 0, cy = 0;
++    const int frames = hImageList && ::ImageList_GetIconSize(hImageList, &cx, &cy) ? ::ImageList_GetImageCount(hImageList) : 0;
++    if (frames > 0) {
++        pane->hImage = CreateImages(CSize(cx, cy), frames);
++        for (int i = 0; pane->hImage && i < frames; ++i) {
++            if (const HICON icon = ::ImageList_GetIcon(hImageList, i, ILD_NORMAL)) {
++                ::ImageList_AddIcon(pane->hImage, icon);
++                ::DestroyIcon(icon);
++            }
++        }
++        pane->nFrameCount = frames;
++        pane->cxIcon = cx;
++        pane->cyIcon = cy;
++        if (pThis->m_hWnd) ::SetTimer(pThis->m_hWnd, pane->nID, nFrameRate, nullptr);
++        pThis->RecalcLayout();
+     }
+-    pThis->RecalcLayout();
+     if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+-    ::SetTimer(pThis->m_hWnd, p->nID, nFrameRate, nullptr);
+ }
+ 
+-// CMFCStatusBar::SetPaneBackgroundColor(int, COLORREF, BOOL) -- retail RVA 0x134c50:
+-//     p = _GetPanePtr(nIndex); if (!p || p->clrBackground == clr) return;
+-//     p->clrBackground = clr; if (bUpdate) InvalidatePaneContent(nIndex);
+ // Symbol: ?SetPaneBackgroundColor@CMFCStatusBar@@QEAAXHKH@Z
+ extern "C" void MS_ABI impl__SetPaneBackgroundColor_CMFCStatusBar__QEAAXHKH_Z(CMFCStatusBar* pThis, int nIndex, unsigned long clrBackground, int bUpdate) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr || p->clrBackground == clrBackground) return;
+-    p->clrBackground = clrBackground;
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane || pane->clrBackground == clrBackground) return;
++    pane->clrBackground = clrBackground;
+     if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+ }
+ 
+-// CMFCStatusBar::SetPaneIcon(int, HBITMAP, COLORREF, BOOL) -- retail RVA 0x1348f0:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     SetPaneAnimation(nIndex, NULL, 0, FALSE);
+-//     if (hBmp == NULL) {
+-//         if (p->hImage) { ::ImageList_Destroy(p->hImage); }  p->hImage = NULL;
+-//         if (bUpdate) InvalidatePaneContent(nIndex);
+-//         return;
+-//     }
+-//     BITMAP bmp; ::GetObjectW(hBmp, sizeof(BITMAP), &bmp);
+-//     if (p->hImage == NULL) {
+-//         p->cxIcon = bmp.bmWidth; p->cyIcon = bmp.bmHeight;
+-//         p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 0);
+-//         RecalcLayout();                                              // vslot 134
+-//     } else ::ImageList_Remove(p->hImage, 0);      // wrapper 0x83704: `xor %edx,%edx`, index 0 hard-coded
+-//     HBITMAP hCopy = (HBITMAP)::CopyImage(hBmp, IMAGE_BITMAP, 0, 0, 0);
+-//     ::ImageList_AddMasked(p->hImage, hCopy, clrTransparent);
+-//     ::DeleteObject(hCopy);
+-//     if (bUpdate) InvalidatePaneContent(nIndex);
+ // Symbol: ?SetPaneIcon@CMFCStatusBar@@QEAAXHPEAUHBITMAP__@@KH@Z
+ extern "C" void MS_ABI impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHBITMAP____KH_Z(
+     CMFCStatusBar* pThis, int nIndex, HBITMAP hBmp, unsigned long clrTransparent, int bUpdate) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    impl__SetPaneAnimation_CMFCStatusBar__QEAAXHPEAU_IMAGELIST__IH_Z(pThis, nIndex, nullptr, 0, FALSE);
+-    if (hBmp == nullptr) {
+-        if (p->hImage != nullptr) ::ImageList_Destroy(p->hImage);
+-        p->hImage = nullptr;
+-        if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+-        return;
+-    }
+-    BITMAP bmp;
+-    std::memset(&bmp, 0, sizeof(bmp));
+-    ::GetObjectW(hBmp, sizeof(BITMAP), &bmp);
+-    if (p->hImage == nullptr) {
+-        p->cxIcon = bmp.bmWidth;
+-        p->cyIcon = bmp.bmHeight;
+-        p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 0);
+-        pThis->RecalcLayout();
+-    } else {
+-        ::ImageList_Remove(p->hImage, 0);   // retail removes image 0, not -1 (the list holds one image)
+-    }
+-    HBITMAP hCopy = static_cast<HBITMAP>(::CopyImage(hBmp, IMAGE_BITMAP, 0, 0, 0));
+-    ::ImageList_AddMasked(p->hImage, hCopy, clrTransparent);
+-    ::DeleteObject(hCopy);
+-    if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
++    BITMAP bitmap{};
++    if (hBmp) ::GetObjectW(hBmp, sizeof bitmap, &bitmap);
++    const CSize size(bitmap.bmWidth, bitmap.bmHeight);
++    SetPicture(pThis, nIndex, hBmp != nullptr, size, bUpdate,
++               [=](HIMAGELIST images) { AddBitmap(images, hBmp, size, clrTransparent); });
+ }
+ 
+-// CMFCStatusBar::SetPaneIcon(int, HICON, BOOL) -- retail RVA 0x1347d0:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     SetPaneAnimation(nIndex, NULL, 0, FALSE);
+-//     if (hIcon == NULL) {
+-//         if (p->hImage) ::ImageList_Destroy(p->hImage);  p->hImage = NULL;
+-//         if (bUpdate) InvalidatePaneContent(nIndex);
+-//         return;
+-//     }
+-//     ICONINFO ii; ::GetIconInfo(hIcon, &ii);
+-//     BITMAP bmp; ::GetObjectW(ii.hbmColor, sizeof(BITMAP), &bmp);
+-//     ::DeleteObject(ii.hbmColor); ::DeleteObject(ii.hbmMask);
+-//     if (p->hImage == NULL) {
+-//         p->cxIcon = bmp.bmWidth; p->cyIcon = bmp.bmHeight;
+-//         p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 0);
+-//         ::ImageList_ReplaceIcon(p->hImage, -1, hIcon);
+-//         RecalcLayout();                                              // vslot 134
+-//     } else ::ImageList_ReplaceIcon(p->hImage, 0, hIcon);
+-//     if (bUpdate) InvalidatePaneContent(nIndex);
+ // Symbol: ?SetPaneIcon@CMFCStatusBar@@QEAAXHPEAUHICON__@@H@Z
+ extern "C" void MS_ABI impl__SetPaneIcon_CMFCStatusBar__QEAAXHPEAUHICON____H_Z(
+     CMFCStatusBar* pThis, int nIndex, HICON hIcon, int bUpdate) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    impl__SetPaneAnimation_CMFCStatusBar__QEAAXHPEAU_IMAGELIST__IH_Z(pThis, nIndex, nullptr, 0, FALSE);
+-    if (hIcon == nullptr) {
+-        if (p->hImage != nullptr) ::ImageList_Destroy(p->hImage);
+-        p->hImage = nullptr;
+-        if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+-        return;
+-    }
+-    ICONINFO ii;
+-    std::memset(&ii, 0, sizeof(ii));
+-    ::GetIconInfo(hIcon, &ii);
+-    BITMAP bmp;
+-    std::memset(&bmp, 0, sizeof(bmp));
+-    ::GetObjectW(ii.hbmColor, sizeof(BITMAP), &bmp);
+-    ::DeleteObject(ii.hbmColor);
+-    ::DeleteObject(ii.hbmMask);
+-    if (p->hImage == nullptr) {
+-        p->cxIcon = bmp.bmWidth;
+-        p->cyIcon = bmp.bmHeight;
+-        p->hImage = ::ImageList_Create(p->cxIcon, p->cyIcon, ILC_COLORDDB | ILC_MASK, 1, 0);
+-        ::ImageList_ReplaceIcon(p->hImage, -1, hIcon);
+-        pThis->RecalcLayout();
+-    } else {
+-        ::ImageList_ReplaceIcon(p->hImage, 0, hIcon);
+-    }
+-    if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
++    SetPicture(pThis, nIndex, hIcon != nullptr, hIcon ? IconSize(hIcon) : CSize(0, 0), bUpdate,
++               [=](HIMAGELIST images) { ::ImageList_AddIcon(images, hIcon); });
+ }
+ 
+-// CMFCStatusBar::SetPaneInfo(int, UINT, UINT, int) -- retail RVA 0x134600:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     p->nID = nID; SetPaneStyle(nIndex, nStyle); SetPaneWidth(nIndex, cxWidth);
+ // Symbol: ?SetPaneInfo@CMFCStatusBar@@QEAAXHIIH@Z
+ extern "C" void MS_ABI impl__SetPaneInfo_CMFCStatusBar__QEAAXHIIH_Z(CMFCStatusBar* pThis, int nIndex, unsigned int nID, unsigned int nStyle, int cxWidth) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    p->nID = nID;
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane) return;
++    pane->nID = nID;
+     impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(pThis, nIndex, nStyle);
+-    impl__SetPaneWidth_CMFCStatusBar__QEAAXHH_Z(pThis, nIndex, cxWidth);
++    // The width on the screen decides: a stretched or clipped pane is measured again.
++    if (impl__GetPaneWidth_CMFCStatusBar__QEBAHH_Z(pThis, nIndex) == cxWidth + kPaneMargins) return;
++    // Painting may have changed the panes.
++    if (!(pane = PanePtr(pThis, nIndex))) return;
++    pane->cxText = std::max(cxWidth - IconRoom(*pane), 0);
++    LayoutAgain(pThis);
+ }
+ 
+-// CMFCStatusBar::SetPaneStyle(int, UINT) -- retail RVA 0x134430:
+-//     p = _GetPanePtr(nIndex); if (!p || p->nStyle == nStyle) return;
+-//     p->nStyle = nStyle;
+-//     ::InvalidateRect(m_hWnd, &p->rect, FALSE); ::UpdateWindow(m_hWnd);
+ // Symbol: ?SetPaneStyle@CMFCStatusBar@@QEAAXHI@Z
+ extern "C" void MS_ABI impl__SetPaneStyle_CMFCStatusBar__QEAAXHI_Z(CMFCStatusBar* pThis, int nIndex, unsigned int nStyle) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr || p->nStyle == nStyle) return;
+-    p->nStyle = nStyle;
+-    ::InvalidateRect(pThis->m_hWnd, &p->rect, FALSE);
+-    ::UpdateWindow(pThis->m_hWnd);
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane || pane->nStyle == nStyle) return;
++    pane->nStyle = nStyle;
++    Redraw(pThis, &pane->rect, FALSE);
+ }
+ 
+-// CMFCStatusBar::SetPaneTextColor(int, COLORREF, BOOL) -- retail RVA 0x134c10:
+-//     p = _GetPanePtr(nIndex); if (!p || p->clrText == clr) return;
+-//     p->clrText = clr; if (bUpdate) InvalidatePaneContent(nIndex);
+ // Symbol: ?SetPaneTextColor@CMFCStatusBar@@QEAAXHKH@Z
+ extern "C" void MS_ABI impl__SetPaneTextColor_CMFCStatusBar__QEAAXHKH_Z(CMFCStatusBar* pThis, int nIndex, unsigned long clrText, int bUpdate) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr || p->clrText == clrText) return;
+-    p->clrText = clrText;
++    auto* pane = PanePtr(pThis, nIndex);
++    if (!pane || pane->clrText == clrText) return;
++    pane->clrText = clrText;
+     if (bUpdate) impl__InvalidatePaneContent_CMFCStatusBar__QEAAXH_Z(pThis, nIndex);
+ }
+ 
+-// CMFCStatusBar::SetPaneWidth(int, int) -- retail RVA 0x1344d0:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     CRect rect; ::CopyRect(&rect, &p->rect);
+-//     int cxOld = rect.Width() - 4;
+-//     int cxText = cx - p->cxIcon; if (p->cxIcon > 0) cxText -= 4;
+-//     p->cxText = max(0, cxText);
+-//     if (cx != cxOld) {
+-//         RecalcLayout();                                   // vslot 134
+-//         ::InvalidateRect(m_hWnd, NULL, TRUE); ::UpdateWindow(m_hWnd);
+-//     }
+ // Symbol: ?SetPaneWidth@CMFCStatusBar@@QEAAXHH@Z
+ extern "C" void MS_ABI impl__SetPaneWidth_CMFCStatusBar__QEAAXHH_Z(CMFCStatusBar* pThis, int nIndex, int cx) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    const int cxOld = (p->rect.right - p->rect.left) - 4;
+-    int cxText = cx - p->cxIcon;
+-    if (p->cxIcon > 0) cxText -= 4;
+-    p->cxText = (cxText < 0) ? 0 : cxText;
+-    if (cx != cxOld) {
+-        pThis->RecalcLayout();
+-        ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
+-        ::UpdateWindow(pThis->m_hWnd);
+-    }
++    if (const auto* pane = PanePtr(pThis, nIndex))
++        impl__SetPaneInfo_CMFCStatusBar__QEAAXHIIH_Z(pThis, nIndex, pane->nID, pane->nStyle, cx);
+ }
+ 
+-// CMFCStatusBar::SetTipText(int, LPCTSTR) -- retail RVA 0x134d10:
+-//     p = _GetPanePtr(nIndex); if (!p) return;
+-//     if (p->lpszToolTip != NULL) {
+-//         if (pszTipText != NULL && lstrcmpW(p->lpszToolTip, pszTipText) == 0) return;
+-//         free(p->lpszToolTip);
+-//     } else if (pszTipText == NULL || *pszTipText == 0) return;
+-//     p->lpszToolTip = (pszTipText != NULL && *pszTipText != 0) ? _wcsdup(pszTipText) : NULL;
+-//     m_dwStyle |= CBRS_TOOLTIPS;                              // CBasePane +0x104
+ // Symbol: ?SetTipText@CMFCStatusBar@@QEAAXHPEB_W@Z
+ extern "C" void MS_ABI impl__SetTipText_CMFCStatusBar__QEAAXHPEB_W_Z(CMFCStatusBar* pThis, int nIndex, const wchar_t* pszTipText) {
+-    if (pThis == nullptr) return;
+-    SbPane* p = GetPanePtr(pThis, nIndex);
+-    if (p == nullptr) return;
+-    if (p->lpszToolTip != nullptr) {
+-        if (pszTipText != nullptr && ::lstrcmpW(p->lpszToolTip, pszTipText) == 0) return;
+-        std::free(p->lpszToolTip);
+-    } else if (pszTipText == nullptr || *pszTipText == 0) {
+-        return;
+-    }
+-    p->lpszToolTip = (pszTipText != nullptr && *pszTipText != 0) ? ::_wcsdup(pszTipText) : nullptr;
+-    pThis->m_dwStyle |= kCBRS_TOOLTIPS;
++    if (auto* pane = PanePtr(pThis, nIndex)) ReplaceText(pane->lpszToolTip, pszTipText);
+ }
+diff --git a/tests/build_ui_clients.py b/tests/build_ui_clients.py
+index 14ef06d1..6e89b83c 100644
+--- a/tests/build_ui_clients.py
++++ b/tests/build_ui_clients.py
+@@ -18,7 +18,7 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
+                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
+                'settings_store', 'document_templates', 'document_preview', 'user_tools',
+                'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+-               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
++               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
+ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
+                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
+ 
+@@ -133,13 +133,13 @@ def main():
+                 'frame_menu', 'winapp_ex', 'context_menus', 'document_templates', 'view_stubs',
+                 'settings_store', 'user_tools',
+                 'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+-                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
++                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+             libs.extend(['gdiplus.lib', 'oleacc.lib'])
+         if client == 'featurepack_visual':
+             libs.append('uxtheme.lib')
+         if client == 'sockets':
+             libs.append('ws2_32.lib')
+-        if client in ('internet_files', 'core_classes', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
++        if client in ('internet_files', 'core_classes', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+             libs.append('wininet.lib')
+         if client in SDK_CLIENTS:
+             options.append('/D_AFXDLL')
+diff --git a/tests/test_status_bar.cpp b/tests/test_status_bar.cpp
+new file mode 100644
+index 00000000..a63042ae
+--- /dev/null
++++ b/tests/test_status_bar.cpp
+@@ -0,0 +1,443 @@
++// CMFCStatusBar: panes, their layout, pictures, progress bars, drawing, messages and command state.
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxcontrolbars.h>
++#include <algorithm>
++#include <cstdio>
++#include <cstdlib>
++#include <random>
++#include <vector>
++
++static int failures = 0;
++#define CHECK(condition) do { if (!(condition)) { ++failures; std::printf("line %d: %s\n", __LINE__, #condition); } } while (0)
++
++template<class Action> static bool Throws(Action action) {
++    try { action(); }
++    catch (CInvalidArgException* error) { error->Delete(); return true; }
++    return false;
++}
++
++constexpr COLORREF kDefault = static_cast<COLORREF>(-1);
++constexpr COLORREF kBackground = RGB(10, 200, 30);
++static const UINT kIndicators[] = {0, ID_INDICATOR_CAPS, ID_INDICATOR_NUM, ID_INDICATOR_SCRL};
++
++class StatusBar : public CMFCStatusBar {
++public:
++    using CMFCStatusBar::CalcInsideRect;
++    using CMFCStatusBar::GetCurrentFont;
++    using CMFCStatusBar::DoPaint;
++    using CMFCStatusBar::OnDrawPane;
++    using CMFCStatusBar::OnToolHitTest;
++    using CMFCStatusBar::OnUpdateCmdUI;
++    using CMFCStatusBar::m_cxSizeBox;
++    using CMFCStatusBar::m_rectSizeBox;
++
++    int layouts = 0;
++    std::vector<CString> texts;
++
++    void RecalcLayout() override { ++layouts; CMFCStatusBar::RecalcLayout(); }
++    BOOL SetPaneText(int index, LPCTSTR text, BOOL update = TRUE) override {
++        texts.push_back(text ? text : _T("(none)"));
++        return CMFCStatusBar::SetPaneText(index, text, update);
++    }
++    CMFCStatusBarPaneInfo& Pane(int index) { return static_cast<CMFCStatusBarPaneInfo*>(m_pData)[index]; }
++    int Index(CPoint point) const {
++        const auto* pane = HitTest(point);
++        return pane ? static_cast<int>(pane - static_cast<CMFCStatusBarPaneInfo*>(m_pData)) : -1;
++    }
++    void Size(int cx, int cy) { ::MoveWindow(m_hWnd, 0, 0, cx, cy, FALSE); }
++    CRect Rect(int index) const { CRect rect(0, 0, 0, 0); GetItemRect(index, rect); return rect; }
++};
++
++class Frame : public CFrameWndEx {
++public:
++    bool handled = false;
++    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
++        if (code != CN_UPDATE_COMMAND_UI || !handled) return CFrameWndEx::OnCmdMsg(id, code, extra, info);
++        auto* ui = static_cast<CCmdUI*>(extra);
++        ui->Enable(id != ID_INDICATOR_NUM);
++        ui->SetCheck(id == ID_INDICATOR_CAPS);
++        if (id == ID_INDICATOR_SCRL) ui->SetText(_T("from the frame"));
++        return TRUE;
++    }
++};
++
++// Records what the bar asks for, and draws nothing but the background.
++struct Request { char kind; UINT id; CRect rect; int current, total; COLORREF color; BOOL text; };
++static std::vector<Request> requests;
++class Manager : public CMFCVisualManager {
++    DECLARE_DYNCREATE(Manager)
++public:
++    void OnFillBarBackground(CDC* dc, CBasePane*, CRect client, CRect, BOOL) override {
++        requests.push_back({'f', 0, client});
++        CBrush brush(kBackground);
++        ::FillRect(dc->GetSafeHdc(), client, brush);
++    }
++    void OnDrawStatusBarPaneBorder(CDC*, CMFCStatusBar*, CRect rect, UINT id, UINT) override { requests.push_back({'b', id, rect}); }
++    COLORREF GetStatusBarPaneTextColor(CMFCStatusBar*, CMFCStatusBarPaneInfo* pane) override {
++        requests.push_back({'t', pane->nID, pane->rect});
++        return kBackground;
++    }
++    void OnDrawStatusBarProgress(CDC*, CMFCStatusBar*, CRect rect, int total, int current, COLORREF bar, COLORREF, COLORREF, BOOL text) override {
++        requests.push_back({'p', 0, rect, current, total, bar, text});
++    }
++    void OnDrawStatusBarSizeBox(CDC*, CMFCStatusBar*, CRect rect) override { requests.push_back({'s', 0, rect}); }
++};
++IMPLEMENT_DYNCREATE(Manager, CMFCVisualManager)
++
++static std::vector<Request> Asked(char kind) {
++    std::vector<Request> found;
++    for (const auto& request : requests) if (request.kind == kind) found.push_back(request);
++    return found;
++}
++
++static HBITMAP SolidBitmap(int cx, int cy, COLORREF color) {
++    CWindowDC screen(nullptr);
++    CDC dc;
++    dc.CreateCompatibleDC(&screen);
++    const HBITMAP bitmap = ::CreateCompatibleBitmap(screen.GetSafeHdc(), cx, cy);
++    const HGDIOBJ old = ::SelectObject(dc.GetSafeHdc(), bitmap);
++    CBrush brush(color);
++    const RECT all = {0, 0, cx, cy};
++    ::FillRect(dc.GetSafeHdc(), &all, brush);
++    ::SelectObject(dc.GetSafeHdc(), old);
++    return bitmap;
++}
++
++// Paints the bar into a bitmap whose pixels can be asked for.
++class Canvas {
++public:
++    explicit Canvas(StatusBar& bar) {
++        CRect client;
++        bar.GetClientRect(client);
++        CWindowDC screen(nullptr);
++        dc.CreateCompatibleDC(&screen);
++        bitmap = ::CreateCompatibleBitmap(screen.GetSafeHdc(), client.Width(), client.Height());
++        old = ::SelectObject(dc.GetSafeHdc(), bitmap);
++        requests.clear();
++        bar.DoPaint(&dc);
++    }
++    ~Canvas() { ::SelectObject(dc.GetSafeHdc(), old); ::DeleteObject(bitmap); }
++    COLORREF At(int x, int y) { return ::GetPixel(dc.GetSafeHdc(), x, y); }
++private:
++    CDC dc;
++    HBITMAP bitmap;
++    HGDIOBJ old;
++};
++
++static void WithoutWindow() {
++    StatusBar bar;
++    CHECK(bar.GetCount() == 0 && bar.GetItemID(0) == 0 && bar.GetPaneStyle(0) == 0 && bar.GetPaneWidth(0) == 0);
++    CHECK(bar.GetPaneProgress(0) == -1 && bar.CommandToIndex(0) == -1 && bar.GetPaneText(0).IsEmpty() && bar.GetTipText(0).IsEmpty());
++    CHECK(!bar.SetPaneText(0, _T("text")) && !bar.GetDrawExtendedArea() && !bar.DoesAllowDynInsertBefore());
++    CHECK(Throws([&] { bar.Create(nullptr); }) && Throws([&] { bar.SetIndicators(kIndicators, 2); }));
++    CHECK(bar.GetCount() == 2);
++    CHECK(Throws([&] { bar.GetItemRect(0, nullptr); }));
++}
++
++// The bar belongs into a frame with a docking manager.
++static void Creation(StatusBar& bar, Frame& frame, bool sizable) {
++    CHECK(bar.Create(&frame));
++    CHECK(bar.GetDlgCtrlID() == AFX_IDW_STATUS_BAR && bar.GetParent() == &frame);
++    CHECK((bar.GetStyle() & (WS_CHILD | WS_CLIPSIBLINGS)) == (WS_CHILD | WS_CLIPSIBLINGS));
++    CHECK(((bar.GetStyle() & SBARS_SIZEGRIP) != 0) == sizable);
++    CHECK((static_cast<CBasePane&>(bar).GetPaneStyle() & (CBRS_ALIGN_ANY | CBRS_BORDER_ANY)) == CBRS_ALIGN_BOTTOM);
++    CHECK(::GetClassLongPtr(bar, GCL_STYLE) & CS_DBLCLKS);
++    CHECK(bar.SetIndicators(kIndicators, 4) && bar.GetCount() == 4);
++    for (int i = 0; i < 4; ++i) {
++        UINT id = 1, style = 1;
++        int width = -1;
++        bar.GetPaneInfo(i, id, style, width);
++        CHECK(id == kIndicators[i] && bar.GetItemID(i) == id && bar.CommandToIndex(id) == i && bar.GetPaneStyle(i) == style);
++        CHECK(style == static_cast<UINT>(i ? 0 : SBPS_STRETCH | SBPS_NOBORDERS) && width == bar.GetPaneWidth(i));
++        CString expected;
++        if (kIndicators[i]) CHECK(expected.LoadString(kIndicators[i]));
++        CHECK(bar.GetPaneText(i) == expected);
++    }
++}
++
++static void Texts(StatusBar& bar) {
++    CHECK(bar.SetPaneText(1, _T("one")) && bar.SetPaneText(1, _T("one")) && bar.GetPaneText(1) == _T("one"));
++    CString text(_T("kept"));
++    bar.GetPaneText(9, text);
++    CHECK(text == _T("kept") && !bar.SetPaneText(9, _T("x")) && !bar.SetPaneText(-1, _T("x")));
++    CHECK(bar.SetPaneText(1, nullptr) && bar.GetPaneText(1).IsEmpty());
++    bar.SetTipText(1, _T("tip"));
++    CHECK(bar.GetTipText(1) == _T("tip"));
++
++    // The text of the window is that of the pane without a command.
++    CHECK(bar.SendMessage(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(_T("window"))) == 0 && bar.GetPaneText(0) == _T("window"));
++    CHECK(bar.SendMessage(WM_GETTEXTLENGTH) == 6);
++    TCHAR buffer[20] = _T("untouched");
++    CHECK(bar.SendMessage(WM_GETTEXT, 0, reinterpret_cast<LPARAM>(buffer)) == 0 && buffer[0] == _T('u'));
++    CHECK(bar.SendMessage(WM_GETTEXT, 20, reinterpret_cast<LPARAM>(buffer)) == 7 && CString(buffer) == _T("window"));
++    CHECK(bar.SendMessage(WM_GETTEXT, 4, reinterpret_cast<LPARAM>(buffer)) == 4 && CString(buffer) == _T("win"));
++    bar.SetPaneInfo(0, 4321, 0, 10);
++    CHECK(bar.SendMessage(WM_SETTEXT, 0, reinterpret_cast<LPARAM>(_T("nobody"))) == -1 && bar.SendMessage(WM_GETTEXTLENGTH) == 0);
++}
++
++// Computes the places of the panes and compares.
++static bool LaidOut(StatusBar& bar) {
++    CRect inside;
++    bar.GetClientRect(inside);
++    bar.CalcInsideRect(inside, TRUE);
++    const int box = bar.GetStyle() & SBARS_SIZEGRIP ? std::min<int>(inside.Height(), ::GetSystemMetrics(SM_CXVSCROLL) + 1) : 0;
++    const int count = bar.GetCount(), gap = 2;
++    int room = inside.Width() - box - gap * (count - 1), stretched = -1;
++    std::vector<int> widths(count);
++    for (int i = 0; i < count; ++i) {
++        const auto& pane = bar.Pane(i);
++        widths[i] = pane.cxText + pane.cxIcon + (pane.cxText && pane.cxIcon ? 8 : 4);
++        room -= widths[i];
++        if (stretched < 0 && (pane.nStyle & SBPS_STRETCH)) stretched = i;
++    }
++    if (stretched >= 0 && room > 0) widths[stretched] += room;
++    const int limit = box ? inside.right - box : inside.right + 1;
++    int left = inside.left, end = inside.right - box;
++    bool same = bar.m_cxSizeBox == box;
++    for (int i = 0; i < count; ++i) {
++        CRect expected(0, 0, 0, 0);
++        if (left < limit) expected.SetRect(left, inside.top, end = std::min(left + widths[i], limit), inside.bottom);
++        same = same && bar.Rect(i) == expected && bar.GetPaneWidth(i) == expected.Width();
++        left += widths[i] + gap;
++    }
++    return same && (box ? bar.m_rectSizeBox == CRect(end, inside.top, end + box, inside.bottom) : bar.m_rectSizeBox.IsRectNull());
++}
++
++static void Layout(StatusBar& bar) {
++    std::mt19937 random(5);
++    const auto pick = [&](int low, int high) { return low + static_cast<int>(random() % (high - low + 1)); };
++    bool same = true;
++    for (int i = 0; i < 300 && same; ++i) {
++        CHECK(bar.SetIndicators(kIndicators, pick(1, 4)));
++        for (int k = 0; k < bar.GetCount(); ++k) {
++            bar.Pane(k).cxText = pick(0, 3) ? pick(1, 60) : 0;
++            bar.Pane(k).cxIcon = pick(0, 2) ? 0 : pick(1, 30);
++            bar.SetPaneStyle(k, pick(0, 2) ? 0 : SBPS_STRETCH);
++        }
++        bar.Size(pick(1, 300), pick(5, 40));
++        bar.RecalcLayout();
++        same = LaidOut(bar);
++    }
++    CHECK(same);
++
++    bar.SetIndicators(kIndicators, 3);
++    bar.Size(300, 25);
++    bar.SetPaneInfo(0, 0, SBPS_NOBORDERS, 30);
++    bar.SetPaneWidth(1, 40);
++    CHECK(bar.Pane(1).cxText == 40 && bar.GetPaneWidth(1) == 44 && bar.GetPaneWidth(0) == 34);
++    const int layouts = bar.layouts;
++    bar.SetPaneWidth(1, 40);
++    bar.SetPaneStyle(1, SBPS_POPOUT);
++    CHECK(bar.layouts == layouts && bar.GetPaneStyle(1) == SBPS_POPOUT);
++    bar.SetPaneWidth(1, -5);
++    CHECK(bar.layouts == layouts + 1 && bar.Pane(1).cxText == 0);
++
++    // The height follows the font and the highest picture.
++    CRect borders(0, 0, 0, 0);
++    bar.CalcInsideRect(borders, TRUE);
++    CClientDC dc(&bar);
++    const HGDIOBJ old = ::SelectObject(dc.GetSafeHdc(), bar.GetCurrentFont());
++    TEXTMETRIC metrics;
++    dc.GetTextMetrics(&metrics);
++    ::SelectObject(dc.GetSafeHdc(), old);
++    CHECK(bar.CalcFixedLayout(TRUE, TRUE) == CSize(32767, metrics.tmHeight + 4 - borders.Height()));
++    bar.Pane(1).cyIcon = metrics.tmHeight + 30;
++    CHECK(bar.CalcFixedLayout(FALSE, TRUE).cy == metrics.tmHeight + 34 - borders.Height());
++    bar.Pane(1).cyIcon = 0;
++}
++
++static void Places(StatusBar& bar) {
++    bar.SetIndicators(kIndicators, 3);
++    bar.Size(300, 25);
++    bar.SetPaneInfo(0, 0, SBPS_STRETCH, 30);
++    bar.SetPaneWidth(1, 40);
++    const CRect first = bar.Rect(0), second = bar.Rect(1);
++    CHECK(bar.Index(first.TopLeft()) == 0 && bar.Index(CPoint(first.right, first.top)) == -1 && bar.Index(second.CenterPoint()) == 1);
++    CHECK(bar.Index(CPoint(first.left, first.top - 1)) == -1);
++
++    TOOLINFO info = {sizeof info};
++    CHECK(bar.OnToolHitTest(second.CenterPoint(), &info) == -1);
++    bar.SetTipText(1, _T("tip"));
++    CHECK(bar.OnToolHitTest(second.CenterPoint(), &info) == ID_INDICATOR_CAPS);
++    CHECK(info.hwnd == bar.m_hWnd && second == info.rect && info.lpszText && CString(info.lpszText) == _T("tip"));
++    std::free(info.lpszText);
++
++    CRect area(1, 2, 3, 4);
++    CHECK(!bar.GetExtendedArea(area) && area == CRect(1, 2, 3, 4));
++    bar.SetDrawExtendedArea();
++    CHECK(bar.GetExtendedArea(area) && area == CRect(first.right, 0, 300, 25));
++    bar.SetPaneStyle(0, 0);
++    CHECK(!bar.GetExtendedArea(area));
++    bar.SetPaneStyle(0, SBPS_STRETCH);
++    bar.SetDrawExtendedArea(FALSE);
++
++    const auto hit = [&](int x, int y) {
++        CPoint point(x, y);
++        bar.ClientToScreen(&point);
++        return bar.SendMessage(WM_NCHITTEST, 0, MAKELPARAM(point.x, point.y));
++    };
++    CHECK(hit(20, 10) == HTCLIENT);
++    CHECK(hit(298, 20) == (bar.GetStyle() & SBARS_SIZEGRIP ? HTBOTTOMRIGHT : HTCLIENT));
++}
++
++static void Pictures(StatusBar& bar) {
++    bar.SetIndicators(kIndicators, 2);
++    bar.Size(300, 25);
++    bar.SetPaneInfo(0, 0, 0, 0);
++    bar.SetPaneInfo(1, ID_INDICATOR_CAPS, 0, 50);
++    const HBITMAP red = SolidBitmap(8, 6, RGB(255, 0, 0));
++    bar.SetPaneIcon(1, red);
++    CHECK(bar.Pane(1).hImage && bar.Pane(1).cxIcon == 8 && bar.Pane(1).cyIcon == 6 && bar.GetPaneWidth(1) == 66);
++    CRect rect = bar.Rect(1);
++    const int middle = rect.CenterPoint().y;
++    {
++        Canvas canvas(bar);
++        CHECK(canvas.At(rect.left + 2, middle) == RGB(255, 0, 0) && canvas.At(rect.left + 9, middle) == RGB(255, 0, 0));
++        CHECK(canvas.At(rect.left + 1, middle) == kBackground && canvas.At(rect.left + 10, middle) == kBackground);
++        CHECK(canvas.At(rect.left + 5, middle - 5) == kBackground && canvas.At(rect.left + 5, middle + 5) == kBackground);
++    }
++    bar.SetPaneIcon(1, red, RGB(255, 0, 0));
++    CHECK(Canvas(bar).At(rect.left + 5, middle) == kBackground);
++    CHECK(::GetObjectType(red) == OBJ_BITMAP);
++    bar.SetPaneIcon(1, static_cast<HICON>(nullptr));
++    CHECK(!bar.Pane(1).hImage && bar.Pane(1).cxIcon == 8);
++
++    // An animation shows its pictures one after the other.
++    const HBITMAP blue = SolidBitmap(8, 6, RGB(0, 0, 255));
++    const HIMAGELIST images = ::ImageList_Create(8, 6, ILC_COLOR24, 2, 1);
++    ::ImageList_Add(images, red, nullptr);
++    ::ImageList_Add(images, blue, nullptr);
++    bar.SetPaneAnimation(1, images, 1000000);
++    CHECK(bar.Pane(1).nFrameCount == 2 && bar.Pane(1).nCurrFrame == 0 && bar.Pane(1).hImage != images);
++    CHECK(Canvas(bar).At(rect.left + 5, middle) == RGB(255, 0, 0));
++    bar.SendMessage(WM_TIMER, ID_INDICATOR_CAPS);
++    CHECK(bar.Pane(1).nCurrFrame == 1 && Canvas(bar).At(rect.left + 5, middle) == RGB(0, 0, 255));
++    bar.SendMessage(WM_TIMER, ID_INDICATOR_CAPS);
++    CHECK(bar.Pane(1).nCurrFrame == 0);
++    bar.SetPaneAnimation(1, nullptr);
++    CHECK(!bar.Pane(1).hImage && bar.Pane(1).nFrameCount == 0 && ::ImageList_GetImageCount(images) == 2);
++    ::ImageList_Destroy(images);
++    ::DeleteObject(red);
++    ::DeleteObject(blue);
++}
++
++static void Drawing(StatusBar& bar) {
++    bar.SetIndicators(kIndicators, 3);
++    bar.Size(300, 25);
++    bar.SetPaneInfo(0, 0, SBPS_STRETCH, 30);
++    bar.SetPaneText(1, nullptr);
++    bar.SetPaneBackgroundColor(1, RGB(1, 2, 3));
++    const CRect rect = bar.Rect(1);
++    CHECK(Canvas(bar).At(rect.left, rect.top) == RGB(1, 2, 3));
++    CHECK(Asked('f').size() == 1 && Asked('f')[0].rect == CRect(0, 0, 300, 25));
++    CHECK(Asked('b').size() == 3 && Asked('b')[1].id == ID_INDICATOR_CAPS && Asked('b')[1].rect == rect);
++    CHECK(Asked('t').size() == 1 && Asked('t')[0].id == ID_INDICATOR_NUM);
++    CHECK(Asked('s').size() == (bar.GetStyle() & SBARS_SIZEGRIP ? 1u : 0u));
++
++    bar.EnablePaneProgressBar(1, 50, TRUE, RGB(4, 5, 6));
++    bar.SetPaneProgress(1, 20);
++    CHECK(bar.GetPaneProgress(1) == 20);
++    Canvas{bar};
++    auto progress = Asked('p');
++    CHECK(progress.size() == 1 && progress[0].current == 20 && progress[0].total == 50 && progress[0].color == RGB(4, 5, 6) && progress[0].text);
++    CRect inner(rect);
++    inner.DeflateRect(3, 2);
++    CHECK(progress.size() == 1 && progress[0].rect == inner);
++    bar.SetPaneProgress(1, 70);
++    CHECK(bar.GetPaneProgress(1) == 50);
++    bar.SetPaneProgress(1, -3);
++    CHECK(bar.GetPaneProgress(1) == 0);
++    bar.EnablePaneProgressBar(1, 50, TRUE, kDefault, RGB(7, 8, 9));
++    Canvas{bar};
++    progress = Asked('p');
++    CHECK(progress.size() == 1 && !progress[0].text && progress[0].color == afxGlobalData.clrHilite);
++    bar.EnablePaneProgressBar(1, -1);
++    CHECK(bar.GetPaneProgress(1) == 0);
++    Canvas{bar};
++    CHECK(Asked('p').empty());
++    CHECK(Throws([&] { CClientDC dc(&bar); bar.OnDrawPane(&dc, nullptr); }));
++}
++
++static void Commands(StatusBar& bar, Frame& frame) {
++    CHECK(bar.SetIndicators(kIndicators, 4));
++    frame.handled = true;
++    bar.OnUpdateCmdUI(&frame, TRUE);
++    frame.handled = false;
++    CHECK(bar.GetPaneStyle(0) == (SBPS_STRETCH | SBPS_NOBORDERS) && bar.GetPaneStyle(1) == SBPS_POPOUT);
++    CHECK(bar.GetPaneStyle(2) == SBPS_DISABLED && bar.GetPaneStyle(3) == 0 && bar.GetPaneText(3) == _T("from the frame"));
++
++    // Nobody handles this command.
++    bar.SetPaneInfo(1, 4321, 0, 20);
++    bar.OnUpdateCmdUI(&frame, FALSE);
++    CHECK(bar.GetPaneStyle(1) == 0);
++    bar.OnUpdateCmdUI(&frame, TRUE);
++    CHECK(bar.GetPaneStyle(1) == SBPS_DISABLED);
++
++    bar.Size(300, 25);
++    bar.SetPaneInfo(0, 0, 0, 20);
++    const CPoint point = bar.Rect(1).CenterPoint();
++    const auto posted = [&] {
++        bar.SendMessage(WM_LBUTTONDBLCLK, 0, MAKELPARAM(point.x, point.y));
++        MSG message;
++        return ::PeekMessage(&message, frame, WM_COMMAND, WM_COMMAND, PM_REMOVE) ? static_cast<int>(message.wParam) : -1;
++    };
++    CHECK(posted() == -1);
++    bar.EnablePaneDoubleClick();
++    CHECK(posted() == 4321);
++    bar.EnablePaneDoubleClick(FALSE);
++}
++
++static void Messages(StatusBar& bar) {
++    int layouts = bar.layouts;
++    bar.SendMessage(WM_SETFONT, reinterpret_cast<WPARAM>(::GetStockObject(SYSTEM_FONT)), FALSE);
++    CHECK(bar.layouts == layouts + 1 && bar.SendMessage(WM_GETFONT) == reinterpret_cast<LRESULT>(::GetStockObject(SYSTEM_FONT)));
++    bar.SendMessage(WM_SETFONT, 0, FALSE);
++    CHECK(bar.GetCurrentFont() == afxGlobalData.fontRegular.GetSafeHandle());
++
++    const bool sizable = (bar.GetStyle() & SBARS_SIZEGRIP) != 0;
++    bar.ModifyStyle(SBARS_SIZEGRIP, 0);
++    layouts = bar.layouts;
++    bar.ModifyStyle(0, SBARS_SIZEGRIP);
++    CHECK(bar.layouts == layouts + 1 && bar.m_cxSizeBox > 0);
++    if (!sizable) bar.ModifyStyle(SBARS_SIZEGRIP, 0);
++}
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    static CWinApp application;
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0)) return 1;
++    CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(Manager));
++
++    WithoutWindow();
++    static StatusBar bars[2];
++    for (int i = 0; i < 2; ++i) {
++        auto* frame = new Frame;
++        CHECK(frame->Create(nullptr, _T("frame"), i ? WS_OVERLAPPEDWINDOW : WS_POPUP, CRect(0, 0, 400, 300)));
++        auto& bar = bars[i];
++        Creation(bar, *frame, i == 1);
++        Texts(bar);
++        Layout(bar);
++        Places(bar);
++        Pictures(bar);
++        Drawing(bar);
++        Commands(bar, *frame);
++        Messages(bar);
++        bar.texts.clear();
++        frame->DestroyWindow();
++        CHECK(!bar.m_hWnd);
++        // The bar takes the text of its panes back when it goes.
++        CHECK(bar.texts.size() == 4 && bar.texts[3] == _T("(none)"));
++    }
++
++    auto* plain = new CFrameWnd;
++    CHECK(plain->Create(nullptr, _T("plain"), WS_POPUP, CRect(0, 0, 100, 100)));
++    {
++        StatusBar bar;
++        CHECK(Throws([&] { bar.Create(plain); }));
++    }
++    plain->DestroyWindow();
++
++    std::printf(failures ? "status bar: %d checks failed\n" : "status bar: all checks passed\n", failures);
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+-- 
+2.43.0
+

@@ -9,3 +9,14 @@ N='s/ cls 820/ cls/;/^ *px /d;s/mk000011111/mk000000000/;/^CRASH/d'
 cmpr(){ ./run-probe $1 ref > /tmp/sp1/$1.ref; our $1 $2; }
 our(){ ./run-probe $1 our > /tmp/sp1/$1.our; diff <(tail -n +2 /tmp/sp1/$1.ref|sed "$N") <(tail -n +2 /tmp/sp1/$1.our|sed "$N") | head -c ${2:-4000}; }
 b(){ ./build || kill -INT $$; }
+F () 
+{ 
+    sed "$N" $1 | sed 's/A.CanFloat$/x/;/ x$/d;/GetMin/d;/Icon 0/d;/SETFOCUS/d;/msg 7/d;/G.Recalc/d;/G text/d;/Gripper/d;/AfterP/d;/BeforeP/d;/CanFloat$/d'
+}
+rf () 
+{ 
+    ./run-probe $1 ref > /tmp/sp1/$1.ref;
+    ./run-probe $1 our > /tmp/sp1/$1.our;
+    grep -n "CRASH\|exit\|build" /tmp/sp1/$1.ref /tmp/sp1/$1.our | head -5;
+    python3 /tmp/sp1/first.py /tmp/sp1/$1.ref /tmp/sp1/$1.our
+}

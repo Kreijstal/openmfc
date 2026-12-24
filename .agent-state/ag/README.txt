@@ -5,3 +5,4 @@ State of the OpenMFC rewrite, saved by ag/save.sh. To set it up on a new machine
 4. Worktrees: S/master (branch work/msgmaps from origin/master, then git am master/*.patch, git apply master/worktree.diff), S/citree (branch ci-diagnostics = session branch).
 5. wine prefixes with wineboot: wp-probe, copies wp-probe2 wp-cl wp-dr. vt/go.sh builds (first time 10 minutes).
 6. ag/mk.sh N prepares workspace N for its batch.txt; copy work/N back over src and probes.
+Before every push also: bash $S/libs.sh (library tests; only ole_data_source and process_local fail on this machine)

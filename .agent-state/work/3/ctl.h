@@ -141,7 +141,7 @@ struct Ctl : COleControl {
     BOOL PreCreateWindow(CREATESTRUCT& cs) override { if (wclass) cs.lpszClass = wclass; BOOL b = COleControl::PreCreateWindow(cs); if (deep) L("precreate style%lx ex%lx %d,%d,%d,%d parent%d menu%d", cs.style, cs.dwExStyle, cs.x, cs.y, cs.cx, cs.cy, cs.hwndParent != nullptr, cs.hMenu != nullptr); return b; }
     void DoPropExchange(CPropExchange* p) override { L("DoPropExchange loading%d v%lx async%d", p->IsLoading(), p->GetVersion(), p->IsAsynchronous()); ExchangeVersion(p, 0x00020001); COleControl::DoPropExchange(p); PX_Long(p, L"Val", vals[0], 42); PX_String(p, L"Str", str, L"def"); }
     void OnResetState() override { L("OnResetState"); COleControl::OnResetState(); }
-    void OnDraw(CDC* dc, const CRect& b, const CRect& i) override { L("OnDraw %s inv %s opt%d", RS(&b), RS(&i), IsOptimizedDraw()); dc->Rectangle(b); }
+    void OnDraw(CDC* dc, const CRect& b, const CRect& i) override { L("OnDraw %s inv %s opt%d", RS(&b), RS(&i), IsOptimizedDraw()); if (deep && log) Log("vp %d,%d", dc->GetViewportOrg().x, dc->GetViewportOrg().y); dc->Rectangle(b); }
     void OnDrawMetafile(CDC* dc, const CRect& b) override { L("OnDrawMetafile %s", RS(&b)); COleControl::OnDrawMetafile(dc, b); }
     void DisplayError(SCODE s, LPCTSTR t, LPCTSTR src, LPCTSTR h, UINT n) override { L("DisplayError %lx '%ls' src%d help%d %u", s, t, src && *src, h && *h, n); }
     void OnSetClientSite() override { L("OnSetClientSite %d", m_pClientSite != nullptr); COleControl::OnSetClientSite(); }

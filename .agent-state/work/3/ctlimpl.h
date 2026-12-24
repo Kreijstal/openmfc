@@ -18,4 +18,5 @@ template <class F> void CrashInner(F& f) { __try { f(); } __except (CrashFilter(
 template <class F> void Crash(const char* n, F f) { Log("- %s", n); CrashInner(f); }
 CWinApp theApp;
 struct T { static void Run(); template <class D> static D* Mk() { auto* e = new D; ((Ctl*)e)->InitStockPropMask(); SHOW(((Ctl*)e)->GetStockPropMask()); return e; } };
-int main() { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(::GetModuleHandleW(nullptr), nullptr, L"", 0); AfxOleInit(); AfxEnableControlContainer(); T::Run(); printf("done\n"); ::TerminateProcess(::GetCurrentProcess(), 0); }
+static LONG WINAPI Last(EXCEPTION_POINTERS* p) { printf("DIED %lx\n", p->ExceptionRecord->ExceptionCode); ::TerminateProcess(::GetCurrentProcess(), 9); return 0; }
+int main() { setvbuf(stdout, nullptr, _IONBF, 0); SetUnhandledExceptionFilter(Last); AfxWinInit(::GetModuleHandleW(nullptr), nullptr, L"", 0); AfxOleInit(); AfxEnableControlContainer(); T::Run(); printf("done\n"); ::TerminateProcess(::GetCurrentProcess(), 0); }
