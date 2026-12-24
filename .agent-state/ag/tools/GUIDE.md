@@ -42,3 +42,5 @@ Finish with a short report: what is done, bugs of the old behaviour that you fou
 - Real Windows calls window procedures again inside SetWindowPos, SetParent, ShowWindow, DestroyWindow and SendMessage (e.g. WM_NCCALCSIZE) in more cases than Wine. Never hold a lock, an iterator or a reference into a container across such calls or across virtual calls; a std::mutex locked twice ends the program.
 
 - Wine swallows access violations inside window procedures; real Windows ends the program. A keep test must run without any line "CRASH" with both DLLs. Destroy windows explicitly before their C++ objects die.
+
+- Keep tests must not read members that Microsoft leaves uninitialised, and must compile with Microsoft's own compiler (a lambda must capture everything it uses).

@@ -214,10 +214,10 @@ public:
     ~DrawingManager() { impl___1CDrawingManager__UEAA_XZ(object_); }
     DrawingManager(const DrawingManager&) = delete;
     DrawingManager& operator=(const DrawingManager&) = delete;
-    // From the bottom to the top, or from the left to the right. The ends can
-    // keep their colour for some percent of the way.
-    void Gradient(CRect rect, COLORREF first, COLORREF last, BOOL up, int flatStart, int flatEnd) {
-        impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(object_, &rect, first, last, up, flatStart, flatEnd);
+    // From the bottom to the top, or from the left to the right. Some percent at
+    // the top or the left, and at the other end, can keep their colour.
+    void Gradient(CRect rect, COLORREF first, COLORREF last, BOOL up, int flatTopLeft, int flatEnd) {
+        impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(object_, &rect, first, last, up, flatTopLeft, flatEnd);
     }
     void Ellipse(const CRect& rect, COLORREF fill, COLORREF line) {
         impl__DrawEllipse_CDrawingManager__QEAAXAEBVCRect__KK_Z(object_, &rect, fill, line);
@@ -229,7 +229,7 @@ private:
     alignas(void*) unsigned char object_[16];
 };
 void Rise(CDC* dc, const CRect& rect, COLORREF bottom, COLORREF top, int flatTop = 0) {
-    DrawingManager(dc).Gradient(rect, bottom, top, TRUE, 0, flatTop);
+    DrawingManager(dc).Gradient(rect, bottom, top, TRUE, flatTop, 0);
 }
 void Across(CDC* dc, const CRect& rect, COLORREF left, COLORREF right, int flatLeft = 0) {
     DrawingManager(dc).Gradient(rect, left, right, FALSE, flatLeft, 0);
@@ -461,6 +461,90 @@ void RefreshCurrent() {
 
 } // namespace
 
+namespace {
+
+// Tabs in the style of OneNote have a slanted left side and a light upper half.
+// Each covers the end of the one before it.
+void DrawOneNoteTab(CMFCVisualManagerOffice2003* manager, CDC* dc, CRect rect, int index, bool active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = dc->GetSafeHdc();
+    const Palette& colors = Colors(manager);
+    const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP;
+    RECT clip{}, client{};
+    ::GetClipBox(target, &clip);
+    ::GetClientRect(tabs->GetSafeHwnd(), &client);
+    CRect area(0, 0, 0, 0);
+    tabs->GetTabsRect(area);
+
+    if (!top) rect.OffsetRect(0, -1);
+    CRect face = rect;
+    if (!top) ++face.top;
+    const int height = rect.Height();
+    // From the page to the outer edge.
+    const int inner = top ? rect.bottom : rect.top, outer = top ? rect.top : rect.bottom, bevel = top ? outer + 2 : outer - 2;
+    const POINT outline[] = {{rect.left, inner}, {rect.left + height, outer}, {rect.right - 2, outer}, {rect.right, bevel}, {rect.right, inner}};
+
+    struct Members : CMFCBaseTabCtrl { using CMFCBaseTabCtrl::m_iHighlighted; };
+    const COLORREF own = tabs->GetTabBkColor(index), color = own == CLR_INVALID ? Global().clrWindow : own;
+    const auto lighter = [](COLORREF base) { return impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(base, 1.22, 1.22, 1.22); };
+    COLORREF dark = color, light = lighter(color);
+    if (index == static_cast<const Members*>(tabs)->m_iHighlighted) {
+        dark = HighlightedItem(Of(manager));
+        light = lighter(dark);
+    } else if (own == CLR_INVALID && !active) {
+        dark = colors.toolBarDark;
+        light = colors.toolBarLight;
+    }
+
+    const auto excludeLeft = [&] { ::ExcludeClipRect(target, client.left, client.top, area.left - 1, client.bottom); };
+    const HRGN region = ::CreatePolygonRgn(outline, _countof(outline), ALTERNATE);
+    ::SelectClipRgn(target, region);
+    ::DeleteObject(region);
+    excludeLeft();
+    const int middle = face.CenterPoint().y;
+    Fill(dc, CRect(face.left, face.top, face.right, middle - 1), light);
+    Rise(dc, CRect(face.left, middle - 1, face.right, middle + 2), dark, light);
+    Fill(dc, CRect(face.left, middle + 2, face.right, face.bottom), dark);
+    ::SelectClipRgn(target, nullptr);
+
+    excludeLeft();
+    if (index > 0 && !active && index != tabs->GetFirstVisibleTabNum()) {
+        if (top) ::ExcludeClipRect(target, area.left, area.top, rect.left + height - 10, area.bottom + 1);
+        else ::ExcludeClipRect(target, area.left, area.top - 2, rect.left + height - 11, area.bottom);
+    }
+    {
+        const SolidPen pen(Global().clrBarDkShadow);
+        const HGDIOBJ old = ::SelectObject(target, pen);
+        ::Polyline(target, outline, _countof(outline));
+        ::SelectObject(target, old);
+    }
+    ::ExcludeClipRect(target, rect.right, area.top, area.right, area.bottom);
+    if (top) {
+        const SolidPen pen(Global().clrBarHilite);
+        Line(dc, rect.left + 1, rect.bottom, rect.left + height, rect.top + 1, pen);
+        Line(dc, rect.left + height, rect.top + 1, rect.right - 1, rect.top + 1, pen);
+    }
+    if (active) {
+        // The tab and the page have no line between them.
+        if (top) Fill(dc, CRect(rect.left + 2, rect.bottom, rect.right + 1, rect.bottom + 1), color);
+        else Fill(dc, CRect(rect.left + 1, rect.top, rect.right, rect.top + 1), color);
+    }
+
+    const HRGN visible = ::CreateRectRgnIndirect(&clip);
+    ::SelectClipRgn(target, visible);
+    ::DeleteObject(visible);
+    CRect content = rect;
+    content.left += height;
+    content.right -= 4;
+    if (!top) content.OffsetRect(4, 0);
+    const COLORREF text = active ? CLR_INVALID : tabs->GetTabTextColor(index);
+    const COLORREF old = text == CLR_INVALID ? CLR_INVALID : ::SetTextColor(target, text);
+    manager->OnDrawTabContent(dc, content, index, active, tabs, CLR_INVALID);
+    if (old != CLR_INVALID) ::SetTextColor(target, old);
+    ::SelectClipRgn(target, nullptr);
+}
+
+} // namespace
+
 // Symbol: ?OnDrawRibbonSliderChannel@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect)
@@ -569,8 +653,8 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rectTab, int iTab, int bIsActive,
     const CMFCBaseTabCtrl* pTabWnd)
 {
-    using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd);
+    if (!Plain() && pTabWnd && pTabWnd->IsOneNoteStyle()) DrawOneNoteTab(pThis, pDC, rectTab, iTab, bIsActive != FALSE, pTabWnd);
+    else openmfc::detail::visual::DrawTab(openmfc::detail::visual::TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd);
 }
 
 // Symbol: ?OnDrawTabsButtonBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEAVCRect@@PEAVCMFCButton@@IPEAVCMFCBaseTabCtrl@@@Z

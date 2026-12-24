@@ -1486,11 +1486,9 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
     pane->m_pDockBarRow = nullptr;
     pane->ReleaseFloatingFrame();
     if (source && source != manager) RemoveDockingPane(source, pane);
-    const DWORD side = target->GetCurrentAlignment();
     pane->m_pDockSite = reinterpret_cast<CDockSite*>(owner);
-    pane->m_dwStyle = (pane->m_dwStyle & ~(CBRS_FLOATING | CBRS_ALIGN_ANY)) | side;
-    // Its own side is that at the target.
-    pane->SetPaneAlignment(alignment);
+    // The pane keeps the side of the frame where it was before.
+    pane->m_dwStyle &= ~CBRS_FLOATING;
     RememberParent(*pane, *owner);
     if (manager) RegisterDockedPane(*manager, *pane);
     pane->EnableGripper(TRUE);
