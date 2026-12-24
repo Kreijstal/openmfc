@@ -139,7 +139,7 @@ static void TestDialog() {
     constexpr COLORREF other = RGB(1, 2, 3);
     LOGBRUSH face{};
     afxGlobalData.brBtnFace.GetLogBrush(&face);
-    const auto clear = [&dc, &client] { dc.FillSolidRect(0, 0, client.right + 5, client.bottom + 5, other); };
+    const auto clear = [&] { dc.FillSolidRect(0, 0, client.right + 5, client.bottom + 5, other); };
     clear();
     CHECK(pane.OnEraseBkgnd(&dc));
     CHECK(dc.GetPixel(0, 0) == face.lbColor && dc.GetPixel(client.right - 1, client.bottom - 1) == face.lbColor);
