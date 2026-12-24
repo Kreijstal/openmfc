@@ -28,7 +28,6 @@
 - Saving a live ribbon bar without a window: Microsoft writes an empty CATEGORY_MAIN, ours the categories (probe u2 of batch 39); test_ribbon_xml expects ours: check with Microsoft's DLL
 - Batches with visual managers (Office2003, VS2008, 2007, Windows): unmarked helpers (DM_Blend255, x.c110 ...) are transcribed too: strip them before an agent starts
 - !! USER VISIBLE: openmfc.rc lacks dialog templates of the customize pages (Commands, Options, ...): CMFCToolBarsCustomizeDialog::Create throws CResourceException without the program's own afxribbon.rc. Write own templates
-- !! USER VISIBLE: CPropertySheet::PreTranslateMessage must destroy a modeless sheet when PSM_GETCURRENTPAGEHWND returns null (X leaves an empty sheet); OnSysCommand(SC_CLOSE) bypasses WM_CLOSE
 - CPropertySheet::Create on failure calls PostNcDestroy; Microsoft's does not
 - CMFCToolBarButton::CopyFrom must call the virtual SetImage; IsEditable must check the user tools entry command (then remove the check in CMFCToolBarsCustomizeDialog::AddButton)
 - Submenu items of CMFCToolBarMenuButton get no images; button properties dialog does not send AFX_WM_RESETTOOLBAR; CMFCOutlookBarToolBar not disabled during customization; CMDIFrameWndEx::Create: MDI client not subclassed, no tab control; customize mode causes no RecalcLayout
@@ -36,7 +35,6 @@
 - test_ole_binding crashes at random with Microsoft's DLL on Windows (1 of 41, 5 of 60): cause unknown, perhaps a write past a heap block in the test itself (write at a page boundary seen); the reference run repeats it
 - CMFC_misc_stubs.cpp: comments with registers / "real MFC"
 - CDockBar::OnEraseBkgnd: REBAR background unchecked with a gradient theme on real Windows
-- !! USER VISIBLE: DDX_Text for numbers accepts "abc" and empty text as 0; Microsoft shows a prompt and throws CUserException; overflow wraps (99999999999 -> 1215752191); DDV_MinMaxInt and DDV_MaxChars fail without their message box (detail/DdxCore.h, core/runtime/DdxExchange.cpp)
 - CDialogEx::PreTranslateMessage must call CDialogImpl::PreTranslateMessage (keys do not reach an open menu)
 - AfxMessageBox(UINT,...): help id -1 must become the prompt id
 - COleCurrency::Format of an invalid value; CRecordset constructor leaves m_bDeleted uninitialised; CDateTimeCtrl::SetRange(COleDateTime) ignores the status
@@ -81,7 +79,6 @@
 - !! m_ActivateFlag of Office2007/Windows7 must be CMap<HWND,HWND,BOOL,BOOL> as in the public header; a derived program that reads it crashes
 - CMFCRibbonDefaultPanelButton DrawImage -> OnDrawDefaultRibbonImage without icon; CMFCToolBarImages AddImage/loader reject vertical strips; CMFCToolBarMenuButton OnClick(NULL) must open the menu, m_DropDirection stays 0; MfccoreSupport visual manager copies (g_pVisualManager, SyncVisualManagerExports, FrameSolid, FillAndFrame, g_visual*, ApplyVisualPaletteForClass) obsolete once Office2007.cpp is rewritten; CDrawingManager::DrawShadow tiny rectangles
 - !! USER VISIBLE CMFCPopupMenuBar.cpp palette mode: plain CMFCToolBarButton items wrapped into m_bPaletteRows rows; menu with shortcuts 10 px wider; WM_INITMENUPOPUP goes to the message window/dialog
-- !! USER VISIBLE CDialogEx.cpp SetActiveMenu/OnCommand stubs, PreTranslateMessage only base: a click in the dialog does not close its menu; raw offsets there and in CMFCDropDownListBox.cpp
 - CMFCToolBar.cpp: click must call virtual OnClick, UpdateButton lacks TBBS_CHECKBOX, CalcSize missing at creation, vertical text buttons 40 instead of 38, status texts go to the message window
 - CFrameImpl.cpp ProcessMouseClick: virtual GetParentArea, WM_CLOSE to the active menu
 - dialogs without template font (CreateIndirect) are taller than Microsoft's
@@ -139,3 +136,4 @@
 - Batch 53 report, CMFCVisualManagerOfficeXP: OnUpdateSystemColors uses the virtual GetWindowColor (then drop the swap in Office2003); light selection: m_clrMenuItemBorder and pen at 84 %; OnDrawTasksGroupCaption text edge without arrow; OnDrawButtonBorder pressed button <= 5 px uses m_clrMenuItemBorder
 - CMFCVisualManager: bars with m_bIsDlgControl use brBtnFace/clrBtnShadow/clrBtnHilite (OnFillBarBackground, OnDrawPaneBorder, OnDrawBarGripper, OnDrawSeparator); RibbonCategoryColorToRGB pure colours at 8 bit/high contrast (FF0000 FF8000 FFFF00 00FF00 0000FF 000080 FF00FF as RGB); OnDrawRibbonCategoryTab bar from GetParentCategory()->GetParentRibbonBar(), dropped-down tab of a minimized ribbon is active; DrawSeparatedTab active text clrBarText (clrBtnText on dialogs); slanted DrawTab passes a clrBtnFace brush for an active tab without own colour; shared functions use GetInstance() instead of the object
 - CMFCBaseVisualManager: OpenThemeData with the main window's handle; DrawStatusBarProgress chunk deflated by 3; FillReBarPane part 0 over the parent's rectangle without clip; GetStandardWindowsTheme with a hooked Luna name NonStandard vs Blue; CMFCMenuBar::GetColumnWidth uses m_sizeButton
+- !! Batch 2 report: COlePropertyPage needs the public member CPtrArray m_arrayDDP directly after CDialog (DDP_* writes there); afxwin.h real CDialogEx members (detail/DialogExMembers.h has them); openmfc.rc has no dialog resources (30721 new document type, customize pages, print preview); AfxGetModuleState()->m_bDLL is FALSE in ours for a normal program (TRUE in Microsoft's); PSH wizard 2 px taller; CFindReplaceDialog lpstrReplaceWith
