@@ -1,3 +1,58 @@
+From 351594f009549836dff0eae6a68f04a4a57635e6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 21:04:59 +0000
+Subject: [PATCH 4/4] Correct docking, tabbed panes and numbers in dialogs
+
+Docked, tabbed and hidden panes now keep their places, groups and sizes, and
+smart docking has its own implementation. Tabs that were hidden together come
+back together.
+
+Found on Windows:
+- Dialog fields show decimal numbers in the same form as MFC, whatever the
+  runtime library does. Integers that do not fit in 64 bits are limited.
+- The close command of a modeless property sheet sends WM_CLOSE.
+- CCmdTarget::EnumOleVerbs rejects a null pointer again.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/dialog/CDataExchange.cpp      |    5 +-
+ phase4/src/core/dialog/CPropertySheet.cpp     |   10 +-
+ phase4/src/core/runtime/CCmdTargetVerbs.cpp   |    1 +
+ phase4/src/core/runtime/DdxExchange.cpp       |   25 +-
+ phase4/src/detail/DockingState.h              |   12 +
+ phase4/src/detail/PaneContainers.h            |    3 +
+ phase4/src/detail/RealText.h                  |   42 +
+ .../featurepack/docking/CBaseTabbedPane.cpp   |  915 +++++---------
+ .../src/featurepack/docking/CDockablePane.cpp |  245 +++-
+ .../featurepack/docking/CDockingManager.cpp   |  191 +--
+ .../docking/CMultiPaneFrameWnd.cpp            |   66 +-
+ phase4/src/featurepack/docking/CPane.cpp      |  119 +-
+ .../featurepack/docking/CPaneContainer.cpp    |  107 +-
+ .../docking/CPaneContainerManager.cpp         |   23 +-
+ .../src/featurepack/docking/CPaneDivider.cpp  |    8 +-
+ .../src/featurepack/docking/CPaneFrameWnd.cpp |   42 +-
+ .../docking/CRecentDockSiteInfo.cpp           |  564 ++-------
+ .../docking/CSmartDockingGroupGuide.cpp       |  587 ++-------
+ .../docking/CSmartDockingManager.cpp          | 1059 +++++++----------
+ .../docking/CSmartDockingStandaloneGuide.cpp  |  744 ++++--------
+ phase4/src/featurepack/docking/SmartDocking.h |  164 +++
+ .../featurepack/docking/SmartDockingDrag.h    |   21 +
+ phase4/src/featurepack/docking/Thunks.cpp     |   17 +-
+ .../src/featurepack/tabs/CMFCBaseTabCtrl.cpp  |    6 +
+ tests/build_ui_clients.py                     |    6 +-
+ tests/data_exchange_tests.h                   |   11 +-
+ tests/test_dialogs.cpp                        |    4 +-
+ tests/test_docking_layout.cpp                 |  261 ++++
+ tests/test_number_fields.cpp                  |    4 +-
+ tests/test_tabbed_pane.cpp                    |  303 +++++
+ 30 files changed, 2638 insertions(+), 2927 deletions(-)
+ create mode 100644 phase4/src/detail/RealText.h
+ create mode 100644 phase4/src/featurepack/docking/SmartDocking.h
+ create mode 100644 phase4/src/featurepack/docking/SmartDockingDrag.h
+ create mode 100644 tests/test_docking_layout.cpp
+ create mode 100644 tests/test_tabbed_pane.cpp
+
 diff --git a/phase4/src/core/dialog/CDataExchange.cpp b/phase4/src/core/dialog/CDataExchange.cpp
 index 8ef96fca..738be0e0 100644
 --- a/phase4/src/core/dialog/CDataExchange.cpp
@@ -153,6 +208,54 @@ index b9734110..68b7dd27 100644
 +// The pane goes to this container when it is added to the divider again.
 +void ReservePlace(CPane& pane, CPaneContainer& container);
  }
+diff --git a/phase4/src/detail/RealText.h b/phase4/src/detail/RealText.h
+new file mode 100644
+index 00000000..4a059c05
+--- /dev/null
++++ b/phase4/src/detail/RealText.h
+@@ -0,0 +1,42 @@
++#pragma once
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++
++namespace openmfc::detail {
++
++// A number as dialogs show it: like "%.*g", but a half is always rounded up in size.
++// _gcvt_s rounds that way too, but its result depends on the runtime library: "1.e-004"
++// for 0.0001 on Windows.
++inline std::string RealText(double value, int digits) {
++    char text[64]{};
++    if (!std::isfinite(value)) {
++        std::snprintf(text, sizeof(text), "%g", value);
++        return text;
++    }
++    if (digits < 1) digits = 1;
++    if (digits > 17) digits = 17;
++    int point = 1, negative = 0;            // the position of the decimal point in the digits
++    if (value != 0) ::_ecvt_s(text, value, digits, &point, &negative);
++    std::string number(text);
++    number.erase(number.find_last_not_of('0') + 1);
++    if (number.empty()) number = "0";
++
++    const int exponent = point - 1;
++    if (exponent < -4 || exponent >= digits) {
++        if (number.size() > 1) number.insert(1, ".");
++        char suffix[16];
++        std::snprintf(suffix, sizeof(suffix), "e%+03d", exponent);
++        number += suffix;
++    } else if (point <= 0) {
++        number.insert(0, "0." + std::string(-point, '0'));
++    } else if (number.size() > static_cast<size_t>(point)) {
++        number.insert(point, ".");
++    } else {
++        number.append(point - number.size(), '0');
++    }
++    return std::signbit(value) ? "-" + number : number;
++}
++
++}
 diff --git a/phase4/src/featurepack/docking/CBaseTabbedPane.cpp b/phase4/src/featurepack/docking/CBaseTabbedPane.cpp
 index 2f62edba..5bfec71d 100644
 --- a/phase4/src/featurepack/docking/CBaseTabbedPane.cpp
@@ -6181,6 +6284,203 @@ index 4273bf11..b5eba1f0 100644
  
  // Symbol: ?m_nBottomOffsetY@CSmartDockingStandaloneGuide@@1HB
  extern "C" int MS_ABI impl__m_nBottomOffsetY_CSmartDockingStandaloneGuide__1HB = 16;
+diff --git a/phase4/src/featurepack/docking/SmartDocking.h b/phase4/src/featurepack/docking/SmartDocking.h
+new file mode 100644
+index 00000000..590f7dd8
+--- /dev/null
++++ b/phase4/src/featurepack/docking/SmartDocking.h
+@@ -0,0 +1,164 @@
++#pragma once
++// The smart docking classes with the members of afxsmartdockingguide.h,
++// afxsmartdockinghighlighterwnd.h and afxsmartdockingmanager.h. Their functions
++// are exported; the constructors install the tables of ClassTableData.cpp.
++
++#include "openmfc/afxmfc.h"
++#include "detail/CSmartDockingInfoSupport.h"
++#include "featurepack/docking/SmartDockingGroupSupport.h"
++
++#include <cstring>
++
++namespace openmfc::detail {
++
++// CSmartDockingStandaloneGuide::SDMarkerPlace
++enum GuidePlace {
++    NoGuide = -1,
++    LeftGuide, RightGuide, TopGuide, BottomGuide,
++    CentralLeftGuide, CentralRightGuide, CentralTopGuide, CentralBottomGuide, CentralMiddleGuide,
++    GuideCount
++};
++
++// The exported functions take a CPoint as one integer.
++inline CPoint UnpackPoint(long long packed) {
++    CPoint point;
++    std::memcpy(&point, &packed, sizeof(point));
++    return point;
++}
++
++struct SmartDockingGuideWindow : CWnd {   // CSmartDockingStandaloneGuideWnd
++    HBITMAP m_hbmpFace;
++    COLORREF m_clrFrame;
++    BOOL m_bIsDefaultImage;
++    BOOL m_bIsHighlighted;
++    BOOL m_bIsVert;
++};
++
++struct SmartDockingHighlighter : CWnd {   // CSmartDockingHighlighterWnd
++    CWnd* m_pWndOwner;
++    CWnd* m_pDockingWnd;
++    CRect m_rectLast;
++    CRect m_rectTab;
++    BOOL m_bTabbed;
++    BOOL m_bShown;
++    BOOL m_bUseThemeColorInShading;
++};
++
++class GuideImage : public CMFCToolBarImages {
++public:
++    GuideImage() { m_bMapTo3DColors = TRUE; }
++
++    void SetLightPercentage(int percentage) { m_nLightPercentage = percentage; }
++    void Prepare(COLORREF transparent, bool alwaysLight);
++    // The whole bitmap is one image.
++    void LoadSingle(UINT resource);
++    void AddSingle(HBITMAP bitmap);
++    bool IsEmpty() const { return m_hbmImageWell == nullptr; }
++    CSize BitmapSize() const;
++    void DrawAt(CDC& dc, CPoint position, BYTE alpha);
++};
++
++class SmartDockingGuide : public CObject {   // CSmartDockingStandaloneGuide
++public:
++    SmartDockingGuide();
++    ~SmartDockingGuide() override;
++
++    void Create(int place, CWnd* owner);
++    void Destroy();
++    void Show(BOOL show);
++    void AdjustPos(const RECT& host);
++    void Highlight(BOOL highlighted);
++    BOOL IsPtIn(CPoint point) const;
++    void InitImages(const S_Csmartdockinginfo& params);
++
++    int m_nSideNo = NoGuide;
++    // Its exported constructor and destructor build and destroy the window object.
++    union { SmartDockingGuideWindow m_wndBmp; };
++    GuideImage m_Image;
++    GuideImage m_ImageHot;
++    CRgn m_Rgn;
++    int m_cx = -1;
++    int m_cy = -1;
++    BOOL m_bHiLited = FALSE;
++    BOOL m_bLayered = FALSE;
++    BOOL m_bIsDefaultImage = TRUE;
++
++protected:
++    void SetRegionFromImage();
++};
++
++struct SmartDockingCentralGroup;
++
++class SmartDockingGroupGuide : public SmartDockingGuide {   // CSmartDockingGroupGuide
++public:
++    void Create(int place, SmartDockingCentralGroup* centralGroup);
++    void DestroyImages();
++    void Draw(CDC& dc, BOOL alpha);
++    void Highlight(BOOL highlighted);
++    BOOL IsPtIn(CPoint point) const;
++    void SetVisible(BOOL visible, BOOL redraw);
++
++    SmartDockingCentralGroup* m_pCentralGroup = nullptr;
++    COLORREF m_clrFrame = CLR_INVALID;
++    CPen m_penFrame;
++    CPen m_penHighlight;
++    int m_nOffsetX = 0;
++    int m_nOffsetY = 0;
++    BOOL m_bVisible = TRUE;
++
++private:
++    CWnd* GroupWindow() const;
++    void DrawFrame(CDC& dc);
++};
++
++struct SmartDockingCentralGroup : CObject {   // CSmartDockingGroupGuidesManager
++    SmartDockingGroupWindow m_Wnd;
++    SmartDockingGroupGuide m_arMarkers[5];
++    CMFCToolBarImages m_Image;
++    CRgn m_rgnBase;
++    BOOL m_bCreated;
++    BOOL m_bMiddleIsOn;
++    BOOL m_bLayered;
++};
++
++class SmartDockingManager : public CObject {   // CSmartDockingManager
++public:
++    SmartDockingManager();
++    ~SmartDockingManager() override;
++
++    void Create(CWnd* owner, CRuntimeClass* guideClass, CRuntimeClass* centralGroupClass);
++    void Destroy();
++    void Start(CWnd* dockingWindow);
++    void Stop();
++    void Show(BOOL show);
++    void OnMouseMove(CPoint point);
++    void OnPosChange();
++    void SetOuterRect(CRect outer);
++    void MoveCentralGroup(const RECT& bounds, int middle, DWORD enabledAlignment);
++    void ShowCentralGroup(BOOL show, DWORD enabledAlignment);
++    void ShowPlaceAt(const RECT& place);
++    void ShowTabbedPlaceAt(const CRect& place, int tabOffset, int tabWidth, int tabHeight);
++    void HidePlace();
++    void CauseCancelMode();
++    bool IsStarted() const { return m_bCreated && m_bStarted; }
++    int HighlightedPlace() const { return m_nHiliteSideNo; }
++
++private:
++    bool IsUnder(int place, CPoint point) const;
++    void EnableCentralGuides(DWORD enabledAlignment);
++
++    BOOL m_bStarted = FALSE;
++    BOOL m_bCreated = FALSE;
++    BOOL m_bShown = FALSE;
++    BOOL m_bCentralGroupShown = FALSE;
++    CWnd* m_pwndOwner = nullptr;
++    CWnd* m_pDockingWnd = nullptr;
++    DWORD m_dwEnabledAlignment = 0;
++    CRect m_rcOuter;
++    union { SmartDockingHighlighter m_wndPlaceMarker; };
++    CObject* m_arMarkers[GuideCount]{};   // the first four belong to the manager, the others to the central group
++    SmartDockingCentralGroup* m_pCentralGroup = nullptr;
++    int m_nHiliteSideNo = NoGuide;
++};
++
++} // namespace openmfc::detail
+diff --git a/phase4/src/featurepack/docking/SmartDockingDrag.h b/phase4/src/featurepack/docking/SmartDockingDrag.h
+new file mode 100644
+index 00000000..7482b980
+--- /dev/null
++++ b/phase4/src/featurepack/docking/SmartDockingDrag.h
+@@ -0,0 +1,21 @@
++#pragma once
++// Connects the drag of a floating frame with the smart docking guides.
++
++#include "detail/MfccoreSupport.h"
++#include "detail/MultiPaneFrameSupport.h"
++
++namespace openmfc::detail {
++
++// The user drags a frame with panes in the smart mode: the guides follow the mouse, and the highlighted
++// one names the place where the panes dock when the button is released. The frame does not move while a
++// guide is highlighted: then the first function returns TRUE. The second one is for a frame that has moved.
++bool FollowSmartGuide(CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point);
++void MoveSmartGuides(CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point);
++mfccore::DockingDrop SmartDockingDrop(const CDockingManager& manager, const CMultiPaneFrameWnd& frame, CPoint point);
++void StopSmartDocking(CDockingManager& manager);
++// The public member that keeps the guides of the manager.
++CObject** SmartDockingSlot(const CDockingManager& manager);
++// Docks the panes of a frame. The result is FALSE when the place does not accept them.
++bool DockFrameAt(CMultiPaneFrameWnd& frame, const mfccore::DockingDrop& drop);
++
++} // namespace openmfc::detail
 diff --git a/phase4/src/featurepack/docking/Thunks.cpp b/phase4/src/featurepack/docking/Thunks.cpp
 index 36274ced..bc4f8f80 100644
 --- a/phase4/src/featurepack/docking/Thunks.cpp
@@ -6324,6 +6624,273 @@ index 84e9cfd9..ba7b2946 100644
      Page only(60);
      Sheet ended;
      ended.AddPage(&only);
+diff --git a/tests/test_docking_layout.cpp b/tests/test_docking_layout.cpp
+new file mode 100644
+index 00000000..1bd88c3d
+--- /dev/null
++++ b/tests/test_docking_layout.cpp
+@@ -0,0 +1,261 @@
++// Docking from end to end: where the panes and the view of a frame are after docking, hiding, floating,
++// automatic hiding and dragging in the three docking modes.
++// Runs with OpenMFC and with Microsoft's DLL.
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxcontrolbars.h>
++#include <stdio.h>
++
++namespace {
++int failures = 0;
++#define CHECK(condition) \
++    do { if (!(condition)) { ++failures; printf("FAILED line %d: %s\n", __LINE__, #condition); } } while (0)
++
++class App : public CWinAppEx {
++public:
++    App() { SetRegistryKey(L"OpenMfcDockingLayoutTest"); }
++} app;
++
++class Pane : public CDockablePane {
++public:
++    using CDockablePane::Dock;
++    BOOL Make(CWnd& parent, LPCWSTR name, UINT id, CSize size = CSize(150, 120), DWORD side = CBRS_LEFT) {
++        const BOOL created = Create(name, &parent, CRect(CPoint(0, 0), size), TRUE, id,
++            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | side | CBRS_FLOAT_MULTI);
++        EnableDocking(CBRS_ALIGN_ANY);
++        return created;
++    }
++};
++
++class Frame : public CFrameWndEx {
++public:
++    CWnd view;
++    CSize client;
++
++    BOOL Make() {
++        if (!Create(nullptr, L"Docking layout test", WS_OVERLAPPEDWINDOW, CRect(20, 20, 820, 620)) ||
++            !view.Create(AfxRegisterWndClass(0), L"", WS_CHILD | WS_VISIBLE, CRect(0, 0, 1, 1), this, AFX_IDW_PANE_FIRST)) return FALSE;
++        EnableDocking(CBRS_ALIGN_ANY);
++        EnableAutoHidePanes(CBRS_ALIGN_ANY);
++        ShowWindow(SW_SHOW);
++        SetForegroundWindow();
++        CRect bounds;
++        GetClientRect(bounds);
++        client = bounds.Size();
++        RecalcLayout();
++        return TRUE;
++    }
++    CRect Place(const CWnd& window) const {
++        CRect bounds;
++        window.GetWindowRect(bounds);
++        ScreenToClient(bounds);
++        return bounds;
++    }
++    CPoint Screen(int x, int y) const {
++        CPoint point(x, y);
++        ClientToScreen(&point);
++        return point;
++    }
++protected:
++    void PostNcDestroy() override {}
++};
++
++void Pump() {
++    MSG message;
++    for (int i = 0; i < 100 && ::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE); ++i) {
++        ::TranslateMessage(&message);
++        ::DispatchMessage(&message);
++    }
++}
++
++constexpr int divider = 4;
++
++void CheckEdges(Frame& frame, Pane& left, Pane& right, Pane& bottom) {
++    CHECK(left.DockToFrameWindow(CBRS_ALIGN_LEFT) && right.DockToFrameWindow(CBRS_ALIGN_RIGHT) && bottom.DockToFrameWindow(CBRS_ALIGN_BOTTOM));
++    const int width = frame.client.cx, height = frame.client.cy;
++    CHECK(frame.Place(left) == CRect(0, 0, 150, height));
++    CHECK(frame.Place(right) == CRect(width - 150, 0, width, height));
++    CHECK(frame.Place(bottom) == CRect(154, height - 120, width - 154, height));
++    const CRect view(154, 0, width - 154, height - 124);
++    CHECK(frame.Place(frame.view) == view);
++
++    // A hidden pane gives its space to the others and gets it back.
++    left.ShowPane(FALSE, FALSE, FALSE);
++    CHECK(frame.Place(frame.view) == CRect(0, 0, width - 154, height - 124) && frame.Place(bottom).left == 0);
++    CHECK(!left.GetDefaultPaneDivider()->IsWindowVisible());
++    left.ShowPane(TRUE, FALSE, FALSE);
++    CHECK(frame.Place(frame.view) == view && frame.Place(left).Width() == 150 && left.GetDefaultPaneDivider()->IsWindowVisible());
++
++    // So does a floating one. It returns to its place, not into a group.
++    CHECK(bottom.FloatPane(CRect(300, 300, 500, 450), DM_SHOW, true));
++    CHECK(bottom.GetParentMiniFrame() && frame.Place(frame.view).bottom == height);
++    CHECK(!bottom.Dock(nullptr, nullptr, DM_UNKNOWN) && bottom.GetParentMiniFrame());
++    CHECK(bottom.Dock(nullptr, nullptr, DM_DBL_CLICK) && !bottom.GetParentMiniFrame());
++    CHECK(frame.Place(bottom) == CRect(154, height - 120, width - 154, height) && !bottom.IsTabbed());
++}
++
++void CheckContainers(Frame& frame, Pane& left, Pane& right, Pane& bottom) {
++    const int height = frame.client.cy;
++    // Two panes beside each other share the space.
++    CHECK(bottom.DockToWindow(&left, CBRS_ALIGN_BOTTOM));
++    CRect upper = frame.Place(left), lower = frame.Place(bottom);
++    CHECK(upper.TopLeft() == CPoint(0, 0) && upper.Width() == 150 && lower.Width() == 150 && lower.bottom == height);
++    CHECK(lower.top == upper.bottom + divider && bottom.GetDefaultPaneDivider() == left.GetDefaultPaneDivider());
++    left.ShowPane(FALSE, FALSE, FALSE);
++    CHECK(frame.Place(bottom) == CRect(0, 0, 150, height));
++    left.ShowPane(TRUE, FALSE, FALSE);
++    CHECK(frame.Place(left).top == 0 && frame.Place(bottom).bottom == height && frame.Place(bottom).top == frame.Place(left).bottom + divider);
++
++    // The floated pane docks back beside the other one.
++    lower = frame.Place(bottom);
++    CHECK(bottom.FloatPane(CRect(300, 300, 500, 450), DM_SHOW, true) && frame.Place(left) == CRect(0, 0, 150, height));
++    CHECK(bottom.Dock(nullptr, nullptr, DM_DBL_CLICK) && !bottom.IsTabbed());
++    CHECK(frame.Place(bottom).left == 0 && frame.Place(bottom).top == frame.Place(left).bottom + divider);
++
++    // Tabs
++    CDockablePane* group = nullptr;
++    CHECK(right.AttachToTabWnd(&left, DM_SHOW, TRUE, &group) == &right && group && group->IsKindOf(RUNTIME_CLASS(CTabbedPane)));
++    CHECK(frame.Place(*group).TopLeft() == CPoint(0, 0) && frame.Place(*group).Width() == 150 && group->GetDefaultPaneDivider());
++    CHECK(frame.Place(frame.view).right == frame.client.cx);
++    CHECK(static_cast<CTabbedPane*>(group)->DetachPane(&right) && right.GetParentMiniFrame() && !left.IsTabbed());
++    CHECK(frame.Place(left).TopLeft() == CPoint(0, 0) && frame.Place(left).Width() == 150);
++    CHECK(bottom.DockToFrameWindow(CBRS_ALIGN_BOTTOM) && right.DockToFrameWindow(CBRS_ALIGN_RIGHT));
++}
++
++void CheckDockPane(Frame& frame) {
++    // The frame docks a pane at the side of its style, or at that of the dock bar.
++    Pane top, other;
++    CHECK(top.Make(frame, L"Top", 120, CSize(150, 60), CBRS_TOP) && other.Make(frame, L"Other", 121, CSize(50, 60), CBRS_BOTTOM));
++    frame.DockPane(&top);
++    CHECK((top.GetCurrentAlignment() & CBRS_ALIGN_ANY) == CBRS_ALIGN_TOP && frame.Place(top).Height() == 60);
++    frame.DockPane(&other, AFX_IDW_DOCKBAR_RIGHT);
++    CHECK((other.GetCurrentAlignment() & CBRS_ALIGN_ANY) == CBRS_ALIGN_RIGHT && frame.Place(other).Width() == 50);
++    CHECK(!frame.DockPaneLeftOf(&top, &other));   // only for toolbars
++    top.DestroyWindow();
++    other.DestroyWindow();
++    frame.RecalcLayout();
++}
++
++void CheckAutoHide(Frame& frame, Pane& left, Pane& bottom) {
++    const CRect view = frame.Place(frame.view), docked = frame.Place(left);
++    left.SetAutoHideMode(TRUE, CBRS_ALIGN_LEFT, nullptr, FALSE);
++    CHECK(left.IsAutoHideMode() && !left.IsWindowVisible());
++    // The strip with the button needs space, and the hidden pane ends there.
++    const int strip = frame.Place(frame.view).left;
++    CHECK(strip > 0 && strip < 40 && frame.Place(bottom).left == strip && frame.Place(left).right == strip);
++    bottom.SetAutoHideMode(TRUE, CBRS_ALIGN_BOTTOM, nullptr, FALSE);
++    CHECK(frame.Place(frame.view).left == strip && frame.Place(frame.view).bottom < frame.client.cy);
++    CHECK(frame.Place(bottom).left == strip);
++    bottom.SetAutoHideMode(FALSE, CBRS_ALIGN_BOTTOM, nullptr, FALSE);
++    left.SetAutoHideMode(FALSE, CBRS_ALIGN_LEFT, nullptr, FALSE);
++    CHECK(frame.Place(frame.view) == view && frame.Place(left) == docked);
++}
++
++// Moves a floating frame like the user does. The frame looks at the position of the mouse.
++class Drag {
++public:
++    Drag(const Frame& frame, Pane& pane) : frame_(frame), mini_(pane.GetParentMiniFrame()->m_hWnd) {
++        CRect bounds;
++        ::GetWindowRect(mini_, bounds);
++        Send(WM_LBUTTONDOWN, bounds.TopLeft() + CPoint(30, 10));
++    }
++    void To(int x, int y) {
++        // The guides follow a move of the frame.
++        Send(WM_MOUSEMOVE, frame_.Screen(x - 1, y));
++        Send(WM_MOUSEMOVE, frame_.Screen(x, y));
++    }
++    void Drop() {
++        CPoint point;
++        ::GetCursorPos(&point);
++        Send(WM_LBUTTONUP, point);
++        Pump();
++    }
++private:
++    void Send(UINT message, CPoint point) {
++        if (!::IsWindow(mini_)) return;
++        ::SetCursorPos(point.x, point.y);
++        ::ScreenToClient(mini_, &point);
++        ::SendMessage(mini_, message, message == WM_LBUTTONUP ? 0 : MK_LBUTTON, MAKELPARAM(point.x, point.y));
++    }
++    const Frame& frame_;
++    HWND mini_;
++};
++
++void CheckDragging(Frame& frame, Pane& left, Pane& right, Pane& bottom) {
++    const int height = frame.client.cy;
++    CDockingManager::SetDockingMode(DT_STANDARD);
++    CHECK(left.FloatPane(CRect(300, 250, 450, 370), DM_SHOW, true));
++    Pump();
++    {
++        Drag drag(frame, left);
++        drag.To(300, 100);
++        CRect before, after;
++        left.GetParentMiniFrame()->GetWindowRect(before);
++        drag.To(3, 200);
++        left.GetParentMiniFrame()->GetWindowRect(after);
++        CHECK(before == after);   // only an outline moves
++        drag.Drop();
++    }
++    CHECK(!left.GetParentMiniFrame() && frame.Place(left).TopLeft() == CPoint(0, 0));
++    CHECK((left.GetCurrentAlignment() & CBRS_ALIGN_ANY) == CBRS_ALIGN_LEFT);
++    CHECK(frame.Place(frame.view).left == frame.Place(left).right + divider);
++
++    CDockingManager::SetDockingMode(DT_IMMEDIATE);
++    CHECK(left.FloatPane(CRect(300, 250, 450, 370), DM_SHOW, true));
++    Pump();
++    {
++        // The frame moves at once. It docks only after some time.
++        Drag drag(frame, left);
++        drag.To(300, 100);
++        CRect bounds;
++        left.GetParentMiniFrame()->GetWindowRect(bounds);
++        CHECK(bounds.TopLeft() == frame.Screen(300 - 30, 100 - 10));
++        drag.Drop();
++    }
++    CHECK(left.GetParentMiniFrame() != nullptr);
++
++    // The frame docks at the guide under the mouse.
++    CDockingManager::SetDockingMode(DT_SMART);
++    const CRect view = frame.Place(frame.view), target = frame.Place(right);
++    {
++        Drag drag(frame, left);
++        drag.To(view.CenterPoint().x, view.CenterPoint().y);
++        drag.To(31, height / 2);
++        drag.Drop();
++    }
++    CHECK(!left.GetParentMiniFrame() && frame.Place(left).TopLeft() == CPoint(0, 0) && frame.Place(left).bottom == height);
++
++    CHECK(left.FloatPane(CRect(300, 250, 450, 370), DM_SHOW, true));
++    Pump();
++    {
++        Drag drag(frame, left);
++        drag.To(target.CenterPoint().x, target.CenterPoint().y - 1);
++        drag.To(target.CenterPoint().x, target.CenterPoint().y);
++        drag.Drop();
++    }
++    CHECK(left.IsTabbed() && left.GetParentTabbedPane() == right.GetParentTabbedPane());
++    if (left.IsTabbed()) CHECK(frame.Place(*left.GetParentTabbedPane()) == target);
++    CDockingManager::SetDockingMode(DT_STANDARD);
++}
++}
++
++int main() {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, L"", 0) || !AfxOleInit()) return 1;
++    app.InitInstance();
++    CDockingManager::SetDockingMode(DT_STANDARD);
++    Frame& frame = *new Frame;
++    CHECK(frame.Make());
++    app.m_pMainWnd = &frame;
++    Pump();
++    Pane left, right, bottom;
++    CHECK(left.Make(frame, L"Left", 100) && right.Make(frame, L"Right", 101) && bottom.Make(frame, L"Bottom", 102));
++    CheckEdges(frame, left, right, bottom);
++    CheckContainers(frame, left, right, bottom);
++    CheckDockPane(frame);
++    CheckAutoHide(frame, left, bottom);
++    CheckDragging(frame, left, right, bottom);
++    if (failures) printf("%d checks failed\n", failures);
++    else puts("Docking layout tests passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
 diff --git a/tests/test_number_fields.cpp b/tests/test_number_fields.cpp
 index d898398c..92f0ccbc 100644
 --- a/tests/test_number_fields.cpp
@@ -6346,3 +6913,315 @@ index d898398c..92f0ccbc 100644
  }
  
  // The text of the prompt is translated, the numbers in it are not.
+diff --git a/tests/test_tabbed_pane.cpp b/tests/test_tabbed_pane.cpp
+new file mode 100644
+index 00000000..e0dc0cb9
+--- /dev/null
++++ b/tests/test_tabbed_pane.cpp
+@@ -0,0 +1,303 @@
++// CTabbedPane and CBaseTabbedPane: groups of tabs that a program creates and groups that panes form.
++// Runs with OpenMFC and with Microsoft's DLL.
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxcontrolbars.h>
++#include <stdio.h>
++#include <string>
++
++namespace {
++int failures = 0;
++#define CHECK(condition) \
++    do { if (!(condition)) { ++failures; printf("FAILED line %d: %s\n", __LINE__, #condition); } } while (0)
++
++class App : public CWinAppEx {
++public:
++    App() { SetRegistryKey(L"OpenMfcTabbedPaneTest"); }
++} app;
++
++class Frame : public CFrameWndEx {
++protected:
++    void PostNcDestroy() override {}
++};
++
++class Pane : public CDockablePane {
++public:
++    std::string calls;
++    BOOL mayFloat = TRUE;
++    using CDockablePane::m_nLastPercent;
++
++    BOOL Make(CWnd& parent, LPCWSTR name, UINT id) {
++        const BOOL created = Create(name, &parent, CRect(0, 0, 150, 120), TRUE, id,
++            WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | CBRS_LEFT | CBRS_FLOAT_MULTI);
++        EnableDocking(CBRS_ALIGN_ANY);
++        calls.clear();
++        return created;
++    }
++    BOOL CanFloat() const override { return mayFloat && CDockablePane::CanFloat(); }
++    void GetMinSize(CSize& size) const override { size = CSize(31, 34); }
++    void EnableGripper(BOOL enable) override {
++        calls += enable ? "grip " : "nogrip ";
++        CDockablePane::EnableGripper(enable);
++    }
++    void ShowPane(BOOL show, BOOL delay, BOOL activate) override {
++        calls += show ? "show " : "hide ";
++        CDockablePane::ShowPane(show, delay, activate);
++    }
++    CMFCAutoHideBar* SetAutoHideMode(BOOL mode, DWORD alignment, CMFCAutoHideBar* bar, BOOL timer) override {
++        calls += mode ? "autohide " : "pin ";
++        return CDockablePane::SetAutoHideMode(mode, alignment, bar, timer);
++    }
++};
++
++}
++
++class Group : public CTabbedPane {   // IMPLEMENT_SERIAL needs a class with a public name
++    DECLARE_SERIAL(Group)
++public:
++    std::string calls;
++    int active = -2;
++    static int alive;
++    Group() { ++alive; }
++    ~Group() override { --alive; }
++
++    using CBaseTabbedPane::m_bAutoDestroy;
++    using CBaseTabbedPane::m_pTabWnd;
++    using CBaseTabbedPane::m_arDefaultTabsOrder;
++    using CBaseTabbedPane::StoreRecentDockSiteInfo;
++    using CDockablePane::Dock;
++
++    BOOL Make(CWnd& parent) {
++        const BOOL created = Create(L"Group", &parent, CRect(10, 10, 210, 190), TRUE, 300,
++            WS_CHILD | WS_VISIBLE | CBRS_LEFT | CBRS_FLOAT_MULTI);
++        EnableDocking(CBRS_ALIGN_ANY);
++        return created;
++    }
++    void OnActivateTab(int tab) override { active = tab; }
++    BOOL FloatTab(CWnd* window, int tab, AFX_DOCK_METHOD method, BOOL hide) override {
++        calls += "float ";
++        return CTabbedPane::FloatTab(window, tab, method, hide);
++    }
++    CString Text() const {
++        CString text;
++        GetWindowText(text);
++        return text;
++    }
++    std::wstring Tabs() const {
++        std::wstring names;
++        for (int i = 0; i < m_pTabWnd->GetTabsNum(); ++i) {
++            CString name;
++            m_pTabWnd->GetTabWnd(i)->GetWindowText(name);
++            names += name;
++            if (!m_pTabWnd->IsTabVisible(i)) names += L"-";
++            if (i == m_pTabWnd->GetActiveTab()) names += L"*";
++        }
++        return names;
++    }
++};
++int Group::alive = 0;
++IMPLEMENT_SERIAL(Group, CTabbedPane, VERSIONABLE_SCHEMA | 1)
++
++namespace {
++
++void Pump() {
++    MSG message;
++    while (::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
++        ::TranslateMessage(&message);
++        ::DispatchMessage(&message);
++    }
++}
++
++CRect In(const CWnd& frame, const CWnd& window) {
++    CRect bounds;
++    window.GetWindowRect(bounds);
++    frame.ScreenToClient(bounds);
++    return bounds;
++}
++
++void CheckEmpty(Frame& frame) {
++    Group& group = *new Group;
++    CHECK(!group.m_bAutoDestroy && !group.m_pTabWnd && group.CanSetCaptionTextToTabName());
++    int tab = 5;
++    CHECK(!group.GetFirstVisibleTab(tab) && tab == -1 && !group.GetTabsNum() && !group.IsHideSingleTab());
++    CHECK(group.Make(frame) && group.m_pTabWnd && group.IsHideSingleTab() && group.CanFloat());
++    CHECK(group.Text() == L"Group" && !group.FindPaneByID(1) && !group.FindBarByTabNumber(0));
++    group.SetControlBarStyle(0);
++    CHECK(!group.CanFloat());
++    group.DestroyWindow();
++    CHECK(Group::alive == 1);   // it does not delete itself
++    delete &group;
++    CHECK(Group::alive == 0);
++    CTabbedPane other(TRUE);
++    CHECK(other.CanSetCaptionTextToTabName());
++}
++
++void CheckTabs(Frame& frame) {
++    Pane a, b, c, outside;
++    CHECK(a.Make(frame, L"A", 100) && b.Make(frame, L"B", 101) && c.Make(frame, L"C", 102) && outside.Make(frame, L"D", 103));
++    Group& group = *new Group;
++    group.SetAutoDestroy(TRUE);
++    CHECK(group.Make(frame));
++
++    CHECK(group.AddTab(&a) && group.Tabs() == L"A*" && group.Text() == L"A" && group.active == 0);
++    CHECK(a.IsTabbed() && a.GetParentTabbedPane() == &group && a.calls == "nogrip " && a.GetParent() == group.m_pTabWnd);
++    outside.SetFocus();
++    CHECK(group.AddTab(&b) && group.Tabs() == L"AB*" && group.active == 1 && ::GetFocus() == b.m_hWnd);
++    CHECK(group.AddTab(&c, TRUE, FALSE) && group.Tabs() == L"AB*C" && ::GetFocus() == b.m_hWnd);
++    CHECK(!a.IsWindowVisible() && a.IsVisible() && b.IsWindowVisible());
++
++    // The caption is that of the active tab.
++    group.EnableSetCaptionTextToTabName(FALSE);
++    group.m_pTabWnd->SetActiveTab(0);
++    CHECK(group.Text() == L"B" && group.active == 0);
++    group.EnableSetCaptionTextToTabName(TRUE);
++    group.m_pTabWnd->SetActiveTab(2);
++    CHECK(group.Text() == L"C" && group.active == 2);
++    group.active = -2;
++    group.SendMessage(AFX_WM_CHANGE_ACTIVE_TAB, 1, 0);
++    CHECK(group.active == 1 && group.Text() == L"B");
++
++    // Tabs, their numbers and their windows.
++    int tab = 9;
++    CHECK(group.GetFirstVisibleTab(tab) == &a && tab == 0);
++    CHECK(group.FindPaneByID(101) == &b && !group.FindPaneByID(103) && group.FindBarByTabNumber(1) == &b && !group.FindBarByTabNumber(3));
++    CObList panes;
++    group.GetPaneList(panes);
++    CHECK(panes.GetCount() == 3 && panes.GetHead() == &a);
++    const auto& order = group.GetDefaultTabsOrder();
++    CHECK(order.GetSize() == 3 && order[0] == 1 && order[2] == 3);
++
++    // The smallest size of the active pane counts only when the program asks for it.
++    struct Setting : CPane { static BOOL& HandleMinSize() { return m_bHandleMinSize; } };
++    CSize smallest;
++    group.GetMinSize(smallest);
++    CHECK(smallest == CSize(1, 1));
++    Setting::HandleMinSize() = TRUE;
++    group.GetMinSize(smallest);
++    CHECK(smallest == CSize(31, 34));
++    Setting::HandleMinSize() = FALSE;
++
++    // The tabs are at the bottom of the group.
++    CRect top, bottom, window;
++    group.GetTabArea(top, bottom);
++    group.GetWindowRect(window);
++    CHECK(top.IsRectEmpty() && bottom.Height() > 0 && bottom.bottom == window.bottom && bottom.left >= window.left);
++    CHECK(group.IsTabLocationBottom());
++
++    CHECK(group.ShowTab(&a, FALSE, FALSE, FALSE) && group.Tabs() == L"A-BC*" && !a.IsVisible());
++    CHECK(group.ShowTab(&a, TRUE, FALSE, FALSE) && group.Tabs() == L"ABC*" && a.IsVisible());
++    CHECK(!group.ShowTab(&outside, TRUE, FALSE, FALSE) && !group.ShowTab(nullptr, TRUE, FALSE, FALSE));
++
++    group.SetFocus();
++    CHECK(::GetFocus() == c.m_hWnd);
++    CHECK(group.SendMessage(WM_ERASEBKGND, 0, 0) == TRUE);
++
++    // A removed pane stays where it is until it gets a new place.
++    CHECK(group.RemovePane(&c) && group.Tabs() == L"AB*" && group.active == 1 && c.GetParent() == group.m_pTabWnd);
++    CHECK(!group.RemovePane(&c) && !group.RemovePane(&outside));
++    CHECK(group.AddTab(&c) && group.Tabs() == L"ABC*");
++    CHECK(group.GetDefaultTabsOrder().GetSize() == 3);
++    group.FillDefaultTabsOrderArray();
++    CHECK(group.m_arDefaultTabsOrder[2] == 4);
++
++    // A pane without a divider or a frame has no place for a group.
++    CDockablePane* created = &a;
++    CHECK(!outside.AttachToTabWnd(&outside, DM_SHOW, TRUE, nullptr));
++    Pane free;
++    CHECK(free.Make(frame, L"F", 104));
++    CHECK(!outside.AttachToTabWnd(&free, DM_SHOW, TRUE, &created) && !outside.IsTabbed());
++
++    group.DestroyWindow();
++    CHECK(!a.m_hWnd && !b.m_hWnd && !c.m_hWnd && Group::alive == 0);
++    outside.DestroyWindow();
++    free.DestroyWindow();
++}
++
++void CheckDetach(Frame& frame) {
++    Pane a, b, c;
++    CHECK(a.Make(frame, L"A", 100) && b.Make(frame, L"B", 101) && c.Make(frame, L"C", 102));
++    Group& group = *new Group;
++    CHECK(group.Make(frame));
++    group.AddTab(&a);
++    group.AddTab(&b);
++    group.AddTab(&c, TRUE, TRUE, FALSE);
++    CHECK(group.DockToFrameWindow(CBRS_ALIGN_LEFT));
++    const CRect place = In(frame, group);
++
++    // Tabs that have to stay are no failure.
++    CHECK(group.DetachPane(&c) && group.GetTabsNum() == 3 && group.calls.empty());
++    b.mayFloat = FALSE;
++    CHECK(group.DetachPane(&b) && group.GetTabsNum() == 3 && group.calls.empty());
++    b.mayFloat = TRUE;
++    group.m_pTabWnd->EnableTabDetach(2, TRUE);
++
++    CHECK(group.DetachPane(&b) && group.calls == "float " && group.Tabs() == L"AC*");
++    CHECK(b.GetParentMiniFrame() && !b.IsTabbed() && b.IsWindowVisible());
++    // The last pane takes the place of the group.
++    a.calls.clear();
++    CHECK(group.DetachPane(&c, TRUE) && c.GetParentMiniFrame() && !c.IsWindowVisible());
++    CHECK(group.GetTabsNum() == 0 && !group.IsWindowVisible() && group.active == -1);
++    CHECK(!a.IsTabbed() && a.IsWindowVisible() && In(frame, a) == place && a.calls == "grip show ");
++    CHECK(a.GetDefaultPaneDivider() != nullptr);
++
++    a.DestroyWindow();
++    b.DestroyWindow();
++    c.DestroyWindow();
++    group.DestroyWindow();
++    delete &group;
++}
++
++void CheckAutoHide(Frame& frame) {
++    Pane a, b, c;
++    CHECK(a.Make(frame, L"A", 100) && b.Make(frame, L"B", 101) && c.Make(frame, L"C", 102));
++    Group& group = *new Group;
++    CHECK(group.Make(frame));
++    group.AddTab(&a);
++    group.AddTab(&b);
++    group.AddTab(&c);
++    CHECK(group.DockToFrameWindow(CBRS_ALIGN_LEFT));
++    group.m_pTabWnd->SetActiveTab(1);
++    const CRect place = In(frame, group);
++
++    // The panes are hidden one by one, and one of them brings back all.
++    a.calls.clear();
++    CHECK(!group.SetAutoHideMode(TRUE, CBRS_ALIGN_LEFT, nullptr, FALSE));
++    CHECK(group.GetTabsNum() == 0 && !group.IsWindowVisible() && a.calls == "grip autohide ");
++    CHECK(a.IsAutoHideMode() && b.IsAutoHideMode() && c.IsAutoHideMode() && !a.IsTabbed());
++    c.SetAutoHideMode(FALSE, CBRS_ALIGN_LEFT, nullptr, FALSE);
++    CHECK(!a.IsAutoHideMode() && !b.IsAutoHideMode() && !c.IsAutoHideMode());
++    CHECK(group.Tabs() == L"AB*C" && group.IsWindowVisible() && In(frame, group) == place);
++
++    // A hidden tab stays in the group.
++    group.ShowTab(&a, FALSE, FALSE, FALSE);
++    group.SetAutoHideMode(TRUE, CBRS_ALIGN_LEFT, nullptr, FALSE);
++    CHECK(group.Tabs().substr(0, 2) == L"A-" && group.GetTabsNum() == 1 && !a.IsAutoHideMode() && b.IsAutoHideMode());
++    b.SetAutoHideMode(FALSE, CBRS_ALIGN_LEFT, nullptr, FALSE);
++    CHECK(group.Tabs() == L"A-B*C");
++
++    group.SetAutoDestroy(TRUE);
++    group.DestroyWindow();
++}
++}
++
++int main() {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, L"", 0) || !AfxOleInit()) return 1;
++    app.InitInstance();
++    Frame& frame = *new Frame;
++    CHECK(frame.Create(nullptr, L"Tabbed pane test", WS_OVERLAPPEDWINDOW, CRect(20, 20, 820, 620)));
++    app.m_pMainWnd = &frame;
++    frame.EnableDocking(CBRS_ALIGN_ANY);
++    frame.EnableAutoHidePanes(CBRS_ALIGN_ANY);
++    frame.ShowWindow(SW_SHOW);
++    frame.SetForegroundWindow();
++    Pump();
++    CheckEmpty(frame);
++    CheckTabs(frame);
++    CheckDetach(frame);
++    CheckAutoHide(frame);
++    Pump();
++    if (failures) printf("%d checks failed\n", failures);
++    else puts("Tabbed pane tests passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+-- 
+2.43.0
+

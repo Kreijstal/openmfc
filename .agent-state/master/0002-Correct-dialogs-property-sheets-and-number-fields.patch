@@ -1,7 +1,7 @@
 From f9ecb38d37d19417dcff09f1f9774fe7d733a23c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 20:21:52 +0000
-Subject: [PATCH 2/3] Correct dialogs, property sheets and number fields
+Subject: [PATCH 2/4] Correct dialogs, property sheets and number fields
 
 73 functions of CDialog, CDialogEx, CPropertySheet, the DDX and DDV
 functions and command targets that came from the disassembly of

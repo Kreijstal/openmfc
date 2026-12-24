@@ -1,7 +1,7 @@
 From c5bca8c781bf58e1e9480c764a6cc246bda21852 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 20:30:03 +0000
-Subject: [PATCH 3/3] Correct saving, loading and closing of OLE documents
+Subject: [PATCH 3/4] Correct saving, loading and closing of OLE documents
 
 100 functions of COleDocument, COleLinkingDoc and CProperty that came
 from the disassembly of Microsoft's DLL are written again from the
