@@ -233,6 +233,7 @@ CString TakeString(BSTR text) {
         error->m_strSource = source;
         error->m_strHelpFile = helpFile;
         error->m_scError = info.scode;
+        error->m_dwHelpContext = info.dwHelpContext;   // the constructor adds a base to it
         throw error;
     }
     AfxThrowOleException(hr);
