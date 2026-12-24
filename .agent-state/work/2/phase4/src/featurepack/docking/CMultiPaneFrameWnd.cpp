@@ -13,7 +13,6 @@
 #include <cstring>
 #include <mutex>
 #include <new>
-#include <string>
 #include <vector>
 
 extern "C" {
@@ -73,7 +72,6 @@ using openmfc::detail::Virtual;
 
 constexpr UINT framePositionFlags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
 constexpr DWORD autoRollUp = 0x10;   // AFX_CBRS_AUTO_ROLLUP
-constexpr DWORD closeButton = 2;     // AFX_CAPTION_BTN_CLOSE
 
 CMultiPaneFrameWnd* AsFrame(void* frame) { return static_cast<CMultiPaneFrameWnd*>(frame); }
 
@@ -133,7 +131,43 @@ void ForgetPane(CMultiPaneFrameWnd& frame, CBasePane& pane) {
 }
 
 void CloseIfEmpty(CMultiPaneFrameWnd& frame) {
-    if (!frame.GetPaneCount()) ::PostMessageW(frame.m_hWnd, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
+    if (PanesOf(frame).empty()) ::PostMessageW(frame.m_hWnd, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
+}
+
+// Drops the panes that found another parent without telling the frame.
+void DropMovedPanes(CMultiPaneFrameWnd& frame) {
+    const HWND window = frame.m_hWnd;
+    for (auto* pane : PanesOf(frame)) {
+        if (!IsPermanent(window, &frame)) return;
+        if (pane->m_hWnd && ::GetParent(pane->m_hWnd) != window) frame.RemovePane(pane, FALSE, TRUE);
+    }
+}
+
+// Docks the panes at their last places in the main frame.
+void DockToRecentPlaces(CMultiPaneFrameWnd& frame, const std::vector<CDockablePane*>& panes) {
+    const HWND window = frame.m_hWnd;
+    auto* manager = ManagerOf(frame);
+    for (auto* pane : panes) {
+        pane->DockPane(pane, nullptr, static_cast<AFX_DOCK_METHOD>(2) /* DM_DBL_CLICK */);
+        if (manager) manager->AdjustDockingLayout(nullptr);
+        if (!IsPermanent(window, &frame)) return;
+        DropMovedPanes(frame);
+    }
+}
+
+// The pages of a group of tabs. A pane that was refused stays in the frame.
+void AttachPanes(CMultiPaneFrameWnd& source, const std::vector<CDockablePane*>& panes, CDockablePane* target,
+                 AFX_DOCK_METHOD method, bool followGroup) {
+    const HWND window = source.m_hWnd;
+    for (auto* pane : panes) {
+        CDockablePane* group = nullptr;
+        pane->AttachToTabWnd(target, method, TRUE, followGroup ? &group : nullptr);
+        if (group) target = group;
+        if (!IsPermanent(window, &source)) return;
+        DropMovedPanes(source);
+    }
+    if (!source.GetFirstVisiblePane()) ::ShowWindow(window, SW_HIDE);
+    source.OnPaneRecalcLayout();
 }
 
 // Panes that went to another window with their whole tree.
@@ -168,13 +202,18 @@ bool DockAtFrameEdge(CMultiPaneFrameWnd& frame, CDockingManager& manager, const 
     auto* divider = impl__CreateDefaultPaneDivider_CDockablePane__SAPEAVCPaneDivider__KPEAVCWnd__PEAUCRuntimeClass___Z(
         drop.alignment, owner, nullptr);
     if (!divider) return false;
-    if (!Virtual<163>(impl__AddPaneContainer_CPaneDivider__UEAAHAEAVCPaneContainerManager__H_Z)(
+    if (!Virtual<165>(impl__AddPaneContainer_CPaneDivider__UEAAHAEAVCPaneContainerManager__H_Z)(
             divider, frame.GetContainerManager(), drop.outerEdge)) {
         divider->DestroyWindow();
         return false;
     }
-    RegisterFrameEdgeDivider(manager, *divider, ThicknessOf(*static_cast<const RECT*>(bounds), drop.alignment), drop.outerEdge, nullptr);
     AdoptPanes(frame, panes, *owner, divider);
+    // Taking over the panes may have registered the divider with the size of the frame.
+    const LONG thickness = ThicknessOf(*static_cast<const RECT*>(bounds), drop.alignment);
+    auto& edges = EnsureDockingState(&manager).edgePanes;
+    const auto edge = std::find_if(edges.begin(), edges.end(), [divider](const auto& slot) { return slot.divider == divider->m_hWnd; });
+    if (edge == edges.end()) RegisterFrameEdgeDivider(manager, *divider, thickness, drop.outerEdge, nullptr);
+    else edge->thickness = thickness;
     ContinueDrag(panes, method, FALSE);
     manager.AdjustDockingLayout(nullptr);
     return true;
@@ -253,11 +292,6 @@ void CMultiPaneFrameWnd::AddPane(CBasePane* pane) {
     if (dockable && PanesOf(*this).empty()) {
         impl__AddPane_CPaneFrameWnd__UEAAXPEAVCBasePane___Z(this, dockable);
         Virtual<9>(impl__AddPane_CPaneContainerManager__UEAAXPEAVCDockablePane___Z)(GetContainerManager(), dockable);
-        std::wstring title(::GetWindowTextLengthW(dockable->m_hWnd) + 1, L'\0');
-        ::GetWindowTextW(dockable->m_hWnd, title.data(), static_cast<int>(title.size()));
-        ::SetWindowTextW(m_hWnd, title.c_str());
-        if (dockable->CanBeClosed()) SetCaptionButtons(closeButton);
-        OnSetRollUpTimer();
     }
     OnSetRollUpTimer();
 }
@@ -480,12 +514,7 @@ extern "C" int MS_ABI impl__DockFrame_CMultiPaneFrameWnd__UEAAHPEAVCPaneFrameWnd
     const auto method = static_cast<AFX_DOCK_METHOD>(dockMethod);
     const auto panes = VisiblePanesOf(*source);
     if (tabArea || caption) {
-        for (auto* pane : panes) {
-            CDockablePane* group = nullptr;
-            pane->AttachToTabWnd(target, method, TRUE, &group);
-            if (group) target = group;
-        }
-        if (IsPermanent(source->m_hWnd, source)) CloseIfEmpty(*source);
+        AttachPanes(*source, panes, target, method, true);
     } else {
         if (!side || !Virtual<6>(impl__AddPaneContainerManager_CPaneContainerManager__UEAAHPEAVCDockablePane__KAEAV1_H_Z)(
                 frame->GetContainerManager(), target, side, source->GetContainerManager(), TRUE)) return TRUE;
@@ -537,7 +566,7 @@ extern "C" void* MS_ABI impl__DockPaneStandard_CMultiPaneFrameWnd__MEAAPEAVCDock
 
 // Symbol: ?DockRecentPaneToMainFrame@CMultiPaneFrameWnd@@UEAAXPEAVCDockablePane@@@Z
 extern "C" void MS_ABI impl__DockRecentPaneToMainFrame_CMultiPaneFrameWnd__UEAAXPEAVCDockablePane___Z(void* pThis, void* pBar) {
-    if (auto* pane = static_cast<CDockablePane*>(pBar)) pane->DockPane(pane, nullptr, static_cast<AFX_DOCK_METHOD>(2) /* DM_DBL_CLICK */);
+    if (auto* pane = static_cast<CDockablePane*>(pBar)) DockToRecentPlaces(*AsFrame(pThis), {pane});
 }
 
 // Symbol: ?InsertPane@CMultiPaneFrameWnd@@UEAAHPEAVCBasePane@@0H@Z
@@ -555,6 +584,7 @@ extern "C" int MS_ABI impl__LoadState_CMultiPaneFrameWnd__UEAAHPEB_WI_Z(void* pT
 // Symbol: ?OnCheckEmptyState@CMultiPaneFrameWnd@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnCheckEmptyState_CMultiPaneFrameWnd__IEAA_J_K_J_Z(void* pThis, unsigned __int64, __int64) {
     auto* frame = AsFrame(pThis);
+    DropMovedPanes(*frame);
     if (!PanesOf(*frame).empty()) return 0;
     // Panes may still remember their place in an empty frame.
     if (impl__GetTotalRefCount_CPaneContainerManager__QEBAHXZ(frame->GetContainerManager())) ::ShowWindow(frame->m_hWnd, SW_HIDE);
@@ -569,7 +599,9 @@ extern "C" int MS_ABI impl__OnCreate_CMultiPaneFrameWnd__IEAAHPEAUtagCREATESTRUC
 extern "C" void MS_ABI impl__OnDockToRecentPos_CMultiPaneFrameWnd__UEAAXXZ(void* pThis) {
     const auto panes = PanesOf(*AsFrame(pThis));
     for (auto* pane : panes) pane->StoreRecentDockSiteInfo();
-    for (auto* pane : panes) pane->DockPane(pane, nullptr, static_cast<AFX_DOCK_METHOD>(2) /* DM_DBL_CLICK */);
+    const HWND window = AsFrame(pThis)->m_hWnd;
+    DockToRecentPlaces(*AsFrame(pThis), panes);
+    if (IsPermanent(window, AsFrame(pThis))) ::SendMessageW(window, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
 }
 
 // Symbol: ?OnGetMinMaxInfo@CMultiPaneFrameWnd@@IEAAXPEAUtagMINMAXINFO@@@Z
@@ -711,7 +743,9 @@ extern "C" void MS_ABI impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingM
     auto* manager = static_cast<CDockingManager*>(dockManager);
     if (!frame || !manager) return;
     bool visible = false;
+    std::vector<HWND> previous;
     for (auto* pane : PanesOf(*frame)) {
+        previous.push_back(::GetParent(pane->m_hWnd));
         const BOOL show = pane->GetRecentVisibleState();
         const bool tabbed = pane->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane));
         if (RestoreTabs(*pane) && openmfc::detail::RestorePaneInFloatingFrame(*pane, *frame, *manager, show || tabbed)) {
@@ -722,6 +756,11 @@ extern "C" void MS_ABI impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingM
         }
     }
     openmfc::detail::FinishFloatingFrameRestore(*frame, visible);
+    frame->OnPaneRecalcLayout();
+    for (HWND window : previous) {
+        auto* other = As<CMultiPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)));
+        if (other && other != frame) ::PostMessageW(window, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
+    }
 }
 
 
@@ -740,8 +779,7 @@ extern "C" int MS_ABI impl__SetPreDockState_CMultiPaneFrameWnd__UEAAHW4AFX_PREDO
     if (panes.empty() || (target && !AcceptEachOther(*target, *panes.front()))) return TRUE;
     const HWND window = frame->m_hWnd;
     if (request == PreDockToTab) {
-        for (auto* pane : panes) pane->AttachToTabWnd(target, dockMethod, TRUE, nullptr);
-        if (IsPermanent(window, frame)) CloseIfEmpty(*frame);
+        AttachPanes(*frame, panes, target, dockMethod, false);
         return TRUE;   // the frame goes away on its own
     }
 

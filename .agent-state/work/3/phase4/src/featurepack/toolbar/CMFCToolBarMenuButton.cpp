@@ -331,8 +331,8 @@ void CMFCToolBarMenuButton::DrawMenuItem(CDC* dc, const CRect& bounds, CMFCToolB
 
     const bool disabled = !customize && (m_nStyle & DisabledItem);
     const bool checked = m_nStyle & CheckedItem;
-    const bool wholeItem = manager->IsHighlightWholeMenuItem() != FALSE;
     COLORREF color = manager->GetMenuItemTextColor(this, hot, disabled);
+    const bool wholeItem = manager->IsHighlightWholeMenuItem() != FALSE;
     if (hot && wholeItem && !contentOnly) {
         color = manager->GetHighlightedMenuItemTextColor(this);
         manager->OnHighlightMenuItem(dc, this, bounds, color);
@@ -440,10 +440,12 @@ SIZE CMFCToolBarMenuButton::OnCalculateSize(CDC* dc, const CSize& defaultSize, B
 
     if (const int tab = m_strText.Find(L'\t'); tab >= 0) m_strText = m_strText.Left(tab);
     const CString shortcut = ShortcutOf(*this);
-    if (!shortcut.IsEmpty()) m_strText += CString(L"\t") + shortcut;
     SIZE size = CMFCToolBarButton::OnCalculateSize(dc, defaultSize, horizontal);
     size.cx += defaultSize.cx + LabelOffsetLeft + LabelOffsetRight + ImageMargin;
-    if (!shortcut.IsEmpty()) size.cx += LabelOffsetLeft + TextWidth(dc ? dc->GetSafeHdc() : nullptr, shortcut);
+    if (!shortcut.IsEmpty()) {
+        m_strText += CString(L"\t") + shortcut;
+        size.cx += LabelOffsetLeft + TextWidth(dc ? dc->GetSafeHdc() : nullptr, shortcut);
+    }
     // All items of a menu have the same height.
     if (const auto* bar = MenuBarAround(*this)) size.cy = bar->GetRowHeight();
     return size;
@@ -486,11 +488,9 @@ extern "C" void MS_ABI impl__OnChangeParentWnd_CMFCToolBarMenuButton__UEAAXPEAVC
     if (pWndParent) {
         pThis->m_bMenuMode = pWndParent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar));
         pThis->m_bDrawDownArrow = !pThis->m_bMenuMode && (!pThis->m_nID || !pThis->m_listCommands.IsEmpty());
-        if (pWndParent->IsKindOf(RUNTIME_CLASS(CMFCMenuBar))) {
+        if (pThis->m_bMenuMode || pWndParent->IsKindOf(RUNTIME_CLASS(CMFCMenuBar))) {
             pThis->m_bText = TRUE;
             pThis->m_bImage = FALSE;
-        } else if (pThis->m_bMenuMode) {
-            pThis->m_bText = TRUE;
         }
     }
     pThis->m_pWndParent = pWndParent;
@@ -597,7 +597,6 @@ BOOL CMFCToolBarMenuButton::OpenPopupMenu(CWnd* parent) {
     auto* color = IsKindOf(&classCMFCColorMenuButton) ? static_cast<CMFCColorMenuButton*>(this) : nullptr;
     if (!customize && !color && !HasButton() && !OpensMenu(*this) && !IsEmptyMenuAllowed()) return FALSE;
     CRect anchor = m_rect;
-    if (anchor.IsRectEmpty()) ::GetClientRect(window, anchor);
     ::MapWindowPoints(window, nullptr, reinterpret_cast<POINT*>(&anchor), 2);
 
     if (color) {
@@ -694,6 +693,7 @@ extern "C" int MS_ABI impl__SetACCData_CMFCToolBarMenuButton__UEAAHPEAVCWnd__AEA
     if (!pThis || !pData ||
         !impl__SetACCData_CMFCToolBarButton__UEAAHPEAVCWnd__AEAVCAccessibilityData___Z(pThis, pParent, pData)) return FALSE;
     pData->m_nAccRole = ROLE_SYSTEM_MENUITEM;
+    pData->m_bAccState = (pData->m_bAccState & ~STATE_SYSTEM_HOTTRACKED) | STATE_SYSTEM_FOCUSED;
     pData->m_strAccHelp = L"CMFCToolBarMenuButton";
     pData->m_strAccDefAction = pThis->m_bMenuMode ? L"Execute" : L"Open";
     return TRUE;

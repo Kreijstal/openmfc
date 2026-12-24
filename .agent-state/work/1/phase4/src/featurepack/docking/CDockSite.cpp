@@ -184,6 +184,11 @@ CPoint CursorPosition() {
     return CPoint(cursor);
 }
 
+// A bar without an owner would send its commands to the site, its new parent, instead of the frame.
+void KeepFrameAsOwner(const CDockSite& site, CPane& pane) {
+    if (!pane.m_hWndOwner && site.m_hWnd) pane.m_hWndOwner = ::GetParent(site.m_hWnd);
+}
+
 // The row for a new bar. Exclusive rows and bars get no company.
 CDockingPanesRow* RowForBar(CDockSite& site, CPane& pane, AFX_DOCK_METHOD method, LPCRECT screen, int height) {
     auto& rows = site.m_lstDockBarRows;
@@ -398,6 +403,7 @@ extern "C" void MS_ABI impl__DockPane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METH
     void* pThis, CPane* pPane, int nMethod, const RECT* lpRect) {
     if (!pPane) return;
     auto& site = Site(pThis);
+    KeepFrameAsOwner(site, *pPane);
     const auto method = static_cast<AFX_DOCK_METHOD>(nMethod);
     {
         std::lock_guard<std::mutex> lock(SitesMutex());
@@ -423,7 +429,7 @@ extern "C" void MS_ABI impl__DockPane_CDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METH
 extern "C" int MS_ABI impl__DockPaneLeftOf_CDockSite__UEAAHPEAVCPane__0_Z(void* pThis, CPane* pPaneToDock, CPane* pLeftOf) {
     auto& site = Site(pThis);
     if (!pPaneToDock || !pLeftOf || pPaneToDock == pLeftOf) return FALSE;
-    if (site.m_lstControlBars.Find(pLeftOf) == nullptr) return FALSE;
+    if (site.m_lstControlBars.Find(pLeftOf) == nullptr || !FindRow(site, pLeftOf)) return FALSE;
     const bool horizontal = site.IsHorizontal() != FALSE;
     const CSize size = pPaneToDock->CalcFixedLayout(FALSE, horizontal);
     CRect place = WindowRect(*pLeftOf);
@@ -435,6 +441,7 @@ extern "C" int MS_ABI impl__DockPaneLeftOf_CDockSite__UEAAHPEAVCPane__0_Z(void* 
         place.top = place.bottom - size.cy;
     }
     pPaneToDock->PrepareToDock(&site, dockAtRect);
+    KeepFrameAsOwner(site, *pPaneToDock);
     auto* row = FindRow(site, pLeftOf);
     const RowPosition pos = site.m_lstControlBars.Find(pLeftOf);
     if (!row || pos == nullptr) return FALSE;
@@ -514,8 +521,10 @@ extern "C" void MS_ABI impl__OnInsertRow_CDockSite__UEAAXPEAU__POSITION___Z(void
 // Symbol: ?OnRemoveRow@CDockSite@@UEAAXPEAU__POSITION@@H@Z
 extern "C" void MS_ABI impl__OnRemoveRow_CDockSite__UEAAXPEAU__POSITION__H_Z(void* pThis, void* pos, int bByShow) {
     auto& site = Site(pThis);
-    const RowPosition row = ToPosition(pos);
-    if (row != nullptr) MoveRowsAfter(site, row, -AsRow(site.m_lstDockBarRows.GetAt(row))->m_nRowHeight);
+    const RowPosition position = ToPosition(pos);
+    if (position == nullptr) return;
+    auto* row = AsRow(site.m_lstDockBarRows.GetAt(position));
+    if (bByShow || row->IsVisible()) MoveRowsAfter(site, position, -row->m_nRowHeight);
 }
 
 // Symbol: ??0CDockSite@@QEAA@XZ
@@ -671,7 +680,9 @@ extern "C" int MS_ABI impl__MovePane_CDockSite__UEAAHPEAVCPane__IVCPoint___Z(
     if (!row) return FALSE;
     // The center of the bar chooses its row.
     bool outer = false;
-    auto* next = RowFromPoint(site, rect.CenterPoint(), outer);
+    CRect own;
+    row->GetWindowRect(own);
+    auto* next = ::PtInRect(own, rect.CenterPoint()) ? row : RowFromPoint(site, rect.CenterPoint(), outer);
     const bool horizontal = site.IsHorizontal() != FALSE;
     const bool inwards = (horizontal ? offset.y : offset.x) > 0;
     const bool alone = row->m_lstControlBars.GetCount() < 2;
@@ -684,7 +695,7 @@ extern "C" int MS_ABI impl__MovePane_CDockSite__UEAAHPEAVCPane__IVCPoint___Z(
         // It leaves the other bars of its row for a row of its own.
         const int height = Thickness(rect.Size(), horizontal);
         row->RemovePane(pWnd);
-        if (auto* own = AddRowAfter(site, row, height)) own->AddPaneFromRow(pWnd, dockByMouse);
+        if (auto* added = AddRowAfter(site, row, height)) added->AddPaneFromRow(pWnd, dockByMouse);
     } else if (next) {
         if (row->IsExclusiveRow()) {
             impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(&site, next, row);
@@ -737,7 +748,8 @@ extern "C" int MS_ABI impl__OnResizeRow_CDockSite__UEAAHPEAVCDockingPanesRow__H_
     auto* row = AsRow(pRow);
     if (!row) return 0;
     const int change = row->Resize(nOffset);
-    if (row->IsVisible()) MoveRowsAfter(site, site.m_lstDockBarRows.Find(row), change);
+    if (!row->IsVisible()) return 0;   // the site keeps its size
+    MoveRowsAfter(site, site.m_lstDockBarRows.Find(row), change);
     return change;
 }
 
@@ -784,7 +796,7 @@ extern "C" void MS_ABI impl__RemoveRow_CDockSite__QEAAXPEAVCDockingPanesRow___Z(
     auto* row = AsRow(pRow);
     RowPosition pos = row ? site.m_lstDockBarRows.Find(row) : nullptr;
     if (pos == nullptr) return;
-    {
+    if (row->IsVisible()) {
         const RowChange changing;
         ResizeByOffset(site, -row->m_nRowHeight, TRUE);
     }
@@ -844,11 +856,19 @@ extern "C" void MS_ABI impl__SwapRows_CDockSite__QEAAXPEAVCDockingPanesRow__0_Z(
     auto *first = AsRow(pFirstRow), *second = AsRow(pSecondRow);
     const RowPosition firstPos = first ? rows.Find(first) : nullptr, secondPos = second ? rows.Find(second) : nullptr;
     if (firstPos == nullptr || secondPos == nullptr) return;
-    RowPosition after = firstPos, before = firstPos;
-    rows.GetNext(after);
-    rows.GetPrev(before);
-    if (secondPos != after && secondPos != before) return;   // only neighbors
-    const int direction = secondPos == after ? 1 : -1;
+    // Only visible neighbors, but hidden rows may lie between them.
+    const auto neighbor = [&](bool forward) {
+        RowPosition pos = firstPos;
+        for (forward ? rows.GetNext(pos) : rows.GetPrev(pos); pos != nullptr;) {
+            auto* row = AsRow(forward ? rows.GetNext(pos) : rows.GetPrev(pos));
+            if (row->IsVisible()) return row;
+        }
+        return static_cast<CDockingPanesRow*>(nullptr);
+    };
+    int direction = 0;
+    if (neighbor(true) == second) direction = 1;
+    else if (neighbor(false) == second) direction = -1;
+    if (!direction) return;
     second->Move(-direction * first->m_nRowHeight);
     first->Move(direction * second->m_nRowHeight);
     rows.SetAt(firstPos, second);

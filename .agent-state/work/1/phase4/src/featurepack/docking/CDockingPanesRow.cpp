@@ -27,6 +27,7 @@ void MS_ABI impl__ShowRow_CDockSite__QEAAXPEAVCDockingPanesRow__HH_Z(void* site,
 namespace {
 constexpr auto dockByMouse = static_cast<AFX_DOCK_METHOD>(1);   // DM_MOUSE
 constexpr UINT placeFlags = SWP_NOZORDER | SWP_NOACTIVATE;
+constexpr int rowAlignBottom = 1;   // AFX_ROW_ALIGN_BOTTOM: the extra space comes first
 constexpr int longestStretch = 0xffff;   // gives a shortened bar its full length back
 
 CPane* AsPane(CObject* object) { return static_cast<CPane*>(object); }
@@ -143,6 +144,9 @@ void CDockingPanesRow::GetAvailableSpace(CRect& rect) {
 }
 
 CSize CDockingPanesRow::CalcFixedLayout(BOOL stretch, BOOL horizontal) {
+    constexpr int unlimited = 32767;
+    if (!IsVisible()) return IsHorizontal() ? CSize(unlimited, 0) : CSize(0, unlimited);
+    if (!GetVisibleCount()) return CSize(0, 0);
     CSize size(0, 0);
     for (auto* pane : Panes()) {
         if (!Counts(pane)) continue;
@@ -190,11 +194,13 @@ void CDockingPanesRow::AddPane(CPane* pane, AFX_DOCK_METHOD, LPCRECT screen, BOO
     if (!pane) return;
     const CSize size = pane->CalcFixedLayout(FALSE, IsHorizontal());
     CRect rect;
+    int across = m_nRowOffset;
     if (screen && !::IsRectEmpty(screen)) {
         rect = CRect(*screen);
         ScreenToClient(rect);
+    } else if (m_nExtraAlignment == rowAlignBottom) {
+        across += m_nExtraSpace;
     }
-    const int across = m_nRowOffset + (m_nExtraAlignment ? m_nExtraSpace : 0);
     const CPoint corner = IsHorizontal() ? CPoint(rect.left, across) : CPoint(across, rect.top);
     AttachPane(pane, CRect(corner, size), placeFlags | SWP_FRAMECHANGED);
 }
@@ -229,7 +235,7 @@ void CDockingPanesRow::OnInsertPane(CPane* pane) {
 
     UpdateVisibleState(TRUE);
     const int size = Across(rect);
-    if (size > m_nRowHeight) ResizeRow(*this, size);
+    if (size > m_nRowHeight) ResizeRow(*this, size + m_nExtraSpace);
     ArrangePanes(pane);
 }
 

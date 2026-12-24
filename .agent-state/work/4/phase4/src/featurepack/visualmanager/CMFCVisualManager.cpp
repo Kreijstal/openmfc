@@ -285,8 +285,8 @@ struct TasksPane {
 
 const TasksPane* PaneOf(const TaskGroup* group) {
     const CDockablePane* pane = group && group->m_pPage ? group->m_pPage->m_pTaskPane : nullptr;
-    // CDockablePane of the public headers is larger than the class of this library.
-    constexpr std::size_t dockablePaneSize = 0x4e0;
+    // sizeof(CDockablePane) of the public headers; the class of this library is smaller.
+    constexpr std::size_t dockablePaneSize = 1248;
     return pane ? reinterpret_cast<const TasksPane*>(reinterpret_cast<const char*>(pane) + dockablePaneSize) : nullptr;
 }
 // A pane may have offsets of its own.
@@ -330,7 +330,6 @@ namespace openmfc::detail::visual {
 namespace {
 bool HasRibbonCaption(CWnd* window);
 
-// Parts that the looks and the ribbon draw alike are below; these are the tabs.
 const CMFCTabCtrl* StyledTabs(const CMFCBaseTabCtrl* tabs) {
     return tabs && tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) ? static_cast<const CMFCTabCtrl*>(tabs) : nullptr;
 }
@@ -943,7 +942,13 @@ extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManager__UEAAXPEAVCDC__
     CMFCBaseTabCtrl* pTabWnd) { openmfc::detail::visual::EraseTabs(openmfc::detail::visual::TabStyle::Classic, pDC, rect, pTabWnd, pButton); }
 // Symbol: ?OnEraseTabsFrame@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
 extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) { return FALSE; }
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    // The page continues the colour of the active tab.
+    const COLORREF own = pTabWnd ? pTabWnd->GetTabBkColor(pTabWnd->GetActiveTab()) : CLR_INVALID;
+    if (own == CLR_INVALID) return FALSE;
+    if (Handle(pDC)) FillArea(pDC, rect, own);
+    return TRUE;
+}
 
 void CMFCVisualManager::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     openmfc::detail::visual::DrawTab(openmfc::detail::visual::TabStyle::Classic, dc, bounds, index, active, tabs);
@@ -1395,14 +1400,14 @@ void CMFCVisualManager::OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCate
     if (!pCategory) return;
     const CRect tab = openmfc::ribbon_side::Rect(openmfc::ribbon_bar::Tab(pCategory));
     {
-    const PenScope pen(pDC, Global().clrBarShadow);
-    // The line is open below the tab of the category.
-    pen.Line(rect.left, rect.top, tab.left + 1, rect.top);
-    pen.Move(tab.right - 2, rect.top);
-    pen.To(rect.right, rect.top);
-    pen.To(rect.right, rect.bottom);
-    pen.To(rect.left, rect.bottom);
-    pen.To(rect.left, rect.top);
+        const PenScope pen(pDC, Global().clrBarShadow);
+        // The line is open below the tab of the category.
+        pen.Line(rect.left, rect.top, tab.left + 1, rect.top);
+        pen.Move(tab.right - 2, rect.top);
+        pen.To(rect.right, rect.top);
+        pen.To(rect.right, rect.bottom);
+        pen.To(rect.left, rect.bottom);
+        pen.To(rect.left, rect.top);
     }
     Highlight(pDC, whole);
 }
@@ -1540,6 +1545,7 @@ void CMFCVisualManager::OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbo
     if (text.IsEmpty()) return;
     CRect line = rect;
     line.top += 40;
+    if (line.top >= line.bottom) return;
     Text(pDC, text, line, DT_CENTER | DT_SINGLELINE);
     SIZE extent{};
     ::GetTextExtentPoint32W(Handle(pDC), text.GetString(), text.GetLength(), &extent);
@@ -1850,7 +1856,7 @@ void CMFCVisualManager::OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabC
     OnDrawTabCloseButton(pDC, rect, tabs, bIsHilited, bIsPressed, FALSE);
 }
 
-// A system colour that stays visible beside the face of the bars, 
+// The index of a system colour.
 COLORREF CMFCVisualManager::GetHighlightedColor(UINT nColorIndex) const { return ::GetSysColor(static_cast<int>(nColorIndex)); }
 // Lighter for a positive and darker for a negative intensity, in per cent.
 COLORREF CMFCVisualManager::GetThemeColor(COLORREF clrBase, int nIntensity) {
@@ -2034,18 +2040,21 @@ void EraseTabs(TabStyle style, CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tab
 
 BOOL EraseTabFrame(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs) {
     const auto* look = CurrentGradients();
-    if (!Handle(dc) || !tabs || !look || tabs->IsFlatTab()) return FALSE;
-    if (tabs->IsVS2005Style() && CMFCVisualManager::GetInstance()->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
-        const COLORREF own = tabs->GetTabBkColor(tabs->GetActiveTab());
+    if (!Handle(dc) || !tabs) return FALSE;
+    auto* manager = CMFCVisualManager::GetInstance();
+    const COLORREF own = tabs->GetTabBkColor(tabs->GetActiveTab());
+    const bool flat = tabs->IsFlatTab() != FALSE;
+    if (look && !flat && tabs->IsVS2005Style() && manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
         Fill(dc, bounds, own == CLR_INVALID ? look->m_clrHighlight : own);
         return TRUE;
     }
-    if (TabsOnDialog(tabs)) return FALSE;
-    if (tabs->IsOneNoteStyle() || tabs->IsVS2005Style()) {
+    if (!look || flat || TabsOnDialog(tabs))
+        return impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(manager, dc, bounds, tabs);
+    if (own == CLR_INVALID && (tabs->IsOneNoteStyle() || tabs->IsVS2005Style())) {
         Fill(dc, bounds, Global().brWindow);
         return TRUE;
     }
-    const COLORREF color = look->m_clrBarGradientDark, light = impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, 130);
+    const COLORREF color = own == CLR_INVALID ? look->m_clrBarGradientDark : own, light = impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, 130);
     const bool below = Below(tabs);
     DrawingManager(*dc).Diagonal(bounds, below ? light : color, below ? color : light);
     return TRUE;
@@ -2189,7 +2198,7 @@ void DrawSquareTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int i
     const COLORREF own = tabs->GetTabBkColor(index);
     if (own != CLR_INVALID || Of(manager).m_bAlwaysFillTab) {
         CBrush brush;
-    brush.Attach(::CreateSolidBrush(own == CLR_INVALID ? global.clrBtnFace : own));
+        brush.Attach(::CreateSolidBrush(own == CLR_INVALID ? global.clrBtnFace : own));
         const CRect inside(rect.left + 1, rect.top + (top ? 1 : 0), rect.right - 1, rect.bottom - (top ? 0 : 1));
         manager->OnFillTab(dc, inside, &brush, index, active, tabs);
         ::SelectClipRgn(target, nullptr);
@@ -2761,6 +2770,22 @@ void DrawStatusPane(OfficeXPLook& look, CDC* dc, const CMFCRibbonStatusBarPane* 
     // A line separates the pane from the next one.
     Frame(dc, CRect(rect.right - 1, rect.top + 2, rect.right, rect.bottom - 2), Global().clrBarShadow);
 }
+
+// Windows 7 draws the buttons of the frame in the ribbon too.
+void DrawRibbonCaptionButton(CMFCVisualManager* manager, CDC* dc, CMFCRibbonCaptionButton* button) {
+    if (!manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows7))) {
+        manager->CMFCVisualManager::OnDrawRibbonCaptionButton(dc, button);
+        return;
+    }
+    auto* windows = static_cast<CMFCVisualManagerWindows7*>(manager);
+    const auto& state = State(button);
+    CRect rect = state.rect;
+    rect.DeflateRect(2, 2);
+    CWnd* parent = nullptr;
+    if (state.pRibbonBar) parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(state.pRibbonBar->m_hWnd)));
+    const auto look = !state.bIsHighlighted ? CMFCVisualManager::ButtonsIsRegular : state.bIsPressed ? CMFCVisualManager::ButtonsIsPressed : CMFCVisualManager::ButtonsIsHighlighted;
+    windows->DrawNcBtn(dc, rect, button->GetID(), look, FALSE, IsActive(windows->ActivationFlags(), parent), button->target != nullptr);
+}
 }
 
 // The parts of the ribbon as Office XP draws them. Looks that do not derive from it use those of the base.
@@ -2788,7 +2813,7 @@ COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect*)
         DrawStatusPane(*look, dc, static_cast<const CMFCRibbonStatusBarPane*>(element));
         break;
     case RibbonPart::Caption:
-        manager->CMFCVisualManager::OnDrawRibbonCaptionButton(dc, static_cast<CMFCRibbonCaptionButton*>(object));
+        DrawRibbonCaptionButton(manager, dc, static_cast<CMFCRibbonCaptionButton*>(object));
         break;
     case RibbonPart::Group:   // groups have no background of their own
         break;

@@ -764,9 +764,9 @@ bool PreparePictures(CMFCPopupMenu& popup, HDC target, CSize size) {
         RECT position{};
         ::GetWindowRect(bar->m_hWnd, &position);
         ::MapWindowPoints(nullptr, popup.m_hWnd, reinterpret_cast<POINT*>(&position), 2);
+        ::IntersectClipRect(menu.handle(), position.left, position.top, position.right, position.bottom);
         ::SetViewportOrgEx(menu.handle(), position.left, position.top, nullptr);
         bar->DoPaint(&menu.dc());
-        ::SetViewportOrgEx(menu.handle(), 0, 0, nullptr);
     }
     ::GdiFlush();
     return true;
@@ -884,7 +884,14 @@ void InsertUserTools(CMFCPopupMenuBar& bar) {
         bar.InsertButton(item, INT_PTR(position < bar.GetCount() ? position : -1));
     };
     const CMFCToolBarMenuButton placeholder(*bar.GetMenuItem(index));
+    const int count = bar.GetCount();
     bar.RemoveButton(index);
+    // The separators around it stay.
+    while (bar.GetCount() < count - 1) {
+        CMFCToolBarButton separator;
+        separator.m_nStyle = TBSTYLE_SEP;
+        if (bar.InsertButton(separator, INT_PTR(index < bar.GetCount() ? index : -1)) < 0) break;
+    }
     const auto& tools = manager->GetUserTools();
     if (tools.IsEmpty() && impl__m_bAlwaysShowEmptyToolsEntry_CMFCPopupMenu__1HA) {
         CMFCToolBarMenuButton entry(placeholder);
@@ -1138,9 +1145,7 @@ BOOL CMFCPopupMenu::ActivatePopupMenu(CFrameWnd* frame, CMFCPopupMenu* popup) {
     const openmfc::detail::menu::Frame target(frame);
     if (!target || popup == ActiveMenu()) return TRUE;
     SetActiveMenu(popup);
-    if (target.Show(popup)) return TRUE;
-    SetActiveMenu(nullptr);
-    return FALSE;
+    return target.Show(popup);
 }
 
 BOOL CMFCPopupMenu::Create(CWnd* parent, int x, int y, HMENU menu, BOOL locked, BOOL ownMessages) {
@@ -1226,7 +1231,9 @@ void CMFCPopupMenu::CloseMenu(BOOL focusBar) {
         const auto* bar = ParentToolBar(*this);
         if (focusBar && bar && bar->m_hWnd) ::SetFocus(bar->m_hWnd);
     }
-    if (IsAlive(this, window)) ::SendMessageW(window, WM_CLOSE, 0, 0);
+    if (!IsAlive(this, window)) return;
+    if (m_bTobeDstroyed) DestroyWindow();   // Its WM_CLOSE has called this function.
+    else ::SendMessageW(window, WM_CLOSE, 0, 0);
 }
 
 // The button keeps the items that the user has changed.
@@ -1244,7 +1251,8 @@ int CMFCPopupMenu::GetMenuItemCount() const {
 }
 CMFCToolBarMenuButton* CMFCPopupMenu::GetMenuItem(int index) const {
     const auto* bar = const_cast<CMFCPopupMenu*>(this)->GetMenuBar();
-    return bar ? bar->GetMenuItem(index) : nullptr;
+    // Programs find separators by their style.
+    return bar ? static_cast<CMFCToolBarMenuButton*>(bar->GetButton(index)) : nullptr;
 }
 CMFCToolBarMenuButton* CMFCPopupMenu::GetSelItem() {
     const auto* bar = GetMenuBar();
@@ -1371,6 +1379,7 @@ extern "C" void MS_ABI impl__Initialize_CMFCPopupMenu__IEAAXXZ(void* pThis) {
     constexpr int arrowHeight = 9;
     popup->m_iScrollBtnHeight = arrowHeight + 2 * (manager ? manager->GetPopupMenuBorderSize() : 2);
     g_popupMenuStates[popup].deleteOnClose = true;
+    popup->EnableActiveAccessibility();
 }
 // Symbol: ?GetBorderSize@CMFCPopupMenu@@MEBAHXZ
 extern "C" int MS_ABI impl__GetBorderSize_CMFCPopupMenu__MEBAHXZ(const void* pThis) {
@@ -1461,7 +1470,10 @@ extern "C" void MS_ABI impl__ShowAllCommands_CMFCPopupMenu__QEAAXXZ(void* pThis)
     layout.showAll = true;
     layout.natural = CSize(0, 0);
     popup->m_ptLocation = popup->m_ptLocationInitial;
+    const HWND window = popup->m_hWnd;
+    ::ShowWindow(window, SW_HIDE);
     popup->InitMenuBar();
+    if (IsAlive(popup, window)) ::ShowWindow(window, SW_SHOWNOACTIVATE);
 }
 // Symbol: ?AdjustScroll@CMFCPopupMenu@@IEAAHH@Z
 extern "C" int MS_ABI impl__AdjustScroll_CMFCPopupMenu__IEAAHH_Z(void* pThis, int bForceMenuBarResize) {
@@ -1642,6 +1654,7 @@ extern "C" int MS_ABI impl__OnNotify_CMFCPopupMenu__MEAAH_K_JPEA_J_Z(
 
 namespace {
 bool IsSelf(const VARIANT& child) { return child.vt == VT_I4 && child.lVal == CHILDID_SELF; }
+bool IsItem(const VARIANT& child) { return child.vt == VT_I4 && child.lVal > CHILDID_SELF; }
 }
 
 // Symbol: ?get_accChild@CMFCPopupMenu@@MEAAJUtagVARIANT@@PEAPEAUIDispatch@@@Z
@@ -1664,6 +1677,10 @@ extern "C" long MS_ABI impl__get_accName_CMFCPopupMenu__MEAAJUtagVARIANT__PEAPEA
         *pszName = ::SysAllocString(popup->m_strCaption);
         return S_OK;
     }
+    if (!IsItem(varChild)) {
+        *pszName = nullptr;
+        return S_OK;
+    }
     auto* bar = popup->GetMenuBar();
     return bar ? impl__get_accName_CBasePane__UEAAJUtagVARIANT__PEAPEA_W_Z(bar, &varChild, pszName) : E_INVALIDARG;
 }
@@ -1680,9 +1697,9 @@ extern "C" long MS_ABI impl__get_accRole_CMFCPopupMenu__MEAAJUtagVARIANT__PEAU2_
     void* pThis, VARIANT varChild, VARIANT* pvarRole) {
     auto* bar = pThis ? Popup(pThis)->GetMenuBar() : nullptr;
     if (!bar || !pvarRole) return E_INVALIDARG;
-    if (!IsSelf(varChild)) return bar->get_accRole(varChild, pvarRole);
+    if (IsItem(varChild)) return bar->get_accRole(varChild, pvarRole);
     pvarRole->vt = VT_I4;
-    pvarRole->lVal = ROLE_SYSTEM_MENUPOPUP;
+    pvarRole->lVal = IsSelf(varChild) ? ROLE_SYSTEM_MENUPOPUP : ROLE_SYSTEM_PUSHBUTTON;
     return S_OK;
 }
 // Symbol: ?get_accState@CMFCPopupMenu@@MEAAJUtagVARIANT@@PEAU2@@Z
@@ -1690,7 +1707,8 @@ extern "C" long MS_ABI impl__get_accState_CMFCPopupMenu__MEAAJUtagVARIANT__PEAU2
     void* pThis, VARIANT varChild, VARIANT* pvarState) {
     auto* bar = pThis ? Popup(pThis)->GetMenuBar() : nullptr;
     if (!bar || !pvarState) return E_INVALIDARG;
-    if (!IsSelf(varChild)) return bar->get_accState(varChild, pvarState);
+    if (IsItem(varChild)) return bar->get_accState(varChild, pvarState);
+    if (!IsSelf(varChild)) return S_FALSE;
     pvarState->vt = VT_I4;
     pvarState->lVal = STATE_SYSTEM_FOCUSABLE | STATE_SYSTEM_FOCUSED;
     return S_OK;
@@ -1735,7 +1753,8 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCPopupMenu__IEAAXXZ(void* pThis) {
     auto* popup = Popup(pThis);
     if (!popup) return;
     for (const UINT_PTR timer : {AnimationTimer, ScrollTimer}) ::KillTimer(popup->m_hWnd, timer);
-    auto* toolbar = ParentMenu(*popup) ? nullptr : ParentToolBar(*popup);
+    // The toolbar stays active if another of its menus opens instead.
+    auto* toolbar = ParentMenu(*popup) || !popup->m_pParentBtn || popup->m_pParentBtn->m_bToBeClosed ? nullptr : ParentToolBar(*popup);
     if (popup->m_pParentBtn) popup->SaveState();
     if (popup->m_pMenuCustomizationPage)
         impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(popup->m_pMenuCustomizationPage, popup);
