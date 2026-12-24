@@ -1,6 +1,0 @@
-#include "o3.h"
-CWinApp theApp; struct Q:M3{ static CMFCVisualManager*&Cur(){return m_pVisManager;} };
-int main(){ Start(); Q m; AFX_GLOBAL_DATA&g=*GetGlobalData(); printf("bpp %d hc %d %d handles %d\n",g.m_nBitsPerPixel,g.m_bIsBlackHighContrast,g.m_bIsWhiteHighContrast,m.m_hThemeWindow!=0);
- for(int b:{32,24,16,8})for(int s=0;s<2;++s)for(int t=0;t<5;++t){ g.m_nBitsPerPixel=b; m.m_bIsStandardWinXPTheme=s; m.m_WinXPTheme=(M3::WinXpTheme)(3-t); m.theme=(M3::WinXpTheme)t; m.asked=0; printf("bpp%d std%d th%d tone %s asked %d\n",b,s,t,N(m.GetSmartDockingHighlightToneColor()).c_str(),m.asked); }
- g.m_nBitsPerPixel=32; Q::Cur()=&m; for(int k=0;k<16;++k){ m.theme=k&4?M3::WinXpTheme_Blue:M3::WinXpTheme_None; int a=k&1,b=(k>>1)&1; if(k&8){ B3::SetDefaultWinXPColors(b); B3::SetUseGlobalTheme(a); } else { B3::SetUseGlobalTheme(a); B3::SetDefaultWinXPColors(b);} printf("order%d theme%d global%d default%d -> %d std %d\n",k>>3,(int)m.theme,a,b,(int)m.m_WinXPTheme,m.m_bIsStandardWinXPTheme); } Q::Cur()=0;
- CMFCMenuBar mb; ToolBar:; m.Mark(); Guard([&]{ Meta d; m.OnFillBarBackground(&d,&mb,CRect(10,10,50,40),CRect(0,0,0,0)); d.Done(); }); CMFCMenuBar m2; CFrameWnd*f=new CFrameWnd; f->Create(0,L"x"); m2.Create(f); Guard([&]{ Meta d; m.OnFillBarBackground(&d,&m2,CRect(10,10,50,40),CRect(0,0,0,0)); d.Done(); }); puts("END"); Quit(); }

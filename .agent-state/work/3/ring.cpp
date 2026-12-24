@@ -1,4 +1,0 @@
-#include "o3.h"
-CWinApp theApp;
-int main(){ Start(); M3 m; m.Mark(); CRect r(10,10,40,30); Can a,b; m.OnDrawShowAllMenuItems(&a,r,M3::ButtonsIsRegular); COLORREF cs[]={m.m_clrToolBarGradientDark,m.m_clrMenuLight,m.m_clrToolBarGradientLight,m.m_clrCustomizeButtonGradientDark,(COLORREF)-1};
- int n=0; for(int s=15;s<=17;++s)for(int x=17;x<=19;++x)for(int y=12;y<=14;++y)for(int an=0;an<360;an+=45)for(int w=1;w<=10;++w)for(int o=0;o<2;++o)for(int bo=0;bo<5;++bo){ b.Clear(); CDrawingManager d(b); d.DrawGradientRing(CRect(x,y,x+s,y+s),cs[o],cs[1-o],cs[bo],an,w); int bad=0; for(int yy=10;yy<30;++yy)for(int xx=15;xx<36;++xx)if(a.At(xx,yy)!=b.At(xx,yy)&&a.At(xx,yy)!=0&&!(xx>=21&&xx<30&&yy>=16&&yy<25))++bad; if(bad<=2&&n++<20)printf("s%d x%d y%d angle%d w%d order%d border%d bad%d\n",s,x,y,an,w,o,bo,bad); } Quit(); }

@@ -87,12 +87,6 @@ Owner<IStorage> OpenRoot(const wchar_t* path) {
     return Owner<IStorage>(storage);
 }
 
-// The storage of a new document disappears together with the document.
-bool IsTemporary(IStorage* storage) {
-    STATSTG status{};
-    return storage && SUCCEEDED(storage->Stat(&status, STATFLAG_NONAME)) && (status.grfMode & STGM_DELETEONRELEASE);
-}
-
 // Creating a compound file destroys a file of that name at once. A copy of it is
 // kept until the new contents are complete.
 class ReplacedFile {
@@ -773,10 +767,22 @@ void SaveItems(COleDocument* document, Finish finish) {
     }
 }
 
+// Whether the root storage of the document is the file. The name of a document can
+// be changed without a save; its storage is then still the old file, or no file.
+bool IsRootOf(COleDocument* document, const wchar_t* path) {
+    const auto same = [path](const wchar_t* name) { return impl__AfxComparePath__YAHPEB_W0_Z(name, path) != FALSE; };
+    STATSTG status{};
+    if (document->m_lpRootStg && SUCCEEDED(document->m_lpRootStg->Stat(&status, STATFLAG_DEFAULT))) {
+        const bool found = status.pwcsName && same(status.pwcsName);
+        ::CoTaskMemFree(status.pwcsName);
+        if (status.grfMode & STGM_DELETEONRELEASE) return false;   // the storage of a new document
+        if (found) return true;
+    }
+    return same(document->m_strPathName) && (document->m_strStorageName.IsEmpty() || same(document->m_strStorageName));
+}
+
 void SaveToFile(COleDocument* document, const wchar_t* path) {
-    // A program can give a name to a new document. Its storage is still not that file.
-    const bool sameFile = impl__AfxComparePath__YAHPEB_W0_Z(document->m_strPathName, path) &&
-                          !IsTemporary(document->m_lpRootStg);
+    const bool sameFile = IsRootOf(document, path);
     const bool remember = document->m_bRemember != FALSE;
     document->m_bSameAsLoad = sameFile;
     std::unique_ptr<SaveTarget> target;

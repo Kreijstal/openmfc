@@ -26,6 +26,7 @@ extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t* text, UIN
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long sc);
 extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ();
+extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int userControl);
 extern "C" CWinThread* MS_ABI impl__AfxGetThread__YAPEAVCWinThread__XZ();
 extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
 extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
@@ -92,20 +93,9 @@ struct InPlaceFrameMembers {
 };
 static_assert(sizeof(CFrameWnd) + sizeof(InPlaceFrameMembers) == sizeof(COleIPFrameWnd));
 
-// COleLinkingDoc keeps this in m_linkingState (COleLinkingDoc.cpp).
-struct LinkingState {
-    COleObjectFactory* factory;
-    DWORD registration;
-    BOOL visibleLock;
-    int deferErrors;
-};
-
 struct ServerDocAccess {
     static ServerDocMembers& Members(COleServerDoc* document) {
         return *reinterpret_cast<ServerDocMembers*>(&document->m_bEmbedded);
-    }
-    static LinkingState& Linking(COleServerDoc* document) {
-        return *reinterpret_cast<LinkingState*>(document->m_linkingState);
     }
 };
 }
@@ -467,7 +457,7 @@ void COleServerDoc::NotifySaved() {
 
 // Only a document of a registered server has a name that links depend on.
 void COleServerDoc::NotifyRename(const wchar_t* name) {
-    COleObjectFactory* factory = ServerDocAccess::Linking(this).factory;
+    COleObjectFactory* factory = m_pFactory;
     if (!factory) return;
     Revoke();
     if (name) impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(this, factory, name);
@@ -1350,7 +1340,7 @@ namespace {
 // A server must not show message boxes while its container works: the errors of
 // loading and saving come back as an exception.
 template<class Work> void WithoutMessages(COleServerDoc* document, Work work) {
-    ++ServerDocAccess::Linking(document).deferErrors;
+    ++document->m_bDeferErrors;
     BOOL done = FALSE;
     try {
         done = work();
@@ -1428,10 +1418,19 @@ extern "C" long MS_ABI impl__IsDirty_XPersistStorage_COleServerDoc__UEAAJXZ(void
     return FAILED(result) || modified ? result : S_FALSE;
 }
 
+namespace {
+// A container works with the document, not the user.
+struct KeepUserControl {
+    const BOOL previous = impl__AfxOleGetUserCtrl__YAHXZ();
+    ~KeepUserControl() { impl__AfxOleSetUserCtrl__YAXH_Z(previous); }
+};
+}
+
 // Symbol: ?InitNew@XPersistStorage@COleServerDoc@@UEAAJPEAUIStorage@@@Z
 extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleServerDoc__UEAAJPEAUIStorage___Z(void* part, void* storage)
 {
     COleServerDoc* document = StorageOwner(part);
+    const KeepUserControl control;
     return WithErrorCode(document, [&] { document->OnNewEmbedding(static_cast<IStorage*>(storage)); });
 }
 
@@ -1439,6 +1438,7 @@ extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleServerDoc__UEAAJPEAUISt
 extern "C" long MS_ABI impl__Load_XPersistStorage_COleServerDoc__UEAAJPEAUIStorage___Z(void* part, void* storage)
 {
     COleServerDoc* document = StorageOwner(part);
+    const KeepUserControl control;
     return WithErrorCode(document, [&] { document->OnOpenEmbedding(static_cast<IStorage*>(storage)); });
 }
 

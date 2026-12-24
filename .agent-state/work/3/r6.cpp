@@ -1,0 +1,12 @@
+#include "rb.h"
+struct F5:Fr{ LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(gLog&&m!=0x7f)P("  F>%x %lx %lx\n",m,(long)LOWORD(w),(m==0x362||m==0x375)?(long)l:0L); return Fr::WindowProc(m,w,l);} };
+struct S6:CStatic{ int v=77; INT_PTR OnToolHitTest(CPoint p,TOOLINFO*t)const override{ return v; } };
+int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); AfxOleInit();
+ F5*f=new F5; app.m_pMainWnd=f; f->Create(0,L"t",WS_OVERLAPPEDWINDOW,CRect(0,0,400,300)); f->ShowWindow(SW_SHOW); Pump(); f->EnableDocking(CBRS_ALIGN_ANY);
+ for(DWORD st:{(DWORD)CBRS_TOP,(DWORD)CBRS_TOP|CBRS_TOOLTIPS,(DWORD)CBRS_TOP|CBRS_TOOLTIPS|CBRS_FLYBY,(DWORD)CBRS_TOP|CBRS_FLYBY}){ P("== style %lx\n",st); RB r; r.Create(f,RBS_BANDBORDERS,WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|st); S6 s; s.Create(L"st",WS_CHILD|SS_NOTIFY,CRect(0,0,30,40),f,78); r.AddBar(&s,L"x"); HWND raw=CreateWindow(L"Static",L"raw",WS_CHILD|SS_NOTIFY,0,0,30,20,f->m_hWnd,(HMENU)79,0,0); r.AddBar(CWnd::FromHandle(raw)); S6 s3; s3.v=-1; s3.Create(L"st",WS_CHILD|SS_NOTIFY,CRect(0,0,30,40),f,80); r.AddBar(&s3); f->DockPane(&r); f->RecalcLayout(); Pump();
+  for(CPoint p:{CPoint(40,10),CPoint(40,50),CPoint(40,80),CPoint(2,2)}){ TOOLINFO ti{}; ti.cbSize=sizeof ti; INT_PTR h=r.OnToolHitTest(p,&ti); P("hit %d %d = %d id %lx uid==raw %d flags %x hwnd %d rect %d %d %d %d\n",p.x,p.y,(int)h,ti.uFlags&1?0L:(long)ti.uId,ti.uId==(UINT_PTR)raw,ti.uFlags,ti.hwnd!=0,ti.rect.left,ti.rect.top,ti.rect.right,ti.rect.bottom); }
+  gLog=true; CToolTipCtrl tt; tt.Create(&r); for(int c:{(int)TTN_SHOW,(int)TTN_POP,(int)TTN_NEEDTEXTW,(int)TTN_NEEDTEXTA,(int)NM_CLICK}) for(HWND from:{tt.m_hWnd,s.m_hWnd}){ union{NMHDR h; NMTTDISPINFOW w; NMTTDISPINFOA a;}u; memset(&u,0,sizeof u); u.h.hwndFrom=from; u.h.idFrom=78; u.h.code=c; P("notify %d from %s\n",c,from==tt.m_hWnd?"tip":"static"); LRESULT v=r.SendMessage(WM_NOTIFY,78,(LPARAM)&u); P(" = %ld\n",(long)v); }
+  for(UINT m:{(UINT)WM_LBUTTONDOWN,(UINT)WM_LBUTTONUP,(UINT)WM_MOUSEMOVE}){ P("mouse %x\n",m); r.SendMessage(m,0,MAKELPARAM(2,2)); } if(GetCapture())ReleaseCapture();
+  gLog=false; ::DestroyWindow(raw); s.DestroyWindow(); s3.DestroyWindow(); r.DestroyWindow(); }
+ { CWnd w; w.CreateEx(0,L"Static",L"",WS_CHILD|WS_VISIBLE,CRect(0,0,50,50),f,99); RB q; P("child of static: "); try{ P("%d\n",q.Create(&w,0)); P("owner parent %d top %d\n",q.GetOwner()==&w,q.GetOwner()==f); q.DestroyWindow(); }catch(CException*e){ P("%hs\n",e->GetRuntimeClass()->m_lpszClassName); e->Delete(); } w.DestroyWindow(); }
+ END; }

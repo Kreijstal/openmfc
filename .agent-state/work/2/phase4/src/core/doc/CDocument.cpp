@@ -452,7 +452,9 @@ extern "C" void MS_ABI impl__ReportSaveLoadException_CDocument__UEAAXPEB_WPEAVCE
         case CArchiveException::badClass: case CArchiveException::badSchema: message = kInvalidFormat;
         }
     }
-    impl__AfxMessageBox__YAHIII_Z(message, MB_ICONEXCLAMATION, prompt);
+    CString text;
+    AfxFormatString1(text, message, path ? DisplayName(path).GetString() : L"");
+    impl__AfxMessageBox__YAHPEB_WII_Z(text, MB_ICONEXCLAMATION, prompt);
 }
 // Chunk/read-preview state.
 // Symbol: ?ClearChunkList@CDocument@@UEAAXXZ

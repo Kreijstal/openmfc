@@ -33,7 +33,7 @@ using openmfc::detail::CmdTargetModuleScope;
 using openmfc::detail::storage::Owner;
 
 namespace {
-constexpr UINT kFailedToRegister = 0xF185;   // @@
+constexpr UINT kFailedToRegister = 0xF185;   // AFX_IDP_FAILED_TO_NOTIFY
 constexpr wchar_t kDelimiters[] = L"\\/:![";   // between the names of items in a display name
 
 Owner<IRunningObjectTable> RunningObjects() {
@@ -81,7 +81,8 @@ HRESULT WithoutMessages(COleLinkingDoc* document, Work work) {
     try {
         done = work();
     } catch (CException* error) {
-        result = ProcessAndDelete(error);
+        if (error) error->Delete();
+        result = E_FAIL;
     }
     result = impl__EndDeferErrors_COleLinkingDoc__QEAAJJ_Z(document, result);
     return done ? S_OK : FAILED(result) ? result : E_FAIL;
@@ -382,7 +383,7 @@ extern "C" COleClientItem* MS_ABI impl__OnFindEmbeddedItem_COleLinkingDoc__MEAAP
     if (!document || !name) return nullptr;
     POSITION position = document->GetStartPosition();
     while (COleClientItem* item = document->GetNextClientItem(position)) {
-        wchar_t itemName[OLEUI_CCHKEYMAX];
+        wchar_t itemName[256];
         impl__GetItemName_COleClientItem__QEBAXPEA_W_Z(item, itemName);
         if (!std::wcscmp(itemName, name)) return item;
     }
