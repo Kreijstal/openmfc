@@ -44,8 +44,8 @@ namespace openmfc { namespace detail { namespace cmemdc {
 void ConstructBuffer(S_Cmemdc* self) {
     HDC hdcTarget = dc_hdc(self->m_dc);
 
-    // Nothing to buffer against, or the app opted out: draw straight to the target DC.
-    if (hdcTarget == nullptr || !impl__m_bUseMemoryDC_CMemDC__2HA) {
+    // Microsoft's class buffers whatever m_bUseMemoryDC says.
+    if (hdcTarget == nullptr) {
         return;
     }
 

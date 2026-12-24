@@ -119,6 +119,11 @@ namespace openmfc { namespace detail { namespace cmemdc {
 extern void* const g_CMemDC_vtbl[1];
 } } }
 
+class CDC;
+class CBitmap;
+extern "C" CDC* MS_ABI impl___0CDC__QEAA_XZ(CDC* pThis);
+extern "C" CBitmap* MS_ABI impl___0CBitmap__QEAA_XZ(CBitmap* pThis);
+
 // Zero the whole object, install the vptr, and record the target DC.
 namespace openmfc { namespace detail { namespace cmemdc {
 inline void InitCommon(S_Cmemdc* self, void* pDC) {
@@ -127,13 +132,11 @@ inline void InitCommon(S_Cmemdc* self, void* pDC) {
     self->m_bMemDC = FALSE;
     self->_pad0 = 0;
     self->m_hBufferedPaint = nullptr;
-    self->m_dcMem.vfptr = nullptr;
-    self->m_dcMem.m_hDC = nullptr;
-    self->m_dcMem.m_hAttribDC = nullptr;
-    self->m_dcMem.m_bPrinting = 0;
-    self->m_dcMem._pad = 0;
-    self->m_bmp.vfptr = nullptr;
-    self->m_bmp.m_hObject = nullptr;
+    // GetDC() hands these out, so they are objects with a table of functions.
+    self->m_dcMem = {};
+    self->m_bmp = {};
+    impl___0CDC__QEAA_XZ(reinterpret_cast<CDC*>(&self->m_dcMem));
+    impl___0CBitmap__QEAA_XZ(reinterpret_cast<CBitmap*>(&self->m_bmp));
     self->m_pOldBmp = nullptr;
 }
 } } }
