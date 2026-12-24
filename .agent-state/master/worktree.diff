@@ -3963,19 +3963,18 @@ index d3998708..d38d9597 100644
 +    ExchangeText(pDX, nIDC, pv, n);
  }
 diff --git a/phase4/src/core/runtime/Globals.cpp b/phase4/src/core/runtime/Globals.cpp
-index b125c92a..0c69f9f1 100644
+index b125c92a..0f7ae568 100644
 --- a/phase4/src/core/runtime/Globals.cpp
 +++ b/phase4/src/core/runtime/Globals.cpp
-@@ -20,6 +20,8 @@
+@@ -20,6 +20,7 @@
  #include <windows.h>
  #include <cstring>
  #include <cwchar>
 +#include <string>
-+#include <cstdio>
  
  #ifdef __GNUC__
    #define MS_ABI __attribute__((ms_abi))
-@@ -61,8 +63,7 @@
+@@ -61,8 +62,7 @@
  
  
  
@@ -3985,7 +3984,7 @@ index b125c92a..0c69f9f1 100644
  
  
  #include "openmfc/afxstr.h"
-@@ -193,27 +194,22 @@ extern "C" unsigned int impl__AFX_WM_WINDOW_HELP__3IA =
+@@ -193,27 +193,22 @@ extern "C" unsigned int impl__AFX_WM_WINDOW_HELP__3IA =
      RegisterAfxMessage(L"WINDOW_HELP");
  // Native CNoTrackObject allocation lives in _AFX_THREAD_STATE.cpp.
  // Array allocation/deletion exports live in NativeMemoryOperators.cpp.
@@ -4026,7 +4025,7 @@ index b125c92a..0c69f9f1 100644
  // AfxLoadLibrary - Load a DLL with MFC-style error handling
  // Symbol: ?AfxLoadLibrary@@YAPEAUHINSTANCE__@@PEB_W@Z
  // Ordinal: 2260
-@@ -338,48 +334,35 @@ extern "C" int MS_ABI impl__AfxIsValidAtom__YAHPEB_W_Z(const wchar_t* lpszAtomNa
+@@ -338,48 +333,35 @@ extern "C" int MS_ABI impl__AfxIsValidAtom__YAHPEB_W_Z(const wchar_t* lpszAtomNa
  }
  extern "C" void MS_ABI impl__AfxLockGlobals__YAXH_Z(int);
  extern "C" void MS_ABI impl__AfxUnlockGlobals__YAXH_Z(int);
@@ -4087,9 +4086,9 @@ index b125c92a..0c69f9f1 100644
 -    }
 -
 +    WNDCLASSW existing;
-+    if (::GetClassInfoW(lpWndClass->hInstance, lpWndClass->lpszClassName, &existing)) { fprintf(stderr,"DBG exists %ls inst %p\n",lpWndClass->lpszClassName,lpWndClass->hInstance); return TRUE; }
-+    if (!::RegisterClassW(lpWndClass)) { fprintf(stderr,"DBG failed %ls inst %p err %lu\n",lpWndClass->lpszClassName,lpWndClass->hInstance,GetLastError()); return FALSE; }
-+    fprintf(stderr,"DBG new %ls inst %p module %p\n",lpWndClass->lpszClassName,lpWndClass->hInstance,impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ());
++    if (::GetClassInfoW(lpWndClass->hInstance, lpWndClass->lpszClassName, &existing)) return TRUE;
++    // Without an instance the query above only knows the classes of the system.
++    if (!::RegisterClassW(lpWndClass)) return ::GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
 +
 +    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
 +    if (!module->m_bDLL) return TRUE;

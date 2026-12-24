@@ -777,6 +777,8 @@ void RestoreHiddenTabs(const std::vector<HiddenTab>& tabs, DWORD alignment) {
         const CRect bounds = BoundsIn(nullptr, tab.window);
         LeaveAutoHideMode(*pane);
         if (PermanentWindow(tab.window) != pane) continue;
+        // Only the first one returns to its own side.
+        if (first) pane->SetPaneAlignment(alignment);
         if (auto* group = As<CBaseTabbedPane>(PermanentWindow(tab.group))) {
             group->AddTab(pane, TRUE, tab.active || !first, TRUE);
             if (!first) group->ShowPane(TRUE, FALSE, FALSE);

@@ -328,7 +328,13 @@ extern "C" void MS_ABI impl__SetPaneAlignment_CMFCReBar__UEAAXK_Z(void* pThis, u
 
 // Symbol: ?WindowProc@CMFCReBar@@MEAA_JI_K_J@Z
 extern "C" __int64 MS_ABI impl__WindowProc_CMFCReBar__MEAA_JI_K_J_Z(void* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam) {
-    return impl__WindowProc_CBasePane__MEAA_JI_K_J_Z(&Bar(pThis), message, wParam, lParam);
+    CMFCReBar& bar = Bar(pThis);
+    // The control passes a question for the text of a tooltip on before the bar asks its owner.
+    if (message == WM_NOTIFY && lParam) {
+        const UINT code = reinterpret_cast<const NMHDR*>(lParam)->code;
+        if (code == TTN_NEEDTEXTA || code == TTN_NEEDTEXTW) bar.Ask(message, wParam, lParam);
+    }
+    return impl__WindowProc_CBasePane__MEAA_JI_K_J_Z(&bar, message, wParam, lParam);
 }
 
 // ===========================================================================

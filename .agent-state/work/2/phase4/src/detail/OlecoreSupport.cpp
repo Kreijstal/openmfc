@@ -4,6 +4,7 @@
 
 #include <memory>
 extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ();
 
 extern "C" CObject* MS_ABI impl__CreateObject_CDocItem__SAPEAVCObject__XZ();
 CRuntimeClass* AFXAPI CDocItem::_GetBaseClass() { return CCmdTarget::GetThisClass(); }
@@ -56,8 +57,9 @@ MS_ABI void impl__AfxOleLockApp() {
 }
 MS_ABI void impl__AfxOleUnlockApp() {
     if (g_nOleLockCount > 0) {
-        g_nOleLockCount--;
+        const bool last = --g_nOleLockCount == 0;
         CoReleaseServerProcess();
+        if (last) impl__AfxOleOnReleaseAllObjects__YAXXZ();
     }
 }
 MS_ABI int impl__AfxOleCanExitApp() {

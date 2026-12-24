@@ -1,0 +1,360 @@
+--- base/include/openmfc/afxole.h	2026-12-24 16:58:34.413480580 +0000
++++ src/include/openmfc/afxole.h	2026-12-24 17:44:58.426059716 +0000
+@@ -1288,11 +1288,9 @@
+     void SaveToStorage(CObject* object = nullptr) override;
+     virtual COleServerItem* OnGetLinkedItem(LPCWSTR name);
+     virtual COleClientItem* OnFindEmbeddedItem(LPCWSTR name);
+-    virtual BOOL RegisterIfServerAttached(LPCWSTR fileName, BOOL setModified);
+-    IMoniker* GetFileMoniker();
++    virtual BOOL RegisterIfServerAttached(LPCWSTR path, BOOL message);
+     void Revoke();
+-    BOOL IsRegistered() const;
+-    void OnShowDocument(BOOL show);
++    BOOL Announce(LPCWSTR path);
+ 
+ protected:
+     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+@@ -1322,13 +1320,14 @@
+         HRESULT STDMETHODCALLTYPE IsRunning(LPOLESTR) override;
+     };
+ 
+-    BOOL m_bRegistered;
+-    LPMONIKER m_lpMoniker;
++    COleObjectFactory* m_pFactory = nullptr;
++    BOOL m_bDeferErrors = FALSE;   // counts the calls that must not show messages
++    CException* m_pLastException = nullptr;
++    DWORD m_dwRegister = 0;
++    IMoniker* m_lpMonikerROT = nullptr;
++    CString m_strMoniker;
++    BOOL m_bVisibleLock = FALSE;
+ 
+-protected:
+-    alignas(void*) BYTE m_linkingState[0x28]{};
+-
+-public:
+     XPersistFile m_xPersistFile;
+     XOleItemContainer m_xOleItemContainer;
+ };
+--- base/phase4/src/core/doc/CDocItem.cpp	2026-12-24 16:58:35.046587308 +0000
++++ src/phase4/src/core/doc/CDocItem.cpp	2026-12-24 17:27:50.594943556 +0000
+@@ -15,4 +15,7 @@
+ }
+ static_assert(sizeof(CDocItem) == 0x48 && offsetof(CDocItem, m_pDocument) == 0x40);
+ CDocItem::CDocItem() : m_pDocument(nullptr) {}
+-CDocItem::~CDocItem() {}
++CDocItem::~CDocItem() {
++    auto* document = static_cast<COleDocument*>(m_pDocument);
++    if (document && document->m_docItemList.Find(this).pNode) document->RemoveItem(this);
++}
+--- base/phase4/src/core/doc/CDocument.cpp	2026-12-24 16:58:35.068704250 +0000
++++ src/phase4/src/core/doc/CDocument.cpp	2026-12-24 17:54:27.727650733 +0000
+@@ -129,6 +129,7 @@
+ extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+ 
+ namespace {
++constexpr UINT kInvalidFormat = 0xf120;
+ constexpr UINT kSaveFile = 0xf001, kUntitled = 0xf003, kSaveFileCopy = 0xf004;
+ constexpr UINT kIncorrectFileName = 0xf100, kFailedToOpen = 0xf101, kFailedToSave = 0xf102, kAskToSave = 0xf103;
+ constexpr int kFilterExtension = 4;   // CDocTemplate::DocStringIndex
+@@ -271,6 +272,7 @@
+     CDocument* pThis, const wchar_t* lpszPathName, int bAddToMRU)
+ {
+     if (!pThis) return;
++    pThis->m_bEmbedded = FALSE;
+     if (!lpszPathName || !*lpszPathName) {
+         pThis->m_strPathName.Empty();
+         return;
+@@ -374,13 +376,13 @@
+ // Symbol: ?ClearPathName@CDocument@@UEAAXXZ
+ extern "C" void MS_ABI impl__ClearPathName_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->m_strPathName.Empty(); }
+ // Symbol: ?CanCloseFrame@CDocument@@UEAAHPEAVCFrameWnd@@@Z
+-extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd* frame) {
++extern "C" int MS_ABI impl__CanCloseFrame_CDocument__UEAAHPEAVCFrameWnd___Z(CDocument* pThis, CFrameWnd*) {
+     if (!pThis) return TRUE;
+-    // The document stays open while another frame window shows it.
++    // A numbered window is one of several that show the document, which stays open.
+     for (auto position = pThis->GetFirstViewPosition(); position;) {
+         auto* view = pThis->GetNextView(position);
+-        auto* other = view ? view->GetParentFrame() : nullptr;
+-        if (other && other != frame) return TRUE;
++        auto* shown = view ? view->GetParentFrame() : nullptr;
++        if (shown && shown->m_retailPrefix.m_nWindow > 0) return TRUE;
+     }
+     return pThis->SaveModified();
+ }
+@@ -443,7 +445,16 @@
+             return;
+         }
+     }
+-    impl__AfxMessageBox__YAHIII_Z(prompt, MB_ICONEXCLAMATION, prompt);
++    UINT message = prompt;
++    if (error && error->IsKindOf(RUNTIME_CLASS(CArchiveException))) {
++        switch (static_cast<CArchiveException*>(error)->m_cause) {
++        case CArchiveException::endOfFile: case CArchiveException::badIndex:
++        case CArchiveException::badClass: case CArchiveException::badSchema: message = kInvalidFormat;
++        }
++    }
++    CString text;
++    AfxFormatString1(text, message, path ? DisplayName(path).GetString() : L"");
++    impl__AfxMessageBox__YAHPEB_WII_Z(text, MB_ICONEXCLAMATION, prompt);
+ }
+ // Chunk/read-preview state.
+ // Symbol: ?ClearChunkList@CDocument@@UEAAXXZ
+@@ -501,28 +512,20 @@
+ extern "C" long MS_ABI impl__LoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, DWORD mode) {
+     return pThis ? pThis->OnLoadDocumentFromStream(static_cast<IStream*>(stream), mode) : E_POINTER;
+ }
+-static HRESULT LoadDocumentData(CDocument* pThis, void* stream) {
+-    if (!pThis || !stream) return E_POINTER;
+-    IStream* pStream = static_cast<IStream*>(stream);
+-    CMemFile memFile;
+-    BYTE buffer[4096];
+-    for (;;) {
+-        ULONG read = 0;
+-        HRESULT hr = pStream->Read(buffer, sizeof(buffer), &read);
+-        if (FAILED(hr)) return hr;
+-        if (read == 0) break;
+-        memFile.Write(buffer, read);
+-    }
+-    memFile.Seek(0, CFile::begin);
+-    CArchive archive(&memFile, CArchive::load);
+-    pThis->DeleteContents();
++// Symbol: ?OnLoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
++extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) {
++    (void)mode;
++    if (!pThis || !stream) return E_INVALIDARG;
++    COleStreamFile file;
++    file.Attach(static_cast<IStream*>(stream));
++    CArchive archive(&file, CArchive::load | CArchive::bNoFlushOnDelete);
++    archive.m_pDocument = pThis;
++    archive.m_bForceFlat = FALSE;
+     pThis->Serialize(archive);
+     archive.Close();
+-    pThis->SetModifiedFlag(FALSE);
++    file.Detach();
+     return S_OK;
+ }
+-// Symbol: ?OnLoadDocumentFromStream@CDocument@@UEAAJPEAUIStream@@K@Z
+-extern "C" long MS_ABI impl__OnLoadDocumentFromStream_CDocument__UEAAJPEAUIStream__K_Z(CDocument* pThis, void* stream, unsigned long mode) { return LoadDocumentData(pThis, stream); }
+ // Symbol: ?GetThumbnail@CDocument@@UEAAHIPEAPEAUHBITMAP__@@PEAW4WTS_ALPHATYPE@@@Z
+ extern "C" void MS_ABI impl__OnDrawThumbnail_CDocument__UEAAXAEAVCDC__PEAUtagRECT___Z(CDocument*, CDC* dc, RECT* rect);
+ // Symbol: ?OnDrawThumbnail@CDocument@@UEAAXAEAVCDC@@PEAUtagRECT@@@Z
+@@ -561,9 +564,11 @@
+ // Symbol: ?OnDocumentEvent@CDocument@@UEAAXW4DocumentEvent@1@@Z
+ extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(CDocument* pThis, int eventId) { if (pThis) pThis->UpdateAllViews(nullptr, static_cast<LPARAM>(eventId), nullptr); }
+ // Symbol: ?OnFinalRelease@CDocument@@UEAAXXZ
+-extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis && pThis->m_bAutoDelete) delete pThis; }
++extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) {
++    if (pThis) pThis->OnCloseDocument();
++}
+ // Symbol: ?OnIdle@CDocument@@UEAAXXZ
+-extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis) { if (pThis) pThis->UpdateAllViews(nullptr, 0, nullptr); }
++extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument*) {}
+ // Symbol: ?OnRichPreviewUnload@CDocument@@UEAAXXZ
+ extern "C" void MS_ABI impl__OnRichPreviewUnload_CDocument__UEAAXXZ(CDocument* doc) {
+     if (!doc) return;
+--- base/phase4/src/core/doc/Thunks.cpp	2026-12-24 16:58:35.082427627 +0000
++++ src/phase4/src/core/doc/Thunks.cpp	2026-12-24 17:23:48.218635408 +0000
+@@ -1110,7 +1110,7 @@
+ // Errors (could not parse): 0
+ // Symbol: ??0CDocItem@@IEAA@XZ
+ // Constructor: CDocItem::CDocItem
+-extern "C" void* MS_ABI impl___0CDocItem__IEAA_XZ(void* pThis) { REWRITE; }
++extern "C" void* MS_ABI impl___0CDocItem__IEAA_XZ(void* pThis) { return new (pThis) CDocItem; }
+ // Symbol: ??1CDocItem@@UEAA@XZ
+ // Destructor: CDocItem::~CDocItem
+ extern "C" void MS_ABI impl___1CDocItem__UEAA_XZ(void* pThis) {
+@@ -1140,6 +1140,9 @@
+ // CDocItem::Serialize
+ extern "C" void MS_ABI impl__Serialize_CDocItem__UEAAXAEAVCArchive___Z(CDocItem* pThis, CArchive* p0) {
+     pThis->CCmdTarget::Serialize((*p0));
++    // An item that is read becomes an item of the document.
++    if (p0->IsLoading() && !pThis->m_pDocument && p0->m_pDocument && p0->m_pDocument->IsKindOf(COleDocument::GetThisClass()))
++        static_cast<COleDocument*>(p0->m_pDocument)->AddItem(pThis);
+ }
+ // Symbol: ?UpdateAllViews@CDocument@@QEAAXPEAVCView@@_JPEAVCObject@@@Z
+ // CDocument::UpdateAllViews
+--- base/phase4/src/core/ole/COleServerDoc.cpp	2026-12-24 16:58:36.336494271 +0000
++++ src/phase4/src/core/ole/COleServerDoc.cpp	2026-12-24 17:51:30.973240598 +0000
+@@ -26,6 +26,7 @@
+ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+ extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long sc);
+ extern "C" int MS_ABI impl__AfxOleGetUserCtrl__YAHXZ();
++extern "C" void MS_ABI impl__AfxOleSetUserCtrl__YAXH_Z(int userControl);
+ extern "C" CWinThread* MS_ABI impl__AfxGetThread__YAPEAVCWinThread__XZ();
+ extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+ extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+@@ -92,21 +93,10 @@
+ };
+ static_assert(sizeof(CFrameWnd) + sizeof(InPlaceFrameMembers) == sizeof(COleIPFrameWnd));
+ 
+-// COleLinkingDoc keeps this in m_linkingState (COleLinkingDoc.cpp).
+-struct LinkingState {
+-    COleObjectFactory* factory;
+-    DWORD registration;
+-    BOOL visibleLock;
+-    int deferErrors;
+-};
+-
+ struct ServerDocAccess {
+     static ServerDocMembers& Members(COleServerDoc* document) {
+         return *reinterpret_cast<ServerDocMembers*>(&document->m_bEmbedded);
+     }
+-    static LinkingState& Linking(COleServerDoc* document) {
+-        return *reinterpret_cast<LinkingState*>(document->m_linkingState);
+-    }
+ };
+ }
+ 
+@@ -388,6 +378,7 @@
+     auto& members = Members(this);
+     // The item is not told to go away; it only loses the document's reference.
+     if (auto* item = std::exchange(members.m_pEmbeddedItem, nullptr)) impl__InternalRelease_CCmdTarget__QEAAKXZ(item);
++    COleServerDoc::DeleteContents();
+     if (auto* server = std::exchange(members.m_pDocObjectServer, nullptr)) delete server;
+     ReleaseClientSite(this);
+     members.m_strHostObj.~CString();
+@@ -466,7 +457,7 @@
+ 
+ // Only a document of a registered server has a name that links depend on.
+ void COleServerDoc::NotifyRename(const wchar_t* name) {
+-    COleObjectFactory* factory = ServerDocAccess::Linking(this).factory;
++    COleObjectFactory* factory = m_pFactory;
+     if (!factory) return;
+     Revoke();
+     if (name) impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(this, factory, name);
+@@ -1289,6 +1280,7 @@
+ {
+     if (!document) return FALSE;
+     if (!Members(document).m_lpClientSite) return document->COleLinkingDoc::SaveModified();
++    document->UpdateModifiedFlag();
+     document->OnUpdateDocument();   // reports its errors itself
+     return TRUE;
+ }
+@@ -1301,6 +1293,7 @@
+ {
+     if (!document) return FALSE;
+     if (!Members(document).m_lpClientSite) return document->SaveModified();
++    document->UpdateModifiedFlag();
+     if (!document->IsModified()) return TRUE;
+     CString question;
+     FormatText(question, kIdAskToUpdate, document->m_strTitle);
+@@ -1347,7 +1340,7 @@
+ // A server must not show message boxes while its container works: the errors of
+ // loading and saving come back as an exception.
+ template<class Work> void WithoutMessages(COleServerDoc* document, Work work) {
+-    ++ServerDocAccess::Linking(document).deferErrors;
++    ++document->m_bDeferErrors;
+     BOOL done = FALSE;
+     try {
+         done = work();
+@@ -1425,10 +1418,19 @@
+     return FAILED(result) || modified ? result : S_FALSE;
+ }
+ 
++namespace {
++// A container works with the document, not the user.
++struct KeepUserControl {
++    const BOOL previous = impl__AfxOleGetUserCtrl__YAHXZ();
++    ~KeepUserControl() { impl__AfxOleSetUserCtrl__YAXH_Z(previous); }
++};
++}
++
+ // Symbol: ?InitNew@XPersistStorage@COleServerDoc@@UEAAJPEAUIStorage@@@Z
+ extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleServerDoc__UEAAJPEAUIStorage___Z(void* part, void* storage)
+ {
+     COleServerDoc* document = StorageOwner(part);
++    const KeepUserControl control;
+     return WithErrorCode(document, [&] { document->OnNewEmbedding(static_cast<IStorage*>(storage)); });
+ }
+ 
+@@ -1436,6 +1438,7 @@
+ extern "C" long MS_ABI impl__Load_XPersistStorage_COleServerDoc__UEAAJPEAUIStorage___Z(void* part, void* storage)
+ {
+     COleServerDoc* document = StorageOwner(part);
++    const KeepUserControl control;
+     return WithErrorCode(document, [&] { document->OnOpenEmbedding(static_cast<IStorage*>(storage)); });
+ }
+ 
+--- base/phase4/src/detail/OlecoreSupport.cpp	2026-12-24 16:58:37.356037111 +0000
++++ src/phase4/src/detail/OlecoreSupport.cpp	2026-12-24 18:07:14.198537456 +0000
+@@ -4,6 +4,7 @@
+ 
+ #include <memory>
+ extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();
++extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ();
+ 
+ extern "C" CObject* MS_ABI impl__CreateObject_CDocItem__SAPEAVCObject__XZ();
+ CRuntimeClass* AFXAPI CDocItem::_GetBaseClass() { return CCmdTarget::GetThisClass(); }
+@@ -56,8 +57,9 @@
+ }
+ MS_ABI void impl__AfxOleUnlockApp() {
+     if (g_nOleLockCount > 0) {
+-        g_nOleLockCount--;
++        const bool last = --g_nOleLockCount == 0;
+         CoReleaseServerProcess();
++        if (last) impl__AfxOleOnReleaseAllObjects__YAXXZ();
+     }
+ }
+ MS_ABI int impl__AfxOleCanExitApp() {
+@@ -1154,32 +1156,6 @@
+                        [document](const ServerDocState& state) { return state.document == document; }),
+         g_serverDocStates.end());
+ }
+-BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, BOOL setModified) {
+-    if (!document) return FALSE;
+-
+-    const wchar_t* monikerPath = fileName;
+-    if (!monikerPath || !*monikerPath) {
+-        monikerPath = document->GetPathName();
+-    }
+-    if (!monikerPath || !*monikerPath) return FALSE;
+-
+-    if (document->m_lpMoniker) {
+-        document->m_lpMoniker->Release();
+-        document->m_lpMoniker = nullptr;
+-    }
+-
+-    LPMONIKER moniker = nullptr;
+-    HRESULT hr = CreateFileMoniker(monikerPath, &moniker);
+-    if (FAILED(hr) || !moniker) {
+-        document->m_bRegistered = FALSE;
+-        return FALSE;
+-    }
+-
+-    document->m_lpMoniker = moniker;
+-    document->m_bRegistered = TRUE;
+-    if (setModified) document->SetModifiedFlag(TRUE);
+-    return TRUE;
+-}
+ OleControlState* GetOleControlState(COleControl* control, bool create) {
+     if (!control) return nullptr;
+     for (OleControlState& state : g_oleControlStates) {
+--- base/phase4/src/detail/OlecoreSupport.h	2026-12-24 16:58:37.368421087 +0000
++++ src/phase4/src/detail/OlecoreSupport.h	2026-12-24 17:44:58.428456460 +0000
+@@ -1116,10 +1116,6 @@
+ } } }
+ 
+ namespace openmfc { namespace detail { namespace olecore {
+-BOOL EnsureLinkingDocMoniker(COleLinkingDoc* document, const wchar_t* fileName, BOOL setModified);
+-} } }
+-
+-namespace openmfc { namespace detail { namespace olecore {
+ OleControlState* GetOleControlState(COleControl* control, bool create);
+ } } }
+ 
+--- base/phase4/src/featurepack/CMFC_misc_stubs.cpp	2026-12-24 16:58:38.190740894 +0000
++++ src/phase4/src/featurepack/CMFC_misc_stubs.cpp	2026-12-24 18:07:08.863797876 +0000
+@@ -1161,9 +1161,10 @@
+ extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
+     // A server that the user has not taken over ends with its last object.
+     if (Module().m_bUserCtrl) return;
++    Module().m_bUserCtrl = TRUE;
+     const CWinThread* thread = AfxGetThread();
+-    const CWnd* window = thread ? thread->m_pMainWnd : nullptr;
+-    if (window && ::IsWindow(window->m_hWnd)) ::PostMessageW(window->m_hWnd, WM_CLOSE, 0, 0);
++    CWnd* window = thread ? thread->m_pMainWnd : nullptr;
++    if (window && ::IsWindow(window->m_hWnd)) window->DestroyWindow();
+ }
+ // Symbol: ?AfxOleRegisterControlClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@PEB_WIIHK1GG@Z
+ extern "C" int MS_ABI impl__AfxOleRegisterControlClass__YAHPEAUHINSTANCE____AEBU_GUID__PEB_WIIHK1GG_Z(

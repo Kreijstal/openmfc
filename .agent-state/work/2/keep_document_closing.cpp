@@ -219,10 +219,15 @@ void TestServerWindow() {
     CHECK(object->DoVerb(OLEIVERB_OPEN, nullptr, &site, 0, nullptr, nullptr) == S_OK && ::IsWindowVisible(window));
     g_app.m_pMainWnd = previous;
 
-    persist.Release();
-    object.Release();
-    document->OnCloseDocument();   // deletes itself
+    // The end of the document does not wait for the container. The user has not taken
+    // over the server, so its main window goes with the last document.
+    CHECK(!AfxOleGetUserCtrl());
+    HWND main = previous->m_hWnd;
+    persist.Detach();
+    object.Detach();
+    document->OnCloseDocument();
     CHECK(!::IsWindow(window) && ServerDocument::alive == 0 && site.refs == 1);
+    CHECK(!::IsWindow(main) && AfxOleGetUserCtrl());
     CComPtr<IStream> stream;
     int value = 0;
     CHECK(storage->OpenStream(L"Contents", nullptr, STGM_READ | STGM_SHARE_EXCLUSIVE, 0, &stream) == S_OK);
@@ -234,7 +239,6 @@ int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) || !AfxOleInit()) return 2;
     ::OleInitialize(nullptr);
-    // Not the last window of the application.
     CFrameWnd* main = new CFrameWnd;
     main->Create(nullptr, L"Main");
     g_app.m_pMainWnd = main;
@@ -244,8 +248,6 @@ int main() {
     TestApplicationLock();
     TestServerWindow();
 
-    g_app.m_pMainWnd = nullptr;
-    main->DestroyWindow();
     if (!g_failures) printf("Closing documents: %d checks passed\n", g_checks);
     else printf("Closing documents: %d of %d checks FAILED\n", g_failures, g_checks);
     ::TerminateProcess(::GetCurrentProcess(), g_failures ? 1 : 0);
