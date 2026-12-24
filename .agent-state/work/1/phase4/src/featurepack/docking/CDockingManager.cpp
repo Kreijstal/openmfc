@@ -1376,9 +1376,13 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
     if (auto* pane = AsDockablePane(pBar); pane && !impl__m_bRestoringDockState_CDockingManager__2HA) {
         // It goes to the edge that the dock bar or its own style names, also when it is docked already.
         DWORD side = pane->m_dwStyle & CBRS_ALIGN_ANY;
-        for (const DWORD edge : dockingEdges) {
-            const auto* site = FindDockSite(edge, TRUE);
-            if (nDockBarID && site && site->GetDockSiteID() == nDockBarID) side = edge;
+        // AFX_IDW_DOCKBAR_...
+        constexpr UINT topBar = 0xE81B, leftBar = 0xE81C, rightBar = 0xE81D, bottomBar = 0xE81E;
+        switch (nDockBarID) {
+        case topBar: side = CBRS_ALIGN_TOP; break;
+        case leftBar: side = CBRS_ALIGN_LEFT; break;
+        case rightBar: side = CBRS_ALIGN_RIGHT; break;
+        case bottomBar: side = CBRS_ALIGN_BOTTOM; break;
         }
         CRect bounds;
         if (lpRect) bounds = *lpRect;

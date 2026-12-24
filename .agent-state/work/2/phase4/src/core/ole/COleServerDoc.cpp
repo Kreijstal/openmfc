@@ -8,12 +8,10 @@
 #include "openmfc/afxdocob.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
 #include "detail/COleCntrFrameWndSupport.h"
-#include "detail/OleFeaturePackSupport.h"
 #include "detail/OleStorage.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/RegcoreSupport.h"
 #include "detail/FrameLifetimeSupport.h"
-#include "detail/VirtualCall.h"
 
 #include <ole2.h>
 #include <algorithm>

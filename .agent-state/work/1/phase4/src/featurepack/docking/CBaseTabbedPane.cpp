@@ -153,10 +153,9 @@ void RemoveQuietly(CBaseTabbedPane& group, int index) {
     if (group.GetTabs()->GetTabsNum() == 0) group.OnActivateTab(-1);
 }
 
-void ShowActiveTabText(CBaseTabbedPane& group) {
-    auto* tabs = group.GetTabs();
+void ShowTabText(CBaseTabbedPane& group, int index) {
     CString label;
-    if (group.CanSetCaptionTextToTabName() && tabs->GetTabLabel(tabs->GetActiveTab(), label))
+    if (group.CanSetCaptionTextToTabName() && group.GetTabs()->GetTabLabel(index, label))
         group.SetWindowText(label);
 }
 }
@@ -487,7 +486,7 @@ extern "C" int MS_ABI impl__LoadState_CBaseTabbedPane__MEAAHPEB_WHI_Z(
 // Symbol: ?OnChangeActiveTab@CBaseTabbedPane@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnChangeActiveTab_CBaseTabbedPane__IEAA_J_K_J_Z(
     CBaseTabbedPane* pThis, unsigned __int64 wParam, __int64) {
-    if (pThis->GetTabs()) ShowActiveTabText(*pThis);
+    if (pThis->GetTabs()) ShowTabText(*pThis, static_cast<int>(wParam));
     pThis->OnActivateTab(static_cast<int>(wParam));
     return 0;
 }

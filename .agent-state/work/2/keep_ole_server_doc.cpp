@@ -254,7 +254,6 @@ struct Embedding {
         site.frame.window = host.m_hWnd;
         site.window = site.document.window = inner.m_hWnd;
         document = static_cast<TestDocument*>(docTemplate.OpenDocumentFile(nullptr, FALSE));
-        document->m_bAutoDelete = TRUE;
         document->Register(&factory, nullptr);
         object = Query<IOleObject>(document);
         persist = Query<IPersistStorage>(document);
@@ -273,6 +272,8 @@ struct Embedding {
     ~Embedding() {
         document->SetModifiedFlag(FALSE);
         object->Close(OLECLOSE_NOSAVE);
+        // The reference of the constructor, which a class factory gives back.
+        document->InternalRelease();
         persist.Release();
         object.Release();
         inner.DestroyWindow();
@@ -391,6 +392,8 @@ void TestInPlace(Embedding& e) {
     e.document->GetItemPosition(itemPosition);
     CHECK(itemPosition == position);
 
+    // Another document window of the container gets the menu by its own means.
+    site.frame.sharedMenu = false;
     CHECK(active->OnDocWindowActivate(FALSE) == S_OK && !site.frame.sharedMenu);
     CHECK(active->OnDocWindowActivate(TRUE) == S_OK && site.frame.sharedMenu);
 
@@ -401,7 +404,7 @@ void TestInPlace(Embedding& e) {
     CHECK(Has(TakeLog(), "OnInPlaceDeactivate"));
     CHECK(!e.document->IsInPlaceActive() && !IsWindow(window));
     CHECK(site.frame.refs == 1 && site.document.refs == 1);
-    CHECK(inPlace->InPlaceDeactivate() == S_OK || !e.document->IsInPlaceActive());
+    CHECK(inPlace->InPlaceDeactivate() == S_OK);
 }
 
 void TestClose(Embedding& e) {
@@ -417,12 +420,21 @@ void TestClose(Embedding& e) {
 void TestCloseWithoutSaving(Embedding& e) {
     e.document->Item();
     e.document->SetModifiedFlag();
+    e.Close(OLECLOSE_NOSAVE);
+    CHECK(!Has(TakeLog(), "SaveObject") && StoredValue(e.storage) == -1);
+}
+
+// What the user changed in a visible object is saved whatever the option says.
+void TestCloseInPlace(Embedding& e) {
+    e.document->Item();
+    e.document->value = 31;
+    e.document->SetModifiedFlag();
     CHECK(e.document->ActivateInPlace());
     TakeLog();
     e.Close(OLECLOSE_NOSAVE);
     const std::string log = TakeLog();
-    CHECK(!Has(log, "SaveObject") && Has(log, "OnInPlaceDeactivate"));
-    CHECK(StoredValue(e.storage) == -1);
+    CHECK(Has(log, "SaveObject") && Has(log, "OnInPlaceDeactivate"));
+    CHECK(StoredValue(e.storage) == 31 && !e.document->IsInPlaceActive());
     CHECK(e.site.frame.refs == 1 && e.site.document.refs == 1);
 }
 
@@ -438,7 +450,8 @@ int main() {
 
     COleObjectFactory factory(kDocumentClass, RUNTIME_CLASS(TestDocument), FALSE, L"Test.ServerDocument");
     using Test = void (*)(Embedding&);
-    for (Test test : {TestObject, TestStorage, TestNotifications, TestInPlace, TestClose, TestCloseWithoutSaving}) {
+    for (Test test : {TestObject, TestStorage, TestNotifications, TestInPlace, TestClose, TestCloseWithoutSaving,
+                      TestCloseInPlace}) {
         // The template of a single document can serve only one at a time.
         Template docTemplate;
         {
