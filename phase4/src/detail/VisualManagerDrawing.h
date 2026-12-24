@@ -10,6 +10,7 @@ void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active,
                     const CMFCBaseTabCtrl* tabs, COLORREF text);
 void EraseTabs(TabStyle style, CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs,
                CMFCButton* button = nullptr);
+bool OnDialog(const CMFCBaseTabCtrl* tabs);
 BOOL EraseTabFrame(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs);
 void DrawTabButton(CDC* dc, CRect bounds, CMFCButton* button, UINT state);
 void DrawResizeBar(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs, BOOL vertical, CBrush* brush, CPen* pen);

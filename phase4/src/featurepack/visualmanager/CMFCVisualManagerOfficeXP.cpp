@@ -1141,7 +1141,6 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd);
-    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 
 
@@ -1300,7 +1299,10 @@ extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManagerOfficeXP_
 extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
 {
-    Fill(pDC, rect, pTabWnd && pTabWnd->IsFlatTab() ? &Global().brBarFace : &Of(pThis).m_brTabBack);
+    CBrush* brush = &Of(pThis).m_brTabBack;
+    if (openmfc::detail::visual::OnDialog(pTabWnd)) brush = &Global().brBtnFace;
+    else if (pTabWnd && pTabWnd->IsFlatTab()) brush = &Global().brBarFace;
+    Fill(pDC, rect, brush);
 }
 
 // Symbol: ?OnEraseTabsButton@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
@@ -1310,7 +1312,7 @@ extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManagerOfficeXP__MEAAXP
 {
     Look& look = Of(pThis);
     if (!pWndTab || !pWndTab->IsFlatTab()) {
-        Fill(pDC, rect, &look.m_brTabBack);
+        Fill(pDC, rect, openmfc::detail::visual::OnDialog(pWndTab) ? &Global().brBtnFace : &look.m_brTabBack);
         return;
     }
     CBrush* brush = &Global().brBarFace;
@@ -1465,7 +1467,24 @@ extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManagerOfficeXP__MEAAXPEAVCDC__
     CMFCVisualManagerOfficeXP* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill,
     int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd)
 {
-    if (bIsActive) Fill(pDC, rectFill, pbrFill);
+    if (!pTabWnd) {
+        if (bIsActive) Fill(pDC, rectFill, pbrFill);
+        return;
+    }
+    const COLORREF own = pTabWnd->GetTabBkColor(iTab);
+    if (own != CLR_INVALID) {
+        if (bIsActive) {
+            Fill(pDC, rectFill, pbrFill);
+        } else {
+            const HBRUSH brush = ::CreateSolidBrush(own);
+            if (pDC) ::FillRect(pDC->GetSafeHdc(), rectFill, brush);
+            ::DeleteObject(brush);
+        }
+        return;
+    }
+    const bool shaped = pTabWnd->IsOneNoteStyle() || pTabWnd->IsVS2005Style() || pTabWnd->IsLeftRightRounded();
+    if (shaped) Fill(pDC, rectFill, bIsActive ? &Global().brWindow : pbrFill);
+    else if (bIsActive) Fill(pDC, rectFill, pbrFill);
 }
 
 // Symbol: ?OnFillTasksGroupInterior@CMFCVisualManagerOfficeXP@@MEAAXPEAVCDC@@VCRect@@H@Z
@@ -1563,5 +1582,4 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOfficeXP__MEA
 void CMFCVisualManagerOfficeXP::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::OfficeXP, dc, bounds, index, active, tabs);
-    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
 }

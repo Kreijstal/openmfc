@@ -1378,7 +1378,6 @@ extern "C" void MS_ABI impl__OnDrawTab_CMFCVisualManagerOffice2003__UEAAXPEAVCDC
     const CMFCBaseTabCtrl* pTabWnd) {
     using namespace openmfc::detail::visual;
     DrawTab(TabStyle::OfficeXP, pDC, rectTab, iTab, bIsActive, pTabWnd);
-    static_cast<CMFCVisualManager*>(pThis)->OnDrawTabContent(pDC, rectTab, iTab, bIsActive, pTabWnd, CLR_INVALID);
 }
 // Symbol: ?OnDrawTabsButtonBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEAVCRect@@PEAVCMFCButton@@IPEAVCMFCBaseTabCtrl@@@Z
 extern "C" void MS_ABI impl__OnDrawTabsButtonBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEAVCRect__PEAVCMFCButton__IPEAVCMFCBaseTabCtrl___Z(

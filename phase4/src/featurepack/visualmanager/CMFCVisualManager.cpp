@@ -1,2472 +1,2826 @@
-// CMFCVisualManager — OpenMFC implementation.
-// Sources: global_mfc-feature-56_impl.cpp, mfccore.cpp
+// CMFCVisualManager: the look that all other looks derive from, with the borders
+// and colours of Windows 95. The colours, brushes and pens are those of AFX_GLOBAL_DATA.
+// The drawing functions of detail/VisualManagerDrawing.h are at the end.
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/VisualManagerDrawing.h"
+#include "detail/VisualManagerResources.h"
 #include <uxtheme.h>
 #include <vssym32.h>
 #include "detail/RibbonElementSideState.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/VirtualCall.h"
-// CMFCCaptionBar is only forward-declared in afxmfc.h; its retail layout is
-// mirrored by openmfc::detail::cmfccaptionbar::CB (m_bDrawBackground at 0x404
-// is the flag retail's caption-bar bodies and the two caption-bar visual-manager
-// bodies below test -- retail MFC calls it m_bIsMessageBarMode).
 #include "detail/CMFCCaptionBarSupport.h"
-
-// CMFCVisualManager exports implemented for the wave2_mfc-feature-56 batch
-// (30 symbols). All are virtuals of the base visual manager.
-//
-// Retail reference: real mfc140u.dll (14.51.36231, x64, MSVC ABI). Every
-// color-returning getter reads a COLORREF field of the global AFX_GLOBAL_DATA
-// object (base 0x1803c1620 in the retail image). The member offsets were
-// cross-verified two ways:
-//   * decoding the retail disassembly of each function, and
-//   * running a wine probe (tools/harvest/family/vm56_probe.cpp) against the
-//     real DLL that records each getter's return values.
-// The probed values match ::GetSysColor(...) under Wine, so the impls below
-// return ::GetSysColor(...) constants rather than replicating the retail
-// "Initialize once, then read m_bInitialized/color field" dance. The verified
-// mapping used here:
-//
-//   0x1648 f5f5f5 clrBtnFace        = COLOR_BTNFACE
-//   0x164c a6a6a6 clrBtnShadow      = COLOR_BTNSHADOW
-//   0x1650 6a6a6a clrBtnDkShadow    = COLOR_3DDKSHADOW
-//   0x1654 000000 clrMenuText       = COLOR_MENUTEXT
-//   0x165c 6a6a6a (btn-dkshadow variant) = COLOR_GRAYTEXT
-//   0x1660 ffffff clrBtnHilite      = COLOR_BTNHIGHLIGHT
-//   0x1664 6a6a6a clrGrayedText     = COLOR_GRAYTEXT
-//   0x1670 fa9630 clrHotLinkNormal  = COLOR_HOTLIGHT
-//   0x1674 fa9630 clrHotLinkHovered = COLOR_HOTLIGHT
-//   0x1680 f5f5f5 clrBarFace        = COLOR_BTNFACE
-//   0x1684 a6a6a6 clrBarShadow      = COLOR_BTNSHADOW
-//   0x1688 ffffff clrBarHilite      = COLOR_BTNHIGHLIGHT
-//   0x168c 6a6a6a clrBarDkShadow    = COLOR_3DDKSHADOW
-//   0x1690 e3e3e3 clrBarLight       = COLOR_3DLIGHT
-//   0x1694 000000 clrBarText        = COLOR_BTNTEXT
-//   0x1698 ffffff clrWindow         = COLOR_WINDOW
-//   0x16a8 fa9632 clrActiveCaptionGradient = COLOR_ACTIVECAPTION
-//
-#include "detail/CMFCTasksPaneTaskSupport.h"
-#include "detail/CMFCTasksPaneTaskGroupSupport.h"
+#include "detail/CRibbonCategoryScrollSupport.h"
+#include "detail/RibbonBarElements.h"
+#include "detail/RibbonGallery.h"
+#include "featurepack/propertygrid/CMFCPropertyGridMembers.h"
 #include "openmfc/afxwin.h"
 #include "openmfc/afxmfc.h"
 
-#include <cstdint>
-#include <cstring>
+#include <algorithm>
+#include <cstddef>
+#include <vector>
 
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
-
-// Sibling impl__ thunks used by the bodies below (each definition was located
-// in the tree before being declared here; see the comment at each call site).
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-    const CObject* pThis, const CRuntimeClass* pClass);                 // core/runtime/CObject.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ(); // toolbar/RuntimeClasses.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ();     // toolbar/RuntimeClasses.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPane__SAPEAUCRuntimeClass__XZ();           // docking/CPane.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCShowAllButton__SAPEAUCRuntimeClass__XZ();      // controls/RuntimeClasses.cpp
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ(); // outlookbar/RuntimeClasses.cpp
-extern "C" void* MS_ABI impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ(void* pThis);              // docking/CPaneFrameWnd.cpp
-extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();       // toolbar/CMFCToolBar.cpp
-// (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z comes from detail/CMFCCaptionBarSupport.h)
-extern "C" UINT impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
-extern "C" void MS_ABI impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ(CMFCToolBar* pThis);    // toolbar/CMFCToolBar.cpp
-extern "C" void MS_ABI impl__RedrawAll_CPaneFrameWnd__SAXXZ();                                  // docking/CPaneFrameWnd.cpp
-extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ();                                  // detail/CWinAppSupport.cpp
-extern "C" std::int32_t impl__m_bCustomizeMode_CMFCToolBar__1HA;                                // toolbar/StaticData.cpp
-// Snapshot accessor for OpenMFC's CFrameImpl::m_lstFrames (the list is owned by
-// core/frame/CFrameImpl.cpp and guarded there by its g_frameListMutex; this
-// helper, defined there at file scope with external linkage, copies up to
-// nCapacity CFrameWnd* under that lock and returns the total count -- a
-// (NULL, 0) call sizes the buffer).
-extern "C" size_t MS_ABI openmfc_CFrameImpl_CopyFrameList(CFrameWnd** pOut, size_t nCapacity); // core/frame/CFrameImpl.cpp
-// ?AFX_WM_CHANGEVISUALMANAGER@@3IA -- the registered message id (export RVA
-// 0x3c2508, mfc140u); OpenMFC defines it in core/runtime/Globals.cpp.
-extern "C" unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA;                                   // core/runtime/Globals.cpp
-extern "C" int MS_ABI impl__GetTabNumberToDetach_CMFCBaseTabCtrl__MEBAHH_Z(
-    const CMFCBaseTabCtrl* pThis, int iTab);                                                    // tabs/CMFCBaseTabCtrl.cpp
-extern "C" unsigned long MS_ABI impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(
-    const CMFCBaseTabCtrl* pThis, int iTab);                                                    // tabs/CMFCBaseTabCtrl.cpp
-extern "C" void MS_ABI impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(
-    CDC* pThis, const RECT* lpRect, unsigned long clr);                                         // core/gdi/CDC.cpp
-
-extern "C" void impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
-    CDC*, int, const CRect*, int, const CSize*);
-
-namespace openmfc::detail::visual {
-namespace {
-COLORREF Blend(COLORREF first, COLORREF last, int weight) {
-    auto part = [weight](int a, int b) { return a + (b - a) * weight / 255; };
-    return RGB(part(GetRValue(first), GetRValue(last)), part(GetGValue(first), GetGValue(last)),
-               part(GetBValue(first), GetBValue(last)));
-}
-
-void Gradient(HDC dc, CRect bounds, COLORREF first, COLORREF last, bool down) {
-    const int count = down ? bounds.Height() : bounds.Width();
-    if (!dc || count <= 0) return;
-    const auto old = ::GetDCBrushColor(dc);
-    auto brush = static_cast<HBRUSH>(::GetStockObject(DC_BRUSH));
-    for (int i = 0; i < count; ++i) {
-        CRect line(bounds);
-        if (down) line.bottom = (line.top += i) + 1;
-        else line.right = (line.left += i) + 1;
-        ::SetDCBrushColor(dc, Blend(first, last, ::MulDiv(i, 255, (std::max)(1, count - 1))));
-        ::FillRect(dc, line, brush);
-    }
-    ::SetDCBrushColor(dc, old);
-}
-
-}
-}
-
-extern "C" void MS_ABI impl__FillDitheredRect_CMFCToolBarImages__SAXPEAVCDC__AEBVCRect___Z(
-    CDC*, const CRect*);
+// Drawing
+extern "C" void MS_ABI impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(CDC*, const RECT*, unsigned long, unsigned long);
+extern "C" void MS_ABI impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
+    CDC*, int, const CRect&, int, const CSize&);
+extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
 extern "C" void* MS_ABI impl___0CDrawingManager__QEAA_AEAVCDC___Z(void*, void*);
 extern "C" void MS_ABI impl___1CDrawingManager__UEAA_XZ(void*);
-extern "C" int MS_ABI impl__HighlightRect_CDrawingManager__QEAAHVCRect__HKHK_Z(
-    void*, CRect*, int, unsigned long, int, unsigned long);
-extern "C" unsigned long MS_ABI impl__GetHotTextColor_CMFCToolBar__SAKXZ();
-namespace {
-using openmfc::detail::visual::Gradient;
+extern "C" int MS_ABI impl__HighlightRect_CDrawingManager__QEAAHVCRect__HKHK_Z(void*, CRect*, int, unsigned long, int, unsigned long);
+extern "C" COLORREF MS_ABI impl__PixelAlpha_CDrawingManager__SAKKH_Z(COLORREF, int);
+extern "C" void MS_ABI impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(void*, CRect*, unsigned long, unsigned long, int, int, int);
+extern "C" void MS_ABI impl__FillGradient2_CDrawingManager__QEAAXVCRect__KKH_Z(void*, CRect*, unsigned long, unsigned long, int);
+extern "C" void MS_ABI impl__DrawEllipse_CDrawingManager__QEAAXAEBVCRect__KK_Z(void*, const CRect*, unsigned long, unsigned long);
+extern "C" int MS_ABI impl__DrawShadow_CDrawingManager__QEAAHVCRect__HHHPEAVCBitmap__1KH_Z(
+    void*, CRect*, int, int, int, CBitmap*, CBitmap*, unsigned long, int);
+extern "C" int MS_ABI impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+    void*, HTHEME, CDC*, int, int, CString, CRect, DWORD, int, COLORREF);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" int MS_ABI impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(void*);
+extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
 
-void VmHighlight(CDC* dc, CRect rect) {
-    if (!dc || rect.IsRectEmpty()) return;
-    alignas(void*) unsigned char storage[16]{};
-    impl___0CDrawingManager__QEAA_AEAVCDC___Z(storage, dc);
-    impl__HighlightRect_CDrawingManager__QEAAHVCRect__HKHK_Z(storage, &rect, -1, CLR_INVALID, 0, CLR_INVALID);
-    impl___1CDrawingManager__UEAA_XZ(storage);
+// Windows that follow a change of the look
+extern "C" unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
+extern "C" const CObList* MS_ABI impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+extern "C" void MS_ABI impl__RedrawAll_CPaneFrameWnd__SAXXZ();
+extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
+// The frame windows of CFrameImpl: copies up to the given number, returns the total.
+extern "C" size_t MS_ABI openmfc_CFrameImpl_CopyFrameList(CFrameWnd** frames, size_t capacity);
+
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ();
+
+// Exports defined below
+extern "C" void MS_ABI impl__AdjustFrames_CMFCVisualManager__SAXXZ();
+extern "C" void MS_ABI impl__AdjustToolbars_CMFCVisualManager__SAXXZ();
+extern "C" void MS_ABI impl__RedrawAll_CMFCVisualManager__SAXXZ();
+extern "C" void MS_ABI impl__DoDrawHeaderSortArrow_CMFCVisualManager__QEAAXPEAVCDC__VCRect__HH_Z( CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsUp, int bUseBtnPalette);
+extern "C" void MS_ABI impl__OnFillToolTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolTipCtrl__VCRect__AEAK3_Z( CMFCVisualManager* pThis, CDC* pDC, void* pToolTip, CRect rect, unsigned long& clrText, unsigned long& clrLine);
+
+namespace {
+
+// AFX_GLOBAL_DATA up to the colour depth, from the public afxglobals.h.
+struct GlobalData {
+    BOOL initialized, useSystemFont, keepFontHeight, inSettingChange;
+    HBRUSH hbrBtnHilite, hbrBtnShadow, hbrWindow;
+    COLORREF clrBtnFace, clrBtnShadow, clrBtnHilite, clrBtnText, clrWindowFrame, clrBtnDkShadow, clrBtnLight;
+    COLORREF clrGrayedText, clrHilite, clrTextHilite;
+    COLORREF clrHotLinkNormalText, clrHotLinkHoveredText, clrHotLinkVisitedText;
+    COLORREF clrBarWindow, clrBarFace, clrBarShadow, clrBarHilite, clrBarDkShadow, clrBarLight, clrBarText;
+    COLORREF clrWindow, clrWindowText, clrCaptionText, clrMenuText;
+    COLORREF clrActiveCaption, clrInactiveCaption, clrInactiveCaptionText;
+    COLORREF clrActiveCaptionGradient, clrInactiveCaptionGradient, clrActiveBorder, clrInactiveBorder;
+    CBrush brBtnFace, brHilite, brLight, brBlack, brActiveCaption, brInactiveCaption, brWindow, brBarFace;
+    CPen penHilite, penBarFace, penBarShadow;
+    HCURSOR cursors[6];
+    HICON icons[3];
+    CSize sizeSmallIcon;
+    CFont fontRegular, fontTooltip, fontBold, fontDefaultGUIBold, fontUnderline, fontDefaultGUIUnderline;
+    CFont fontVert, fontVertCaption, fontSmall, fontMarlett;
+    CRect rectVirtual;
+    BOOL isWindows7, isRemoteSession, isBlackHighContrast, isWhiteHighContrast;
+    BOOL useBuiltIn32BitIcons, menuAnimation, menuFadeEffect, isRTL, enableAccessibility;
+    BOOL underlineKeyboardShortcuts, sysUnderlineKeyboardShortcuts, refreshAutohideBars;
+    int bitsPerPixel;
+};
+static_assert(sizeof(GlobalData) <= sizeof(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A));
+
+GlobalData& Global() {
+    auto& data = *reinterpret_cast<GlobalData*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    if (!data.initialized) {
+        impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(&data);
+        data.initialized = TRUE;
+    }
+    return data;
 }
 
-// The two brushes returned by GetTabFrameColors are borrowed. Keep their
-// wrappers alive across calls, updating the GDI objects after color changes.
-struct VmTabBrush {
-    CBrush brush;
-    COLORREF color = CLR_INVALID;
-    CBrush* Get(COLORREF next) {
-        if (next != color) {
-            if (auto handle = ::CreateSolidBrush(next)) {
-                if (brush.GetSafeHandle()) brush.DeleteObject();
-                brush.Attach(handle);
-                color = next;
-            }
-        }
-        return &brush;
+// The protected members of the manager for the exported functions.
+struct Look : CMFCVisualManager {
+    using CMFCVisualManager::m_bEnableToolbarButtonFill;
+    using CMFCVisualManager::m_bAlwaysFillTab;
+    using CMFCVisualManager::m_b3DTabWideBorder;
+    using CMFCVisualManager::m_nGroupCaptionVertOffset;
+};
+const Look& Of(const CMFCVisualManager* manager) { return *static_cast<const Look*>(manager); }
+
+// afxext.h
+enum { SBPS_NOBORDERS = 0x0100, SBPS_POPOUT = 0x0200, SBPS_DISABLED = 0x04000000 };
+enum : UINT { TBBS_CHECKED = 0x00010000, TBBS_PRESSED = 0x00020000, TBBS_DISABLED = 0x00040000, TBBS_INDETERMINATE = 0x00100000 };
+
+// AFX_HTCLOSE, AFX_HTMAXBUTTON and AFX_HTMINBUTTON of afxbasepane.h
+enum : UINT { HitClose = HTOBJECT, HitMaximize = HTHELP + 5, HitMinimize = HTHELP + 6 };
+
+// Images of CMenuImages (afxmenuimages.h) and their colours.
+enum Image {
+    ArrowDown = 0, ArrowRight = 1, Check = 2, Minimize = 3, Restore = 4, Close = 5, Maximize = 6, ArrowUp = 7,
+    ArrowShowAll = 8, ArrowLeft = 9, Radio = 12, ArrowRightLarge = 14, ArrowLeftLarge = 17, LaunchArrow = 35
+};
+enum ImageColor { Black = 0, Gray = 1, White = 3 };
+
+void DrawImage(CDC* dc, int image, const CRect& rect, int color = Black) {
+    if (dc) impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc, image, rect, color, CSize(0, 0));
+}
+CSize ImageSize() {
+    CSize size(0, 0);
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+    return size;
+}
+
+HDC Handle(CDC* dc) { return dc ? dc->GetSafeHdc() : nullptr; }
+HGDIOBJ Handle(const CGdiObject& object) { return object.GetSafeHandle(); }
+
+CRect Deflated(CRect rect, int x, int y) {
+    rect.DeflateRect(x, y);
+    return rect;
+}
+CRect Deflated(const CRect& rect, int amount = 1) { return Deflated(rect, amount, amount); }
+
+void Fill(CDC* dc, const CRect& rect, const CBrush& brush) {
+    ::FillRect(Handle(dc), rect, static_cast<HBRUSH>(Handle(brush)));
+}
+void Fill(CDC* dc, const CRect& rect, COLORREF color) {
+    const HBRUSH brush = ::CreateSolidBrush(color);
+    ::FillRect(Handle(dc), rect, brush);
+    ::DeleteObject(brush);
+}
+// Draws like CDC::FillSolidRect with a position and a size, which may be negative.
+void FillArea(CDC* dc, int x, int y, int width, int height, COLORREF color) {
+    const RECT area{x, y, x + width, y + height};
+    ::SetBkColor(Handle(dc), color);
+    ::ExtTextOutW(Handle(dc), 0, 0, ETO_OPAQUE, &area, nullptr, 0, nullptr);
+}
+void FillArea(CDC* dc, const CRect& rect, COLORREF color) { FillArea(dc, rect.left, rect.top, rect.Width(), rect.Height(), color); }
+
+void Frame(CDC* dc, const CRect& rect, COLORREF topLeft, COLORREF bottomRight) {
+    if (Handle(dc)) impl__Draw3dRect_CDC__QEAAXPEBUtagRECT__KK_Z(dc, rect, topLeft, bottomRight);
+}
+void Frame(CDC* dc, const CRect& rect, COLORREF color) { Frame(dc, rect, color, color); }
+
+// A pen that is selected while the object lives.
+class PenScope {
+public:
+    PenScope(CDC* dc, COLORREF color) : dc_(Handle(dc)), own_(::CreatePen(PS_SOLID, 1, color)), old_(::SelectObject(dc_, own_)) {}
+    PenScope(CDC* dc, const CPen& pen) : dc_(Handle(dc)), old_(::SelectObject(dc_, Handle(pen))) {}
+    ~PenScope() {
+        ::SelectObject(dc_, old_);
+        if (own_) ::DeleteObject(own_);
+    }
+    PenScope(const PenScope&) = delete;
+    PenScope& operator=(const PenScope&) = delete;
+
+    void Move(int x, int y) const { ::MoveToEx(dc_, x, y, nullptr); }
+    void To(int x, int y) const { ::LineTo(dc_, x, y); }
+    void Line(int x1, int y1, int x2, int y2) const {
+        Move(x1, y1);
+        To(x2, y2);
+    }
+
+private:
+    HDC dc_;
+    HPEN own_ = nullptr;
+    HGDIOBJ old_;
+};
+
+// A font, colour and transparent background for text while the object lives.
+class TextScope {
+public:
+    explicit TextScope(CDC* dc, COLORREF color = CLR_INVALID, HGDIOBJ font = nullptr) : dc_(Handle(dc)) {
+        if (font) font_ = ::SelectObject(dc_, font);
+        if (color != CLR_INVALID) color_ = ::SetTextColor(dc_, color);
+        mode_ = ::SetBkMode(dc_, TRANSPARENT);
+    }
+    ~TextScope() {
+        ::SetBkMode(dc_, mode_);
+        if (color_ != CLR_INVALID) ::SetTextColor(dc_, color_);
+        if (font_) ::SelectObject(dc_, font_);
+    }
+    TextScope(const TextScope&) = delete;
+    TextScope& operator=(const TextScope&) = delete;
+
+private:
+    HDC dc_;
+    HGDIOBJ font_ = nullptr;
+    COLORREF color_ = CLR_INVALID;
+    int mode_;
+};
+
+void Text(CDC* dc, const CString& text, CRect rect, UINT format) {
+    if (dc) dc->DrawText(text.GetString(), text.GetLength(), rect, format);
+}
+
+class DrawingManager {
+public:
+    explicit DrawingManager(CDC& dc) { impl___0CDrawingManager__QEAA_AEAVCDC___Z(storage_, &dc); }
+    ~DrawingManager() { impl___1CDrawingManager__UEAA_XZ(storage_); }
+    DrawingManager(const DrawingManager&) = delete;
+    DrawingManager& operator=(const DrawingManager&) = delete;
+
+    void Highlight(CRect rect) { impl__HighlightRect_CDrawingManager__QEAAHVCRect__HKHK_Z(storage_, &rect, -1, CLR_INVALID, 0, CLR_INVALID); }
+    void Gradient(CRect rect, COLORREF first, COLORREF last, BOOL down) {
+        impl__FillGradient_CDrawingManager__QEAAXVCRect__KKHHH_Z(storage_, &rect, first, last, down, 0, 0);
+    }
+    void Diagonal(CRect rect, COLORREF first, COLORREF last) {
+        impl__FillGradient2_CDrawingManager__QEAAXVCRect__KKH_Z(storage_, &rect, first, last, 45);
+    }
+    void Ellipse(const CRect& rect, COLORREF fill, COLORREF line) {
+        impl__DrawEllipse_CDrawingManager__QEAAXAEBVCRect__KK_Z(storage_, &rect, fill, line);
+    }
+    void Shadow(CRect rect, int depth, int minimum, int maximum, CBitmap* bottom, CBitmap* side, COLORREF base, BOOL right) {
+        impl__DrawShadow_CDrawingManager__QEAAHVCRect__HHHPEAVCBitmap__1KH_Z(storage_, &rect, depth, minimum, maximum, bottom, side, base, right);
+    }
+
+private:
+    alignas(void*) unsigned char storage_[2 * sizeof(void*)];   // CObject and the reference to the CDC
+};
+
+// Displays with few colours have no lighter shade of what is already there.
+void Highlight(CDC* dc, const CRect& rect) {
+    if (!Handle(dc)) return;
+    if (Global().bitsPerPixel <= 8) Fill(dc, rect, Global().brLight);
+    else DrawingManager(*dc).Highlight(rect);
+}
+void Ellipse(CDC* dc, const CRect& rect, COLORREF fill, COLORREF line) {
+    if (Handle(dc)) DrawingManager(*dc).Ellipse(rect, fill, line);
+}
+
+// Tasks panes: the members of the public classes of afxtaskspane.h that the look uses.
+struct TaskPage : CObject {
+    CString m_strName;
+    CDockablePane* m_pTaskPane;
+};
+struct TaskGroup : CObject {
+    TaskPage* m_pPage;
+    CString m_strName;
+    CObList m_lstTasks;
+    BOOL m_bIsBottom, m_bIsSpecial, m_bIsCollapsed;
+    CRect m_rect, m_rectGroup;
+    CSize m_sizeIcon;
+    HICON m_hIcon;
+    COLORREF m_clrText, m_clrTextHot;
+};
+struct TaskItem : CObject {
+    TaskGroup* m_pGroup;
+    CString m_strName;
+    CRect m_rect;
+    int m_nIcon, m_nWindowHeight;
+    UINT m_uiCommandID;
+    DWORD_PTR m_dwUserData;
+    HWND m_hwndTask;
+    BOOL m_bAutoDestroyWindow, m_bVisible, m_bEnabled, m_bIsSeparator, m_bIsBold;
+    COLORREF m_clrText, m_clrTextHot;
+};
+// The first members of CMFCTasksPane after those of CDockablePane.
+struct TasksPane {
+    BOOL m_bCanCollapse, m_bUseNavigationToolbar, m_bHistoryMenuButtons, m_bUseScrollButtons, m_bAnimationEnabled;
+    BOOL m_bOffsetCustomControls, m_bMenuBtnPressed, m_bWrapTasks, m_bWrapLabels;
+    int m_iActivePage, m_iScrollMode, m_iScrollBtnHeight, m_nVertScrollOffset, m_nVertScrollTotal, m_nVertScrollPage;
+    int m_nRowHeight, m_nAnimGroupExtraHeight, m_nVertMargin, m_nHorzMargin, m_nGroupVertOffset;
+    int m_nGroupCaptionHeight, m_nGroupCaptionHorzOffset, m_nGroupCaptionVertOffset;
+    int m_nTasksHorzOffset, m_nTasksIconHorzOffset, m_nTasksIconVertOffset;
+};
+
+const TasksPane* PaneOf(const TaskGroup* group) {
+    const CDockablePane* pane = group && group->m_pPage ? group->m_pPage->m_pTaskPane : nullptr;
+    // sizeof(CDockablePane) of the public headers; the class of this library is smaller.
+    constexpr std::size_t dockablePaneSize = 1248;
+    return pane ? reinterpret_cast<const TasksPane*>(reinterpret_cast<const char*>(pane) + dockablePaneSize) : nullptr;
+}
+// A pane may have offsets of its own.
+int Offset(int own, int inherited) { return own == -1 ? inherited : own; }
+
+bool Is(const CObject* object, CRuntimeClass* type) { return object && object->IsKindOf(type); }
+bool IsEdit(const CMFCRibbonButton* button) { return openmfc::ribbon_side::IsKindOf(button, "CMFCRibbonEdit"); }
+
+struct ButtonMembers : CMFCButton {
+    using CMFCButton::m_bPushed;
+    using CMFCButton::m_bHighlighted;
+    static bool IsPressed(const CMFCButton* button) {
+        const auto* members = static_cast<const ButtonMembers*>(button);
+        return members && members->m_bPushed && members->m_bHighlighted;
     }
 };
 
-void VmDither(CDC* dc, const CRect& rect) {
-    impl__FillDitheredRect_CMFCToolBarImages__SAXPEAVCDC__AEBVCRect___Z(dc, &rect);
-}
-}
-namespace {
-
-// Mirror of CList<CObject*, CObject*>::CNode (include/openmfc/afx.h), the node a
-// CObList::POSITION points at.  CObList::GetHeadPosition / GetNext are inline in
-// retail MFC, so they have no export and no impl__ thunk; the exported FindIndex
-// thunk plus this read-only view is how a CObList is walked from another
-// translation unit (the same pattern docking/CDockingPanesRow.cpp uses).
-struct VmObNode {
-    VmObNode* pNext;
-    VmObNode* pPrev;
-    CObject*  data;
+// CMFCHeaderCtrl of afxheaderctrl.h
+struct HeaderMembers : CWnd {
+    void* m_mapColumnsStatus[7];   // a CMap
+    BOOL m_bIsMousePressed, m_bMultipleSort, m_bAscending, m_bTracked, m_bIsDlgControl;
 };
-static_assert(sizeof(CObList::POSITION) == sizeof(void*), "POSITION is one pointer");
+struct TabMembers : CMFCBaseTabCtrl {
+    using CMFCBaseTabCtrl::m_bIsDlgControl;
+};
+bool TabsOnDialog(const CMFCBaseTabCtrl* tabs) { return static_cast<const TabMembers*>(tabs)->m_bIsDlgControl != FALSE; }
+bool HeaderOnDialog(const CMFCHeaderCtrl* header) { return reinterpret_cast<const HeaderMembers*>(header)->m_bIsDlgControl != FALSE; }
+bool GridOnBar(const CMFCPropertyGridCtrl* grid) { return grid && openmfc::detail::propertygrid::Of(grid).m_bControlBarColors; }
 
-inline VmObNode* VmNodeFromPos(CObList::POSITION pos)
-{
-    VmObNode* p = nullptr;
-    std::memcpy(&p, &pos, sizeof(p));
-    return p;
-}
-
-// Walks OpenMFC's GetAllToolbars list and hands every toolbar that
-// IsKindOf(pClass) and whose HWND still maps to a permanent CWnd -- the filter
-// both AdjustToolbars and RedrawAll apply to retail's gAllToolbars list -- to
-// `fn`.  The matching bars are snapshotted first, because OpenMFC's
-// GetAllToolbars rebuilds its CObList on every call (see
-// toolbar/CMFCToolBar.cpp), so a node pointer must not be held across the
-// per-toolbar callbacks.  (malloc rather than std::vector: the latter drags in
-// libstdc++ throw helpers this DLL does not link.)
-void VmForEachLiveToolBar(CRuntimeClass* pClass, void (*fn)(CMFCToolBar*))
-{
-    const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
-    if (pList == nullptr) return;
-    size_t n = 0;
-    for (VmObNode* p = VmNodeFromPos(pList->FindIndex(0));
-         p != nullptr; p = p->pNext) {
-        ++n;
-    }
-    if (n == 0) return;
-    CMFCToolBar** bars = static_cast<CMFCToolBar**>(std::malloc(n * sizeof(CMFCToolBar*)));
-    if (bars == nullptr) return;
-    size_t count = 0;
-    for (VmObNode* p = VmNodeFromPos(pList->FindIndex(0));
-         p != nullptr && count < n; p = p->pNext) {
-        CObject* pObj = p->data;
-        if (pObj == nullptr) continue;
-        if (!impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(pObj, pClass)) continue;
-        CMFCToolBar* pBar = static_cast<CMFCToolBar*>(pObj);
-        if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pBar->m_hWnd) == nullptr) continue;
-        bars[count++] = pBar;
-    }
-    for (size_t i = 0; i < count; ++i) fn(bars[i]);
-    std::free(bars);
-}
-
-// Walks OpenMFC's copy of CFrameImpl::m_lstFrames (see the accessor declared
-// above) and hands every frame whose HWND still maps to a permanent CWnd -- the
-// filter retail's AdjustFrames and RedrawAll both apply per node -- to `fn`.
-// The list is snapshotted first rather than walked in place because `fn`
-// sends / redraws synchronously and CFrameImpl.cpp's own comment notes that
-// can re-enter AddFrame / RemoveFrame (the accessor holds a non-recursive
-// mutex, so walking under it would deadlock).  The FromHandlePermanent test is
-// still made per frame, immediately before `fn`, as retail does.
-// DEVIATIONS: a NULL entry is skipped -- AddFrame(NULL) can enqueue one, and
-// retail would fault reading its m_hWnd; and the snapshot entries are not
-// re-checked against the live list, so a frame that one callback removes AND
-// deletes before its turn is still dereferenced (retail's live walk has the
-// equivalent hazard for the node it has already stepped to).
-void VmForEachLiveFrame(void (*fn)(CFrameWnd*))
-{
-    const size_t n = openmfc_CFrameImpl_CopyFrameList(nullptr, 0);
-    if (n == 0) return;
-    CFrameWnd** frames = static_cast<CFrameWnd**>(std::malloc(n * sizeof(CFrameWnd*)));
-    if (frames == nullptr) return;
-    size_t count = openmfc_CFrameImpl_CopyFrameList(frames, n);
-    if (count > n) count = n;   // the list grew between the two calls
-    for (size_t i = 0; i < count; ++i) {
-        CFrameWnd* pFrame = frames[i];
-        if (pFrame == nullptr) continue;   // DEVIATION: retail dereferences unconditionally
-        if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pFrame->m_hWnd) == nullptr) continue;
-        fn(pFrame);
-    }
-    std::free(frames);
-}
+// The first members of CMFCStatusBarPaneInfo of afxstatusbar.h
+struct PaneInfo {
+    RECT rect;
+    UINT nID, nStyle;
+    int cxText, cxIcon, cyIcon;
+    COLORREF clrText;
+};
 
 } // namespace
 
+namespace openmfc::detail::visual {
+namespace {
+bool HasRibbonCaption(CWnd* window);
+
+const CMFCTabCtrl* StyledTabs(const CMFCBaseTabCtrl* tabs) {
+    return tabs && tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) ? static_cast<const CMFCTabCtrl*>(tabs) : nullptr;
+}
+}
+}
 
 //=============================================================================
-// Color getters (all read AFX_GLOBAL_DATA color fields in retail)
+// The manager in use
 //=============================================================================
 
+namespace {
+// CMFCVisualManager::m_pVisManager and m_pRTIDefault, which programs can reach.
+CMFCVisualManager* Current() { return static_cast<CMFCVisualManager*>(impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA); }
+// detail/MfccoreSupport.cpp has copies that a change of the Office 2007 style writes back.
+void SetCurrent(CMFCVisualManager* manager) { impl__m_pVisManager_CMFCVisualManager__1PEAV1_EA = g_pVisualManager = manager; }
+CRuntimeClass* DefaultClass() { return static_cast<CRuntimeClass*>(impl__m_pRTIDefault_CMFCVisualManager__1PEAUCRuntimeClass__EA); }
 
+void DeleteCurrent() {
+    delete Current();
+    SetCurrent(nullptr);
+}
+}
 
+CMFCVisualManager::CMFCVisualManager() : CMFCVisualManager(FALSE) {}
 
+CMFCVisualManager::CMFCVisualManager(int temporary) : m_bIsTemporary(temporary) {
+    if (temporary) return;
+    SetCurrent(this);
+    impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(&Global());
+}
 
+CMFCVisualManager::~CMFCVisualManager() {
+    if (!m_bIsTemporary) SetCurrent(nullptr);
+}
 
-
-
-
-
-
-
-
-//=============================================================================
-// On* notifications
-//=============================================================================
-
-
-//=============================================================================
-// OnDraw* painting routines (conservative no-ops, see header comment)
-//=============================================================================
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// CMFCVisualManager::GetPropertyGridGroupColor(CMFCPropertyGridCtrl*) -- retail
-// returns clrBtnFace (0x1648) when the grid's +0x5fc flag is zero, else
-// clrBarFace (0x1680); both are COLOR_BTNFACE. The +0x5fc member is not
-// modeled, so both paths collapse to the same constant.
-// Symbol: ?GetPropertyGridGroupColor@CMFCVisualManager@@UEAAKPEAVCMFCPropertyGridCtrl@@@Z
-extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(
-    CMFCVisualManager* pThis, CMFCPropertyGridCtrl* /*pGrid*/)
-{
-    return pThis ? ::GetSysColor(COLOR_BTNFACE) : 0;
-}
-// CMFCVisualManager::GetPropertyGridGroupTextColor(CMFCPropertyGridCtrl*) --
-// retail returns clrBtnDkShadow (0x168c) when the grid's +0x5fc flag is
-// nonzero, else the 0x165c button variant; Wine probe shows 0x6a6a6a on both
-// paths (the +0x5fc member is not modeled).
-// Symbol: ?GetPropertyGridGroupTextColor@CMFCVisualManager@@UEAAKPEAVCMFCPropertyGridCtrl@@@Z
-extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupTextColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(
-    CMFCVisualManager* pThis, CMFCPropertyGridCtrl* /*pGrid*/)
-{
-    return pThis ? ::GetSysColor(COLOR_GRAYTEXT) : 0;
-}
-// CMFCVisualManager::GetRibbonEditBackgroundColor(...) -- retail returns
-// clrWindow (0x1698) when bIsHighlighted && !bIsDisabled, else clrBarFace
-// (0x1680). CMFCRibbonRichEditCtrl is not declared in OpenMFC (opaque).
-// Symbol: ?GetRibbonEditBackgroundColor@CMFCVisualManager@@UEAAKPEAVCMFCRibbonRichEditCtrl@@HHH@Z
-extern "C" unsigned long MS_ABI impl__GetRibbonEditBackgroundColor_CMFCVisualManager__UEAAKPEAVCMFCRibbonRichEditCtrl__HHH_Z(
-    CMFCVisualManager* pThis, void* /*pEdit*/, int bIsHighlighted, int /*bIsPaneHighlighted*/, int bIsDisabled)
-{
-    if (!pThis) return 0;
-    return (bIsHighlighted && !bIsDisabled) ? ::GetSysColor(COLOR_WINDOW) : ::GetSysColor(COLOR_BTNFACE);
-}
-// CMFCVisualManager::GetRibbonHyperlinkTextColor(CMFCRibbonLinkCtrl*) -- retail
-// asks the link for IsVisited() (vptr+0x1c8) / IsHighlighted() (vptr+0x1b0)
-// and returns clrHotLinkNormalText (0x1670) / clrHotLinkHoveredText (0x1674);
-// both are COLOR_HOTLIGHT and the default-constructed link probes as fa9630.
-// CMFCRibbonLinkCtrl is not declared in OpenMFC (opaque).
-// Symbol: ?GetRibbonHyperlinkTextColor@CMFCVisualManager@@UEAAKPEAVCMFCRibbonLinkCtrl@@@Z
-extern "C" unsigned long MS_ABI impl__GetRibbonHyperlinkTextColor_CMFCVisualManager__UEAAKPEAVCMFCRibbonLinkCtrl___Z(
-    CMFCVisualManager* pThis, void* /*pLink*/)
-{
-    return pThis ? ::GetSysColor(COLOR_HOTLIGHT) : 0;
-}
-// CMFCVisualManager::GetRibbonSliderColors(...) -- faithful transcription of
-// the retail body (RVA 0x18dfa0). clrLine is clrBarShadow when disabled,
-// else clrBarDkShadow. clrFill is clrBarShadow when hovered-and-pressed,
-// clrBarHilite when just hovered, clrBarFace otherwise. Probe-verified.
-// Symbol: ?GetRibbonSliderColors@CMFCVisualManager@@UEAAXPEAVCMFCRibbonSlider@@HHHAEAK1@Z
-extern "C" void MS_ABI impl__GetRibbonSliderColors_CMFCVisualManager__UEAAXPEAVCMFCRibbonSlider__HHHAEAK1_Z(
-    CMFCVisualManager* pThis, CMFCRibbonSlider* /*pSlider*/, int bIsHighlighted, int bIsPressed,
-    int bIsDisabled, unsigned long& clrLine, unsigned long& clrFill)
-{
-    if (!pThis) return;
-    clrLine = bIsDisabled ? ::GetSysColor(COLOR_BTNSHADOW) : ::GetSysColor(COLOR_3DDKSHADOW);
-    if (bIsHighlighted && bIsPressed) {
-        clrFill = ::GetSysColor(COLOR_BTNSHADOW);
-    } else if (bIsHighlighted) {
-        clrFill = ::GetSysColor(COLOR_BTNHIGHLIGHT);
-    } else {
-        clrFill = ::GetSysColor(COLOR_BTNFACE);
-    }
-}
-// CMFCVisualManager::GetRibbonStatusBarTextColor(...) -- retail returns
-// clrBarText (0x1694) unconditionally (Wine probe: 0x00000000).
-// Symbol: ?GetRibbonStatusBarTextColor@CMFCVisualManager@@UEAAKPEAVCMFCRibbonStatusBar@@@Z
-extern "C" unsigned long MS_ABI impl__GetRibbonStatusBarTextColor_CMFCVisualManager__UEAAKPEAVCMFCRibbonStatusBar___Z(
-    CMFCVisualManager* pThis, CMFCRibbonStatusBar* /*pStatusBar*/)
-{
-    return pThis ? ::GetSysColor(COLOR_BTNTEXT) : 0;
-}
-// CMFCVisualManager::GetSmartDockingBaseGuideColors(...) -- retail writes
-// clrBarFace (0x1680) then clrBarShadow (0x1684). Probe: (f5f5f5, a6a6a6).
-// Symbol: ?GetSmartDockingBaseGuideColors@CMFCVisualManager@@UEAAXAEAK0@Z
-extern "C" void MS_ABI impl__GetSmartDockingBaseGuideColors_CMFCVisualManager__UEAAXAEAK0_Z(
-    CMFCVisualManager* pThis, unsigned long& clrBaseGroupBackground, unsigned long& clrBaseGroupBorder)
-{
-    if (!pThis) return;
-    clrBaseGroupBackground = ::GetSysColor(COLOR_BTNFACE);
-    clrBaseGroupBorder = ::GetSysColor(COLOR_BTNSHADOW);
-}
-// CMFCVisualManager::GetSmartDockingHighlightToneColor() -- retail returns
-// clrActiveCaptionGradient (0x16a8). Probe: 0x00fa9632.
-// Symbol: ?GetSmartDockingHighlightToneColor@CMFCVisualManager@@UEAAKXZ
-extern "C" unsigned long MS_ABI impl__GetSmartDockingHighlightToneColor_CMFCVisualManager__UEAAKXZ(
-    CMFCVisualManager* pThis)
-{
-    return pThis ? ::GetSysColor(COLOR_ACTIVECAPTION) : 0;
-}
-// CMFCVisualManager::GetStatusBarPaneTextColor(...) -- faithful transcription
-// of the retail body (RVA 0x18b870). CMFCStatusBarPaneInfo is not declared in
-// OpenMFC, so it is treated as an opaque buffer with the harvested offsets:
-//   +0x14 dwStyle-ish flags (bit 0x04000000 => grayed text)
-//   +0x24 clrText (-1 => default text color, else returned verbatim)
-// Retail calls __report_rangecheckfailure on a NULL pane; we return a safe
-// default instead.
-// Symbol: ?GetStatusBarPaneTextColor@CMFCVisualManager@@UEAAKPEAVCMFCStatusBar@@PEAVCMFCStatusBarPaneInfo@@@Z
-extern "C" unsigned long MS_ABI impl__GetStatusBarPaneTextColor_CMFCVisualManager__UEAAKPEAVCMFCStatusBar__PEAVCMFCStatusBarPaneInfo___Z(
-    CMFCVisualManager* pThis, CMFCStatusBar* /*pStatusBar*/, void* pPane)
-{
-    if (!pThis) return 0;
-    if (pPane == nullptr) return ::GetSysColor(COLOR_WINDOWTEXT); // retail would fault here
-    const unsigned char* pane = static_cast<const unsigned char*>(pPane);
-    DWORD dwStyle = 0;
-    std::memcpy(&dwStyle, pane + 0x14, sizeof(dwStyle));
-    if (dwStyle & 0x04000000) { // SBPS_DISABLED-ish flag -> grayed text (0x1664)
-        return ::GetSysColor(COLOR_GRAYTEXT);
-    }
-    DWORD clrText = 0;
-    std::memcpy(&clrText, pane + 0x24, sizeof(clrText));
-    if (clrText == 0xFFFFFFFF) { // -1 -> default menu text (0x1654, probe: 0x00000000)
-        return ::GetSysColor(COLOR_MENUTEXT);
-    }
-    return clrText; // pane carries its own explicit color
-}
-// Symbol: ?GetTabFrameColors@CMFCVisualManager@@UEAAXPEBVCMFCBaseTabCtrl@@AEAK11111AEAPEAVCBrush@@2@Z
-extern "C" void MS_ABI impl__GetTabFrameColors_CMFCVisualManager__UEAAXPEBVCMFCBaseTabCtrl__AEAK11111AEAPEAVCBrush__2_Z(
-    CMFCVisualManager* pThis, const CMFCBaseTabCtrl* pTabWnd, unsigned long& clrDark,
-    unsigned long& clrBlack, unsigned long& clrHighlight, unsigned long& clrFace,
-    unsigned long& clrDarkShadow, unsigned long& clrLight, CBrush*& pbrFace, CBrush*& pbrBlack) {
-    if (!pThis) return;
-    clrDark = ::GetSysColor(COLOR_BTNSHADOW);
-    clrBlack = ::GetSysColor(COLOR_BTNTEXT);
-    clrHighlight = ::GetSysColor(COLOR_BTNHIGHLIGHT);
-    clrFace = ::GetSysColor(COLOR_BTNFACE);
-    clrDarkShadow = ::GetSysColor(COLOR_3DDKSHADOW);
-    clrLight = ::GetSysColor(COLOR_3DLIGHT);
-    if (pTabWnd && pTabWnd->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) &&
-            static_cast<const CMFCTabCtrl*>(pTabWnd)->IsOneNoteStyle()) {
-        const int active = pTabWnd->GetActiveTab();
-        const COLORREF color = active >= 0 ? openmfc::detail::Virtual<121>(impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z)(pTabWnd, active) : CLR_INVALID;
-        if (color != CLR_INVALID) clrFace = color;
-    }
-    static thread_local VmTabBrush face, black;
-    pbrFace = face.Get(clrFace);
-    pbrBlack = black.Get(clrBlack);
-}
-// CMFCVisualManager::GetToolTipInfo(...) -- full faithful transcription of the
-// retail body (RVA 0x18f0c0); nType is unused. CMFCToolTipInfo is an opaque
-// 96-byte blob in OpenMFC, so the fields are written by raw offset (verified
-// byte-for-byte against the wine probe of the real CMFCToolTipInfo).
-// Symbol: ?GetToolTipInfo@CMFCVisualManager@@UEAAHAEAVCMFCToolTipInfo@@I@Z
-extern "C" int MS_ABI impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z(
-    CMFCVisualManager* pThis, CMFCToolTipInfo& params, unsigned int /*nType*/)
-{
-    if (!pThis) return 0;
-    int* raw = reinterpret_cast<int*>(&params);
-    raw[0x00 / 4] = 0;      // m_bBalloonTooltip = FALSE
-    raw[0x04 / 4] = 1;      // m_bDrawIcon = TRUE
-    raw[0x08 / 4] = 1;      // m_bDrawDescription = TRUE
-    raw[0x0c / 4] = 0;      // m_bRoundedCorners = FALSE
-    raw[0x10 / 4] = 1;      // m_bBoldLabel = TRUE
-    raw[0x14 / 4] = 1;      // m_bDrawSeparator = TRUE
-    raw[0x18 / 4] = 0;      // m_bVislManagerTheme = FALSE
-    raw[0x1c / 4] = 200;    // m_nMaxDescrWidth = 200
-    raw[0x20 / 4] = -1;     // m_nGradientAngle = -1
-    raw[0x24 / 4] = -1;     // m_clrFill = -1
-    raw[0x28 / 4] = -1;     // m_clrFillGradient = -1
-    raw[0x2c / 4] = -1;     // m_clrText = -1
-    raw[0x30 / 4] = -1;     // m_clrBorder = -1
-    return TRUE;
-}
-// Symbol: ?GetToolbarButtonTextColor@CMFCVisualManager@@UEAAKPEAVCMFCToolBarButton@@W4AFX_BUTTON_STATE@1@@Z
-extern "C" unsigned long MS_ABI impl__GetToolbarButtonTextColor_CMFCVisualManager__UEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_1__Z(
-    CMFCVisualManager* pThis, CMFCToolBarButton* pButton, int nState) {
-    if (!pThis) return 0;
-    const bool disabled = pButton && !impl__m_bCustomizeMode_CMFCToolBar__1HA && (pButton->m_nStyle & 0x40000);
-    if (pButton && pButton->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)) && pButton->m_pWndParent &&
-        pButton->m_pWndParent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar))) {
-        if (disabled) return ::GetSysColor(COLOR_GRAYTEXT);
-        return ::GetSysColor(nState == CMFCVisualManager::ButtonsIsHighlighted ? COLOR_HIGHLIGHTTEXT : COLOR_MENUTEXT);
-    }
-    if (disabled) return ::GetSysColor(COLOR_GRAYTEXT);
-    if (nState == CMFCVisualManager::ButtonsIsHighlighted) return impl__GetHotTextColor_CMFCToolBar__SAKXZ();
-    return ::GetSysColor(COLOR_BTNTEXT);
-}
-// CMFCVisualManager::OnActivateApp(CWnd*, BOOL) -- faithful transcription: the
-// export's ordinal resolves (mfc140u export table) to RVA 0x27d0, whose body is
-// a bare `ret` -- an ICF-folded empty function shared with, among others,
-// OnFillTasksGroupInterior, OnUpdateSystemColors and OnDrawRibbonLabel
-// (mfc140u_rva_symbols.json labels that RVA ?AddDockSite@CFrameWndEx@@QEAAXXZ).
-// Symbol: ?OnActivateApp@CMFCVisualManager@@UEAAXPEAVCWnd@@H@Z
-extern "C" void MS_ABI impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z(
-    CMFCVisualManager* /*pThis*/, CWnd* /*pWnd*/, int /*bActive*/)
-{
-    // Retail is a pure no-op (RVA 0x27d0 is a bare `ret`).
-}
-// Symbol: ?OnDrawAutoHideButtonBorder@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@1PEAVCMFCAutoHideButton@@@Z
-extern "C" void MS_ABI impl__OnDrawAutoHideButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect__1PEAVCMFCAutoHideButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectBounds, CRect rectBorderSize, void* pButton) {
-    if (!pThis || !pDC || rectBounds.IsRectEmpty()) return;
-    const auto color = ::GetSysColor(COLOR_BTNSHADOW);
-    const int left = rectBounds.left, top = rectBounds.top;
-    const int right = rectBounds.right - 1, bottom = rectBounds.bottom - 1;
-    const int l = !!rectBorderSize.left, r = !!rectBorderSize.right;
-    const int t = !!rectBorderSize.top, b = !!rectBorderSize.bottom;
-    if (l) DrawLine(pDC, left, top + t, left, bottom + 1 - b, color);
-    if (r) DrawLine(pDC, right, top + t, right, bottom + 1 - b, color);
-    if (t) DrawLine(pDC, left + l, top, right + 1 - r, top, color);
-    if (b) DrawLine(pDC, left + l, bottom, right + 1 - r, bottom, color);
-}
-// Symbol: ?OnDrawBrowseButton@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@PEAVCMFCEditBrowseCtrl@@W4AFX_BUTTON_STATE@1@AEAK@Z
-extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_1_AEAK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, void* pEdit, int nState, COLORREF* pClrText) {
-    if (!pThis || !pDC || !pDC->GetSafeHdc()) return FALSE;
-    const bool pressed = nState == CMFCVisualManager::ButtonsIsPressed;
-    FillSolid(pDC, rect, ::GetSysColor(COLOR_BTNFACE));
-    const auto light = ::GetSysColor(COLOR_BTNHIGHLIGHT), shadow = ::GetSysColor(COLOR_BTNSHADOW);
-    Draw3dFrame(pDC, rect, pressed ? shadow : light, pressed ? light : shadow);
-    rect.DeflateRect(1, 1);
-    Draw3dFrame(pDC, rect, pressed ? ::GetSysColor(COLOR_3DDKSHADOW) : light,
-                pressed ? light : ::GetSysColor(COLOR_3DDKSHADOW));
-    return TRUE;
-}
-// Symbol: ?OnDrawCaptionBarBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@KH@Z
-extern "C" void MS_ABI impl__OnDrawCaptionBarBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionBar__VCRect__KH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect,
-    unsigned long clrBarBorder, int bFlatBorder) {
-    if (!pThis || !pDC) return;
-    FillSolid(pDC, rect, clrBarBorder == CLR_INVALID ? ::GetSysColor(COLOR_BTNFACE) : clrBarBorder);
-    if (!bFlatBorder)
-        Draw3dFrame(pDC, rect, ::GetSysColor(COLOR_BTNHIGHLIGHT), ::GetSysColor(COLOR_BTNSHADOW));
-}
-// Symbol: ?OnDrawCaptionBarButtonBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@HHHHH@Z
-extern "C" void MS_ABI impl__OnDrawCaptionBarButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionBar__VCRect__HHHHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect,
-    int bIsPressed, int bIsHighlighted, int bIsDisabled, int bHasDropDownArrow, int bIsSysButton) {
-    if (!pThis || !pDC || (bIsSysButton && !bIsHighlighted && !bIsPressed)) return;
-    const COLORREF light = ::GetSysColor(bIsDisabled ? COLOR_BTNFACE : COLOR_BTNHIGHLIGHT);
-    const COLORREF dark = ::GetSysColor(bIsDisabled ? COLOR_BTNSHADOW : COLOR_3DDKSHADOW);
-    if (bIsPressed && !bIsDisabled) Draw3dFrame(pDC, rect, dark, light);
-    else Draw3dFrame(pDC, rect, light, dark);
-}
-// Symbol: ?OnDrawCaptionBarInfoArea@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnDrawCaptionBarInfoArea_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionBar__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect) {
-    if (!pThis || !pDC) return;
-    auto light = ::GetSysColor(COLOR_BTNHIGHLIGHT), shadow = ::GetSysColor(COLOR_BTNSHADOW);
-    Draw3dFrame(pDC, rect, light, shadow);
-    rect.DeflateRect(1, 1);
-    Draw3dFrame(pDC, rect, shadow, light);
-}
-// CMFCVisualManager::OnDrawCheckBox(...) -- retail delegates straight to
-// OnDrawCheckBoxEx (vtable+0x358): nState = (bChecked != 0), bPressed = FALSE.
-// The clean-room OnDrawCheckBoxEx is declared and implemented, so this wrapper
-// is a faithful virtual delegation.
-// Symbol: ?OnDrawCheckBox@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HHH@Z
-extern "C" void MS_ABI impl__OnDrawCheckBox_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bHighlighted, int bChecked, int bEnabled)
-{
-    if (!pThis || !pDC) return;
-    pThis->OnDrawCheckBoxEx(pDC, rect, bChecked ? 1 : 0, bHighlighted, FALSE, bEnabled);
-}
-// Symbol: ?OnDrawDefaultRibbonImage@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HHH@Z
-extern "C" void MS_ABI impl__OnDrawDefaultRibbonImage_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectImage, int bIsDisabled, int bIsPressed, int bIsHighlighted) {
-    if (!pThis || !pDC || rectImage.IsRectEmpty()) return;
-    const CPoint pt = rectImage.CenterPoint();
-    int radius = (std::min)({8, rectImage.Width() / 2, rectImage.Height() / 2});
-    CRect tile(pt.x - radius, pt.y - radius, pt.x + radius, pt.y + radius);
-    if (bIsPressed) tile.OffsetRect(1, 1);
-    const COLORREF ink = ::GetSysColor(bIsDisabled ? COLOR_GRAYTEXT : COLOR_BTNTEXT);
-    FillAndFrame(pDC, tile, ::GetSysColor(COLOR_WINDOW), ink);
-    tile.DeflateRect(2, 2);
-    FillSolid(pDC, CRect(tile.left, tile.top, tile.right, tile.top + 2),
-              ::GetSysColor(bIsDisabled ? COLOR_GRAYTEXT : bIsHighlighted ? COLOR_HIGHLIGHT : COLOR_ACTIVECAPTION));
-    for (int y = tile.top + 4; y < tile.bottom; y += 3)
-        DrawLine(pDC, tile.left, y, tile.right, y, ink);
-}
-// Symbol: ?OnDrawMenuLabel@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@@Z
-extern "C" unsigned long MS_ABI impl__OnDrawMenuLabel_CMFCVisualManager__UEAAKPEAVCDC__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect) {
-    if (!pThis || !pDC) return 0;
-    FillSolid(pDC, rect, ::GetSysColor(COLOR_BTNFACE));
-    CRect bar = rect;
-    bar.top = (std::max)(bar.top, bar.bottom - 2);
-    Gradient(pDC->GetSafeHdc(), bar, ::GetSysColor(COLOR_BTNSHADOW), ::GetSysColor(COLOR_3DDKSHADOW), true);
-    return ::GetSysColor(COLOR_MENUTEXT);
-}
-// Symbol: ?OnDrawRibbonColorPaletteBox@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonColorButton@@PEAVCMFCRibbonGalleryIcon@@KVCRect@@HHHHH@Z
-extern "C" void MS_ABI impl__OnDrawRibbonColorPaletteBox_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonColorButton__PEAVCMFCRibbonGalleryIcon__KVCRect__HHHHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* pColorButton, void* pIcon, unsigned long color,
-    CRect rect, int bDrawTopEdge, int bDrawBottomEdge, int bIsHighlighted, int bIsChecked, int bIsDisabled) {
-    if (!pThis || !pDC || rect.IsRectEmpty()) return;
-    if (bIsHighlighted || bIsChecked) {
-        FillAndFrame(pDC, rect, ButtonFillForState(bIsChecked ? CMFCVisualManager::ButtonsIsPressed :
-                     CMFCVisualManager::ButtonsIsHighlighted), g_visualBorderColor);
-        rect.DeflateRect(2, 2);
-    }
-    if (color == CLR_INVALID || bIsDisabled) VmDither(pDC, rect);
-    else FillSolid(pDC, rect, color);
-    const auto edge = ::GetSysColor(COLOR_BTNSHADOW);
-    DrawLine(pDC, rect.left, rect.top, rect.left, rect.bottom, edge);
-    DrawLine(pDC, rect.right - 1, rect.top, rect.right - 1, rect.bottom, edge);
-    if (bDrawTopEdge) DrawLine(pDC, rect.left, rect.top, rect.right, rect.top, edge);
-    if (bDrawBottomEdge) DrawLine(pDC, rect.left, rect.bottom - 1, rect.right, rect.bottom - 1, edge);
-}
-// Symbol: ?OnDrawRibbonDefaultPaneButtonIndicator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@HH@Z
-extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect, int bIsSelected, int bHighlighted) {
-    if (!pThis || !pDC) return;
-    DrawArrowGlyph(pDC, rect, true, ::GetSysColor(bIsSelected && bHighlighted ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT));
-}
-// Symbol: ?OnDrawRibbonGalleryButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonGalleryIcon@@@Z
-extern "C" void MS_ABI impl__OnDrawRibbonGalleryButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* pButton) {
-    if (!pThis || !pDC || !pButton) return;
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, pButton, RibbonPart::Fill);
-    DrawRibbon(pDC, pButton, RibbonPart::Border);
-}
-// Symbol: ?OnDrawRibbonKeyTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonBaseElement@@VCRect@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" void MS_ABI impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonBaseElement* pElement, CRect rect, CString str) {
-    if (!pThis || !pDC) return;
-    FillAndFrame(pDC, rect, ::GetSysColor(COLOR_INFOBK), ::GetSysColor(COLOR_BTNSHADOW));
-    bool disabled = false;
-    {
-        std::lock_guard<std::recursive_mutex> lock(openmfc::ribbon_side::Mutex());
-        if (auto* state = openmfc::ribbon_side::Find(pElement)) disabled = !!state->bIsDisabled;
-    }
-    DrawRectText(pDC, rect, str.GetString(), ::GetSysColor(disabled ? COLOR_GRAYTEXT : COLOR_INFOTEXT));
-}
-// Symbol: ?OnDrawRibbonLaunchButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonLaunchButton@@PEAVCMFCRibbonPanel@@@Z
-extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonLaunchButton__PEAVCMFCRibbonPanel___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* pButton, CMFCRibbonPanel* pPanel) {
-    if (!pThis || !pDC || !pButton) return;
-    using namespace openmfc::detail::visual;
-    const CRect rect(openmfc::ribbon_side::Rect(openmfc::ribbon_side::Element(pButton)));
-    if (rect.IsRectEmpty()) return;
-    const COLORREF color = DrawRibbon(pDC, pButton, RibbonPart::Fill);
-    const CSize size{};
-    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
-        pDC, 35, &rect, color == ::GetSysColor(COLOR_GRAYTEXT) ? 1 : 0, &size);
-}
-// Symbol: ?OnDrawRibbonMenuCheckFrame@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect) {
-    if (!pThis || !pDC) return;
-    VmDither(pDC, rect);
-    Draw3dFrame(pDC, rect, ::GetSysColor(COLOR_BTNSHADOW), ::GetSysColor(COLOR_3DDKSHADOW));
-}
-// Symbol: ?OnDrawRibbonRecentFilesFrame@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonMainPanel@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect) {
-    if (!pThis || !pDC) return;
-    FillSolid(pDC, rect, ::GetSysColor(COLOR_WINDOW));
-    Draw3dFrame(pDC, rect, ::GetSysColor(COLOR_BTNSHADOW), ::GetSysColor(COLOR_3DDKSHADOW));
-}
-// Symbol: ?OnDrawSplitterBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCSplitterWndEx@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnDrawSplitterBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCSplitterWndEx__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* pSplitterWnd, CRect rect) {
-    if (!pThis || !pDC) return;
-    Draw3dFrame(pDC, rect, ::GetSysColor(COLOR_BTNHIGHLIGHT), ::GetSysColor(COLOR_BTNSHADOW));
-    rect.DeflateRect(1, 1);
-    FrameSolid(pDC, rect, ::GetSysColor(COLOR_BTNFACE));
-}
-// Symbol: ?OnDrawSplitterBox@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCSplitterWndEx@@AEAVCRect@@@Z
-extern "C" void MS_ABI impl__OnDrawSplitterBox_CMFCVisualManager__UEAAXPEAVCDC__PEAVCSplitterWndEx__AEAVCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* pSplitterWnd, CRect& rect) {
-    if (!pThis || !pDC) return;
-    Draw3dFrame(pDC, rect, ::GetSysColor(COLOR_BTNSHADOW), ::GetSysColor(COLOR_BTNFACE));
-}
-// CMFCVisualManager::AdjustFrames() -- transcription of the retail body
-// (RVA 0x184420, mfc140u):
-//     for (node = CFrameImpl::m_lstFrames.head /* qword at 0x3b1cc8 */; node; ) {
-//         CFrameWnd* pFrame = node->data;                         // +0x10
-//         node = node->next;                                      // +0x00
-//         if (CWnd::FromHandlePermanent(pFrame->m_hWnd) != NULL)  // 0x28adc0, m_hWnd @ +0x40
-//             ::SendMessage(pFrame->m_hWnd, AFX_WM_CHANGEVISUALMANAGER, 0, 0);
-//     }
-// (?m_lstFrames@CFrameImpl@@ is the CList exported at RVA 0x3b1cc0 (mfc140u),
-// so its head pointer is the qword at +0x08; the message id is the exported
-// UINT ?AFX_WM_CHANGEVISUALMANAGER@@3IA at RVA 0x3c2508 (mfc140u); the call
-// goes through import slot 0x1802c7120, which iatu.py resolves to
-// USER32!SendMessageW.)
-// DEVIATIONS: the walk runs over a snapshot taken through
-// openmfc_CFrameImpl_CopyFrameList rather than over the list's nodes in place
-// (the list and its mutex belong to core/frame/CFrameImpl.cpp), and a NULL
-// entry is skipped where retail would fault -- see VmForEachLiveFrame.
-// Symbol: ?AdjustFrames@CMFCVisualManager@@SAXXZ
-extern "C" void MS_ABI impl__AdjustFrames_CMFCVisualManager__SAXXZ() {
-    VmForEachLiveFrame([](CFrameWnd* pFrame) {
-        ::SendMessage(pFrame->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
-    });
-}
-// CMFCVisualManager::AdjustToolbars() -- transcription of the retail body
-// (RVA 0x1843b0, mfc140u):
-//     for (node = gAllToolbars.head /* 0x3b2098 */; node; node = node->next) {
-//         CObject* p = node->data;                              // +0x10
-//         if (p == NULL) continue;
-//         if (!p->IsKindOf(RUNTIME_CLASS(CMFCToolBar)))          // 0x234cf0 vs 0x3b15f8
-//             continue;
-//         if (CWnd::FromHandlePermanent(p->m_hWnd) == NULL)      // 0x28adc0, m_hWnd @ +0x40
-//             continue;
-//         p->vftable[+0x778]();   // CMFCToolBar::OnChangeVisualManager (0x15b6d0)
-//     }
-// 0x3b2098 is the head pointer of the CObList at 0x3b2090 that
-// ?GetAllToolbars@CMFCToolBar@@SAAEBVCObList@@XZ (RVA 0x159610) returns, 0x3b15f8
-// is the CRuntimeClass ?GetThisClass@CMFCToolBar@@ hands out, and slot +0x778 of
-// the CMFCToolBar vftable (0x3157c8) holds the OnChangeVisualManager export.
-// OpenMFC's list comes from the impl__GetAllToolbars thunk (rebuilt from the
-// toolbar side table on each call, see toolbar/CMFCToolBar.cpp).
-// Deviation: retail dispatches OnChangeVisualManager virtually; OpenMFC's
-// CMFCToolBar has no matching vtable slot, so the base thunk is called directly
-// and a derived toolbar's override is not reached.
-// Symbol: ?AdjustToolbars@CMFCVisualManager@@SAXXZ
-extern "C" void MS_ABI impl__AdjustToolbars_CMFCVisualManager__SAXXZ() {
-    VmForEachLiveToolBar(impl__GetThisClass_CMFCToolBar__SAPEAUCRuntimeClass__XZ(),
-                         impl__OnChangeVisualManager_CMFCToolBar__UEAAXXZ);
-}
-// Symbol: ?CreateVisualManager@CMFCVisualManager@@KAPEAV1@PEAUCRuntimeClass@@@Z
-extern "C" CMFCVisualManager* MS_ABI impl__CreateVisualManager_CMFCVisualManager__KAPEAV1_PEAUCRuntimeClass___Z(CRuntimeClass* pRTI) {
-    return CreateVisualManagerFromRuntimeClass(pRTI);
-}
-// Symbol: ?DestroyInstance@CMFCVisualManager@@SAXH@Z
-extern "C" void MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int automatic) {
-    if (automatic && g_pVisualManager && !g_pVisualManager->IsAutoDestroy()) return;
-    delete g_pVisualManager;
-    g_pVisualManager = nullptr;
-    SyncVisualManagerExports();
-}
 // Symbol: ?CreateObject@CMFCVisualManager@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMFCVisualManager__SAPEAVCObject__XZ() { return new CMFCVisualManager(); }
 // Symbol: ?GetThisClass@CMFCVisualManager@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCVisualManager__SAPEAUCRuntimeClass__XZ() { return CMFCVisualManager::GetThisClass(); }
 // Symbol: ?GetRuntimeClass@CMFCVisualManager@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CMFCVisualManager__UEBAPEAUCRuntimeClass__XZ(CMFCVisualManager* pThis) { return CMFCVisualManager::GetThisClass(); }
-// Symbol: ?GetToolbarDisabledTextColor@CMFCVisualManager@@UEAAKXZ
-extern "C" unsigned long MS_ABI impl__GetToolbarDisabledTextColor_CMFCVisualManager__UEAAKXZ(CMFCVisualManager* pThis) {
-    return pThis ? pThis->CMFCVisualManager::GetToolbarDisabledTextColor() : ::GetSysColor(COLOR_GRAYTEXT);
+// Symbol: ?CreateVisualManager@CMFCVisualManager@@KAPEAV1@PEAUCRuntimeClass@@@Z
+extern "C" CMFCVisualManager* MS_ABI impl__CreateVisualManager_CMFCVisualManager__KAPEAV1_PEAUCRuntimeClass___Z(CRuntimeClass* pRTI) {
+    CObject* object = pRTI ? pRTI->CreateObject() : nullptr;
+    if (!Is(object, RUNTIME_CLASS(CMFCVisualManager))) {
+        delete object;
+        return nullptr;
+    }
+    auto* manager = static_cast<CMFCVisualManager*>(object);
+    manager->SetAutoDestroy(TRUE);
+    return manager;
 }
-// Symbol: ?GetToolbarHighlightColor@CMFCVisualManager@@UEAAKXZ
-extern "C" unsigned long MS_ABI impl__GetToolbarHighlightColor_CMFCVisualManager__UEAAKXZ(CMFCVisualManager* pThis) {
-    return pThis ? pThis->CMFCVisualManager::GetToolbarHighlightColor() : ::GetSysColor(COLOR_HIGHLIGHT);
+
+CMFCVisualManager* CMFCVisualManager::GetInstance() {
+    if (Current()) return Current();
+    CRuntimeClass* type = DefaultClass();
+    CMFCVisualManager* manager = type ? static_cast<CMFCVisualManager*>(type->CreateObject()) : new CMFCVisualManager;
+    SetCurrent(manager);
+    if (!manager) return nullptr;
+    manager->m_bAutoDestroy = TRUE;
+    manager->OnUpdateSystemColors();
+    return manager;
 }
+
+void CMFCVisualManager::SetDefaultManager(CRuntimeClass* pRTI) {
+    impl__m_pRTIDefault_CMFCVisualManager__1PEAUCRuntimeClass__EA = g_pDefaultVisualManagerClass = pRTI;
+    DeleteCurrent();
+    impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(&Global());
+    impl__AdjustFrames_CMFCVisualManager__SAXXZ();
+    impl__AdjustToolbars_CMFCVisualManager__SAXXZ();
+    impl__RedrawAll_CMFCVisualManager__SAXXZ();
+}
+
+// Symbol: ?DestroyInstance@CMFCVisualManager@@SAXH@Z
+extern "C" void MS_ABI impl__DestroyInstance_CMFCVisualManager__SAXH_Z(int automatic) {
+    if (Current() && (!automatic || Current()->IsAutoDestroy())) DeleteCurrent();
+}
+
+namespace {
+std::vector<CFrameWnd*> Frames() {
+    std::vector<CFrameWnd*> frames(openmfc_CFrameImpl_CopyFrameList(nullptr, 0));
+    if (!frames.empty()) frames.resize(std::min(frames.size(), openmfc_CFrameImpl_CopyFrameList(frames.data(), frames.size())));
+    frames.erase(std::remove_if(frames.begin(), frames.end(), [](CFrameWnd* frame) {
+        return !frame || !::IsWindow(frame->m_hWnd) || !impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(frame->m_hWnd);
+    }), frames.end());
+    return frames;
+}
+void Redraw(CWnd* window) {
+    ::RedrawWindow(window->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_UPDATENOW | RDW_ALLCHILDREN);
+}
+}
+
+// Symbol: ?AdjustFrames@CMFCVisualManager@@SAXXZ
+extern "C" void MS_ABI impl__AdjustFrames_CMFCVisualManager__SAXXZ() {
+    for (CFrameWnd* frame : Frames()) ::SendMessageW(frame->m_hWnd, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
+}
+
+// Symbol: ?AdjustToolbars@CMFCVisualManager@@SAXXZ
+extern "C" void MS_ABI impl__AdjustToolbars_CMFCVisualManager__SAXXZ() {
+    const CObList& toolbars = *impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+    for (auto position = toolbars.GetHeadPosition(); position != nullptr;) {
+        auto* toolbar = static_cast<CMFCToolBar*>(toolbars.GetNext(position));
+        if (toolbar->m_hWnd && impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(toolbar->m_hWnd)) toolbar->OnChangeVisualManager();
+    }
+}
+
+// Symbol: ?RedrawAll@CMFCVisualManager@@SAXXZ
+extern "C" void MS_ABI impl__RedrawAll_CMFCVisualManager__SAXXZ() {
+    CWnd* main = impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
+    if (main && ::IsWindow(main->m_hWnd)) Redraw(main);
+    for (CFrameWnd* frame : Frames()) Redraw(frame);
+    impl__RedrawAll_CPaneFrameWnd__SAXXZ();
+}
+
+// The colours of this look are all in AFX_GLOBAL_DATA.
+// Symbol: ?OnUpdateSystemColors@CMFCVisualManager@@UEAAXXZ
+extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(
+    CMFCVisualManager* pThis) {}
+
+//=============================================================================
+// Bars
+//=============================================================================
+
+void CMFCVisualManager::OnFillBarBackground(CDC* pDC, CBasePane*, CRect rectClient, CRect rectClip, BOOL) {
+    Fill(pDC, rectClip.IsRectEmpty() ? rectClient : rectClip, Global().brBarFace);
+}
+
+// The lines start at the corner of the bar's window, whatever the rectangle says.
+void CMFCVisualManager::OnDrawPaneBorder(CDC* pDC, CBasePane* pBar, CRect& rect) {
+    const DWORD style = pBar ? pBar->GetPaneStyle() : 0;
+    if (!(style & CBRS_BORDER_ANY)) return;
+    const auto& global = Global();
+    const CRect full = rect;
+    if (style & CBRS_BORDER_LEFT) {
+        FillArea(pDC, 0, 0, 1, full.Height() - 1, global.clrBarHilite);
+        ++rect.left;
+    }
+    if (style & CBRS_BORDER_TOP) {
+        FillArea(pDC, 0, 0, full.Width() - 1, 1, global.clrBarHilite);
+        ++rect.top;
+    }
+    if (style & CBRS_BORDER_RIGHT) {
+        FillArea(pDC, full.right, 0, -1, full.Height(), global.clrBarShadow);
+        --rect.right;
+    }
+    if (style & CBRS_BORDER_BOTTOM) {
+        FillArea(pDC, 0, full.bottom, full.Width() - 1, -1, global.clrBarShadow);
+        --rect.bottom;
+    }
+    FillArea(pDC, 0, 0, full.Width(), 1, global.clrBarShadow);
+    FillArea(pDC, 0, 1, full.Width(), 1, global.clrBarHilite);
+}
+
+void CMFCVisualManager::OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz, CBasePane*) {
+    CRect grip = rectGripper;
+    const CPoint center = rectGripper.CenterPoint();
+    if (bHorz) {
+        grip.DeflateRect(0, 3);
+        grip.left = center.x - 1;
+        grip.right = center.x + 2;
+    } else {
+        grip.DeflateRect(3, 0);
+        grip.top = center.y - 1;
+        grip.bottom = center.y + 2;
+    }
+    Frame(pDC, grip, Global().clrBarHilite, Global().clrBarShadow);
+}
+
+void CMFCVisualManager::OnDrawSeparator(CDC* pDC, CBasePane*, CRect rect, BOOL bHorz) {
+    const CPoint center = rect.CenterPoint();
+    if (bHorz) {
+        rect.left = center.x - 1;
+        rect.right = center.x + 1;
+    } else {
+        rect.top = center.y - 1;
+        rect.bottom = center.y + 1;
+    }
+    Frame(pDC, rect, Global().clrBarShadow, Global().clrBarHilite);
+}
+
+void CMFCVisualManager::OnDrawPaneDivider(CDC* pDC, CPaneDivider* pSlider, CRect rect, BOOL) {
+    if (pSlider) OnFillBarBackground(pDC, pSlider, rect, rect);
+}
+
+unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, BOOL active, CRect rect, CRect) {
+    const auto& global = Global();
+    Fill(pDC, rect, active ? global.clrActiveCaption : global.clrInactiveCaption);
+    return active ? global.clrCaptionText : global.clrInactiveCaptionText;
+}
+
+//=============================================================================
+// Menus
+//=============================================================================
+
+void CMFCVisualManager::OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu*, CRect rect) {
+    Frame(pDC, rect, Global().clrBarLight, Global().clrBarDkShadow);
+    Frame(pDC, Deflated(rect), Global().clrBarHilite, Global().clrBarShadow);
+}
+
+// Symbol: ?OnDrawMenuShadow@CMFCVisualManager@@UEAAXPEAVCDC@@AEBVCRect@@1HHHPEAVCBitmap@@2H@Z
+extern "C" void MS_ABI impl__OnDrawMenuShadow_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__1HHHPEAVCBitmap__2H_Z(
+    CMFCVisualManager* pThis, CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int iMinBrightness, int iMaxBrightness,
+    CBitmap* pBmp, CBitmap* pBmp2, COLORREF color) { pThis->CMFCVisualManager::OnDrawMenuShadow(pDC, rectClient, rectExclude, nDepth, iMinBrightness, iMaxBrightness, pBmp, pBmp2, color); }
+void CMFCVisualManager::OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect&, int nDepth, int iMinBrightness,
+                                         int iMaxBrightness, CBitmap* bottom, CBitmap* side, COLORREF rightToLeft) {
+    if (Handle(pDC)) DrawingManager(*pDC).Shadow(rectClient, nDepth, iMinBrightness, iMaxBrightness, bottom, side, CLR_INVALID, !rightToLeft);
+}
+
+// Symbol: ?OnDrawMenuLabel@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@@Z
+extern "C" unsigned long MS_ABI impl__OnDrawMenuLabel_CMFCVisualManager__UEAAKPEAVCDC__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect) {
+    const auto& global = Global();
+    Fill(pDC, rect, global.brBtnFace);
+    rect.top = rect.bottom - 2;
+    Frame(pDC, rect, global.clrBtnShadow, global.clrBtnHilite);
+    return global.clrBtnText;
+}
+
+void CMFCVisualManager::OnDrawMenuSystemButton(CDC* pDC, CRect rect, UINT uiSystemCommand, UINT nStyle, BOOL) {
+    UINT state = 0;
+    switch (uiSystemCommand) {
+    case SC_CLOSE: state = DFCS_CAPTIONCLOSE; break;
+    case SC_MINIMIZE: state = DFCS_CAPTIONMIN; break;
+    case SC_RESTORE: state = DFCS_CAPTIONRESTORE; break;
+    default: return;
+    }
+    if (nStyle & TBBS_PRESSED) state |= DFCS_PUSHED;
+    if (nStyle & TBBS_DISABLED) state |= DFCS_INACTIVE;
+    ::DrawFrameControl(Handle(pDC), rect, DFC_CAPTION, state);
+}
+
+void CMFCVisualManager::OnDrawTearOffCaption(CDC* pDC, CRect rect, BOOL bIsActive) {
+    Fill(pDC, rect, Global().brBarFace);
+    FillArea(pDC, Deflated(rect, 2, 1), bIsActive ? Global().clrActiveCaption : Global().clrInactiveCaption);
+}
+
+void CMFCVisualManager::OnDrawMenuResizeBar(CDC* pDC, CRect rect, int) { FillArea(pDC, rect, Global().clrInactiveCaption); }
+
+void CMFCVisualManager::OnDrawMenuScrollButton(CDC* pDC, CRect rect, BOOL bIsScrollDown, BOOL bIsHighlited, BOOL, BOOL) {
+    Fill(pDC, CRect(rect.left, rect.top - 2, rect.right, rect.bottom), Global().brBarFace);
+    DrawImage(pDC, bIsScrollDown ? ArrowDown : ArrowUp, rect);
+    if (bIsHighlited) Frame(pDC, rect, Global().clrBarHilite, Global().clrBarShadow);
+}
+
+// Symbol: ?OnHighlightMenuItem@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarMenuButton@@VCRect@@AEAK@Z
+extern "C" void MS_ABI impl__OnHighlightMenuItem_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarMenuButton__VCRect__AEAK_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rect,
+    unsigned long& clrText) { Fill(pDC, rect, Global().brHilite); }
+
+// Symbol: ?GetHighlightedMenuItemTextColor@CMFCVisualManager@@UEAAKPEAVCMFCToolBarMenuButton@@@Z
+extern "C" unsigned long MS_ABI impl__GetHighlightedMenuItemTextColor_CMFCVisualManager__UEAAKPEAVCMFCToolBarMenuButton___Z(
+    CMFCVisualManager* pThis, CMFCToolBarMenuButton* pButton) {
+    return pButton && (pButton->m_nStyle & TBBS_DISABLED) ? Global().clrGrayedText : Global().clrTextHilite;
+}
+
+// Symbol: ?GetMenuItemTextColor@CMFCVisualManager@@UEAAKPEAVCMFCToolBarMenuButton@@HH@Z
+extern "C" unsigned long MS_ABI impl__GetMenuItemTextColor_CMFCVisualManager__UEAAKPEAVCMFCToolBarMenuButton__HH_Z(
+    CMFCVisualManager* pThis, CMFCToolBarMenuButton* pButton, int bHighlighted, int bDisabled) {
+    const auto& global = Global();
+    if (bHighlighted) return bDisabled ? global.clrBtnFace : global.clrTextHilite;
+    return bDisabled ? global.clrGrayedText : global.clrWindowText;
+}
+
+// Symbol: ?OnHighlightRarelyUsedMenuItems@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect) {
+    Highlight(pDC, rect);
+    Frame(pDC, rect, Global().clrBarShadow, Global().clrBarHilite);
+}
+
+void CMFCVisualManager::OnDrawMenuCheck(CDC* pDC, CMFCToolBarMenuButton* pButton, CRect rect, BOOL, BOOL bIsRadio) {
+    DrawImage(pDC, bIsRadio ? Radio : Check, rect, pButton && (pButton->m_nStyle & TBBS_DISABLED) ? Gray : Black);
+}
+
+// A line before the arrow of a menu item that also has a command.
+void CMFCVisualManager::OnDrawMenuItemButton(CDC* pDC, CMFCToolBarMenuButton*, CRect rectButton, BOOL bHighlight, BOOL) {
+    const int margin = bHighlight ? 1 : 4;
+    Frame(pDC, CRect(rectButton.left - 1, rectButton.top + margin, rectButton.left + 1, rectButton.bottom - margin),
+          Global().clrBarShadow, Global().clrBarHilite);
+}
+
+int CMFCVisualManager::GetShowAllMenuItemsHeight(CDC*, const CSize&) { return ImageSize().cy + 2 * 3; }
 // Symbol: ?GetShowAllMenuItemsHeight@CMFCVisualManager@@UEAAHPEAVCDC@@AEBVCSize@@@Z
 extern "C" int MS_ABI impl__GetShowAllMenuItemsHeight_CMFCVisualManager__UEAAHPEAVCDC__AEBVCSize___Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CSize* pSize) {
-    static const CSize defaultSize(0, 16);
-    const CSize& size = pSize != nullptr ? *pSize : defaultSize;
-    return pThis ? pThis->CMFCVisualManager::GetShowAllMenuItemsHeight(pDC, size) : (size.cy > 0 ? size.cy : 16);
+    CMFCVisualManager* pThis, CDC* pDC, const CSize* pSize) { return pThis->CMFCVisualManager::GetShowAllMenuItemsHeight(pDC, *pSize); }
+
+void CMFCVisualManager::OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE) { DrawImage(pDC, ArrowShowAll, rect); }
+// Symbol: ?OnDrawShowAllMenuItems@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
+extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_1__Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) { pThis->CMFCVisualManager::OnDrawShowAllMenuItems(pDC, rect, state); }
+
+// Symbol: ?OnFillCommandsListBackground@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@H@Z
+extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsSelected) {
+    const auto& global = Global();
+    if (!bIsSelected) {
+        Fill(pDC, rect, global.brBarFace);
+        return global.clrBarText;
+    }
+    Fill(pDC, rect, global.brHilite);
+    // Inverts the outline of the item
+    const CRect line = Deflated(rect);
+    const HDC target = Handle(pDC);
+    const HGDIOBJ old = ::SelectObject(target, ::GetStockObject(WHITE_BRUSH));
+    ::PatBlt(target, line.left, line.top + 1, 1, line.Height() - 1, PATINVERT);
+    ::PatBlt(target, line.left, line.top, line.Width() - 1, 1, PATINVERT);
+    ::PatBlt(target, line.right - 1, line.top, 1, line.Height() - 1, PATINVERT);
+    ::PatBlt(target, line.left + 1, line.bottom - 1, line.Width() - 1, 1, PATINVERT);
+    ::SelectObject(target, old);
+    return global.clrTextHilite;
+}
+
+void CMFCVisualManager::OnDrawMenuArrowOnCustomizeList(CDC* pDC, CRect rect, BOOL bSelected) {
+    CRect arrow = rect;
+    arrow.left = arrow.right - ImageSize().cx;
+    DrawImage(pDC, ArrowRightLarge, arrow, bSelected ? White : Black);
+    Frame(pDC, CRect(arrow.left - 3, rect.top + 2, arrow.left - 1, rect.bottom - 2), Global().clrBtnShadow, Global().clrBtnHilite);
+}
+
+//=============================================================================
+// Toolbar buttons
+//=============================================================================
+
+// Symbol: ?OnFillButtonInterior@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
+extern "C" void MS_ABI impl__OnFillButtonInterior_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, int state) {
+    if (!pButton || !Of(pThis).m_bEnableToolbarButtonFill || state == CMFCVisualManager::ButtonsIsHighlighted) return;
+    if (pButton->m_nStyle & (TBBS_CHECKED | TBBS_INDETERMINATE)) Fill(pDC, Deflated(rect, 2), Global().brLight);
+}
+
+void CMFCVisualManager::OnDrawButtonBorder(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
+    const auto& global = Global();
+    const COLORREF shadow = Is(pButton, impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ()) ? global.clrBarDkShadow : global.clrBarShadow;
+    if (state == ButtonsIsPressed) Frame(pDC, rect, shadow, global.clrBarHilite);
+    else if (state == ButtonsIsHighlighted) Frame(pDC, rect, global.clrBarHilite, shadow);
 }
 // Symbol: ?OnDrawButtonBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
 extern "C" void MS_ABI impl__OnDrawButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawButtonBorder(pDC, pButton, rect, state);
-}
+    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) { pThis->CMFCVisualManager::OnDrawButtonBorder(pDC, pButton, rect, state); }
+
 // Symbol: ?OnDrawButtonSeparator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@1@H@Z
 extern "C" void MS_ABI impl__OnDrawButtonSeparator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1_H_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE /*state*/, int bHorz) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawButtonSeparator(pDC, pButton, rect, bHorz);
+    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state, int bHorz) { pThis->OnDrawButtonBorder(pDC, pButton, rect, state); }
+
+// Symbol: ?GetToolbarButtonTextColor@CMFCVisualManager@@UEAAKPEAVCMFCToolBarButton@@W4AFX_BUTTON_STATE@1@@Z
+extern "C" unsigned long MS_ABI impl__GetToolbarButtonTextColor_CMFCVisualManager__UEAAKPEAVCMFCToolBarButton__W4AFX_BUTTON_STATE_1__Z(
+    CMFCVisualManager* pThis, CMFCToolBarButton* pButton, int state) {
+    const auto& global = Global();
+    if (Is(pButton, impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ())) return global.clrWindow;
+    if (pButton && (pButton->m_nStyle & TBBS_DISABLED)) return global.clrGrayedText;
+    return state == CMFCVisualManager::ButtonsIsHighlighted ? global.clrBtnText : global.clrBarText;
+}
+
+COLORREF CMFCVisualManager::GetToolbarDisabledTextColor() { return Global().clrGrayedText; }
+COLORREF CMFCVisualManager::GetToolbarHighlightColor() { return Global().clrBarFace; }
+// Symbol: ?GetToolbarDisabledTextColor@CMFCVisualManager@@UEAAKXZ
+extern "C" unsigned long MS_ABI impl__GetToolbarDisabledTextColor_CMFCVisualManager__UEAAKXZ(CMFCVisualManager* pThis) { return pThis->CMFCVisualManager::GetToolbarDisabledTextColor(); }
+// Symbol: ?GetToolbarHighlightColor@CMFCVisualManager@@UEAAKXZ
+extern "C" unsigned long MS_ABI impl__GetToolbarHighlightColor_CMFCVisualManager__UEAAKXZ(CMFCVisualManager* pThis) { return pThis->CMFCVisualManager::GetToolbarHighlightColor(); }
+
+void CMFCVisualManager::OnDrawComboDropButton(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton*) {
+    const auto& global = Global();
+    Fill(pDC, rect, global.brBarFace);
+    Frame(pDC, rect, global.clrBarHilite);
+    if (bIsDropped) {
+        rect.OffsetRect(1, 1);
+        Frame(pDC, rect, global.clrBarShadow, global.clrBarHilite);
+    } else if (bIsHighlighted) {
+        Frame(pDC, rect, global.clrBarHilite, global.clrBarShadow);
+    }
+    DrawImage(pDC, ArrowDown, rect, bDisabled ? Gray : Black);
+}
+
+void CMFCVisualManager::OnDrawComboBorder(CDC* pDC, CRect rect, BOOL, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton*) {
+    if (bIsDropped || bIsHighlighted) Frame(pDC, rect, Global().clrBarShadow, Global().clrBarHilite);
+}
+
+void CMFCVisualManager::OnDrawEditBorder(CDC* pDC, CRect rect, BOOL, BOOL bIsHighlighted, CMFCToolBarEditBoxButton*) {
+    if (bIsHighlighted) ::DrawEdge(Handle(pDC), rect, EDGE_SUNKEN, BF_RECT);
+}
+
+//=============================================================================
+// Captions and frames of panes
+//=============================================================================
+
+void CMFCVisualManager::OnDrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL horizontal, BOOL maximized, BOOL disabled, int image) {
+    openmfc::detail::visual::DrawCaptionButton(dc, button, active, horizontal, maximized, disabled, image);
 }
 // Symbol: ?OnDrawCaptionButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionButton@@HHHHH@Z
 extern "C" void MS_ABI impl__OnDrawCaptionButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionButton__HHHHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionButton* pButton, int active, int horizontal, BOOL maximized, int disabled, int image) {
-    if (!pThis || !pDC) return;
-    openmfc::detail::visual::DrawCaptionButton(pDC, pButton, active, horizontal, maximized, disabled, image);
+    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionButton* pButton, int active, int horizontal, BOOL maximized, int disabled, int image) { pThis->CMFCVisualManager::OnDrawCaptionButton(pDC, pButton, active, horizontal, maximized, disabled, image); }
+
+// Symbol: ?OnFillMiniFrameCaption@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@PEAVCPaneFrameWnd@@H@Z
+extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManager__UEAAKPEAVCDC__VCRect__PEAVCPaneFrameWnd__H_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectCaption, CPaneFrameWnd* pFrameWnd, int bActive) {
+    const auto& global = Global();
+    Fill(pDC, rectCaption, bActive ? global.clrActiveCaption : global.clrInactiveCaption);
+    return bActive ? global.clrCaptionText : global.clrInactiveCaptionText;
+}
+
+void CMFCVisualManager::OnDrawMiniFrameBorder(CDC* pDC, CPaneFrameWnd*, CRect rectBorder, CRect rectBorderSize) {
+    const auto& global = Global();
+    Frame(pDC, rectBorder, global.clrBarFace, global.clrBarDkShadow);
+    Frame(pDC, Deflated(rectBorder), global.clrBarHilite, global.clrBarShadow);
+    rectBorder.DeflateRect(rectBorderSize.right - 1, rectBorderSize.top - 1);
+    Frame(pDC, rectBorder, global.clrBarFace);
+    rectBorder.InflateRect(1, 1);
+    Frame(pDC, rectBorder, global.clrBarFace);
+}
+
+void CMFCVisualManager::OnDrawFloatingToolbarBorder(CDC* pDC, CMFCToolBar*, CRect rectBorder, CRect) {
+    const auto& global = Global();
+    Frame(pDC, rectBorder, global.clrBarFace, global.clrBarDkShadow);
+    Frame(pDC, Deflated(rectBorder), global.clrBarHilite, global.clrBarShadow);
+    Frame(pDC, Deflated(rectBorder, 2), global.clrBarFace);
 }
 // Symbol: ?OnDrawFloatingToolbarBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCBaseToolBar@@VCRect@@2@Z
 extern "C" void MS_ABI impl__OnDrawFloatingToolbarBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCBaseToolBar__VCRect__2_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCBaseToolBar* pBar, CRect rectBorder, CRect rect) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawFloatingToolbarBorder(pDC, reinterpret_cast<CMFCToolBar*>(pBar), rectBorder, rect);
-}
-// Symbol: ?OnDrawMenuShadow@CMFCVisualManager@@UEAAXPEAVCDC@@AEBVCRect@@1HHHPEAVCBitmap@@2H@Z
-extern "C" void MS_ABI impl__OnDrawMenuShadow_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__1HHHPEAVCBitmap__2H_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int, int,
-    CBitmap* pBmp, CBitmap* pBmp2, COLORREF color) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawMenuShadow(pDC, rectClient, rectExclude, nDepth, 0, 0, pBmp, pBmp2, color);
-}
-// Symbol: ?OnDrawRibbonCategoryScroll@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCRibbonCategoryScroll@@@Z
-extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManager__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, pScroll);
-}
-// Symbol: ?OnDrawShowAllMenuItems@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
-extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect__W4AFX_BUTTON_STATE_1__Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawShowAllMenuItems(pDC, rect, state);
-}
-// Symbol: ?OnDrawSpinButtons@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HHPEAVCMFCSpinButtonCtrl@@@Z
-extern "C" void MS_ABI impl__OnDrawSpinButtons_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCSpinButtonCtrl___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int nState, BOOL horizontal, CMFCSpinButtonCtrl* pSpinBtn) {
-    if (!pThis || !pDC) return;
-    pThis->CMFCVisualManager::OnDrawSpinButtons(pDC, rect, nState, horizontal, nullptr);
-}
-// Symbol: ?OnDrawPropertySheetListItem@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCPropertySheet@@VCRect@@HH@Z
-extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
-    void* pThis, CDC* pDC, void*, const CRect& rect, int nItem, int nState) {
-    (void)pThis;
-    return DrawPropertySheetListItemFallback(pThis, pDC, rect, nItem, nState);
-}
-CMFCVisualManager::CMFCVisualManager() : CMFCVisualManager(FALSE) {}
-CMFCVisualManager::CMFCVisualManager(int temporary) : m_bIsTemporary(temporary) {
-    if (!temporary && g_pVisualManager == nullptr) {
-        g_pVisualManager = this;
-        SyncVisualManagerExports();
-    }
-}
-CMFCVisualManager::~CMFCVisualManager() {
-    if (g_pVisualManager == this) {
-        g_pVisualManager = nullptr;
-        SyncVisualManagerExports();
-    }
-}
-CMFCVisualManager* CMFCVisualManager::GetInstance() {
-    if (!g_pVisualManager) {
-        g_pVisualManager = CreateVisualManagerFromRuntimeClass(g_pDefaultVisualManagerClass);
-        SyncVisualManagerExports();
-        // A manager of the program chooses its colors here.
-        if (g_pVisualManager) g_pVisualManager->OnUpdateSystemColors();
-    }
-    SyncVisualManagerExports();
-    return g_pVisualManager;
-}
-void CMFCVisualManager::SetDefaultManager(CRuntimeClass* pRTI) {
-    g_pDefaultVisualManagerClass = pRTI;
-    if (g_pDefaultVisualManagerClass == nullptr ||
-        !g_pDefaultVisualManagerClass->IsDerivedFrom(RUNTIME_CLASS(CMFCVisualManager))) {
-        g_pDefaultVisualManagerClass = RUNTIME_CLASS(CMFCVisualManager);
-    }
-    if (g_pVisualManager != nullptr) {
-        if (g_pVisualManager->IsAutoDestroy()) delete g_pVisualManager;
-        g_pVisualManager = nullptr;
-    }
-    ApplyVisualPaletteForClass(g_pDefaultVisualManagerClass);
-    SyncVisualManagerExports();
-    // The frames of this thread switch to the new manager right away.
-    ::EnumThreadWindows(::GetCurrentThreadId(), +[](HWND window, LPARAM) -> BOOL {
-        auto* frame = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
-        if (frame && frame->IsKindOf(RUNTIME_CLASS(CFrameWnd)))
-            ::SendMessageW(window, impl__AFX_WM_CHANGEVISUALMANAGER__3IA, 0, 0);
-        return TRUE;
-    }, 0);
-}
-void CMFCVisualManager::OnDrawMenuBorder(CDC* pDC, CMFCPopupMenu*, CRect rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-void CMFCVisualManager::OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect& rectImage) {
-    FillSolid(pDC, rect, ::GetSysColor(COLOR_MENU));
-    FrameSolid(pDC, rectImage, ::GetSysColor(COLOR_3DSHADOW));
-}
-void CMFCVisualManager::OnFillBarBackground(CDC* pDC, CBasePane*, CRect rectClient, CRect rectClip, BOOL) {
-    FillSolid(pDC, IsDrawableRect(rectClip) ? rectClip : rectClient, g_visualBackgroundColor);
-}
-void CMFCVisualManager::OnDrawBarGripper(CDC* pDC, CRect rectGripper, BOOL bHorz, CBasePane*) {
-    COLORREF color = ::GetSysColor(COLOR_3DSHADOW);
-    if (bHorz) {
-        for (int y = rectGripper.top + 3; y + 1 < rectGripper.bottom; y += 4) {
-            FillSolid(pDC, CRect(rectGripper.left + 3, y, rectGripper.left + 5, y + 2), color);
-        }
-    } else {
-        for (int x = rectGripper.left + 3; x + 1 < rectGripper.right; x += 4) {
-            FillSolid(pDC, CRect(x, rectGripper.top + 3, x + 2, rectGripper.top + 5), color);
-        }
-    }
-}
-void CMFCVisualManager::OnDrawButtonBorder(CDC* pDC, CMFCToolBarButton*, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) {
-    FillAndFrame(pDC, rect, ButtonFillForState(state), state == ButtonsIsPressed ? ::GetSysColor(COLOR_3DDKSHADOW) : g_visualBorderColor);
-}
-void CMFCVisualManager::OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton*, CRect rect, BOOL bHorz) {
-    if (bHorz) {
-        int x = (rect.left + rect.right) / 2;
-        DrawLine(pDC, x, rect.top + 2, x, rect.bottom - 2, ::GetSysColor(COLOR_3DSHADOW));
-    } else {
-        int y = (rect.top + rect.bottom) / 2;
-        DrawLine(pDC, rect.left + 2, y, rect.right - 2, y, ::GetSysColor(COLOR_3DSHADOW));
-    }
-}
-void CMFCVisualManager::OnDrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL horizontal, BOOL disabled) {
-    openmfc::detail::visual::DrawCaptionButton(dc, button, active, horizontal, FALSE, disabled, -1);
-}
-void CMFCVisualManager::OnDrawCaptionButtonIcon(CDC* dc, CMFCCaptionButton* button, CMenuImages::IMAGES_IDS image,
-                                                 BOOL active, BOOL disabled) {
-    if (!button || !dc) return;
-    const auto rect = button->CMFCCaptionButton::GetRect();
-    const CSize size{};
-    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
-        dc, static_cast<int>(image), &rect, disabled ? 1 : active ? 2 : 0, &size);
-}
+    CMFCVisualManager* pThis, CDC* pDC, CMFCBaseToolBar* pBar, CRect rectBorder, CRect rect) { pThis->CMFCVisualManager::OnDrawFloatingToolbarBorder(pDC, nullptr, rectBorder, rect); }
 
-void CMFCVisualManager::OnDrawCheckBoxEx(CDC* pDC, CRect rect, int nState, BOOL bHighlighted, BOOL bPressed, BOOL bEnabled) {
-    FillAndFrame(pDC, rect, bEnabled ? ::GetSysColor(COLOR_WINDOW) : ::GetSysColor(COLOR_BTNFACE),
-                 (bHighlighted || bPressed) ? g_visualAccentColor : g_visualBorderColor);
-    if (nState != 0) {
-        COLORREF markColor = ::GetSysColor(bEnabled ? COLOR_BTNTEXT : COLOR_GRAYTEXT);
-        DrawLine(pDC, rect.left + 3, (rect.top + rect.bottom) / 2, rect.left + rect.Width() / 2, rect.bottom - 4, markColor);
-        DrawLine(pDC, rect.left + rect.Width() / 2, rect.bottom - 4, rect.right - 3, rect.top + 3, markColor);
-    }
+// The sizes of the border are the right and bottom ends of the lines measured from the corner.
+// Symbol: ?OnDrawAutoHideButtonBorder@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@1PEAVCMFCAutoHideButton@@@Z
+extern "C" void MS_ABI impl__OnDrawAutoHideButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__VCRect__1PEAVCMFCAutoHideButton___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectBounds, CRect rectBorderSize, void* pButton) {
+    const COLORREF color = Global().clrBarShadow;
+    const CRect& all = rectBounds;
+    const CRect& size = rectBorderSize;
+    if (size.left > 0) FillArea(pDC, all.left, all.top, all.left + size.left, all.bottom, color);
+    if (size.top > 0) FillArea(pDC, all.left, all.top, all.right, all.top + size.top, color);
+    if (size.right > 0) FillArea(pDC, all.right - size.right, all.top, all.right, all.bottom, color);
+    if (size.bottom > 0) FillArea(pDC, all.left, all.bottom - size.bottom, all.right, all.bottom, color);
 }
-void CMFCVisualManager::OnDrawComboBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton*) {
-    FrameSolid(pDC, rect, bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : (bIsDropped || bIsHighlighted ? g_visualAccentColor : g_visualBorderColor));
-}
-void CMFCVisualManager::OnDrawComboDropButton(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsDropped, BOOL bIsHighlighted, CMFCToolBarComboBoxButton*) {
-    FillAndFrame(pDC, rect, (bIsDropped || bIsHighlighted) ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE),
-                 bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : g_visualBorderColor);
-    DrawArrowGlyph(pDC, rect, true, bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_BTNTEXT));
-}
-void CMFCVisualManager::OnDrawControlBorder(CWnd* pWndCtrl) {
-    if (!pWndCtrl || !pWndCtrl->GetSafeHwnd()) return;
-    HDC hdc = ::GetWindowDC(pWndCtrl->GetSafeHwnd());
-    if (!hdc) return;
-    RECT rect{};
-    ::GetWindowRect(pWndCtrl->GetSafeHwnd(), &rect);
-    ::OffsetRect(&rect, -rect.left, -rect.top);
-    HBRUSH brush = ::CreateSolidBrush(g_visualBorderColor);
-    if (brush) {
-        ::FrameRect(hdc, &rect, brush);
-        ::DeleteObject(brush);
-    }
-    ::ReleaseDC(pWndCtrl->GetSafeHwnd(), hdc);
-}
-void CMFCVisualManager::OnDrawDockingBarScrollButton(CDC* pDC, CMFCToolBarButton*, BOOL bUp, BOOL bHorz) {
-    CRect rect(0, 0, 16, 16);
-    FillAndFrame(pDC, rect, ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor);
-    DrawArrowGlyph(pDC, rect, bHorz ? false : !bUp, ::GetSysColor(COLOR_BTNTEXT));
-}
-void CMFCVisualManager::OnDrawEditBorder(CDC* pDC, CRect rect, BOOL bDisabled, BOOL bIsHighlighted, CMFCToolBarEditBoxButton*) {
-    FrameSolid(pDC, rect, bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : (bIsHighlighted ? g_visualAccentColor : g_visualBorderColor));
-}
-void CMFCVisualManager::OnDrawExpandingBox(CDC* pDC, CRect rect, BOOL bIsOpened, COLORREF colorBox) { DrawPlusMinus(pDC, rect, bIsOpened, colorBox); }
-void CMFCVisualManager::OnDrawFloatingToolbarBorder(CDC* pDC, CMFCToolBar*, CRect rectBorder, CRect) { Draw3dFrame(pDC, rectBorder, ::GetSysColor(COLOR_3DHILIGHT), ::GetSysColor(COLOR_3DSHADOW)); }
-void CMFCVisualManager::OnDrawHeaderCtrlBorder(CMFCHeaderCtrl*, CDC* pDC, CRect& rect, BOOL bIsPressed, BOOL bIsHighlighted) {
-    FillAndFrame(pDC, rect, bIsPressed ? ::GetSysColor(COLOR_3DLIGHT) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE)), g_visualBorderColor);
-}
-void CMFCVisualManager::OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl*, CDC* pDC, CRect& rect, BOOL bIsAscending) { DrawArrowGlyph(pDC, rect, !bIsAscending, ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawMenuArrowOnCustomizeList(CDC* pDC, CRect rect, BOOL bSelected) { DrawArrowGlyph(pDC, rect, true, bSelected ? ::GetSysColor(COLOR_HIGHLIGHTTEXT) : ::GetSysColor(COLOR_MENUTEXT)); }
-void CMFCVisualManager::OnDrawMenuCheck(CDC* pDC, CMFCToolBarMenuButton*, CRect rect, BOOL bHighlight, BOOL bIsRadio) {
-    FillAndFrame(pDC, rect, bHighlight ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_MENU), g_visualBorderColor);
-    if (bIsRadio) {
-        HDC hdc = SafeHdc(pDC);
-        if (hdc) {
-            COLORREF markColor = ::GetSysColor(COLOR_MENUTEXT);
-            HBRUSH brush = ::CreateSolidBrush(markColor);
-            HPEN pen = ::CreatePen(PS_SOLID, 1, markColor);
-            HGDIOBJ oldBrush = brush ? ::SelectObject(hdc, brush) : nullptr;
-            HGDIOBJ oldPen = pen ? ::SelectObject(hdc, pen) : nullptr;
-            ::Ellipse(hdc, rect.left + 4, rect.top + 4, rect.right - 4, rect.bottom - 4);
-            if (oldPen) ::SelectObject(hdc, oldPen);
-            if (oldBrush) ::SelectObject(hdc, oldBrush);
-            if (pen) ::DeleteObject(pen);
-            if (brush) ::DeleteObject(brush);
-        }
-    } else {
-        OnDrawCheckBoxEx(pDC, rect, 1, bHighlight, FALSE, TRUE);
-    }
-}
-void CMFCVisualManager::OnDrawMenuItemButton(CDC* pDC, CMFCToolBarMenuButton*, CRect rectButton, BOOL bHighlight, BOOL bDisabled) {
-    FillAndFrame(pDC, rectButton, bHighlight ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_MENU),
-                 bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : g_visualBorderColor);
-}
-void CMFCVisualManager::OnDrawMenuResizeBar(CDC* pDC, CRect rect, int flags) {
-    FillSolid(pDC, rect, ::GetSysColor(COLOR_MENU));
-    const COLORREF shadow = ::GetSysColor(COLOR_3DSHADOW);
-    if ((flags & 1) == 0) {
-        const auto center = rect.CenterPoint();
-        DrawLine(pDC, center.x - 6, center.y - 1, center.x + 7, center.y - 1, shadow);
-        DrawLine(pDC, center.x - 6, center.y + 1, center.x + 7, center.y + 1, shadow);
-        return;
-    }
-    const bool top = (flags & 2) != 0;
-    const int edge = top ? rect.top + 2 : rect.bottom - 2;
-    const int direction = top ? 1 : -1;
-    for (int i = 0; i < 3; ++i) {
-        const int length = 2 + i * 4;
-        DrawLine(pDC, rect.right - 2 - length, edge, rect.right - 2, edge + direction * length, shadow);
-    }
-}
-
-void CMFCVisualManager::OnDrawMenuScrollButton(CDC* pDC, CRect rect, BOOL bIsScrollDown, BOOL bIsHighlited, BOOL bIsPressed, BOOL bIsDisabled) {
-    FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_MENU)), g_visualBorderColor);
-    DrawArrowGlyph(pDC, rect, bIsScrollDown, bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_MENUTEXT));
-}
-void CMFCVisualManager::OnDrawMenuShadow(CDC* pDC, const CRect& rectClient, const CRect& rectExclude, int nDepth, int, int, CBitmap*, CBitmap*, COLORREF color) {
-    CRect right(rectClient.right, rectClient.top + nDepth, rectClient.right + nDepth, rectClient.bottom + nDepth);
-    CRect bottom(rectClient.left + nDepth, rectClient.bottom, rectClient.right + nDepth, rectClient.bottom + nDepth);
-    FillSolid(pDC, right, color);
-    FillSolid(pDC, bottom, color);
-    if (IsDrawableRect(rectExclude)) FillSolid(pDC, rectExclude, ::GetSysColor(COLOR_MENU));
-}
-void CMFCVisualManager::OnDrawMenuSystemButton(CDC* dc, CRect bounds, UINT command, UINT style, BOOL hot) {
-    const BOOL active = !(style & (UINT(TBSTATE_ENABLED) << 16));
-    const auto state = (style & (UINT(TBSTATE_PRESSED) << 16)) ? ButtonsIsPressed :
-                       hot ? ButtonsIsHighlighted : ButtonsIsRegular;
-    openmfc::detail::visual::DrawNcButton(dc, bounds, command, state, active);
-}
-void CMFCVisualManager::OnDrawMiniFrameBorder(CDC* pDC, CPaneFrameWnd*, CRect rectBorder, CRect) { FrameSolid(pDC, rectBorder, g_visualBorderColor); }
-void CMFCVisualManager::OnDrawOutlookBarSplitter(CDC* pDC, CRect rect) { FillSolid(pDC, rect, ::GetSysColor(COLOR_3DSHADOW)); }
-void CMFCVisualManager::OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOOL bIsHighlighted, BOOL bIsPressed) {
-    FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : g_visualBackgroundColor), g_visualBorderColor);
-}
-void CMFCVisualManager::OnDrawPaneBorder(CDC* pDC, CBasePane*, CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-unsigned long CMFCVisualManager::OnDrawPaneCaption(CDC* pDC, CDockablePane*, BOOL active, CRect rect, CRect) {
-    if (pDC) ::FillRect(pDC->GetSafeHdc(), rect, ::GetSysColorBrush(active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION));
-    return active ? ::GetSysColor(COLOR_CAPTIONTEXT) : ::GetSysColor(COLOR_INACTIVECAPTIONTEXT);
-}
-void CMFCVisualManager::OnDrawPaneDivider(CDC* pDC, CPaneDivider*, CRect rect, BOOL) { FillSolid(pDC, rect, ::GetSysColor(COLOR_3DFACE)); FrameSolid(pDC, rect, ::GetSysColor(COLOR_3DSHADOW)); }
-void CMFCVisualManager::OnDrawPopupWindowBorder(CDC* pDC, CRect rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-void CMFCVisualManager::OnDrawPopupWindowButtonBorder(CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton*) { FillAndFrame(pDC, rectClient, ButtonFillForState(ButtonsIsHighlighted), g_visualBorderColor); }
-COLORREF CMFCVisualManager::OnDrawPopupWindowCaption(CDC* pDC, CRect rectCaption, CMFCDesktopAlertWnd*) { FillSolid(pDC, rectCaption, g_visualAccentColor); return ::GetSysColor(COLOR_CAPTIONTEXT); }
-void CMFCVisualManager::OnDrawRibbonApplicationButton(CDC* pDC, CMFCRibbonButton* button) {
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, button, RibbonPart::Caption);
-}
-void CMFCVisualManager::OnDrawRibbonButtonBorder(CDC* pDC, CMFCRibbonButton* button) {
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, button, RibbonPart::Border);
-}
-unsigned long CMFCVisualManager::OnDrawRibbonButtonsGroup(CDC* pDC, CMFCRibbonButtonsGroup*, CRect rect) { FillAndFrame(pDC, rect, ::GetSysColor(COLOR_3DFACE), g_visualBorderColor); return ::GetSysColor(COLOR_BTNTEXT); }
-void CMFCVisualManager::OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar*, CRect rectCaption, CRect rectText) {
-    FillSolid(pDC, rectCaption, g_visualAccentColor);
-    DrawRectText(pDC, rectText, L"", ::GetSysColor(COLOR_CAPTIONTEXT));
-}
-void CMFCVisualManager::OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton* button) {
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, button, RibbonPart::Caption);
-}
-void CMFCVisualManager::OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory*, CRect rect) { FillSolid(pDC, rect, g_visualBackgroundColor); }
-unsigned long CMFCVisualManager::OnDrawRibbonCategoryCaption(CDC* pDC, CMFCRibbonContextCaption* button) {
-    using namespace openmfc::detail::visual;
-    return DrawRibbon(pDC, button, RibbonPart::Caption);
-}
-void CMFCVisualManager::OnDrawRibbonCategoryScroll(CDC* pDC, CMFCRibbonCategoryScroll* button) {
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, button, RibbonPart::Scroll);
-}
-COLORREF CMFCVisualManager::OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* tab, BOOL active) {
-    if (!pDC || !tab) return CLR_INVALID;
-    const CRect rect(openmfc::ribbon_side::Rect(tab));
-    if (active) FillAndFrame(pDC, rect, ::GetSysColor(COLOR_WINDOW), g_visualBorderColor);
-    else openmfc::detail::visual::DrawRibbon(pDC, tab, openmfc::detail::visual::RibbonPart::Fill);
-    return ::GetSysColor(COLOR_BTNTEXT);
-}
-void CMFCVisualManager::OnDrawRibbonCheckBoxOnList(CDC* pDC, CMFCRibbonCheckBox*, CRect rect, BOOL bIsSelected, BOOL bHighlighted) { OnDrawCheckBoxEx(pDC, rect, bIsSelected, bHighlighted, FALSE, TRUE); }
-void CMFCVisualManager::OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton* button) {
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, button, RibbonPart::Fill);
-}
-void CMFCVisualManager::OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbonButton*) { OnDrawRibbonDefaultPaneButton(pDC, nullptr); }
-void CMFCVisualManager::OnDrawRibbonDesign(CDC* pDC, CMFCRibbonBar*, CRect rect) { FillSolid(pDC, rect, g_visualBackgroundColor); }
-void CMFCVisualManager::OnDrawRibbonEdit(CDC* pDC, CMFCRibbonEdit*, CRect rect, BOOL bIsHighlighted, BOOL, BOOL bIsDisabled) {
-    FillAndFrame(pDC, rect, bIsDisabled ? ::GetSysColor(COLOR_BTNFACE) : ::GetSysColor(COLOR_WINDOW), bIsHighlighted ? g_visualAccentColor : g_visualBorderColor);
-}
-void CMFCVisualManager::OnDrawRibbonGalleryBorder(CDC* pDC, CMFCRibbonGallery*, CRect rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-void CMFCVisualManager::OnDrawRibbonLabel(CDC* pDC, CMFCRibbonLabel*, CRect rect) {
-    FillSolid(pDC, rect, g_visualBackgroundColor);
-    DrawLine(pDC, rect.left, rect.bottom - 1, rect.right, rect.bottom - 1, ::GetSysColor(COLOR_3DLIGHT));
-}
-void CMFCVisualManager::OnDrawRibbonMainPanelButtonBorder(CDC* pDC, CMFCRibbonButton* button) {
-    using namespace openmfc::detail::visual;
-    DrawRibbon(pDC, button, RibbonPart::Border);
-}
-void CMFCVisualManager::OnDrawRibbonMainPanelFrame(CDC* pDC, CMFCRibbonMainPanel*, CRect rect) { FillAndFrame(pDC, rect, ::GetSysColor(COLOR_MENU), g_visualBorderColor); }
-COLORREF CMFCVisualManager::OnDrawRibbonPanel(CDC* pDC, CMFCRibbonPanel*, CRect rectPanel, CRect rectCaption) { FillAndFrame(pDC, rectPanel, ::GetSysColor(COLOR_3DFACE), g_visualBorderColor); if (IsDrawableRect(rectCaption)) FillSolid(pDC, rectCaption, ::GetSysColor(COLOR_3DLIGHT)); return ::GetSysColor(COLOR_BTNTEXT); }
-void CMFCVisualManager::OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel*, CRect rectCaption) { FillSolid(pDC, rectCaption, ::GetSysColor(COLOR_3DLIGHT)); }
-void CMFCVisualManager::OnDrawRibbonProgressBar(CDC* pDC, CMFCRibbonProgressBar*, CRect rectProgress, CRect rectChunk, BOOL bInfiniteMode) {
-    FillAndFrame(pDC, rectProgress, ::GetSysColor(COLOR_WINDOW), g_visualBorderColor);
-    FillSolid(pDC, bInfiniteMode ? rectProgress : rectChunk, g_visualAccentColor);
-}
-void CMFCVisualManager::OnDrawRibbonQATSeparator(CDC* pDC, CMFCRibbonSeparator*, CRect rect) { OnDrawSeparator(pDC, nullptr, rect, TRUE); }
-void CMFCVisualManager::OnDrawRibbonQuickAccessToolBarSeparator(CDC* pDC, CMFCRibbonSeparator*, CRect rect) { OnDrawSeparator(pDC, nullptr, rect, TRUE); }
-void CMFCVisualManager::OnDrawRibbonSliderChannel(CDC* pDC, CMFCRibbonSlider*, CRect rect) { FillAndFrame(pDC, rect, ::GetSysColor(COLOR_3DLIGHT), ::GetSysColor(COLOR_3DSHADOW)); }
-void CMFCVisualManager::OnDrawRibbonSliderThumb(CDC* pDC, CMFCRibbonSlider*, CRect rect, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled) {
-    FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHighlighted ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE)), bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : g_visualBorderColor);
-}
-void CMFCVisualManager::OnDrawRibbonSliderZoomButton(CDC* pDC, CMFCRibbonSlider*, CRect rect, BOOL bIsZoomOut, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled) {
-    OnDrawRibbonSliderThumb(pDC, nullptr, rect, bIsHighlighted, bIsPressed, bIsDisabled);
-    DrawPlusMinus(pDC, CRect(rect.left + 4, rect.top + 4, rect.right - 4, rect.bottom - 4), bIsZoomOut, ::GetSysColor(COLOR_BTNTEXT));
-}
-COLORREF CMFCVisualManager::OnDrawRibbonStatusBarPane(CDC* pDC, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane* button) {
-    using namespace openmfc::detail::visual;
-    return DrawRibbon(pDC, button, RibbonPart::Pane);
-}
-COLORREF CMFCVisualManager::OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar*, CRect rectTab) { FillAndFrame(pDC, rectTab, g_visualBackgroundColor, g_visualBorderColor); return ::GetSysColor(COLOR_BTNTEXT); }
-void CMFCVisualManager::OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int, int iImage, BOOL bHilited) { FillAndFrame(pDC, rect, bHilited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); DrawArrowGlyph(pDC, rect, iImage != 0, ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawSeparator(CDC* pDC, CBasePane*, CRect rect, BOOL bHorz) { OnDrawButtonSeparator(pDC, nullptr, rect, bHorz); }
-void CMFCVisualManager::OnDrawShowAllMenuItems(CDC* pDC, CRect rect, CMFCVisualManager::AFX_BUTTON_STATE state) { FillAndFrame(pDC, rect, ButtonFillForState(state), g_visualBorderColor); DrawArrowGlyph(pDC, rect, true, ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawSpinButtons(CDC* dc, CRect bounds, int state, BOOL horizontal, CMFCSpinButtonCtrl*) {
-    auto hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    CRect up(bounds), down(bounds);
-    if (horizontal) down.right = up.left = bounds.CenterPoint().x;
-    else up.bottom = down.top = bounds.CenterPoint().y;
-    const UINT common = state & 0x10 ? DFCS_INACTIVE : 0;
-    ::DrawFrameControl(hdc, up, DFC_SCROLL, common | (horizontal ? DFCS_SCROLLRIGHT : DFCS_SCROLLUP) |
-                       (state & 1 ? DFCS_PUSHED : state & 4 ? DFCS_HOT : 0));
-    ::DrawFrameControl(hdc, down, DFC_SCROLL, common | (horizontal ? DFCS_SCROLLLEFT : DFCS_SCROLLDOWN) |
-                       (state & 2 ? DFCS_PUSHED : state & 8 ? DFCS_HOT : 0));
-}
-void CMFCVisualManager::OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar*, CRect rectPane, UINT, UINT) { Draw3dFrame(pDC, rectPane, ::GetSysColor(COLOR_3DSHADOW), ::GetSysColor(COLOR_3DHILIGHT)); }
-void CMFCVisualManager::OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar*, CRect rectProgress, int nProgressTotal, int nProgressCurr, COLORREF clrBar, COLORREF, COLORREF, BOOL) {
-    FillAndFrame(pDC, rectProgress, ::GetSysColor(COLOR_WINDOW), g_visualBorderColor);
-    if (nProgressTotal > 0) {
-        int innerWidth = std::max(0, rectProgress.Width() - 2);
-        int width = static_cast<int>(std::max(0LL, std::min<long long>(innerWidth,
-            (static_cast<long long>(innerWidth) * nProgressCurr) / nProgressTotal)));
-        COLORREF bar = (clrBar != static_cast<COLORREF>(-1)) ? clrBar : g_visualAccentColor;
-        FillSolid(pDC, CRect(rectProgress.left + 1, rectProgress.top + 1, rectProgress.left + 1 + width, rectProgress.bottom - 1), bar);
-    }
-}
-void CMFCVisualManager::OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar*, CRect rect) { OnDrawMenuResizeBar(pDC, rect, 1); }
-void CMFCVisualManager::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
-    using namespace openmfc::detail::visual;
-    DrawTab(TabStyle::Classic, dc, bounds, index, active, tabs);
-    OnDrawTabContent(dc, bounds, index, active, tabs, CLR_INVALID);
-}
-void CMFCVisualManager::OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl*, int, BOOL bIsHilited, BOOL bIsPressed) { FillAndFrame(pDC, rect, bIsPressed ? ButtonFillForState(ButtonsIsPressed) : (bIsHilited ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE)), g_visualBorderColor); }
-void CMFCVisualManager::OnDrawTabCloseButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl*, BOOL bIsHilited, BOOL bIsPressed, BOOL bIsDisabled) { OnDrawTabButton(pDC, rect, nullptr, 0, bIsHilited, bIsPressed); DrawRectText(pDC, rect, L"x", bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_BTNTEXT)); }
-void CMFCVisualManager::OnDrawTabContent(CDC* dc, CRect bounds, int index, BOOL active,
-                                         const CMFCBaseTabCtrl* tabs, COLORREF text) {
-    openmfc::detail::visual::DrawTabContent(dc, bounds, index, active, tabs, text);
-}
-void CMFCVisualManager::OnDrawTabsButtonBorder(CDC* pDC, CRect& rect, CMFCButton*, UINT uiState, CMFCBaseTabCtrl*) { FillAndFrame(pDC, rect, uiState ? ButtonFillForState(ButtonsIsHighlighted) : ::GetSysColor(COLOR_BTNFACE), g_visualBorderColor); }
-extern "C" void MS_ABI impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCTasksPaneTaskGroup* pGroup,
-    int nIconHOffset, int bIsHighlighted, int bIsSelected, int bCanCollapse);
-void CMFCVisualManager::OnDrawTask(CDC* dc, CMFCTasksPaneTask* item, CImageList* images, BOOL hot, BOOL selected) {
-    if (!dc || !item) return;
-    const auto& task = *reinterpret_cast<const S_Cmfctaskspanetask*>(item);
-    const auto hdc = dc->GetSafeHdc();
-    CRect bounds(task.m_rect);
-    if (!hdc || !task.m_bVisible || bounds.IsRectEmpty() || task.m_hwndTask) return;
-    if (task.m_bIsSeparator) {
-        OnDrawSeparator(dc, nullptr, bounds, FALSE);
-        return;
-    }
-    if (selected) FillSolid(dc, bounds, ::GetSysColor(COLOR_HIGHLIGHT));
-    if (images && images->GetSafeHandle() && task.m_nIcon >= 0) {
-        int cx, cy;
-        if (::ImageList_GetIconSize(images->GetSafeHandle(), &cx, &cy)) {
-            ::ImageList_Draw(images->GetSafeHandle(), task.m_nIcon, hdc, bounds.left, bounds.top, ILD_TRANSPARENT);
-            bounds.left += cx + m_nTasksIconHorzOffset;
-        }
-    }
-    COLORREF text = hot ? task.m_clrTextHot : task.m_clrText;
-    if (text == CLR_INVALID) text = ::GetSysColor(hot && task.m_uiCommandID ? COLOR_HOTLIGHT : COLOR_WINDOWTEXT);
-    if (!task.m_bEnabled || selected) text = ::GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_GRAYTEXT);
-    const auto old = ::SetTextColor(hdc, text);
-    const int mode = ::SetBkMode(hdc, TRANSPARENT);
-    ::DrawTextW(hdc, static_cast<LPCWSTR>(task.m_strName), -1, bounds, DT_WORDBREAK | DT_NOPREFIX);
-    ::SetBkMode(hdc, mode);
-    ::SetTextColor(hdc, old);
-}
-void CMFCVisualManager::OnDrawTasksGroupCaption(CDC* dc, CMFCTasksPaneTaskGroup* item, BOOL hot, BOOL selected, BOOL collapse) {
-    if (!dc || !item) return;
-    const auto& group = *reinterpret_cast<const S_Cmfctaskspanetaskgroup*>(item);
-    CRect bounds(group.m_rect);
-    if (bounds.IsRectEmpty()) return;
-    FillSolid(dc, bounds, ::GetSysColor(group.m_bIsSpecial ? COLOR_HIGHLIGHT : COLOR_BTNFACE));
-    openmfc::detail::Virtual<93>(impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z)(
-        this, dc, item, m_nGroupCaptionHorzOffset, hot, selected, collapse);
-    bounds.left += m_nGroupCaptionHorzOffset + (group.m_hIcon ? group.m_sizeIcon.cx : 0);
-    COLORREF text = hot ? group.m_clrTextHot : group.m_clrText;
-    if (text == CLR_INVALID) text = ::GetSysColor(group.m_bIsSpecial ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT);
-    if (collapse) {
-        CRect arrow(bounds);
-        arrow.left = arrow.right - arrow.Height();
-        DrawArrowGlyph(dc, arrow, !!group.m_bIsCollapsed, text);
-        bounds.right = arrow.left;
-    }
-    const auto hdc = dc->GetSafeHdc();
-    const auto old = ::SetTextColor(hdc, text);
-    const int mode = ::SetBkMode(hdc, TRANSPARENT);
-    ::DrawTextW(hdc, static_cast<LPCWSTR>(group.m_strName), -1, bounds, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-    ::SetBkMode(hdc, mode);
-    ::SetTextColor(hdc, old);
-}
-void CMFCVisualManager::OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL special, BOOL) { FrameSolid(pDC, rect, ::GetSysColor(special ? COLOR_HIGHLIGHT : COLOR_BTNFACE)); }
-void CMFCVisualManager::OnDrawTearOffCaption(CDC* pDC, CRect rect, BOOL bIsActive) { FillSolid(pDC, rect, bIsActive ? g_visualAccentColor : ::GetSysColor(COLOR_INACTIVEBORDER)); }
-void CMFCVisualManager::OnDrawToolBoxFrame(CDC* pDC, const CRect& rect) { FrameSolid(pDC, rect, g_visualBorderColor); }
-COLORREF CMFCVisualManager::GetToolbarDisabledTextColor() {
-    return GetHighlightedColor(COLOR_GRAYTEXT);
-}
-COLORREF CMFCVisualManager::GetToolbarHighlightColor() {
-    return GetHighlightedColor(COLOR_HIGHLIGHT);
-}
-extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
-int CMFCVisualManager::GetShowAllMenuItemsHeight(CDC*, const CSize&) {
-    CSize glyph;
-    impl__Size_CMenuImages__SA_AVCSize__XZ(&glyph);
-    return glyph.cy + 6;
-}
-COLORREF CMFCVisualManager::GetHighlightedColor(UINT nColorIndex) const {
-    COLORREF clr = ::GetSysColor(static_cast<int>(nColorIndex));
-    if (clr == 0) {
-        clr = RGB(0, 120, 215);
-    }
-    return clr;
-}
-COLORREF CMFCVisualManager::GetThemeColor(COLORREF clrBase, int nIntensity) {
-    auto clampByte = [](int v) -> BYTE {
-        if (v < 0) return 0;
-        if (v > 255) return 255;
-        return static_cast<BYTE>(v);
-    };
-    const int delta = (nIntensity * 255) / 100;
-    return RGB(
-        clampByte(static_cast<int>(GetRValue(clrBase)) + delta),
-        clampByte(static_cast<int>(GetGValue(clrBase)) + delta),
-        clampByte(static_cast<int>(GetBValue(clrBase)) + delta));
-}
-//=============================================================================
-// wave: base-class defaults decoded from retail mfc140u.dll (14.51.36231, x64)
-//
-// Every body below was transcribed from the retail disassembly.  The retail
-// bodies read their colors out of the global `?afxGlobalData@@3UAFX_GLOBAL_DATA@@A`
-// object, which lives at RVA 0x3c1620 (mfc140u); each read is preceded by the
-// inlined "if (!afxGlobalData.<+0x00>) { afxGlobalData.Initialize(); ... }"
-// guard, which is pure lazy-init bookkeeping and is not modeled here.
-//
-// The color fields themselves are nothing but cached ::GetSysColor() results:
-// AFX_GLOBAL_DATA's color initializer (RVA 0x6b1c0, called from
-// ?Initialize@AFX_GLOBAL_DATA@@QEAAXXZ at 0x6a790) fills them like this --
-// this table was read straight off that function and is the authority used by
-// the implementations below:
-//
-//   +0x28 = GetSysColor(COLOR_BTNFACE)        +0x60 = GetSysColor(COLOR_BTNFACE)
-//   +0x2c = GetSysColor(COLOR_BTNSHADOW)      +0x64 = GetSysColor(COLOR_BTNSHADOW)
-//   +0x30 = GetSysColor(COLOR_BTNHIGHLIGHT)   +0x68 = GetSysColor(COLOR_BTNHIGHLIGHT)
-//   +0x34 = GetSysColor(COLOR_BTNTEXT)        +0x6c = GetSysColor(COLOR_3DDKSHADOW)
-//   +0x38 = GetSysColor(COLOR_WINDOWFRAME)    +0x70 = GetSysColor(COLOR_3DLIGHT)
-//   +0x3c = GetSysColor(COLOR_3DDKSHADOW)     +0x74 = GetSysColor(COLOR_BTNTEXT)
-//   +0x40 = GetSysColor(COLOR_3DLIGHT)        +0x78 = GetSysColor(COLOR_WINDOW)
-//   +0x44 = GetSysColor(COLOR_GRAYTEXT)       +0x7c = GetSysColor(COLOR_WINDOWTEXT)
-//   +0x48 = GetSysColor(COLOR_HIGHLIGHT)      +0x80 = GetSysColor(COLOR_CAPTIONTEXT)
-//   +0x4c = GetSysColor(COLOR_HIGHLIGHTTEXT)  +0x84 = GetSysColor(COLOR_MENUTEXT)
-//   +0x50 = GetSysColor(COLOR_HOTLIGHT)       +0x88 = GetSysColor(COLOR_ACTIVECAPTION)
-//   +0x54 = 0x00ff0000 (blue)                 +0x8c = GetSysColor(COLOR_INACTIVECAPTION)
-//   +0x58 = 0x00800080 (purple)               +0x90 = GetSysColor(COLOR_INACTIVECAPTIONTEXT)
-//   +0x5c = GetSysColor(COLOR_WINDOW)         +0x94 = GetSysColor(COLOR_GRADIENTACTIVECAPTION)
-//                                             +0x98 = GetSysColor(COLOR_GRADIENTINACTIVECAPTION)
-//   (+0x50/+0x54/+0x58 all collapse to GetSysColor(COLOR_WINDOWTEXT) when the
-//    black-high-contrast flag at +0x260 is set)
-//   +0x260 = (GetSysColor(COLOR_3DLIGHT)==0xffffff && GetSysColor(COLOR_BTNFACE)==0)
-//   +0x264 = (GetSysColor(COLOR_3DDKSHADOW)==0 && GetSysColor(COLOR_BTNFACE)==0xffffff)
-//   +0x288 = GetDeviceCaps(screen DC, BITSPIXEL)
-//
-// Cached solid brushes (CBrush objects; the HBRUSH sits at +8 inside each):
-//   brush at +0xa8 (handle +0xb0) = CreateSolidBrush(field +0x28) -> COLOR_BTNFACE
-//   brush at +0xb8 (handle +0xc0) = CreateSolidBrush(field +0x48) -> COLOR_HIGHLIGHT
-//   brush at +0x108 (handle +0x110) = CreateSolidBrush(field +0x78) -> COLOR_WINDOW
-//   brush at +0x118 (handle +0x120) = CreateSolidBrush(field +0x60) -> COLOR_BTNFACE
-//
-// NOTE on the older offset table at the top of this file: those "0x16xx"
-// numbers are the low 16 bits of the ABSOLUTE addresses (afxGlobalData base
-// 0x1803c1620 + the offsets above), not member offsets -- 0x1648 is +0x28,
-// 0x1694 is +0x74, and so on.  Two of its color names disagree with the
-// initializer decoded above: 0x1654 (+0x34) is GetSysColor(COLOR_BTNTEXT), not
-// COLOR_MENUTEXT, and 0x1674 (+0x54) is the constant 0x00ff0000, not
-// COLOR_HOTLIGHT.  Bodies written before this batch were not touched.
-//=============================================================================
-
-namespace {
-
-// Retail draws through ::FillRect with the cached afxGlobalData brushes and
-// through CDC/CPen; OpenMFC models neither afxGlobalData nor the in-DLL CDC
-// method symbols, so these file-local helpers go straight to GDI with the
-// equivalent handles.
-inline HDC VmHdc(CDC* pDC) { return pDC != nullptr ? pDC->GetSafeHdc() : nullptr; }
-
-inline RECT VmRect(const CRect& rect)
-{
-    return RECT{ rect.left, rect.top, rect.right, rect.bottom };
-}
-
-// ::FillRect(pDC->m_hDC, rect, <cached solid brush of ::GetSysColor(nSysColor)>)
-void VmFillSysColor(CDC* pDC, const CRect& rect, int nSysColor)
-{
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return;
-    RECT r = VmRect(rect);
-    HBRUSH hbr = ::CreateSolidBrush(::GetSysColor(nSysColor));
-    if (hbr != nullptr) {
-        ::FillRect(hdc, &r, hbr);
-        ::DeleteObject(hbr);
-    }
-}
-
-// CDC::MoveTo/LineTo with a 1px PS_SOLID pen of `clr` (LineTo excludes the
-// end point, exactly as the retail sequence does).
-void VmLine(CDC* pDC, int x1, int y1, int x2, int y2, COLORREF clr)
-{
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return;
-    HPEN hpen = ::CreatePen(PS_SOLID, 1, clr);
-    if (hpen == nullptr) return;
-    HGDIOBJ hOld = ::SelectObject(hdc, hpen);
-    ::MoveToEx(hdc, x1, y1, nullptr);
-    ::LineTo(hdc, x2, y2);
-    ::SelectObject(hdc, hOld);
-    ::DeleteObject(hpen);
-}
-
-// afxGlobalData +0x260 / +0x264, recomputed live (retail caches them).
-bool VmIsBlackHighContrast()
-{
-    return ::GetSysColor(COLOR_3DLIGHT) == 0x00ffffff && ::GetSysColor(COLOR_BTNFACE) == 0;
-}
-bool VmIsWhiteHighContrast()
-{
-    return ::GetSysColor(COLOR_3DDKSHADOW) == 0 && ::GetSysColor(COLOR_BTNFACE) == 0x00ffffff;
-}
-
-// afxGlobalData +0x288: GetDeviceCaps(BITSPIXEL) of a screen DC.
-int VmScreenBitsPerPixel()
-{
-    HDC hdc = ::GetDC(nullptr);
-    if (hdc == nullptr) return 32;
-    int bpp = ::GetDeviceCaps(hdc, BITSPIXEL);
-    ::ReleaseDC(nullptr, hdc);
-    return bpp;
-}
-
-} // namespace
-
-// CMFCVisualManager::DoDrawHeaderSortArrow(CDC*, CRect, int, int) -- faithful
-// transcription of the retail body at RVA 0x18b530 (mfc140u).  Retail builds
-// two 1px PS_SOLID CPens and walks a three-segment triangle:
-//   light pen = afxGlobalData +0x30 (p3 != 0) or +0x68 (p3 == 0); both are
-//               ::GetSysColor(COLOR_BTNHIGHLIGHT)
-//   dark pen  = afxGlobalData +0x3c (p3 != 0) or +0x6c (p3 == 0); both are
-//               ::GetSysColor(COLOR_3DDKSHADOW)
-// p2 != 0 (up):   MoveTo(left,bottom) -light-> (right,bottom) -light-> (mid,top)
-//                 -dark-> (left,bottom)
-// p2 == 0 (down): MoveTo(right,top) -light-> (mid,bottom) -dark-> (left,top)
-//                 -dark-> (right,top)
-// where mid == (left + right) / 2 truncated toward zero.  The p3 palette pair
-// only picks between two fields that hold the same system color, so the two
-// palettes are indistinguishable here.
-// Symbol: ?DoDrawHeaderSortArrow@CMFCVisualManager@@QEAAXPEAVCDC@@VCRect@@HH@Z
-extern "C" void MS_ABI impl__DoDrawHeaderSortArrow_CMFCVisualManager__QEAAXPEAVCDC__VCRect__HH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsUp, int /*bUseBtnPalette*/)
-{
-    if (!pThis || !pDC) return;
-    const COLORREF clrLight = ::GetSysColor(COLOR_BTNHIGHLIGHT);
-    const COLORREF clrDark = ::GetSysColor(COLOR_3DDKSHADOW);
-    const int mid = (rect.left + rect.right) / 2;
-    if (bIsUp) {
-        VmLine(pDC, rect.left, rect.bottom, rect.right, rect.bottom, clrLight);
-        VmLine(pDC, rect.right, rect.bottom, mid, rect.top, clrLight);
-        VmLine(pDC, mid, rect.top, rect.left, rect.bottom, clrDark);
-    } else {
-        VmLine(pDC, rect.right, rect.top, mid, rect.bottom, clrLight);
-        VmLine(pDC, mid, rect.bottom, rect.left, rect.top, clrDark);
-        VmLine(pDC, rect.left, rect.top, rect.right, rect.top, clrDark);
-    }
-}
-
-// CMFCVisualManager::DrawTextOnGlass(CDC*, CString, CRect, DWORD, int, COLORREF)
-// -- retail (RVA 0x18f1d0, mfc140u) saves ::GetTextColor(pDC->m_hAttribDC),
-// calls the virtual CDC::SetTextColor(0), forwards to
-// ?DrawTextOnGlass@AFX_GLOBAL_DATA@@QEAAH... (RVA 0x6c500) passing the theme
-// handle cached at CMFCVisualManager+0x20 with iPartId/iStateId = 0, then
-// restores the saved text color and returns that call's result.
-// CMFCVisualManager+0x20 is not modeled here (OpenMFC's CMFCVisualManager
-// carries only _visualmanager_padding), so the NULL-theme terminal of
-// AFX_GLOBAL_DATA::DrawTextOnGlass (its entry test at 0x6c536 / the
-// IsDwmCompositionEnabled test at 0x6c53f, both landing on 0x6c711) is what is
-// transcribed: CDC::DrawText(str, str.GetLength(), rect, dwFlags) followed by
-// `return FALSE`.  On that path nGlowSize and clrText are unused by retail too.
-// Symbol: ?DrawTextOnGlass@CMFCVisualManager@@UEAAHPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
-extern "C" int MS_ABI impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CString& strText, CRect rect,
-    unsigned long dwFlags, int /*nGlowSize*/, unsigned long /*clrText*/)
-{
-    if (!pThis) return FALSE;
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return FALSE;
-    const COLORREF clrOld = ::SetTextColor(hdc, RGB(0, 0, 0));
-    RECT r = VmRect(rect);
-    ::DrawTextW(hdc, strText.GetString(), strText.GetLength(), &r, static_cast<UINT>(dwFlags));
-    ::SetTextColor(hdc, clrOld);
-    return FALSE; // retail's NULL-theme terminal returns FALSE (0x6c760)
-}
-
-// CMFCVisualManager::GetAutoHideButtonTextColor(CMFCAutoHideButton*) -- retail
-// body (RVA 0x18ae00, mfc140u; ICF-folded with GetRibbonStatusBarTextColor)
-// returns afxGlobalData +0x74 unconditionally; pButton is unused.
+// Symbol: ?OnFillAutoHideButtonBackground@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCAutoHideButton@@@Z
+extern "C" void MS_ABI impl__OnFillAutoHideButtonBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, void* pButton) { Fill(pDC, rect, Global().brBarFace); }
 // Symbol: ?GetAutoHideButtonTextColor@CMFCVisualManager@@UEAAKPEAVCMFCAutoHideButton@@@Z
 extern "C" unsigned long MS_ABI impl__GetAutoHideButtonTextColor_CMFCVisualManager__UEAAKPEAVCMFCAutoHideButton___Z(
-    CMFCVisualManager* pThis, void* /*pButton*/)
-{
-    return pThis ? ::GetSysColor(COLOR_BTNTEXT) : 0;
-}
+    CMFCVisualManager* pThis, void* pButton) { return Global().clrBarText; }
 
-// CMFCVisualManager::GetCaptionBarTextColor(CMFCCaptionBar*) -- faithful
-// transcription of the retail body (RVA 0x1885a0, mfc140u):
-//     if (pBar->[+0x404] != 0) return ::GetSysColor(COLOR_INFOTEXT);  // tail jmp, ecx = 0x17
-//     return afxGlobalData +0x78;                                    // COLOR_WINDOW
-// +0x404 is the flag the CMFCCaptionBar shadow struct in
-// detail/CMFCCaptionBarSupport.h names m_bDrawBackground (retail MFC's
-// m_bIsMessageBarMode; the caption bar's own OnDrawBackground at RVA 0x208a0
-// gates on the same slot).  Retail dereferences pBar unconditionally; the NULL
-// guard is OpenMFC's and yields the default-state (flag clear) answer.
-// Symbol: ?GetCaptionBarTextColor@CMFCVisualManager@@UEAAKPEAVCMFCCaptionBar@@@Z
-extern "C" unsigned long MS_ABI impl__GetCaptionBarTextColor_CMFCVisualManager__UEAAKPEAVCMFCCaptionBar___Z(
-    CMFCVisualManager* pThis, CMFCCaptionBar* pBar)
-{
-    if (!pThis) return 0;
-    const CB* pShadow = reinterpret_cast<const CB*>(pBar);
-    if (pShadow != nullptr && pShadow->m_bDrawBackground != 0) {
-        return ::GetSysColor(COLOR_INFOTEXT);
-    }
-    return ::GetSysColor(COLOR_WINDOW);
+// Symbol: ?GetSmartDockingBaseGuideColors@CMFCVisualManager@@UEAAXAEAK0@Z
+extern "C" void MS_ABI impl__GetSmartDockingBaseGuideColors_CMFCVisualManager__UEAAXAEAK0_Z(
+    CMFCVisualManager* pThis, unsigned long& clrBaseGroupBackground, unsigned long& clrBaseGroupBorder) {
+    clrBaseGroupBackground = Global().clrBarFace;
+    clrBaseGroupBorder = Global().clrBarShadow;
 }
+// Symbol: ?GetSmartDockingHighlightToneColor@CMFCVisualManager@@UEAAKXZ
+extern "C" unsigned long MS_ABI impl__GetSmartDockingHighlightToneColor_CMFCVisualManager__UEAAKXZ(
+    CMFCVisualManager* pThis) { return Global().clrActiveCaption; }
 
-// CMFCVisualManager::GetHighlightedMenuItemTextColor(CMFCToolBarMenuButton*)
-// -- faithful transcription of the retail body (RVA 0x184db0, mfc140u):
-//     if (pButton->[+0x28] & 0x40000) return afxGlobalData +0x44;  // COLOR_GRAYTEXT
-//     return afxGlobalData +0x4c;                                  // COLOR_HIGHLIGHTTEXT
-// CMFCToolBarButton::m_nStyle is the member at retail +0x28 (the same test the
-// already-implemented GetToolbarButtonTextColor in this file uses).
-// Symbol: ?GetHighlightedMenuItemTextColor@CMFCVisualManager@@UEAAKPEAVCMFCToolBarMenuButton@@@Z
-extern "C" unsigned long MS_ABI impl__GetHighlightedMenuItemTextColor_CMFCVisualManager__UEAAKPEAVCMFCToolBarMenuButton___Z(
-    CMFCVisualManager* pThis, CMFCToolBarMenuButton* pButton)
-{
-    if (!pThis) return 0;
-    if (pButton != nullptr && (pButton->m_nStyle & 0x40000)) {
-        return ::GetSysColor(COLOR_GRAYTEXT);
-    }
-    return ::GetSysColor(COLOR_HIGHLIGHTTEXT);
+// Symbol: ?OnSetWindowRegion@CMFCVisualManager@@UEAAHPEAVCWnd@@VCSize@@@Z
+extern "C" int MS_ABI impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(
+    CMFCVisualManager* pThis, CWnd* pWnd, CSize sizeWindow) {
+    return openmfc::detail::visual::HasRibbonCaption(pWnd) && openmfc::detail::visual::SetWindowRegion(pWnd, sizeWindow);
 }
-
-// CMFCVisualManager::GetMenuItemTextColor(CMFCToolBarMenuButton*, BOOL, BOOL)
-// -- faithful transcription of the retail body (RVA 0x18b7c0, mfc140u).  The
-// button pointer is never dereferenced; the result is a pure 2x2 table:
-//     bHighlighted && bDisabled  -> afxGlobalData +0x28  (COLOR_BTNFACE)
-//     bHighlighted && !bDisabled -> afxGlobalData +0x4c  (COLOR_HIGHLIGHTTEXT)
-//     !bHighlighted && bDisabled -> afxGlobalData +0x44  (COLOR_GRAYTEXT)
-//     neither                    -> afxGlobalData +0x7c  (COLOR_WINDOWTEXT)
-// Symbol: ?GetMenuItemTextColor@CMFCVisualManager@@UEAAKPEAVCMFCToolBarMenuButton@@HH@Z
-extern "C" unsigned long MS_ABI impl__GetMenuItemTextColor_CMFCVisualManager__UEAAKPEAVCMFCToolBarMenuButton__HH_Z(
-    CMFCVisualManager* pThis, CMFCToolBarMenuButton* /*pButton*/, int bHighlighted, int bDisabled)
-{
-    if (!pThis) return 0;
-    if (bHighlighted) {
-        return bDisabled ? ::GetSysColor(COLOR_BTNFACE) : ::GetSysColor(COLOR_HIGHLIGHTTEXT);
-    }
-    return bDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_WINDOWTEXT);
-}
-
-// CMFCVisualManager::GetNcBtnSize(BOOL) const -- faithful transcription of the
-// retail body (RVA 0x88e0, mfc140u, ICF-folded with CMFCRibbonTab::GetRegularSize):
-//     movq $0,(%rdx) ; mov %rdx,%rax ; ret
-// i.e. it writes CSize(0, 0) into the hidden return slot (rdx, because rcx
-// carries `this`) and returns that slot.  The BOOL argument is ignored.
+// Symbol: ?OnActivateApp@CMFCVisualManager@@UEAAXPEAVCWnd@@H@Z
+extern "C" void MS_ABI impl__OnActivateApp_CMFCVisualManager__UEAAXPEAVCWnd__H_Z(
+    CMFCVisualManager* pThis, CWnd* pWnd, int bActive) {}
+// Symbol: ?OnNcActivate@CMFCVisualManager@@UEAAHPEAVCWnd@@H@Z
+extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManager__UEAAHPEAVCWnd__H_Z(
+    CMFCVisualManager* pThis, CWnd* pWnd, int bActive) { return FALSE; }
+// Symbol: ?OnNcPaint@CMFCVisualManager@@UEAAHPEAVCWnd@@AEBVCObList@@VCRect@@@Z
+extern "C" int MS_ABI impl__OnNcPaint_CMFCVisualManager__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
+    CMFCVisualManager* pThis, CWnd* pWnd, const CObList& lstSysButtons, CRect rect) { return FALSE; }
+// Symbol: ?OnEraseMDIClientArea@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@@Z
+extern "C" int MS_ABI impl__OnEraseMDIClientArea_CMFCVisualManager__UEAAHPEAVCDC__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect) { return FALSE; }
 // Symbol: ?GetNcBtnSize@CMFCVisualManager@@UEBA?AVCSize@@H@Z
 extern "C" CSize* MS_ABI impl__GetNcBtnSize_CMFCVisualManager__UEBA_AVCSize__H_Z(
-    const CMFCVisualManager* /*pThis*/, CSize* pRet, int /*bHorz*/)
-{
-    if (pRet != nullptr) {
-        pRet->cx = 0;
-        pRet->cy = 0;
-    }
-    return pRet;
+    const CMFCVisualManager* pThis, CSize* pRet, int bHorz) { return ::new (pRet) CSize(0, 0); }
+
+//=============================================================================
+// Caption bars, status bars and the Outlook bar
+//=============================================================================
+
+// Symbol: ?GetCaptionBarTextColor@CMFCVisualManager@@UEAAKPEAVCMFCCaptionBar@@@Z
+extern "C" unsigned long MS_ABI impl__GetCaptionBarTextColor_CMFCVisualManager__UEAAKPEAVCMFCCaptionBar___Z(
+    CMFCVisualManager* pThis, CMFCCaptionBar* pBar) { return Global().clrWindow; }
+
+// Symbol: ?OnDrawCaptionBarInfoArea@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnDrawCaptionBarInfoArea_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionBar__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect) {
+    const auto& global = Global();
+    ::FillRect(Handle(pDC), rect, ::GetSysColorBrush(COLOR_INFOBK));
+    Frame(pDC, rect, global.clrBarShadow, global.clrBarHilite);
+    Frame(pDC, Deflated(rect), global.clrBarHilite, global.clrBarShadow);
 }
 
-// CMFCVisualManager::OnDrawTabResizeBar(CDC*, CMFCBaseTabCtrl*, BOOL, CRect,
-// CBrush*, CPen*) -- faithful transcription of the retail body (RVA 0x187280,
-// mfc140u):
-//     ::FillRect(pDC->m_hDC, &rect, pbrFace ? pbrFace->m_hObject : NULL);
-//     pOld = pDC->SelectObject(pPen);
-//     pDC->MoveTo(rect.left, rect.top);
-//     pDC->LineTo(bIsHorz ? rect.left  : rect.right,
-//                 bIsHorz ? rect.bottom : rect.top);
-//     pDC->SelectObject(pOld);
-// The tab control is not touched at all.  Retail passes the brush handle to
-// ::FillRect even when it is NULL, so a NULL pbrFace simply paints nothing.
+// Symbol: ?OnDrawCaptionBarBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@KH@Z
+extern "C" void MS_ABI impl__OnDrawCaptionBarBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionBar__VCRect__KH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect,
+    unsigned long clrBarBorder, int bFlatBorder) {
+    const auto& global = Global();
+    if (clrBarBorder == CLR_INVALID) Fill(pDC, rect, global.brBarFace);
+    else Fill(pDC, rect, clrBarBorder);
+    if (!bFlatBorder) Frame(pDC, rect, global.clrBarHilite, global.clrBarShadow);
+}
+
+// Symbol: ?OnFillCaptionBarButton@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@HHHHH@Z
+extern "C" unsigned long MS_ABI impl__OnFillCaptionBarButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCCaptionBar__VCRect__HHHHH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect,
+    int bIsPressed, int bIsHighlighted, int bIsDisabled,
+    int bHasDropDownArrow, int bIsSysButton) { return CLR_INVALID; }
+
+// Symbol: ?OnDrawCaptionBarButtonBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@HHHHH@Z
+extern "C" void MS_ABI impl__OnDrawCaptionBarButtonBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCCaptionBar__VCRect__HHHHH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect,
+    int bIsPressed, int bIsHighlighted, int bIsDisabled, int bHasDropDownArrow, int bIsSysButton) {
+    const auto& global = Global();
+    if (bIsPressed) Frame(pDC, rect, global.clrBarDkShadow, global.clrBarHilite);
+    else if (bIsHighlighted) Frame(pDC, rect, global.clrBarHilite, global.clrBarDkShadow);
+}
+
+void CMFCVisualManager::OnDrawStatusBarPaneBorder(CDC* pDC, CMFCStatusBar*, CRect rectPane, UINT, UINT nStyle) {
+    if (nStyle & SBPS_NOBORDERS) return;
+    const auto& global = Global();
+    if (nStyle & SBPS_POPOUT) Frame(pDC, rectPane, global.clrBarHilite, global.clrBarShadow);
+    else Frame(pDC, rectPane, global.clrBarShadow, global.clrBarHilite);
+}
+
+// Symbol: ?GetStatusBarPaneTextColor@CMFCVisualManager@@UEAAKPEAVCMFCStatusBar@@PEAVCMFCStatusBarPaneInfo@@@Z
+extern "C" unsigned long MS_ABI impl__GetStatusBarPaneTextColor_CMFCVisualManager__UEAAKPEAVCMFCStatusBar__PEAVCMFCStatusBarPaneInfo___Z(
+    CMFCVisualManager* pThis, CMFCStatusBar* pStatusBar, CMFCStatusBarPaneInfo* pPane) {
+    const auto& global = Global();
+    const auto* info = reinterpret_cast<const PaneInfo*>(pPane);
+    if (!info) return global.clrBtnText;
+    if (info->nStyle & SBPS_DISABLED) return global.clrGrayedText;
+    return info->clrText == CLR_INVALID ? global.clrBtnText : info->clrText;
+}
+
+void CMFCVisualManager::OnDrawStatusBarProgress(CDC* pDC, CMFCStatusBar*, CRect rectProgress, int nProgressTotal, int nProgressCurr,
+                                                COLORREF clrBar, COLORREF clrProgressBarDest, COLORREF clrProgressText, BOOL bProgressText) {
+    if (!Handle(pDC) || !nProgressTotal) return;
+    CRect complete = rectProgress;
+    complete.right = complete.left + nProgressCurr * complete.Width() / nProgressTotal;
+    if (clrProgressBarDest == CLR_INVALID) Fill(pDC, complete, clrBar);
+    else DrawingManager(*pDC).Gradient(complete, clrBar, clrProgressBarDest, FALSE);
+    if (!bProgressText) return;
+
+    // The text has another colour on the finished part.
+    CString text;
+    text.Format(L"%d%%", nProgressCurr * 100 / nProgressTotal);
+    const UINT format = DT_CENTER | DT_VCENTER | DT_SINGLELINE;
+    const HDC target = Handle(pDC);
+    const COLORREF old = ::SetTextColor(target, Global().clrBarText);
+    Text(pDC, text, rectProgress, format);
+    const HRGN clip = ::CreateRectRgnIndirect(complete);
+    ::SelectClipRgn(target, clip);
+    ::DeleteObject(clip);
+    ::SetTextColor(target, clrProgressText);
+    Text(pDC, text, rectProgress, format);
+    ::SelectClipRgn(target, nullptr);
+    ::SetTextColor(target, old);
+}
+
+// Marlett has the pattern of the size box as a letter.
+void CMFCVisualManager::OnDrawStatusBarSizeBox(CDC* pDC, CMFCStatusBar*, CRect rect) {
+    const HDC target = Handle(pDC);
+    const HGDIOBJ font = ::SelectObject(target, Handle(Global().fontMarlett));
+    const UINT align = ::SetTextAlign(target, TA_RIGHT | TA_BOTTOM);
+    const COLORREF color = ::SetTextColor(target, Global().clrBarShadow);
+    ::ExtTextOutW(target, rect.right, rect.bottom, ETO_CLIPPED, rect, L"o", 1, nullptr);
+    ::SelectObject(target, font);
+    ::SetTextColor(target, color);
+    ::SetTextAlign(target, align);
+}
+
+// Symbol: ?OnFillOutlookPageButton@CMFCVisualManager@@UEAAXPEAVCDC@@AEBVCRect@@HHAEAK@Z
+extern "C" void MS_ABI impl__OnFillOutlookPageButton_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__HHAEAK_Z(
+    CMFCVisualManager* pThis, CDC* pDC, const CRect& rect, int bIsHighlighted,
+    int bIsPressed, unsigned long& clrText) {
+    Fill(pDC, rect, Global().brBarFace);
+    clrText = Global().clrBarText;
+}
+void CMFCVisualManager::OnDrawOutlookPageButtonBorder(CDC* pDC, CRect& rect, BOOL bIsHighlighted, BOOL bIsPressed) {
+    const auto& global = Global();
+    if (bIsHighlighted && bIsPressed) {
+        Frame(pDC, rect, global.clrBarDkShadow, global.clrBarFace);
+        rect.DeflateRect(1, 1);
+        Frame(pDC, rect, global.clrBarShadow, global.clrBarHilite);
+    } else {
+        if (bIsHighlighted || bIsPressed) {
+            Frame(pDC, rect, global.clrBarFace, global.clrBarDkShadow);
+            rect.DeflateRect(1, 1);
+        }
+        Frame(pDC, rect, global.clrBarHilite, global.clrBarShadow);
+    }
+    rect.DeflateRect(1, 1);
+}
+void CMFCVisualManager::OnDrawOutlookBarSplitter(CDC* pDC, CRect rect) {
+    Fill(pDC, rect, Global().brBarFace);
+    Frame(pDC, rect, Global().clrBarHilite, Global().clrBarShadow);
+}
+// Symbol: ?OnFillOutlookBarCaption@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@AEAK@Z
+extern "C" void MS_ABI impl__OnFillOutlookBarCaption_CMFCVisualManager__UEAAXPEAVCDC__VCRect__AEAK_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectCaption, unsigned long& clrText) {
+    FillArea(pDC, rectCaption, Global().clrBarShadow);
+    clrText = Global().clrBarHilite;
+}
+
+//=============================================================================
+// Tabs
+//=============================================================================
+
+// Symbol: ?OnEraseTabsArea@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
+extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) { openmfc::detail::visual::EraseTabs(openmfc::detail::visual::TabStyle::Classic, pDC, rect, pTabWnd); }
+// Symbol: ?OnEraseTabsButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
+extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, CMFCButton* pButton,
+    CMFCBaseTabCtrl* pTabWnd) { openmfc::detail::visual::EraseTabs(openmfc::detail::visual::TabStyle::Classic, pDC, rect, pTabWnd, pButton); }
+// Symbol: ?OnEraseTabsFrame@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
+extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd) {
+    // The page continues the colour of the active tab.
+    const COLORREF own = pTabWnd ? pTabWnd->GetTabBkColor(pTabWnd->GetActiveTab()) : CLR_INVALID;
+    if (own == CLR_INVALID) return FALSE;
+    if (Handle(pDC)) FillArea(pDC, rect, own);
+    return TRUE;
+}
+
+void CMFCVisualManager::OnDrawTab(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    openmfc::detail::visual::DrawTab(openmfc::detail::visual::TabStyle::Classic, dc, bounds, index, active, tabs);
+}
+// Symbol: ?OnFillTab@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
+extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill,
+    int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) {
+    const auto* styled = openmfc::detail::visual::StyledTabs(pTabWnd);
+    const bool page = bIsActive && styled && (styled->IsOneNoteStyle() || styled->IsVS2005Style() || styled->IsLeftRightRounded()) &&
+                      pTabWnd->GetTabBkColor(iTab) == CLR_INVALID;
+    if (page) Fill(pDC, rectFill, Global().brWindow);
+    else if (pbrFill) Fill(pDC, rectFill, *pbrFill);
+}
+void CMFCVisualManager::OnDrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs, COLORREF text) {
+    openmfc::detail::visual::DrawTabContent(dc, bounds, index, active, tabs, text);
+}
+
+void CMFCVisualManager::OnDrawTabCloseButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl*, BOOL bIsHilited, BOOL bIsPressed, BOOL) {
+    const auto& global = Global();
+    if (bIsHilited) Fill(pDC, rect, global.brBarFace);
+    DrawImage(pDC, Close, rect);
+    if (!bIsHilited) return;
+    if (bIsPressed) Frame(pDC, rect, global.clrBarDkShadow, global.clrBarHilite);
+    else Frame(pDC, rect, global.clrBarHilite, global.clrBarDkShadow);
+}
+
+void CMFCVisualManager::OnDrawTabsButtonBorder(CDC* pDC, CRect& rect, CMFCButton* pButton, UINT uiState, CMFCBaseTabCtrl*) {
+    const auto& global = Global();
+    if ((uiState & ODS_SELECTED) || ButtonMembers::IsPressed(pButton)) {
+        Frame(pDC, rect, global.clrBarDkShadow, global.clrBarHilite);
+        rect.left += 2;
+        rect.top += 2;
+    } else {
+        Frame(pDC, rect, global.clrBarHilite, global.clrBarDkShadow);
+    }
+    rect.DeflateRect(2, 2);
+}
+
+// Tabs on a dialog have the colours of buttons.
+// Symbol: ?GetTabFrameColors@CMFCVisualManager@@UEAAXPEBVCMFCBaseTabCtrl@@AEAK11111AEAPEAVCBrush@@2@Z
+extern "C" void MS_ABI impl__GetTabFrameColors_CMFCVisualManager__UEAAXPEBVCMFCBaseTabCtrl__AEAK11111AEAPEAVCBrush__2_Z(
+    CMFCVisualManager* pThis, const CMFCBaseTabCtrl* pTabWnd, unsigned long& clrDark,
+    unsigned long& clrBlack, unsigned long& clrHighlight, unsigned long& clrFace,
+    unsigned long& clrDarkShadow, unsigned long& clrLight, CBrush*& pbrFace, CBrush*& pbrBlack) {
+    auto& global = Global();
+    if (pTabWnd && TabsOnDialog(pTabWnd)) {
+        clrDark = global.clrBtnShadow;
+        clrBlack = global.clrBtnText;
+        clrHighlight = pTabWnd->IsVS2005Style() ? global.clrBtnShadow : global.clrBtnHilite;
+        clrFace = global.clrBtnFace;
+        clrDarkShadow = global.clrBtnDkShadow;
+        clrLight = global.clrBtnLight;
+        pbrFace = &global.brBtnFace;
+    } else {
+        clrDark = global.clrBarShadow;
+        clrBlack = global.clrBarText;
+        clrHighlight = pTabWnd && pTabWnd->IsVS2005Style() ? global.clrBarShadow : global.clrBarHilite;
+        clrFace = global.clrBarFace;
+        clrDarkShadow = global.clrBarDkShadow;
+        clrLight = global.clrBarLight;
+        pbrFace = &global.brBarFace;
+    }
+    pbrBlack = &global.brBlack;
+}
+
 // Symbol: ?OnDrawTabResizeBar@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCBaseTabCtrl@@HVCRect@@PEAVCBrush@@PEAVCPen@@@Z
 extern "C" void MS_ABI impl__OnDrawTabResizeBar_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCBaseTabCtrl__HVCRect__PEAVCBrush__PEAVCPen___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCBaseTabCtrl* /*pTabWnd*/, int bIsHorz,
-    CRect rect, CBrush* pbrFace, CPen* pPen)
-{
-    if (!pThis) return;
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return;
-    RECT r = VmRect(rect);
-    ::FillRect(hdc, &r, pbrFace != nullptr ? static_cast<HBRUSH>(pbrFace->GetSafeHandle()) : nullptr);
-    HGDIOBJ hOld = nullptr;
-    if (pPen != nullptr && pPen->GetSafeHandle() != nullptr) {
-        hOld = ::SelectObject(hdc, pPen->GetSafeHandle());
-    }
-    ::MoveToEx(hdc, rect.left, rect.top, nullptr);
-    if (bIsHorz) {
-        ::LineTo(hdc, rect.left, rect.bottom);
+    CMFCVisualManager* pThis, CDC* pDC, CMFCBaseTabCtrl* pTabWnd, int bIsHorz,
+    CRect rect, CBrush* pbrFace, CPen* pPen) { openmfc::detail::visual::DrawResizeBar(pDC, rect, pTabWnd, bIsHorz, pbrFace, pPen); }
+
+//=============================================================================
+// Headers, property sheets, property grids and tasks panes
+//=============================================================================
+
+// Symbol: ?OnFillHeaderCtrlBackground@CMFCVisualManager@@UEAAXPEAVCMFCHeaderCtrl@@PEAVCDC@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnFillHeaderCtrlBackground_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__VCRect___Z(
+    CMFCVisualManager* pThis, CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect rect) {
+    if (pCtrl) Fill(pDC, rect, HeaderOnDialog(pCtrl) ? Global().brBtnFace : Global().brBarFace);
+}
+void CMFCVisualManager::OnDrawHeaderCtrlBorder(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsPressed, BOOL) {
+    if (!pCtrl) return;
+    const auto& global = Global();
+    const bool dialog = HeaderOnDialog(pCtrl);
+    const COLORREF shadow = dialog ? global.clrBtnShadow : global.clrBarShadow;
+    if (bIsPressed) {
+        Frame(pDC, rect, shadow);
+        ++rect.left;
+        ++rect.top;
     } else {
-        ::LineTo(hdc, rect.right, rect.top);
+        Frame(pDC, rect, dialog ? global.clrBtnHilite : global.clrBarHilite, shadow);
     }
-    if (hOld != nullptr) ::SelectObject(hdc, hOld);
+}
+void CMFCVisualManager::OnDrawHeaderCtrlSortArrow(CMFCHeaderCtrl* pCtrl, CDC* pDC, CRect& rect, BOOL bIsUp) {
+    if (pCtrl) impl__DoDrawHeaderSortArrow_CMFCVisualManager__QEAAXPEAVCDC__VCRect__HH_Z(this, pDC, rect, bIsUp, HeaderOnDialog(pCtrl));
+}
+
+// Symbol: ?DoDrawHeaderSortArrow@CMFCVisualManager@@QEAAXPEAVCDC@@VCRect@@HH@Z
+extern "C" void MS_ABI impl__DoDrawHeaderSortArrow_CMFCVisualManager__QEAAXPEAVCDC__VCRect__HH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsUp, int bUseBtnPalette) {
+    const auto& global = Global();
+    const int middle = rect.CenterPoint().x;
+    const PenScope light(pDC, bUseBtnPalette ? global.clrBtnHilite : global.clrBarHilite);
+    if (bIsUp) {
+        light.Move(rect.left, rect.bottom);
+        light.To(rect.right, rect.bottom);
+        light.To(middle, rect.top);
+    } else {
+        light.Move(rect.right, rect.top);
+        light.To(middle, rect.bottom);
+    }
+    const PenScope dark(pDC, bUseBtnPalette ? global.clrBtnDkShadow : global.clrBarDkShadow);
+    if (bIsUp) {
+        dark.To(rect.left, rect.bottom);
+    } else {
+        dark.To(rect.left, rect.top);
+        dark.To(rect.right, rect.top);
+    }
+}
+
+// Symbol: ?OnDrawPropertySheetListItem@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCPropertySheet@@VCRect@@HH@Z
+extern "C" unsigned long MS_ABI impl__OnDrawPropertySheetListItem_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCPropertySheet__VCRect__HH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pParent, CRect rect, int bIsHighlighted, int bIsSelected) {
+    COLORREF text = CLR_INVALID;
+    if (bIsSelected) {
+        Fill(pDC, rect, Global().brHilite);
+        text = Global().clrTextHilite;
+    }
+    if (bIsHighlighted) ::DrawFocusRect(Handle(pDC), rect);
+    return text;
+}
+
+// Symbol: ?GetPropertyGridGroupColor@CMFCVisualManager@@UEAAKPEAVCMFCPropertyGridCtrl@@@Z
+extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(
+    CMFCVisualManager* pThis, CMFCPropertyGridCtrl* pGrid) {
+    return GridOnBar(pGrid) ? Global().clrBarFace : Global().clrBtnFace;
+}
+// Symbol: ?GetPropertyGridGroupTextColor@CMFCVisualManager@@UEAAKPEAVCMFCPropertyGridCtrl@@@Z
+extern "C" unsigned long MS_ABI impl__GetPropertyGridGroupTextColor_CMFCVisualManager__UEAAKPEAVCMFCPropertyGridCtrl___Z(
+    CMFCVisualManager* pThis, CMFCPropertyGridCtrl* pGrid) {
+    return GridOnBar(pGrid) ? Global().clrBarDkShadow : Global().clrBtnDkShadow;
+}
+
+// Symbol: ?OnFillTasksPaneBackground@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnFillTasksPaneBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect) { Fill(pDC, rect, Global().brWindow); }
+
+void CMFCVisualManager::OnDrawTasksGroupCaption(CDC* dc, CMFCTasksPaneTaskGroup* item, BOOL hot, BOOL selected, BOOL collapse) {
+    const auto* group = reinterpret_cast<const TaskGroup*>(item);
+    const auto* pane = PaneOf(group);
+    if (!dc || !pane) return;
+    const auto& global = Global();
+    const CRect rect = group->m_rect;
+    FillArea(dc, rect, group->m_bIsSpecial ? global.clrHilite : global.clrBarFace);
+
+    CRect text = rect;
+    const int horizontal = Offset(pane->m_nGroupCaptionHorzOffset, m_nGroupCaptionHorzOffset);
+    if (group->m_hIcon) {
+        constexpr int iconOffset = 5;
+        OnDrawTasksGroupIcon(dc, item, iconOffset, hot, selected, collapse);
+        text.left += group->m_sizeIcon.cx + iconOffset;
+    } else {
+        text.left += horizontal;
+    }
+    text.top += Offset(pane->m_nGroupCaptionVertOffset, m_nGroupCaptionVertOffset);
+    text.right -= collapse ? rect.Height() : horizontal;
+
+    COLORREF color = group->m_clrText;
+    if (collapse && hot && group->m_clrTextHot != CLR_INVALID) color = group->m_clrTextHot;
+    if (color == CLR_INVALID) color = group->m_bIsSpecial ? global.clrWindow : global.clrWindowText;
+    {
+        const TextScope scope(dc, color, Handle(global.fontBold));
+        Text(dc, group->m_strName, text, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
+    }
+    if (!collapse) return;
+
+    const CSize size = ImageSize();
+    const CRect button(CPoint(rect.right - (rect.Height() + size.cx) / 2 - 1, rect.top + (rect.Height() - size.cy - 1) / 2), size);
+    if (hot) Frame(dc, button, global.clrWindow, global.clrBarShadow);
+    DrawImage(dc, group->m_bIsCollapsed ? ArrowDown : ArrowUp, button);
 }
 
 // Symbol: ?OnDrawTasksGroupIcon@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCTasksPaneTaskGroup@@HHHH@Z
 extern "C" void MS_ABI impl__OnDrawTasksGroupIcon_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCTasksPaneTaskGroup__HHHH_Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCTasksPaneTaskGroup* pGroup,
     int nIconHOffset, int bIsHighlighted, int bIsSelected, int bCanCollapse) {
-    if (!pThis || !pDC || !pGroup) return;
-    const auto& group = *reinterpret_cast<const S_Cmfctaskspanetaskgroup*>(pGroup);
-    CRect bounds(group.m_rect);
-    if (!group.m_hIcon || bounds.IsRectEmpty()) return;
-    ::DrawIconEx(pDC->GetSafeHdc(), bounds.left + nIconHOffset, bounds.bottom - group.m_sizeIcon.cy,
-                 static_cast<HICON>(group.m_hIcon), group.m_sizeIcon.cx, group.m_sizeIcon.cy, 0, nullptr, DI_NORMAL);
+    const auto* group = reinterpret_cast<const TaskGroup*>(pGroup);
+    if (!group || !group->m_hIcon) return;
+    // In the middle of the space for the text, or at the bottom if that is too low.
+    const CRect& rect = group->m_rect;
+    const auto* pane = PaneOf(group);
+    const int text = Offset(pane ? pane->m_nGroupCaptionVertOffset : -1, Of(pThis).m_nGroupCaptionVertOffset);
+    const int below = std::max<int>(0, (rect.Height() - text - group->m_sizeIcon.cy) / 2);
+    ::DrawIconEx(Handle(pDC), rect.left + std::max(0, nIconHOffset / 2), rect.bottom - group->m_sizeIcon.cy - below, group->m_hIcon, 0, 0, 0, nullptr, DI_NORMAL);
 }
 
-// CMFCVisualManager::OnEraseMDIClientArea(CDC*, CRect) -- faithful
-// transcription: the retail body is `xor %eax,%eax ; ret` at RVA 0x71e0
-// (mfc140u), i.e. it draws nothing and returns FALSE so the caller falls back
-// to its own erase.  (That two-instruction body is ICF-folded and shared with
-// several other "return FALSE" exports, e.g. CPageSetupDialog::OnDrawPage.)
-// Symbol: ?OnEraseMDIClientArea@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@@Z
-extern "C" int MS_ABI impl__OnEraseMDIClientArea_CMFCVisualManager__UEAAHPEAVCDC__VCRect___Z(
-    CMFCVisualManager* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/)
-{
-    return FALSE; // retail: xor eax,eax; ret
+// Symbol: ?OnFillTasksGroupInterior@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@H@Z
+extern "C" void MS_ABI impl__OnFillTasksGroupInterior_CMFCVisualManager__UEAAXPEAVCDC__VCRect__H_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsSpecial) {}
+
+void CMFCVisualManager::OnDrawTasksGroupAreaBorder(CDC* pDC, CRect rect, BOOL special, BOOL noTitle) {
+    const PenScope pen(pDC, special ? Global().penHilite : Global().penBarFace);
+    pen.Move(rect.left, rect.top);
+    pen.To(rect.left, rect.bottom - 1);
+    pen.To(rect.right - 1, rect.bottom - 1);
+    pen.To(rect.right - 1, rect.top);
+    if (noTitle) pen.To(rect.left, rect.top);
+    else pen.To(rect.right - 1, rect.top - 1);
 }
 
-// Symbol: ?OnErasePopupWindowButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCDesktopAlertWndButton@@@Z
-extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton) {
-    if (!pThis || !pDC || !pButton) return;
-    if (!pButton->m_bIsCaptionButton) {
-        const auto button = pButton->GetSafeHwnd();
-        const auto parent = button ? ::GetParent(button) : nullptr;
-        if (parent && ::GetClientRect(parent, rectClient))
-            ::MapWindowPoints(parent, button, reinterpret_cast<POINT*>(&rectClient), 2);
+void CMFCVisualManager::OnDrawTask(CDC* dc, CMFCTasksPaneTask* item, CImageList* images, BOOL hot, BOOL) {
+    const auto* task = reinterpret_cast<const TaskItem*>(item);
+    if (!dc || !task || !images) return;
+    const auto& global = Global();
+    CRect rect = task->m_rect;
+    if (task->m_bIsSeparator) {
+        const PenScope pen(dc, global.penBarFace);
+        pen.Line(rect.left, rect.CenterPoint().y, rect.right, rect.CenterPoint().y);
+        return;
     }
-    VmFillSysColor(pDC, rectClient, COLOR_BTNFACE);
+
+    int width = 0, height = 0;
+    ::ImageList_GetIconSize(images->GetSafeHandle(), &width, &height);
+    if (task->m_nIcon >= 0 && width > 0) ::ImageList_Draw(images->GetSafeHandle(), task->m_nIcon, Handle(dc), rect.left, rect.top, ILD_TRANSPARENT);
+    const auto* pane = PaneOf(task->m_pGroup);
+    rect.left += width + Offset(pane ? pane->m_nTasksIconHorzOffset : -1, m_nTasksIconHorzOffset);
+
+    // A task without a command is a label.
+    const bool label = !task->m_uiCommandID;
+    const CFont* font = label ? (task->m_bIsBold ? &global.fontBold : nullptr) : (task->m_bEnabled && hot ? &global.fontUnderline : nullptr);
+    COLORREF color = global.clrWindowText;
+    if (!label && !task->m_bEnabled) color = global.clrGrayedText;
+    else if (!label && hot && task->m_clrTextHot != CLR_INVALID) color = task->m_clrTextHot;
+    else if (task->m_clrText != CLR_INVALID) color = task->m_clrText;
+    const bool wrap = pane && (label ? pane->m_bWrapLabels : pane->m_bWrapTasks);
+    const TextScope scope(dc, color, font ? Handle(*font) : nullptr);
+    Text(dc, task->m_strName, rect, wrap ? DT_WORDBREAK : DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
 }
 
-// CMFCVisualManager::OnEraseTabsArea(CDC*, CRect, const CMFCBaseTabCtrl*) --
-// faithful transcription of the retail body at RVA 0x185680 (mfc140u), a body
-// ICF-shared by OnEraseTabsArea, OnEraseTabsButton, OnFillAutoHideButtonBackground
-// and OnFillPopupWindowBackground (it is also CMFCVisualManager vftable +0x3c8):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x120>);
-// where that brush is CreateSolidBrush(afxGlobalData+0x60) == COLOR_BTNFACE.
-// The tab control is never touched.
-// Symbol: ?OnEraseTabsArea@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
-extern "C" void MS_ABI impl__OnEraseTabsArea_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* /*pTabWnd*/)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
+//=============================================================================
+// Controls
+//=============================================================================
+
+void CMFCVisualManager::OnDrawScrollButtons(CDC* pDC, const CRect& rect, const int nBorderSize, int iImage, BOOL bHilited) {
+    const auto& global = Global();
+    Fill(pDC, CRect(rect.left, rect.top - nBorderSize, rect.right, rect.bottom), global.brBarFace);
+    if (bHilited) {
+        Highlight(pDC, rect);
+        Frame(pDC, rect, global.clrBarHilite, global.clrBarDkShadow);
+    }
+    DrawImage(pDC, iImage, rect);
 }
 
-// CMFCVisualManager::OnEraseTabsButton(...) -- same retail body as
-// OnEraseTabsArea (RVA 0x185680, mfc140u; the two exports are ICF-folded onto
-// it): fill the rect with the cached COLOR_BTNFACE brush at afxGlobalData+0x120.
-// Neither the button nor the tab control is touched.
-// Symbol: ?OnEraseTabsButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCButton@@PEAVCMFCBaseTabCtrl@@@Z
-extern "C" void MS_ABI impl__OnEraseTabsButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCButton__PEAVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, CMFCButton* /*pButton*/,
-    CMFCBaseTabCtrl* /*pTabWnd*/)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
+void CMFCVisualManager::OnDrawToolBoxFrame(CDC* pDC, const CRect& rect) { Frame(pDC, rect, Global().clrBarFace); }
+
+void CMFCVisualManager::OnDrawExpandingBox(CDC* pDC, CRect rect, BOOL bIsOpened, COLORREF colorBox) {
+    Frame(pDC, rect, colorBox);
+    const CPoint center = rect.CenterPoint();
+    const PenScope pen(pDC, Global().clrBarText);
+    pen.Line(rect.left + 2, center.y, rect.right - 2, center.y);
+    if (!bIsOpened) pen.Line(center.x, rect.top + 2, center.x, rect.bottom - 2);
 }
 
-// CMFCVisualManager::OnEraseTabsFrame(CDC*, CRect, const CMFCBaseTabCtrl*) --
-// retail body (RVA 0x186c10, mfc140u):
-//     int n = pTabWnd->vftable[+0x428]();          // active-tab getter
-//     COLORREF clr = pTabWnd->vftable[+0x3c8](n);  // per-tab background color
-//     if (clr == (COLORREF)-1) return FALSE;
-//     pDC->FillSolidRect(&rect, clr);
-//     return TRUE;
-// (FillSolidRect is ?FillSolidRect@CDC@@QEAAXPEBUtagRECT@@K@Z, RVA 0x2a5aa0
-// (mfc140u).)  Both tab-control calls are virtual in retail.  Transcribed
-// non-virtually through the exported thunks, since OpenMFC's CMFCBaseTabCtrl
-// has no MSVC-layout vtable to index:
-//   * the active tab comes from impl__GetTabNumberToDetach(pTabWnd, -1) --
-//     retail's GetTabNumberToDetach (RVA 0x17040, mfc140u) substitutes
-//     the +0x154 active-tab index for -1, the same field retail's slot +0x428
-//     reads (in the CMFCBaseTabCtrl vftable at 0x1802dde38 (mfc140u) that
-//     slot points at RVA 0xdf30, an unexported `mov 0x154(%rcx),%eax; ret`),
-//     and OpenMFC's thunk returns GetActiveTab() there;
-//   * the colour comes from impl__GetTabBkColor -- slot +0x3c8 of that same
-//     vftable is ?GetTabBkColor@CMFCBaseTabCtrl@@UEBAKH@Z, RVA 0x199e0 (mfc140u).
-// DEVIATIONS: a derived control's override of either virtual is not reached,
-// and a NULL pTabWnd returns FALSE where retail would fault.  NOTE: OpenMFC's
-// GetTabBkColor thunk currently returns -1 for every tab (the per-tab record
-// +0x44 is unmodeled in tabs/CMFCBaseTabCtrl.cpp), so today this always takes
-// retail's FALSE branch; it paints once that colour is modeled.
-// Symbol: ?OnEraseTabsFrame@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@PEBVCMFCBaseTabCtrl@@@Z
-extern "C" int MS_ABI impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* /*pThis*/, CDC* pDC, CRect rect, const CMFCBaseTabCtrl* pTabWnd)
-{
-    if (pTabWnd == nullptr) return FALSE;
-    const int iActive = openmfc::detail::Virtual<178>(impl__GetTabNumberToDetach_CMFCBaseTabCtrl__MEBAHH_Z)(pTabWnd, -1);
-    const unsigned long clr = openmfc::detail::Virtual<121>(impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z)(pTabWnd, iActive);
-    if (clr == static_cast<unsigned long>(-1)) return FALSE;
-    const RECT r = VmRect(rect);
-    impl__FillSolidRect_CDC__QEAAXPEBUtagRECT__K_Z(pDC, &r, clr);
+// Symbol: ?OnDrawSplitterBorder@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCSplitterWndEx@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnDrawSplitterBorder_CMFCVisualManager__UEAAXPEAVCDC__PEAVCSplitterWndEx__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pSplitterWnd, CRect rect) {
+    Frame(pDC, rect, Global().clrBarShadow, Global().clrBarHilite);
+    Frame(pDC, Deflated(rect), Global().clrBarFace);
+}
+// Symbol: ?OnDrawSplitterBox@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCSplitterWndEx@@AEAVCRect@@@Z
+extern "C" void MS_ABI impl__OnDrawSplitterBox_CMFCVisualManager__UEAAXPEAVCDC__PEAVCSplitterWndEx__AEAVCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pSplitterWnd, CRect& rect) { Frame(pDC, rect, Global().clrBarFace, Global().clrBarShadow); }
+// Symbol: ?OnFillSplitterBackground@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCSplitterWndEx@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnFillSplitterBackground_CMFCVisualManager__UEAAXPEAVCDC__PEAVCSplitterWndEx__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pSplitterWnd, CRect rect) { FillArea(pDC, rect, Global().clrBarFace); }
+
+// Symbol: ?OnDrawCheckBox@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HHH@Z
+extern "C" void MS_ABI impl__OnDrawCheckBox_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bHighlighted, int bChecked, int bEnabled) { pThis->OnDrawCheckBoxEx(pDC, rect, bChecked ? 1 : 0, bHighlighted, FALSE, bEnabled); }
+
+void CMFCVisualManager::OnDrawCheckBoxEx(CDC* pDC, CRect rect, int nState, BOOL bHighlighted, BOOL, BOOL bEnabled) {
+    const auto& global = Global();
+    if (bHighlighted) ::DrawFocusRect(Handle(pDC), rect);
+    rect.DeflateRect(1, 1);
+    FillArea(pDC, rect, bEnabled ? global.clrWindow : global.clrBarFace);
+    Frame(pDC, rect, global.clrBarDkShadow, global.clrBarHilite);
+    rect.DeflateRect(1, 1);
+    Frame(pDC, rect, global.clrBarShadow, global.clrBarLight);
+    if (nState == 1) DrawImage(pDC, Check, rect);
+    if (nState == 2) {
+        const HBRUSH hatch = ::CreateHatchBrush(HS_DIAGCROSS, global.clrBtnText);
+        ::FillRect(Handle(pDC), Deflated(rect), hatch);
+        ::DeleteObject(hatch);
+    }
+}
+
+void CMFCVisualManager::OnDrawControlBorder(CWnd* pWndCtrl) {
+    if (!pWndCtrl || !pWndCtrl->m_hWnd) return;
+    CWindowDC dc(pWndCtrl);
+    RECT window{};
+    ::GetWindowRect(pWndCtrl->m_hWnd, &window);
+    const CRect rect(0, 0, window.right - window.left, window.bottom - window.top);
+    Frame(&dc, rect, Global().clrBarDkShadow, Global().clrBarHilite);
+    Frame(&dc, Deflated(rect), Global().clrWindow);
+}
+
+// Symbol: ?OnDrawBrowseButton@CMFCVisualManager@@UEAAHPEAVCDC@@VCRect@@PEAVCMFCEditBrowseCtrl@@W4AFX_BUTTON_STATE@1@AEAK@Z
+extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_1_AEAK_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, void* pEdit, int state, COLORREF& clrText) {
+    const auto& global = Global();
+    Fill(pDC, rect, global.brBtnFace);
+    const CRect frame(rect.left, rect.top - 1, rect.right + 1, rect.bottom + 1);
+    Frame(pDC, frame, global.clrBtnDkShadow);
+    ++rect.left;
+    ::DrawEdge(Handle(pDC), rect, state == CMFCVisualManager::ButtonsIsPressed ? BDR_SUNKENINNER : BDR_RAISEDINNER, BF_RECT);
     return TRUE;
 }
 
-// CMFCVisualManager::OnFillAutoHideButtonBackground(CDC*, CRect, CMFCAutoHideButton*)
-// -- same retail body as OnEraseTabsArea (RVA 0x185680, mfc140u, ICF-folded):
-// fill the rect with the cached COLOR_BTNFACE brush at afxGlobalData+0x120.
-// The button is not touched.
-// Symbol: ?OnFillAutoHideButtonBackground@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCAutoHideButton@@@Z
-extern "C" void MS_ABI impl__OnFillAutoHideButtonBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCAutoHideButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, void* /*pButton*/)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
-}
+// bits of nState, from afxvisualmanager.h
+void CMFCVisualManager::OnDrawSpinButtons(CDC* dc, CRect bounds, int state, BOOL horizontal, CMFCSpinButtonCtrl*) {
+    enum { PressedUp = 0x01, PressedDown = 0x02, Disabled = 0x10 };
+    const auto& global = Global();
+    bounds.DeflateRect(1, 1);
+    Fill(dc, bounds, global.brBarFace);
+    Frame(dc, bounds, global.clrBarHilite);
 
-// Symbol: ?OnFillButtonInterior@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@1@@Z
-extern "C" void MS_ABI impl__OnFillButtonInterior_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarButton__VCRect__W4AFX_BUTTON_STATE_1__Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarButton* pButton, CRect rect, int nState) {
-    if (!pThis || !pDC || !pButton) return;
-    if (pButton->IsKindOf(impl__GetThisClass_CMFCShowAllButton__SAPEAUCRuntimeClass__XZ())) {
-        if (nState == CMFCVisualManager::ButtonsIsHighlighted) VmHighlight(pDC, rect);
-        return;
+    // The first button increases the value.
+    CRect up = bounds, down = bounds;
+    if (horizontal) {
+        up.left = down.right = bounds.right - bounds.Width() / 2;
+    } else {
+        up.bottom = bounds.bottom - bounds.Height() / 2;
+        down.top = up.bottom + 1;
     }
-    if (!pThis->IsToolbarButtonFillEnabled() &&
-        (!pButton->IsKindOf(RUNTIME_CLASS(CMFCToolBarMenuButton)) || !pButton->m_pWndParent ||
-         !pButton->m_pWndParent->IsKindOf(RUNTIME_CLASS(CMFCPopupMenuBar)))) return;
-    if (pButton->IsKindOf(impl__GetThisClass_CMFCOutlookBarPaneButton__SAPEAUCRuntimeClass__XZ()) ||
-        impl__m_bCustomizeMode_CMFCToolBar__1HA || nState == CMFCVisualManager::ButtonsIsHighlighted ||
-        !(pButton->m_nStyle & 0x110000)) return;
-    rect.DeflateRect(2, 2);
-    VmDither(pDC, rect);
+    const int color = state & Disabled ? Gray : Black, pressed = state & (PressedUp | PressedDown);
+    const auto draw = [&](const CRect& rect, int image, bool isPressed) {
+        if (isPressed) Frame(dc, rect, global.clrBarShadow, global.clrBarHilite);
+        else Frame(dc, rect, global.clrBarHilite, global.clrBarShadow);
+        DrawImage(dc, image, rect, color);
+    };
+    draw(up, horizontal ? ArrowRight : ArrowUp, pressed == PressedUp);
+    draw(down, horizontal ? ArrowLeft : ArrowDown, pressed == PressedDown);
 }
+// Symbol: ?OnDrawSpinButtons@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HHPEAVCMFCSpinButtonCtrl@@@Z
+extern "C" void MS_ABI impl__OnDrawSpinButtons_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHPEAVCMFCSpinButtonCtrl___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int nState, BOOL horizontal, CMFCSpinButtonCtrl* pSpinBtn) { pThis->CMFCVisualManager::OnDrawSpinButtons(pDC, rect, nState, horizontal, pSpinBtn); }
 
-// CMFCVisualManager::OnFillCaptionBarButton(CDC*, CMFCCaptionBar*, CRect,
-// BOOL bIsPressed, BOOL bIsHighlighted, BOOL bIsDisabled, BOOL bHasDropDownArrow,
-// BOOL bIsSysButton) -- faithful transcription of the retail body (RVA 0x188810,
-// mfc140u):
-//     if (pBar->[+0x404] == 0) return (COLORREF)-1;   // nothing painted
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x120>);  // COLOR_BTNFACE
-//     return bIsDisabled ? afxGlobalData+0x44   // COLOR_GRAYTEXT
-//                        : afxGlobalData+0x74;  // COLOR_BTNTEXT
-// bIsDisabled is the 7th argument (stack slot 0x60 after the 0x20 prologue
-// shift); bIsPressed / bIsHighlighted / bHasDropDownArrow / bIsSysButton are not
-// read.  +0x404 is the CMFCCaptionBar flag the shadow struct in
-// detail/CMFCCaptionBarSupport.h calls m_bDrawBackground (retail's
-// m_bIsMessageBarMode), the same slot GetCaptionBarTextColor tests.  Retail
-// dereferences pBar unconditionally; the NULL guard is OpenMFC's and takes the
-// flag-clear arm.
-// Symbol: ?OnFillCaptionBarButton@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCCaptionBar@@VCRect@@HHHHH@Z
-extern "C" unsigned long MS_ABI impl__OnFillCaptionBarButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCCaptionBar__VCRect__HHHHH_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCCaptionBar* pBar, CRect rect,
-    int /*bIsPressed*/, int /*bIsHighlighted*/, int bIsDisabled,
-    int /*bHasDropDownArrow*/, int /*bIsSysButton*/)
-{
-    if (!pThis) return static_cast<unsigned long>(-1);
-    const CB* pShadow = reinterpret_cast<const CB*>(pBar);
-    if (pShadow == nullptr || pShadow->m_bDrawBackground == 0) {
-        return static_cast<unsigned long>(-1);
-    }
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
-    return bIsDisabled ? ::GetSysColor(COLOR_GRAYTEXT) : ::GetSysColor(COLOR_BTNTEXT);
-}
+//=============================================================================
+// Alert windows and tooltips
+//=============================================================================
 
-// CMFCVisualManager::OnFillCommandsListBackground(CDC*, CRect, BOOL bIsSelected)
-// -- faithful transcription of the retail body (RVA 0x187320, mfc140u):
-//   bIsSelected:
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0xc0>);  // COLOR_HIGHLIGHT
-//     ::InflateRect(&rect, -1, -1);  rect.bottom--;  rect.right--;
-//     four ::PatBlt(hdc, ..., PATINVERT) calls trace a 1px frame:
-//       (left,        top+1, 1,            bottom-top)
-//       (left,        top,   right-left,   1)
-//       (right,       top,   1,            bottom-top)
-//       (left+1,      bottom, right-left,  1)
-//     return afxGlobalData+0x4c;   // COLOR_HIGHLIGHTTEXT
-//   otherwise:
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x120>);  // COLOR_BTNFACE
-//     return afxGlobalData+0x74;   // COLOR_BTNTEXT
-// Symbol: ?OnFillCommandsListBackground@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@H@Z
-extern "C" unsigned long MS_ABI impl__OnFillCommandsListBackground_CMFCVisualManager__UEAAKPEAVCDC__VCRect__H_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect, int bIsSelected)
-{
-    if (!pThis) return 0;
-    if (!bIsSelected) {
-        VmFillSysColor(pDC, rect, COLOR_BTNFACE);
-        return ::GetSysColor(COLOR_BTNTEXT);
-    }
-    VmFillSysColor(pDC, rect, COLOR_HIGHLIGHT);
-    HDC hdc = VmHdc(pDC);
-    if (hdc != nullptr) {
-        RECT r = VmRect(rect);
-        ::InflateRect(&r, -1, -1);
-        r.bottom -= 1;
-        r.right -= 1;
-        const int cy = r.bottom - r.top;
-        const int cx = r.right - r.left;
-        ::PatBlt(hdc, r.left, r.top + 1, 1, cy, PATINVERT);
-        ::PatBlt(hdc, r.left, r.top, cx, 1, PATINVERT);
-        ::PatBlt(hdc, r.right, r.top, 1, cy, PATINVERT);
-        ::PatBlt(hdc, r.left + 1, r.bottom, cx, 1, PATINVERT);
-    }
-    return ::GetSysColor(COLOR_HIGHLIGHTTEXT);
-}
-
-// CMFCVisualManager::OnFillHeaderCtrlBackground(CMFCHeaderCtrl*, CDC*, CRect)
-// -- faithful transcription of the retail body (RVA 0x188c40, mfc140u):
-//     HBRUSH hbr = pCtrl->[+0x130] != 0 ? <brush at afxGlobalData+0xb0>
-//                                       : <brush at afxGlobalData+0x120>;
-//     ::FillRect(pDC->m_hDC, &rect, hbr);
-// Both cached brushes are CreateSolidBrush(::GetSysColor(COLOR_BTNFACE)) --
-// the first from field +0x28, the second from field +0x60 -- so the two arms
-// paint the same color and the unmodeled CMFCHeaderCtrl +0x130 selector makes
-// no visible difference.
-// Symbol: ?OnFillHeaderCtrlBackground@CMFCVisualManager@@UEAAXPEAVCMFCHeaderCtrl@@PEAVCDC@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnFillHeaderCtrlBackground_CMFCVisualManager__UEAAXPEAVCMFCHeaderCtrl__PEAVCDC__VCRect___Z(
-    CMFCVisualManager* pThis, CMFCHeaderCtrl* /*pCtrl*/, CDC* pDC, CRect rect)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
-}
-
-// CMFCVisualManager::OnFillMiniFrameCaption(CDC*, CRect, CPaneFrameWnd*, BOOL)
-// -- transcription of the retail body (RVA 0x187d80, mfc140u):
-//     CObject* p = pFrameWnd->vftable[+0x360]();          // CPaneFrameWnd::GetPane (0xaf340)
-//     if (p != NULL && !p->IsKindOf(<CRuntimeClass at 0x2deb80>)) p = NULL;
-//     BOOL bAct = (p != NULL) ? TRUE : bActive;            // cmove 0x80(%rsp),%ebx
-//     CBrush br(bAct ? afxGlobalData+0x88 : afxGlobalData+0x8c);
-//     ::FillRect(pDC->m_hDC, &rectCaption, br);
-//     return bAct ? afxGlobalData+0x80 : afxGlobalData+0x90;
-// i.e. COLOR_ACTIVECAPTION / COLOR_INACTIVECAPTION for the fill and
-// COLOR_CAPTIONTEXT / COLOR_INACTIVECAPTIONTEXT for the returned text color.
-// Slot +0x360 of the CPaneFrameWnd vftable (0x2f7b88) holds the GetPane export,
-// and 0x2deb80 is the CRuntimeClass ?GetThisClass@CMFCBaseToolBar@@ returns
-// (read from that getter's `lea`), so a floating toolbar's caption always
-// paints active.  OpenMFC has both pieces: the impl__GetPane_CPaneFrameWnd thunk
-// (docking/CPaneFrameWnd.cpp, side-table backed) and the CMFCBaseToolBar RTTI
-// descriptor (toolbar/RuntimeClasses.cpp).
-// Deviation: retail dispatches GetPane virtually; OpenMFC's CPaneFrameWnd has
-// no matching vtable slot, so the base thunk is called directly and a derived
-// frame's override is not reached.  The NULL guards are OpenMFC's.
-// Symbol: ?OnFillMiniFrameCaption@CMFCVisualManager@@UEAAKPEAVCDC@@VCRect@@PEAVCPaneFrameWnd@@H@Z
-extern "C" unsigned long MS_ABI impl__OnFillMiniFrameCaption_CMFCVisualManager__UEAAKPEAVCDC__VCRect__PEAVCPaneFrameWnd__H_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectCaption, CPaneFrameWnd* pFrameWnd, int bActive)
-{
-    if (!pThis) return 0;
-    if (pFrameWnd != nullptr) {
-        void* pPane = openmfc::detail::Virtual<108>(impl__GetPane_CPaneFrameWnd__UEBAPEAVCWnd__XZ)(pFrameWnd);
-        if (pPane != nullptr &&
-            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-                reinterpret_cast<const CObject*>(pPane),
-                impl__GetThisClass_CMFCBaseToolBar__SAPEAUCRuntimeClass__XZ())) {
-            bActive = TRUE;
-        }
-    }
-    VmFillSysColor(pDC, rectCaption, bActive ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION);
-    return bActive ? ::GetSysColor(COLOR_CAPTIONTEXT) : ::GetSysColor(COLOR_INACTIVECAPTIONTEXT);
-}
-
-// CMFCVisualManager::OnFillOutlookBarCaption(CDC*, CRect, COLORREF&) --
-// faithful transcription of the retail body (RVA 0x18aee0, mfc140u):
-//     pDC->FillSolidRect(&rectCaption, afxGlobalData+0x64);  // COLOR_BTNSHADOW
-//     clrText = afxGlobalData+0x68;                          // COLOR_BTNHIGHLIGHT
-// Symbol: ?OnFillOutlookBarCaption@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@AEAK@Z
-extern "C" void MS_ABI impl__OnFillOutlookBarCaption_CMFCVisualManager__UEAAXPEAVCDC__VCRect__AEAK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectCaption, unsigned long& clrText)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rectCaption, COLOR_BTNSHADOW);
-    clrText = ::GetSysColor(COLOR_BTNHIGHLIGHT);
-}
-
-// CMFCVisualManager::OnFillOutlookPageButton(CDC*, const CRect&, BOOL, BOOL,
-// COLORREF&) -- faithful transcription of the retail body (RVA 0x188380,
-// mfc140u):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x120>);  // COLOR_BTNFACE
-//     clrText = afxGlobalData+0x74;                                   // COLOR_BTNTEXT
-// The two BOOLs are read into registers but never used by the base body.
-// Symbol: ?OnFillOutlookPageButton@CMFCVisualManager@@UEAAXPEAVCDC@@AEBVCRect@@HHAEAK@Z
-extern "C" void MS_ABI impl__OnFillOutlookPageButton_CMFCVisualManager__UEAAXPEAVCDC__AEBVCRect__HHAEAK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, const CRect& rect, int /*bIsHighlighted*/,
-    int /*bIsPressed*/, unsigned long& clrText)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
-    clrText = ::GetSysColor(COLOR_BTNTEXT);
-}
-
-// CMFCVisualManager::OnFillPopupWindowBackground(CDC*, CRect) -- same retail
-// body as OnEraseTabsArea (RVA 0x185680, mfc140u, ICF-folded; it is also the
-// virtual sitting at CMFCVisualManager vftable +0x3c8):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x120>);  // COLOR_BTNFACE
 // Symbol: ?OnFillPopupWindowBackground@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillPopupWindowBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
+    CMFCVisualManager* pThis, CDC* pDC, CRect rect) { Fill(pDC, rect, Global().brBarFace); }
+void CMFCVisualManager::OnDrawPopupWindowBorder(CDC* pDC, CRect rect) {
+    Frame(pDC, rect, Global().clrBarLight, Global().clrBarDkShadow);
+    Frame(pDC, Deflated(rect), Global().clrBarHilite, Global().clrBarShadow);
+}
+COLORREF CMFCVisualManager::OnDrawPopupWindowCaption(CDC* pDC, CRect rectCaption, CMFCDesktopAlertWnd*) {
+    Fill(pDC, rectCaption, Global().clrActiveCaption);
+    return Global().clrCaptionText;
+}
+// Symbol: ?OnErasePopupWindowButton@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCMFCDesktopAlertWndButton@@@Z
+extern "C" void MS_ABI impl__OnErasePopupWindowButton_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCMFCDesktopAlertWndButton___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton) {}
+void CMFCVisualManager::OnDrawPopupWindowButtonBorder(CDC* pDC, CRect rectClient, CMFCDesktopAlertWndButton* pButton) {
+    const auto& global = Global();
+    if (ButtonMembers::IsPressed(pButton)) {
+        Frame(pDC, rectClient, global.clrBarDkShadow, global.clrBarLight);
+        Frame(pDC, Deflated(rectClient), global.clrBarShadow, global.clrBarHilite);
+    } else {
+        Frame(pDC, rectClient, global.clrBarLight, global.clrBarDkShadow);
+        Frame(pDC, Deflated(rectClient), global.clrBarHilite, global.clrBarShadow);
+    }
+}
+
+// Symbol: ?GetToolTipInfo@CMFCVisualManager@@UEAAHAEAVCMFCToolTipInfo@@I@Z
+extern "C" int MS_ABI impl__GetToolTipInfo_CMFCVisualManager__UEAAHAEAVCMFCToolTipInfo__I_Z(
+    CMFCVisualManager* pThis, CMFCToolTipInfo& params, unsigned int nType) {
+    params = CMFCToolTipInfo();
+    return TRUE;
+}
+
+// Symbol: ?OnFillToolTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolTipCtrl@@VCRect@@AEAK3@Z
+extern "C" void MS_ABI impl__OnFillToolTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolTipCtrl__VCRect__AEAK3_Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pToolTip, CRect rect,
+    unsigned long& clrText, unsigned long& clrLine) {
+    const HTHEME theme = pThis->Theme(CMFCBaseVisualManager::Tooltip);
+    if (!theme) {
+        ::FillRect(Handle(pDC), rect, ::GetSysColorBrush(COLOR_INFOBK));
+        return;
+    }
+    ::DrawThemeBackground(theme, Handle(pDC), TTP_STANDARD, 0, rect, nullptr);
+    ::GetThemeColor(theme, TTP_STANDARD, 0, TMT_TEXTCOLOR, &clrText);
+    ::GetThemeColor(theme, TTP_STANDARD, 0, TMT_EDGEDKSHADOWCOLOR, &clrLine);
+}
+
+// Symbol: ?DrawTextOnGlass@CMFCVisualManager@@UEAAHPEAVCDC@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@VCRect@@KHK@Z
+extern "C" int MS_ABI impl__DrawTextOnGlass_CMFCVisualManager__UEAAHPEAVCDC__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+    CMFCVisualManager* pThis, CDC* pDC, const CString& strText, CRect rect,
+    unsigned long dwFlags, int nGlowSize, unsigned long clrText) {
+    return impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+        &Global(), pThis->Theme(CMFCBaseVisualManager::Window), pDC, 0, 0, strText, rect, dwFlags, nGlowSize, clrText);
+}
+
+//=============================================================================
+// Ribbon
+//=============================================================================
+
+namespace {
+using openmfc::ribbon_side::State;
+
+constexpr DWORD hideElements = 0x0001;   // AFX_RIBBONBAR_HIDE_ELEMENTS of afxribbonbar.h
+
+// Sunken while an element is pressed, dropped down or checked, raised while it is hot.
+void ElementBorder(CDC* dc, const CMFCRibbonElementState& state, const CRect& rect) {
+    const auto& global = Global();
+    if (state.bIsPressed || state.bIsDroppedDown || state.bIsChecked) Frame(dc, rect, global.clrBarShadow, global.clrBarHilite);
+    else Frame(dc, rect, global.clrBarHilite, global.clrBarShadow);
+}
+bool IsHot(const CMFCRibbonElementState& state) { return state.bIsHighlighted || state.bIsFocused; }
+}
+
+namespace {
+CString WindowText(HWND window) {
+    std::vector<wchar_t> buffer(::GetWindowTextLengthW(window) + 1);
+    return CString(buffer.data(), ::GetWindowTextW(window, buffer.data(), static_cast<int>(buffer.size())));
+}
+
+HICON SmallIcon(HWND window) {
+    for (const WPARAM size : {ICON_SMALL, ICON_BIG})
+        if (const auto icon = ::SendMessageW(window, WM_GETICON, size, 0)) return reinterpret_cast<HICON>(icon);
+    if (const auto icon = ::GetClassLongPtrW(window, GCLP_HICONSM)) return reinterpret_cast<HICON>(icon);
+    return ::LoadIconW(nullptr, IDI_APPLICATION);
+}
+}
+
+COLORREF CMFCVisualManager::OnDrawRibbonTabsFrame(CDC* pDC, CMFCRibbonBar*, CRect rectTab) {
+    const PenScope pen(pDC, Global().clrBarShadow);
+    pen.Line(rectTab.left, rectTab.top, rectTab.right, rectTab.top);
+    return CLR_INVALID;
+}
+
+void CMFCVisualManager::OnDrawRibbonCategory(CDC* pDC, CMFCRibbonCategory* pCategory, CRect rect) {
+    const CRect whole = rect;
+    rect.right -= 2;
+    rect.bottom -= 2;
+    Fill(pDC, rect, Global().brBarFace);
+    if (!pCategory) return;
+    const CRect tab = openmfc::ribbon_side::Rect(openmfc::ribbon_bar::Tab(pCategory));
+    {
+        const PenScope pen(pDC, Global().clrBarShadow);
+        // The line is open below the tab of the category.
+        pen.Line(rect.left, rect.top, tab.left + 1, rect.top);
+        pen.Move(tab.right - 2, rect.top);
+        pen.To(rect.right, rect.top);
+        pen.To(rect.right, rect.bottom);
+        pen.To(rect.left, rect.bottom);
+        pen.To(rect.left, rect.top);
+    }
+    Highlight(pDC, whole);
+}
+
+COLORREF CMFCVisualManager::OnDrawRibbonCategoryTab(CDC* pDC, CMFCRibbonTab* tab, BOOL active) {
+    const auto& global = Global();
+    if (!tab) return CLR_INVALID;
+    const auto& state = State(tab);
+    const auto* bar = state.pRibbonBar;
+    const auto* category = tab->GetParentCategory();
+    if (bar && (bar->m_dwHideFlags & hideElements)) active = FALSE;
+    const bool hot = state.bIsHighlighted != FALSE;
+    CRect rect = state.rect;
+    rect.top += 3;
+    const int right = rect.right - 2;
+
+    // Truncated tabs get a line between them that is darker the less they show.
+    if (const int ratio = bar ? bar->m_nTabTruncateRatio : 0; ratio > 0) {
+        const PenScope pen(pDC, impl__PixelAlpha_CDrawingManager__SAKKH_Z(global.clrBarFace, 100 - ratio / 2));
+        pen.Line(right + 1, rect.top, right + 1, rect.bottom);
+    }
+    if (!active && !hot) return global.clrBarText;
+
+    const POINT outline[] = {{rect.left, rect.bottom}, {rect.left + 1, rect.bottom - 1}, {rect.left + 1, rect.top + 2}, {rect.left + 3, rect.top},
+                             {right - 3, rect.top}, {right - 1, rect.top + 2}, {right - 1, rect.bottom - 1}, {right, rect.bottom}};
+    const HDC dc = Handle(pDC);
+    const PenScope pen(pDC, global.clrBarShadow);
+    if (active) {
+        const HRGN region = ::CreatePolygonRgn(outline, _countof(outline), ALTERNATE);
+        ::SelectClipRgn(dc, region);
+        ::DeleteObject(region);
+        const CRect face(rect.left, rect.top, right, rect.bottom);
+        const COLORREF color = state.bIsFocused ? CLR_INVALID : RibbonCategoryColorToRGB(static_cast<AFX_RibbonCategoryColor>(category ? OpenMfcCategoryContext(category).color : tab->m_Color));
+        if (state.bIsFocused) Fill(pDC, face, global.clrBarHilite);
+        else if (color != CLR_INVALID) Fill(pDC, face, color);
+        else Fill(pDC, face, hot ? global.brWindow : global.brBarFace);
+        ::SelectClipRgn(dc, nullptr);
+    }
+    ::Polyline(dc, outline, _countof(outline));
+    return global.clrBarText;
+}
+
+void CMFCVisualManager::OnDrawRibbonCategoryScroll(CDC* pDC, CMFCRibbonCategoryScroll* pScroll) {
+    const auto* element = openmfc::ribbon_side::Element(pScroll);
+    if (!element) return;
+    CRect rect = State(element).rect;
+    --rect.bottom;
+    Fill(pDC, rect, Global().brBarFace);
+    if (State(element).bIsHighlighted) Highlight(pDC, rect);
+    DrawImage(pDC, pScroll->left ? ArrowLeftLarge : ArrowRightLarge, rect);
+    Frame(pDC, rect, Global().clrBarShadow);
+}
+// Symbol: ?OnDrawRibbonCategoryScroll@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCRibbonCategoryScroll@@@Z
+extern "C" void MS_ABI impl__OnDrawRibbonCategoryScroll_CMFCVisualManager__UEAAXPEAVCDC__PEAVCRibbonCategoryScroll___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonCategoryScroll* pScroll) { pThis->CMFCVisualManager::OnDrawRibbonCategoryScroll(pDC, pScroll); }
+
+unsigned long CMFCVisualManager::OnDrawRibbonCategoryCaption(CDC* pDC, CMFCRibbonContextCaption* caption) {
+    if (caption) {
+        const COLORREF color = RibbonCategoryColorToRGB(static_cast<AFX_RibbonCategoryColor>(caption->color));
+        if (color != CLR_INVALID) Fill(pDC, State(caption).rect, color);
+    }
+    return Global().clrBarText;
+}
+
+// Symbol: ?RibbonCategoryColorToRGB@CMFCVisualManager@@UEAAKW4AFX_RibbonCategoryColor@@@Z
+extern "C" unsigned long MS_ABI impl__RibbonCategoryColorToRGB_CMFCVisualManager__UEAAKW4AFX_RibbonCategoryColor___Z(
+    CMFCVisualManager* pThis, int nColor) {
+    switch (static_cast<int>(nColor)) {
+    case 1: return RGB(255, 160, 160);   // AFX_CategoryColor_Red, and so on
+    case 2: return RGB(239, 189, 55);
+    case 3: return RGB(253, 229, 27);
+    case 4: return RGB(113, 190, 89);
+    case 5: return RGB(128, 181, 196);
+    case 6: return RGB(114, 163, 224);
+    case 7: return RGB(214, 178, 209);
+    }
+    return CLR_INVALID;
+}
+
+COLORREF CMFCVisualManager::OnDrawRibbonPanel(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectPanel, CRect) {
+    const auto& global = Global();
+    if (pPanel && OpenMfcPanelHighlighted(pPanel)) Highlight(pDC, rectPanel);
+    Frame(pDC, rectPanel, global.clrBarHilite);
+    rectPanel.OffsetRect(-1, -1);
+    Frame(pDC, rectPanel, global.clrBarShadow);
+    return global.clrBarText;
+}
+
+void CMFCVisualManager::OnDrawRibbonPanelCaption(CDC* pDC, CMFCRibbonPanel* pPanel, CRect rectCaption) {
+    if (!pPanel) return;
+    const auto& global = Global();
+    const bool active = OpenMfcPanelHighlighted(pPanel);
+    rectCaption.DeflateRect(1, 1);
+    rectCaption.right -= 2;
+    Fill(pDC, rectCaption, active ? global.clrActiveCaption : global.clrInactiveCaption);
+    const COLORREF old = ::SetTextColor(Handle(pDC), active ? global.clrCaptionText : global.clrInactiveCaptionText);
+    Text(pDC, pPanel->GetName(), rectCaption, DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    ::SetTextColor(Handle(pDC), old);
+}
+
+namespace {
+void ButtonWithImage(CMFCVisualManager* manager, CDC* dc, CMFCRibbonButton* button, int image) {
+    manager->OnFillRibbonButton(dc, button);
+    if (image < 0) return;
+    DrawImage(dc, image, State(button).rect, State(button).bIsDisabled ? Gray : Black);
+    manager->OnDrawRibbonButtonBorder(dc, button);
+}
+}
+
+// Symbol: ?OnDrawRibbonLaunchButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonLaunchButton@@PEAVCMFCRibbonPanel@@@Z
+extern "C" void MS_ABI impl__OnDrawRibbonLaunchButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonLaunchButton__PEAVCMFCRibbonPanel___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CMFCRibbonPanel* pPanel) { if (pButton) ButtonWithImage(pThis, pDC, pButton, LaunchArrow); }
+
+void CMFCVisualManager::OnDrawRibbonCaptionButton(CDC* pDC, CMFCRibbonCaptionButton* button) {
+    if (!button) return;
+    int image = -1;
+    switch (button->GetID()) {
+    case SC_CLOSE: image = Close; break;
+    case SC_MINIMIZE: image = Minimize; break;
+    case SC_MAXIMIZE: image = Maximize; break;
+    case SC_RESTORE: image = Restore; break;
+    }
+    ButtonWithImage(this, pDC, button, image);
+}
+
+void CMFCVisualManager::OnDrawRibbonDefaultPaneButton(CDC* pDC, CMFCRibbonButton* button) { OnDrawRibbonDefaultPaneButtonContext(pDC, button); }
+void CMFCVisualManager::OnDrawRibbonDefaultPaneButtonContext(CDC* pDC, CMFCRibbonButton* button) {
+    if (!pDC || !button) return;
+    const auto& state = State(button);
+    const CRect rect = state.rect;
+    const int center = (rect.left + rect.right) / 2;
+    button->DrawImage(pDC, CMFCRibbonBaseElement::RibbonImageLarge, CRect(CPoint(center - 16, rect.top + 2), CSize(32, 32)));
+
+    const CString text = button->GetText();
+    if (text.IsEmpty()) return;
+    CRect line = rect;
+    line.top += 40;
+    if (line.top >= line.bottom) return;
+    Text(pDC, text, line, DT_CENTER | DT_SINGLELINE);
+    SIZE extent{};
+    ::GetTextExtentPoint32W(Handle(pDC), text.GetString(), text.GetLength(), &extent);
+    const CSize size = ImageSize();
+    CRect arrow(CPoint((rect.left + rect.right - size.cx) / 2, line.top + extent.cy + 2), size);
+    if (arrow.bottom > rect.bottom) return;
+    CRect light = arrow;
+    light.OffsetRect(0, 1);
+    DrawImage(pDC, ArrowDown, light, White);
+    DrawImage(pDC, ArrowDown, arrow, state.bIsDisabled ? Gray : Black);
+}
+// Symbol: ?OnDrawRibbonDefaultPaneButtonIndicator@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@HH@Z
+extern "C" void MS_ABI impl__OnDrawRibbonDefaultPaneButtonIndicator_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect__HH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect, int bIsSelected, int bHighlighted) {
+    rect.left = rect.right - rect.Height();
+    const CRect box = Deflated(rect);
+    Fill(pDC, box, Global().brBarFace);
+    Frame(pDC, box, Global().clrBarShadow);
+    CRect light = box;
+    light.OffsetRect(0, 1);
+    DrawImage(pDC, ArrowDown, light, White);
+    DrawImage(pDC, ArrowDown, box);
 }
 
 // Symbol: ?OnFillRibbonButton@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCRibbonButton@@@Z
 extern "C" unsigned long MS_ABI impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
     CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton) {
-    using namespace openmfc::detail::visual;
-    return DrawRibbon(pDC, pButton, RibbonPart::Fill);
+    if (!pButton) return CLR_INVALID;
+    const auto& state = State(pButton);
+    if (IsEdit(pButton)) {
+        CRect rect = state.rect;
+        rect.left = pButton->m_rectCommand.left;
+        if (state.bIsHighlighted) Fill(pDC, pButton->m_rectCommand, Global().brWindow);
+        else Highlight(pDC, pButton->m_rectCommand);
+        Frame(pDC, rect, Global().clrBarShadow);
+    } else if (state.bIsChecked && !state.bIsHighlighted) {
+        Fill(pDC, state.rect, Global().brLight);
+    }
+    return CLR_INVALID;
+}
+// Symbol: ?OnFillRibbonMainPanelButton@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCRibbonButton@@@Z
+extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton) { return pThis->OnFillRibbonButton(pDC, pButton); }
+
+void CMFCVisualManager::OnDrawRibbonButtonBorder(CDC* pDC, CMFCRibbonButton* button) {
+    if (!button || IsEdit(button)) return;
+    const auto& state = State(button);
+    if (!IsHot(state) && !state.bIsChecked && !state.bIsDroppedDown) return;
+    const CRect rect = state.rect;
+    ElementBorder(pDC, state, rect);
+    const CRect& menu = button->m_rectMenu;
+    if (menu.IsRectEmpty()) return;
+    const PenScope pen(pDC, Global().penBarShadow);
+    if (button->m_bMenuOnBottom) pen.Line(menu.left, menu.top, menu.right, menu.top);
+    else pen.Line(menu.left, menu.top, menu.left, menu.bottom);
+}
+void CMFCVisualManager::OnDrawRibbonMainPanelButtonBorder(CDC* pDC, CMFCRibbonButton* button) { OnDrawRibbonButtonBorder(pDC, button); }
+
+// Symbol: ?OnDrawRibbonGalleryButton@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonGalleryIcon@@@Z
+extern "C" void MS_ABI impl__OnDrawRibbonGalleryButton_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonGalleryIcon___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonGalleryIcon* pButton) {
+    if (!pButton) return;
+    pThis->OnFillRibbonButton(pDC, pButton);
+    pThis->OnDrawRibbonButtonBorder(pDC, pButton);
 }
 
+// Symbol: ?OnDrawRibbonMenuCheckFrame@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonButton@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnDrawRibbonMenuCheckFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonButton__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton, CRect rect) {
+    Fill(pDC, rect, Global().brBtnFace);
+    Frame(pDC, rect, Global().clrBtnShadow, Global().clrBtnHilite);
+}
+
+// Symbol: ?GetRibbonEditBackgroundColor@CMFCVisualManager@@UEAAKPEAVCMFCRibbonRichEditCtrl@@HHH@Z
+extern "C" unsigned long MS_ABI impl__GetRibbonEditBackgroundColor_CMFCVisualManager__UEAAKPEAVCMFCRibbonRichEditCtrl__HHH_Z(
+    CMFCVisualManager* pThis, void* pEdit, int bIsHighlighted, int bIsPaneHighlighted, int bIsDisabled) { return bIsHighlighted && !bIsDisabled ? Global().clrWindow : Global().clrBarFace; }
 // Symbol: ?OnFillRibbonEdit@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonRichEditCtrl@@VCRect@@HHHAEAK33@Z
 extern "C" void MS_ABI impl__OnFillRibbonEdit_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonRichEditCtrl__VCRect__HHHAEAK33_Z(
     CMFCVisualManager* pThis, CDC* pDC, void* pEdit, CRect rect,
     int bIsHighlighted, int bIsPaneHighlighted, int bIsDisabled,
     unsigned long& clrText, unsigned long& clrSelBackground, unsigned long& clrSelText) {
-    if (!pThis || !pDC) return;
-    bool focused = bIsHighlighted && !bIsDisabled;
-    VmFillSysColor(pDC, rect, focused ? COLOR_WINDOW : COLOR_BTNFACE);
-    if (!focused) VmHighlight(pDC, rect);
+    if (bIsHighlighted && !bIsDisabled) {
+        Fill(pDC, rect, Global().brWindow);
+    } else {
+        Fill(pDC, rect, Global().brBarFace);
+        Highlight(pDC, rect);
+    }
 }
 
-// CMFCVisualManager::OnFillRibbonMainPanelButton(CDC*, CMFCRibbonButton*) --
-// faithful transcription of the retail body (RVA 0x18d3a0, mfc140u), which is
-// three instructions:
-//     mov (%rcx),%rax ; mov 0x480(%rax),%rax ; jmp <cfg dispatch>
-// i.e. an unconditional tail-call through CMFCVisualManager vftable +0x480.
-// That slot holds OnFillRibbonButton (verified: the vftable at 0x31c128 stores
-// 0x18d090 there, which is the OnFillRibbonButton export).  OpenMFC's
-// CMFCVisualManager declares no such virtual, so the base thunk is called
-// directly -- a derived visual manager's override is therefore NOT picked up,
-// which is a deviation from retail's virtual dispatch.
-// Symbol: ?OnFillRibbonMainPanelButton@CMFCVisualManager@@UEAAKPEAVCDC@@PEAVCMFCRibbonButton@@@Z
-extern "C" unsigned long MS_ABI impl__OnFillRibbonMainPanelButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonButton* pButton)
-{
-    return openmfc::detail::Virtual<144>(impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z)(pThis, pDC, pButton);
+void CMFCVisualManager::OnDrawRibbonCaption(CDC* pDC, CMFCRibbonBar* bar, CRect rectCaption, CRect rectText) {
+    if (!Handle(pDC) || !bar || !bar->m_hWnd) return;
+    const HWND frame = ::GetParent(bar->m_hWnd);
+
+    // A frame without a border has no caption that the ribbon replaces, so no icon.
+    if (::GetWindowLongW(frame, GWL_STYLE) & (WS_BORDER | WS_DLGFRAME | WS_THICKFRAME)) {
+        const CSize size(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
+        const int space = std::max((rectCaption.Height() - static_cast<int>(size.cy)) / 2, 0), margin = std::min(space, 5);
+        if (const HICON icon = SmallIcon(frame))
+            ::DrawIconEx(Handle(pDC), rectCaption.left + margin, rectCaption.top + space, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
+        const int width = std::min<int>(rectCaption.Height(), size.cx + 2 * 5);
+        rectText.left = std::max<int>(rectText.left, rectCaption.left + width);
+    }
+
+    const CString title = WindowText(frame);
+    const TextScope scope(pDC, CLR_INVALID, Handle(Global().fontBold));
+    if (title.IsEmpty() || rectText.IsRectEmpty()) return;
+    SIZE extent{};
+    ::GetTextExtentPoint32W(Handle(pDC), title.GetString(), title.GetLength(), &extent);
+    if (extent.cx < rectText.Width()) {
+        rectText.left += (rectText.Width() - extent.cx) / 2;
+        rectText.right = rectText.left + extent.cx;
+    }
+    DrawTextOnGlass(pDC, title, rectText, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX, 0, CLR_INVALID);
 }
 
-// CMFCVisualManager::OnFillRibbonMenuFrame(CDC*, CMFCRibbonMainPanel*, CRect)
-// -- faithful transcription of the retail body (RVA 0x18da70, mfc140u):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x110>);
-// where that brush is CreateSolidBrush(afxGlobalData+0x78) == COLOR_WINDOW.
-// The panel pointer is not touched.
+unsigned long CMFCVisualManager::OnDrawRibbonButtonsGroup(CDC*, CMFCRibbonButtonsGroup*, CRect) { return CLR_INVALID; }
+
+// Symbol: ?OnDrawDefaultRibbonImage@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@HHH@Z
+extern "C" void MS_ABI impl__OnDrawDefaultRibbonImage_CMFCVisualManager__UEAAXPEAVCDC__VCRect__HHH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, CRect rectImage, int bIsDisabled, int bIsPressed, int bIsHighlighted) {
+    const CPoint center = rectImage.CenterPoint();
+    const CRect rect(center.x - 5, center.y - 5, center.x + 6, center.y + 6);
+    if (bIsDisabled) Ellipse(pDC, rect, Global().clrGrayedText, Global().clrBtnShadow);
+    else Ellipse(pDC, rect, RGB(160, 208, 128), RGB(71, 117, 44));
+}
+
+void CMFCVisualManager::OnDrawRibbonApplicationButton(CDC* pDC, CMFCRibbonButton* button) {
+    if (!button) return;
+    const auto& state = State(button);
+    const auto& global = Global();
+    Ellipse(pDC, Deflated(CRect(state.rect), 2), state.bIsPressed || state.bIsDroppedDown ? global.clrBarLight : global.clrBarFace,
+            IsHot(state) ? global.clrBarDkShadow : global.clrBarShadow);
+}
+
+void CMFCVisualManager::OnDrawRibbonMainPanelFrame(CDC* pDC, CMFCRibbonMainPanel*, CRect rect) {
+    Frame(pDC, rect, Global().clrBarShadow);
+    rect.InflateRect(1, 1);
+    Frame(pDC, rect, Global().clrBarHilite);
+}
 // Symbol: ?OnFillRibbonMenuFrame@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonMainPanel@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillRibbonMenuFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonMainPanel* /*pPanel*/, CRect rect)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_WINDOW);
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect) { Fill(pDC, rect, Global().brWindow); }
+// Symbol: ?OnDrawRibbonRecentFilesFrame@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonMainPanel@@VCRect@@@Z
+extern "C" void MS_ABI impl__OnDrawRibbonRecentFilesFrame_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonMainPanel__VCRect___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonMainPanel* pPanel, CRect rect) {
+    Fill(pDC, rect, Global().brBtnFace);
+    rect.right = rect.left + 2;
+    Frame(pDC, rect, Global().clrBtnShadow, Global().clrBtnHilite);
+}
+void CMFCVisualManager::OnDrawRibbonLabel(CDC*, CMFCRibbonLabel*, CRect) {}
+void CMFCVisualManager::OnDrawRibbonGalleryBorder(CDC* pDC, CMFCRibbonGallery*, CRect rect) { Frame(pDC, rect, Global().clrBarShadow); }
+
+// Symbol: ?OnDrawRibbonColorPaletteBox@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonColorButton@@PEAVCMFCRibbonGalleryIcon@@KVCRect@@HHHHH@Z
+extern "C" void MS_ABI impl__OnDrawRibbonColorPaletteBox_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonColorButton__PEAVCMFCRibbonGalleryIcon__KVCRect__HHHHH_Z(
+    CMFCVisualManager* pThis, CDC* pDC, void* pColorButton, void* pIcon, unsigned long color,
+    CRect rect, int bDrawTopEdge, int bDrawBottomEdge, int bIsHighlighted, int bIsChecked, int bIsDisabled) {
+    const auto& global = Global();
+    CRect box = rect;
+    if (bIsHighlighted || bIsChecked) {
+        Fill(pDC, rect, global.brLight);
+        box.DeflateRect(2, 2);
+    } else {
+        box.DeflateRect(1, 0);
+    }
+    if (color != CLR_INVALID) Fill(pDC, box, color);
+
+    // Neighbouring boxes share their upper and lower edges.
+    if (bDrawTopEdge && bDrawBottomEdge) {
+        Frame(pDC, rect, global.clrBtnShadow);
+    } else {
+        const PenScope pen(pDC, global.clrBtnShadow);
+        pen.Line(rect.left, rect.top, rect.left, rect.bottom);
+        pen.Line(rect.right - 1, rect.top, rect.right - 1, rect.bottom);
+        if (bDrawTopEdge) pen.Line(rect.left, rect.top, rect.right, rect.top);
+        if (bDrawBottomEdge) pen.Line(rect.left, rect.bottom - 1, rect.right, rect.bottom - 1);
+    }
+    if (bIsHighlighted) Frame(pDC, rect, global.clrBarHilite, global.clrBarShadow);
+    else if (bIsChecked) Frame(pDC, rect, global.clrBarShadow, global.clrBarHilite);
 }
 
-// CMFCVisualManager::OnFillRibbonQuickAccessToolBarPopup(CDC*,
-// CMFCRibbonPanelMenuBar*, CRect) -- faithful transcription of the retail body
-// (RVA 0x18e670, mfc140u):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x120>);  // COLOR_BTNFACE
-// The menu bar pointer is not touched.
+COLORREF CMFCVisualManager::OnDrawRibbonStatusBarPane(CDC* pDC, CMFCRibbonStatusBar*, CMFCRibbonStatusBarPane* pane) {
+    if (!pane || !State(pane).bIsHighlighted) return CLR_INVALID;
+    const auto& global = Global();
+    const CRect rect = Deflated(CRect(State(pane).rect));
+    if (State(pane).bIsPressed) Frame(pDC, rect, global.clrBarShadow, global.clrBarHilite);
+    else Frame(pDC, rect, global.clrBarHilite, global.clrBarShadow);
+    return CLR_INVALID;
+}
+// Symbol: ?GetRibbonStatusBarTextColor@CMFCVisualManager@@UEAAKPEAVCMFCRibbonStatusBar@@@Z
+extern "C" unsigned long MS_ABI impl__GetRibbonStatusBarTextColor_CMFCVisualManager__UEAAKPEAVCMFCRibbonStatusBar___Z(
+    CMFCVisualManager* pThis, CMFCRibbonStatusBar* pStatusBar) { return Global().clrBarText; }
+// Symbol: ?GetRibbonHyperlinkTextColor@CMFCVisualManager@@UEAAKPEAVCMFCRibbonLinkCtrl@@@Z
+extern "C" unsigned long MS_ABI impl__GetRibbonHyperlinkTextColor_CMFCVisualManager__UEAAKPEAVCMFCRibbonLinkCtrl___Z(
+    CMFCVisualManager* pThis, void* pLink) {
+    const auto& global = Global();
+    if (!pLink) return global.clrHotLinkNormalText;
+    const auto& state = State(openmfc::ribbon_side::Element(pLink));
+    if (state.bIsDisabled) return global.clrGrayedText;
+    return state.bIsHighlighted ? global.clrHotLinkHoveredText : global.clrHotLinkNormalText;
+}
+
+// Symbol: ?GetRibbonSliderColors@CMFCVisualManager@@UEAAXPEAVCMFCRibbonSlider@@HHHAEAK1@Z
+extern "C" void MS_ABI impl__GetRibbonSliderColors_CMFCVisualManager__UEAAXPEAVCMFCRibbonSlider__HHHAEAK1_Z(
+    CMFCVisualManager* pThis, CMFCRibbonSlider* pSlider, int bIsHighlighted, int bIsPressed,
+    int bIsDisabled, unsigned long& clrLine, unsigned long& clrFill) {
+    const auto& global = Global();
+    clrLine = bIsDisabled ? global.clrBarShadow : global.clrBarDkShadow;
+    clrFill = !bIsHighlighted ? global.clrBarFace : bIsPressed ? global.clrBarShadow : global.clrBarHilite;
+}
+
+void CMFCVisualManager::OnDrawRibbonSliderZoomButton(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsZoomOut, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled) {
+    COLORREF line = 0, fill = 0;
+    GetRibbonSliderColors(pSlider, bIsHighlighted, bIsPressed, bIsDisabled, line, fill);
+    const CPoint center = rect.CenterPoint();
+    Ellipse(pDC, CRect(center.x - 7, center.y - 7, center.x + 8, center.y + 8), fill, line);
+    const PenScope pen(pDC, line);
+    pen.Line(center.x - 3, center.y, center.x + 4, center.y);
+    if (!bIsZoomOut) pen.Line(center.x, center.y - 3, center.x, center.y + 4);
+}
+
+void CMFCVisualManager::OnDrawRibbonSliderChannel(CDC* pDC, CMFCRibbonSlider*, CRect rect) {
+    rect.InflateRect(0, 1);
+    Frame(pDC, rect, Global().clrBarShadow, Global().clrBarHilite);
+}
+
+void CMFCVisualManager::OnDrawRibbonSliderThumb(CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect, BOOL bIsHighlighted, BOOL bIsPressed, BOOL bIsDisabled) {
+    COLORREF line = 0, fill = 0;
+    GetRibbonSliderColors(pSlider, bIsHighlighted, bIsPressed, bIsDisabled, line, fill);
+    const CPoint center = rect.CenterPoint();
+    const int left = rect.left + 1, right = rect.right - 1, width = right - left;
+    const POINT shape[] = {{left, center.y - width}, {left, center.y + width - width / 2}, {(left + right) / 2, center.y + width},
+                           {right, center.y + width - width / 2}, {right, center.y - width}};
+    const PenScope pen(pDC, line);
+    const HBRUSH brush = ::CreateSolidBrush(fill);
+    const HGDIOBJ old = ::SelectObject(Handle(pDC), brush);
+    ::Polygon(Handle(pDC), shape, _countof(shape));
+    ::SelectObject(Handle(pDC), old);
+    ::DeleteObject(brush);
+}
+
+void CMFCVisualManager::OnDrawRibbonProgressBar(CDC* pDC, CMFCRibbonProgressBar*, CRect rectProgress, CRect rectChunk, BOOL) {
+    if (!rectChunk.IsRectEmpty()) Fill(pDC, rectChunk, Global().brHilite);
+    Frame(pDC, rectProgress, Global().clrBarShadow, Global().clrBarHilite);
+}
+
 // Symbol: ?OnFillRibbonQuickAccessToolBarPopup@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonPanelMenuBar@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnFillRibbonQuickAccessToolBarPopup_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonPanelMenuBar__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* /*pMenuBar*/, CRect rect)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
+    CMFCVisualManager* pThis, CDC* pDC, void* pMenuBar, CRect rect) { Fill(pDC, rect, Global().brBarFace); }
+void CMFCVisualManager::OnDrawRibbonQuickAccessToolBarSeparator(CDC* pDC, CMFCRibbonSeparator*, CRect rect) {
+    Frame(pDC, rect, Global().clrBarShadow, Global().clrBarHilite);
 }
 
-// CMFCVisualManager::OnFillSplitterBackground(CDC*, CSplitterWndEx*, CRect) --
-// faithful transcription of the retail body (RVA 0x189fe0, mfc140u):
-//     pDC->FillSolidRect(&rect, afxGlobalData+0x60);   // COLOR_BTNFACE
-// The splitter pointer is not touched.
-// Symbol: ?OnFillSplitterBackground@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCSplitterWndEx@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnFillSplitterBackground_CMFCVisualManager__UEAAXPEAVCDC__PEAVCSplitterWndEx__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* /*pSplitterWnd*/, CRect rect)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_BTNFACE);
-}
-
-// Symbol: ?OnFillTab@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@PEAVCBrush@@HHPEBVCMFCBaseTabCtrl@@@Z
-extern "C" void MS_ABI impl__OnFillTab_CMFCVisualManager__UEAAXPEAVCDC__VCRect__PEAVCBrush__HHPEBVCMFCBaseTabCtrl___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rectFill, CBrush* pbrFill,
-    int iTab, int bIsActive, const CMFCBaseTabCtrl* pTabWnd) {
-    if (pThis) openmfc::detail::visual::FillTab(pDC, rectFill, pbrFill, iTab, bIsActive, pTabWnd);
-}
-
-// CMFCVisualManager::OnFillTasksGroupInterior(CDC*, CRect, BOOL) -- faithful
-// transcription: the export's ordinal resolves (mfc140u export table) to RVA
-// 0x27d0, a bare `ret` that the linker folded together with other empty
-// functions (OnActivateApp, OnUpdateSystemColors and OnDrawRibbonLabel resolve
-// there too; mfc140u_rva_symbols.json labels it ?AddDockSite@CFrameWndEx@@QEAAXXZ).
-// Symbol: ?OnFillTasksGroupInterior@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@H@Z
-extern "C" void MS_ABI impl__OnFillTasksGroupInterior_CMFCVisualManager__UEAAXPEAVCDC__VCRect__H_Z(
-    CMFCVisualManager* /*pThis*/, CDC* /*pDC*/, CRect /*rect*/, int /*bIsSpecial*/)
-{
-    // Retail draws nothing here (RVA 0x27d0 is a bare `ret`).
-}
-
-// CMFCVisualManager::OnFillTasksPaneBackground(CDC*, CRect) -- faithful
-// transcription of the retail body (RVA 0x189020, mfc140u):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0x110>);  // COLOR_WINDOW
-// Symbol: ?OnFillTasksPaneBackground@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnFillTasksPaneBackground_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_WINDOW);
-}
-
-// CMFCVisualManager::OnFillToolTip(CDC*, CMFCToolTipCtrl*, CRect, COLORREF&
-// clrText, COLORREF& clrLine) -- retail body (RVA 0x18f100, mfc140u):
-//     HTHEME h = this->[+0x88];
-//     if (h != NULL) {
-//         ::DrawThemeBackground(h, pDC->m_hDC, 1, 0, &rect, NULL);
-//         ::GetThemeColor(h, 1, 0, 0xedb, &clrText);
-//         ::GetThemeColor(h, 1, 0, 0xedf, &clrLine);
-//     } else {
-//         ::FillRect(pDC->m_hDC, &rect, ::GetSysColorBrush(COLOR_INFOBK));
-//     }
-// CMFCVisualManager+0x88 (the tooltip theme handle) is not modeled by OpenMFC,
-// so the NULL-theme arm is the terminal: fill with the COLOR_INFOBK system
-// brush and leave both COLORREF& out-parameters untouched, exactly as retail
-// does on that path.  The tooltip control pointer is never dereferenced.
-// Symbol: ?OnFillToolTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolTipCtrl@@VCRect@@AEAK3@Z
-extern "C" void MS_ABI impl__OnFillToolTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolTipCtrl__VCRect__AEAK3_Z(
-    CMFCVisualManager* pThis, CDC* pDC, void* /*pToolTip*/, CRect rect,
-    unsigned long& /*clrText*/, unsigned long& /*clrLine*/)
-{
-    if (!pThis) return;
-    HDC hdc = VmHdc(pDC);
-    if (hdc == nullptr) return;
-    RECT r = VmRect(rect);
-    ::FillRect(hdc, &r, ::GetSysColorBrush(COLOR_INFOBK));
-}
-
-// CMFCVisualManager::OnHighlightMenuItem(CDC*, CMFCToolBarMenuButton*, CRect,
-// COLORREF& clrText) -- faithful transcription of the retail body (RVA
-// 0x184d60, mfc140u):
-//     ::FillRect(pDC->m_hDC, &rect, <brush at afxGlobalData+0xc0>);  // COLOR_HIGHLIGHT
-// The button is never dereferenced and clrText is NOT written by the base
-// implementation (derived managers override that).
-// Symbol: ?OnHighlightMenuItem@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCToolBarMenuButton@@VCRect@@AEAK@Z
-extern "C" void MS_ABI impl__OnHighlightMenuItem_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCToolBarMenuButton__VCRect__AEAK_Z(
-    CMFCVisualManager* pThis, CDC* pDC, CMFCToolBarMenuButton* /*pButton*/, CRect rect,
-    unsigned long& /*clrText*/)
-{
-    if (!pThis) return;
-    VmFillSysColor(pDC, rect, COLOR_HIGHLIGHT);
-}
-
-// Symbol: ?OnHighlightRarelyUsedMenuItems@CMFCVisualManager@@UEAAXPEAVCDC@@VCRect@@@Z
-extern "C" void MS_ABI impl__OnHighlightRarelyUsedMenuItems_CMFCVisualManager__UEAAXPEAVCDC__VCRect___Z(
-    CMFCVisualManager* pThis, CDC* pDC, CRect rect) {
-    if (!pThis || !pDC || rect.IsRectEmpty()) return;
-    VmHighlight(pDC, rect);
-    Draw3dFrame(pDC, rect, ::GetSysColor(COLOR_BTNSHADOW), ::GetSysColor(COLOR_BTNHIGHLIGHT));
-}
-
-// CMFCVisualManager::OnNcActivate(CWnd*, BOOL) -- faithful transcription: the
-// retail body is `xor %eax,%eax ; ret` at RVA 0x71e0 (mfc140u), returning FALSE.
-// Symbol: ?OnNcActivate@CMFCVisualManager@@UEAAHPEAVCWnd@@H@Z
-extern "C" int MS_ABI impl__OnNcActivate_CMFCVisualManager__UEAAHPEAVCWnd__H_Z(
-    CMFCVisualManager* /*pThis*/, CWnd* /*pWnd*/, int /*bActive*/)
-{
-    return FALSE;
-}
-
-// CMFCVisualManager::OnNcPaint(CWnd*, const CObList&, CRect) -- faithful
-// transcription: the retail body is `xor %eax,%eax ; ret` at RVA 0x71e0
-// (mfc140u), returning FALSE without drawing.
-// Symbol: ?OnNcPaint@CMFCVisualManager@@UEAAHPEAVCWnd@@AEBVCObList@@VCRect@@@Z
-extern "C" int MS_ABI impl__OnNcPaint_CMFCVisualManager__UEAAHPEAVCWnd__AEBVCObList__VCRect___Z(
-    CMFCVisualManager* /*pThis*/, CWnd* /*pWnd*/, const CObList& /*lstSysButtons*/, CRect /*rect*/)
-{
-    return FALSE;
-}
-
-// Symbol: ?OnSetWindowRegion@CMFCVisualManager@@UEAAHPEAVCWnd@@VCSize@@@Z
-extern "C" int MS_ABI impl__OnSetWindowRegion_CMFCVisualManager__UEAAHPEAVCWnd__VCSize___Z(
-    CMFCVisualManager* pThis, CWnd* pWnd, CSize sizeWindow) {
-    return openmfc::detail::visual::SetWindowRegion(pWnd, sizeWindow);
-}
-
-// CMFCVisualManager::OnUpdateSystemColors() -- faithful transcription: the
-// export's ordinal resolves (mfc140u export table) to RVA 0x27d0, the same
-// folded bare-`ret` body OnFillTasksGroupInterior and OnActivateApp resolve
-// to, so the base manager does nothing here.
-// Symbol: ?OnUpdateSystemColors@CMFCVisualManager@@UEAAXXZ
-extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManager__UEAAXXZ(
-    CMFCVisualManager* /*pThis*/)
-{
-    // Retail is a pure no-op (RVA 0x27d0 is a bare `ret`).
-}
-
-// CMFCVisualManager::RedrawAll() -- retail body (RVA 0x1842b0, mfc140u):
-//     CWinThread* pThread = AfxGetModuleThreadState()->[+0x08];   // 0x133a20
-//     CWnd* pMain = pThread ? pThread->vftable[+0xf8]() : NULL;    // GetMainWnd
-//     for each node of CFrameImpl::m_lstFrames (head qword at 0x3b1cc8):
-//         if (CWnd::FromHandlePermanent(pFrame->m_hWnd))           // 0x28adc0
-//             ::RedrawWindow(pFrame->m_hWnd, NULL, NULL, 0x585);   // 0x1802c7130
-//     if (pMain && pMain->m_hWnd && CWnd::FromHandlePermanent(pMain->m_hWnd))
-//         ::RedrawWindow(pMain->m_hWnd, NULL, NULL, 0x585);
-//     for each node of gAllToolbars (head qword at 0x3b2098):
-//         if (p && p->IsKindOf(<CRuntimeClass at 0x2f5918>)        // CPane
-//               && CWnd::FromHandlePermanent(p->m_hWnd))
-//             ::RedrawWindow(p->m_hWnd, NULL, NULL, 0x185);
-//     tail-jump ?RedrawAll@CPaneFrameWnd@@SAXXZ (0xb3060).
-// (0x585 = RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_UPDATENOW|RDW_FRAME,
-//  0x185 = the same without RDW_ALLCHILDREN.  0x2f5918 is the CRuntimeClass
-//  ?GetThisClass@CPane@@ returns -- note it is CPane here, not the CMFCToolBar
-//  class AdjustToolbars filters on.)
-// Transcribed, in retail order: the main window is fetched first (through the
-// impl__AfxGetMainWnd thunk, since the module-thread-state / CWinThread vtable
-// path is not modeled), then the CFrameImpl::m_lstFrames walk (over the
-// openmfc_CFrameImpl_CopyFrameList snapshot, as in AdjustFrames -- a NULL
-// entry is skipped where retail would fault), the main-window redraw, the
-// toolbar walk (through impl__GetAllToolbars, IsKindOf CPane) and the
-// CPaneFrameWnd::RedrawAll tail call (whose OpenMFC thunk in
-// docking/CPaneFrameWnd.cpp is still an empty stub, so floating pane frames
-// are not repainted from here yet).
-// Symbol: ?RedrawAll@CMFCVisualManager@@SAXXZ
-extern "C" void MS_ABI impl__RedrawAll_CMFCVisualManager__SAXXZ() {
-    CWnd* pMain = impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
-    VmForEachLiveFrame([](CFrameWnd* pFrame) {
-        ::RedrawWindow(pFrame->m_hWnd, nullptr, nullptr, 0x585);
-    });
-    if (pMain != nullptr && pMain->m_hWnd != nullptr &&
-        impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(pMain->m_hWnd) != nullptr) {
-        ::RedrawWindow(pMain->m_hWnd, nullptr, nullptr, 0x585);
+// Symbol: ?OnDrawRibbonKeyTip@CMFCVisualManager@@UEAAXPEAVCDC@@PEAVCMFCRibbonBaseElement@@VCRect@@V?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
+extern "C" void MS_ABI impl__OnDrawRibbonKeyTip_CMFCVisualManager__UEAAXPEAVCDC__PEAVCMFCRibbonBaseElement__VCRect__V__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    CMFCVisualManager* pThis, CDC* pDC, CMFCRibbonBaseElement* pElement, CRect rect, CString str) {
+    const HTHEME theme = pThis->Theme(CMFCBaseVisualManager::Tooltip);
+    COLORREF text = ::GetSysColor(COLOR_INFOTEXT), line = text;
+    if (theme) {
+        CRect tip = rect;
+        tip.InflateRect(2, 2);
+        ::DrawThemeBackground(theme, Handle(pDC), TTP_STANDARD, 0, tip, nullptr);
+        ::GetThemeColor(theme, TTP_STANDARD, 0, TMT_TEXTCOLOR, &text);
+        ::GetThemeColor(theme, TTP_STANDARD, 0, TMT_EDGELIGHTCOLOR, &line);
+    } else {
+        ::FillRect(Handle(pDC), rect, ::GetSysColorBrush(COLOR_INFOBK));
     }
-    VmForEachLiveToolBar(impl__GetThisClass_CPane__SAPEAUCRuntimeClass__XZ(), [](CMFCToolBar* pBar) {
-        ::RedrawWindow(pBar->m_hWnd, nullptr, nullptr, 0x185);
-    });
-    impl__RedrawAll_CPaneFrameWnd__SAXXZ();
+    if (pElement && State(pElement).bIsDisabled) text = Global().clrGrayedText;
+    str.MakeUpper();
+    const COLORREF old = ::SetTextColor(Handle(pDC), text);
+    Text(pDC, str, rect, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+    ::SetTextColor(Handle(pDC), old);
+    Frame(pDC, rect, line);
 }
 
-// CMFCVisualManager::RibbonCategoryColorToRGB(AFX_RibbonCategoryColor) --
-// faithful transcription of the retail body (RVA 0x18dc60, mfc140u).  Retail
-// picks between two palettes: the pastel one when the display is deeper than
-// 8bpp (afxGlobalData+0x288) and neither high-contrast flag (+0x264, +0x260) is
-// set, the saturated one otherwise.  Both flags and the bit depth are just
-// cached ::GetSysColor / ::GetDeviceCaps results (see the table at the top of
-// this batch), so they are recomputed live here.  Any value outside 1..7 --
-// including AFX_CategoryColor_None (0) -- returns (COLORREF)-1 on both paths.
-// Symbol: ?RibbonCategoryColorToRGB@CMFCVisualManager@@UEAAKW4AFX_RibbonCategoryColor@@@Z
-extern "C" unsigned long MS_ABI impl__RibbonCategoryColorToRGB_CMFCVisualManager__UEAAKW4AFX_RibbonCategoryColor___Z(
-    CMFCVisualManager* pThis, int nColor)
-{
-    if (!pThis) return static_cast<unsigned long>(-1);
-    const bool bRichColors = VmScreenBitsPerPixel() > 8 &&
-                             !VmIsWhiteHighContrast() && !VmIsBlackHighContrast();
-    if (bRichColors) {
-        switch (nColor) {
-        case 1: return 0x00a0a0ff; // Red
-        case 2: return 0x0037bdef; // Orange
-        case 3: return 0x001be5fd; // Yellow
-        case 4: return 0x0059be71; // Green
-        case 5: return 0x00c4b580; // Blue
-        case 6: return 0x00e0a372; // Indigo
-        case 7: return 0x00d1b2d6; // Violet
-        default: return static_cast<unsigned long>(-1);
-        }
-    }
-    switch (nColor) {
-    case 1: return 0x000000ff; // Red
-    case 2: return 0x000080ff; // Orange
-    case 3: return 0x0000ffff; // Yellow
-    case 4: return 0x0000ff00; // Green
-    case 5: return 0x00ff0000; // Blue
-    case 6: return 0x00800000; // Indigo
-    case 7: return 0x00ff00ff; // Violet
-    default: return static_cast<unsigned long>(-1);
-    }
+void CMFCVisualManager::OnDrawRibbonCheckBoxOnList(CDC* pDC, CMFCRibbonCheckBox*, CRect rect, BOOL, BOOL) {
+    CRect light = rect;
+    light.OffsetRect(1, 1);
+    DrawImage(pDC, Check, light, White);
+    DrawImage(pDC, Check, rect);
 }
+
+//=============================================================================
+// Functions of this library that are not part of the public class
+//=============================================================================
+
+void CMFCVisualManager::OnDrawMenuImage(CDC* pDC, const CRect& rect, const CRect&) { Fill(pDC, rect, Global().brBarFace); }
+void CMFCVisualManager::OnDrawButtonSeparator(CDC* pDC, CMFCToolBarButton* pButton, CRect rect, BOOL) {
+    OnDrawButtonBorder(pDC, pButton, rect, ButtonsIsHighlighted);
+}
+void CMFCVisualManager::OnDrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL horizontal, BOOL disabled) {
+    OnDrawCaptionButton(dc, button, active, horizontal, FALSE, disabled, -1);
+}
+void CMFCVisualManager::OnDrawCaptionButtonIcon(CDC* dc, CMFCCaptionButton* button, CMenuImages::IMAGES_IDS image, BOOL active, BOOL disabled) {
+    if (button) DrawImage(dc, image, button->GetRect(), disabled ? Gray : active ? White : Black);
+}
+void CMFCVisualManager::OnDrawDockingBarScrollButton(CDC* pDC, CMFCToolBarButton* pButton, BOOL bUp, BOOL bHorz) {
+    if (pButton) DrawImage(pDC, bHorz ? (bUp ? ArrowLeft : ArrowRight) : (bUp ? ArrowUp : ArrowDown), pButton->m_rect);
+}
+void CMFCVisualManager::OnDrawRibbonDesign(CDC* pDC, CMFCRibbonBar*, CRect rect) { Fill(pDC, rect, Global().brBarFace); }
+void CMFCVisualManager::OnDrawRibbonEdit(CDC* pDC, CMFCRibbonEdit*, CRect rect, BOOL bIsHighlighted, BOOL, BOOL bIsDisabled) {
+    Fill(pDC, rect, bIsHighlighted && !bIsDisabled ? Global().brWindow : Global().brBarFace);
+    Frame(pDC, rect, Global().clrBarShadow);
+}
+void CMFCVisualManager::OnDrawRibbonQATSeparator(CDC* pDC, CMFCRibbonSeparator* separator, CRect rect) {
+    OnDrawRibbonQuickAccessToolBarSeparator(pDC, separator, rect);
+}
+void CMFCVisualManager::OnDrawTabButton(CDC* pDC, CRect rect, const CMFCBaseTabCtrl* tabs, int, BOOL bIsHilited, BOOL bIsPressed) {
+    OnDrawTabCloseButton(pDC, rect, tabs, bIsHilited, bIsPressed, FALSE);
+}
+
+// The index of a system colour.
+COLORREF CMFCVisualManager::GetHighlightedColor(UINT nColorIndex) const { return ::GetSysColor(static_cast<int>(nColorIndex)); }
+// Lighter for a positive and darker for a negative intensity, in per cent.
+COLORREF CMFCVisualManager::GetThemeColor(COLORREF clrBase, int nIntensity) {
+    const int amount = std::clamp(nIntensity, -100, 100);
+    const auto shade = [amount](int channel) { return amount < 0 ? channel * (100 + amount) / 100 : channel + (255 - channel) * amount / 100; };
+    return RGB(shade(GetRValue(clrBase)), shade(GetGValue(clrBase)), shade(GetBValue(clrBase)));
+}
+
+//=============================================================================
+// Drawing functions that other looks use too
+//=============================================================================
 
 namespace openmfc::detail::visual {
+
 namespace {
-const CMFCTabCtrl* StyledTabs(const CMFCBaseTabCtrl* tabs) {
-    return tabs && tabs->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl)) ? static_cast<const CMFCTabCtrl*>(tabs) : nullptr;
+// The slanted left side and the rounded corners of tabs in the style of OneNote. The
+// tabs grow down from the page when they are below it.
+void SlantedOutline(const CRect& rect, bool top, POINT (&points)[8]) {
+    const int height = rect.Height();
+    const auto y = [&](int distance) { return top ? rect.bottom - distance : rect.top - 1 + distance; };
+    const POINT outline[8] = {{rect.left, y(0)}, {rect.left, y(0)}, {rect.left + 2, y(0)}, {rect.left + height, y(height - 2)},
+                              {rect.left + height + 4, y(height)}, {rect.right - 2, y(height)}, {rect.right, y(height - 2)}, {rect.right, y(0)}};
+    std::copy(std::begin(outline), std::end(outline), points);
 }
 
-bool UseGradients(HDC dc) {
-    HIGHCONTRASTW contrast{sizeof(contrast)};
-    return ::GetDeviceCaps(dc, BITSPIXEL) > 8 &&
-        (!::SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) ||
-         !(contrast.dwFlags & HCF_HIGHCONTRASTON));
+// The colour of a tab. Without one of its own the active tab looks like the page.
+struct TabColor {
+    TabColor(const CMFCBaseTabCtrl* tabs, int index, BOOL active) : fill(tabs->GetTabBkColor(index)) {
+        if (fill == CLR_INVALID) fill = active ? Global().clrWindow : Global().clrBtnFace;
+    }
+    COLORREF fill;
+};
+
+// The bar of two lines that joins the active tab to the page.
+void Bar(CDC* dc, const CRect& rect, COLORREF own) {
+    if (own != CLR_INVALID) Fill(dc, rect, own);
+    else Fill(dc, rect, Global().brBarFace);
 }
 
-COLORREF TabBackground(const CMFCBaseTabCtrl* tabs, int index, BOOL active) {
-    if (!tabs || index < 0) return CLR_INVALID;
-    const auto color = openmfc::detail::Virtual<121>(impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z)(tabs, index);
-    return color != CLR_INVALID || !active ? color : tabs->GetActiveTabColor();
-}
-}
+// Steep sides of two lines for each pixel, then a round corner, then the edge away
+// from the page. The lines are in drawing order; the steps enclose the same area.
+struct RoundedOutline {
+    RoundedOutline(const CRect& rect, bool top) {
+        const int height = rect.Height();
+        for (steep = 0; 2 * steep < height - 4; ++steep) {}
+        const int corner = std::max(height - 1 - 2 * steep, 0);
+        const int x = steep + corner - (top ? 1 : 0);   // where the corner ends
+        const auto add = [&](int x1, int y1, int x2, int y2) { lines.emplace_back(x1, rect.top + y1, x2, rect.top + y2); };
+        const auto band = [&](int left, int right, int from, int to) { bands.emplace_back(rect.left + left, rect.top + from, rect.right - right, rect.top + to); };
+        const int left = rect.left, right = rect.right - 1;
+        if (top) {
+            for (int i = 0; i < steep; ++i) add(left + i, height - 2 * i - 2, left + i, height - 2 * i);
+            for (int i = 0; i < corner; ++i) add(left + steep + i, corner - i, left + steep + i - 1, corner - i + 1);
+            add(left + x, 1, left + x + 2, 1);
+            add(left + x + 2, 0, rect.right - x - 2, 0);
+            add(rect.right - x - 2, 1, rect.right - x, 1);
+            for (int i = 0; i < corner; ++i) add(right - x + i, 1 + i, right - x + i + 1, 2 + i);
+            for (int i = steep - 1; i >= 0; --i) add(right - i, height - 2 * i - 2, right - i, height - 2 * i);
 
-void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs, COLORREF text) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    CString label;
-    if (!hdc || !tabs || bounds.IsRectEmpty() || !tabs->GetTabLabel(index, label)) return;
-    const int saved = ::SaveDC(hdc);
-    if (!saved) return;
-    ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-    bounds.DeflateRect(6, 0);
-    if (active && tabs->IsActiveTabCloseButton() && !tabs->GetTabCloseButton().IsRectEmpty())
-        bounds.right = (std::min)(bounds.right, tabs->GetTabCloseButton().left - 1);
+            band(x + 2, x + 2, 0, 1);
+            for (int i = 0; i < corner; ++i) band(x - i, x - i, 1 + i, 2 + i);
+            for (int i = steep - 1; i >= 0; --i) band(i, i, height - 2 * i - 2, height - 2 * i);
+        } else {
+            for (int i = 0; i < steep; ++i) add(left + i, 2 * i, left + i, 2 * i + 2);
+            for (int i = 0; i < corner; ++i) add(left + steep + i, 2 * steep + i, left + steep + i + 1, 2 * steep + i + 1);
+            add(left + x, height - 1, left + x + 2, height - 1);
+            add(left + x + 2, height, rect.right - x - 2, height);
+            add(rect.right - x - 2, height - 1, rect.right - x, height - 1);
+            for (int i = corner - 1; i >= 0; --i) add(right - steep - i, 2 * steep + i, right - steep - i - 1, 2 * steep + i + 1);
+            for (int i = steep - 1; i >= 0; --i) add(right - i, 2 * i, right - i, 2 * i + 2);
 
-    const CSize smallIcon(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
-    const auto* list = tabs->GetImageList();
-    const HIMAGELIST images = list ? list->GetSafeHandle() : nullptr;
-    const UINT image = tabs->GetTabIcon(index);
-    HICON icon = tabs->GetTabHicon(index);
-    CSize size(0, 0);
-    bool listed = false;
-    if (icon) {
-        const CSize imageSize = tabs->GetImageSize();
-        size = CSize((std::max)(imageSize.cx, smallIcon.cx), (std::max)(imageSize.cy, smallIcon.cy));
-    } else if (images && image < static_cast<UINT>(::ImageList_GetImageCount(images))) {
-        int width = 0, height = 0;
-        listed = ::ImageList_GetIconSize(images, &width, &height) && width > 0 && height > 0;
-        size = CSize(width, height);
+            for (int i = 0; i < steep; ++i) band(i, i, 2 * i, 2 * i + 2);
+            for (int i = 0; i < corner; ++i) band(steep + i, steep + i, 2 * steep + i, 2 * steep + i + 1);
+            band(x + 2, x + 1, height - 1, height);
+        }
     }
-    if (const auto* entry = !icon && !listed ? tabs->GetTabInfo(index) : nullptr; entry && entry->m_hIcon) {
-        icon = entry->m_hIcon;   // the icon of the document window
-        size = smallIcon;
+    HRGN Region() const {
+        std::vector<POINT> points;
+        for (const auto& band : bands) {
+            points.push_back({band.left, band.top});
+            points.push_back({band.left, band.bottom});
+        }
+        for (auto band = bands.rbegin(); band != bands.rend(); ++band) {
+            points.push_back({band->right, band->bottom});
+            points.push_back({band->right, band->top});
+        }
+        return ::CreatePolygonRgn(points.data(), static_cast<int>(points.size()), WINDING);
     }
-    const bool iconOnly = tabs->IsTabIconOnly(index) != FALSE;
-    if ((icon || listed) && size.cx <= bounds.Width()) {
-        const int x = iconOnly ? bounds.left + (bounds.Width() - size.cx) / 2 : bounds.left;
-        const int y = bounds.top + (bounds.Height() - size.cy) / 2;
-        const int clip = ::SaveDC(hdc);
-        ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-        if (icon) ::DrawIconEx(hdc, x, y, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
-        else ::ImageList_Draw(images, image, hdc, x, y, ILD_TRANSPARENT);
-        ::RestoreDC(hdc, clip);
-        bounds.left += size.cx + 4;
-    }
-    if (!iconOnly) {
-        if (text == CLR_INVALID) text = tabs->GetTabTextColor(index);
-        if (text == CLR_INVALID) text = active ? tabs->GetActiveTabTextColor() : ::GetSysColor(COLOR_BTNTEXT);
-        ::SetTextColor(hdc, text);
-        ::SetBkMode(hdc, TRANSPARENT);
-        ::DrawTextW(hdc, label.GetString(), -1, bounds, DT_SINGLELINE | DT_VCENTER |
-            DT_CENTER | DT_END_ELLIPSIS | (tabs->LabelNoPrefix() ? DT_NOPREFIX : 0));
-    }
-    ::RestoreDC(hdc, saved);
+
+    int steep = 0;
+    std::vector<CRect> lines, bands;
+};
 }
 
-void DrawTab(TabStyle style, CDC* dc, CRect bounds, int index, BOOL active,
-             const CMFCBaseTabCtrl* tabs) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    const int saved = ::SaveDC(hdc);
-    if (!saved) return;
-    const auto* styled = StyledTabs(tabs);
-    const bool flat = styled && styled->IsFlatTab();
-    const bool sloped = styled && (styled->IsOneNoteStyle() || styled->IsVS2005Style());
-    const bool rounded = styled && styled->IsLeftRightRounded();
-    const bool top = !tabs || tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP;
-    const auto face = ::GetSysColor(COLOR_BTNFACE);
-    const auto light = ::GetSysColor(COLOR_BTNHIGHLIGHT);
-    const auto dark = ::GetSysColor(COLOR_BTNSHADOW);
-    auto fill = TabBackground(tabs, index, active);
-    if (fill == CLR_INVALID) fill = active ? ::GetSysColor(COLOR_WINDOW) : face;
-    const int x = bounds.left, y = bounds.top, right = bounds.right - 1, bottom = bounds.bottom - 1;
-    const int slope = (std::min)(bounds.Height() / 2, bounds.Width() / 3);
-    const int base = top ? bottom : y, edge = top ? y : bottom;
-    POINT points[] = {{x, base}, {x + (sloped || flat ? slope : 0), edge},
-                      {right - (flat ? slope : 0), edge}, {right, base}};
-    HRGN region = rounded ? ::CreateRoundRectRgn(x, y, right + 2, bottom + 2, 8, 8)
-                          : ::CreatePolygonRgn(points, 4, ALTERNATE);
-    if (region) ::ExtSelectClipRgn(hdc, region, RGN_AND);
-    if (style >= TabStyle::VS2005 && !flat && UseGradients(hdc)) {
-        const COLORREF first = active ? light : Blend(face, light, 155);
-        const COLORREF last = active ? fill : Blend(fill, dark, 52);
-        Gradient(hdc, bounds, top ? first : last, top ? last : first, true);
-    } else {
-        FillSolid(dc, bounds, fill);
+namespace {
+// The colours of Office XP and the looks that derive from it.
+struct OfficeXPLook : CMFCVisualManagerOfficeXP {
+    using CMFCVisualManagerOfficeXP::m_brHighlight;
+    using CMFCVisualManagerOfficeXP::m_brHighlightChecked;
+    using CMFCVisualManagerOfficeXP::m_brHighlightDn;
+    using CMFCVisualManagerOfficeXP::m_bDrawLastTabLine;
+    using CMFCVisualManagerOfficeXP::m_clrInactiveTabText;
+    using CMFCVisualManagerOfficeXP::m_clrMenuItemBorder;
+    using CMFCVisualManagerOfficeXP::m_clrPressedButtonBorder;
+    using CMFCVisualManagerOfficeXP::m_penMenuItemBorder;
+    using CMFCVisualManagerOfficeXP::OnFillHighlightedArea;
+};
+OfficeXPLook* CurrentOfficeXP() {
+    auto* manager = CMFCVisualManager::GetInstance();
+    return manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)) ? static_cast<OfficeXPLook*>(manager) : nullptr;
+}
+
+// The colours of the looks from Office 2003 on.
+struct GradientLook : CMFCVisualManagerOffice2003 {
+    using CMFCVisualManagerOfficeXP::m_clrHighlight;
+    using CMFCVisualManagerOffice2003::m_clrBarGradientDark;
+    using CMFCVisualManagerOffice2003::m_clrBarGradientLight;
+    // The gradient colours follow each other as in the public header.
+    COLORREF ToolBarDark() const { return m_gradients[0]; }
+    COLORREF ToolBarLight() const { return m_gradients[1]; }
+};
+const GradientLook* CurrentGradients() {
+    const auto* manager = CMFCVisualManager::GetInstance();
+    return manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2003)) ? static_cast<const GradientLook*>(manager) : nullptr;
+}
+
+bool Below(const CMFCBaseTabCtrl* tabs) { return tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_BOTTOM; }
+
+// Visual Studio 2008 shows its documents on a gradient over the whole width of the frame.
+void FillDocumentBar(CDC* dc, const CRect& rect, const CWnd* window, const GradientLook& look) {
+    CRect bar(0, 0, Global().rectVirtual.Width() + 10, rect.bottom);
+    if (const auto* frame = window->GetParentFrame()) {
+        POINT origin{};
+        ::MapWindowPoints(window->m_hWnd, frame->m_hWnd, &origin, 1);
+        bar.left -= origin.x;
+        bar.right -= origin.x;
+        bar.top -= origin.y;
     }
-    if (region) {
-        ::FrameRgn(hdc, region, ::GetSysColorBrush(active ? COLOR_3DDKSHADOW : COLOR_BTNSHADOW), 1, 1);
-        ::DeleteObject(region);
-    }
-    ::RestoreDC(hdc, saved);
+    DrawingManager(*dc).Gradient(bar, look.m_clrBarGradientDark, look.m_clrBarGradientLight, FALSE);
+}
 }
 
 void EraseTabs(TabStyle style, CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs, CMFCButton* button) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    const UINT state = button && button->m_hWnd ? static_cast<UINT>(::SendMessageW(button->m_hWnd, BM_GETSTATE, 0, 0)) : 0;
-    const auto* ctrl = StyledTabs(tabs);
-    const bool gradient = style >= TabStyle::VS2005 && ctrl && !ctrl->IsFlatTab() && UseGradients(hdc);
-    if (state & (BST_PUSHED | BST_HOT)) {
-        FillSolid(dc, bounds, ButtonFillForState(state & BST_PUSHED ? CMFCVisualManager::ButtonsIsPressed :
-                                                CMFCVisualManager::ButtonsIsHighlighted));
-    } else if (gradient) {
-        const int saved = ::SaveDC(hdc);
-        if (!saved) return;
-        ::IntersectClipRect(hdc, bounds.left, bounds.top, bounds.right, bounds.bottom);
-        if (tabs->m_hWnd) {
-            RECT parent{};
-            const HWND frame = ::GetAncestor(tabs->m_hWnd, GA_ROOT);
-            if (::GetWindowRect(frame, &parent)) {
-                ::MapWindowPoints(nullptr, tabs->m_hWnd, reinterpret_cast<POINT*>(&parent), 2);
-                bounds.left = parent.left;
-                bounds.right = parent.right;
-            }
-        }
-        Gradient(hdc, bounds, ::GetSysColor(COLOR_BTNFACE), ::GetSysColor(COLOR_WINDOW), false);
-        ::RestoreDC(hdc, saved);
-    } else FillSolid(dc, bounds, ::GetSysColor(COLOR_BTNFACE));
+    if (!Handle(dc)) return;
+    const auto& global = Global();
+    const auto* look = style == TabStyle::Classic ? nullptr : CurrentGradients();
+    const bool flat = !tabs || tabs->IsFlatTab();
+    if (look && tabs && TabsOnDialog(tabs) && (!flat || style == TabStyle::OfficeXP)) {
+        Fill(dc, bounds, global.brBtnFace);
+        return;
+    }
+    if (!look || flat) {
+        Fill(dc, bounds, global.brBarFace);
+        return;
+    }
+    if (button) {
+        // The button shows the part of the tab area behind it.
+        CRect behind, area(0, 0, 0, 0);
+        tabs->GetClientRect(behind);
+        tabs->GetTabsRect(area);
+        if (Below(tabs)) behind.top = area.top;
+        else behind.bottom = area.bottom;
+        ::MapWindowPoints(tabs->m_hWnd, button->m_hWnd, reinterpret_cast<POINT*>(&behind), 2);
+        const HRGN region = ::CreateRectRgnIndirect(bounds);
+        ::SelectClipRgn(Handle(dc), region);
+        ::DeleteObject(region);
+        if (style == TabStyle::VS2008 && tabs->IsVS2005Style()) FillDocumentBar(dc, bounds, button, *look);
+        else CMFCVisualManager::GetInstance()->OnEraseTabsArea(dc, behind, tabs);
+        ::SelectClipRgn(Handle(dc), nullptr);
+        return;
+    }
+    if (style == TabStyle::OfficeXP) {
+        const bool below = Below(tabs);
+        DrawingManager(*dc).Gradient(bounds, below ? look->ToolBarDark() : look->ToolBarLight(), below ? look->ToolBarLight() : look->ToolBarDark(), TRUE);
+    } else if (style == TabStyle::VS2008 && tabs->IsVS2005Style()) {
+        FillDocumentBar(dc, bounds, tabs, *look);
+    } else {
+        Fill(dc, bounds, tabs->IsOneNoteStyle() || tabs->IsVS2005Style() ? global.brBarFace : global.brBtnFace);
+    }
 }
 
 BOOL EraseTabFrame(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs) {
-    if (!dc || !dc->GetSafeHdc() || !tabs || bounds.IsRectEmpty()) return FALSE;
-    auto color = TabBackground(tabs, tabs->GetActiveTab(), FALSE);
-    auto* ctrl = StyledTabs(tabs);
-    if (color == CLR_INVALID && (!ctrl || !ctrl->IsVS2005Style())) return FALSE;
-    FillSolid(dc, bounds, color == CLR_INVALID ? ::GetSysColor(COLOR_HIGHLIGHT) : color);
+    const auto* look = CurrentGradients();
+    if (!Handle(dc) || !tabs) return FALSE;
+    auto* manager = CMFCVisualManager::GetInstance();
+    const COLORREF own = tabs->GetTabBkColor(tabs->GetActiveTab());
+    const bool flat = tabs->IsFlatTab() != FALSE;
+    if (look && !flat && tabs->IsVS2005Style() && manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
+        Fill(dc, bounds, own == CLR_INVALID ? look->m_clrHighlight : own);
+        return TRUE;
+    }
+    if (!look || flat || TabsOnDialog(tabs))
+        return impl__OnEraseTabsFrame_CMFCVisualManager__UEAAHPEAVCDC__VCRect__PEBVCMFCBaseTabCtrl___Z(manager, dc, bounds, tabs);
+    if (own == CLR_INVALID && (tabs->IsOneNoteStyle() || tabs->IsVS2005Style())) {
+        Fill(dc, bounds, Global().brWindow);
+        return TRUE;
+    }
+    const COLORREF color = own == CLR_INVALID ? look->m_clrBarGradientDark : own, light = impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, 130);
+    const bool below = Below(tabs);
+    DrawingManager(*dc).Diagonal(bounds, below ? light : color, below ? color : light);
     return TRUE;
 }
 
 void DrawTabButton(CDC* dc, CRect bounds, CMFCButton* button, UINT state) {
-    if (!dc || !dc->GetSafeHdc()) return;
-    const UINT flags = button && button->m_hWnd ? static_cast<UINT>(::SendMessageW(button->m_hWnd, BM_GETSTATE, 0, 0)) : 0;
-    if ((state & (ODS_HOTLIGHT | ODS_SELECTED | ODS_FOCUS)) || (flags & (BST_HOT | BST_PUSHED)))
-        FrameSolid(dc, bounds, g_visualBorderColor);
+    CMFCVisualManager::GetInstance()->CMFCVisualManager::OnDrawTabsButtonBorder(dc, bounds, button, state, nullptr);
 }
 
 void DrawResizeBar(CDC* dc, CRect bounds, const CMFCBaseTabCtrl* tabs, BOOL vertical, CBrush* brush, CPen* pen) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    auto* ctrl = StyledTabs(tabs);
-    if (ctrl && !ctrl->IsFlatTab() && UseGradients(hdc)) {
-        EraseTabs(TabStyle::VS2008, dc, bounds, tabs);
+    const auto* look = CurrentGradients();
+    if (Handle(dc) && tabs && look && !tabs->IsFlatTab() && CMFCVisualManager::GetInstance()->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerVS2008))) {
+        const HRGN region = ::CreateRectRgnIndirect(bounds);
+        ::SelectClipRgn(Handle(dc), region);
+        ::DeleteObject(region);
+        FillDocumentBar(dc, bounds, tabs, *look);
+        ::SelectClipRgn(Handle(dc), nullptr);
         return;
     }
-    ::FillRect(hdc, bounds, brush && brush->m_hObject ? static_cast<HBRUSH>(brush->m_hObject)
-                                                   : ::GetSysColorBrush(COLOR_BTNFACE));
-    const auto old = ::SelectObject(hdc, pen && pen->m_hObject ? pen->m_hObject : ::GetStockObject(BLACK_PEN));
-    ::MoveToEx(hdc, bounds.left, bounds.top, nullptr);
-    ::LineTo(hdc, vertical ? bounds.left : bounds.right, vertical ? bounds.bottom : bounds.top);
-    if (old) ::SelectObject(hdc, old);
+    if (brush) Fill(dc, bounds, *brush);
+    if (!pen) return;
+    const PenScope line(dc, *pen);
+    if (vertical) line.Line(bounds.left, bounds.top, bounds.left, bounds.bottom);
+    else line.Line(bounds.left, bounds.top, bounds.right, bounds.top);
 }
 
+// The tabs of Office 2003 and Visual Studio: gradients in the colour of the tab.
 void FillTab(CDC* dc, CRect bounds, CBrush* brush, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
-    if (!dc || !dc->GetSafeHdc()) return;
-    const auto color = TabBackground(tabs, index, active);
-    if (color != CLR_INVALID) FillSolid(dc, bounds, color);
-    else if (brush && brush->m_hObject) ::FillRect(dc->GetSafeHdc(), bounds, static_cast<HBRUSH>(brush->m_hObject));
-    else FillSolid(dc, bounds, ::GetSysColor(active ? COLOR_WINDOW : COLOR_BTNFACE));
+    if (!Handle(dc) || !tabs) return;
+    const COLORREF own = tabs->GetTabBkColor(index);
+    const bool colored = own != CLR_INVALID, flat = tabs->IsFlatTab() != FALSE;
+    const bool rounded = tabs->IsVS2005Style() || tabs->IsLeftRightRounded(), styled = rounded || tabs->IsOneNoteStyle();
+    const auto* look = CurrentGradients();
+    if (flat || TabsOnDialog(tabs) || !look) {
+        if (colored && !active) Fill(dc, bounds, own);
+        else if (active && !colored && styled && !flat) Fill(dc, bounds, Global().brWindow);
+        else if (brush && (active || (styled && !flat))) Fill(dc, bounds, *brush);
+        return;
+    }
+    if (!colored) {
+        const bool all = rounded || CMFCVisualManager::GetInstance()->AlwaysHighlight3DTabs();
+        if (all && active) {
+            Fill(dc, bounds, Global().brWindow);
+            return;
+        }
+        if (!all && !active) return;
+    }
+    const COLORREF color = colored ? own : impl__PixelAlpha_CDrawingManager__SAKKH_Z(look->m_clrBarGradientDark, 105);
+    const COLORREF light = impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, 120);
+    const bool below = Below(tabs);
+    DrawingManager(*dc).Gradient(bounds, below ? light : color, below ? color : light, TRUE);
 }
 
-void DrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL horizontal,
-                       BOOL maximized, BOOL disabled, int image) {
-    if (!button || !dc || !dc->GetSafeHdc() || button->m_bHidden) return;
-    const CRect bounds = button->CMFCCaptionButton::GetRect();
-    const bool down = button->m_bPushed || button->m_bDroppedDown;
-    disabled = disabled || !button->m_bEnabled;
-    if (!disabled && (down || button->m_bFocused))
-        FillAndFrame(dc, bounds, ButtonFillForState(down ? CMFCVisualManager::ButtonsIsPressed :
-            CMFCVisualManager::ButtonsIsHighlighted), g_visualBorderColor);
-    if (image < 0) image = button->CMFCCaptionButton::GetIconID(horizontal, maximized);
-    if (image < 0) return;
-    const CSize size{};
-    impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(
-        dc, image, &bounds, disabled ? 1 : active && !button->m_bFocused && !down ? 2 : 0, &size);
+void DrawTabContent(CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs, COLORREF text) {
+    if (!Handle(dc) || !tabs) return;
+    auto* manager = CMFCVisualManager::GetInstance();
+    const bool flat = tabs->IsFlatTab() != FALSE;
+    const bool centered = !flat && (tabs->IsOneNoteStyle() || tabs->IsVS2005Style());
+    if (active && tabs->IsActiveTabCloseButton()) {
+        const CRect button = tabs->GetTabCloseButton();
+        bounds.right = button.left;
+        manager->OnDrawTabCloseButton(dc, button, tabs, tabs->IsTabCloseButtonHighlighted(), tabs->IsTabCloseButtonPressed(), FALSE);
+    }
+
+    CString label;
+    tabs->GetTabLabel(index, label);
+    UINT format = DT_SINGLELINE | DT_VCENTER;
+    if (tabs->LabelNoPrefix()) format |= DT_NOPREFIX;
+    if (flat) {
+        manager->AdjustTabTextRect(bounds);
+        Text(dc, label, bounds, format | DT_CENTER);
+        return;
+    }
+
+    enum { TextMargin = 6, ImageMargin = 4 };
+    const HICON icon = tabs->GetTabHicon(index);
+    const UINT image = tabs->GetTabIcon(index);
+    const bool hasImage = icon || image != static_cast<UINT>(-1);
+    const CSize size = hasImage ? tabs->GetImageSize() : CSize(0, 0);
+    if (size.cx + 2 * ImageMargin > bounds.Width()) return;
+    if (hasImage) {
+        const CPoint origin(bounds.left + ImageMargin, bounds.top + (bounds.Height() - size.cy) / 2);
+        if (icon) ::DrawIconEx(Handle(dc), origin.x, origin.y, icon, 0, 0, 0, nullptr, DI_NORMAL);
+        else if (const auto* list = tabs->GetImageList())
+            ::ImageList_Draw(list->GetSafeHandle(), static_cast<int>(image), Handle(dc), origin.x, origin.y, ILD_TRANSPARENT);
+        bounds.left += size.cx;
+
+        // A text that is cut needs some room on the right.
+        SIZE extent{};
+        ::GetTextExtentPoint32W(Handle(dc), label.GetString(), label.GetLength(), &extent);
+        if (extent.cx > bounds.Width() && !tabs->IsLeftRightRounded()) bounds.right -= TextMargin / 2;
+    }
+    bounds.left += TextMargin;
+
+    if (text == CLR_INVALID) text = manager->GetTabTextColor(tabs, index, active);
+    const COLORREF old = text == CLR_INVALID ? CLR_INVALID : ::SetTextColor(Handle(dc), text);
+    if (!tabs->IsTabIconOnly(index)) Text(dc, label, bounds, format | DT_END_ELLIPSIS | (centered ? DT_CENTER : 0));
+    if (old != CLR_INVALID) ::SetTextColor(Handle(dc), old);
 }
 
-void ExtendMenuButton(CMFCToolBarMenuButton* button, CRect* rect) {
-    auto* popup = button ? button->GetOpenPopup() : nullptr;
-    if (!popup || !popup->m_hWnd || !button->m_pWndParent || !rect) return;
-    RECT menu{};
-    if (!::GetWindowRect(popup->m_hWnd, &menu)) return;
-    ::MapWindowPoints(nullptr, button->m_pWndParent->m_hWnd, reinterpret_cast<POINT*>(&menu), 2);
-    const int dy = menu.right - menu.left >= rect->Width() ? 4 : 1;
-    const int dx = menu.bottom - menu.top >= rect->Height() ? 4 : 1;
-    if (menu.top >= rect->bottom - 2) rect->bottom += dy;
-    else if (menu.bottom <= rect->top + 2) rect->top -= dy;
-    else if (menu.left >= rect->right - 2) rect->right += dx;
-    else if (menu.right <= rect->left + 2) rect->left -= dx;
-}
-}
-
-namespace openmfc::detail::visual {
 namespace {
-// Keep the visual manager usable on systems without the desktop compositor.
-bool Composed() {
-    using Query = HRESULT (WINAPI*)(BOOL*);
-    static const Query query = [] {
-        auto module = ::LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        return module ? reinterpret_cast<Query>(::GetProcAddress(module, "DwmIsCompositionEnabled")) : nullptr;
-    }();
-    BOOL enabled = FALSE;
-    return query && SUCCEEDED(query(&enabled)) && enabled;
+
+// The text of a tab in its own colour. The region for the outline has replaced the clip box.
+void DrawContent(CDC* dc, const CRect& rect, const CRect& clip, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = Handle(dc);
+    const COLORREF own = active ? CLR_INVALID : tabs->GetTabTextColor(index);
+    const COLORREF old = own == CLR_INVALID ? CLR_INVALID : ::SetTextColor(target, own);
+    const HRGN region = ::CreateRectRgnIndirect(clip);
+    ::SelectClipRgn(target, region);
+    ::DeleteObject(region);
+    CMFCVisualManager::GetInstance()->OnDrawTabContent(dc, rect, index, active, tabs, CLR_INVALID);
+    if (old != CLR_INVALID) ::SetTextColor(target, old);
+    ::SelectClipRgn(target, nullptr);
 }
+
+void DrawFlatTab(CDC* dc, CRect rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs, const CRect& clip) {
+    const HDC target = Handle(dc);
+    const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP;
+    const int slant = tabs->GetTabsHeight() / 2;
+    if (top) ++rect.top;
+    else --rect.bottom;
+    const POINT below[] = {{rect.left, rect.top}, {rect.left + slant, rect.bottom}, {rect.right - slant, rect.bottom}, {rect.right, rect.top}};
+    const POINT above[] = {{rect.left + slant, rect.top}, {rect.left, rect.bottom}, {rect.right, rect.bottom}, {rect.right - slant, rect.top}};
+    // The control has selected the brush and the pen; an inactive tab can have its own face.
+    const COLORREF color = active ? CLR_INVALID : tabs->GetTabBkColor(index);
+    const HBRUSH brush = color == CLR_INVALID ? nullptr : ::CreateSolidBrush(color);
+    const HGDIOBJ old = brush ? ::SelectObject(target, brush) : nullptr;
+    ::Polygon(target, top ? above : below, 4);
+    if (brush) {
+        ::SelectObject(target, old);
+        ::DeleteObject(brush);
+    }
+    if (top) rect.left += 2;
+    DrawContent(dc, rect, clip, index, active, tabs);
+}
+
+void DrawSquareTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = Handle(dc);
+    const auto& global = Global();
+    const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP, wide = Of(manager).m_b3DTabWideBorder != FALSE;
+    const COLORREF own = tabs->GetTabBkColor(index);
+    if (own != CLR_INVALID || Of(manager).m_bAlwaysFillTab) {
+        CBrush brush;
+        brush.Attach(::CreateSolidBrush(own == CLR_INVALID ? global.clrBtnFace : own));
+        const CRect inside(rect.left + 1, rect.top + (top ? 1 : 0), rect.right - 1, rect.bottom - (top ? 0 : 1));
+        manager->OnFillTab(dc, inside, &brush, index, active, tabs);
+        ::SelectClipRgn(target, nullptr);
+    }
+
+    const COLORREF left = wide ? global.clrBarHilite : global.clrBarShadow, right = wide ? global.clrBarDkShadow : global.clrBarShadow;
+    if (top) {
+        const int end = active ? rect.bottom : rect.bottom - 1;
+        {
+            const PenScope pen(dc, right);
+            pen.Move(rect.right, end);
+            pen.To(rect.right, rect.top + 2);
+            pen.To(rect.right - 2, rect.top);
+        }
+        {
+            const PenScope pen(dc, left);
+            pen.To(rect.left + 2, rect.top);
+            pen.To(rect.left, rect.top + 2);
+            pen.To(rect.left, rect.bottom);
+        }
+        if (wide) PenScope(dc, global.clrBarShadow).Line(rect.right - 1, end, rect.right - 1, rect.top + 1);
+        if (active) Bar(dc, CRect(rect.left, rect.bottom, rect.right, rect.bottom + 2), own);
+    } else {
+        {
+            const PenScope pen(dc, left);
+            pen.Line(rect.left, rect.top, rect.left, rect.bottom - 2);
+        }
+        {
+            const PenScope pen(dc, right);
+            pen.To(rect.left + 2, rect.bottom);
+            pen.To(rect.right - 2, rect.bottom);
+            pen.To(rect.right, rect.bottom - 2);
+            pen.To(rect.right, rect.top - 1);
+        }
+        if (wide) {
+            const PenScope pen(dc, global.clrBarShadow);
+            pen.Move(rect.left + 3, rect.bottom - 1);
+            pen.To(rect.right - 2, rect.bottom - 1);
+            pen.To(rect.right - 1, rect.bottom - 2);
+            pen.To(rect.right - 1, rect.top - 1);
+        }
+        if (active) Bar(dc, CRect(rect.left, rect.top - 2, rect.right, rect.top), own);
+    }
+}
+
+// Tabs in the style of OneNote and Visual Studio 2005 overlap the tab before them.
+CRect DrawSlantedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = Handle(dc);
+    const auto& global = Global();
+    const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP, studio = tabs->IsVS2005Style() != FALSE;
+    const bool wide = Of(manager).m_b3DTabWideBorder != FALSE;
+    const int height = rect.Height(), gap = studio ? 3 : 2;
+    const TabColor color(tabs, index, active);
+
+    POINT outline[8];
+    SlantedOutline(rect, top, outline);
+    const HRGN region = ::CreatePolygonRgn(outline, _countof(outline), ALTERNATE);
+    ::SelectClipRgn(target, region);
+    ::DeleteObject(region);
+    CBrush brush;
+    brush.Attach(::CreateSolidBrush(color.fill));
+    manager->OnFillTab(dc, rect, &brush, index, active, tabs);
+    ::SelectClipRgn(target, nullptr);
+
+    CRect area(0, 0, 0, 0);
+    RECT client{};
+    tabs->GetTabsRect(area);
+    ::GetClientRect(tabs->m_hWnd, &client);
+    ::ExcludeClipRect(target, client.left, client.top, area.left - 1, client.bottom);
+    if (index > 0 && !active && index != tabs->GetFirstVisibleTabNum()) {
+        const int above = top ? area.top : area.top - (studio ? 2 : 1), below = top ? area.bottom + (studio ? 2 : 1) : area.bottom;
+        ::ExcludeClipRect(target, area.left, above, rect.left + height - 10, below);
+    }
+    ::Polyline(target, outline, _countof(outline));
+    ::ExcludeClipRect(target, rect.right, area.top, area.right, area.bottom);
+
+    {
+        const PenScope pen(dc, global.clrBarHilite);
+        if (top) {
+            for (int i = 0; i < 3; ++i) pen.Line(i ? rect.left + height + i : rect.left + 3, i ? rect.top + 2 : rect.bottom, rect.left + height + 1 + i, rect.top + 2);
+            pen.Line(rect.left + height + 3, rect.top + 1, rect.right - 1, rect.top + 1);
+        } else {
+            pen.Line(rect.right - 1, rect.bottom - 3, rect.right - 1, rect.top - (active ? 2 : 1));
+        }
+        if (top && (active || !wide)) pen.Line(rect.right - 1, rect.top + 2, rect.right - 1, rect.bottom);
+    }
+    if (top && !active && wide) {
+        const PenScope pen(dc, global.clrBarShadow);
+        pen.Line(rect.right - 2, rect.top + 1, rect.right - 1, rect.top + 1);
+        pen.Line(rect.right - 1, rect.top + 2, rect.right - 1, rect.bottom);
+    }
+    if (active) {
+        // The active tab and the page have no line between them.
+        const int right = studio ? rect.right : rect.right + 1, edge = top ? rect.bottom : rect.top - 2;
+        Fill(dc, CRect(rect.left + gap, edge, right, edge + 2), color.fill);
+    }
+
+    CRect content = rect;
+    if (studio && active) {
+        content.left += height * 3 / 4;
+        content.right -= 3;
+        if (tabs->GetTabHicon(index) || tabs->GetTabIcon(index) != static_cast<UINT>(-1)) content.OffsetRect(4, 0);
+    } else {
+        content.left += height;
+        content.right -= 4;
+    }
+    return content;
+}
+
+// Both sides are slanted steeply and end in round corners.
+CRect DrawRoundedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = Handle(dc);
+    const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP;
+    const RoundedOutline outline(rect, top);
+    const HRGN region = outline.Region();
+    ::SelectClipRgn(target, region);
+    ::DeleteObject(region);
+    CBrush brush;
+    brush.Attach(::CreateSolidBrush(TabColor(tabs, index, active).fill));
+    manager->OnFillTab(dc, rect, &brush, index, active, tabs);
+    ::SelectClipRgn(target, nullptr);
+
+    const PenScope pen(dc, Global().clrBarShadow);
+    for (const auto& line : outline.lines) pen.Line(line.left, line.top, line.right, line.bottom);
+    CRect content = rect;
+    content.DeflateRect(outline.steep - (top ? 2 : 1), 0);
+    return content;
+}
+}
+
+namespace {
+// Tabs of Office XP: only the active tab has a face, the others are separated by lines.
+void DrawSeparatedTab(CMFCVisualManager* manager, CDC* dc, const CRect& rect, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    COLORREF dark, black, highlight, face, darkShadow, light;
+    CBrush* faceBrush = nullptr;
+    CBrush* blackBrush = nullptr;
+    manager->GetTabFrameColors(tabs, dark, black, highlight, face, darkShadow, light, faceBrush, blackBrush);
+    const auto* look = CurrentOfficeXP();
+    const bool last = index >= tabs->GetVisibleTabsNum() - 1;
+    if (index + 1 != tabs->GetActiveTab() && (!last || !look || look->m_bDrawLastTabLine)) PenScope(dc, dark).Line(rect.right, rect.top + 3, rect.right, rect.bottom - 3);
+    if (active) {
+        const bool below = Below(tabs);
+        CRect inside = rect;
+        if (below) {
+            --inside.top;
+        } else {
+            ++inside.left;
+            ++inside.bottom;
+        }
+        manager->OnFillTab(dc, inside, faceBrush, index, active, tabs);
+        {
+            const PenScope pen(dc, black);
+            pen.Line(rect.right, below ? rect.top : rect.bottom, rect.right, below ? rect.bottom : rect.top);
+            if (below) pen.To(rect.left, rect.bottom);
+        }
+        const PenScope pen(dc, highlight);
+        if (!below) {
+            pen.To(rect.right, rect.top);
+            pen.To(rect.left, rect.top);
+        }
+        pen.To(rect.left, below ? rect.top - 2 : rect.bottom);
+    }
+
+    COLORREF text = black;
+    if (!active) text = look && !TabsOnDialog(tabs) ? look->m_clrInactiveTabText : Global().clrBtnText;
+    manager->OnDrawTabContent(dc, rect, index, active, tabs, text);
+}
+
+bool IsAnyColored(const CMFCBaseTabCtrl* tabs) {
+    for (int i = 0; i < tabs->GetTabsNum(); ++i)
+        if (tabs->GetTabBkColor(i) != CLR_INVALID) return true;
+    return false;
+}
+}
+
+bool OnDialog(const CMFCBaseTabCtrl* tabs) { return tabs && TabsOnDialog(tabs); }
+
+void DrawTab(TabStyle style, CDC* dc, CRect bounds, int index, BOOL active, const CMFCBaseTabCtrl* tabs) {
+    const HDC target = Handle(dc);
+    if (!target || !tabs) return;
+    auto* manager = CMFCVisualManager::GetInstance();
+    if (style == TabStyle::OfficeXP && !tabs->IsFlatTab() && !tabs->IsOneNoteStyle() && !tabs->IsVS2005Style() &&
+        !tabs->IsLeftRightRounded() && !IsAnyColored(tabs)) {
+        DrawSeparatedTab(manager, dc, bounds, index, active, tabs);
+        return;
+    }
+    RECT clip{};
+    ::GetClipBox(target, &clip);
+    if (tabs->IsFlatTab()) {
+        DrawFlatTab(dc, bounds, index, active, tabs, clip);
+        return;
+    }
+    CRect content = bounds;
+    if (tabs->IsLeftRightRounded()) {
+        content = DrawRoundedTab(manager, dc, bounds, index, active, tabs);
+    } else {
+        if (tabs->IsOneNoteStyle() || tabs->IsVS2005Style()) content = DrawSlantedTab(manager, dc, bounds, index, active, tabs);
+        else DrawSquareTab(manager, dc, bounds, index, active, tabs);
+        ::SelectClipRgn(target, nullptr);
+    }
+    DrawContent(dc, content, clip, index, active, tabs);
+}
+
+void DrawCaptionButton(CDC* dc, CMFCCaptionButton* button, BOOL active, BOOL horizontal, BOOL maximized, BOOL disabled, int image) {
+    if (!dc || !button) return;
+    const int id = image == -1 ? button->GetIconID(horizontal, maximized) : image;
+    if (id < 0) return;
+    const auto& global = Global();
+    CRect rect = button->GetRect();
+    const bool pressed = button->m_bPushed && (button->m_bFocused || button->m_bDroppedDown);
+    CRect picture = rect;
+    if (pressed) picture.OffsetRect(1, 1);
+    DrawImage(dc, id, picture, disabled ? Gray : active && button->m_clrForeground == CLR_INVALID ? White : Black);
+    if (pressed) {
+        Frame(dc, rect, global.clrBarDkShadow, global.clrBarLight);
+        rect.DeflateRect(1, 1);
+        Frame(dc, rect, global.clrBarDkShadow, global.clrBarHilite);
+    } else if (button->m_bPushed || button->m_bFocused || button->m_bDroppedDown) {
+        Frame(dc, rect, global.clrBarHilite, global.clrBarShadow);
+    }
+}
+
+// The button and its open menu look like one piece.
+void ExtendMenuButton(CMFCToolBarMenuButton* button, CRect* rect) {
+    struct Members : CMFCPopupMenu { using CMFCPopupMenu::m_DropDirection; };
+    const auto* menu = button && rect ? static_cast<const Members*>(button->GetPopupMenu()) : nullptr;
+    if (!menu) return;
+    enum { Bottom = 1, Top, Right, Left };   // CMFCPopupMenu::DROP_DIRECTION
+    enum { Overlap = 4 };
+    switch (menu->m_DropDirection) {
+    case Bottom: rect->bottom += Overlap; break;
+    case Top: rect->top -= Overlap; break;
+    case Right: rect->right += Overlap; break;
+    case Left: rect->left -= Overlap; break;
+    }
 }
 
 CMFCRibbonBar* RibbonBar(CWnd* window) {
-    const HWND frame = window ? window->GetSafeHwnd() : nullptr;
-    if (!frame) return nullptr;
-    for (HWND child = ::GetWindow(frame, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+    if (!window || !window->m_hWnd || !(window->IsKindOf(RUNTIME_CLASS(CFrameWndEx)) || window->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))) return nullptr;
+    for (HWND child = ::GetWindow(window->m_hWnd, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
         auto* bar = static_cast<CWnd*>(CWnd::FromHandlePermanent(child));
         if (bar && bar->IsKindOf(RUNTIME_CLASS(CMFCRibbonBar))) return static_cast<CMFCRibbonBar*>(bar);
     }
     return nullptr;
 }
-
 BOOL HasRibbon(CWnd* window) {
-    auto* bar = RibbonBar(window);
+    const auto* bar = RibbonBar(window);
+    return bar && ::IsWindowVisible(bar->m_hWnd);
+}
+
+namespace {
+bool HasRibbonCaption(CWnd* window) {
+    const auto* bar = RibbonBar(window);
     return bar && bar->m_bReplaceFrameCaption && ::IsWindowVisible(bar->m_hWnd);
+}
+bool IsComposed() { return impl__IsDwmCompositionEnabled_AFX_GLOBAL_DATA__QEAAHXZ(&Global()) != FALSE; }
+
+// Office 2007 draws all frames itself, the look of Windows 7 only those with a ribbon in the caption.
+CMFCVisualManagerOffice2007* CurrentOffice2007() {
+    auto* manager = CMFCVisualManager::GetInstance();
+    return manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerOffice2007)) ? static_cast<CMFCVisualManagerOffice2007*>(manager) : nullptr;
+}
+
+// The parts of an Office 2007 style that belong to the frame, in the order of the public header.
+struct FrameStyle {
+    struct Members : CMFCVisualManagerOffice2007 { using CMFCVisualManagerOffice2007::_styleData; using CMFCVisualManagerOffice2007::m_bNcTextCenter; };
+    explicit FrameStyle(CMFCVisualManagerOffice2007& manager)
+        : center(static_cast<Members&>(manager).m_bNcTextCenter),
+          resources(*reinterpret_cast<OfficeResources*>(static_cast<Members&>(manager)._styleData)) {}
+
+    enum { CloseImages = 4, RestoreImages = 6, MaximizeImages = 8, MinimizeImages = 10 };
+    enum { ButtonBack = 3, Border = 6, Caption = 8 };
+    enum { ActiveText = 4, InactiveText, ActiveTitle, InactiveTitle };
+    CMFCControlRenderer& Part(int part) const { return resources.renderers[part]; }
+    COLORREF Text(BOOL active) const { return resources.colors[active ? ActiveText : InactiveText]; }
+    COLORREF Title(BOOL active) const { return resources.colors[active ? ActiveTitle : InactiveTitle]; }
+
+    BOOL center;
+    OfficeResources& resources;
+};
+
+// The width of the frame around the caption.
+int FrameBorder(DWORD style) {
+    const bool sizes = (style & WS_THICKFRAME) != 0, caption = (style & (WS_BORDER | WS_DLGFRAME)) != 0;
+    if (!sizes && !caption) return 0;
+    return ::GetSystemMetrics(sizes && caption ? SM_CXFRAME : SM_CXFIXEDFRAME);
+}
+
+void DrawStyledButton(const FrameStyle& style, CDC* dc, const CRect& rect, UINT command, int state, BOOL reduced, BOOL active) {
+    int images;
+    switch (command) {
+    case SC_CLOSE: images = FrameStyle::CloseImages; break;
+    case SC_RESTORE: images = FrameStyle::RestoreImages; break;
+    case SC_MAXIMIZE: images = FrameStyle::MaximizeImages; break;
+    case SC_MINIMIZE: images = FrameStyle::MinimizeImages; break;
+    default: return;
+    }
+    const int size = reduced ? 1 : 0;
+    const bool pressed = state == CMFCVisualManager::ButtonsIsPressed, hot = state == CMFCVisualManager::ButtonsIsHighlighted;
+    if (active && (pressed || hot)) style.Part(FrameStyle::ButtonBack + size).Draw(dc, rect, pressed ? 1 : 0);
+    enum { Regular, Hot, Pressed, Inactive };
+    enum { AlignCenter = 1 };
+    auto& list = style.resources.images[images + size];
+    list.DrawEx(dc, rect, !active ? Inactive : pressed ? Pressed : hot ? Hot : Regular, AlignCenter, AlignCenter);
+}
 }
 
 BOOL SetWindowRegion(CWnd* window, CSize size) {
-    if (!HasRibbon(window) || Composed() || size.cx <= 0 || size.cy <= 0) return FALSE;
-    auto outline = ::CreateRoundRectRgn(0, 0, size.cx + 1, size.cy + 1, 10, 10);
-    if (!outline) return FALSE;
-    if (auto body = ::CreateRectRgn(0, (std::min)(5L, static_cast<LONG>(size.cy)), size.cx, size.cy)) {
-        ::CombineRgn(outline, outline, body, RGN_OR);
-        ::DeleteObject(body);
+    if (!window || !window->m_hWnd || IsComposed()) return FALSE;
+    // Round corners. The window owns the region.
+    const auto line = [&](int inset, int from, int to) { return ::CreateRectRgn(inset, from, std::max<int>(size.cx - inset, inset), std::max(to, from)); };
+    const HRGN region = line(0, 3, size.cy - 3);
+    for (const HRGN part : {line(3, 0, 1), line(1, 1, 3), line(1, size.cy - 3, size.cy - 1), line(3, size.cy - 1, size.cy)}) {
+        ::CombineRgn(region, region, part, RGN_OR);
+        ::DeleteObject(part);
     }
-    if (::SetWindowRgn(window->m_hWnd, outline, TRUE)) return TRUE;
-    ::DeleteObject(outline);
-    return FALSE;
+    ::SetWindowRgn(window->m_hWnd, region, TRUE);
+    return TRUE;
 }
 
 BOOL IsActive(const CMapPtrToPtr& active, CWnd* window) {
-    if (!window || !window->m_hWnd) return FALSE;
-    void* flag = nullptr;
-    return !active.Lookup(window->m_hWnd, flag) || flag;
+    void* state = nullptr;
+    return !window || !active.Lookup(window->m_hWnd, state) || state != nullptr;
 }
 
 BOOL Activate(CMapPtrToPtr& active, CWnd* window, BOOL state) {
-    if (!window || !window->m_hWnd || Composed()) return FALSE;
-    const auto hwnd = window->m_hWnd;
-    state = ::IsWindowEnabled(hwnd) && (state || (window->m_nFlags & 0x20));
-    active.SetAt(hwnd, reinterpret_cast<void*>(static_cast<UINT_PTR>(state)));
-    ::SendMessageW(hwnd, WM_NCPAINT, 0, 0);
+    if (!window || !window->m_hWnd || IsComposed()) return FALSE;
+    auto* office = CurrentOffice2007();
+    if (office ? !office->IsOwnerDrawCaption() : !HasRibbonCaption(window)) return FALSE;
+    active.SetAt(window->m_hWnd, reinterpret_cast<void*>(static_cast<INT_PTR>(state != FALSE)));
+    window->SendMessage(WM_NCPAINT, 0, 0);
     return TRUE;
 }
 
 void DrawNcButton(CDC* dc, CRect rect, UINT command, int state, BOOL active, HANDLE theme) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || rect.IsRectEmpty()) return;
-    UINT flags;
-    int part;
-    switch (command) {
-    case SC_MINIMIZE: flags = DFCS_CAPTIONMIN; part = WP_MINBUTTON; break;
-    case SC_MAXIMIZE: flags = DFCS_CAPTIONMAX; part = WP_MAXBUTTON; break;
-    case SC_RESTORE: flags = DFCS_CAPTIONRESTORE; part = WP_RESTOREBUTTON; break;
-    case SC_CLOSE: flags = DFCS_CAPTIONCLOSE; part = WP_CLOSEBUTTON; break;
-    case SC_CONTEXTHELP: flags = DFCS_CAPTIONHELP; part = WP_HELPBUTTON; break;
-    default: return;
+    if (!Handle(dc)) return;
+    if (theme) {
+        int part;
+        switch (command) {
+        case SC_CLOSE: part = WP_CLOSEBUTTON; break;
+        case SC_RESTORE: part = WP_RESTOREBUTTON; break;
+        case SC_MAXIMIZE: part = WP_MAXBUTTON; break;
+        case SC_MINIMIZE: part = WP_MINBUTTON; break;
+        case SC_CONTEXTHELP: part = WP_HELPBUTTON; break;
+        default: return;
+        }
+        const int look = state == CMFCVisualManager::ButtonsIsPressed ? CBS_PUSHED : state == CMFCVisualManager::ButtonsIsHighlighted ? CBS_HOT : CBS_NORMAL;
+        ::DrawThemeBackground(theme, Handle(dc), part, look, rect, nullptr);
+        return;
     }
-    const bool hot = state == CMFCVisualManager::ButtonsIsHighlighted;
-    const bool pressed = state == CMFCVisualManager::ButtonsIsPressed;
-    const int style = hot ? 2 : pressed ? 3 : active ? 1 : 4;
-    if (theme && SUCCEEDED(::DrawThemeBackground(theme, hdc, part, style, rect, nullptr))) return;
-    if (!active) flags |= DFCS_INACTIVE;
-    if (hot) flags |= DFCS_HOT;
-    if (pressed) flags |= DFCS_PUSHED;
-    ::DrawFrameControl(hdc, rect, DFC_CAPTION, flags);
+    if (auto* office = CurrentOffice2007()) {
+        const CSize size = office->CaptionButtonSize(FALSE), reducedSize = office->CaptionButtonSize(TRUE);
+        const bool reduced = size.cy != reducedSize.cy && rect.Width() == reducedSize.cx && rect.Height() == reducedSize.cy;
+        DrawStyledButton(FrameStyle(*office), dc, rect, command, state, reduced, active);
+    }
 }
 
 void DrawNcText(CDC* dc, CRect bounds, const CString* title, const CString* document, BOOL prefix,
                 BOOL active, BOOL rtl, BOOL center, COLORREF glassText) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    const wchar_t* first = title ? title->GetString() : L"";
-    const wchar_t* second = document ? document->GetString() : L"";
+    const HDC target = Handle(dc);
+    const auto* office = CurrentOffice2007();
+    if (!target || !office) return;
+    const FrameStyle style(*const_cast<CMFCVisualManagerOffice2007*>(office));
+    struct Segment {
+        CString text;
+        COLORREF color;
+        int width;
+    };
+    const auto segment = [&](const CString* text, COLORREF color) {
+        Segment result{text ? *text : CString(), color, 0};
+        SIZE extent{};
+        ::GetTextExtentPoint32W(target, result.text.GetString(), result.text.GetLength(), &extent);
+        result.width = extent.cx;
+        return result;
+    };
+    // The document comes first if the style of the frame says so.
+    Segment first = segment(title, style.Title(active)), second = segment(document, style.Text(active));
     if (prefix) std::swap(first, second);
-    std::wstring text(first);
-    text += second;
-    if (text.empty()) return;
-    const int saved = ::SaveDC(hdc);
-    if (!saved) return;
-    ::SetBkMode(hdc, TRANSPARENT);
-    ::SetTextColor(hdc, glassText == CLR_INVALID ?
-        ::GetSysColor(active ? COLOR_CAPTIONTEXT : COLOR_INACTIVECAPTIONTEXT) : glassText);
-    const UINT flags = DT_END_ELLIPSIS | DT_NOPREFIX | DT_SINGLELINE | DT_VCENTER |
-        (rtl ? DT_RTLREADING : 0) | (center ? DT_CENTER : 0);
-    ::DrawTextW(hdc, text.c_str(), static_cast<int>(text.size()), bounds, flags);
-    ::RestoreDC(hdc, saved);
+
+    const int width = first.width + second.width;
+    if (width && width < bounds.Width()) {
+        if (center) bounds.left += (bounds.Width() - width) / 2;
+        bounds.right = bounds.left + width;
+    }
+    const int oldMode = ::SetBkMode(target, TRANSPARENT);
+    const COLORREF oldColor = ::GetTextColor(target);
+    const UINT format = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX | (rtl ? DT_RTLREADING : 0);
+    for (const auto* part : {&first, &second}) {
+        if (part->text.IsEmpty() || bounds.left >= bounds.right) continue;
+        CRect rect = bounds;
+        if (rtl) rect.left = std::max(rect.left, rect.right - part->width);
+        if (glassText != CLR_INVALID) {
+            impl__DrawTextOnGlass_AFX_GLOBAL_DATA__QEAAHPEAXPEAVCDC__HHV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__VCRect__KHK_Z(
+                &Global(), nullptr, dc, 0, 0, part->text, rect, format, 10, glassText);
+        } else {
+            ::SetTextColor(target, part->color);
+            Text(dc, part->text, rect, format);
+        }
+        if (rtl) bounds.right -= part->width;
+        else bounds.left += part->width;
+    }
+    ::SetBkMode(target, oldMode);
+    ::SetTextColor(target, oldColor);
 }
 
 void DrawNcCaption(CDC* dc, CRect bounds, DWORD style, DWORD extended, const CString* title,
-                   const CString* document, HICON icon, BOOL prefix, BOOL active, BOOL center,
-                   const CObList* buttons) {
-    HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || bounds.IsRectEmpty()) return;
-    Gradient(hdc, bounds, ::GetSysColor(active ? COLOR_ACTIVECAPTION : COLOR_INACTIVECAPTION),
-             ::GetSysColor(active ? COLOR_GRADIENTACTIVECAPTION : COLOR_GRADIENTINACTIVECAPTION), false);
-    bounds.DeflateRect(4, 0);
-    if (icon && (style & WS_SYSMENU) && !(extended & WS_EX_TOOLWINDOW)) {
-        const int edge = (std::min)(bounds.Height(), ::GetSystemMetrics(SM_CYSMICON));
-        ::DrawIconEx(hdc, bounds.left, bounds.top + (bounds.Height() - edge) / 2, icon, edge, edge, 0, nullptr, DI_NORMAL);
-        bounds.left += edge + 4;
+                   const CString* document, HICON icon, BOOL prefix, BOOL active, BOOL center, const CObList* buttons) {
+    auto* office = CurrentOffice2007();
+    if (!Handle(dc) || !office || bounds.IsRectEmpty()) return;
+    const FrameStyle look(*office);
+
+    // The caption is composed in memory so that the text does not flicker.
+    CDC memory;
+    CBitmap bitmap;
+    if (!memory.Attach(::CreateCompatibleDC(Handle(dc)))) return;
+    bitmap.Attach(::CreateCompatibleBitmap(Handle(dc), bounds.Width(), bounds.Height()));
+    const HDC target = memory.m_hDC;
+    const HGDIOBJ oldBitmap = ::SelectObject(target, bitmap.GetSafeHandle());
+    ::BitBlt(target, 0, 0, bounds.Width(), bounds.Height(), Handle(dc), bounds.left, bounds.top, SRCCOPY);
+
+    look.Part(FrameStyle::Caption).Draw(&memory, bounds, active ? 0 : 1);
+
+    const int border = FrameBorder(style);
+    const bool maximized = (style & WS_MAXIMIZE) != 0;
+    CRect area = bounds;
+    area.DeflateRect(border, 0);
+    if (maximized) area.top += border;
+    if (icon) {
+        enum { Margin = 5 };
+        const CSize size(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
+        ::DrawIconEx(target, area.left + Margin, area.top + std::max<int>(area.Height() - size.cy, 0) / 2, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
+        area.left += size.cx + 2 * Margin;
     }
-    if (buttons) {
-        auto position = buttons->GetHeadPosition();
-        while (position.pNode) {
-            auto* button = static_cast<CMFCCaptionButton*>(buttons->GetNext(position));
-            if (!button || button->m_bHidden) continue;
-            const auto rect = button->CMFCCaptionButton::GetRect();
-            const auto command = button->m_nHit == HTMINBUTTON ? SC_MINIMIZE :
-                button->m_nHit == HTMAXBUTTON ? (style & WS_MAXIMIZE ? SC_RESTORE : SC_MAXIMIZE) : SC_CLOSE;
-            const int state = button->m_bPushed ? CMFCVisualManager::ButtonsIsPressed :
-                button->m_bFocused ? CMFCVisualManager::ButtonsIsHighlighted : CMFCVisualManager::ButtonsIsRegular;
-            DrawNcButton(dc, rect, command, state, active && button->m_bEnabled);
-            bounds.right = (std::min)(bounds.right, rect.left - 2);
+    for (auto position = buttons ? buttons->GetHeadPosition() : CObList::POSITION{}; position != nullptr;) {
+        const auto* button = static_cast<const CMFCCaptionButton*>(buttons->GetNext(position));
+        if (!button) continue;
+        UINT command = 0;
+        switch (button->m_nHit) {
+        case HitClose: command = SC_CLOSE; break;
+        case HitMaximize: command = maximized ? SC_RESTORE : SC_MAXIMIZE; break;
+        case HitMinimize: command = style & WS_MINIMIZE ? SC_RESTORE : SC_MINIMIZE; break;
         }
+        CRect rect = button->GetRect();
+        area.right = std::min(area.right, rect.left);
+        if (maximized) rect.OffsetRect(border, border);
+        const int state = !button->m_bFocused ? CMFCVisualManager::ButtonsIsRegular : button->m_bPushed ? CMFCVisualManager::ButtonsIsPressed : CMFCVisualManager::ButtonsIsHighlighted;
+        DrawStyledButton(look, &memory, rect, command, state, FALSE, active);
     }
-    DrawNcText(dc, bounds, title, document, prefix, active, extended & WS_EX_LAYOUTRTL, center, CLR_INVALID);
+    --area.right;
+    const HGDIOBJ font = look.resources.captionFont.GetSafeHandle(), oldFont = font ? ::SelectObject(target, font) : nullptr;
+    DrawNcText(&memory, area, title, document, prefix, active, (extended & WS_EX_LAYOUTRTL) != 0, center, CLR_INVALID);
+    if (oldFont) ::SelectObject(target, oldFont);
+
+    ::BitBlt(Handle(dc), bounds.left, bounds.top, bounds.Width(), bounds.Height(), target, 0, 0, SRCCOPY);
+    ::SelectObject(target, oldBitmap);
 }
 
 BOOL PaintFrame(CWnd* window, const CObList* buttons, CRect redraw, BOOL active) {
-    HWND hwnd = window ? window->GetSafeHwnd() : nullptr;
-    RECT bounds{};
-    if (!hwnd || Composed() || !::GetWindowRect(hwnd, &bounds)) return FALSE;
-    const auto style = static_cast<DWORD>(::GetWindowLongPtrW(hwnd, GWL_STYLE));
-    const auto extended = static_cast<DWORD>(::GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
-    if (!(style & WS_CAPTION)) return FALSE;
-    ::OffsetRect(&bounds, -bounds.left, -bounds.top);
-    std::wstring text(::GetWindowTextLengthW(hwnd) + 1, L'\0');
-    ::GetWindowTextW(hwnd, text.data(), static_cast<int>(text.size()));
-    const CString title(text.c_str());
-    const auto icon = reinterpret_cast<HICON>(::SendMessageW(hwnd, WM_GETICON, ICON_SMALL, 0));
-    HDC hdc = ::GetWindowDC(hwnd);
-    if (!hdc) return FALSE;
+    auto* office = CurrentOffice2007();
+    if (!window || !window->m_hWnd) return FALSE;
+    if (!office) return !IsComposed() && HasRibbonCaption(window);
+    if (!office->IsOwnerDrawCaption()) return TRUE;
+
+    const HWND handle = window->m_hWnd;
+    const HDC target = ::GetWindowDC(handle);
+    if (!target) return TRUE;
+    CRect frame, client;
+    ::GetWindowRect(handle, frame);
+    ::GetClientRect(handle, client);
+    ::MapWindowPoints(handle, nullptr, reinterpret_cast<POINT*>(&client), 2);
+    client.OffsetRect(-frame.left, -frame.top);
+    frame.OffsetRect(-frame.left, -frame.top);
+    if (!redraw.IsRectEmpty()) ::IntersectClipRect(target, redraw.left, redraw.top, redraw.right, redraw.bottom);
+    ::ExcludeClipRect(target, client.left, client.top, client.right, client.bottom);
+
     CDC dc;
-    if (!dc.Attach(hdc)) {
-        ::ReleaseDC(hwnd, hdc);
-        return FALSE;
+    dc.Attach(target);
+    const FrameStyle look(*office);
+    const DWORD style = static_cast<DWORD>(::GetWindowLongW(handle, GWL_STYLE)), extended = static_cast<DWORD>(::GetWindowLongW(handle, GWL_EXSTYLE));
+    const int border = FrameBorder(style);
+    const bool ribbon = HasRibbonCaption(window), maximized = (style & WS_MAXIMIZE) != 0;
+    CRect caption = frame;
+    caption.bottom = border + (ribbon ? 0 : ::GetSystemMetrics(SM_CYCAPTION));
+    if (!ribbon) {
+        const HICON icon = SmallIcon(handle);
+        const CString title = WindowText(handle), document;
+        // The border of a maximized window is outside of the screen.
+        if (maximized) {
+            caption.InflateRect(border, 0);
+            caption.top -= border;
+        }
+        DrawNcCaption(&dc, caption, style, extended, &title, &document, icon, (style & FWS_PREFIXTITLE) != 0, active, look.center, buttons);
+    } else if (!maximized) {
+        look.Part(FrameStyle::Caption).DrawFrame(&dc, caption, active ? 0 : 1);
     }
-    const int saved = ::SaveDC(hdc);
-    if (saved && !redraw.IsRectEmpty()) ::IntersectClipRect(hdc, redraw.left, redraw.top, redraw.right, redraw.bottom);
-    ::FrameRect(hdc, &bounds, ::GetSysColorBrush(active ? COLOR_ACTIVEBORDER : COLOR_INACTIVEBORDER));
-    bounds.bottom = ::GetSystemMetrics((extended & WS_EX_TOOLWINDOW) ? SM_CYSMCAPTION : SM_CYCAPTION)
-                    + ::GetSystemMetrics(SM_CYFRAME);
-    DrawNcCaption(&dc, bounds, style, extended, &title, nullptr, icon, FALSE, active, FALSE, buttons);
-    if (saved) ::RestoreDC(hdc, saved);
-    dc.Detach();
-    ::ReleaseDC(hwnd, hdc);
+    if (!maximized) look.Part(FrameStyle::Border).DrawFrame(&dc, CRect(0, caption.bottom, frame.right, frame.bottom), active ? 0 : 1);
+    ::ReleaseDC(handle, dc.Detach());
     return TRUE;
 }
 
-COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect* bounds) {
-    const HDC hdc = dc ? dc->GetSafeHdc() : nullptr;
-    if (!hdc || !element) return CLR_INVALID;
-    CRect rect;
-    bool pressed = false, checked = false, highlighted = false, disabled = false, menu = false, left = false;
-    if (part == RibbonPart::Scroll) {
-        const auto* scroll = static_cast<const CMFCRibbonCategoryScroll*>(element);
-        rect = scroll->rect;
-        left = scroll->left != FALSE;
-        highlighted = scroll->IsHighlighted() != FALSE;
-        pressed = scroll->IsPressed() != FALSE;
-        disabled = scroll->IsDisabled() != FALSE;
-    } else {
-        std::lock_guard<std::recursive_mutex> lock(openmfc::ribbon_side::Mutex());
-        const auto* state = openmfc::ribbon_side::Find(openmfc::ribbon_side::Element(element));
-        if (!state) return CLR_INVALID;
-        rect = bounds ? *bounds : CRect(state->rect);
-        const auto* item = openmfc::ribbon_side::Element(element);
-        pressed = item->IsPressed() || item->IsDroppedDown();
-        checked = item->IsChecked() != FALSE;
-        highlighted = item->IsHighlighted() || item->IsFocused();
-        disabled = item->IsDisabled() != FALSE;
-        menu = state->pParentMenu != nullptr;
-        if (part == RibbonPart::Group) {
-            const auto items = openmfc::ribbon_side::Items(openmfc::ribbon_side::Element(element));
-            const auto* first = items.empty() ? nullptr : openmfc::ribbon_side::Find(items.front());
-            if (!first || !first->bShowGroupBorder) return CLR_INVALID;
+namespace {
+bool IsPanelButton(const CMFCRibbonButton* button) { return openmfc::ribbon_side::IsKindOf(button, "CMFCRibbonDefaultPanelButton"); }
+
+void FillRibbonButton(OfficeXPLook& look, CDC* dc, const CMFCRibbonButton* button) {
+    const auto& state = State(button);
+    const bool open = !state.bIsDisabled && state.bIsDroppedDown, hot = !state.bIsDisabled && state.bIsHighlighted;
+    if (IsEdit(button)) {
+        const CRect& edit = button->m_rectCommand;
+        if (hot || open) {
+            Fill(dc, edit, Global().brWindow);
+        } else {
+            Fill(dc, edit, Global().brBarFace);
+            Highlight(dc, edit);
         }
+        Frame(dc, state.rect, Global().clrBarShadow);
+        return;
     }
-    if (rect.IsRectEmpty()) return CLR_INVALID;
-    if (part == RibbonPart::Scroll) {
-        UINT flags = left ? DFCS_SCROLLLEFT : DFCS_SCROLLRIGHT;
-        if (pressed) flags |= DFCS_PUSHED;
-        if (highlighted) flags |= DFCS_HOT;
-        if (disabled) flags |= DFCS_INACTIVE;
-        ::DrawFrameControl(hdc, rect, DFC_SCROLL, flags);
-        return CLR_INVALID;
+    if (IsPanelButton(button)) return;
+
+    const CRect &menu = button->m_rectMenu, &command = button->m_rectCommand;
+    const bool split = !menu.IsRectEmpty();
+    if (hot || open) {
+        const bool pressed = state.bIsPressed || state.bIsDroppedDown;
+        if (!split) {
+            look.OnFillHighlightedArea(dc, state.rect, pressed || state.bIsChecked ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+            return;
+        }
+        // The half without the mouse is paler.
+        const auto half = [&](const CRect& rect, BOOL under) {
+            const bool current = hot && under;
+            look.OnFillHighlightedArea(dc, rect, current && pressed ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+            if (!current) Highlight(dc, rect);
+        };
+        half(command, button->m_bIsCommandHighlighted);
+        half(menu, button->m_bIsMenuHighlighted);
+    } else if (state.bIsChecked) {
+        look.OnFillHighlightedArea(dc, split ? command : CRect(state.rect), &look.m_brHighlightChecked, nullptr);
     }
-    if (part == RibbonPart::Group || part == RibbonPart::Border) {
-        if (part == RibbonPart::Group || pressed || checked || highlighted) FrameSolid(dc, rect, g_visualBorderColor);
-        return CLR_INVALID;
-    }
-    if (disabled) return ::GetSysColor(COLOR_GRAYTEXT);
-    if (!pressed && !checked && !highlighted && part != RibbonPart::Caption) return CLR_INVALID;
-    const auto fill = pressed || checked ? ButtonFillForState(CMFCVisualManager::ButtonsIsPressed) :
-        menu ? ::GetSysColor(COLOR_HIGHLIGHT) : ButtonFillForState(CMFCVisualManager::ButtonsIsHighlighted);
-    FillAndFrame(dc, rect, fill, g_visualBorderColor);
-    return ::GetSysColor(menu ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT);
 }
+
+void DrawRibbonBorder(OfficeXPLook& look, CDC* dc, const CMFCRibbonButton* button) {
+    if (IsEdit(button) || IsPanelButton(button)) return;
+    const auto& state = State(button);
+    const bool lit = !state.bIsDisabled && (state.bIsHighlighted || state.bIsDroppedDown);
+    if (!lit && !state.bIsChecked) return;
+    Frame(dc, state.rect, state.bIsPressed || state.bIsDroppedDown ? look.m_clrPressedButtonBorder : look.m_clrMenuItemBorder);
+    const CRect& menu = button->m_rectMenu;
+    if (menu.IsRectEmpty()) return;
+    const PenScope pen(dc, look.m_penMenuItemBorder);
+    if (button->m_bMenuOnBottom) pen.Line(menu.left, menu.top, menu.right, menu.top);
+    else pen.Line(menu.left, menu.top, menu.left, menu.bottom);
+}
+
+void DrawScroll(OfficeXPLook& look, CDC* dc, const CMFCRibbonCategoryScroll* scroll) {
+    const auto& state = State(openmfc::ribbon_side::Element(scroll));
+    CRect rect = state.rect;
+    --rect.bottom;
+    look.OnFillHighlightedArea(dc, rect, state.bIsHighlighted ? &look.m_brHighlight : &Global().brBarFace, nullptr);
+    DrawImage(dc, scroll->left ? ArrowLeftLarge : ArrowRightLarge, rect);
+    Frame(dc, rect, Global().clrBarShadow);
+}
+
+void DrawStatusPane(OfficeXPLook& look, CDC* dc, const CMFCRibbonStatusBarPane* pane) {
+    const auto& state = State(pane);
+    const CRect rect = state.rect;
+    if (state.bIsHighlighted) {
+        const CRect inside = Deflated(rect);
+        look.OnFillHighlightedArea(dc, inside, state.bIsPressed ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+        Frame(dc, inside, look.m_clrMenuItemBorder);
+    }
+    // A line separates the pane from the next one.
+    Frame(dc, CRect(rect.right - 1, rect.top + 2, rect.right, rect.bottom - 2), Global().clrBarShadow);
+}
+
+// Windows 7 draws the buttons of the frame in the ribbon too.
+void DrawRibbonCaptionButton(CMFCVisualManager* manager, CDC* dc, CMFCRibbonCaptionButton* button) {
+    if (!manager->IsKindOf(RUNTIME_CLASS(CMFCVisualManagerWindows7))) {
+        manager->CMFCVisualManager::OnDrawRibbonCaptionButton(dc, button);
+        return;
+    }
+    auto* windows = static_cast<CMFCVisualManagerWindows7*>(manager);
+    const auto& state = State(button);
+    CRect rect = state.rect;
+    rect.DeflateRect(2, 2);
+    CWnd* parent = nullptr;
+    if (state.pRibbonBar) parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(state.pRibbonBar->m_hWnd)));
+    const auto look = !state.bIsHighlighted ? CMFCVisualManager::ButtonsIsRegular : state.bIsPressed ? CMFCVisualManager::ButtonsIsPressed : CMFCVisualManager::ButtonsIsHighlighted;
+    windows->DrawNcBtn(dc, rect, button->GetID(), look, FALSE, IsActive(windows->ActivationFlags(), parent), button->target != nullptr);
+}
+}
+
+// The parts of the ribbon as Office XP draws them. Looks that do not derive from it use those of the base.
+COLORREF DrawRibbon(CDC* dc, const void* element, RibbonPart part, const CRect*) {
+    if (!Handle(dc) || !element) return CLR_INVALID;
+    auto* look = CurrentOfficeXP();
+    auto* manager = CMFCVisualManager::GetInstance();
+    auto* object = const_cast<void*>(element);
+    auto* button = static_cast<CMFCRibbonButton*>(object);
+    switch (part) {
+    case RibbonPart::Fill:
+        if (!look) return impl__OnFillRibbonButton_CMFCVisualManager__UEAAKPEAVCDC__PEAVCMFCRibbonButton___Z(manager, dc, button);
+        FillRibbonButton(*look, dc, button);
+        break;
+    case RibbonPart::Border:
+        if (look) DrawRibbonBorder(*look, dc, button);
+        else manager->CMFCVisualManager::OnDrawRibbonButtonBorder(dc, button);
+        break;
+    case RibbonPart::Scroll:
+        if (look) DrawScroll(*look, dc, static_cast<const CMFCRibbonCategoryScroll*>(element));
+        else manager->CMFCVisualManager::OnDrawRibbonCategoryScroll(dc, static_cast<CMFCRibbonCategoryScroll*>(object));
+        break;
+    case RibbonPart::Pane:
+        if (!look) return manager->CMFCVisualManager::OnDrawRibbonStatusBarPane(dc, nullptr, static_cast<CMFCRibbonStatusBarPane*>(object));
+        DrawStatusPane(*look, dc, static_cast<const CMFCRibbonStatusBarPane*>(element));
+        break;
+    case RibbonPart::Caption:
+        DrawRibbonCaptionButton(manager, dc, static_cast<CMFCRibbonCaptionButton*>(object));
+        break;
+    case RibbonPart::Group:   // groups have no background of their own
+        break;
+    }
+    return CLR_INVALID;
+}
+
 }
