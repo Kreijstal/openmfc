@@ -5364,12 +5364,9 @@ extern "C" void MS_ABI impl__SetOneRowWithSibling_CMFCToolBar__QEAAXXZ(CMFCToolB
     if (pThis->m_pDockBarRow == sibling->m_pDockBarRow) return;
     auto& elder = pThis->m_bElderBrother ? *pThis : *sibling;
     auto& younger = pThis->m_bElderBrother ? *sibling : *pThis;
-    // The younger one leaves its row, which may become empty, and follows the elder one.
-    auto* site = reinterpret_cast<CDockSite*>(younger.m_pParentDockBar);
+    // The younger one leaves its row, which is deleted when it becomes empty, and follows the elder one.
     void* left = younger.m_pDockBarRow;
     openmfc::detail::Virtual<11>(impl__RemovePane_CDockingPanesRow__UEAAXPEAVCPane___Z)(left, &younger);
-    if (openmfc::detail::Virtual<18>(inline__IsEmpty_CDockingPanesRow)(static_cast<const void*>(left)))
-        impl__RemoveRow_CDockSite__QEAAXPEAVCDockingPanesRow___Z(site, left);
     constexpr int dockAtRect = 4;   // DM_RECT
     CRect rect;
     elder.GetWindowRect(rect);
