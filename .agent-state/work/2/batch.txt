@@ -1,2 +1,1 @@
-phase4/src/featurepack/docking/CMultiPaneFrameWnd.cpp
-phase4/src/featurepack/docking/CDockingManager.cpp
+phase4/src/featurepack/docking/CPaneFrameWnd.cpp

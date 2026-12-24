@@ -36,3 +36,5 @@ Destroying a list, edit or combo box while it sends its own notification (loss o
 
 ## Report
 Finish with a short report: what is done, bugs of the old behaviour that you found, differences that remain and why, changes needed outside your files, what you wrote without being able to observe it, and any accidental exposure to old code or disassembly. State only what you ran.
+
+- Stop only processes you started yourself, by process id. Never pkill/killall by name: other agents run the same tools.

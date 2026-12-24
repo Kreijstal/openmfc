@@ -1,2 +1,0 @@
-#include "mfs.h"
-int main(){ World w; SetUnhandledExceptionFilter(Crash); logging=false; auto&c=w.c,&d=w.d; d.AttachToTabWnd(&c,DM_SHOW,TRUE,0); Pump(); auto S=[&](const char*t){ printf("%s c %s in %s d %s in %s a %s\n",t,WR(&c).c_str(),H(::GetParent(c.m_hWnd)).c_str(),WR(&d).c_str(),H(::GetParent(d.m_hWnd)).c_str(),WR(&w.a).c_str()); }; S("tabbed"); for(int hide:{0,1}){ if(hide){ c.ShowPane(0,0,0); } auto&m=w.fr.m_dockManager; m.SaveState(L"rnd",9); S("saved"); m.LoadState(L"rnd",9); S("loaded"); m.SetDockState(); S("set"); Pump(); S("pump"); } Done(); }

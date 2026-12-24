@@ -1,2 +1,1 @@
-phase4/src/featurepack/docking/CDockSite.cpp
-phase4/src/featurepack/docking/CDockingPanesRow.cpp
+phase4/src/featurepack/docking/CPaneContainer.cpp

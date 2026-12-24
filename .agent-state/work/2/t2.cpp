@@ -1,2 +1,0 @@
-#include "mfs.h"
-int main(){ Multi w; auto&a=w.a,&b=w.b; Pane::msgs=true; printf("sites\n"); w.f->OnDockToRecentPos(); auto S=[&](const char*t){ printf("%s a %s b %s c %s d %s | %s %s %s\n",t,WR(&a).c_str(),WR(&b).c_str(),WR(&w.c).c_str(),WR(&w.d).c_str(),WR(a.GetDefaultPaneDivider()).c_str(),WR(b.GetDefaultPaneDivider()).c_str(),WR(w.c.GetDefaultPaneDivider()).c_str()); }; S("done"); w.fr.RecalcLayout(); S("recalc"); w.fr.m().RecalcLayout(1); S("mrecalc"); Done(); }

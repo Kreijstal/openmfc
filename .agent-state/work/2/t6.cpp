@@ -1,2 +1,0 @@
-#include "mfs.h"
-int main(){ World w; SetUnhandledExceptionFilter(Crash); logging=false; auto&c=w.c,&d=w.d; d.AttachToTabWnd(&c,DM_SHOW,TRUE,0); Pump(); auto*g=c.GetParentTabbedPane(); auto*t=g->GetUnderlyingWindow(); printf("auto destroy %d tabs %d\n",t->IsAutoDestroyWindow(),t->GetTabsNum()); if(atoi(getenv("CASE")?getenv("CASE"):"0")){ w.fr.m_dockManager.SaveState(L"rnd",9); w.fr.m_dockManager.LoadState(L"rnd",9); printf("auto destroy %d\n",t->IsAutoDestroyWindow()); } g->RemovePane(&c); printf("alive %d tabs %d\n",IsWindow(c.m_hWnd),t->GetTabsNum()); Done(); }

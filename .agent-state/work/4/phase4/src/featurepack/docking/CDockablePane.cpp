@@ -235,7 +235,7 @@ int FindPaneTab(const CMFCTabCtrl* tabs, const CDockablePane* pane) {
 }
 
 void RemovePaneTab(CDockablePane* pane, HWND tabWindow) {
-    if (auto* tabs = TabControlForWindow(tabWindow)) tabs->RemoveTab(FindPaneTab(tabs, pane));
+    if (auto* tabs = TabControlForWindow(tabWindow)) tabs->RemoveTab(FindPaneTab(tabs, pane), TRUE);
 }
 
 // Hold the buttons alive across virtual calls and window messages.
@@ -269,14 +269,17 @@ void KillPaneTimer(CDockablePane& pane, UINT_PTR& timer) {
 extern "C" CObject* MS_ABI impl__CreateObject_CDockablePane__SAPEAVCObject__XZ() {
     return CDockablePane::CreateObject();
 }
+
 // Symbol: ?GetRuntimeClass@CDockablePane@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDockablePane__UEBAPEAUCRuntimeClass__XZ(const CDockablePane*) {
     return CDockablePane::GetThisClass();
 }
+
 // Symbol: ?GetThisClass@CDockablePane@@SAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockablePane__SAPEAUCRuntimeClass__XZ() {
     return CDockablePane::GetThisClass();
 }
+
 namespace {
 // CPaneDialog has its size and its controls from the dialog.
 bool CreateFromTemplate(CDockablePane& pane, CWnd& parent, DWORD style, UINT id, DWORD controlBarStyle) {
@@ -329,6 +332,7 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__AEBUtagREC
     pane.SetWindowText(lpszCaption ? lpszCaption : L"");
     return TRUE;
 }
+
 // Symbol: ?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@VCSize@@HIKKK@Z
 extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__VCSize__HIKKK_Z(
     CDockablePane* pThis, const wchar_t* lpszCaption, CWnd* pParentWnd, CSize sizeDefault,
@@ -336,6 +340,7 @@ extern "C" int MS_ABI impl__Create_CDockablePane__UEAAHPEB_WPEAVCWnd__VCSize__HI
     return pThis->Create(lpszCaption, pParentWnd, static_cast<const RECT&>(RECT{0, 0, sizeDefault.cx, sizeDefault.cy}), bHasGripper, nID, dwStyle,
                          dwTabbedStyle, dwControlBarStyle, nullptr);
 }
+
 // Symbol: ?CreateEx@CDockablePane@@UEAAHKPEB_WPEAVCWnd@@AEBUtagRECT@@HIKKKPEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__CreateEx_CDockablePane__UEAAHKPEB_WPEAVCWnd__AEBUtagRECT__HIKKKPEAUCCreateContext___Z(
     CDockablePane* pThis, unsigned long, const wchar_t* lpszCaption, CWnd* pParentWnd, const RECT& rect,
@@ -343,24 +348,41 @@ extern "C" int MS_ABI impl__CreateEx_CDockablePane__UEAAHKPEB_WPEAVCWnd__AEBUtag
     unsigned long dwControlBarStyle, CCreateContext* pContext) {
     return pThis->Create(lpszCaption, pParentWnd, rect, bHasGripper, nID, dwStyle, dwTabbedStyle, dwControlBarStyle, pContext);
 }
+
+namespace {
+// Back to the place before the pane floated.
+bool DockToRecentPlace(CDockablePane& pane) {
+    const HWND window = pane.m_hWnd, previous = ::GetParent(window);
+    if (!pane.GetParentMiniFrame(FALSE) || !pane.DockToRecentPosition()) return false;
+    if (PermanentWindow(window) != &pane) return true;
+    pane.OnAfterChangeParent(PermanentWindow(previous));
+    if (!pane.IsTabbed()) pane.EnableGripper(TRUE);
+    if (auto* divider = DividerOf(pane)) pane.AdjustPaneToPaneContainer(divider);
+    pane.AdjustDockingLayout(nullptr);
+    return true;
+}
+}
+
 // Symbol: ?Dock@CDockablePane@@MEAAHPEAVCBasePane@@PEBUtagRECT@@W4AFX_DOCK_METHOD@@@Z
 extern "C" int MS_ABI impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
     CDockablePane* pThis, CBasePane* pTargetBar, const RECT* lpRect, int dockMethod) {
     if (!pTargetBar || pTargetBar == pThis) {
-        // Back to the place before it floated, or at least to the same side of the frame.
+        // At least the side of the frame is known.
         if (!pThis->m_hWnd) return FALSE;
-        if (pThis->DockToRecentPosition()) return TRUE;
+        if (DockToRecentPlace(*pThis)) return TRUE;
         return !DividerOf(*pThis) && pThis->DockToFrameWindow(
             pThis->m_recentDockInfo.m_layout.m_dwRecentAlignmentToFrame, lpRect, 0, nullptr, -1, FALSE);
     }
     return impl__Dock_CPane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(pThis, pTargetBar, lpRect, dockMethod);
 }
+
 // Symbol: ?OnBeforeFloat@CDockablePane@@UEAAHAEAVCRect@@W4AFX_DOCK_METHOD@@@Z
 extern "C" int MS_ABI impl__OnBeforeFloat_CDockablePane__UEAAHAEAVCRect__W4AFX_DOCK_METHOD___Z(
     CDockablePane* pThis, CRect& rect, int dockMethod) {
     return impl__OnBeforeFloat_CPane__UEAAHAEAVCRect__W4AFX_DOCK_METHOD___Z(
         pThis, rect, dockMethod);
 }
+
 namespace {
 void RememberParent(CDockablePane& pane, CWnd& parent) {
     WithState(pane, [&](auto& state) {
@@ -430,8 +452,31 @@ extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__
     if (PermanentWindow(window) == pane) pane->OnAfterDock(pane, nullptr, DM_UNKNOWN);
     return TRUE;
 }
+
+namespace {
+void ShowFloatingPane(CDockablePane& pane, CPaneFrameWnd& mini, BOOL show) {
+    ::ShowWindow(pane.m_hWnd, show ? SW_SHOWNA : SW_HIDE);
+    WithState(pane, [&](auto& state) { state.visible = show; });
+    if (auto* manager = FindPaneDockingManager(&pane)) {
+        auto& hidden = EnsureDockingState(manager).hiddenPanes;
+        if (show) hidden.erase(&pane);
+        else hidden.insert(&pane);
+    }
+    const HWND frame = mini.m_hWnd;
+    mini.OnShowPane(&pane, show);
+    // The frame is visible as long as one of its panes is, even when the user has closed it before.
+    if (PermanentWindow(frame) != &mini) return;
+    const bool visible = show || mini.GetVisiblePaneCount() > 0;
+    if (visible != (::IsWindowVisible(frame) != FALSE)) ::ShowWindow(frame, visible ? SW_SHOWNA : SW_HIDE);
+}
+}
+
 // Symbol: ?ShowPane@CDockablePane@@UEAAXHHH@Z
 extern "C" void MS_ABI impl__ShowPane_CDockablePane__UEAAXHHH_Z(CDockablePane* pThis, int bShow, int bDelay, int bActivate) {
+    if (auto* mini = pThis->IsTabbed() ? nullptr : pThis->GetParentMiniFrame(FALSE)) {
+        ShowFloatingPane(*pThis, *mini, bShow);
+        return;
+    }
     auto* divider = pThis->m_hWnd && !pThis->IsAutoHideMode() ? DividerOf(*pThis) : nullptr;
     auto* manager = divider ? FindPaneDockingManager(pThis) : nullptr;
     if (!manager) {
@@ -446,6 +491,7 @@ extern "C" void MS_ABI impl__ShowPane_CDockablePane__UEAAXHHH_Z(CDockablePane* p
     }
     if (!bDelay) pThis->AdjustDockingLayout(nullptr);
 }
+
 CDockablePane::CDockablePane()
     : m_rectCloseButton{}, m_bPrepareToFloat(false), m_bReadyToFloat(false), m_cyGripper(0), m_nLastPercent(100),
       m_nBorderSize(0), m_bHasGripper(FALSE), m_bActive(FALSE), m_bEnableAutoHideAll(TRUE), m_dwSCBStyle(0),
@@ -622,14 +668,14 @@ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
     const RECT& bounds = restore->bounds;
     SetWindowPos(nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
         SWP_NOACTIVATE | SWP_NOZORDER, nullptr);
-    auto* oldWindow = static_cast<CWnd*>(CWnd::FromHandlePermanent(restore->previousDivider));
+    auto* oldWindow = PermanentWindow(restore->previousDivider);
     auto* restoredDivider = restore->reservedDivider ? openmfc::detail::ReservedPaneDivider(*this) :
         oldWindow && oldWindow->IsKindOf(RUNTIME_CLASS(CPaneDivider)) ? static_cast<CPaneDivider*>(oldWindow) : nullptr;
     if (restoredDivider) {
         restoredDivider->AddPane(this);
         ::ShowWindow(restoredDivider->m_hWnd, restore->dividerVisible ? SW_SHOWNOACTIVATE : SW_HIDE);
     }
-    auto* parentWindow = static_cast<CWnd*>(CWnd::FromHandlePermanent(parent));
+    auto* parentWindow = PermanentWindow(parent);
     {
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
         auto& state = g_paneCoreState_Mfccore[this];
@@ -678,6 +724,7 @@ CMFCAutoHideBar* CDockablePane::SetAutoHideMode(BOOL mode, DWORD alignment, CMFC
     if (manager) PruneAutoHideBars(*manager);
     return requestedBar;
 }
+
 BOOL CDockablePane::IsAutoHideMode() const { return m_bPinState; }
 BOOL CDockablePane::IsTabbed() const { return impl__IsTabbed_CPane__UEBAHXZ(this); }
 
@@ -733,7 +780,7 @@ void CommitNewTabGroup(CDockablePane& target, CBaseTabbedPane& group, CWnd* oldP
             EnsureDockingState(manager).floatingPanes.insert(&group);
         }
         ::ShowWindow(group.m_hWnd, SW_SHOWNOACTIVATE);
-        frame->AdjustLayout();
+        frame->OnPaneRecalcLayout();
     } else {
         ::ShowWindow(group.m_hWnd, SW_SHOWNOACTIVATE);
     }
@@ -804,7 +851,7 @@ CDockablePane* openmfc::detail::AttachContainerTabs(CDockablePane& target, CWnd&
 
     const bool createGroup = group == nullptr;
     const HWND targetParent = ::GetParent(target.m_hWnd);
-    auto* oldParent = static_cast<CWnd*>(CWnd::FromHandlePermanent(targetParent));
+    auto* oldParent = PermanentWindow(targetParent);
     CGlobalUtils utils;
     auto* oldManager = utils.GetDockingManager(&sourceHost);
     std::vector<StagedTab> staged;
@@ -909,6 +956,9 @@ extern "C" void* MS_ABI impl__AttachToTabWnd_CDockablePane__UEAAPEAV1_PEAV1_W4AF
     if (!pane || !target || pane == target || !pane->m_hWnd || !target->m_hWnd ||
         pane->IsAutoHideMode() || target->IsAutoHideMode()) return nullptr;
 
+    pane->StoreRecentDockSiteInfo();
+    auto* mini = pane->GetParentMiniFrame(FALSE);
+    const HWND sourceFrame = mini && mini != target->GetParentMiniFrame(FALSE) ? mini->m_hWnd : nullptr;
     auto* sourceManager = FindPaneDockingManager(pane);
     auto* sourceGroup = TabbedParent(*pane);
     auto* group = TabGroupFor(*target);
@@ -916,7 +966,7 @@ extern "C" void* MS_ABI impl__AttachToTabWnd_CDockablePane__UEAAPEAV1_PEAV1_W4AF
 
     const bool createGroup = group == nullptr;
     const HWND targetParent = ::GetParent(target->m_hWnd);
-    auto* oldParent = static_cast<CWnd*>(CWnd::FromHandlePermanent(targetParent));
+    auto* oldParent = PermanentWindow(targetParent);
     const auto targetStyle = ::GetWindowLongPtrW(target->m_hWnd, GWL_STYLE);
     RECT targetBounds{};
     if (createGroup) {
@@ -941,7 +991,12 @@ extern "C" void* MS_ABI impl__AttachToTabWnd_CDockablePane__UEAAPEAV1_PEAV1_W4AF
         return nullptr;
     }
 
-    if (sourceGroup && sourceGroup != group) sourceGroup->RemovePane(pane);
+    if (sourceGroup && sourceGroup != group) {
+        sourceGroup->RemovePane(pane);
+    } else if (auto* source = As<CPaneFrameWnd>(PermanentWindow(sourceFrame))) {
+        source->RemovePane(pane, FALSE, FALSE);
+    }
+    if (::IsWindow(sourceFrame)) ::PostMessageW(sourceFrame, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
     if (createGroup) CommitNewTabGroup(*target, *group, oldParent);
     SetDivider(*pane, nullptr);
     if (sourceManager) RemoveDockingPane(sourceManager, pane);
@@ -1135,7 +1190,7 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z(C
 extern "C" void MS_ABI impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(CDockablePane* pane, int activeOnly) {
     if (!pane || pane->IsAutoHideMode()) return;
     if (pane->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))) {
-        openmfc::detail::Virtual<186>(impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z)(static_cast<CBaseTabbedPane*>(pane), activeOnly);
+        Virtual<186>(impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z)(static_cast<CBaseTabbedPane*>(pane), activeOnly);
         return;
     }
     auto* site = pane->GetDockSiteFrameWnd();
@@ -1143,7 +1198,7 @@ extern "C" void MS_ABI impl__ConvertToTabbedDocument_CDockablePane__UEAAXH_Z(CDo
     if (pane->IsTabbed()) {
         auto* group = TabbedParent(*pane);
         if (group && group->IsKindOf(RUNTIME_CLASS(CTabbedPane)))
-            openmfc::detail::Virtual<186>(impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z)(group, activeOnly);
+            Virtual<186>(impl__ConvertToTabbedDocument_CBaseTabbedPane__UEAAXH_Z)(group, activeOnly);
     } else {
         static_cast<CMDIFrameWndEx*>(site)->ControlBarToTabbedDocument(pane);
     }
@@ -1257,7 +1312,7 @@ extern "C" int MS_ABI impl__DockPaneContainer_CDockablePane__UEAAHAEAVCPaneConta
     CDockablePane* pane, void* manager, unsigned long alignment, int) {
     auto* divider = pane ? DividerOf(*pane) : nullptr;
     return divider && manager && !pane->IsAutoHideMode() &&
-        openmfc::detail::Virtual<164>(impl__AddPaneContainer_CPaneDivider__UEAAHPEAVCDockablePane__AEAVCPaneContainerManager__K_Z)(
+        Virtual<164>(impl__AddPaneContainer_CPaneDivider__UEAAHPEAVCDockablePane__AEAVCPaneContainerManager__K_Z)(
             divider, pane, manager, alignment);
 }
 
@@ -1298,19 +1353,19 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
     if (!pane || !target || !pane->m_hWnd || pane->IsAutoHideMode() || !pane->CanBeDocked()) return FALSE;
     auto* divider = DividerOf(*target);
     if (!divider) {
-        auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(target->m_hWnd)));
-        auto* previous = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd)));
+        auto* parent = PermanentWindow(::GetParent(target->m_hWnd));
+        auto* previous = PermanentWindow(::GetParent(pane->m_hWnd));
         if (!parent || !parent->IsKindOf(CMultiPaneFrameWnd::GetThisClass()) || !previous ||
             previous == parent || !previous->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd))) return FALSE;
         auto* mini = static_cast<CMultiPaneFrameWnd*>(parent);
-        if (!openmfc::detail::Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
+        if (!Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
                 mini->GetContainerManager(), pane, target, alignment, bounds, 0)) return FALSE;
         openmfc::detail::AdoptTransferredPane(*pane, *mini, previous, nullptr);
-        mini->AdjustLayout();
+        mini->OnPaneRecalcLayout();
         return TRUE;
     }
     if (divider->m_dividerData.bAutoHideMode) return FALSE;
-    auto* owner = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(divider->m_hWnd)));
+    auto* owner = PermanentWindow(::GetParent(divider->m_hWnd));
     if (!owner || !owner->m_hWnd) return FALSE;
     auto* oldGroup = TabbedParent(*pane);
     auto* source = FindPaneDockingManager(pane);
@@ -1330,7 +1385,7 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
     pane->m_pDockBarRow = nullptr;
     pane->ReleaseFloatingFrame();
     if (source && source != manager) RemoveDockingPane(source, pane);
-    const DWORD side = target->GetPaneAlignment();
+    const DWORD side = target->GetCurrentAlignment();
     pane->m_pDockSite = reinterpret_cast<CDockSite*>(owner);
     pane->m_dwStyle = (pane->m_dwStyle & ~(CBRS_FLOATING | CBRS_ALIGN_ANY)) | side;
     pane->SetPaneAlignment(side);
@@ -1349,7 +1404,7 @@ extern "C" int MS_ABI impl__DockToWindow_CDockablePane__UEAAHPEAV1_KPEBUtagRECT_
 }
 
 namespace {
-constexpr LONG captionMargin = 3;
+constexpr LONG captionMargin = 4;
 
 HFONT CaptionFont() {
     auto* font = openmfc::detail::outlook::GetRegularFont();
@@ -1366,7 +1421,7 @@ extern "C" void MS_ABI impl__DrawCaption_CDockablePane__MEAAXPEAVCDC__VCRect___Z
     const CRect caption(*pRectCaption);
     CRect lastButton(caption.BottomRight(), CSize(0, 0));   // the visual manager gets only one of them
     CRect title = caption;
-    title.DeflateRect(captionMargin, 0);
+    title.SetRect(caption.left + captionMargin, caption.top + 1, caption.right - captionMargin, caption.bottom);
     for (const auto& button : buttons) {
         if (button->m_bHidden) continue;
         const CRect bounds = button->GetRect();
@@ -1488,7 +1543,7 @@ extern "C" int MS_ABI impl__IsChangeState_CDockablePane__UEBA_AW4AFX_CS_STATUS__
 extern "C" int MS_ABI impl__IsDocked_CDockablePane__UEBAHXZ(const CDockablePane* pThis) {
     // Panes that share a mini frame are docked to each other.
     auto* mini = pThis->GetParentMiniFrame(FALSE);
-    return !mini || mini->GetPaneCount() != 1;
+    return !mini || mini->GetPaneCount() > 1;
 }
 
 // Symbol: ?IsInFloatingMultiPaneFrameWnd@CDockablePane@@UEBAHXZ
@@ -1541,7 +1596,12 @@ extern "C" void MS_ABI impl__OnAfterDock_CDockablePane__MEAAXPEAVCBasePane__PEBU
 extern "C" void MS_ABI impl__OnBeforeChangeParent_CDockablePane__UEAAXPEAVCWnd__H_Z(
     CDockablePane* pThis, CWnd* pWndNewParent, int bDelay) {
     // Mini frames and tab groups arrange their panes without the divider.
-    if (As<CPaneFrameWnd>(pWndNewParent) || As<CMFCBaseTabCtrl>(pWndNewParent)) pThis->UndockPane(bDelay);
+    if (As<CPaneFrameWnd>(pWndNewParent) || As<CMFCBaseTabCtrl>(pWndNewParent)) {
+        // A floating pane can return to its place at the divider.
+        if (auto* divider = As<CPaneFrameWnd>(pWndNewParent) ? DividerOf(*pThis) : nullptr)
+            openmfc::detail::ReserveDividerPane(*divider, *pThis, *static_cast<const RECT*>(BoundsInParent(*pThis)));
+        pThis->UndockPane(bDelay);
+    }
     impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z(pThis, pWndNewParent, bDelay);
 }
 
@@ -1597,7 +1657,7 @@ extern "C" void MS_ABI impl__OnLButtonDblClk_CDockablePane__IEAAXIVCPoint___Z(
     CDockablePane* pane = group ? group : pThis;
     if (pane->IsInFloatingMultiPaneFrameWnd()) {
         pane->OnProcessDblClk();
-        pane->DockToRecentPosition();
+        DockToRecentPlace(*pane);
     } else if (!DividerOf(*pane)) {
         pane->OnProcessDblClk();
     } else {
@@ -1843,7 +1903,13 @@ extern "C" void MS_ABI impl__OnRButtonDown_CDockablePane__IEAAXIVCPoint___Z(
     CDockablePane* pThis, unsigned int nFlags, void* point) { pThis->SetFocus(); }
 
 // Symbol: ?OnSetFocus@CDockablePane@@IEAAXPEAVCWnd@@@Z
-extern "C" void MS_ABI impl__OnSetFocus_CDockablePane__IEAAXPEAVCWnd___Z(CDockablePane* pThis, CWnd* pOldWnd) { pThis->Default(); }
+extern "C" void MS_ABI impl__OnSetFocus_CDockablePane__IEAAXPEAVCWnd___Z(CDockablePane* pThis, CWnd* pOldWnd) {
+    // The frame gives the focus back to this pane when it is activated again.
+    auto* mini = pThis->GetParentMiniFrame(FALSE);
+    if (mini && mini->IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
+        static_cast<CMultiPaneFrameWnd*>(mini)->m_hWndLastFocused = pThis->m_hWnd;
+    pThis->Default();
+}
 
 // Symbol: ?OnSetText@CDockablePane@@IEAAHPEB_W@Z
 extern "C" int MS_ABI impl__OnSetText_CDockablePane__IEAAHPEB_W_Z(CDockablePane* pThis, const wchar_t* lpszText) {
@@ -1852,7 +1918,9 @@ extern "C" int MS_ABI impl__OnSetText_CDockablePane__IEAAHPEB_W_Z(CDockablePane*
         auto* tabs = group->GetTabs();
         const int index = tabs ? tabs->GetTabFromHwnd(pThis->m_hWnd) : -1;
         if (index >= 0) {
-            tabs->SetTabLabel(index, CString(lpszText));
+            // The label changes the text of the pane too.
+            CString label;
+            if (!tabs->GetTabLabel(index, label) || label != CString(lpszText)) tabs->SetTabLabel(index, CString(lpszText));
             if (index == tabs->GetActiveTab()) group->SetWindowText(lpszText ? lpszText : L"");
         }
         return result;
@@ -2128,7 +2196,6 @@ extern "C" void MS_ABI impl__Slide_CDockablePane__UEAAXHH_Z(CDockablePane* pThis
         pane.m_nSlideDelta = SlideExtent(pane, bounds);
         if (pane.m_nSlideDelta > 0) ::GetWindowRect(pane.m_hWnd, &pane.m_rectRestored);
         pThis->OnSlide(FALSE);
-        pane.m_nSlideStep = 0;
         pane.m_bIsSliding = FALSE;
         ShowSlidingPane(pane, false);
         return;
@@ -2184,9 +2251,9 @@ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CDockablePane__MEAAXXZ(CDoc
         recent.m_hRecentMiniFrame = mini->m_hWnd;
         mini->StoreRecentDockSiteInfo(pThis);
     } else if (auto* divider = DividerOf(*pThis)) {
+        impl__StoreRecentDockSiteInfo_CPaneDivider__QEAAXPEAVCDockablePane___Z(divider, pThis);
         impl__CalcRecentDockedRect_CPane__QEAAXXZ(pThis);
         recent.m_hRecentDefaultSlider = divider->m_hWnd;
-        impl__StoreRecentDockSiteInfo_CPaneDivider__QEAAXPEAVCDockablePane___Z(divider, pThis);
     }
 }
 
@@ -2199,9 +2266,9 @@ extern "C" void MS_ABI impl__StoreRecentTabRelatedInfo_CDockablePane__MEAAXXZ(CD
         recent.m_hRecentMiniFrame = mini->m_hWnd;
         mini->StoreRecentTabRelatedInfo(pThis, group);
     } else if (auto* divider = DividerOf(*group)) {
+        impl__StoreRecentTabRelatedInfo_CPaneDivider__QEAAXPEAVCDockablePane__0_Z(divider, pThis, group);
         impl__CalcRecentDockedRect_CPane__QEAAXXZ(pThis);
         recent.m_hRecentDefaultSlider = divider->m_hWnd;
-        impl__StoreRecentTabRelatedInfo_CPaneDivider__QEAAXPEAVCDockablePane__0_Z(divider, pThis, group);
     }
 }
 

@@ -52,6 +52,7 @@ public:
     CDockablePane* AttachToTabWnd(CDockablePane* t, AFX_DOCK_METHOD m, BOOL act, CDockablePane** pp) override { if (g_log) P("   [%s.AttachToTabWnd %s %d %d %d %s]\n", N(this), N(t), m, act, pp != 0, pp ? N(*pp) : ""); auto r = CDockablePane::AttachToTabWnd(t, m, act, pp); if (g_log) P("   [-> %s %s]\n", N(r), pp ? N(*pp) : ""); return r; }
     using CDockablePane::m_bIsResizing;
     using CBasePane::m_rectBar;
+    BOOL HasGripper() const { return m_bHasGripper; }
     CPaneDivider* Def() const { return GetDefaultPaneDivider(); }
     int Percent() const { return m_nLastPercent; }
     using CDockablePane::m_recentDockInfo;

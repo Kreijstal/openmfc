@@ -1,2 +1,0 @@
-#include "mfs.h"
-int main(){ World w; SetUnhandledExceptionFilter(Crash); logging=false; auto&c=w.c,&d=w.d; d.AttachToTabWnd(&c,DM_SHOW,TRUE,0); Pump(); printf("old group %p\n",::GetParent(::GetParent(c.m_hWnd))); auto&m=w.fr.m_dockManager; m.SaveState(L"rnd",9); m.LoadState(L"rnd",9); for(HWND h=::GetTopWindow(w.fr);h;h=::GetWindow(h,GW_HWNDNEXT))if(H(h)=="<CTabbedPane>"||H(h)=="<CPaneDivider>")printf(" %p %s\n",h,H(h).c_str()); SetEnvironmentVariableA("DS","1"); m.SetDockState(); Done(); }
