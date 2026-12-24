@@ -220,12 +220,6 @@ void ShareAlignment(CPaneDivider& divider) {
     divider.CBasePane::SetPaneAlignment(divider.m_dwStyle & CBRS_ALIGN_ANY);
 }
 
-// A pane that changes its default divider takes itself out of the old one, and
-// the caller still uses that divider.
-bool IsDefaultDividerOf(const CPaneDivider& divider, const CDockablePane* pane) {
-    return impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane) == &divider;
-}
-
 LONG PanesThickness(const CPaneDivider& divider, const CPaneContainerManager& manager) {
     CRect rect(0, 0, 0, 0);
     if (manager.m_pRootContainer) manager.m_pRootContainer->GetWindowRect(rect, FALSE);
@@ -310,7 +304,7 @@ extern "C" void MS_ABI impl__RemovePane_CPaneDivider__UEAAXPEAVCDockablePane___Z
     auto* manager = ManagerOf(divider);
     if (!manager) return;
     auto* pane = Pane(pPane);
-    if (manager->RemovePaneFromPaneContainer(pane) && IsUnused(*manager) && IsDefaultDividerOf(divider, pane)) ReleaseUnused(divider);
+    if (manager->RemovePaneFromPaneContainer(pane) && IsUnused(*manager)) ReleaseUnused(divider);
     else divider.CheckVisibility();
 }
 

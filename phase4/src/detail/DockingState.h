@@ -125,3 +125,15 @@ inline int& DockingSmartTheme() {
 }
 
 } // namespace openmfc::docking_state
+
+namespace openmfc::detail::mfccore {
+// The manager arranges the pane from now on. The pane is docked already.
+void RegisterDockedPane(CDockingManager& manager, CBasePane& pane);
+// The rectangle where the panes at the edges of the frame dock.
+RECT OuterEdges(const CDockingManager& manager);
+// Floats a tab. The last pane that remains takes the place of the group. A tab that has to stay is no failure.
+// With DM_MOUSE the user goes on dragging the new frame.
+BOOL DetachGroupTab(CBaseTabbedPane& group, int index, int method, BOOL hide);
+// The pane was hidden automatically together with the other tabs of the group. One of them brings back all.
+void RememberHiddenTab(const CDockablePane& pane, HWND group, int order, bool active);
+}

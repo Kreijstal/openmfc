@@ -40,6 +40,7 @@ public:
     virtual CPaneContainer* Copy(CPaneContainer* pParentContainer);
 
     CDockablePane* AddPane(CDockablePane* pBar);
+    CDockablePane* AddRecentPane(CDockablePane* pBar, BOOL bLeft, int nPercent, const CRect& rectDocked);
     BOOL AddSubPaneContainer(CPaneContainer* pContainer, BOOL bRightNodeNew);
     void AddNode(CPaneContainer* pContainer);
     CPaneContainer* FindSubPaneContainer(const CObject* pObject, BC_FIND_CRITERIA findCriteria);
@@ -153,4 +154,6 @@ public:
 namespace openmfc::detail {
 // An empty container of the class that the manager uses.
 CPaneContainer* NewPaneContainer(CPaneContainerManager& manager, CPaneContainer* parent = nullptr);
+// The pane goes to this container when it is added to the divider again.
+void ReservePlace(CPane& pane, CPaneContainer& container);
 }

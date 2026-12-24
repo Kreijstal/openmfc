@@ -91,25 +91,10 @@ extern "C" int MS_ABI impl__CanAutoHide_CDockablePane__UEBAHXZ(const CDockablePa
 extern "C" int MS_ABI impl__CanFloat_CBasePane__UEBAHXZ(const CBasePane* pThis) {
     return (int)pThis->CBasePane::CanFloat();
 }
-extern "C" void* MS_ABI impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(const CDockablePane*);
-extern "C" int MS_ABI impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__KPEAVCBasePane__HH_Z(
-    CDockablePane*, unsigned long, const RECT*, unsigned long, CBasePane*, int, int);
 // Symbol: ?DockPane@CDockingManager@@QEAAXPEAVCBasePane@@IPEBUtagRECT@@@Z
 // CDockingManager::DockPane
 extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(CDockingManager* pThis, CBasePane* p0, unsigned int p1, const RECT* p2) {
-    if (!pThis || !p0) return;
-    // A dockable pane goes to the frame edge that its creation style names.
-    if (p0->IsKindOf(RUNTIME_CLASS(CDockablePane))) {
-        auto* pane = static_cast<CDockablePane*>(p0);
-        const DWORD side = pane->m_dwStyle & CBRS_ALIGN_ANY;
-        // A pane that can neither float nor be resized has no divider.
-        constexpr DWORD canFloat = 1, canResize = 4;
-        const bool movable = (pane->m_dwControlBarStyle & (canFloat | canResize)) != 0;
-        if (movable && side && !impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(pane) &&
-            openmfc::detail::Virtual<130>(impl__DockToFrameWindow_CDockablePane__UEAAHKPEBUtagRECT__KPEAVCBasePane__HH_Z)(
-                pane, side, p2, 0, nullptr, -1, FALSE)) return;
-    }
-    pThis->DockPane(p0, p1, p2);
+    if (pThis) pThis->DockPane(p0, p1, p2);
 }
 // Symbol: ?DockPaneLeftOf@CDockingManager@@QEAAHPEAVCPane@@0@Z
 // CDockingManager::DockPaneLeftOf
