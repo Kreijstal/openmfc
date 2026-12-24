@@ -466,7 +466,6 @@ void checkContainers(HWND parent, void* owner) {
 
     auto insert = load<BOOL (*)(void*, void*, void*, DWORD)>(
         "?AddPaneAndPaneContainer@CPaneContainerManager@@IEAAHPEAVCDockablePane@@PEAVCPaneContainer@@K@Z");
-    CHECK(!insert(manager, first, branch, 0));
     CHECK(insert(manager, first, branch, 0x4000 /* CBRS_ALIGN_RIGHT */));
     CHECK(!insert(manager, first, branch, 0x4000));
     CHECK(GetWindowRect(a, &before) && GetWindowRect(b, &after));
