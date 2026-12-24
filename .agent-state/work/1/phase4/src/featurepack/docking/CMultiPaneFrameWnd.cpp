@@ -10,6 +10,7 @@
 #include "detail/PaneFrameMembers.h"
 #include "detail/CPaneFrameWndSupport.h"
 #include "detail/VirtualCall.h"
+#include "SmartDockingDrag.h"
 
 #include <cstring>
 #include <mutex>
@@ -534,6 +535,23 @@ extern "C" int MS_ABI impl__DockFrame_CMultiPaneFrameWnd__UEAAHPEAVCPaneFrameWnd
     return FALSE;   // nothing is left to be docked
 }
 
+namespace {
+// The pane leaves its place and gets one beside the target in this frame.
+bool InsertBeside(CMultiPaneFrameWnd& frame, CDockablePane& pane, CDockablePane& target, DWORD side) {
+    auto* previous = As<CMultiPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane.m_hWnd))));
+    pane.UndockPane(FALSE);
+    if (previous && openmfc::detail::ContainerHasPane(previous->GetContainerManager(), &pane)) previous->RemovePane(&pane, FALSE, TRUE);
+    ::SetParent(pane.m_hWnd, frame.m_hWnd);
+    const bool inserted = Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
+        frame.GetContainerManager(), &pane, &target, side, nullptr, 0 /* DM_UNKNOWN */);
+    if (inserted) openmfc::detail::AdoptTransferredPane(pane, frame, nullptr, nullptr);
+    frame.CheckGripperVisibility();
+    frame.OnPaneRecalcLayout();
+    frame.OnSetRollUpTimer();
+    return inserted;
+}
+}
+
 // Symbol: ?DockPane@CMultiPaneFrameWnd@@UEAAHPEAVCDockablePane@@@Z
 extern "C" int MS_ABI impl__DockPane_CMultiPaneFrameWnd__UEAAHPEAVCDockablePane___Z(void* pThis, void* pBar) {
     auto* frame = AsFrame(pThis);
@@ -546,16 +564,7 @@ extern "C" int MS_ABI impl__DockPane_CMultiPaneFrameWnd__UEAAHPEAVCDockablePane_
         nullptr, frame->GetContainerManager(), Pack(CursorPosition()), &found, &side, &tabArea, &caption);
     if (!found || found == pane || tabArea || caption || !side) return TRUE;
 
-    auto* previous = As<CMultiPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd))));
-    pane->UndockPane(FALSE);
-    if (previous && openmfc::detail::ContainerHasPane(previous->GetContainerManager(), pane)) previous->RemovePane(pane, FALSE, TRUE);
-    ::SetParent(pane->m_hWnd, frame->m_hWnd);
-    if (Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
-            frame->GetContainerManager(), pane, found, side, nullptr, 0 /* DM_UNKNOWN */))
-        openmfc::detail::AdoptTransferredPane(*pane, *frame, nullptr, nullptr);
-    frame->CheckGripperVisibility();
-    frame->OnPaneRecalcLayout();
-    frame->OnSetRollUpTimer();
+    InsertBeside(*frame, *pane, *static_cast<CDockablePane*>(found), side);
     return FALSE;   // nothing is left to be docked
 }
 
@@ -795,6 +804,38 @@ extern "C" int MS_ABI impl__SetPreDockState_CMultiPaneFrameWnd__UEAAHW4AFX_PREDO
                  : DockAtFrameEdge(*frame, *manager, drop, panes, dockMethod))) return TRUE;
     FinishDocking(*frame, window, panes);
     return FALSE;
+}
+
+bool openmfc::detail::DockFrameAt(CMultiPaneFrameWnd& frame, const DockingDrop& drop) {
+    constexpr auto byGuide = static_cast<AFX_DOCK_METHOD>(5);   // DM_STANDARD: the drag is over
+    auto* manager = ManagerOf(frame);
+    const auto panes = VisiblePanesOf(frame);
+    if (!manager || panes.empty() || drop.change == NoDockingChange) return false;
+    if (drop.pane && !AcceptEachOther(*drop.pane, *panes.front())) return false;
+    for (auto* pane : panes) pane->StoreRecentDockSiteInfo();
+    const HWND window = frame.m_hWnd;
+    if (drop.change == DelayDockToTab) {
+        if (!drop.pane) return false;
+        AttachPanes(frame, panes, drop.pane, byGuide, false);
+        return true;
+    }
+    bool docked = false;
+    if (drop.pane && drop.pane->GetParentMiniFrame(FALSE)) {
+        // Another floating frame takes the panes one after the other.
+        auto* target = drop.pane;
+        DWORD side = drop.alignment;
+        for (auto* pane : panes) {
+            auto* receiver = As<CMultiPaneFrameWnd>(target->GetParentMiniFrame(FALSE));
+            if (!receiver || !InsertBeside(*receiver, *pane, *target, side)) break;
+            docked = true;
+            target = pane;
+        }
+    } else {
+        docked = drop.pane ? DockBesidePane(frame, *drop.pane, drop.alignment, panes, byGuide)
+                           : DockAtFrameEdge(frame, *manager, drop, panes, byGuide);
+    }
+    if (docked) FinishDocking(frame, window, panes);
+    return docked;
 }
 
 // Symbol: ?StoreRecentDockSiteInfo@CMultiPaneFrameWnd@@UEAAXPEAVCPane@@@Z

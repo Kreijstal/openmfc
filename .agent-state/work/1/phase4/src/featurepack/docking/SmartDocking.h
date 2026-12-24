@@ -140,6 +140,8 @@ public:
     void ShowTabbedPlaceAt(const CRect& place, int tabOffset, int tabWidth, int tabHeight);
     void HidePlace();
     void CauseCancelMode();
+    bool IsStarted() const { return m_bCreated && m_bStarted; }
+    int HighlightedPlace() const { return m_nHiliteSideNo; }
 
 private:
     bool IsUnder(int place, CPoint point) const;

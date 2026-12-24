@@ -19,6 +19,7 @@
 #include <cstring>
 #include <memory>
 #include "detail/VirtualCall.h"
+#include "SmartDockingDrag.h"
 
 extern "C" void* MS_ABI impl___0CSmartDockingInfo__QEAA_XZ(void* pThis);
 extern "C" void MS_ABI impl__CopyTo_CSmartDockingInfo__QEAAXAEAV1__Z(void*, void*);
@@ -1957,6 +1958,16 @@ struct DockingSmartParamsInitializer {
     DockingSmartParamsInitializer() { impl___0CSmartDockingInfo__QEAA_XZ(&impl__m_SDParams_CDockingManager__1VCSmartDockingInfo__A); }
 };
 DockingSmartParamsInitializer g_dockingSmartParamsInitializer;
+}
+
+CObject** openmfc::detail::SmartDockingSlot(const CDockingManager& manager) {
+    auto* members = PublicMembersOf(const_cast<CDockingManager*>(&manager));
+    return members ? &members->m_pSDManager : nullptr;
+}
+
+RECT openmfc::detail::mfccore::OuterEdges(const CDockingManager& manager) {
+    const auto* state = FindDockingState(&manager);
+    return state ? OuterDockingBounds(*state) : RECT{};
 }
 
 // Symbol: ?AddDockSite@CDockingManager@@QEAAHAEBUAFX_DOCKSITE_INFO@@PEAPEAVCDockSite@@@Z

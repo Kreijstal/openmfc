@@ -1,0 +1,75 @@
+--- a/phase4/src/featurepack/docking/CDockingPanesRow.cpp
++++ b/phase4/src/featurepack/docking/CDockingPanesRow.cpp
+@@ -50,6 +50,11 @@
+ }
+ }
+ 
++static int AutoHideSpacing() {
++    constexpr size_t autoHideToolBarSpacing = 660;   // AFX_GLOBAL_DATA::m_nAutoHideToolBarSpacing
++    return *reinterpret_cast<const int*>(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A + autoHideToolBarSpacing);
++}
++
+ CDockingPanesRow::CDockingPanesRow(CDockSite* site, int offset, int height)
+     : m_nRowHeight(height), m_nRowOffset(offset), m_dwRowAlignment(site ? site->GetCurrentAlignment() : 0),
+       m_pParentDockBar(site) {}
+@@ -190,7 +195,7 @@
+     impl__UpdateVirtualRect_CPane__QEAAXXZ(pane);
+ }
+ 
+-void CDockingPanesRow::AddPane(CPane* pane, AFX_DOCK_METHOD, LPCRECT screen, BOOL) {
++void CDockingPanesRow::AddPane(CPane* pane, AFX_DOCK_METHOD, LPCRECT screen, BOOL last) {
+     if (!pane) return;
+     const CSize size = pane->CalcFixedLayout(FALSE, IsHorizontal());
+     CRect rect;
+@@ -201,6 +206,8 @@
+     } else if (m_nExtraAlignment == rowAlignBottom) {
+         across += m_nExtraSpace;
+     }
++    if (last && (!screen || ::IsRectEmpty(screen)) && !m_lstControlBars.IsEmpty())
++        rect.left = rect.top = CalcLastPaneOffset() + AutoHideSpacing();
+     const CPoint corner = IsHorizontal() ? CPoint(rect.left, across) : CPoint(across, rect.top);
+     AttachPane(pane, CRect(corner, size), placeFlags | SWP_FRAMECHANGED);
+ }
+--- a/phase4/src/featurepack/docking/CDockingManager.cpp
++++ b/phase4/src/featurepack/docking/CDockingManager.cpp
+@@ -450,7 +450,6 @@
+             toolbar.get(), nullptr, WS_CHILD | WS_CLIPSIBLINGS, RECT{0, 0, 1, 1}, frame, 1, 0, nullptr))
+         return nullptr;
+     const HWND window = toolbar->m_hWnd;
+-    if (!::SetParent(window, site.m_hWnd)) return nullptr;
+     toolbar->m_dwStyle = alignment;
+     toolbar->SetPaneAlignment(alignment);
+     toolbar->m_pDockSite = reinterpret_cast<CDockSite*>(frame);
+@@ -459,6 +458,8 @@
+     if (!toolbar->AddAutoHideWindow(&pane, alignment)) return nullptr;
+     const CSize size = toolbar->LayoutButtons();
+     ::SetWindowPos(window, nullptr, 0, 0, size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
++    toolbar->PrepareToDock(&site, static_cast<AFX_DOCK_METHOD>(4) /* DM_RECT */);
++    if (::GetParent(window) != site.m_hWnd) return nullptr;
+     toolbar->m_bManagerOwned = true;
+     openmfc::detail::Virtual<159>(impl__DockPane_CAutoHideDockSite__UEAAXPEAVCPane__W4AFX_DOCK_METHOD__PEBUtagRECT___Z)(
+         &site, toolbar.get(), 4 /* DM_RECT */, nullptr);
+--- a/phase4/src/featurepack/docking/CBasePane.cpp
++++ b/phase4/src/featurepack/docking/CBasePane.cpp
+@@ -554,7 +554,6 @@
+ extern "C" __int64 MS_ABI impl__HandleInitDialog_CBasePane__IEAA_J_K_J_Z(
+     CBasePane* pThis, unsigned __int64 wParam, __int64 lParam)
+ {
+-    pThis->Default();
+     if (!pThis->ExecuteDlgInit(pThis->m_lpszBarTemplateName)) return FALSE;
+     pThis->UpdateData(FALSE);
+     return TRUE;
+--- a/phase4/src/featurepack/tabs/Thunks.cpp
++++ b/phase4/src/featurepack/tabs/Thunks.cpp
+@@ -1143,7 +1143,10 @@
+ // CMFCBaseTabCtrl::SetTabBorderSize
+ extern "C" void MS_ABI impl__SetTabBorderSize_CMFCBaseTabCtrl__UEAAXHH_Z(CMFCBaseTabCtrl* pThis, int p0, int p1) {
+     if (!pThis) return;
+-    openmfc::detail::tabs::BaseTabAccess::Of(*pThis).m_nTabBorderSize = p0;
++    if (p0 < 0) p0 = 2;   // the size of a new control
++    auto& size = openmfc::detail::tabs::BaseTabAccess::Of(*pThis).m_nTabBorderSize;
++    if (size == p0) return;
++    size = p0;
+     pThis->RecalcLayout();
+     if (p1 && pThis->m_hWnd) ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+ }

@@ -3,6 +3,8 @@
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 #include "featurepack/docking/SmartDocking.h"
+#include "featurepack/docking/SmartDockingDrag.h"
+#include "detail/PaneFrameMembers.h"
 
 #include <new>
 #include <utility>
@@ -18,6 +20,9 @@ extern "C" void MS_ABI impl__ShowTabbedAt_CSmartDockingHighlighterWnd__QEAAXVCRe
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSmartDockingStandaloneGuide__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CSmartDockingGroupGuidesManager__SAPEAUCRuntimeClass__XZ();
 extern "C" int impl__m_bTabsAlwaysTop_CTabbedPane__2HA;
+extern "C" std::int32_t impl__m_bSDParamsModified_CDockingManager__1HA;
+extern "C" void MS_ABI impl__PlaceTabPreDocking_CMFCDragFrameImpl__QEAAXPEAVCBaseTabbedPane__H_Z(void* storage, CBaseTabbedPane* group, int);
+extern "C" void MS_ABI impl__RemoveTabPreDocking_CMFCDragFrameImpl__QEAAXPEAVCDockablePane___Z(void* storage, void*);
 
 extern "C" void MS_ABI impl__Create_CSmartDockingStandaloneGuide__UEAAXW4SDMarkerPlace_1_PEAVCWnd___Z(void* pThis, int place, CWnd* owner);
 extern "C" void MS_ABI impl__Show_CSmartDockingStandaloneGuide__UEAAXH_Z(void* pThis, int show);
@@ -232,6 +237,177 @@ void SmartDockingManager::CauseCancelMode() {
 } // namespace openmfc::detail
 
 using openmfc::detail::Manager;
+
+// ---- the drag of a frame ---------------------------------------------------------
+
+namespace {
+using namespace openmfc::detail;
+using mfccore::DockingDrop;
+
+// The part of the frame, or the pane, over which the central guides are shown.
+struct SmartTarget {
+    CDockablePane* pane = nullptr;
+    CRect bounds;                  // in screen coordinates
+    bool found = false;
+    bool takesTabs = false;
+};
+
+CMultiPaneFrameWnd* FloatingTargetAt(const CDockingManager& manager, const CMultiPaneFrameWnd& frame, CPoint point) {
+    auto* other = const_cast<CDockingManager&>(manager).FrameFromPoint(point, const_cast<CMultiPaneFrameWnd*>(&frame), TRUE);
+    return other && other->IsKindOf(CMultiPaneFrameWnd::GetThisClass()) ? static_cast<CMultiPaneFrameWnd*>(other) : nullptr;
+}
+
+SmartTarget SmartTargetAt(const CDockingManager& manager, const CMultiPaneFrameWnd& frame, CPoint point) {
+    SmartTarget target;
+    const auto* state = openmfc::detail::mfccore::FindDockingState(&manager);
+    auto* dragged = const_cast<CMultiPaneFrameWnd&>(frame).GetFirstVisiblePane();
+    if (!state || !state->parentFrame || !dragged || !dragged->IsKindOf(RUNTIME_CLASS(CDockablePane))) return target;
+    const HWND host = state->parentFrame->m_hWnd;
+    const auto* floating = FloatingTargetAt(manager, frame, point);
+    const HWND parent = floating ? floating->m_hWnd : host;
+    for (auto* candidate : state->panes) {
+        if (!candidate || !candidate->m_hWnd || !candidate->IsKindOf(RUNTIME_CLASS(CDockablePane)) ||
+            ::GetParent(candidate->m_hWnd) != parent || !::IsWindowVisible(candidate->m_hWnd)) continue;
+        auto* pane = static_cast<CDockablePane*>(candidate);
+        CRect bounds;
+        ::GetWindowRect(pane->m_hWnd, bounds);
+        if (pane->IsAutoHideMode() || !bounds.PtInRect(point)) continue;
+        auto* first = static_cast<CDockablePane*>(dragged);
+        if (!pane->CanAcceptPane(first) || !first->CanAcceptPane(pane)) return target;
+        return {pane, bounds, true, pane->CanBeAttached() && first->CanBeAttached()};
+    }
+    if (floating) return target;
+    RECT client = state->clientAreaBounds;
+    ::MapWindowPoints(host, nullptr, reinterpret_cast<POINT*>(&client), 2);
+    target.bounds = CRect(client);
+    target.found = target.bounds.PtInRect(point) != FALSE;
+    return target;
+}
+
+DWORD SideOfGuide(int place) {
+    switch (place) {
+    case LeftGuide: case CentralLeftGuide: return CBRS_ALIGN_LEFT;
+    case RightGuide: case CentralRightGuide: return CBRS_ALIGN_RIGHT;
+    case TopGuide: case CentralTopGuide: return CBRS_ALIGN_TOP;
+    case BottomGuide: case CentralBottomGuide: return CBRS_ALIGN_BOTTOM;
+    }
+    return 0;
+}
+
+// The place that the frame would take, at most half of the area.
+CRect PlaceAtSide(CRect area, DWORD side, CSize frame) {
+    const LONG width = (std::min)(frame.cx, area.Width() / 2), height = (std::min)(frame.cy, area.Height() / 2);
+    switch (side) {
+    case CBRS_ALIGN_LEFT: area.right = area.left + width; break;
+    case CBRS_ALIGN_RIGHT: area.left = area.right - width; break;
+    case CBRS_ALIGN_TOP: area.bottom = area.top + height; break;
+    case CBRS_ALIGN_BOTTOM: area.top = area.bottom - height; break;
+    }
+    return area;
+}
+
+SmartDockingManager* GuidesOf(const CDockingManager& manager) {
+    auto** slot = openmfc::detail::SmartDockingSlot(manager);
+    return slot ? static_cast<SmartDockingManager*>(*slot) : nullptr;
+}
+
+SmartDockingManager* CreateGuides(CDockingManager& manager, CWnd* owner) {
+    auto** slot = openmfc::detail::SmartDockingSlot(manager);
+    if (!slot) return nullptr;
+    // New parameters need new guides.
+    if (std::exchange(impl__m_bSDParamsModified_CDockingManager__1HA, FALSE)) delete std::exchange(*slot, nullptr);
+    if (!*slot) {
+        auto* guides = new SmartDockingManager;
+        *slot = guides;
+        guides->Create(owner, nullptr, nullptr);
+    }
+    return static_cast<SmartDockingManager*>(*slot);
+}
+
+// A tab in the group shows the place there instead of the dragged frame.
+void PreviewTab(CMultiPaneFrameWnd& frame, CBaseTabbedPane* group) {
+    auto* drag = &openmfc::detail::MembersOf(frame).m_dragFrameImpl;
+    const bool hidden = !::IsWindowVisible(frame.m_hWnd);
+    if (group) {
+        impl__PlaceTabPreDocking_CMFCDragFrameImpl__QEAAXPEAVCBaseTabbedPane__H_Z(drag, group, TRUE);
+        if (!hidden) ::ShowWindow(frame.m_hWnd, SW_HIDE);
+    } else {
+        impl__RemoveTabPreDocking_CMFCDragFrameImpl__QEAAXPEAVCDockablePane___Z(drag, nullptr);
+        if (hidden) ::ShowWindow(frame.m_hWnd, SW_SHOWNA);
+    }
+}
+}
+
+namespace {
+// Highlights the guide under the mouse and the place that it stands for.
+bool HighlightGuide(SmartDockingManager& guides, const CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point) {
+    guides.OnMouseMove(point);
+    const int place = guides.HighlightedPlace();
+    if (place == NoGuide) {
+        PreviewTab(frame, nullptr);
+        guides.HidePlace();
+        return false;
+    }
+    const auto target = SmartTargetAt(manager, frame, point);
+    if (place == CentralMiddleGuide) {
+        auto* group = target.pane && target.pane->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))
+            ? static_cast<CBaseTabbedPane*>(target.pane) : nullptr;
+        PreviewTab(frame, group);
+        constexpr int tabOffset = 10, tabWidth = 40, tabHeight = 15;
+        if (group || !target.pane) guides.HidePlace();
+        else {
+            CRect page = target.bounds;
+            (impl__m_bTabsAlwaysTop_CTabbedPane__2HA ? page.top : page.bottom) += impl__m_bTabsAlwaysTop_CTabbedPane__2HA ? tabHeight : -tabHeight;
+            guides.ShowTabbedPlaceAt(page, tabOffset, tabWidth, tabHeight);
+        }
+        return true;
+    }
+    PreviewTab(frame, nullptr);
+    CRect window;
+    ::GetWindowRect(frame.m_hWnd, window);
+    RECT outer = mfccore::OuterEdges(manager);
+    ::MapWindowPoints(mfccore::FindDockingState(&manager)->parentFrame->m_hWnd, nullptr, reinterpret_cast<POINT*>(&outer), 2);
+    const CRect area = place < CentralLeftGuide ? CRect(outer) : target.bounds;
+    const CRect bounds = PlaceAtSide(area, SideOfGuide(place), window.Size());
+    guides.ShowPlaceAt(*static_cast<const RECT*>(bounds));
+    return true;
+}
+}
+
+bool openmfc::detail::FollowSmartGuide(CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point) {
+    const auto* state = mfccore::FindDockingState(&manager);
+    if (!state || !state->parentFrame || !state->parentFrame->m_hWnd) return false;
+    auto* guides = CreateGuides(manager, state->parentFrame);
+    if (!guides) return false;
+    if (!guides->IsStarted()) {
+        guides->SetOuterRect(CRect(mfccore::OuterEdges(manager)));
+        guides->Start(&frame);
+    }
+    return HighlightGuide(*guides, manager, frame, point);
+}
+
+void openmfc::detail::MoveSmartGuides(CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point) {
+    auto* guides = GuidesOf(manager);
+    if (!guides || !guides->IsStarted()) return;
+    const auto target = SmartTargetAt(manager, frame, point);
+    if (target.found) guides->MoveCentralGroup(*static_cast<const RECT*>(target.bounds), target.takesTabs, CBRS_ALIGN_ANY);
+    guides->ShowCentralGroup(target.found, CBRS_ALIGN_ANY);
+    HighlightGuide(*guides, manager, frame, point);
+}
+
+DockingDrop openmfc::detail::SmartDockingDrop(const CDockingManager& manager, const CMultiPaneFrameWnd& frame, CPoint point) {
+    const auto* guides = GuidesOf(manager);
+    const int place = guides && guides->IsStarted() ? guides->HighlightedPlace() : int(NoGuide);
+    if (place == NoGuide) return {};
+    const auto target = SmartTargetAt(manager, frame, point);
+    if (place == CentralMiddleGuide) return {target.pane, 0, target.pane ? mfccore::DelayDockToTab : mfccore::NoDockingChange, false};
+    const bool atFrame = place < CentralLeftGuide;
+    return {atFrame ? nullptr : target.pane, SideOfGuide(place), mfccore::DelayDock, atFrame};
+}
+
+void openmfc::detail::StopSmartDocking(CDockingManager& manager) {
+    if (auto* guides = GuidesOf(manager)) guides->Stop();
+}
 
 // Symbol: ??0CSmartDockingManager@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CSmartDockingManager__QEAA_XZ(void* pThis) {

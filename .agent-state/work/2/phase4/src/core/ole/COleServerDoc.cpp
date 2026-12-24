@@ -110,9 +110,6 @@ struct ServerDocAccess {
     static LinkingState& Linking(COleServerDoc* document) {
         return *reinterpret_cast<LinkingState*>(document->m_linkingState);
     }
-    static HRESULT ActivateView(COleServerDoc* document, IOleInPlaceSite* site) {
-        return document->ActivateInPlace(site, true);
-    }
 };
 }
 
@@ -279,17 +276,6 @@ bool HasVisibleFrame(COleServerDoc* document) {
 }
 
 // ---- the container's windows during activation in place ----
-CDockingManager* InPlaceDockManager(CFrameWnd* frame) {
-    return frame && frame->IsKindOf(COleCntrFrameWndEx::GetThisClass())
-        ? &static_cast<COleCntrFrameWndEx*>(frame)->m_dockManager : nullptr;
-}
-
-bool HasInPlaceBars(COleCntrFrameWnd* frame) {
-    CDockingManager* manager = InPlaceDockManager(frame);
-    return !openmfc::detail::frame::ControlBars(frame).IsEmpty() ||
-           (manager && !EnsureDockingState(manager).panes.empty());
-}
-
 // Lays the server's bars out at the edges of a border area and returns what
 // they leave. Without move it only computes.
 RECT LayoutInPlaceBars(COleCntrFrameWnd* frame, const RECT& available, bool move) {
@@ -300,8 +286,6 @@ RECT LayoutInPlaceBars(COleCntrFrameWnd* frame, const RECT& available, bool move
     if (move)
         impl__RepositionBars_CWnd__QEAAXIIIIPEAUtagRECT__PEBU2_H_Z(
             frame, 0, 0xFFFF, 0, reposDefault, nullptr, &available, TRUE);
-    if (CDockingManager* manager = InPlaceDockManager(frame))
-        remaining = openmfc::detail::mfccore::LayoutInPlacePanes(manager, remaining, move);
     return remaining;
 }
 
@@ -311,9 +295,7 @@ COleCntrFrameWnd* CreateContainerBarFrame(COleIPFrameWnd* frame, IOleWindow* win
     HWND handle = nullptr;
     if (!window || FAILED(window->GetWindow(&handle)) || !handle) handle = nullptr;
     if (!window) return nullptr;
-    const bool featurePack = frame->IsKindOf(impl__GetThisClass_COleIPFrameWndEx__SAPEAUCRuntimeClass__XZ()) ||
-                             frame->IsKindOf(impl__GetThisClass_COleDocIPFrameWndEx__SAPEAUCRuntimeClass__XZ());
-    std::unique_ptr<COleCntrFrameWnd> bars(featurePack ? new COleCntrFrameWndEx(frame) : new COleCntrFrameWnd(frame));
+    auto bars = std::make_unique<COleCntrFrameWnd>(frame);
     // A container in this module may have its own object for the window; that
     // one stays in the map.
     if (handle && CWnd::FromHandlePermanent(handle)) bars->m_hWnd = handle;
@@ -968,7 +950,6 @@ void COleServerDoc::OnShowControlBars(CFrameWnd* frame, BOOL show) {
             bar->DelayShow(show);
         }
     }
-    if (CDockingManager* manager = InPlaceDockManager(frame)) manager->ShowPanes(show);
 }
 
 // Symbol: ?OnResizeBorder@COleServerDoc@@UEAAXPEBUtagRECT@@PEAUIOleInPlaceUIWindow@@H@Z
@@ -993,7 +974,7 @@ void COleServerDoc::OnResizeBorder(LPCRECT border, IOleInPlaceUIWindow* window, 
     }
     if (IsActiveFrame(frame)) OnShowControlBars(bars, TRUE);
     BORDERWIDTHS widths{};
-    if (HasInPlaceBars(bars)) {
+    if (!openmfc::detail::frame::ControlBars(bars).IsEmpty()) {
         const RECT remaining = LayoutInPlaceBars(bars, available, false);
         widths = {remaining.left - available.left, remaining.top - available.top,
                   available.right - remaining.right, available.bottom - remaining.bottom};

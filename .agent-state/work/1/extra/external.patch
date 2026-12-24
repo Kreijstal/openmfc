@@ -1,18 +1,8 @@
 Binary files base/phase4/scripts/__pycache__/build_msvc.cpython-313.pyc and src/phase4/scripts/__pycache__/build_msvc.cpython-313.pyc differ
 diff -urN -X /tmp/sp1/excl base/phase4/src/detail/DockingState.h src/phase4/src/detail/DockingState.h
 --- base/phase4/src/detail/DockingState.h	2026-12-24 10:57:27.269515171 +0000
-+++ src/phase4/src/detail/DockingState.h	2026-12-24 11:55:04.370509652 +0000
-@@ -40,6 +40,9 @@
-     bool tabVisible = false;
-     bool tabActive = false;
-     bool reservedDivider = false;
-+    // The group of tabs that was hidden as a whole, and the place there.
-+    HWND tabGroup = nullptr;
-+    int tabOrder = 0;
- };
- 
- struct PaneFloatRestore {
-@@ -117,3 +120,8 @@
++++ src/phase4/src/detail/DockingState.h	2026-12-24 12:53:02.134256793 +0000
+@@ -117,3 +117,15 @@
  }
  
  } // namespace openmfc::docking_state
@@ -20,6 +10,13 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/detail/DockingState.h src/phase4/src/
 +namespace openmfc::detail::mfccore {
 +// The manager arranges the pane from now on. The pane is docked already.
 +void RegisterDockedPane(CDockingManager& manager, CBasePane& pane);
++// The rectangle where the panes at the edges of the frame dock.
++RECT OuterEdges(const CDockingManager& manager);
++// Floats a tab. The last pane that remains takes the place of the group. A tab that has to stay is no failure.
++// With DM_MOUSE the user goes on dragging the new frame.
++BOOL DetachGroupTab(CTabbedPane& group, int index, int method, BOOL hide);
++// The pane was hidden automatically together with the other tabs of the group. One of them brings back all.
++void RememberHiddenTab(const CDockablePane& pane, HWND group, int order, bool active);
 +}
 diff -urN -X /tmp/sp1/excl base/phase4/src/detail/PaneContainers.h src/phase4/src/detail/PaneContainers.h
 --- base/phase4/src/detail/PaneContainers.h	2026-12-24 10:57:27.485040935 +0000
@@ -34,8 +31,16 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/detail/PaneContainers.h src/phase4/sr
      CPaneContainer* FindSubPaneContainer(const CObject* pObject, BC_FIND_CRITERIA findCriteria);
 diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp src/phase4/src/featurepack/docking/CDockablePane.cpp
 --- base/phase4/src/featurepack/docking/CDockablePane.cpp	2026-12-24 10:57:29.010365848 +0000
-+++ src/phase4/src/featurepack/docking/CDockablePane.cpp	2026-12-24 12:05:12.343644327 +0000
-@@ -87,6 +87,7 @@
++++ src/phase4/src/featurepack/docking/CDockablePane.cpp	2026-12-24 12:39:31.435474070 +0000
+@@ -20,6 +20,7 @@
+ #include <mutex>
+ #include <optional>
+ #include <string>
++#include <unordered_map>
+ #include <utility>
+ #include <vector>
+ 
+@@ -87,6 +88,7 @@
  void MS_ABI impl__UnSetAutoHideMode_CAutoHideDockSite__QEAAXPEAVCMFCAutoHideBar___Z(void* site, CMFCAutoHideBar* bar);
  
  // Functions of this file that are used before their definition.
@@ -43,7 +48,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
  extern SIZE impl__m_sizeDragSensitivity_CDockablePane__1VCSize__A;
  CPaneDivider* MS_ABI impl__CreateDefaultPaneDivider_CDockablePane__SAPEAVCPaneDivider__KPEAVCWnd__PEAUCRuntimeClass___Z(
      DWORD alignment, CWnd* parent, CRuntimeClass* type);
-@@ -110,6 +111,7 @@
+@@ -110,6 +112,7 @@
  // AFX_DOCK_METHOD and AFX_DOCK_TYPE of afxbasepane.h and afxglobals.h
  constexpr auto DM_UNKNOWN = static_cast<AFX_DOCK_METHOD>(0);
  constexpr auto DM_MOUSE = static_cast<AFX_DOCK_METHOD>(1);
@@ -51,7 +56,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
  constexpr auto DM_SHOW = static_cast<AFX_DOCK_METHOD>(3);
  constexpr auto DM_STANDARD = static_cast<AFX_DOCK_METHOD>(5);
  constexpr int DT_IMMEDIATE = 1, DT_STANDARD = 2;
-@@ -366,13 +368,21 @@
+@@ -366,13 +369,21 @@
  // Symbol: ?Dock@CDockablePane@@MEAAHPEAVCBasePane@@PEBUtagRECT@@W4AFX_DOCK_METHOD@@@Z
  extern "C" int MS_ABI impl__Dock_CDockablePane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(
      CDockablePane* pThis, CBasePane* pTargetBar, const RECT* lpRect, int dockMethod) {
@@ -78,7 +83,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      return impl__Dock_CPane__MEAAHPEAVCBasePane__PEBUtagRECT__W4AFX_DOCK_METHOD___Z(pThis, pTargetBar, lpRect, dockMethod);
  }
  
-@@ -404,29 +414,31 @@
+@@ -404,29 +415,31 @@
      if (!manager) return FALSE;
      auto& state = EnsureDockingState(manager);
      auto* owner = state.parentFrame;
@@ -124,7 +129,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      pane->m_pDockSite = reinterpret_cast<CDockSite*>(owner);
      pane->m_dwStyle &= ~CBRS_FLOATING;
      pane->m_bRecentFloatingState = FALSE;
-@@ -434,7 +446,7 @@
+@@ -434,7 +447,7 @@
      pane->SetPaneAlignment(alignment);
      pane->EnableGripper(TRUE);
      RememberParent(*pane, *owner);
@@ -133,7 +138,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      if (relative && relative != pane) {
          const auto before = std::find(state.panes.begin(), state.panes.end(), relative);
          if (before != state.panes.end()) {
-@@ -445,10 +457,14 @@
+@@ -445,10 +458,14 @@
          }
      }
      RegisterFrameEdgeDivider(*manager, *divider, (std::max)(1L, thickness), outer != 0, relative);
@@ -150,7 +155,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      if (PermanentWindow(window) == pane) pane->OnAfterDock(pane, nullptr, DM_UNKNOWN);
      return TRUE;
  }
-@@ -480,12 +496,17 @@
+@@ -480,12 +497,17 @@
      auto* divider = pThis->m_hWnd && !pThis->IsAutoHideMode() ? DividerOf(*pThis) : nullptr;
      auto* manager = divider ? FindPaneDockingManager(pThis) : nullptr;
      if (!manager) {
@@ -170,7 +175,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      } else {
          manager->HidePane(pThis);
      }
-@@ -613,6 +634,7 @@
+@@ -613,6 +635,7 @@
  
      divider->m_dividerData.bAutoHideMode = TRUE;
      divider->AddPane(this);
@@ -178,30 +183,45 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      if (previous && !previous->GetFirstPane()) ::ShowWindow(previous->m_hWnd, SW_HIDE);
      manager.HidePane(this);
      managerState.floatingPanes.erase(this);
-@@ -706,6 +728,61 @@
+@@ -632,7 +655,12 @@
+     return bar;
+ }
+ 
++namespace {
++void ForgetHiddenTab(const CDockablePane& pane);
++}
++
+ void CDockablePane::EndAutoHide(BOOL restoreWindow) {
++    ForgetHiddenTab(*this);
+     std::optional<openmfc::docking_state::PaneAutoHideRestore> restore;
+     CMFCAutoHideBar* bar = nullptr;
+     {
+@@ -706,6 +734,67 @@
      }
  }
  
 +namespace {
 +struct HiddenTab {
 +    HWND window;
++    HWND group;
 +    int order;
 +    bool active;
 +};
 +
++std::unordered_map<const CDockablePane*, HiddenTab>& HiddenTabs() {
++    static thread_local std::unordered_map<const CDockablePane*, HiddenTab> tabs;
++    return tabs;
++}
++
++void ForgetHiddenTab(const CDockablePane& pane) { HiddenTabs().erase(&pane); }
++
 +// The tabs of the group that was hidden together with this pane, in their old order.
-+std::vector<HiddenTab> TabsHiddenWith(const CDockablePane& pane, HWND& group) {
++std::vector<HiddenTab> TabsHiddenWith(const CDockablePane& pane) {
 +    std::vector<HiddenTab> tabs;
-+    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-+    const auto own = g_paneCoreState_Mfccore.find(&pane);
-+    group = own != g_paneCoreState_Mfccore.end() && own->second.autoHideRestore
-+        ? own->second.autoHideRestore->tabGroup : nullptr;
-+    if (!group) return tabs;
-+    for (const auto& [window, state] : g_paneCoreState_Mfccore) {
-+        const auto& restore = state.autoHideRestore;
-+        if (restore && restore->tabGroup == group && static_cast<const CWnd*>(window)->m_hWnd)
-+            tabs.push_back({static_cast<const CWnd*>(window)->m_hWnd, restore->tabOrder, restore->tabActive});
-+    }
++    const auto own = HiddenTabs().find(&pane);
++    if (own == HiddenTabs().end()) return tabs;
++    for (const auto& [other, tab] : HiddenTabs())
++        if (tab.group == own->second.group) tabs.push_back(tab);
 +    std::sort(tabs.begin(), tabs.end(), [](const auto& left, const auto& right) { return left.order < right.order; });
 +    return tabs;
 +}
@@ -215,7 +235,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
 +}
 +
 +// The hidden tabs return to their group or, if it is gone, to a new one.
-+void RestoreHiddenTabs(const std::vector<HiddenTab>& tabs, HWND groupWindow, DWORD alignment) {
++void RestoreHiddenTabs(const std::vector<HiddenTab>& tabs, DWORD alignment) {
 +    CDockablePane* first = nullptr;
 +    for (const auto& tab : tabs) {
 +        auto* pane = As<CDockablePane>(PermanentWindow(tab.window));
@@ -223,7 +243,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
 +        const CRect bounds = BoundsIn(nullptr, tab.window);
 +        LeaveAutoHideMode(*pane);
 +        if (PermanentWindow(tab.window) != pane) continue;
-+        if (auto* group = As<CBaseTabbedPane>(PermanentWindow(groupWindow))) {
++        if (auto* group = As<CBaseTabbedPane>(PermanentWindow(tab.group))) {
 +            group->AddTab(pane, TRUE, tab.active || !first, TRUE);
 +            if (!first) group->ShowPane(TRUE, FALSE, FALSE);
 +        } else if (first) {
@@ -237,10 +257,14 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
 +}
 +}
 +
++void openmfc::detail::mfccore::RememberHiddenTab(const CDockablePane& pane, HWND group, int order, bool active) {
++    if (pane.IsAutoHideMode()) HiddenTabs()[&pane] = {pane.m_hWnd, group, order, active};
++}
++
  CMFCAutoHideBar* CDockablePane::SetAutoHideMode(BOOL mode, DWORD alignment, CMFCAutoHideBar* requestedBar, BOOL useTimer) {
      if (!!mode == !!IsAutoHideMode()) return requestedBar;
      if (mode) {
-@@ -716,11 +793,10 @@
+@@ -716,11 +805,9 @@
      auto* manager = WithState(*this, [](auto& state) {
          return state.autoHideRestore ? state.autoHideRestore->manager : nullptr;
      });
@@ -249,14 +273,13 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
 -        impl__UnSetAutoHideMode_CAutoHideDockSite__QEAAXPEAVCMFCAutoHideBar___Z(bar->m_pParentDockBar, bar);
 -    else
 -        EndAutoHide(TRUE);
-+    HWND group = nullptr;
-+    const auto tabs = TabsHiddenWith(*this, group);
++    const auto tabs = TabsHiddenWith(*this);
 +    if (tabs.empty()) LeaveAutoHideMode(*this);
-+    else RestoreHiddenTabs(tabs, group, GetCurrentAlignment());
++    else RestoreHiddenTabs(tabs, GetCurrentAlignment());
      if (manager) PruneAutoHideBars(*manager);
      return requestedBar;
  }
-@@ -735,7 +811,7 @@
+@@ -735,7 +822,7 @@
  
  // Symbol: ?AdjustPaneToPaneContainer@CDockablePane@@MEAAXPEAVCPaneDivider@@@Z
  extern "C" void MS_ABI impl__AdjustPaneToPaneContainer_CDockablePane__MEAAXPEAVCPaneDivider___Z(
@@ -265,7 +288,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
  
  namespace {
  CBaseTabbedPane* TabGroupFor(CDockablePane& pane) {
-@@ -744,6 +820,9 @@
+@@ -744,6 +831,9 @@
  }
  
  void CommitNewTabGroup(CDockablePane& target, CBaseTabbedPane& group, CWnd* oldParent) {
@@ -275,7 +298,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      if (auto* divider = DividerOf(target)) {
          if (divider->ReplacePane(&target, &group)) SetDivider(target, nullptr);
      }
-@@ -779,10 +858,7 @@
+@@ -779,10 +869,7 @@
              AddDockingPane(manager, &group);
              EnsureDockingState(manager).floatingPanes.insert(&group);
          }
@@ -286,7 +309,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      }
  }
  
-@@ -956,7 +1032,17 @@
+@@ -956,7 +1043,17 @@
      if (!pane || !target || pane == target || !pane->m_hWnd || !target->m_hWnd ||
          pane->IsAutoHideMode() || target->IsAutoHideMode()) return nullptr;
  
@@ -305,7 +328,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      auto* mini = pane->GetParentMiniFrame(FALSE);
      const HWND sourceFrame = mini && mini != target->GetParentMiniFrame(FALSE) ? mini->m_hWnd : nullptr;
      auto* sourceManager = FindPaneDockingManager(pane);
-@@ -974,7 +1060,8 @@
+@@ -974,7 +1071,8 @@
          ::MapWindowPoints(nullptr, targetParent, reinterpret_cast<POINT*>(&targetBounds), 2);
          group = target->CreateTabbedPane();
          if (!group) return nullptr;
@@ -315,7 +338,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
              group->DestroyWindow();
              return nullptr;
          }
-@@ -997,7 +1084,6 @@
+@@ -997,7 +1095,6 @@
          source->RemovePane(pane, FALSE, FALSE);
      }
      if (::IsWindow(sourceFrame)) ::PostMessageW(sourceFrame, impl__AFX_WM_CHECKEMPTYMINIFRAME__3IA, 0, 0);
@@ -323,7 +346,15 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      SetDivider(*pane, nullptr);
      if (sourceManager) RemoveDockingPane(sourceManager, pane);
      // The group has the caption.
-@@ -1300,7 +1386,7 @@
+@@ -1262,6 +1359,7 @@
+     if (auto* manager = FindPaneDockingManager(pane))
+         group->m_pDockSite = reinterpret_cast<CDockSite*>(EnsureDockingState(manager).parentFrame);
+     group->m_dwEnabledAlignment = pane->m_dwEnabledAlignment;
++    group->m_recentDockInfo.m_layout.m_rectRecentFloatingRect = pane->m_recentDockInfo.m_layout.m_rectRecentFloatingRect;
+     // A pane that leaves the group stays alive.
+     if (auto* tabs = group->GetTabs()) tabs->AutoDestroyWindow(FALSE);
+     group->AutoDestroyWithWindow();
+@@ -1300,7 +1398,7 @@
          state.floatingFrame = floating ? host.m_hWnd : nullptr;
      }
      if (manager) {
@@ -332,7 +363,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
          auto& state = EnsureDockingState(manager);
          if (floating) state.floatingPanes.insert(&pane);
          if (!visible) state.hiddenPanes.insert(&pane);
-@@ -1370,17 +1456,20 @@
+@@ -1370,17 +1468,20 @@
      auto* oldGroup = TabbedParent(*pane);
      auto* source = FindPaneDockingManager(pane);
      auto* manager = FindPaneDockingManager(target);
@@ -357,7 +388,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      pane->m_pParentDockBar = nullptr;
      pane->m_pDockBarRow = nullptr;
      pane->ReleaseFloatingFrame();
-@@ -1388,18 +1477,17 @@
+@@ -1388,18 +1489,17 @@
      const DWORD side = target->GetCurrentAlignment();
      pane->m_pDockSite = reinterpret_cast<CDockSite*>(owner);
      pane->m_dwStyle = (pane->m_dwStyle & ~(CBRS_FLOATING | CBRS_ALIGN_ANY)) | side;
@@ -382,7 +413,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      return TRUE;
  }
  
-@@ -1584,8 +1672,6 @@
+@@ -1584,8 +1684,6 @@
      if (!pThis->m_hWnd) return;
      impl__OnAfterChangeParent_CPane__UEAAXPEAVCWnd___Z(pThis, pWndOldParent);
      impl__UpdateVirtualRect_CPane__QEAAXXZ(pThis);
@@ -391,7 +422,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
  }
  
  // Symbol: ?OnAfterDock@CDockablePane@@MEAAXPEAVCBasePane@@PEBUtagRECT@@W4AFX_DOCK_METHOD@@@Z
-@@ -1634,6 +1720,15 @@
+@@ -1634,6 +1732,15 @@
  extern "C" void MS_ABI impl__OnDestroy_CDockablePane__IEAAXXZ(CDockablePane* pThis) {
      if (pThis->GetParentMiniFrame(FALSE) && !pThis->IsTabbed()) pThis->RemoveFromMiniframe(nullptr, DM_UNKNOWN);
      else pThis->UndockPane(TRUE);
@@ -407,7 +438,44 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
      SetToolTip(*pThis, false);
      impl__RemoveCaptionButtons_CDockablePane__IEAAXXZ(pThis);
      impl__OnDestroy_CPane__IEAAXXZ(pThis);
-@@ -2094,13 +2189,8 @@
+@@ -1684,7 +1791,7 @@
+         impl__RedrawButton_CDockablePane__IEAAXPEBVCMFCCaptionButton___Z(pThis, button.get());
+         return;
+     }
+-    if (pThis->IsAutoHideMode() || !pThis->CanFloat()) return;
++    if (pThis->IsAutoHideMode() || pThis->IsTabbed() || !pThis->CanFloat()) return;
+     Of(*pThis).m_bPrepareToFloat = true;
+     if (pThis->IsFloating() || (pThis->GetDockingMode() & (DT_IMMEDIATE | DT_STANDARD)))
+         impl__OnLButtonDown_CPane__IEAAXIVCPoint___Z(pThis, nFlags, point);
+@@ -1694,7 +1801,7 @@
+ extern "C" void MS_ABI impl__OnLButtonUp_CDockablePane__IEAAXIVCPoint___Z(
+     CDockablePane* pThis, unsigned int nFlags, CPoint point) {
+     auto& pane = Of(*pThis);
+-    pane.m_bPrepareToFloat = pane.m_bReadyToFloat = false;
++    pane.m_bPrepareToFloat = false;
+     const UINT hit = WithState(pane, [](auto& state) { return state.hitCaptionButtonID; });
+     if (!hit) {
+         pThis->OnDragButtonUp(nFlags, point);
+@@ -1763,6 +1870,18 @@
+                  cursor.y - start.y + bounds.top - floating.top);
+     if (pThis->FloatPaneWindow(floating, DM_MOUSE, true, FindPaneDockingManager(pThis))) {
+         pane.m_bPrepareToFloat = ready = false;
++        if (auto* mini = pThis->GetParentMiniFrame(FALSE)) {
++            // The same place of the client area stays under the mouse, or the caption if the frame is smaller.
++            POINT hot = pThis->m_ptClientHotSpot;
++            RECT frame{};
++            ::GetWindowRect(mini->m_hWnd, &frame);
++            ::ClientToScreen(pThis->m_hWnd, &hot);
++            const LONG width = frame.right - frame.left;
++            if (hot.x >= frame.right) hot.x = frame.left + width / 2;
++            if (hot.y >= frame.bottom) hot.y = frame.top + mini->GetCaptionHeight() / 2;
++            ::SetWindowPos(mini->m_hWnd, nullptr, frame.left + cursor.x - hot.x, frame.top + cursor.y - hot.y, 0, 0,
++                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
++        }
+         pThis->AdjustDockingLayout(nullptr);
+     }
+ }
+@@ -2094,13 +2213,8 @@
  
  // Symbol: ?RemoveFromDefaultPaneDivider@CDockablePane@@QEAAXXZ
  extern "C" void MS_ABI impl__RemoveFromDefaultPaneDivider_CDockablePane__QEAAXXZ(CDockablePane* pThis) {
@@ -422,18 +490,37 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockablePane.cpp
  }
  
  // Symbol: ?ReplacePane@CDockablePane@@QEAAHPEAV1@W4AFX_DOCK_METHOD@@H@Z
+@@ -2357,7 +2471,7 @@
+ void CDockablePane::OnCancelMode() { impl__OnCancelMode_CDockablePane__IEAAXXZ(this); }
+ LRESULT CDockablePane::OnCaptureChanged(WPARAM wParam, LPARAM lParam) {
+     if (::GetCapture() != m_hWnd) {
+-        m_bPrepareToFloat = m_bReadyToFloat = false;
++        m_bPrepareToFloat = false;
+         StopCaptionButtonsTracking();
+     }
+     return OnDragCaptureChanged(wParam, lParam);
 diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.cpp src/phase4/src/featurepack/docking/CDockingManager.cpp
 --- base/phase4/src/featurepack/docking/CDockingManager.cpp	2026-12-24 10:57:29.060541075 +0000
-+++ src/phase4/src/featurepack/docking/CDockingManager.cpp	2026-12-24 11:56:11.461417483 +0000
-@@ -4,6 +4,7 @@
++++ src/phase4/src/featurepack/docking/CDockingManager.cpp	2026-12-24 12:53:27.447102254 +0000
+@@ -4,7 +4,9 @@
  
  #include "detail/MfccoreSupport.h"
  #include "detail/PaneContainerLayout.h"
 +#include "detail/PaneContainers.h"
  #include "detail/MultiPaneFrameSupport.h"
++#include "detail/PaneFrameMembers.h"
  #include "detail/CSmartDockingInfoSupport.h"
  #include "detail/FeaturePackDockSite.h"
-@@ -146,6 +147,8 @@
+ #include "detail/CMFCAutoHideButtonSupport.h"
+@@ -17,6 +19,7 @@
+ #include <cstring>
+ #include <memory>
+ #include "detail/VirtualCall.h"
++#include "SmartDockingDrag.h"
+ 
+ extern "C" void* MS_ABI impl___0CSmartDockingInfo__QEAA_XZ(void* pThis);
+ extern "C" void MS_ABI impl__CopyTo_CSmartDockingInfo__QEAAXAEAV1__Z(void*, void*);
+@@ -146,6 +149,8 @@
      bool menuShown = false;
      HWND menu = nullptr;
      bool published = false;                     // see PublicMembers
@@ -442,7 +529,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
      // The place over which the user holds a floating frame.
      CBasePane* target = nullptr;
      int status = NoDockingChange;
-@@ -216,25 +219,38 @@
+@@ -216,25 +221,38 @@
  
  constexpr DWORD dockingEdges[]{CBRS_ALIGN_TOP, CBRS_ALIGN_BOTTOM, CBRS_ALIGN_LEFT, CBRS_ALIGN_RIGHT};
  
@@ -497,7 +584,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
              bounds.right - bounds.left, bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE);
      }
      if (layout) ::EndDeferWindowPos(layout);
-@@ -480,7 +496,7 @@
+@@ -480,7 +498,7 @@
      if (!site) return;
  
      const HWND parent = state->parentFrame->m_hWnd;
@@ -506,7 +593,16 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
      if (::IsRectEmpty(&bounds)) ::GetClientRect(parent, &bounds);
      RECT edge{}, paneRect{}, dividerRect{};
      ::GetWindowRect(site->m_hWnd, &edge);
-@@ -1345,15 +1361,32 @@
+@@ -1018,7 +1036,7 @@
+     }
+     if (pane->GetDockingMode() & 2 /* DT_STANDARD */) return TRUE;
+     const ULONGLONG now = ::GetTickCount64();
+-    if (extras.status != status || extras.target != target) {
++    if (extras.status != status || extras.target != target || !openmfc::detail::MembersOf(*frame).m_nDockTimerID) {
+         extras.status = status;
+         extras.target = target;
+         extras.since = now;
+@@ -1345,15 +1363,35 @@
  }
  }
  
@@ -529,6 +625,9 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
 +        CRect bounds;
 +        if (lpRect) bounds = *lpRect;
 +        else ::GetWindowRect(pane->m_hWnd, bounds);
++        // A pane that can neither float nor be resized has no divider.
++        constexpr DWORD canFloat = 1, canResize = 4;
++        if (!(pane->m_dwControlBarStyle & (canFloat | canResize))) side = 0;
 +        if (side) AdjustRectToClientArea(bounds, side);
 +        if (side && pane->DockToFrameWindow(side, bounds, 0, nullptr, -1, FALSE)) return;
 +    }
@@ -543,7 +642,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
          return;
      }
      bar->UndockPane(TRUE);
-@@ -1366,7 +1399,8 @@
+@@ -1366,7 +1404,8 @@
      bar->DockPane(site, lpRect, static_cast<AFX_DOCK_METHOD>(4) /* DM_RECT */);
  }
  BOOL CDockingManager::DockPaneLeftOf(CBasePane* pBarToDock, CBasePane* pBar) {
@@ -553,7 +652,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
  
      DockingManagerState& state = EnsureDockingState(this);
      state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pBarToDock), state.panes.end());
-@@ -1443,10 +1477,7 @@
+@@ -1443,10 +1482,7 @@
          }
      } else if (auto* divider = DockedPaneDivider(pane)) {
          ::ShowWindow(pane->m_hWnd, command);
@@ -565,7 +664,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
      } else if (DockSiteBar(pane)) {
          ::ShowWindow(pane->m_hWnd, command);
          RelayoutBarOwner(*pane);
-@@ -1484,7 +1515,7 @@
+@@ -1484,7 +1520,7 @@
  
  struct EdgePlacement {
      HWND divider;
@@ -574,7 +673,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
      RECT sash;
  };
  
-@@ -1492,6 +1523,23 @@
+@@ -1492,6 +1528,23 @@
      return (std::max)(0L, vertical ? rect.right - rect.left : rect.bottom - rect.top);
  }
  
@@ -598,7 +697,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
  std::vector<EdgePlacement> PlaceEdgePanes(const DockingManagerState& state, RECT& remaining) {
      std::vector<EdgePlacement> positions;
      if (state.edgePanes.empty() || !state.parentFrame) return positions;
-@@ -1502,32 +1550,36 @@
+@@ -1502,32 +1555,36 @@
              auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(dock.divider));
              if (!window || !window->IsKindOf(RUNTIME_CLASS(CPaneDivider))) continue;
              auto* divider = static_cast<CPaneDivider*>(window);
@@ -648,7 +747,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
                  break;
              default: continue;
              }
-@@ -1542,12 +1594,8 @@
+@@ -1542,12 +1599,8 @@
      if (!moveWindows) return;
      for (const auto& position : positions) {
          const RECT& rect = position.sash;
@@ -662,7 +761,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
          auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(position.divider));
          if (window && window->IsKindOf(RUNTIME_CLASS(CPaneDivider)))
              openmfc::detail::ResizeDividerPanes(static_cast<CPaneDivider*>(window), position.bounds);
-@@ -1711,6 +1759,7 @@
+@@ -1711,6 +1764,7 @@
          return edge.divider == neighbor->m_hWnd;
      }) : edges.end();
      edges.insert(position, {divider.m_hWnd, thickness, outer});
@@ -670,7 +769,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
  }
  
  void openmfc::detail::mfccore::ForgetFrameEdgeDivider(const CPaneDivider& divider) {
-@@ -1740,6 +1789,7 @@
+@@ -1740,6 +1794,7 @@
          static_cast<long long>(resize.minDelta), static_cast<long long>(resize.maxDelta)));
      if (delta) {
          resize.edge->thickness = resize.current + delta;
@@ -678,7 +777,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
          resize.manager->RecalcLayout();
      }
      return true;
-@@ -1797,10 +1847,12 @@
+@@ -1797,10 +1852,12 @@
          client.top += inner.top - frameBounds.top;
          client.right = (std::max)(client.left, client.right - (frameBounds.right - inner.right));
          client.bottom = (std::max)(client.top, client.bottom - (frameBounds.bottom - inner.bottom));
@@ -691,7 +790,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
          ArrangeEdgePanes(state, client);
          if (hasStrip) ArrangeCaptionStrips(state, client, false);
          state.clientAreaBounds = client;
-@@ -1808,34 +1860,6 @@
+@@ -1808,34 +1865,6 @@
          PublishState(this);
          AdjustDockedFrameClient(this);
      }
@@ -726,10 +825,164 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CDockingManager.c
  }
  
  RECT openmfc::detail::mfccore::LayoutInPlacePanes(CDockingManager* manager, const RECT& available,
+@@ -1931,6 +1960,16 @@
+ DockingSmartParamsInitializer g_dockingSmartParamsInitializer;
+ }
+ 
++CObject** openmfc::detail::SmartDockingSlot(const CDockingManager& manager) {
++    auto* members = PublicMembersOf(const_cast<CDockingManager*>(&manager));
++    return members ? &members->m_pSDManager : nullptr;
++}
++
++RECT openmfc::detail::mfccore::OuterEdges(const CDockingManager& manager) {
++    const auto* state = FindDockingState(&manager);
++    return state ? OuterDockingBounds(*state) : RECT{};
++}
++
+ // Symbol: ?AddDockSite@CDockingManager@@QEAAHAEBUAFX_DOCKSITE_INFO@@PEAPEAVCDockSite@@@Z
+ extern "C" BOOL MS_ABI impl__AddDockSite_CDockingManager__QEAAHAEBUAFX_DOCKSITE_INFO__PEAPEAVCDockSite___Z(
+     CDockingManager* manager, const DockSiteInfo* info, CDockSite** result) {
+diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CMultiPaneFrameWnd.cpp src/phase4/src/featurepack/docking/CMultiPaneFrameWnd.cpp
+--- base/phase4/src/featurepack/docking/CMultiPaneFrameWnd.cpp	2026-12-24 10:57:29.111913071 +0000
++++ src/phase4/src/featurepack/docking/CMultiPaneFrameWnd.cpp	2026-12-24 12:56:33.952387545 +0000
+@@ -10,6 +10,7 @@
+ #include "detail/PaneFrameMembers.h"
+ #include "detail/CPaneFrameWndSupport.h"
+ #include "detail/VirtualCall.h"
++#include "SmartDockingDrag.h"
+ 
+ #include <cstring>
+ #include <mutex>
+@@ -221,8 +222,8 @@
+     const auto edge = std::find_if(edges.begin(), edges.end(), [divider](const auto& slot) { return slot.divider == divider->m_hWnd; });
+     if (edge == edges.end()) RegisterFrameEdgeDivider(manager, *divider, thickness, drop.outerEdge, nullptr);
+     else edge->thickness = thickness;
+-    ContinueDrag(panes, method, FALSE);
+     manager.AdjustDockingLayout(nullptr);
++    ContinueDrag(panes, method, TRUE);   // at the new place
+     return true;
+ }
+ 
+@@ -233,9 +234,9 @@
+         impl__GetDefaultPaneDivider_CDockablePane__QEBAPEAVCPaneDivider__XZ(&target));
+     auto* host = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(target.m_hWnd)));
+     if (host) AdoptPanes(frame, panes, *host, divider);
+-    ContinueDrag(panes, method, FALSE);
+     target.RecalcLayout();
+     if (auto* manager = divider ? DockingManagerForFrame(host) : nullptr) manager->RecalcLayout();
++    ContinueDrag(panes, method, TRUE);
+     return true;
+ }
+ 
+@@ -534,6 +535,23 @@
+     return FALSE;   // nothing is left to be docked
+ }
+ 
++namespace {
++// The pane leaves its place and gets one beside the target in this frame.
++bool InsertBeside(CMultiPaneFrameWnd& frame, CDockablePane& pane, CDockablePane& target, DWORD side) {
++    auto* previous = As<CMultiPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane.m_hWnd))));
++    pane.UndockPane(FALSE);
++    if (previous && openmfc::detail::ContainerHasPane(previous->GetContainerManager(), &pane)) previous->RemovePane(&pane, FALSE, TRUE);
++    ::SetParent(pane.m_hWnd, frame.m_hWnd);
++    const bool inserted = Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
++        frame.GetContainerManager(), &pane, &target, side, nullptr, 0 /* DM_UNKNOWN */);
++    if (inserted) openmfc::detail::AdoptTransferredPane(pane, frame, nullptr, nullptr);
++    frame.CheckGripperVisibility();
++    frame.OnPaneRecalcLayout();
++    frame.OnSetRollUpTimer();
++    return inserted;
++}
++}
++
+ // Symbol: ?DockPane@CMultiPaneFrameWnd@@UEAAHPEAVCDockablePane@@@Z
+ extern "C" int MS_ABI impl__DockPane_CMultiPaneFrameWnd__UEAAHPEAVCDockablePane___Z(void* pThis, void* pBar) {
+     auto* frame = AsFrame(pThis);
+@@ -546,16 +564,7 @@
+         nullptr, frame->GetContainerManager(), Pack(CursorPosition()), &found, &side, &tabArea, &caption);
+     if (!found || found == pane || tabArea || caption || !side) return TRUE;
+ 
+-    auto* previous = As<CMultiPaneFrameWnd>(static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd))));
+-    pane->UndockPane(FALSE);
+-    if (previous && openmfc::detail::ContainerHasPane(previous->GetContainerManager(), pane)) previous->RemovePane(pane, FALSE, TRUE);
+-    ::SetParent(pane->m_hWnd, frame->m_hWnd);
+-    if (Virtual<11>(impl__InsertPane_CPaneContainerManager__UEAAHPEAVCDockablePane__0KPEBUtagRECT__W4AFX_DOCK_METHOD___Z)(
+-            frame->GetContainerManager(), pane, found, side, nullptr, 0 /* DM_UNKNOWN */))
+-        openmfc::detail::AdoptTransferredPane(*pane, *frame, nullptr, nullptr);
+-    frame->CheckGripperVisibility();
+-    frame->OnPaneRecalcLayout();
+-    frame->OnSetRollUpTimer();
++    InsertBeside(*frame, *pane, *static_cast<CDockablePane*>(found), side);
+     return FALSE;   // nothing is left to be docked
+ }
+ 
+@@ -783,6 +792,7 @@
+     if (panes.empty() || (target && !AcceptEachOther(*target, *panes.front()))) return TRUE;
+     const HWND window = frame->m_hWnd;
+     if (request == PreDockToTab) {
++        openmfc::detail::EndPaneFrameDockDrag(*frame);
+         AttachPanes(*frame, panes, target, dockMethod, false);
+         return TRUE;   // the frame goes away on its own
+     }
+@@ -796,6 +806,38 @@
+     return FALSE;
+ }
+ 
++bool openmfc::detail::DockFrameAt(CMultiPaneFrameWnd& frame, const DockingDrop& drop) {
++    constexpr auto byGuide = static_cast<AFX_DOCK_METHOD>(5);   // DM_STANDARD: the drag is over
++    auto* manager = ManagerOf(frame);
++    const auto panes = VisiblePanesOf(frame);
++    if (!manager || panes.empty() || drop.change == NoDockingChange) return false;
++    if (drop.pane && !AcceptEachOther(*drop.pane, *panes.front())) return false;
++    for (auto* pane : panes) pane->StoreRecentDockSiteInfo();
++    const HWND window = frame.m_hWnd;
++    if (drop.change == DelayDockToTab) {
++        if (!drop.pane) return false;
++        AttachPanes(frame, panes, drop.pane, byGuide, false);
++        return true;
++    }
++    bool docked = false;
++    if (drop.pane && drop.pane->GetParentMiniFrame(FALSE)) {
++        // Another floating frame takes the panes one after the other.
++        auto* target = drop.pane;
++        DWORD side = drop.alignment;
++        for (auto* pane : panes) {
++            auto* receiver = As<CMultiPaneFrameWnd>(target->GetParentMiniFrame(FALSE));
++            if (!receiver || !InsertBeside(*receiver, *pane, *target, side)) break;
++            docked = true;
++            target = pane;
++        }
++    } else {
++        docked = drop.pane ? DockBesidePane(frame, *drop.pane, drop.alignment, panes, byGuide)
++                           : DockAtFrameEdge(frame, *manager, drop, panes, byGuide);
++    }
++    if (docked) FinishDocking(frame, window, panes);
++    return docked;
++}
++
+ // Symbol: ?StoreRecentDockSiteInfo@CMultiPaneFrameWnd@@UEAAXPEAVCPane@@@Z
+ extern "C" void MS_ABI impl__StoreRecentDockSiteInfo_CMultiPaneFrameWnd__UEAAXPEAVCPane___Z(void* pThis, void* pBar) {
+     if (auto* pane = As<CDockablePane>(static_cast<CObject*>(static_cast<CPane*>(pBar))))
 diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/phase4/src/featurepack/docking/CPane.cpp
 --- base/phase4/src/featurepack/docking/CPane.cpp	2026-12-24 10:57:29.134142459 +0000
-+++ src/phase4/src/featurepack/docking/CPane.cpp	2026-12-24 12:05:12.342973836 +0000
-@@ -550,7 +550,7 @@
++++ src/phase4/src/featurepack/docking/CPane.cpp	2026-12-24 12:58:22.706628026 +0000
+@@ -521,6 +521,15 @@
+         CFrameWnd* owner = nullptr;
+         openmfc::detail::BeginDockDrag(pThis->m_dragFrameImpl, *pThis, PaneDockingManager(*pThis, owner), cursor);
+         pThis->m_rectDragImmediate = WindowBounds(pThis->m_hWnd);
++        if (As<CDockablePane>(pThis)) {
++            // The outline is as large as the floating frame and contains the mouse.
++            constexpr LONG inside = 5;
++            const CSize size = CRect(pThis->m_recentDockInfo.m_layout.m_rectRecentFloatingRect).Size();
++            CPoint origin = pThis->m_rectDragImmediate.TopLeft();
++            if (cursor.x >= origin.x + size.cx) origin.x = cursor.x - inside;
++            if (cursor.y >= origin.y + size.cy) origin.y = cursor.y - inside;
++            pThis->m_dragFrameImpl.m_layout.m_rectDrag = *static_cast<const RECT*>(CRect(origin, size));
++        }
+         pThis->SetDragMode(TRUE);
+     }
+     if (bChangeHotPoint) {
+@@ -550,7 +559,7 @@
          auto* tabs = group->GetTabs();
          restore.tabGroup = group->m_hWnd;
          restore.tabIndex = openmfc::detail::Virtual<137>(impl__GetTabFromHwnd_CMFCBaseTabCtrl__UEBAHPEAUHWND_____Z)(tabs, pane.m_hWnd);
@@ -738,13 +991,24 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      }
      if (!::GetWindowRect(pane.m_hWnd, &restore.bounds)) return std::nullopt;
      return restore;
-@@ -595,6 +595,13 @@
+@@ -584,7 +593,9 @@
+     if (dockable && dockable->IsAutoHideMode()) return FloatResult::refused;
+     auto* group = static_cast<CBaseTabbedPane*>(
+         impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(&pane));
+-    if (!group && FloatingFrame(::GetParent(window))) return FloatResult::refused;
++    // In a frame with other panes it can get one of its own.
++    if (auto* shared = group ? nullptr : FloatingFrame(::GetParent(window));
++        shared && (!dockable || shared->GetPaneCount() < 2)) return FloatResult::refused;
+ 
+     CFrameWnd* owner = nullptr;
+     auto* ownManager = PaneDockingManager(pane, owner);
+@@ -595,6 +606,13 @@
  
      auto saved = CaptureFloatRestore(pane, *owner, dockable, group);
      if (!saved) return FloatResult::failed;
 +    std::optional<openmfc::docking_state::PaneFloatRestore> docked;
-+    if (group && dockable && group->GetParentMiniFrame(FALSE)) {
-+        // The pane left its docked place before it became a tab of the floating group.
++    if (dockable && pane.GetParentMiniFrame(FALSE)) {
++        // The pane left its docked place before it came to this floating frame.
 +        std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
 +        const auto found = g_paneCoreState_Mfccore.find(&pane);
 +        if (found != g_paneCoreState_Mfccore.end()) docked = found->second.floatRestore;
@@ -752,7 +1016,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      auto& restore = *saved;
      auto* divider = DockDivider(restore.divider);
      CRect bounds(dockable && ::IsRectEmpty(&requested) ? restore.bounds : requested);
-@@ -606,6 +613,9 @@
+@@ -606,6 +624,9 @@
                                  : CreatePaneFrame(pane, owner, manager, *static_cast<const RECT*>(bounds));
      if (!mini) return FloatResult::failed;
  
@@ -762,7 +1026,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      const DWORD dockedAlignment = pane.GetCurrentAlignment();
      if (method != DM_MOUSE) pane.StoreRecentDockSiteInfo();
      auto* previous = PermanentWindow(restore.parent);
-@@ -616,7 +626,7 @@
+@@ -616,7 +637,7 @@
              return FloatResult::failed;
          }
          if (continueDrag) EndDragging(pane);
@@ -771,7 +1035,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      } else {
          pane.OnBeforeChangeParent(mini, FALSE);
          pane.m_pParentDockBar = nullptr;
-@@ -630,6 +640,7 @@
+@@ -630,6 +651,7 @@
              restore.reservedDivider = openmfc::detail::ReserveDividerPane(*divider, *dockable, restore.bounds);
      }
      if (dockable) impl__SetDefaultPaneDivider_CDockablePane__QEAAXPEAUHWND_____Z(dockable, nullptr);
@@ -779,7 +1043,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      if (divider && !divider->GetFirstPane()) ::ShowWindow(divider->m_hWnd, SW_HIDE);
  
      if (dockable) {
-@@ -637,13 +648,12 @@
+@@ -637,13 +659,12 @@
          pane.m_pDockSite = reinterpret_cast<CDockSite*>(owner);
          pane.m_bRecentFloatingState = TRUE;
          pane.m_bWasFloatingBeforeTabbed = FALSE;
@@ -799,7 +1063,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      }
      {
          std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
-@@ -652,14 +662,15 @@
+@@ -652,14 +673,15 @@
          state.tabbed = FALSE;
          state.tabWindow = nullptr;
          state.floatingFrame = mini->m_hWnd;
@@ -817,7 +1081,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      pane.OnAfterChangeParent(previous);
      pane.OnAfterFloat();
      pane.SetPaneStyle(pane.GetPaneStyle() | CBRS_FLOATING);
-@@ -668,10 +679,13 @@
+@@ -668,10 +690,19 @@
      AddDockingPane(manager, &pane);
      EnsureDockingState(manager).floatingPanes.insert(&pane);
      if (show && !dockable) mini->SizeToContent();
@@ -829,13 +1093,26 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
 +    // A hidden pane gets its frame, but stays hidden.
 +    if (show && !visible) ::ShowWindow(mini->m_hWnd, SW_SHOWNOACTIVATE);
      if (restore.reservedDivider) manager->RecalcLayout();
-+    if (show && visible && dockable && PermanentWindow(window) == &pane) ::SetFocus(window);
++    if (show && visible && dockable && PermanentWindow(window) == &pane) {
++        // The new frame is active and in front of the others.
++        const HWND frame = mini->m_hWnd;
++        ::SetActiveWindow(frame);
++        ::SetFocus(window);
++        if (::IsWindow(frame)) ::BringWindowToTop(frame);
++    }
      if (show && continueDrag) mini->BeginPaneDrag();
      return FloatResult::floats;
  }
-@@ -783,14 +797,10 @@
+@@ -782,15 +813,17 @@
+     auto* tabbedWindow = static_cast<CWnd*>(FromHandlePermanent(restore->tabGroup));
      auto* group = tabbedWindow && tabbedWindow->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))
          ? static_cast<CBaseTabbedPane*>(tabbedWindow) : nullptr;
++    if (auto* neighbor = !group ? As<CDockablePane>(tabbedWindow) : nullptr; neighbor && neighbor != this) {
++        // The group is gone, its last pane is there.
++        if (!static_cast<CDockablePane*>(this)->AttachToTabWnd(neighbor, DM_DBL_CLICK, TRUE, nullptr)) return FALSE;
++        SetPaneAlignment(neighbor->GetCurrentAlignment());
++        return TRUE;
++    }
      const HWND miniWindow = mini->m_hWnd;
 -    RECT floating{};
 -    ::GetWindowRect(miniWindow, &floating);
@@ -848,7 +1125,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPane.cpp src/pha
      m_dwStyle = restore->style;
      m_bRecentFloatingState = FALSE;
      if (!group) mini->RemovePane(this);
-@@ -809,7 +819,7 @@
+@@ -809,7 +842,7 @@
              restoredDivider->AddPane(static_cast<CDockablePane*>(this));
              if (restore->dividerVisible) ::ShowWindow(restoredDivider->m_hWnd, SW_SHOWNOACTIVATE);
          }
@@ -1105,19 +1382,136 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPaneDivider.cpp 
      else divider.CheckVisibility();
  }
  
+diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CPaneFrameWnd.cpp src/phase4/src/featurepack/docking/CPaneFrameWnd.cpp
+--- base/phase4/src/featurepack/docking/CPaneFrameWnd.cpp	2026-12-24 10:57:29.236846068 +0000
++++ src/phase4/src/featurepack/docking/CPaneFrameWnd.cpp	2026-12-24 12:54:29.137301441 +0000
+@@ -16,6 +16,7 @@
+ #include "detail/OleFeaturePackSupport.h"
+ #include "detail/Pane16MsgmapSupport.h"
+ #include "detail/VirtualCall.h"
++#include "SmartDockingDrag.h"
+ #include "featurepack/tabs/TabLayout.h"
+ 
+ #include <cstring>
+@@ -1547,8 +1548,21 @@
+ namespace {
+ bool IsDragging(const CPaneFrameWnd& frame) { return MembersOf(frame).m_bCaptured; }
+ 
++// The frame whose panes dock at the guides of the smart mode.
++CMultiPaneFrameWnd* DocksByGuides(CPaneFrameWnd& frame) {
++    constexpr int smart = 0x80;   // DT_SMART
++    if (!(frame.GetDockingMode() & smart) || !frame.IsKindOf(CMultiPaneFrameWnd::GetThisClass()) || !ManagerOf(frame)) return nullptr;
++    return static_cast<CMultiPaneFrameWnd*>(&frame);
++}
++
+ void EndDragging(CPaneFrameWnd& frame) {
++    if (DocksByGuides(frame)) {
++        openmfc::detail::ClearPaneFrameDockPreview(frame);
++        openmfc::detail::StopSmartDocking(*ManagerOf(frame));
++        if (!::IsWindowVisible(frame.m_hWnd) && frame.GetFirstVisiblePane()) ::ShowWindow(frame.m_hWnd, SW_SHOWNA);
++    }
+     MembersOf(frame).m_bCaptured = false;
++    impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(&frame);
+     ::ReleaseCapture();
+     frame.OnCapture(FALSE);
+ }
+@@ -1641,13 +1655,16 @@
+         return;
+     }
+     if (members.m_bBlockMove) return;
++    auto* smart = DocksByGuides(*self);
++    if (smart && openmfc::detail::FollowSmartGuide(*ManagerOf(*self), *smart, CPoint(cursor))) return;
+     // The frame follows the mouse, and the docking manager watches where it goes.
+     POINT& last = members.m_dragFrameImpl.m_layout.m_ptHot;
+     const CRect bounds = WindowBounds(self->m_hWnd);
+     ::SetWindowPos(self->m_hWnd, nullptr, bounds.left + cursor.x - last.x, bounds.top + cursor.y - last.y, 0, 0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+     last = cursor;
+-    impl__MoveMiniFrame_CPaneFrameWnd__IEAAHXZ(self);
++    if (smart) openmfc::detail::MoveSmartGuides(*ManagerOf(*self), *smart, CPoint(cursor));
++    else impl__MoveMiniFrame_CPaneFrameWnd__IEAAHXZ(self);
+ }
+ 
+ // Symbol: ?MoveDragFrame@CPaneFrameWnd@@IEAAXXZ
+@@ -1721,7 +1738,15 @@
+     const HWND window = frame->m_hWnd;
+     members.m_bIsMoving = FALSE;
+     if (members.m_bCaptured) {
++        auto* smart = DocksByGuides(*frame);
++        const auto drop = smart ? openmfc::detail::SmartDockingDrop(*ManagerOf(*frame), *smart, CPoint(CursorPosition()))
++                                : openmfc::detail::mfccore::DockingDrop{};
+         EndDragging(*frame);
++        if (smart) {
++            openmfc::detail::DockFrameAt(*smart, drop);
++            if (IsAlive(window, *frame)) frame->Default();
++            return;
++        }
+         BOOL docked = FALSE;
+         auto* pane = frame->DockPane(docked);
+         if (!IsAlive(window, *frame) || pane) return;
+@@ -1769,7 +1794,7 @@
+     auto* frame = AsFrame(pThis);
+     const HWND window = frame->m_hWnd;
+     if (nChar == VK_ESCAPE && IsDragging(*frame)) {
+-        if (DocksImmediately(*frame)) {
++        if (DocksImmediately(*frame) && !DocksByGuides(*frame)) {
+             ::ReleaseCapture();
+             if (auto* pane = PaneOf<CPane>(*frame)) pane->DockPane(pane, nullptr, dockByDoubleClick);
+         } else {
+@@ -1822,6 +1847,9 @@
+     if (!IsAlive(window, frame)) return result;
+     if (!docked && dragged)
+         ::SetWindowPos(window, nullptr, outline.left, outline.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
++    // The frame of a tab that was dragged away is hidden until now.
++    if (!docked && IsAlive(window, frame) && !::IsWindowVisible(window))
++        if (auto* pane = PaneOf<CDockablePane>(frame)) pane->ShowPane(TRUE, FALSE, TRUE);
+     impl__ResetState_CMFCDragFrameImpl__QEAAXXZ(&drag);
+     return result;
+ }
+@@ -1842,7 +1870,7 @@
+         members.m_preDockStateCurr = static_cast<AFX_PREDOCK_STATE>(NoPreDock);
+         *docked = pane->DockByMouse(target);
+         if (!*docked) {
+-            // CDockablePane::Dock does not look for the place under the mouse itself yet.
++            // CDockablePane::Dock looks for the place under the mouse only without a target.
+             const auto drop = PreDockTarget(ManagerOf(self), CPoint(CursorPosition()), pane->GetEnabledAlignment(), target, PreDockRegular);
+             *docked = drop.change != NoDockingChange && DockPaneToDrop(*pane, drop, 1 /* DM_MOUSE */) != nullptr;
+         }
+@@ -1872,7 +1900,13 @@
+     auto* pane = frame->DockPane(docked);
+     if (!pane) return FALSE;
+     if (!docked && IsAlive(window, *frame)) frame->OnPaneRecalcLayout();
+-    if (dragging) pane->EnterDragMode(FALSE);   // the user still holds the pane
++    if (dragging) {
++        // The user still holds the pane, now at another place.
++        POINT hot = CursorPosition();
++        ::ScreenToClient(pane->m_hWnd, &hot);
++        pane->m_ptClientHotSpot = CPoint(hot);
++        pane->EnterDragMode(FALSE);
++    }
+     return FALSE;
+ }
+ 
 diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CTabbedPane.cpp src/phase4/src/featurepack/docking/CTabbedPane.cpp
 --- base/phase4/src/featurepack/docking/CTabbedPane.cpp	2026-12-24 10:57:29.307190756 +0000
-+++ src/phase4/src/featurepack/docking/CTabbedPane.cpp	2026-12-24 11:48:10.708352147 +0000
-@@ -9,6 +9,8 @@
++++ src/phase4/src/featurepack/docking/CTabbedPane.cpp	2026-12-24 12:42:16.725287236 +0000
+@@ -4,12 +4,14 @@
+ #define OPENMFC_APPCORE_IMPL
+ 
+ #include "detail/CbarcoreSupport.h"
++#include "detail/DockingState.h"
+ #include "detail/MfccoreSupport.h"
+ #include "detail/Pane17MsgmapSupport.h"
  
  extern "C" CRuntimeClass* impl__m_pTabWndRTC_CTabbedPane__2PEAUCRuntimeClass__EA;
  extern "C" int MS_ABI impl__OnCreate_CDockablePane__IEAAHPEAUtagCREATESTRUCTW___Z(CDockablePane*, CREATESTRUCTW*);
+-extern "C" int MS_ABI impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(CBaseTabbedPane*, CWnd*, BOOL);
 +extern "C" int MS_ABI impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(
 +    CDockablePane* pane, CDockablePane* replacement, int method, BOOL registerWithFrame);
- extern "C" int MS_ABI impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(CBaseTabbedPane*, CWnd*, BOOL);
  
  // Symbol: ?m_arTabsAutoColors@CTabbedPane@@1V?$CArray@KK@@A
-@@ -22,14 +24,39 @@
+ extern "C" void* impl__m_arTabsAutoColors_CTabbedPane__1V__CArray_KK__A = nullptr;
+@@ -22,14 +24,69 @@
  // Symbol: ?m_StyleTabWnd@CTabbedPane@@2W4Style@CMFCTabCtrl@@A
  extern "C" int impl__m_StyleTabWnd_CTabbedPane__2W4Style_CMFCTabCtrl__A = 0;
  // Symbol: ?CheckTabbedBarAlignment@CTabbedPane@@MEAAHXZ
@@ -1142,24 +1536,54 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CTabbedPane.cpp s
 +    ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
 +        SWP_NOZORDER | SWP_NOACTIVATE);
 +    impl__ReplacePane_CDockablePane__QEAAHPEAV1_W4AFX_DOCK_METHOD__H_Z(&group, &pane, 0, TRUE);
++    {
++        // Tabs that float return to this pane.
++        std::lock_guard<std::mutex> lock(openmfc::docking_state::PaneCoreStateMutex());
++        for (auto& entry : openmfc::docking_state::PaneCoreStates())
++            if (auto& restore = entry.second.floatRestore; restore && restore->tabGroup == groupWindow) restore->tabGroup = window;
++    }
 +    pane.ShowPane(TRUE, FALSE, FALSE);
 +}
++}
++
++BOOL openmfc::detail::mfccore::DetachGroupTab(CTabbedPane& group, int index, int method, BOOL hide) {
++    auto* tabs = group.GetTabs();
++    auto* window = tabs ? tabs->GetTabWnd(index) : nullptr;
++    if (!window) return FALSE;
++    if (!tabs->IsTabDetachable(index)) return TRUE;
++    if (!window->IsKindOf(RUNTIME_CLASS(CDockablePane))) return tabs->RemoveTab(index);
++    auto* pane = static_cast<CDockablePane*>(window);
++    if (!pane->CanFloat()) return TRUE;
++
++    const HWND groupWindow = group.m_hWnd, paneWindow = pane->m_hWnd;
++    constexpr int byMouse = 1;   // DM_MOUSE
++    // In the standard mode the outline shows the new place until the user releases the button.
++    const bool outlined = method == byMouse && (pane->GetDockingMode() & 2 /* DT_STANDARD */);
++    pane->EnableGripper(TRUE);
++    if (method == byMouse && ::GetCapture() == tabs->m_hWnd) ::ReleaseCapture();
++    group.FloatTab(pane, index, static_cast<AFX_DOCK_METHOD>(method), hide || outlined);
++    if (CWnd::FromHandlePermanent(groupWindow) == &group && tabs->GetTabsNum() == 1 && group.AllowDestroyEmptyTabbedPane()) {
++        auto* last = tabs->GetTabWnd(0);
++        if (last && last->IsKindOf(RUNTIME_CLASS(CDockablePane))) ReplaceWithLastPane(group, static_cast<CDockablePane&>(*last));
++    }
++    if (outlined && !hide && CWnd::FromHandlePermanent(paneWindow) == pane) {
++        // Only the frame is hidden, the pane can dock.
++        ::ShowWindow(paneWindow, SW_SHOWNOACTIVATE);
++        if (auto* mini = pane->GetParentMiniFrame(FALSE)) mini->BeginPaneDrag();
++    }
++    return TRUE;
 +}
 +
  // Symbol: ?DetachPane@CTabbedPane@@UEAAHPEAVCWnd@@H@Z
  extern "C" int MS_ABI impl__DetachPane_CTabbedPane__UEAAHPEAVCWnd__H_Z(CTabbedPane* group, CWnd* pane, BOOL hide) {
 -    return impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(group, pane, hide);
-+    const HWND window = group->m_hWnd;
-+    if (!impl__DetachPane_CBaseTabbedPane__UEAAHPEAVCWnd__H_Z(group, pane, hide)) return FALSE;
-+    auto* tabs = ::IsWindow(window) ? group->GetTabs() : nullptr;
-+    auto* last = tabs && tabs->GetTabsNum() == 1 ? tabs->GetTabWnd(0) : nullptr;
-+    if (last && last->IsKindOf(RUNTIME_CLASS(CDockablePane)) && group->AllowDestroyEmptyTabbedPane())
-+        ReplaceWithLastPane(*group, static_cast<CDockablePane&>(*last));
-+    return TRUE;
++    auto* tabs = pane && pane->m_hWnd ? group->GetTabs() : nullptr;
++    const int index = tabs ? tabs->GetTabFromHwnd(pane->m_hWnd) : -1;
++    return index >= 0 && openmfc::detail::mfccore::DetachGroupTab(*group, index, 0 /* DM_UNKNOWN */, hide);
  }
  // Symbol: ?EnableTabAutoColor@CTabbedPane@@SAXH@Z
  extern "C" void MS_ABI impl__EnableTabAutoColor_CTabbedPane__SAXH_Z(int enable) {
-@@ -41,11 +68,18 @@
+@@ -41,11 +98,18 @@
  // Symbol: ?FloatTab@CTabbedPane@@UEAAHPEAVCWnd@@HW4AFX_DOCK_METHOD@@H@Z
  extern "C" int MS_ABI impl__FloatTab_CTabbedPane__UEAAHPEAVCWnd__HW4AFX_DOCK_METHOD__H_Z(
      CTabbedPane* group, CWnd* pane, int index, int method, int hide) {
@@ -1180,7 +1604,7 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CTabbedPane.cpp s
  // Symbol: ?IsTabLocationBottom@CTabbedPane@@UEBAHXZ
  extern "C" int MS_ABI impl__IsTabLocationBottom_CTabbedPane__UEBAHXZ(void*) {
      return !impl__m_bTabsAlwaysTop_CTabbedPane__2HA;
-@@ -65,6 +99,7 @@
+@@ -65,6 +129,7 @@
      ::GetClientRect(m_hWnd, &client);
      if (!tabs || !tabs->CreateTabs(impl__m_StyleTabWnd_CTabbedPane__2W4Style_CMFCTabCtrl__A,
              client, this, 1, impl__m_bTabsAlwaysTop_CTabbedPane__2HA ? 1 : 0, FALSE)) return -1;
@@ -1188,6 +1612,31 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/CTabbedPane.cpp s
      tabs->AutoDestroyWindow(FALSE);   // A pane that leaves the group lives on.
      m_pTabWnd = tabs.release();
      return 0;
+diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/SmartDockingDrag.h src/phase4/src/featurepack/docking/SmartDockingDrag.h
+--- base/phase4/src/featurepack/docking/SmartDockingDrag.h	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/featurepack/docking/SmartDockingDrag.h	2026-12-24 12:54:29.136197207 +0000
+@@ -0,0 +1,21 @@
++#pragma once
++// Connects the drag of a floating frame with the smart docking guides.
++
++#include "detail/MfccoreSupport.h"
++#include "detail/MultiPaneFrameSupport.h"
++
++namespace openmfc::detail {
++
++// The user drags a frame with panes in the smart mode: the guides follow the mouse, and the highlighted
++// one names the place where the panes dock when the button is released. The frame does not move while a
++// guide is highlighted: then the first function returns TRUE. The second one is for a frame that has moved.
++bool FollowSmartGuide(CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point);
++void MoveSmartGuides(CDockingManager& manager, CMultiPaneFrameWnd& frame, CPoint point);
++mfccore::DockingDrop SmartDockingDrop(const CDockingManager& manager, const CMultiPaneFrameWnd& frame, CPoint point);
++void StopSmartDocking(CDockingManager& manager);
++// The public member that keeps the guides of the manager.
++CObject** SmartDockingSlot(const CDockingManager& manager);
++// Docks the panes of a frame. The result is FALSE when the place does not accept them.
++bool DockFrameAt(CMultiPaneFrameWnd& frame, const mfccore::DockingDrop& drop);
++
++} // namespace openmfc::detail
 diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/Thunks.cpp src/phase4/src/featurepack/docking/Thunks.cpp
 --- base/phase4/src/featurepack/docking/Thunks.cpp	2026-12-24 10:57:29.322024693 +0000
 +++ src/phase4/src/featurepack/docking/Thunks.cpp	2026-12-24 11:55:47.437801113 +0000
@@ -1229,4 +1678,27 @@ diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/docking/Thunks.cpp src/ph
  }
  // Symbol: ?DockPaneLeftOf@CDockingManager@@QEAAHPEAVCPane@@0@Z
  // CDockingManager::DockPaneLeftOf
+diff -urN -X /tmp/sp1/excl base/phase4/src/featurepack/tabs/CMFCBaseTabCtrl.cpp src/phase4/src/featurepack/tabs/CMFCBaseTabCtrl.cpp
+--- base/phase4/src/featurepack/tabs/CMFCBaseTabCtrl.cpp	2026-12-24 10:57:30.078549372 +0000
++++ src/phase4/src/featurepack/tabs/CMFCBaseTabCtrl.cpp	2026-12-24 12:41:14.342404058 +0000
+@@ -2007,6 +2007,11 @@
+     if (!IsTabDetachable(index)) return FALSE;
+     auto* page = GetTabWnd(index);
+     if (!page || !page->IsKindOf(RUNTIME_CLASS(CDockablePane))) return FALSE;
++    auto* parent = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
++    if (parent && parent->IsKindOf(RUNTIME_CLASS(CTabbedPane))) {
++        m_bReadyToDetach = FALSE;
++        return openmfc::detail::mfccore::DetachGroupTab(static_cast<CTabbedPane&>(*parent), index, method, hide);
++    }
+     auto* pane = static_cast<CDockablePane*>(page);
+     CRect bounds;
+     if (!::GetWindowRect(pane->m_hWnd, bounds)) return FALSE;
+@@ -2112,6 +2117,7 @@
+             return;
+         }
+         const bool release = ActivateOnBtnUp();
++        m_bWindowPosChanged = FALSE;
+         if (release) {
+             m_iPressed = m_iHighlighted = hit;
+             if (hit != m_iActiveTab) openmfc::detail::tabs::RepaintNow(control);
 Binary files base/tools/__pycache__/gen_weak_stubs.cpython-313.pyc and src/tools/__pycache__/gen_weak_stubs.cpython-313.pyc differ

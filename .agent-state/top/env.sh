@@ -22,3 +22,4 @@ rf ()
 }
 G(){ sed "$N" $1 | sed 's, mf[01]$,,;/^     mf /d;/^ *top ?/d;s/ ref[0-9]*$//;s/div def hidden.*/x/;s/div in hidden.*/x/' | grep -v ' x$\|^ *x$'; }
 dg(){ [ "$2" = o ] || ./run-probe $1 ref > /tmp/sp1/$1.ref; ./run-probe $1 our > /tmp/sp1/$1.our; diff <(G /tmp/sp1/$1.ref) <(G /tmp/sp1/$1.our); }
+H(){ sed "$N" $1 | sed 's/ rgn0(0,0,0,0)//;s/ al0$//;/div .* hidden/d;/capture/d;s/ rgn3.*//;/x80008/d;/^ *div/d'; }

@@ -16,6 +16,7 @@
 #include "detail/OleFeaturePackSupport.h"
 #include "detail/Pane16MsgmapSupport.h"
 #include "detail/VirtualCall.h"
+#include "SmartDockingDrag.h"
 #include "featurepack/tabs/TabLayout.h"
 
 #include <cstring>
@@ -1547,7 +1548,19 @@ extern "C" void MS_ABI impl__OnCapture_CPaneFrameWnd__MEAAXH_Z(
 namespace {
 bool IsDragging(const CPaneFrameWnd& frame) { return MembersOf(frame).m_bCaptured; }
 
+// The frame whose panes dock at the guides of the smart mode.
+CMultiPaneFrameWnd* DocksByGuides(CPaneFrameWnd& frame) {
+    constexpr int smart = 0x80;   // DT_SMART
+    if (!(frame.GetDockingMode() & smart) || !frame.IsKindOf(CMultiPaneFrameWnd::GetThisClass()) || !ManagerOf(frame)) return nullptr;
+    return static_cast<CMultiPaneFrameWnd*>(&frame);
+}
+
 void EndDragging(CPaneFrameWnd& frame) {
+    if (DocksByGuides(frame)) {
+        openmfc::detail::ClearPaneFrameDockPreview(frame);
+        openmfc::detail::StopSmartDocking(*ManagerOf(frame));
+        if (!::IsWindowVisible(frame.m_hWnd) && frame.GetFirstVisiblePane()) ::ShowWindow(frame.m_hWnd, SW_SHOWNA);
+    }
     MembersOf(frame).m_bCaptured = false;
     impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(&frame);
     ::ReleaseCapture();
@@ -1642,13 +1655,16 @@ extern "C" void MS_ABI impl__OnMouseMove_CPaneFrameWnd__IEAAXIVCPoint___Z(
         return;
     }
     if (members.m_bBlockMove) return;
+    auto* smart = DocksByGuides(*self);
+    if (smart && openmfc::detail::FollowSmartGuide(*ManagerOf(*self), *smart, CPoint(cursor))) return;
     // The frame follows the mouse, and the docking manager watches where it goes.
     POINT& last = members.m_dragFrameImpl.m_layout.m_ptHot;
     const CRect bounds = WindowBounds(self->m_hWnd);
     ::SetWindowPos(self->m_hWnd, nullptr, bounds.left + cursor.x - last.x, bounds.top + cursor.y - last.y, 0, 0,
                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     last = cursor;
-    impl__MoveMiniFrame_CPaneFrameWnd__IEAAHXZ(self);
+    if (smart) openmfc::detail::MoveSmartGuides(*ManagerOf(*self), *smart, CPoint(cursor));
+    else impl__MoveMiniFrame_CPaneFrameWnd__IEAAHXZ(self);
 }
 
 // Symbol: ?MoveDragFrame@CPaneFrameWnd@@IEAAXXZ
@@ -1722,7 +1738,15 @@ extern "C" void MS_ABI impl__OnLButtonUp_CPaneFrameWnd__IEAAXIVCPoint___Z(
     const HWND window = frame->m_hWnd;
     members.m_bIsMoving = FALSE;
     if (members.m_bCaptured) {
+        auto* smart = DocksByGuides(*frame);
+        const auto drop = smart ? openmfc::detail::SmartDockingDrop(*ManagerOf(*frame), *smart, CPoint(CursorPosition()))
+                                : openmfc::detail::mfccore::DockingDrop{};
         EndDragging(*frame);
+        if (smart) {
+            openmfc::detail::DockFrameAt(*smart, drop);
+            if (IsAlive(window, *frame)) frame->Default();
+            return;
+        }
         BOOL docked = FALSE;
         auto* pane = frame->DockPane(docked);
         if (!IsAlive(window, *frame) || pane) return;
@@ -1770,7 +1794,7 @@ extern "C" void MS_ABI impl__OnChar_CPaneFrameWnd__IEAAXIII_Z(
     auto* frame = AsFrame(pThis);
     const HWND window = frame->m_hWnd;
     if (nChar == VK_ESCAPE && IsDragging(*frame)) {
-        if (DocksImmediately(*frame)) {
+        if (DocksImmediately(*frame) && !DocksByGuides(*frame)) {
             ::ReleaseCapture();
             if (auto* pane = PaneOf<CPane>(*frame)) pane->DockPane(pane, nullptr, dockByDoubleClick);
         } else {

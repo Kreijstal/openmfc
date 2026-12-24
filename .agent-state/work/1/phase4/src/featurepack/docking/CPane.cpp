@@ -593,7 +593,9 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
     if (dockable && dockable->IsAutoHideMode()) return FloatResult::refused;
     auto* group = static_cast<CBaseTabbedPane*>(
         impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(&pane));
-    if (!group && FloatingFrame(::GetParent(window))) return FloatResult::refused;
+    // In a frame with other panes it can get one of its own.
+    if (auto* shared = group ? nullptr : FloatingFrame(::GetParent(window));
+        shared && (!dockable || shared->GetPaneCount() < 2)) return FloatResult::refused;
 
     CFrameWnd* owner = nullptr;
     auto* ownManager = PaneDockingManager(pane, owner);
@@ -605,8 +607,8 @@ FloatResult FloatInFrame(CPane& pane, const RECT& requested, int method, bool sh
     auto saved = CaptureFloatRestore(pane, *owner, dockable, group);
     if (!saved) return FloatResult::failed;
     std::optional<openmfc::docking_state::PaneFloatRestore> docked;
-    if (group && dockable && group->GetParentMiniFrame(FALSE)) {
-        // The pane left its docked place before it became a tab of the floating group.
+    if (dockable && pane.GetParentMiniFrame(FALSE)) {
+        // The pane left its docked place before it came to this floating frame.
         std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
         const auto found = g_paneCoreState_Mfccore.find(&pane);
         if (found != g_paneCoreState_Mfccore.end()) docked = found->second.floatRestore;
