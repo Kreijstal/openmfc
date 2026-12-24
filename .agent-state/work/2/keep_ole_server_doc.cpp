@@ -330,7 +330,8 @@ void TestStorage(Embedding& e) {
     e.document->failSave = true;
     CHECK(e.persist->Save(copy, FALSE) == E_ABORT);
     e.document->failSave = false;
-    e.persist->SaveCompleted(nullptr);
+    CHECK(e.persist->Save(nullptr, FALSE) == E_UNEXPECTED);
+    CHECK(e.persist->SaveCompleted(nullptr) == S_OK);
 
     CHECK(e.persist->Load(copy) == S_OK && e.document->value == 12);
     CHECK(e.persist->IsDirty() == S_FALSE && e.document->IsEmbedded());
@@ -396,6 +397,14 @@ void TestInPlace(Embedding& e) {
     site.frame.sharedMenu = false;
     CHECK(active->OnDocWindowActivate(FALSE) == S_OK && !site.frame.sharedMenu);
     CHECK(active->OnDocWindowActivate(TRUE) == S_OK && site.frame.sharedMenu);
+
+    // The server disables its own windows, not that of the container.
+    CWnd owned;
+    owned.CreateEx(0, L"STATIC", L"", WS_POPUP, 0, 0, 10, 10, window, nullptr);
+    CHECK(active->EnableModeless(FALSE) == S_OK);
+    CHECK(!owned.IsWindowEnabled() && e.host.IsWindowEnabled());
+    CHECK(active->EnableModeless(TRUE) == S_OK && owned.IsWindowEnabled() && e.host.IsWindowEnabled());
+    owned.DestroyWindow();
 
     TakeLog();
     CHECK(inPlace->UIDeactivate() == S_OK);

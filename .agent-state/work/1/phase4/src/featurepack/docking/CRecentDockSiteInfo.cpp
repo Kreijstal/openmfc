@@ -21,7 +21,7 @@ extern "C" void MS_ABI impl__SaveListOfRecentPanes_CRecentDockSiteInfo__QEAAXAEA
 
 namespace {
 struct LastPercent : CDockablePane {
-    using CDockablePane::m_nLastPercent;
+    static int Of(const CDockablePane& pane) { return pane.*(&LastPercent::m_nLastPercent); }
 };
 
 using PlaceInfo = S_Crecentpanecontainerinfo;   // CRecentPaneContainerInfo
@@ -193,7 +193,7 @@ extern "C" void MS_ABI impl__StoreDockInfo_CRecentDockSiteInfo__UEAAXPEAVCPaneCo
     auto& place = PlaceOf(info, divider != nullptr);
     auto* container = static_cast<CPaneContainer*>(pRecentContainer);
     place.m_rectDockedRect = bounds;
-    place.m_nRecentPercent = holder->*&LastPercent::m_nLastPercent;
+    place.m_nRecentPercent = LastPercent::Of(*holder);
     if (container) place.m_bIsRecentLeftBar = container->IsLeftPane(holder);
     Refer(place.m_pRecentBarContainer, group ? nullptr : container);
     Refer(place.m_pRecentContainerOfTabWnd, group ? container : nullptr);

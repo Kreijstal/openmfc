@@ -1,0 +1,29 @@
+#include "o3.h"
+// clrHighlightMenuItem not set, status bar pane parts, popup caption with a window, null objects
+CWinApp theApp;
+struct D3:M3{ void OnFillHighlightedArea(CDC*d,CRect r,CBrush*b,CMFCToolBarButton*p)override{ printf("  >OnFillHighlightedArea (%d,%d,%d,%d) %s btn %d\n",r.left,r.top,r.right,r.bottom,b?N(BC(b->m_hObject)).c_str():"null",p!=0); M3::OnFillHighlightedArea(d,r,b,p); }
+ void OnFillPopupWindowBackground(CDC*d,CRect r)override{ printf("  >PopupBack (%d,%d,%d,%d)\n",r.left,r.top,r.right,r.bottom); M3::OnFillPopupWindowBackground(d,r); }
+ void OnDrawBarGripper(CDC*d,CRect r,BOOL h,CBasePane*p)override{ printf("  >Gripper (%d,%d,%d,%d) %d\n",r.left,r.top,r.right,r.bottom,h); M3::OnDrawBarGripper(d,r,h,p); }
+ void OnDrawPaneBorder(CDC*d,CBasePane*p,CRect&r)override{ puts("  >PaneBorder"); M3::OnDrawPaneBorder(d,p,r); }
+ BOOL DrawComboDropButton(CDC*d,CRect r,BOOL a,BOOL b,BOOL c)override{ puts("  >DrawComboDropButton"); return M3::DrawComboDropButton(d,r,a,b,c); }
+ BOOL DrawPushButton(CDC*d,CRect r,CMFCButton*p,UINT s)override{ puts("  >DrawPushButton"); return M3::DrawPushButton(d,r,p,s); }
+ BOOL DrawStatusBarProgress(CDC*d,CMFCStatusBar*s,CRect r,int t,int c,COLORREF a,COLORREF b,COLORREF e,BOOL f)override{ puts("  >DrawStatusBarProgress"); return M3::DrawStatusBarProgress(d,s,r,t,c,a,b,e,f); }
+ void FillReBarPane(CDC*d,CBasePane*b,CRect r)override{ puts("  >FillReBarPane"); M3::FillReBarPane(d,b,r); } };
+struct MB:CMFCToolBarMenuButton{ void Put(CWnd*p,CRect r){ m_pWndParent=p; SetRect(r);} };
+struct AB:CMFCDesktopAlertWndButton{ void S(BOOL a,BOOL b,BOOL c){ m_bPushed=a;m_bHighlighted=b;m_bIsCaptionButton=c; } };
+struct EB:CMFCEditBrowseCtrl{}; struct HC:CMFCHeaderCtrl{ void D(BOOL b){ m_bIsDlgControl=b; } }; struct AH:CMFCAutoHideButton{};
+int main(){ Start(); D3 m; AFX_GLOBAL_DATA&g=*GetGlobalData(); m.Mark(); Setup(m); CRect r(10,10,40,30); COLORREF c; CWnd w; w.CreateEx(0,AfxRegisterWndClass(0),L"x",WS_POPUP,0,0,300,200,0,0); CMFCPopupMenuBar pb; pb.Create(&w);
+#define T(txt,...) do{ puts(txt); Guard([&]{ Meta d; __VA_ARGS__; d.Done(); }); }while(0)
+ T("statuspane 0",m.OnDrawStatusBarPaneBorder(&d,0,r,1,0)); B3::SetStatusBarOfficeXPLook(0); T("statuspane xplook 0",m.OnDrawStatusBarPaneBorder(&d,0,r,1,0)); B3::SetStatusBarOfficeXPLook(1);
+ T("statusprogress",m.OnDrawStatusBarProgress(&d,0,r,10,4,1,2,3,1));
+ T("combodrop winxp",printf(" %d\n",m.DrawComboDropButtonWinXP(&d,r,0,0,0)));
+ { CMFCDesktopAlertWnd aw; T("popupcap",c=m.OnDrawPopupWindowCaption(&d,r,&aw)); printf(" ret %s\n",N(c).c_str()); for(int i=0;i<8;++i){ AB b; b.S(i&1,(i>>1)&1,i>>2); char t[60]; sprintf(t,"alertbtn erase %d",i); T(t,m.OnErasePopupWindowButton(&d,r,&b)); sprintf(t,"alertbtn border %d",i); T(t,m.OnDrawPopupWindowButtonBorder(&d,r,&b)); } AB b; b.Create(L"b",WS_CHILD,CRect(5,7,30,30),&w,3); T("alertbtn erase window",m.OnErasePopupWindowButton(&d,r,&b)); b.DestroyWindow(); }
+ { HC h; h.Create(WS_CHILD,CRect(0,0,80,20),&w,9); for(int dl=0;dl<2;++dl)for(int p=0;p<4;++p){ h.D(dl); char t[60]; sprintf(t,"header border dlg%d pressed%d hot%d",dl,p&1,p>>1); CRect q=r; T(t,m.OnDrawHeaderCtrlBorder(&h,&d,q,p&1,p>>1)); printf(" rect %d,%d,%d,%d\n",q.left,q.top,q.right,q.bottom); sprintf(t,"header fill dlg%d",dl); T(t,m.OnFillHeaderCtrlBackground(&h,&d,r)); } h.DestroyWindow(); }
+ for(int o=0;o<2;++o){ T("expand",m.OnDrawExpandingBox(&d,r,o,0x112233)); T("expand none",m.OnDrawExpandingBox(&d,r,o,(COLORREF)-1)); }
+ for(int s=0;s<3;++s)for(int f=0;f<8;++f){ char t[60]; sprintf(t,"check state%d hot%d pressed%d enabled%d",s,f&1,(f>>1)&1,f>>2); T(t,m.OnDrawCheckBoxEx(&d,r,s,f&1,(f>>1)&1,f>>2)); }
+ { AH a; for(UINT al:{(UINT)CBRS_ALIGN_LEFT,(UINT)CBRS_ALIGN_TOP,(UINT)CBRS_ALIGN_RIGHT,(UINT)CBRS_ALIGN_BOTTOM})for(int hot=0;hot<2;++hot){ struct Q:CMFCAutoHideButton{ void A(DWORD x){ m_dwAlignment=x; } }; static_cast<Q&>((CMFCAutoHideButton&)a).A(al); a.HighlightButton(hot); char t[60]; sprintf(t,"autohide fill align%x hot%d",al,hot); T(t,m.OnFillAutoHideButtonBackground(&d,r,&a)); sprintf(t,"autohide border align%x hot%d",al,hot); T(t,m.OnDrawAutoHideButtonBorder(&d,r,CRect(1,2,1,3),&a)); } T("autohide null",m.OnDrawAutoHideButtonBorder(&d,r,CRect(1,1,1,1),0)); }
+ for(int k:{-1,5}){ if(k==-1)m.m_clrHighlightMenuItem=(COLORREF)-1; printf("menuitem colour %d\n",k); T("cmdlist sel",c=m.OnFillCommandsListBackground(&d,r,1)); printf(" ret %s\n",N(c).c_str()); T("scroll hot",m.OnDrawScrollButtons(&d,r,2,1,1)); MB b; b.Put(&pb,r); T("menu item",m.OnFillHighlightedArea(&d,r,&m.m_brHighlight,&b)); T("menu item other",m.OnFillHighlightedArea(&d,r,&m.m_brBarBkgnd,&b)); T("menu item null",m.OnFillHighlightedArea(&d,r,0,&b)); m.m_clrHighlightMenuItem=RGB(1,2,3); }
+ T("hl menu item",{ MB b; b.Put(&pb,r); COLORREF q=7; struct Z:CMFCVisualManagerOfficeXP{ using CMFCVisualManagerOfficeXP::OnHighlightMenuItem; }; ((Z&)(CMFCVisualManager&)m).OnHighlightMenuItem(&d,&b,r,q); printf(" text %s\n",N(q).c_str()); });
+ { CMFCToolTipInfo ti; memset(&ti,0x55,sizeof ti); int q=m.GetToolTipInfo(ti,(UINT)-1); printf("tip %d: bold %x desc %x icon %x round %x balloon %x sep %x vm %x max %x angle %x fill %s grad %s text %s border %s\n",q,ti.m_bBoldLabel,ti.m_bDrawDescription,ti.m_bDrawIcon,ti.m_bRoundedCorners,ti.m_bBalloonTooltip,ti.m_bDrawSeparator,ti.m_bVislManagerTheme,ti.m_nMaxDescrWidth,ti.m_nGradientAngle,N(ti.m_clrFill).c_str(),N(ti.m_clrFillGradient).c_str(),N(ti.m_clrText).c_str(),N(ti.m_clrBorder).c_str()); q=m.GetToolTipInfo(ti,3); printf(" %d\n",q); }
+ { struct PG:CMFCPropertyGridCtrl{ using CMFCPropertyGridCtrl::m_bControlBarColors; } pg; pg.Create(WS_CHILD,CRect(0,0,90,90),&w,12); for(int k=0;k<2;++k){ pg.EnableDescriptionArea(0); pg.SetVSDotNetLook(k); pg.m_bControlBarColors=k; Guard([&]{ printf("grid %s %s\n",N(m.GetPropertyGridGroupColor(&pg)).c_str(),N(m.GetPropertyGridGroupTextColor(&pg)).c_str()); }); } pg.DestroyWindow(); }
+ Quit(); }

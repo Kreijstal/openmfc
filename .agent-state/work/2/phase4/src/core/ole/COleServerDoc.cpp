@@ -41,7 +41,6 @@ extern "C" void MS_ABI impl__SendInitialUpdate_CDocument__QEAAXXZ(CDocument* doc
 extern "C" void* MS_ABI impl__GetFirstFrame_COleDocument__QEAAPEAVCFrameWnd__XZ(COleDocument* document);
 extern "C" void MS_ABI impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(
     COleDocument* document, int success, IStorage* storage);
-extern "C" void MS_ABI impl__GetItemName_COleClientItem__QEBAXPEA_W_Z(const COleClientItem* item, wchar_t* name);
 extern "C" void MS_ABI impl__UpdateVisibleLock_COleLinkingDoc__IEAAXHH_Z(
     COleLinkingDoc* document, int visible, int removeRefs);
 extern "C" int MS_ABI impl__Register_COleLinkingDoc__QEAAHPEAVCOleObjectFactory__PEB_W_Z(
@@ -349,9 +348,12 @@ void ReleaseClientSite(COleServerDoc* document) {
     if (auto* site = std::exchange(Members(document).m_lpClientSite, nullptr)) site->Release();
 }
 
-void ReplaceRootStorage(COleServerDoc* document, IStorage* storage) {
+void SetStorage(IStorage*& member, IStorage* storage) {
     if (storage) storage->AddRef();
-    if (auto* previous = std::exchange(document->m_lpRootStg, storage)) previous->Release();
+    if (IStorage* previous = std::exchange(member, storage)) previous->Release();
+}
+void ReplaceRootStorage(COleServerDoc* document, IStorage* storage) {
+    SetStorage(document->m_lpRootStg, storage);
 }
 
 // Client items that hold a running object, with that object's storage.
@@ -364,20 +366,6 @@ void ForEachStoredItem(COleServerDoc* document, Action action) {
 
 // After HandsOffStorage each embedded object needs a storage again: its own one
 // in the new storage if the document is a compound file.
-void ReopenItem(COleServerDoc* document, COleClientItem* item, IPersistStorage* object, IStorage* storage) {
-    IStorage* opened = nullptr;
-    if (storage && document->m_bCompoundFile) {
-        wchar_t name[64] = L"";
-        impl__GetItemName_COleClientItem__QEBAXPEA_W_Z(item, name);
-        storage->OpenStorage(name, nullptr, STGM_READWRITE | STGM_TRANSACTED | STGM_SHARE_EXCLUSIVE,
-                             nullptr, 0, &opened);
-    }
-    if (!opened && storage) (opened = storage)->AddRef();
-    object->SaveCompleted(opened);
-    if (!opened) return;
-    if (auto* previous = std::exchange(item->m_lpStorage, opened)) previous->Release();
-}
-
 bool FormatText(CString& text, UINT id, const wchar_t* first, const wchar_t* second = nullptr) {
     CString format;
     if (!format.LoadString(id)) return false;
@@ -1128,8 +1116,9 @@ void HideIdleApplication() {
     CWnd* main = impl__AfxGetMainWnd__YAPEAVCWnd__XZ();
     if (!app || !main || !main->m_hWnd) return;
     if (main->IsKindOf(CMDIFrameWnd::GetThisClass())) {
-        CWnd* child = static_cast<CMDIFrameWnd*>(main)->MDIGetActive(nullptr);
-        if (child && (::GetWindowLongW(child->m_hWnd, GWL_STYLE) & WS_VISIBLE)) return;
+        HWND const client = static_cast<CMDIFrameWnd*>(main)->m_hWndMDIClient;
+        for (HWND child = client ? ::GetWindow(client, GW_CHILD) : nullptr; child; child = ::GetWindow(child, GW_HWNDNEXT))
+            if (::GetWindowLongW(child, GWL_STYLE) & WS_VISIBLE) return;
     }
     impl__HideApplication_CWinApp__QEAAXXZ(app);
 }
@@ -1327,6 +1316,7 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleServerDoc__UEAAHPEB_W_Z(
     COleServerDoc* document, const wchar_t* path)
 {
     if (!document) return FALSE;
+    if (!path && !document->m_lpRootStg) AfxThrowInvalidArgException();
     const BOOL remember = document->m_bRemember;
     if (!document->COleLinkingDoc::OnSaveDocument(path)) return FALSE;
     if (remember) document->NotifySaved();   // a copy doesn't change what links see
@@ -1457,20 +1447,21 @@ extern "C" long MS_ABI impl__Save_XPersistStorage_COleServerDoc__UEAAJPEAUIStora
     auto* storage = static_cast<IStorage*>(target);
     return WithErrorCode(document, [&] {
         if (sameAsLoad && !document->IsModified()) return;
-        if (!sameAsLoad && !storage) AfxThrowInvalidArgException();
         struct Restore {
             COleServerDoc* document;
             IStorage* root;
+            BOOL sameAsLoad;
             ~Restore() {
                 document->m_lpRootStg = root;
+                document->m_bSameAsLoad = sameAsLoad;
                 document->m_bRemember = TRUE;
             }
-        } restore{document, document->m_lpRootStg};
+        } restore{document, document->m_lpRootStg, sameAsLoad};
         if (!sameAsLoad) document->m_lpRootStg = storage;
         document->m_bSameAsLoad = sameAsLoad;
         document->m_bRemember = FALSE;
         document->OnSaveEmbedding(storage);
-        document->m_bSameAsLoad = TRUE;
+        restore.sameAsLoad = TRUE;
         if (!sameAsLoad) return;
         document->SetModifiedFlag(FALSE);
         document->NotifySaved();
@@ -1484,12 +1475,20 @@ extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleServerDoc__UEAAJP
     COleServerDoc* document = StorageOwner(part);
     auto* storage = static_cast<IStorage*>(target);
     return WithErrorCode(document, [&] {
+        // Objects that let go of their storages in HandsOffStorage go on with the new one.
+        std::vector<COleClientItem*> waiting;
+        ForEachStoredItem(document, [&](COleClientItem* item, IPersistStorage*) {
+            if (!std::exchange(item->m_bNeedCommit, FALSE)) return;
+            waiting.push_back(item);
+            if (storage) SetStorage(item->m_lpNewStorage, storage);
+        });
         // The items keep the storages of the last save only if the document moves there.
         impl__CommitItems_COleDocument__QEAAXHPEAUIStorage___Z(document, storage != nullptr, storage);
-        if (!document->m_lpRootStg)
-            ForEachStoredItem(document, [&](COleClientItem* item, IPersistStorage* object) {
-                ReopenItem(document, item, object, storage);
-            });
+        ForEachStoredItem(document, [&](COleClientItem* item, IPersistStorage* object) {
+            if (std::find(waiting.begin(), waiting.end(), item) == waiting.end()) return;
+            if (storage) SetStorage(item->m_lpStorage, storage);
+            object->SaveCompleted(storage);
+        });
         if (!storage) return;
         ReplaceRootStorage(document, storage);
         document->NotifySaved();
@@ -1501,7 +1500,9 @@ extern "C" long MS_ABI impl__HandsOffStorage_XPersistStorage_COleServerDoc__UEAA
 {
     COleServerDoc* document = StorageOwner(part);
     ServerCall call(document);
-    ForEachStoredItem(document, [](COleClientItem*, IPersistStorage* object) { object->HandsOffStorage(); });
+    ForEachStoredItem(document, [](COleClientItem* item, IPersistStorage* object) {
+        if (!std::exchange(item->m_bNeedCommit, TRUE)) object->HandsOffStorage();
+    });
     ReplaceRootStorage(document, nullptr);
     return S_OK;
 }
@@ -1929,7 +1930,13 @@ extern "C" long MS_ABI impl__EnableModeless_XOleInPlaceActiveObject_COleServerDo
     // The container's calls don't have to be balanced.
     const bool modal = frame->m_retailTail.m_cModalStack != 0;
     if (enable && modal) frame->EndModalState();
-    else if (!enable && !modal) frame->BeginModalState();
+    if (enable || modal) return S_OK;
+    // The container disables its own window when it wants to.
+    CWnd* container = frame->GetTopLevelParent();
+    HWND const window = container ? container->m_hWnd : nullptr;
+    const BOOL enabled = window && ::IsWindowEnabled(window);
+    frame->BeginModalState();
+    if (window) ::EnableWindow(window, enabled);
     return S_OK;
 }
 

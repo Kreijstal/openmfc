@@ -1,7 +1,7 @@
 From 4d7be014936d2ededea6b12ed22419b2b99c0fde Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 12:52:46 +0000
-Subject: [PATCH 1/3] Rewrite COleControl
+Subject: [PATCH 1/4] Rewrite COleControl
 
 382 functions of COleControl that came from the disassembly of
 Microsoft's DLL are written again from the public headers, the

@@ -1,7 +1,7 @@
 From 1d526e6ad4dace5432ac16e8a375c056c1dc9058 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 13:09:15 +0000
-Subject: [PATCH 2/3] Rewrite the remaining small docking classes
+Subject: [PATCH 2/4] Rewrite the remaining small docking classes
 
 66 functions of CPaneDialog, CTabbedPane, CAutoHideDockSite, the pane
 adapter, the mini dock frame and the windows of smart docking that came

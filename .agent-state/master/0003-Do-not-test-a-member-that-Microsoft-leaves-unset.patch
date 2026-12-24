@@ -1,7 +1,7 @@
 From 78b5bfebd9ab3218eabe1e25c1f771e365c96997 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 16:22:55 +0000
-Subject: [PATCH 3/3] Do not test a member that Microsoft leaves unset
+Subject: [PATCH 3/4] Do not test a member that Microsoft leaves unset
 
 Before the control is loaded, the flag behind
 WillAmbientsBeValidDuringLoad is uninitialised in Microsoft's DLL, and

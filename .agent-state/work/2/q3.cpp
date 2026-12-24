@@ -1,0 +1,9 @@
+#include "bed.h"
+struct W : CWnd { LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (m == 0x36c || m == 0x36b || m == WM_ENABLE) L("W msg %x %d", m, (int)w); return CWnd::WindowProc(m, w, l); } };
+MAIN({ Bed b; g_on = false; b.d->ActivateInPlace(); g_on = true; auto* fr = b.d->m_pInPlaceFrame; IOleInPlaceActiveObject* ao = &b.d->m_xOleInPlaceActiveObject;
+ W o1, o2, o3; o1.CreateEx(0, AfxRegisterWndClass(0), L"", WS_POPUP | WS_VISIBLE, 0, 0, 5, 5, b.f.host, nullptr); o2.CreateEx(0, AfxRegisterWndClass(0), L"", WS_POPUP | WS_VISIBLE, 0, 0, 5, 5, fr->m_hWnd, nullptr); o3.CreateEx(0, AfxRegisterWndClass(0), L"", WS_POPUP | WS_VISIBLE, 0, 0, 5, 5, nullptr, nullptr);
+ auto s = [&](const char* n) { L("%s host%d docw%d frame%d ownedbyhost%d ownedbyframe%d free%d modal%d", n, IsWindowEnabled(b.f.host), IsWindowEnabled(b.f.docw), fr->IsWindowEnabled(), o1.IsWindowEnabled(), o2.IsWindowEnabled(), o3.IsWindowEnabled(), fr->InModalState()); };
+ CWnd* top = fr->GetTopLevelParent(); L("top host%d frame%d null%d parentframe%d perm%d", top && top->m_hWnd == b.f.host, top == fr, !top, fr->GetParentFrame() != nullptr, CWnd::FromHandlePermanent(b.f.host) != nullptr);
+ L("tlf host%d self%d", fr->GetTopLevelFrame()->m_hWnd == b.f.host, fr->GetTopLevelFrame() == fr);
+ s("start"); SAFE(ao->EnableModeless(FALSE)); s("off"); SAFE(ao->EnableModeless(TRUE)); s("on"); SAFE(fr->BeginModalState()); s("begin"); SAFE(fr->EndModalState()); s("end"); SAFE(fr->GetMainFrame()->BeginModalState()); s("main begin"); SAFE(fr->GetMainFrame()->EndModalState()); s("main end"); L("sent %d", (int)SendMessage(b.f.host, 0x36c, 0, 0));
+ CFrameWnd* p = new Main; p->Create(nullptr, L"x", WS_OVERLAPPEDWINDOW, CRect(0, 0, 90, 90)); SAFE(p->BeginModalState()); L("plain %d", p->IsWindowEnabled()); s("plain"); SAFE(p->EndModalState()); o1.DestroyWindow(); o2.DestroyWindow(); o3.DestroyWindow(); })
