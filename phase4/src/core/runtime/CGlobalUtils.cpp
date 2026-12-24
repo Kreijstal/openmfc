@@ -2,7 +2,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
-#include "detail/CPaneFrameWndSupport.h"
+#include "detail/PaneFrameMembers.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/OleFeaturePackSupport.h"
 #include "detail/VirtualCall.h"
@@ -290,8 +290,7 @@ CDockingManager* CGlobalUtils::GetDockingManager(CWnd* window) {
         if (!window->IsKindOf(RUNTIME_CLASS(CPaneFrameWnd)) &&
             !window->IsKindOf(impl__GetThisClass_CPaneFrameWnd__SAPEAUCRuntimeClass__XZ()))
             return nullptr;
-        const auto* state = openmfc::detail::cpaneframewnd::FindStatePtr(window);
-        if (state && state->dockManager) return state->dockManager;
+        if (auto* manager = openmfc::detail::MembersOf(static_cast<CPaneFrameWnd&>(*window)).m_pDockManager) return manager;
         window = CWnd::FromHandle(::GetParent(window->m_hWnd));
     }
     return nullptr;
