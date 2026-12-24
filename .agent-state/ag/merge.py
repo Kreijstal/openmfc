@@ -16,6 +16,8 @@ print('changed outside the batch:',other)
 keep=list((W/'probes').glob('keep_*.cpp')); print('tests:',[k.name for k in keep])
 if bad or dry: sys.exit(bad)
 for f in batch: shutil.copyfile(W/'src'/f,M/f)
+for f in other:      # new headers of the batch; an existing file is never replaced
+    if f.endswith('.h') and not (W/'base'/f).exists() and not (M/f).exists(): shutil.copyfile(W/'src'/f,M/f); print('new header',f)
 P=M/'tests/build_ui_clients.py'; t=P.read_text()
 for k in keep:
     n=k.stem[5:]; shutil.copyfile(k,M/'tests'/f'test_{n}.cpp')

@@ -137,3 +137,10 @@
 - !! Batch 12 report: AfxOleSetEditMenu is an empty stub (no verb menu; expected results ag/done/12 or tmp/out/b3.ref); COleClientItem saves unchanged objects again and overwrites their class, m_dwNextItemNumber on load, item type 2 for items of flat files, FinishCreate needs IViewObject2; COleConvertDialog::DoConvert must not call DoModal; CDocument::OnFileSendMail opens the file instead of mailing it; string 0xF185 "may already be open"
 - Batch 39 report (docking, what a user still sees): Esc in smart mode removes the guides at once; dragged frame 28 px off while a guide is highlighted; Office 2007 highlight colour f6eee7; !! choosing a visual manager sets the docking mode (VS2005/VS2008 smart, default standard; CMFCVisualManager::SetDefaultManager); auto-hide slide timing; seed 55: shown pane 94 px instead of 65; SetActiveTab moves the focus to the page always (CMFCTabCtrl::ActivateTab); CSmartDockingInfo SetSmartDockingParams with mixed zero IDs
 - CSmartDockingGroupGuidesManager.cpp/SmartDockingGroupSupport.h offset layouts, Destroy keeps m_bLayered/m_pCentralGroup; CRecentPaneContainerInfo.cpp looks transcribed, Init keeps the list; DockingState.h unused fields; cleaning: CMFCDragFrameImpl.cpp
+!! CMFCToolBar in a narrow rebar band: buttons that do not fit are neither hidden nor listed in the popup of the customize button (Microsoft: AdjustLocations; ag/3/probes/r15.cpp)
+CMFCVisualManagerOffice2007.cpp uses office_visual::DrawArrow, ArrowLeftLarge/ArrowRightLarge: call CMenuImages, then delete MenuGlyph and DrawArrow from OfficeVisualSupport.h
+afxmfc.h CMFCToolTipCtrl: SetOwner, TooltipWindowSubclass, TooltipOwnerSubclass unused, Create override superfluous
+CMFCToolBar::CalcFixedLayout in vertical rebar gives 25x99 instead of 33x106 for four buttons; layout passes 1 instead of the style bits as second argument
+CMFCControlBarImpl::DrawNcArea only fills a 12 pixel strip
+Ribbon never marks a button as large for its tooltip image
+core/controlbar/CReBar.cpp: unmarked helpers with offsets and old comments, needs the same cleaning
