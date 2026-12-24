@@ -3412,7 +3412,7 @@ public:
     virtual void AddTab(CWnd *, UINT, UINT, BOOL);
     virtual BOOL InsertTab(CWnd* window, const wchar_t* label, int index, UINT image, BOOL detachable);
     virtual void InsertTab(CWnd *, UINT, int, UINT, BOOL);
-    virtual int RemoveTab(int nIndex, int nOption = 0);
+    virtual int RemoveTab(int nIndex, int bRecalcLayout = TRUE);
     virtual void RemoveAllTabs();
     virtual BOOL DetachTab(int method, int index, BOOL hide);
     virtual int GetVisibleTabsNum() const;

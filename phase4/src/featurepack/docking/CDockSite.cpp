@@ -254,6 +254,8 @@ RECT openmfc::detail::mfccore::EmptyDockSiteBounds(RECT rect, DWORD alignment) {
 }
 
 // Places the bars for the length that the site is going to get.
+bool openmfc::detail::mfccore::DockSiteRowsChange() { return rowChanges != 0; }
+
 int openmfc::detail::mfccore::LayoutDockSiteRows(CDockSite& site, int available) {
     const bool horizontal = site.IsHorizontal() != FALSE;
     site.CalcFixedLayout(FALSE, horizontal);

@@ -196,7 +196,7 @@ RECT buttonRect(CaptionButton* button) {
 }
 
 void checkDockablePane(HWND parent, void* owner) {
-    alignas(8) BYTE storage[0x478]{};
+    alignas(8) BYTE storage[0x4e0]{};
     auto* pane = load<void* (*)(void*)>("??0CDockablePane@@QEAA@XZ")(storage);
     auto create = load<BOOL (*)(void*, LPCWSTR, void*, const RECT*, BOOL, UINT, DWORD, DWORD, DWORD, void*)>(
         "?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@AEBUtagRECT@@HIKKKPEAUCCreateContext@@@Z");
@@ -216,9 +216,10 @@ void checkDockablePane(HWND parent, void* owner) {
     auto byPoint = load<CaptionButton* (*)(void*, POINT)>("?FindButton@CDockablePane@@IEBAPEAVCMFCCaptionButton@@VCPoint@@@Z");
     auto enable = load<void (*)(void*, UINT, BOOL)>("?EnableButton@CDockablePane@@IEAAXIH@Z");
     auto enabled = load<BOOL (*)(void*, UINT)>("?IsButtonEnabled@CDockablePane@@IEBAHI@Z");
-    auto* close = byHit(pane, HTCLOSE);
+    // AFX_HTCLOSE of afxmfc has the value of HTOBJECT.
+    auto* close = byHit(pane, HTOBJECT);
     auto* pin = byHit(pane, 9);
-    CHECK(close && close->hit == HTCLOSE && pin && !byHit(pane, 999));
+    CHECK(close && close->hit == HTOBJECT && pin && !byHit(pane, 999));
     CHECK(height(pane) > 0);
     RECT frame{}, client{};
     CHECK(GetWindowRect(hwnd, &frame) && GetClientRect(hwnd, &client));
@@ -228,11 +229,11 @@ void checkDockablePane(HWND parent, void* owner) {
     const POINT screen{frame.left + (bounds.left + bounds.right) / 2, frame.top + (bounds.top + bounds.bottom) / 2};
     CHECK(byPoint(pane, screen) == close && !byPoint(pane, POINT{frame.left - 10, frame.top}));
     const LPARAM nonclientPoint = MAKELPARAM(screen.x, screen.y);
-    CHECK(SendMessageW(hwnd, WM_NCHITTEST, 0, nonclientPoint) == HTCLOSE);
-    enable(pane, HTCLOSE, FALSE);
-    CHECK(!enabled(pane, HTCLOSE) && !close->enabled);
-    enable(pane, HTCLOSE, TRUE);
-    CHECK(enabled(pane, HTCLOSE) && close->enabled);
+    CHECK(SendMessageW(hwnd, WM_NCHITTEST, 0, nonclientPoint) == HTOBJECT);
+    enable(pane, HTOBJECT, FALSE);
+    CHECK(!enabled(pane, HTOBJECT) && !close->enabled);
+    enable(pane, HTOBJECT, TRUE);
+    CHECK(enabled(pane, HTOBJECT) && close->enabled);
     enableGripper(pane, FALSE);
     CHECK(!height(pane) && close->hidden && !byPoint(pane, screen));
     enableGripper(pane, TRUE);
@@ -240,7 +241,7 @@ void checkDockablePane(HWND parent, void* owner) {
     POINT local = screen;
     CHECK(ScreenToClient(hwnd, &local));
     const LPARAM clientPoint = MAKELPARAM(local.x, local.y);
-    SendMessageW(hwnd, WM_NCMOUSEMOVE, HTCLOSE, nonclientPoint);
+    SendMessageW(hwnd, WM_NCMOUSEMOVE, HTOBJECT, nonclientPoint);
     CHECK(close->focused && GetCapture() == hwnd);
     SendMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, clientPoint);
     CHECK(close->pushed);
@@ -248,16 +249,16 @@ void checkDockablePane(HWND parent, void* owner) {
     CHECK(!close->focused && GetCapture() == hwnd);
     SendMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(4, 20));
     CHECK(!close->pushed && GetCapture() != hwnd && IsWindowVisible(hwnd));
-    SendMessageW(hwnd, WM_NCMOUSEMOVE, HTCLOSE, nonclientPoint);
+    SendMessageW(hwnd, WM_NCMOUSEMOVE, HTOBJECT, nonclientPoint);
     SendMessageW(hwnd, WM_CANCELMODE, 0, 0);
     CHECK(!close->focused && GetCapture() != hwnd);
-    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCLOSE, nonclientPoint);
+    SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTOBJECT, nonclientPoint);
     CHECK(close->pushed);
     SendMessageW(hwnd, WM_LBUTTONUP, 0, clientPoint);
     CHECK(!IsWindowVisible(hwnd));
 
     load<void (*)(void*)>("?RemoveCaptionButtons@CDockablePane@@IEAAXXZ")(pane);
-    CHECK(!byHit(pane, HTCLOSE));
+    CHECK(!byHit(pane, HTOBJECT));
     CHECK(DestroyWindow(hwnd));
     load<void (*)(void*)>("??1CDockablePane@@UEAA@XZ")(pane);
 }
@@ -305,7 +306,7 @@ void checkTaskButtons() {
         install(pane);
         auto* back = byHit(pane, 0x17);
         auto* forward = byHit(pane, 0x18);
-        CHECK(byHit(pane, HTCLOSE) && back && forward && back->leftAlign && forward->leftAlign);
+        CHECK(byHit(pane, HTOBJECT) && back && forward && back->leftAlign && forward->leftAlign);
         auto* menu = byHit(pane, 0x19);
         CHECK(menu && !menu->leftAlign && menu->enabled);
         RECT rect = buttonRect(menu);
@@ -439,7 +440,7 @@ void checkContainers(HWND parent, void* owner) {
     auto make = load<void* (*)(void*)>("??0CDockablePane@@QEAA@XZ");
     auto create = load<BOOL (*)(void*, LPCWSTR, void*, const RECT*, BOOL, UINT, DWORD, DWORD, DWORD, void*)>(
         "?Create@CDockablePane@@UEAAHPEB_WPEAVCWnd@@AEBUtagRECT@@HIKKKPEAUCCreateContext@@@Z");
-    alignas(8) BYTE first[0x478]{}, second[0x478]{};
+    alignas(8) BYTE first[0x4e0]{}, second[0x4e0]{};
     const RECT target{5, 5, 405, 205}, incoming{5, 210, 145, 330};
     CHECK(create(make(first), L"A", owner, &target, FALSE, 131, WS_CHILD | WS_VISIBLE, 0, 0, nullptr));
     CHECK(create(make(second), L"B", owner, &incoming, FALSE, 132, WS_CHILD | WS_VISIBLE, 0, 0, nullptr));

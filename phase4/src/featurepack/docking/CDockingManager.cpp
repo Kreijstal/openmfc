@@ -222,7 +222,7 @@ void LayoutAutoHideSites(CDockingManager& manager, const DockingManagerState& st
     HDWP layout = ::BeginDeferWindowPos(static_cast<int>(state.dockSites.size()));
     for (const auto& entry : state.dockSites) {
         if (!layout || !entry.site->m_hWnd || !entry.autoHide) continue;
-        const bool occupied = !entry.site->m_lstDockBarRows.IsEmpty();
+        const bool occupied = DockSiteRowsChange() || !entry.site->m_lstDockBarRows.IsEmpty();
         RECT bounds = EmptyDockSiteBounds(available, entry.alignment);
         if (occupied) {
             RECT current{};

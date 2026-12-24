@@ -539,7 +539,9 @@ void openmfc::detail::mfccore::ArrangeAutoHideRow(void* row, int offset) {
         initialized = TRUE;
     }
     constexpr size_t autoHideToolBarSpacing = 660;   // AFX_GLOBAL_DATA::m_nAutoHideToolBarSpacing
-    static_cast<CDockingPanesRow*>(row)->ArrangePanes(offset, *reinterpret_cast<const int*>(data + autoHideToolBarSpacing));
+    constexpr size_t autoHideToolBarMargin = 664;    // AFX_GLOBAL_DATA::m_nAutoHideToolBarMargin
+    const auto member = [data](size_t offset) { return *reinterpret_cast<const int*>(data + offset); };
+    static_cast<CDockingPanesRow*>(row)->ArrangePanes(offset + member(autoHideToolBarMargin), member(autoHideToolBarSpacing));
 }
 
 void CDockingPanesRow::ExpandStretchedPanes() {
