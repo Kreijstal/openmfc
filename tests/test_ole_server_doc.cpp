@@ -357,11 +357,14 @@ void TestNotifications(Embedding& e) {
     e.document->NotifyRename(L"C:\\renamed.xyz");
     holder->SendOnSave();
     holder->SendOnRename(moniker);
-    CHECK(e.sink.saved == expected.saved && e.sink.renamed == expected.renamed && e.sink.closed == 0);
+    CHECK(e.sink.saved == expected.saved && e.sink.closed == 0);
+    // An embedded document has no name of its own. Only Wine passes this on to the sink.
+    CHECK(e.sink.renamed <= expected.renamed);
     e.document->NotifyClosed();
     holder->SendOnClose();
     CHECK(e.sink.closed == expected.closed);
-    std::printf("the system enumerates %lx, saved %d renamed %d closed %d\n", enumerated, expected.saved, expected.renamed, expected.closed);
+    std::printf("the system enumerates %lx; saved %d %d, renamed %d %d, closed %d %d\n", enumerated,
+                e.sink.saved, expected.saved, e.sink.renamed, expected.renamed, e.sink.closed, expected.closed);
     expectedConnections.Release();
     holder->Unadvise(connection);
     CHECK(e.object->Unadvise(0x7777) == OLE_E_NOCONNECTION);
