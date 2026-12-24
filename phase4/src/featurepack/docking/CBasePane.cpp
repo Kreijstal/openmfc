@@ -798,12 +798,27 @@ extern "C" void MS_ABI impl__Serialize_CBasePane__UEAAXAEAVCArchive___Z(
     }
 }
 
+namespace {
+struct PaneAccess : CBasePane {
+    using CBasePane::OnWndMsg;
+};
+
+// The owner gets the notifications of the controls that the pane does not handle.
+LRESULT Dispatch(CBasePane& pane, UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message != WM_COMMAND && message != WM_NOTIFY) return pane.CWnd::WindowProc(message, wParam, lParam);
+    LRESULT result = 0;
+    if (static_cast<PaneAccess&>(pane).OnWndMsg(message, wParam, lParam, &result)) return result;
+    const HWND owner = pane.m_hWndOwner ? pane.m_hWndOwner : ::GetParent(pane.m_hWnd);
+    return owner ? ::SendMessageW(owner, message, wParam, lParam) : 0;
+}
+}
+
 // Symbol: ?WindowProc@CBasePane@@MEAA_JI_K_J@Z
 extern "C" __int64 MS_ABI impl__WindowProc_CBasePane__MEAA_JI_K_J_Z(
     CBasePane* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam)
 {
-    if (!impl__m_bMultiThreaded_CBasePane__2HA) return pThis->CWnd::WindowProc(message, wParam, lParam);
+    if (!impl__m_bMultiThreaded_CBasePane__2HA) return Dispatch(*pThis, message, wParam, lParam);
     static std::recursive_mutex windowProcedures;
     std::lock_guard<std::recursive_mutex> lock(windowProcedures);
-    return pThis->CWnd::WindowProc(message, wParam, lParam);
+    return Dispatch(*pThis, message, wParam, lParam);
 }

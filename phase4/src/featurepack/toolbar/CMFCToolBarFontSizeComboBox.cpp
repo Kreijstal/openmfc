@@ -148,7 +148,6 @@ extern "C" void MS_ABI impl__RebuildFontSizes_CMFCToolBarFontSizeComboBox__QEAAX
             reinterpret_cast<LPARAM>(&button));
         ::ReleaseDC(desktop, screen);
     }
-    openmfc::detail::RefreshToolBarComboItems(button);
 
     if (button.SelectItem(static_cast<const wchar_t*>(text))) return;
     MembersOf(button).m_strEdit = text;

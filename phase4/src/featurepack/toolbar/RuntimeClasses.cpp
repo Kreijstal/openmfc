@@ -87,8 +87,7 @@ extern "C" CObject* AFXAPI impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObj
 static CRuntimeClass* AFXAPI _openmfc_gb_CMFCToolBarColorButton() { return CMFCToolBarButton::GetThisClass(); }
 CRuntimeClass classCMFCToolBarColorButton = { "CMFCToolBarColorButton", 176, 0x00000001,
     &impl__CreateObject_CMFCToolBarColorButton__SAPEAVCObject__XZ, &_openmfc_gb_CMFCToolBarColorButton, nullptr, nullptr };
-TOOLBAR_BUTTONS_DESC(CMFCToolBarEditBoxButton, 176, 0x00000001, CMFCToolBarButton::GetThisClass());
-TOOLBAR_BUTTONS_DESC_CREATE(CMFCToolBarSpinEditBoxButton, 440, 0x00000001, &classCMFCToolBarEditBoxButton);
+TOOLBAR_BUTTONS_DESC_CREATE(CMFCToolBarSpinEditBoxButton, 440, 0x00000001, CMFCToolBarEditBoxButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CTasksPaneHistoryButton, 360, 0x00000001, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CTasksPaneMenuButton, 304, 0x00000001, CMFCToolBarMenuButton::GetThisClass());
 TOOLBAR_BUTTONS_DESC(CTasksPaneNavigateButton, 136, 0x00000001, CMFCToolBarButton::GetThisClass());
