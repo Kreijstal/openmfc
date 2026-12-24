@@ -389,6 +389,10 @@ CPaneDivider* openmfc::detail::ReservedPaneDivider(CPane& pane) {
     return container && container->m_pContainerManager ? container->m_pContainerManager->m_pDefaultSlider : nullptr;
 }
 
+void openmfc::detail::ReservePlace(CPane& pane, CPaneContainer& container) {
+    ReservedPlaces::Instance().Set(pane, container);
+}
+
 void openmfc::detail::ForgetDividerPane(CPane& pane) { ReservedPlaces::Instance().Remove(pane); }
 
 void openmfc::detail::TransferDividerPane(CPane& previous, CPane& replacement) {

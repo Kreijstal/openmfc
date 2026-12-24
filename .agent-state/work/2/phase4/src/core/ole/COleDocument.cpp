@@ -12,6 +12,8 @@
 #include <utility>
 
 // ---- exports of other files that are called here ----
+extern "C" void MS_ABI impl__AfxOleLockApp__YAXXZ();
+extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
 extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t* first, const wchar_t* second);
 extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT id, UINT type, UINT help);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
@@ -307,18 +309,23 @@ extern "C" void MS_ABI impl__OnUpdatePasteMenu_COleDocument__IEAAXPEAVCCmdUI___Z
 //=============================================================================
 // Items
 //=============================================================================
-COleDocument::COleDocument() = default;
+// The application must not end while a container uses one of its documents.
+COleDocument::COleDocument() { impl__AfxOleLockApp__YAXXZ(); }
 COleDocument::~COleDocument() {
     // The rest of the items goes with the document. A server item without automatic
     // deletion belongs to the program.
     while (!m_docItemList.IsEmpty()) {
-        auto* item = static_cast<CDocItem*>(m_docItemList.RemoveHead());
-        if (item->m_pDocument != this) continue;
-        item->m_pDocument = nullptr;
-        if (!item->IsKindOf(COleServerItem::GetThisClass())) delete item;
+        auto* item = static_cast<CDocItem*>(m_docItemList.GetHead());
+        if (item->m_pDocument == this && !item->IsKindOf(COleServerItem::GetThisClass())) {
+            delete item;   // takes itself off the list
+            continue;
+        }
+        m_docItemList.RemoveHead();
+        if (item->m_pDocument == this) item->m_pDocument = nullptr;
     }
     ReleaseRoot(this);
     ::CoTaskMemFree(m_ptd);
+    impl__AfxOleUnlockApp__YAXXZ();
 }
 POSITION COleDocument::GetStartPosition() const {
     return reinterpret_cast<POSITION>(m_docItemList.GetHeadPosition().pNode);
@@ -500,12 +507,11 @@ extern "C" int MS_ABI impl__ApplyPrintDevice_COleDocument__QEAAHPEBUtagDVTARGETD
         std::memcpy(device.get(), ptd, ptd->tdSize);
     }
     const TargetDevice previous(std::exchange(pThis->m_ptd, device.release()));
-    BOOL result = TRUE;
+    // An object that draws the same on every device may refuse; that is no error.
     POSITION position = pThis->GetStartPosition();
     while (COleClientItem* item = pThis->GetNextClientItem(position))
-        if (item->m_lpObject && !impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETDEVICE___Z(item, pThis->m_ptd))
-            result = FALSE;
-    return result;
+        if (item->m_lpObject) impl__SetPrintDevice_COleClientItem__QEAAHPEBUtagDVTARGETDEVICE___Z(item, pThis->m_ptd);
+    return TRUE;
 }
 
 // Symbol: ?ApplyPrintDevice@COleDocument@@QEAAHPEBUtagPDW@@@Z
@@ -705,7 +711,12 @@ extern "C" long MS_ABI impl__OnLoadDocumentFromStream_COleDocument__MEAAJPEAUISt
     if (FAILED(result)) return result;
     ReleaseRoot(pThis);
     pThis->m_lpRootStg = storage;
-    pThis->LoadFromStorage();
+    try {
+        pThis->LoadFromStorage();
+    } catch (...) {
+        ReleaseRoot(pThis);
+        throw;
+    }
     return S_OK;
 }
 

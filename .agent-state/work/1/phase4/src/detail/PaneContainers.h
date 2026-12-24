@@ -154,4 +154,6 @@ public:
 namespace openmfc::detail {
 // An empty container of the class that the manager uses.
 CPaneContainer* NewPaneContainer(CPaneContainerManager& manager, CPaneContainer* parent = nullptr);
+// The pane goes to this container when it is added to the divider again.
+void ReservePlace(CPane& pane, CPaneContainer& container);
 }

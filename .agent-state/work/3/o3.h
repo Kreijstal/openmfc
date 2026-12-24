@@ -24,7 +24,7 @@ inline std::map<COLORREF,std::string> names;
 inline std::string N(COLORREF c){ auto i=names.find(c); if(i!=names.end())return i->second; char b[32]; if(c==CLR_INVALID)return "none"; sprintf(b,"%06lx",c); return b; }
 inline COLORREF BC(HGDIOBJ h){ LOGBRUSH l{}; if(!h)return CLR_INVALID; if(!GetObject(h,sizeof l,&l))return 0xdead; return l.lbStyle==BS_SOLID?l.lbColor:0xbad0000|l.lbStyle; }
 inline COLORREF PC(HGDIOBJ h){ LOGPEN l{}; if(!h)return CLR_INVALID; if(!GetObject(h,sizeof l,&l))return 0xdead; return l.lopnColor; }
-struct M3:B3{
+struct M3:B3{ using B3::m_bUseGlobalTheme; using B3::m_bDefaultWinXPColors;
 #define X(n) using B3::n;
   PALETTE(X) BRUSHES(X) PENS(X) X(m_clrGripper) X(m_WinXPTheme) X(m_bIsStandardWinXPTheme) X(m_hThemeWindow) X(m_hThemeButton) X(m_hThemeToolBar) X(m_hThemeRebar) X(m_hThemeComboBox) X(m_hThemeHeader) X(m_hThemeStatusBar) X(m_hThemeProgress) X(m_hThemeScrollBar) X(m_hThemeTree) X(m_hThemeSpin) X(m_hThemeTab) X(m_hThemeToolTip) X(m_hThemeTrack) X(m_hThemeMenu) X(m_bDrawLastTabLine) X(m_bConnectMenuToParent)
   X(m_nGroupCaptionHorzOffset) X(m_nGroupCaptionVertOffset) X(m_nTasksIconHorzOffset) X(m_nGroupCaptionHeight) X(m_nMenuShadowDepth) X(m_bEnableToolbarButtonFill)
@@ -94,7 +94,7 @@ struct Can:CDC{ DWORD*bits; HBITMAP bm; HGDIOBJ old; Can(){ BITMAPINFO i{}; i.bm
  // run length text of the painted rows, equal rows joined
  void Show(){ std::string last; int from=0; auto fl=[&](int y){ if(!last.empty())printf("   y%d-%d: %s\n",from,y-1,last.c_str()); }; for(int y=0;y<CH;++y){ std::string s; for(int x=0;x<CW;){ COLORREF c=At(x,y); int e=x; while(e<CW&&At(e,y)==c)++e; if(c!=RGB(255,0,255)){ char b[24]; sprintf(b,"%d+%d ",x,e-x); s+=b+N(c)+"; "; } x=e; } if(s!=last){ fl(y); last=s; from=y; } } fl(CH); }
 };
-template<class F> inline void Guard(F f){ __try{ f(); }__except(1){ puts(" CRASH"); } }
+template<class F> inline void Guard(F f){ DWORD code=0; __try{ f(); }__except(code=GetExceptionCode(),1){ puts(code==0xE06D7363?" THROWS":" CRASH"); } }
 
 inline std::string Mode(){ const char*e=getenv("MODE"); return e?e:""; }
 static HTHEME WINAPI NoData(HWND,LPCWSTR){ return 0; }

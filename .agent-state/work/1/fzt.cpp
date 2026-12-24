@@ -1,4 +1,4 @@
-#define SEEDS 51,52,53,54
+#define SEEDS 58,59,60
 #include "fz.h"
 int wmain(){ Frame f; Init(f); const DWORD al[]={CBRS_ALIGN_LEFT,CBRS_ALIGN_RIGHT,CBRS_ALIGN_TOP,CBRS_ALIGN_BOTTOM}; const char*an="LRTB";
  for(int s0:{SEEDS}){ printf("##### seed %d\n",s0); sd=s0*7919+1; Pane p[4]; const wchar_t*nn[]={L"A",L"B",L"C",L"E"}; for(int i=0;i<4;++i)p[i].Make(&f,nn[i],100+i,CBRS_LEFT,CSize(120+i*10,90+i*10)); for(int i=0;i<4;++i)f.DockPane(&p[i]); Pump(); Lin(f,p,4);

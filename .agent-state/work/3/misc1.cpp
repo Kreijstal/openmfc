@@ -22,6 +22,6 @@ int main(){ Start(); AFX_GLOBAL_DATA&g=*GetGlobalData(); puts("ctor"); L*m=new L
  puts("other manager"); CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(CMFCVisualManagerOfficeXP)); CMFCVisualManager::GetInstance(); B3::SetDefaultWinXPColors(0); puts("destroy"); CMFCVisualManager::DestroyInstance(); B3::SetDefaultWinXPColors(1); puts("-- no instance end");
  CMFCVisualManager::SetDefaultManager(RUNTIME_CLASS(L)); auto*l=(L*)CMFCVisualManager::GetInstance();
  for(int d:{4,8,9,15,16}){ g.m_nBitsPerPixel=d; g.clrBarFace=0x112233; l->theme=l->WinXpTheme_None; printf("depth %d\n",d); l->OnUpdateSystemColors(); printf("  bargrad %06lx %06lx\n",l->m_clrBarGradientDark,l->m_clrBarGradientLight); }
- g.m_nBitsPerPixel=8; { L*q=new L; q->Dump("fresh 8"); } g.m_nBitsPerPixel=32;
+ g.m_nBitsPerPixel=8; { L*q=new L; printf("flags %d %d\n",B3::IsUseGlobalTheme(),B3::IsDefaultWinXPColorsEnabled()); printf("own std %d\n",(int)q->B3::GetStandardWindowsTheme()); q->Dump("fresh 8"); q->B3::OnUpdateSystemColors(); q->Dump("fresh again"); } g.m_nBitsPerPixel=32;
  l->mod=false; l->OnUpdateSystemColors(); l->Dump("no modify");
  Quit(); }

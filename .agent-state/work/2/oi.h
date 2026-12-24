@@ -1,3 +1,4 @@
+#pragma once
 #include "od.h"
 const CLSID kObj = {0x5b0a6c31, 0x7d42, 0x4e0c, {0x91, 0x5e, 0x2f, 0x60, 0x1b, 0x9d, 0x3a, 0x01}};
 struct Reg { HKEY root = HKEY_LOCAL_MACHINE; wchar_t key[80] = L"Software\\Classes\\CLSID\\"; Reg() { StringFromGUID2(kObj, key + wcslen(key), 40); if (RegSetValueW(root, key, REG_SZ, L"x", 0)) { root = HKEY_CURRENT_USER; RegSetValueW(root, key, REG_SZ, L"x", 0); } RegSetValueW(root, CString(key) + L"\\InprocHandler32", REG_SZ, L"ole32.dll", 0); } ~Reg() { RegDeleteTreeW(root, key); } };

@@ -4,7 +4,6 @@
 #include "openmfc/afxstat_.h"
 #include "detail/DlgcoreSupport.h"
 #include "openmfc/afxlayout.h"
-#include "detail/WindowActivationSupport.h"
 #include "detail/WindowModalSupport.h"
 
 
@@ -351,7 +350,7 @@ INT_PTR ShowAeroWizard(CPropertySheet& sheet, HWND owner) {
     header.hInstance = AfxGetInstanceHandle();
     header.hwndParent = owner;
     PendingSheet pending(&sheet);
-    return openmfc::detail::ContextPropertySheet(&header);
+    return ::PropertySheetW(&header);
 }
 
 // The sheet is attached before its first message, like any other window.
@@ -364,7 +363,7 @@ bool CreateSheet(CPropertySheet& sheet, HWND owner) {
     header.hInstance = AfxGetInstanceHandle();
     header.hwndParent = owner;
     impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(&sheet);
-    const INT_PTR window = openmfc::detail::ContextPropertySheet(&header);
+    const INT_PTR window = ::PropertySheetW(&header);
     impl__AfxUnhookWindowCreate__YAHXZ();
     header.dwFlags &= ~modeless;
     return window != 0 && window != -1;
@@ -458,10 +457,10 @@ void CPropertySheet::AddPage(CPropertyPage* page) {
         std::memcpy(copy.get(), page->m_pPSP, size);
         auto* prepared = reinterpret_cast<PROPSHEETPAGEW*>(copy.get());
         page->PreProcessPageTemplate(*prepared, IsWizard(m_psh));
-        HPROPSHEETPAGE handle = openmfc::detail::ContextCreatePropertySheetPage(prepared);
+        HPROPSHEETPAGE handle = ::CreatePropertySheetPageW(prepared);
         if (!handle) return;
         if (!PropSheet_AddPage(m_hWnd, handle)) {
-            openmfc::detail::ContextDestroyPropertySheetPage(handle);
+            ::DestroyPropertySheetPage(handle);
             return;
         }
     }

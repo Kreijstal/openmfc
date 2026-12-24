@@ -3,6 +3,7 @@
 #include "detail/WindowMessageSupport.h"
 #include "detail/WindowModalSupport.h"
 #include "detail/MessageMapEntries.h"
+#include "openmfc/afxole.h"
 
 extern "C" BOOL MS_ABI impl__AfxHelpEnabled__YAHXZ();
 
@@ -18,10 +19,7 @@ void CDialog::OnOK(){if(UpdateData(TRUE))EndDialog(IDOK);}
 void CDialog::OnCancel(){EndDialog(IDCANCEL);}
 void CDialog::EndDialog(int result) {
     m_bClosedByEndDialog=TRUE;
-    if(m_nFlags & (openmfc::detail::wfModalLoop | openmfc::detail::wfContinueModal)) {
-        using End=void (MS_ABI*)(CWnd*,int);
-        openmfc::detail::WindowSlot<End>(this,37)(this,result);
-    }
+    if(m_nFlags & (openmfc::detail::wfModalLoop | openmfc::detail::wfContinueModal))EndModalLoop(result);
     ::EndDialog(m_hWnd,result);
 }
 // Symbol: ?OnInitDialog@CDialog@@UEAAHXZ
@@ -35,23 +33,22 @@ extern "C" void MS_ABI impl__EndDialog_CDialog__QEAAXH_Z(CDialog* self,int resul
 
 // Symbol: ?OnSetFont@CDialog@@IEAAXPEAVCFont@@H@Z
 extern "C" void MS_ABI impl__OnSetFont_CDialog__IEAAXPEAVCFont__H_Z(CDialog* self,CFont* font,BOOL) {
-    using SetFont=void (MS_ABI*)(CDialog*,CFont*);
-    openmfc::detail::WindowSlot<SetFont>(self,97)(self,font);self->Default();
+    self->OnSetFont(font);
+    self->Default();
 }
 
 // PrintDlgEx delivers WM_INITDIALOG through a COM callback. It has no
 // default dialog procedure to invoke, so dispatch OnInitDialog directly.
 static INT_PTR InitializeDialog(CDialog* dialog, bool printCallback) {
     if (!dialog) return TRUE;
-    using namespace openmfc::detail;
     dialog->PreInitDialog();
     auto* manager = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager;
     if (manager && dialog->m_pOccDialogInfo) {
-        using CreateControls = BOOL (MS_ABI*)(COccManager*, CWnd*, const void*, _AFX_OCC_DIALOG_INFO*);
-        const auto* init = dialog->m_lpDialogInit
-            ? dialog->m_lpDialogInit : static_cast<const void*>(dialog->m_lpszTemplateName);
-        const auto slot = dialog->m_lpDialogInit ? 8 : 9;
-        if (!WindowSlot<CreateControls>(manager, slot)(manager, dialog, init, dialog->m_pOccDialogInfo)) {
+        auto* info = dialog->m_pOccDialogInfo;
+        const BOOL created = dialog->m_lpDialogInit
+            ? manager->CreateDlgControls(dialog, dialog->m_lpDialogInit, info)
+            : manager->CreateDlgControls(dialog, dialog->m_lpszTemplateName, info);
+        if (!created) {
             dialog->EndDialog(-1);
             return FALSE;
         }
@@ -60,10 +57,7 @@ static INT_PTR InitializeDialog(CDialog* dialog, bool printCallback) {
     const auto result = printCallback ? dialog->OnInitDialog() : dialog->Default();
     constexpr UINT oleControlContainer = 0x100;
     if (result && (dialog->m_nFlags & oleControlContainer)) {
-        if (!printCallback && dialog->m_pCtrlCont) {
-            // COleControlContainer::m_pSiteFocus in the release x64 layout.
-            *reinterpret_cast<COleControlSite**>(reinterpret_cast<BYTE*>(dialog->m_pCtrlCont) + 0xd8) = nullptr;
-        }
+        if (!printCallback && dialog->m_pCtrlCont) dialog->m_pCtrlCont->m_pSiteFocus = nullptr;
         if (auto* first = CWnd::FromHandle(::GetNextDlgTabItem(dialog->m_hWnd, nullptr, FALSE))) {
             first->SetFocus();
             return FALSE;
@@ -92,11 +86,7 @@ extern "C" intptr_t MS_ABI impl__OnCommandHelp_CDialog__IEAA_J_K_J_Z(
         if (lParam == 0) return 0;
     }
     CWinApp* pApp = AfxGetApp();
-    using WinHelpInternalFn = void (MS_ABI*)(CWinApp*, ULONG_PTR, UINT);
-    if (pApp != nullptr) {
-        openmfc::detail::WindowSlot<WinHelpInternalFn>(pApp, 52)(
-            pApp, static_cast<unsigned long long>(lParam), HELP_CONTEXT);
-    }
+    if (pApp) pApp->WinHelpInternal(static_cast<DWORD_PTR>(lParam), HELP_CONTEXT);
     return TRUE;
 }
 // Symbol: ?OnHelpHitTest@CDialog@@IEAA_J_K_J@Z
@@ -111,10 +101,7 @@ extern "C" void MS_ABI impl__OnPaint_CDialog__IEAAXXZ(CDialog* pThis) {
     if (!pThis || !pThis->m_hWnd) return;
     CPaintDC dc(pThis);
     auto* container = pThis->m_pCtrlCont;
-    using PaintControls = BOOL (MS_ABI*)(COleControlContainer*, CDC*);
-    if (!container || !openmfc::detail::WindowSlot<PaintControls>(container, 40)(container, &dc)) {
-        pThis->Default();
-    }
+    if (!container || !container->OnPaint(&dc)) pThis->Default();
 }
 
 namespace {

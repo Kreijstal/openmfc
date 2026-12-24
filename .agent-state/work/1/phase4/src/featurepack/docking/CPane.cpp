@@ -8,6 +8,7 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/MultiPaneFrameSupport.h"
 #include "detail/PaneContainerLayout.h"
+#include "detail/PaneContainers.h"
 #include "detail/SettingsStore.h"
 #include "detail/VirtualCall.h"
 
@@ -782,6 +783,23 @@ bool openmfc::detail::RestorePaneInFloatingFrame(
     return true;
 }
 
+namespace {
+// The place of a tabbed group is the container that has it. The result is that container when the group is not there
+// any more.
+CPaneContainer* PlaceWithoutGroup(CPane& pane, CDockablePane& group) {
+    const auto& recent = pane.m_recentDockInfo.m_layout.m_recentSliderInfo;
+    auto* place = static_cast<CPaneContainer*>(static_cast<void*>(recent.m_pRecentContainerOfTabWnd));
+    return place && !place->FindSubPaneContainer(&group, CPaneContainer::BC_FIND_BY_LEFT_BAR) &&
+        !place->FindSubPaneContainer(&group, CPaneContainer::BC_FIND_BY_RIGHT_BAR) ? place : nullptr;
+}
+
+// A pane that comes back opens its group when that was closed.
+void ShowGroupOf(CPane& pane) {
+    auto* group = static_cast<CBaseTabbedPane*>(impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(&pane));
+    if (group && !(group->GetStyle() & WS_VISIBLE)) group->ShowPane(TRUE, FALSE, FALSE);
+}
+}
+
 BOOL CPane::DockToRecentPosition() {
     if (!m_hWnd) return FALSE;
     auto* mini = FloatingFrame(::GetParent(m_hWnd));
@@ -813,10 +831,25 @@ BOOL CPane::DockToRecentPosition() {
     auto* tabbedWindow = static_cast<CWnd*>(FromHandlePermanent(restore->tabGroup));
     auto* group = tabbedWindow && tabbedWindow->IsKindOf(RUNTIME_CLASS(CBaseTabbedPane))
         ? static_cast<CBaseTabbedPane*>(tabbedWindow) : nullptr;
-    if (auto* neighbor = !group ? As<CDockablePane>(tabbedWindow) : nullptr; neighbor && neighbor != this) {
-        // The group is gone, its last pane is there.
+    auto* neighbor = !group ? As<CDockablePane>(tabbedWindow) : nullptr;   // the last pane when the group is gone
+    if (auto* old = group ? static_cast<CDockablePane*>(group) : neighbor; old && old != this) {
+        if (auto* place = PlaceWithoutGroup(*this, *old)) {
+            // The other tabs are somewhere else now. The pane gets the old place for itself.
+            openmfc::detail::ReservePlace(*this, *place);
+            if (!openmfc::detail::ReservedPaneDivider(*this))
+                return static_cast<CDockablePane*>(this)->DockToFrameWindow(
+                    restore->style & CBRS_ALIGN_ANY, &restore->bounds, 0, nullptr, -1, FALSE);
+            group = nullptr;
+            neighbor = nullptr;
+            restore->tabGroup = nullptr;
+            restore->parent = restore->owner;
+            restore->reservedDivider = restore->dividerVisible = true;
+        }
+    }
+    if (neighbor && neighbor != this) {
         if (!static_cast<CDockablePane*>(this)->AttachToTabWnd(neighbor, DM_DBL_CLICK, TRUE, nullptr)) return FALSE;
         SetPaneAlignment(neighbor->GetCurrentAlignment());
+        ShowGroupOf(*this);
         return TRUE;
     }
     const HWND miniWindow = mini->m_hWnd;
@@ -830,7 +863,7 @@ BOOL CPane::DockToRecentPosition() {
     CPaneDivider* restoredDivider = nullptr;
     if (group) {
         RemoveDockingPane(manager, this);
-        ::ShowWindow(group->m_hWnd, SW_SHOWNOACTIVATE);
+        ShowGroupOf(*this);
     } else {
         auto* parentWindow = static_cast<CWnd*>(FromHandlePermanent(parent));
         const auto& bounds = restore->bounds;

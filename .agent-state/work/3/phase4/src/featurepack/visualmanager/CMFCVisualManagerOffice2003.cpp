@@ -67,11 +67,8 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCCaptionBar__SAPEAUCRunti
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCCustomizeButton__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ();
 
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
 
-// Where this look has no gradient of its own it calls the Office XP look, or the
-// base, by the name of the class.
 
 namespace {
 
@@ -124,7 +121,6 @@ struct Look : CMFCVisualManagerOffice2003 {
     using CMFCVisualManagerOfficeXP::m_clrHighlightDn;
     using CMFCVisualManagerOfficeXP::m_clrMenuBorder;
     using CMFCVisualManagerOfficeXP::m_clrMenuItemBorder;
-    using CMFCVisualManagerOfficeXP::m_brBarBkgnd;
     using CMFCVisualManagerOfficeXP::m_brMenuLight;
     using CMFCVisualManagerOfficeXP::m_brTabBack;
     using CMFCVisualManagerOfficeXP::m_brHighlight;
@@ -151,14 +147,15 @@ struct Look : CMFCVisualManagerOffice2003 {
 Look& Of(CMFCVisualManagerOffice2003* manager) { return *static_cast<Look*>(manager); }
 Palette& Colors(CMFCVisualManagerOffice2003* manager) { return Of(manager).Colors(); }
 
+HDC Handle(CDC* dc) { return dc ? dc->GetSafeHdc() : nullptr; }
 bool Is(const CObject* object, CRuntimeClass* type) { return object && object->IsKindOf(type); }
 
 // Images of CMenuImages used here, and their colours.
 enum Image {
-    ArrowDown = 0, ArrowUp = 7, ArrowShowAll = 8, ArrowDownLarge = 13, ArrowRightLarge = 14, ArrowLeftLarge = 17,
+    ArrowDown = 0, ArrowUp = 7, ArrowShowAll = 8,
     CustomizeArrowDown = 29, CustomizeArrowLeft, CustomizeMoreButtonsHorz, CustomizeMoreButtonsVert
 };
-enum ImageColor { Black = 0, Gray = 1, White = 3 };
+enum ImageColor { Black = 0, White = 3 };
 
 void DrawImage(CDC* dc, int image, const CRect& rect, ImageColor color = Black) {
     impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc, image, rect, color, CSize(0, 0));
@@ -183,19 +180,19 @@ void Frame(CDC* dc, const CRect& rect, COLORREF topLeft, COLORREF bottomRight) {
 void Frame(CDC* dc, const CRect& rect, COLORREF color) { Frame(dc, rect, color, color); }
 
 void Fill(CDC* dc, const CRect& rect, const CBrush& brush) {
-    ::FillRect(dc->GetSafeHdc(), rect, static_cast<HBRUSH>(brush.GetSafeHandle()));
+    ::FillRect(Handle(dc), rect, static_cast<HBRUSH>(brush.GetSafeHandle()));
 }
 void Fill(CDC* dc, const CRect& rect, COLORREF color) {
     const HBRUSH brush = ::CreateSolidBrush(color);
-    ::FillRect(dc->GetSafeHdc(), rect, brush);
+    ::FillRect(Handle(dc), rect, brush);
     ::DeleteObject(brush);
 }
 
 void Line(CDC* dc, int x1, int y1, int x2, int y2, HGDIOBJ pen) {
-    const HGDIOBJ old = ::SelectObject(dc->GetSafeHdc(), pen);
-    ::MoveToEx(dc->GetSafeHdc(), x1, y1, nullptr);
-    ::LineTo(dc->GetSafeHdc(), x2, y2);
-    ::SelectObject(dc->GetSafeHdc(), old);
+    const HGDIOBJ old = ::SelectObject(Handle(dc), pen);
+    ::MoveToEx(Handle(dc), x1, y1, nullptr);
+    ::LineTo(Handle(dc), x2, y2);
+    ::SelectObject(Handle(dc), old);
 }
 void Line(CDC* dc, int x1, int y1, int x2, int y2, const CPen& pen) { Line(dc, x1, y1, x2, y2, pen.GetSafeHandle()); }
 
@@ -231,10 +228,10 @@ private:
     alignas(void*) unsigned char object_[16];
 };
 void Rise(CDC* dc, const CRect& rect, COLORREF bottom, COLORREF top, int flatTop = 0) {
-    DrawingManager(dc).Gradient(rect, bottom, top, TRUE, flatTop, 0);
+    if (dc) DrawingManager(dc).Gradient(rect, bottom, top, TRUE, flatTop, 0);
 }
 void Across(CDC* dc, const CRect& rect, COLORREF left, COLORREF right, int flatLeft = 0) {
-    DrawingManager(dc).Gradient(rect, left, right, FALSE, flatLeft, 0);
+    if (dc) DrawingManager(dc).Gradient(rect, left, right, FALSE, flatLeft, 0);
 }
 
 COLORREF Scale(COLORREF color, int percent) { return impl__PixelAlpha_CDrawingManager__SAKKH_Z(color, percent); }
@@ -287,9 +284,10 @@ bool IsMenuItem(const CMFCToolBarButton* button) {
     return IsMenuButton(button) && Is(button->m_pWndParent, impl__GetThisClass_CMFCPopupMenuBar__SAPEAUCRuntimeClass__XZ());
 }
 
-// All bars of a frame share one gradient that is as wide as the screen.
+// The gradient is as wide as the screen, so all bars of a frame look alike.
 void FillFrameGradient(Look& look, CDC* dc, const CRect& rect) {
-    const CRect wide(0, 0, Global().rectVirtual.Width() + 10, rect.bottom);
+    CRect wide = rect;
+    wide.right = wide.left + Global().rectVirtual.Width() + 10;
     Across(dc, wide, look.m_clrBarGradientDark, look.m_clrBarGradientLight);
 }
 
@@ -301,24 +299,23 @@ void FillToolBar(Look& look, CDC* dc, const CRect& rect, bool horizontal) {
     else Across(dc, rect, colors.toolBarVertLight, colors.toolBarVertDark, flat);
 }
 
+bool IsHorizontal(const CMFCToolBar& bar) { return (bar.GetPaneStyle() & CBRS_ORIENT_HORZ) != 0; }
+
 // The frame of a docked toolbar: the corners show the dock site.
-void FillDockedToolBar(CMFCVisualManagerOffice2003* manager, CDC* dc, CMFCToolBar* bar, CRect rect) {
+void FillDockedToolBar(CMFCVisualManagerOffice2003* manager, CDC* dc, CMFCToolBar* bar, CDockSite* site, CRect rect) {
     Look& look = Of(manager);
     const Palette& colors = look.Colors();
-    const bool horizontal = bar->IsHorizontal() != FALSE;
-    const HDC target = dc->GetSafeHdc();
-    if (CDockSite* site = bar->GetParentDockSite()) {
-        CRect area, window, place;
-        site->GetClientRect(area);
-        ::GetWindowRect(bar->GetSafeHwnd(), window);
-        place = window;
-        ::MapWindowPoints(nullptr, site->GetSafeHwnd(), reinterpret_cast<POINT*>(&place), 2);
-        POINT origin;
-        ::SetWindowOrgEx(target, place.left, place.top, &origin);
-        manager->OnFillBarBackground(dc, site, area, area, FALSE);
-        ::SetWindowOrgEx(target, origin.x, origin.y, nullptr);
-    }
-    if (horizontal) {
+    const HDC target = Handle(dc);
+    CRect area, place;
+    site->GetClientRect(area);
+    ::GetWindowRect(bar->GetSafeHwnd(), place);
+    ::MapWindowPoints(nullptr, site->GetSafeHwnd(), reinterpret_cast<POINT*>(&place), 2);
+    POINT origin;
+    ::SetWindowOrgEx(target, place.left, place.top, &origin);
+    manager->OnFillBarBackground(dc, site, area, area, FALSE);
+    ::SetWindowOrgEx(target, origin.x, origin.y, nullptr);
+
+    if (IsHorizontal(*bar)) {
         FillToolBar(look, dc, CRect(rect.left + 1, rect.top, rect.right - 1, rect.bottom), true);
         Rise(dc, CRect(rect.left, rect.top + 1, rect.left + 1, rect.bottom), colors.toolBarDark, colors.toolBarLight);
         Rise(dc, CRect(rect.right - 1, rect.top, rect.right, rect.bottom), colors.toolBarDark, colors.toolBarLight);
@@ -335,8 +332,8 @@ void FillDockedToolBar(CMFCVisualManagerOffice2003* manager, CDC* dc, CMFCToolBa
 void Dot(CDC* dc, int x, int y, int size, COLORREF light, COLORREF dark) {
     const auto square = [&](int left, int top, COLORREF color) {
         const RECT area{left, top, left + size, top + size};
-        ::SetBkColor(dc->GetSafeHdc(), color);
-        ::ExtTextOutW(dc->GetSafeHdc(), 0, 0, ETO_OPAQUE, &area, nullptr, 0, nullptr);
+        ::SetBkColor(Handle(dc), color);
+        ::ExtTextOutW(Handle(dc), 0, 0, ETO_OPAQUE, &area, nullptr, 0, nullptr);
     };
     square(x + 1, y + 1, light);
     square(x, y, dark);
@@ -461,6 +458,11 @@ void MixSystemColors(CMFCVisualManagerOffice2003* manager, COLORREF base) {
     colors.highlightCheckedDark = Scale(colors.highlightDnLight, 120);
 }
 
+HWND MainWindow() {
+    CWnd* window = ::AfxGetMainWnd();
+    return window ? window->GetSafeHwnd() : nullptr;
+}
+
 // The settings change the palette of the current look.
 void RefreshCurrent() {
     auto* manager = CMFCVisualManager::GetInstance();
@@ -474,7 +476,7 @@ namespace {
 // Tabs in the style of OneNote have a slanted left side and a light upper half.
 // Each covers the end of the one before it.
 void DrawOneNoteTab(CMFCVisualManagerOffice2003* manager, CDC* dc, CRect rect, int index, bool active, const CMFCBaseTabCtrl* tabs) {
-    const HDC target = dc->GetSafeHdc();
+    const HDC target = Handle(dc);
     const Palette& colors = Colors(manager);
     const bool top = tabs->GetLocation() == CMFCBaseTabCtrl::LOCATION_TOP;
     RECT clip{}, client{};
@@ -561,16 +563,16 @@ struct RibbonTabShape {
                                {rect.right - 3, rect.top}, {rect.right - 1, rect.top + 2}, {rect.right - 1, rect.bottom - 1}, {rect.right, rect.bottom}} {}
     void FillWith(CDC* dc, COLORREF bottom, COLORREF top) const {
         const HRGN region = ::CreatePolygonRgn(points, _countof(points), ALTERNATE);
-        ::SelectClipRgn(dc->GetSafeHdc(), region);
+        ::SelectClipRgn(Handle(dc), region);
         ::DeleteObject(region);
         Rise(dc, bounds, bottom, top);
-        ::SelectClipRgn(dc->GetSafeHdc(), nullptr);
+        ::SelectClipRgn(Handle(dc), nullptr);
     }
     void Outline(CDC* dc, COLORREF color) const {
         const SolidPen pen(color);
-        const HGDIOBJ old = ::SelectObject(dc->GetSafeHdc(), pen);
-        ::Polyline(dc->GetSafeHdc(), points, _countof(points));
-        ::SelectObject(dc->GetSafeHdc(), old);
+        const HGDIOBJ old = ::SelectObject(Handle(dc), pen);
+        ::Polyline(Handle(dc), points, _countof(points));
+        ::SelectObject(Handle(dc), old);
     }
     // Moves every corner one pixel to the middle.
     void Shrink() {
@@ -596,7 +598,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice20
         return;
     }
     rect.InflateRect(0, 1);
-    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), TKP_TRACK, TRS_NORMAL, rect, nullptr);
+    ::DrawThemeBackground(theme, Handle(pDC), TKP_TRACK, TRS_NORMAL, rect, nullptr);
 }
 
 // Symbol: ?OnDrawRibbonSliderThumb@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@HHH@Z
@@ -610,7 +612,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonSliderThumb_CMFCVisualManagerOffice2003
         return;
     }
     const int state = bIsPressed ? TUBS_PRESSED : bIsHighlighted ? TUBS_HOT : TUBS_NORMAL;
-    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), TKP_THUMBBOTTOM, state, rect, nullptr);
+    ::DrawThemeBackground(theme, Handle(pDC), TKP_THUMBBOTTOM, state, rect, nullptr);
 }
 
 // Symbol: ?OnDrawRibbonSliderZoomButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@HHHH@Z
@@ -626,7 +628,7 @@ extern "C" void MS_ABI impl__OnDrawRibbonSliderZoomButton_CMFCVisualManagerOffic
     const COLORREF line = bIsHighlighted || bIsPressed ? Global().clrBarDkShadow : Global().clrBtnDkShadow;
     const COLORREF fill = bIsPressed ? colors.highlightDnLight : bIsHighlighted ? colors.highlightDnDark : CLR_INVALID;
     const CPoint center = rect.CenterPoint();
-    DrawingManager(pDC).Ellipse(CRect(center.x - 7, center.y - 7, center.x + 8, center.y + 8), fill, line);
+    if (pDC) DrawingManager(pDC).Ellipse(CRect(center.x - 7, center.y - 7, center.x + 8, center.y + 8), fill, line);
     const SolidPen pen(line);
     Line(pDC, center.x - 3, center.y, center.x + 4, center.y, pen);
     if (!bIsZoomOut) Line(pDC, center.x, center.y - 3, center.x, center.y + 4, pen);
@@ -673,7 +675,7 @@ extern "C" void MS_ABI impl__OnDrawSeparator_CMFCVisualManagerOffice2003__UEAAXP
     const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Status);
     if (theme && Is(pBar, impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ())) {
         rect.InflateRect(1, 5);
-        ::DrawThemeBackground(theme, pDC->GetSafeHdc(), SP_PANE, 0, rect, nullptr);
+        ::DrawThemeBackground(theme, Handle(pDC), SP_PANE, 0, rect, nullptr);
         return;
     }
     if (Plain() || !IsToolBar(pBar) || IsPopupMenuBar(pBar) || IsColorBar(pBar) || pBar->m_bIsDlgControl) {
@@ -702,9 +704,10 @@ extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManagerOffice2003_
     }
     // A ball with the light at the upper left.
     const int size = 16;
-    const CPoint corner(rect.CenterPoint().x - size / 2 + 1, rect.CenterPoint().y - size / 2 + 1);
-    DrawingManager(pDC).Ring(CRect(corner, CSize(size, size)), Colors(pThis).toolBarDark, Of(pThis).m_clrMenuLight, CLR_INVALID, 45, size / 2);
-    DrawImage(pDC, ArrowShowAll, rect);
+    const CPoint center = rect.CenterPoint();
+    const CRect ball(CPoint(center.x - size / 2 + 1, center.y - size / 2 + 1), CSize(size, size));
+    if (pDC) DrawingManager(pDC).Ring(ball, Colors(pThis).toolBarDark, Of(pThis).m_clrMenuLight, CLR_INVALID, 45, size / 2);
+    DrawImage(pDC, ArrowShowAll, ball);
 }
 
 // Symbol: ?OnDrawStatusBarPaneBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@II@Z
@@ -716,7 +719,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarPaneBorder_CMFCVisualManagerOffice20
     if (!theme || !impl__m_bStatusBarOfficeXPLook_CMFCVisualManagerOffice2003__1HA)
         pThis->CMFCVisualManagerOfficeXP::OnDrawStatusBarPaneBorder(pDC, pBar, rectPane, uiID, nStyle);
     const UINT noBorders = 0x0100;  // SBPS_NOBORDERS
-    if (theme && !(nStyle & noBorders)) ::DrawThemeBackground(theme, pDC->GetSafeHdc(), SP_PANE, 0, rectPane, nullptr);
+    if (theme && !(nStyle & noBorders)) ::DrawThemeBackground(theme, Handle(pDC), SP_PANE, 0, rectPane, nullptr);
 }
 
 // Symbol: ?OnDrawStatusBarSizeBox@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@@Z
@@ -724,7 +727,7 @@ extern "C" void MS_ABI impl__OnDrawStatusBarSizeBox_CMFCVisualManagerOffice2003_
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCStatusBar* pBar, CRect rectSizeBox)
 {
     if (const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Scroll))
-        ::DrawThemeBackground(theme, pDC->GetSafeHdc(), SBP_SIZEBOX, SZB_RIGHTALIGN, rectSizeBox, nullptr);
+        ::DrawThemeBackground(theme, Handle(pDC), SBP_SIZEBOX, SZB_RIGHTALIGN, rectSizeBox, nullptr);
     else
         pThis->CMFCVisualManagerOfficeXP::OnDrawStatusBarSizeBox(pDC, pBar, rectSizeBox);
 }
@@ -753,29 +756,28 @@ extern "C" void MS_ABI impl__OnDrawTask_CMFCVisualManagerOffice2003__UEAAXPEAVCD
 {
     if (!pTask) return;
     const auto& task = *reinterpret_cast<const Task*>(pTask);
-    // Only separators and links under the mouse differ from Office XP.
-    const bool link = bIsHighlighted && task.m_bEnabled && task.m_uiCommandID != 0 && task.m_clrTextHot == CLR_INVALID;
-    if (Plain() || (!task.m_bIsSeparator && !link)) {
-        pThis->CMFCVisualManagerOfficeXP::OnDrawTask(pDC, pTask, pIcons, bIsHighlighted, bIsSelected);
-        return;
-    }
     if (task.m_bIsSeparator) {
         const CRect bounds = task.m_rect;
         const int y = bounds.CenterPoint().y;
         Line(pDC, bounds.left, y, bounds.right, y, Of(pThis).m_penSeparator);
         return;
     }
-    // The link has the selection colour here.
-    Task colored = task;
-    colored.m_clrTextHot = Global().clrHilite;
-    pThis->CMFCVisualManagerOfficeXP::OnDrawTask(pDC, reinterpret_cast<CMFCTasksPaneTask*>(&colored), pIcons, bIsHighlighted, bIsSelected);
+    if (!pIcons) AfxThrowInvalidArgException();
+    if (!bIsHighlighted || !task.m_bEnabled || task.m_uiCommandID == 0 || task.m_clrTextHot != CLR_INVALID) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawTask(pDC, pTask, pIcons, bIsHighlighted, bIsSelected);
+        return;
+    }
+    // A link under the mouse has the selection colour here.
+    Task link = task;
+    link.m_clrTextHot = Global().clrHilite;
+    pThis->CMFCVisualManagerOfficeXP::OnDrawTask(pDC, reinterpret_cast<CMFCTasksPaneTask*>(&link), pIcons, bIsHighlighted, bIsSelected);
 }
 
 // Symbol: ?OnDrawTasksGroupAreaBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@HH@Z
 extern "C" void MS_ABI impl__OnDrawTasksGroupAreaBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__HH_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bSpecial, int bNoTitle)
 {
-    const HDC target = pDC->GetSafeHdc();
+    const HDC target = Handle(pDC);
     const HGDIOBJ old = ::SelectObject(target, Of(pThis).m_penTaskPaneGroupBorder.GetSafeHandle());
     ::MoveToEx(target, rect.left, rect.top, nullptr);
     ::LineTo(target, rect.right - 1, rect.top);
@@ -799,7 +801,7 @@ extern "C" void MS_ABI impl__OnDrawTasksGroupCaption_CMFCVisualManagerOffice2003
     Look& look = Of(pThis);
     const Palette& colors = look.Colors();
     const CRect bounds = group.m_rect;
-    const HDC target = pDC->GetSafeHdc();
+    const HDC target = Handle(pDC);
 
     // The upper left corner is round.
     const int left = bounds.left, top = bounds.top;
@@ -931,19 +933,20 @@ extern "C" void MS_ABI impl__OnFillAutoHideButtonBackground_CMFCVisualManagerOff
 extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCBasePane__VCRect__2H_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CBasePane* pBar, CRect rectClient, CRect rectClip, int bNCArea)
 {
+    if (!pDC || !pBar) AfxThrowInvalidArgException();
     Look& look = Of(pThis);
     if (Is(pBar, impl__GetThisClass_CMFCReBar__SAPEAUCRuntimeClass__XZ())) {
         pThis->FillReBarPane(pDC, pBar, rectClient);
         return;
     }
-    const bool plainBar = !pBar || pBar->m_bIsDlgControl || IsColorBar(pBar) || Is(pBar, impl__GetThisClass_CMFCRibbonPanelMenuBar__SAPEAUCRuntimeClass__XZ());
+    const bool plainBar = pBar->m_bIsDlgControl || IsColorBar(pBar) || Is(pBar, impl__GetThisClass_CMFCRibbonPanelMenuBar__SAPEAUCRuntimeClass__XZ());
     if (Plain() || plainBar) {
         pThis->CMFCVisualManagerOfficeXP::OnFillBarBackground(pDC, pBar, rectClient, rectClip, bNCArea);
         return;
     }
     if (IsStatusBar(pBar)) {
         if (const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Status)) {
-            ::DrawThemeBackground(theme, pDC->GetSafeHdc(), 0, 0, rectClient, nullptr);
+            ::DrawThemeBackground(theme, Handle(pDC), 0, 0, rectClient, nullptr);
             return;
         }
     }
@@ -967,15 +970,15 @@ extern "C" void MS_ABI impl__OnFillBarBackground_CMFCVisualManagerOffice2003__UE
         return;
     }
     auto* toolbar = static_cast<CMFCToolBar*>(pBar);
-    if (toolbar->IsDocked()) {
+    if (CDockSite* site = toolbar->IsDocked() ? toolbar->GetParentDockSite() : nullptr) {
         if (bNCArea) {
-            FillDockedToolBar(pThis, pDC, toolbar, rectClient);
+            FillDockedToolBar(pThis, pDC, toolbar, site, rectClient);
             return;
         }
         // The gradient continues that of the frame.
         rectClient.InflateRect(1, 1);
     }
-    FillToolBar(look, pDC, rectClient, toolbar->IsHorizontal() != FALSE);
+    FillToolBar(look, pDC, rectClient, IsHorizontal(*toolbar));
 }
 
 // Symbol: ?OnFillButtonInterior@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCToolBarButton@@VCRect@@W4AFX_BUTTON_STATE@CMFCVisualManager@@@Z
@@ -1125,10 +1128,10 @@ extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerOffice2003
         pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
         return;
     }
-    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), PP_BAR, 0, rectProgress, nullptr);
+    ::DrawThemeBackground(theme, Handle(pDC), PP_BAR, 0, rectProgress, nullptr);
     if (rectChunk.IsRectEmpty()) return;
     rectChunk.DeflateRect(2, 2);
-    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), PP_CHUNK, 0, rectChunk, nullptr);
+    ::DrawThemeBackground(theme, Handle(pDC), PP_CHUNK, 0, rectChunk, nullptr);
 }
 
 // Symbol: ?OnDrawStatusBarProgress@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@HHKKKH@Z
@@ -1153,7 +1156,7 @@ extern "C" void MS_ABI impl__DrawCustomizeButton_CMFCVisualManagerOffice2003__UE
                             {rect.left, rect.bottom}, {rect.right, rect.bottom}, {rect.right, rect.top}};
     const POINT down[] = {{rect.left, rect.top}, {rect.left + 3, rect.top + 2}, {rect.right - 3, rect.top + 3},
                           {rect.right, rect.top}, {rect.right, rect.bottom}, {rect.left, rect.bottom}};
-    const HDC target = pDC->GetSafeHdc();
+    const HDC target = Handle(pDC);
     const HRGN region = ::CreatePolygonRgn(bIsHorz ? across : down, 6, WINDING);
     ::SelectClipRgn(target, region);
     ::DeleteObject(region);
@@ -1171,7 +1174,7 @@ extern "C" void MS_ABI impl__DrawCustomizeButton_CMFCVisualManagerOffice2003__UE
     const auto draw = [&](int image, bool atEnd) {
         CPoint position;
         if (bIsHorz) {
-            position.x = rect.left + (rect.Width() - size.cx + 2) / 2;
+            position.x = rect.left + (rect.Width() - size.cx) / 2 + 1;
             position.y = atEnd ? rect.bottom - size.cy - margin : rect.top + margin;
         } else {
             position.x = atEnd ? rect.right - size.cx - margin : rect.left + margin;
@@ -1215,7 +1218,7 @@ extern "C" unsigned long MS_ABI impl__GetSmartDockingHighlightToneColor_CMFCVisu
     CMFCVisualManagerOffice2003* pThis)
 {
     if (!Plain()) {
-        switch (Of(pThis).m_WinXPTheme) {
+        switch (pThis->GetStandardWindowsTheme()) {
         case CMFCBaseVisualManager::WinXpTheme_Blue: return RGB(61, 123, 241);
         case CMFCBaseVisualManager::WinXpTheme_Olive: return RGB(190, 146, 109);
         case CMFCBaseVisualManager::WinXpTheme_Silver: return RGB(134, 130, 169);
@@ -1271,7 +1274,11 @@ extern "C" unsigned long MS_ABI impl__GetWindowColor_CMFCVisualManagerOffice2003
 
 // Symbol: ?IsToolbarRoundShape@CMFCVisualManagerOffice2003@@UEAAHPEAVCMFCToolBar@@@Z
 extern "C" int MS_ABI impl__IsToolbarRoundShape_CMFCVisualManagerOffice2003__UEAAHPEAVCMFCToolBar___Z(
-    CMFCVisualManagerOffice2003* /*pThis*/, CMFCToolBar* pToolBar) { return pToolBar && !IsMenuBar(pToolBar); }
+    CMFCVisualManagerOffice2003* /*pThis*/, CMFCToolBar* pToolBar)
+{
+    if (!pToolBar) AfxThrowInvalidArgException();
+    return !IsMenuBar(pToolBar);
+}
 
 // Symbol: ?ModifyGlobalColors@CMFCVisualManagerOffice2003@@MEAAXXZ
 extern "C" void MS_ABI impl__ModifyGlobalColors_CMFCVisualManagerOffice2003__MEAAXXZ(
@@ -1450,7 +1457,7 @@ extern "C" void MS_ABI impl__OnDrawExpandingBox_CMFCVisualManagerOffice2003__UEA
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect, int bIsOpened, unsigned long colorBox)
 {
     if (const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Tree))
-        ::DrawThemeBackground(theme, pDC->GetSafeHdc(), TVP_GLYPH, bIsOpened ? GLPS_OPENED : GLPS_CLOSED, rect, nullptr);
+        ::DrawThemeBackground(theme, Handle(pDC), TVP_GLYPH, bIsOpened ? GLPS_OPENED : GLPS_CLOSED, rect, nullptr);
     else
         pThis->CMFCVisualManager::OnDrawExpandingBox(pDC, rect, bIsOpened, colorBox);
 }
@@ -1461,7 +1468,7 @@ extern "C" void MS_ABI impl__OnDrawHeaderCtrlBorder_CMFCVisualManagerOffice2003_
     int bIsPressed, int bIsHighlighted)
 {
     if (const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Header))
-        ::DrawThemeBackground(theme, pDC->GetSafeHdc(), HP_HEADERITEM, bIsPressed ? HIS_PRESSED : bIsHighlighted ? HIS_HOT : HIS_NORMAL, rect, nullptr);
+        ::DrawThemeBackground(theme, Handle(pDC), HP_HEADERITEM, bIsPressed ? HIS_PRESSED : bIsHighlighted ? HIS_HOT : HIS_NORMAL, rect, nullptr);
     else
         pThis->CMFCVisualManager::OnDrawHeaderCtrlBorder(pCtrl, pDC, rect, bIsPressed, bIsHighlighted);
 }
@@ -1648,10 +1655,10 @@ extern "C" void MS_ABI impl__OnUpdateSystemColors_CMFCVisualManagerOffice2003__U
     Look& look = Of(pThis);
     Palette& colors = look.Colors();
     pThis->UpdateSystemColors();
-    look.m_WinXPTheme = pThis->GetStandardWindowsTheme();
-    // Programs can ask for the colours of an unknown theme.
-    if (look.m_WinXPTheme != CMFCBaseVisualManager::WinXpTheme_None &&
-        (!impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA || !impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA))
+    // The theme matters if the program uses it: by the setting, or in its main window.
+    const bool themed = impl__m_bUseGlobalTheme_CMFCVisualManagerOffice2003__1HA || ::GetWindowTheme(MainWindow());
+    look.m_WinXPTheme = themed ? pThis->GetStandardWindowsTheme() : CMFCBaseVisualManager::WinXpTheme_None;
+    if (look.m_WinXPTheme != CMFCBaseVisualManager::WinXpTheme_None && !impl__m_bDefaultWinXPColors_CMFCVisualManagerOffice2003__1HA)
         look.m_WinXPTheme = CMFCBaseVisualManager::WinXpTheme_NonStandard;
     look.m_bIsStandardWinXPTheme = look.m_WinXPTheme == CMFCBaseVisualManager::WinXpTheme_Blue ||
                                    look.m_WinXPTheme == CMFCBaseVisualManager::WinXpTheme_Olive ||

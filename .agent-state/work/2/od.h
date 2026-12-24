@@ -1,3 +1,4 @@
+#pragma once
 #include <afxwin.h>
 #include <afxext.h>
 #include <afxole.h>
@@ -107,6 +108,6 @@ template<class Base> struct DocT : Base {
 struct AppT : CWinApp { int DoMessageBox(LPCTSTR t, UINT f, UINT id) override { printf("  BOX(%s,%x,%x)=%d\n", N(t).c_str(), f, id, g_answer); return g_answer; } void AddToRecentFileList(LPCTSTR p) override { L("  MRU(%s)\n", P(p).c_str()); } void DoWaitCursor(int n) override { L("  Wait(%d)\n", n); CWinApp::DoWaitCursor(n); } };
 inline CString g_choice;
 struct Manager : CDocManager { BOOL DoPromptFileName(CString& n, UINT t, DWORD f, BOOL o, CDocTemplate*) override { L("  Prompt(%s,%x,%x,%d)\n", P(n).c_str(), t, f, o); if (g_choice.IsEmpty()) return FALSE; n = g_choice; return TRUE; } };
-inline void Start(CWinApp& app) { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0); AfxOleInit(); app.m_pDocManager = new Manager; wchar_t t[MAX_PATH]; GetTempPathW(MAX_PATH, t); g_dir.Format(L"%sod%u\\", t, GetCurrentProcessId()); CreateDirectoryW(g_dir, nullptr); GetLongPathNameW(g_dir, t, MAX_PATH); g_dir = t; }
+inline void Start(CWinApp& app) { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0); { BOOL ok = AfxOleInit(); if (!ok) printf("OLEINIT FAILED\n"); OleInitialize(nullptr); } app.m_pDocManager = new Manager; wchar_t t[MAX_PATH]; GetTempPathW(MAX_PATH, t); g_dir.Format(L"%sod%u\\", t, GetCurrentProcessId()); CreateDirectoryW(g_dir, nullptr); GetLongPathNameW(g_dir, t, MAX_PATH); g_dir = t; }
 inline void Stop() { WIN32_FIND_DATAW d; HANDLE h = FindFirstFileW(g_dir + L"*", &d); if (h != INVALID_HANDLE_VALUE) do { SetFileAttributesW(g_dir + d.cFileName, FILE_ATTRIBUTE_NORMAL); DeleteFileW(g_dir + d.cFileName); } while (FindNextFileW(h, &d)); FindClose(h); RemoveDirectoryW(g_dir); TerminateProcess(GetCurrentProcess(), 0); }
 template<class F> void Step(const char* n, F f) { printf("== %s\n", n); try { Try([&] { [&] { try { f(); } catch (CException* e) { char b[40] = ""; if (auto* o = DYNAMIC_DOWNCAST(COleException, e)) sprintf(b, "%x", o->m_sc); if (auto* o = DYNAMIC_DOWNCAST(CFileException, e)) sprintf(b, "%d %x", o->m_cause, o->m_lOsError); printf("  THROWN %s %s\n", CStringA(e->GetRuntimeClass()->m_lpszClassName).GetString(), b); e->Delete(); } }(); }); } catch (...) { printf("  THROWN\n"); } }

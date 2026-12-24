@@ -1,3 +1,4 @@
+#pragma once
 #include "oi.h"
 struct Dirty : Item { using Item::Item; bool dirty = false; BOOL IsBlank() const override { L("  dirty.IsBlank\n"); return Item::IsBlank(); } };
 struct Stub : IOleObject, IPersistStorage { LONG r = 1; HRESULT dirty = S_FALSE; 

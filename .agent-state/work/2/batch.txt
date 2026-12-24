@@ -1,3 +1,5 @@
 phase4/src/core/ole/COleDocument.cpp
 phase4/src/core/ole/CProperty.cpp
 phase4/src/core/ole/COleLinkingDoc.cpp
+phase4/src/core/doc/Thunks.cpp
+phase4/src/core/frame/CFrameWnd.cpp
