@@ -581,11 +581,6 @@
 
 
 
-// CMFCBaseTabCtrl::AddTab lived here under 32-bit markers (PAVCWnd/PB_W) that
-// matched no export, and the resource-id overload was one parameter short of
-// its retail signature. Both are now in ctrl_mfcbasetabctrl_addtab.cpp with the
-// correct 64-bit mangling. They are NOT emitted by gen_thunks.py, so keeping
-// them here would lose them on the next regeneration.
 
 
 

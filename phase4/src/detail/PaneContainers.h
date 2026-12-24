@@ -4,9 +4,9 @@
 //
 // A manager owns a binary tree of containers. Each half of a container holds
 // a pane, another container, or nothing; the divider separates the halves.
-// The root only uses its left half. The constructors, the destructors and the
-// other functions of the classes are exported C functions, so objects are
-// created with NewPaneContainer or by the program.
+// The root only uses its left half. The functions of the manager and the
+// destructors are exported C functions, so objects are created with
+// NewPaneContainer or by the program.
 
 #include "detail/CbarcoreSupport.h"
 
@@ -16,7 +16,7 @@ class CPaneContainer : public CObject {
 public:
     enum BC_FIND_CRITERIA { BC_FIND_BY_LEFT_BAR, BC_FIND_BY_RIGHT_BAR, BC_FIND_BY_SLIDER, BC_FIND_BY_CONTAINER };
 
-    CPaneContainer() = delete;
+    CPaneContainer(CPaneContainerManager* pManager, CDockablePane* pLeftBar, CDockablePane* pRightBar, CPaneDivider* pSlider);
     ~CPaneContainer() override;
     CRuntimeClass* GetRuntimeClass() const override;
     void Serialize(CArchive& ar) override;
@@ -38,6 +38,36 @@ public:
     virtual void Resize(CRect rect, HDWP& hdwp, BOOL bRedraw);
     virtual void ResizePartOfPaneContainer(int nOffset, BOOL bLeftPart, HDWP& hdwp);
     virtual CPaneContainer* Copy(CPaneContainer* pParentContainer);
+
+    CDockablePane* AddPane(CDockablePane* pBar);
+    BOOL AddSubPaneContainer(CPaneContainer* pContainer, BOOL bRightNodeNew);
+    void AddNode(CPaneContainer* pContainer);
+    CPaneContainer* FindSubPaneContainer(const CObject* pObject, BC_FIND_CRITERIA findCriteria);
+    CDockablePane* FindTabbedPane(UINT nID);
+    CList<UINT, UINT>* GetAssociatedSiblingPaneIDs(CDockablePane* pBar);
+    BOOL SetUpByID(UINT nID, CDockablePane* pBar);
+    void SetPane(CDockablePane* pBar, BOOL bLeft);
+    void SetPaneContainer(CPaneContainer* pContainer, BOOL bLeft);
+    void SetPaneContainerManager(CPaneContainerManager* p, BOOL bDeep);
+
+    BOOL IsEmpty() const { return IsLeftPartEmpty(FALSE) && IsRightPartEmpty(FALSE); }
+    BOOL IsVisible() const { return !IsLeftPartEmpty(TRUE) || !IsRightPartEmpty(TRUE); }
+    BOOL IsLeftPartEmpty(BOOL bCheckVisibility) const;
+    BOOL IsRightPartEmpty(BOOL bCheckVisibility) const;
+    BOOL IsLeftPane(CDockablePane* pBar) const { return pBar == m_pBarLeftTop; }
+    BOOL IsLeftPaneContainer() const { return !m_pParentContainer || m_pParentContainer->m_pLeftContainer == this; }
+    BOOL IsPaneDividerHorz() const;
+    int GetNodeCount() const;
+    int GetTotalReferenceCount() const;
+
+    DWORD Release();
+    void ReleaseEmptyPaneContainer();
+    void RemoveNonValidPanes();
+    void CalculateRecentSize();
+    void CheckPaneDividerVisibility();
+    void MoveWnd(CWnd* pWnd, int nOffset, BOOL bHorz);
+    void SaveTabbedPane(CArchive& ar, CDockablePane* pBar);
+    CDockablePane* LoadTabbedPane(CArchive& ar, CList<UINT, UINT>& lstBarIDs);
 
     CDockablePane* m_pBarLeftTop;
     CDockablePane* m_pBarRightBottom;
