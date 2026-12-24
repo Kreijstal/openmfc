@@ -20,6 +20,7 @@ extern "C" void MS_ABI impl__AfxThrowResourceException__YAXXZ();
 
 namespace openmfc::detail::dlgcore {
 HGLOBAL PageTemplateWithSystemFont(const DLGTEMPLATE* dialog);
+void AddPageToLayout(CPropertySheet& sheet, HWND page);
 }
 
 extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND, UINT, WPARAM, LPARAM);
@@ -165,7 +166,12 @@ BOOL CPropertyPage::OnNotify(WPARAM wParam, LPARAM lParam, LRESULT* result) {
     if (!lParam || !result) return FALSE;
     auto* header = reinterpret_cast<NMHDR*>(lParam);
     switch (header->code) {
-    case PSN_SETACTIVE: *result = OnSetActive() ? 0 : -1; break;
+    case PSN_SETACTIVE:
+        *result = OnSetActive() ? 0 : -1;
+        if (auto* sheet = static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(m_hWnd)));
+            *result == 0 && sheet && sheet->IsKindOf(CPropertySheet::GetThisClass()))
+            AddPageToLayout(*static_cast<CPropertySheet*>(sheet), m_hWnd);
+        break;
     case PSN_KILLACTIVE: *result = !OnKillActive(); break;
     case PSN_APPLY: *result = OnApply() ? PSNRET_NOERROR : PSNRET_INVALID; break;
     case PSN_RESET: OnReset(); *result = 0; break;

@@ -1,4 +1,4 @@
-#define SEEDS 39,40,41,42
+#define SEEDS 31,33,35,36
 #define TOT 160
 #ifndef SEEDS
 #define SEEDS 13,14,15,16,17,18

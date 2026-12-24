@@ -1,0 +1,2 @@
+. /tmp/sp1/env.sh
+for d in 0 1; do for h in 0 1 2 3 4; do [ $d$h = 13 -o $d$h = 14 ] && continue; sed "1i #define DK $d\n#define HD $h" probes/hs1.cpp > probes/hsx.cpp; [ "$1" = o ] || ./run-probe hsx ref > /tmp/sp1/hs$d$h.ref; ./run-probe hsx our >/tmp/sp1/hs$d$h.our; echo "=== $d $h ref: $(tail -2 /tmp/sp1/hs$d$h.ref|tr '\n' ' ')"; diff /tmp/sp1/hs$d$h.ref /tmp/sp1/hs$d$h.our > /tmp/sp1/hs$d$h.d; tail -n +5 /tmp/sp1/hs$d$h.d | head -${2:-12}; done; done

@@ -49,6 +49,8 @@ extern "C" CSize* MS_ABI impl__Size_CMenuImages__SA_AVCSize__XZ(CSize* pRet);
 
 // Toolbars
 extern "C" std::int32_t impl__m_bLargeIcons_CMFCToolBar__1HA;
+extern "C" CSize impl__m_sizeImage_CMFCToolBar__1VCSize__A;
+extern "C" CSize impl__m_sizeCurImage_CMFCToolBar__1VCSize__A;
 extern "C" CSize* MS_ABI impl__GetMenuImageSize_CMFCToolBar__SA_AVCSize__XZ(CSize* pRet);
 extern "C" int MS_ABI impl__GetGutterWidth_CMFCPopupMenuBar__QEAAHXZ(CMFCPopupMenuBar* pThis);
 
@@ -271,6 +273,12 @@ bool IsStatusBar(const CBasePane* bar) {
            Is(bar, impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ());
 }
 
+// Bars can have a size of their own, and stay small when the others grow.
+CSize ImageSizeOf(const CMFCToolBar& bar) {
+    if (bar.m_bLocked) return bar.m_bLargeIconsAreEnbaled ? bar.m_sizeCurImageLocked : bar.m_sizeImageLocked;
+    return bar.m_bLargeIconsAreEnbaled ? impl__m_sizeCurImage_CMFCToolBar__1VCSize__A : impl__m_sizeImage_CMFCToolBar__1VCSize__A;
+}
+
 // The menu button of an open menu, and an item inside of a menu.
 bool IsMenuButton(const CMFCToolBarButton* button) {
     return Is(button, impl__GetThisClass_CMFCToolBarMenuButton__SAPEAUCRuntimeClass__XZ());
@@ -487,10 +495,11 @@ void DrawOneNoteTab(CMFCVisualManagerOffice2003* manager, CDC* dc, CRect rect, i
     const COLORREF own = tabs->GetTabBkColor(index), color = own == CLR_INVALID ? Global().clrWindow : own;
     const auto lighter = [](COLORREF base) { return impl__PixelAlpha_CDrawingManager__SAKKNNN_Z(base, 1.22, 1.22, 1.22); };
     COLORREF dark = color, light = lighter(color);
-    if (index == static_cast<const Members*>(tabs)->m_iHighlighted) {
-        dark = HighlightedItem(Of(manager));
+    const bool hot = index == static_cast<const Members*>(tabs)->m_iHighlighted;
+    if (hot && colors.highlightMenuItem != CLR_INVALID) {
+        dark = colors.highlightMenuItem;
         light = lighter(dark);
-    } else if (own == CLR_INVALID && !active) {
+    } else if (hot || (own == CLR_INVALID && !active)) {
         dark = colors.toolBarDark;
         light = colors.toolBarLight;
     }
@@ -543,29 +552,101 @@ void DrawOneNoteTab(CMFCVisualManagerOffice2003* manager, CDC* dc, CRect rect, i
     ::SelectClipRgn(target, nullptr);
 }
 
+const DWORD HideRibbonElements = 0x0001;  // AFX_RIBBONBAR_HIDE_ELEMENTS
+
+// Tabs of the ribbon have bevelled upper corners and open to the category below them.
+struct RibbonTabShape {
+    explicit RibbonTabShape(const CRect& rect)
+        : bounds(rect), points{{rect.left, rect.bottom}, {rect.left + 1, rect.bottom - 1}, {rect.left + 1, rect.top + 2}, {rect.left + 3, rect.top},
+                               {rect.right - 3, rect.top}, {rect.right - 1, rect.top + 2}, {rect.right - 1, rect.bottom - 1}, {rect.right, rect.bottom}} {}
+    void FillWith(CDC* dc, COLORREF bottom, COLORREF top) const {
+        const HRGN region = ::CreatePolygonRgn(points, _countof(points), ALTERNATE);
+        ::SelectClipRgn(dc->GetSafeHdc(), region);
+        ::DeleteObject(region);
+        Rise(dc, bounds, bottom, top);
+        ::SelectClipRgn(dc->GetSafeHdc(), nullptr);
+    }
+    void Outline(CDC* dc, COLORREF color) const {
+        const SolidPen pen(color);
+        const HGDIOBJ old = ::SelectObject(dc->GetSafeHdc(), pen);
+        ::Polyline(dc->GetSafeHdc(), points, _countof(points));
+        ::SelectObject(dc->GetSafeHdc(), old);
+    }
+    // Moves every corner one pixel to the middle.
+    void Shrink() {
+        const CPoint center = bounds.CenterPoint();
+        for (POINT& point : points) {
+            point.x += point.x < center.x ? 1 : -1;
+            point.y += point.y < center.y ? 1 : -1;
+        }
+    }
+    CRect bounds;
+    POINT points[8];
+};
+
 } // namespace
 
 // Symbol: ?OnDrawRibbonSliderChannel@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderChannel_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect)
-{ REWRITE; }
+{
+    const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Track);
+    if (!theme || Plain()) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonSliderChannel(pDC, pSlider, rect);
+        return;
+    }
+    rect.InflateRect(0, 1);
+    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), TKP_TRACK, TRS_NORMAL, rect, nullptr);
+}
 
 // Symbol: ?OnDrawRibbonSliderThumb@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@HHH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderThumb_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHH_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect,
     int bIsHighlighted, int bIsPressed, int bIsDisabled)
-{ REWRITE; }
+{
+    const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Track);
+    if (!theme || Plain()) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonSliderThumb(pDC, pSlider, rect, bIsHighlighted, bIsPressed, bIsDisabled);
+        return;
+    }
+    const int state = bIsPressed ? TUBS_PRESSED : bIsHighlighted ? TUBS_HOT : TUBS_NORMAL;
+    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), TKP_THUMBBOTTOM, state, rect, nullptr);
+}
 
 // Symbol: ?OnDrawRibbonSliderZoomButton@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSlider@@VCRect@@HHHH@Z
 extern "C" void MS_ABI impl__OnDrawRibbonSliderZoomButton_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSlider__VCRect__HHHH_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonSlider* pSlider, CRect rect,
     int bIsZoomOut, int bIsHighlighted, int bIsPressed, int bIsDisabled)
-{ REWRITE; }
+{
+    if (Plain()) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonSliderZoomButton(pDC, pSlider, rect, bIsZoomOut, bIsHighlighted, bIsPressed, bIsDisabled);
+        return;
+    }
+    const Palette& colors = Colors(pThis);
+    const COLORREF line = bIsHighlighted || bIsPressed ? Global().clrBarDkShadow : Global().clrBtnDkShadow;
+    const COLORREF fill = bIsPressed ? colors.highlightDnLight : bIsHighlighted ? colors.highlightDnDark : CLR_INVALID;
+    const CPoint center = rect.CenterPoint();
+    DrawingManager(pDC).Ellipse(CRect(center.x - 7, center.y - 7, center.x + 8, center.y + 8), fill, line);
+    const SolidPen pen(line);
+    Line(pDC, center.x - 3, center.y, center.x + 4, center.y, pen);
+    if (!bIsZoomOut) Line(pDC, center.x, center.y - 3, center.x, center.y + 4, pen);
+}
 
 // Symbol: ?OnDrawRibbonStatusBarPane@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@PEAVCMFCRibbonStatusBar@@PEAVCMFCRibbonStatusBarPane@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonStatusBarPane_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonStatusBar__PEAVCMFCRibbonStatusBarPane___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonStatusBar* pBar, CMFCRibbonStatusBarPane* pPane)
-{ REWRITE; }
+{
+    if (Plain() || !pPane) return pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonStatusBarPane(pDC, pBar, pPane);
+    const auto& state = openmfc::ribbon_side::State(pPane);
+    if (state.bIsHighlighted) {
+        Look& look = Of(pThis);
+        CRect rect = state.rect;
+        rect.DeflateRect(1, 1);
+        pThis->OnFillHighlightedArea(pDC, rect, state.bIsPressed ? &look.m_brHighlightDn : &look.m_brHighlight, nullptr);
+        Frame(pDC, rect, look.m_clrMenuItemBorder);
+    }
+    return CLR_INVALID;
+}
 
 // Symbol: ?OnDrawScrollButtons@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@AEBVCRect@@HHH@Z
 extern "C" void MS_ABI impl__OnDrawScrollButtons_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__AEBVCRect__HHH_Z(
@@ -620,7 +701,7 @@ extern "C" void MS_ABI impl__OnDrawShowAllMenuItems_CMFCVisualManagerOffice2003_
         return;
     }
     // A ball with the light at the upper left.
-    const int size = (std::min)(16, static_cast<int>(rect.Height()));
+    const int size = 16;
     const CPoint corner(rect.CenterPoint().x - size / 2 + 1, rect.CenterPoint().y - size / 2 + 1);
     DrawingManager(pDC).Ring(CRect(corner, CSize(size, size)), Colors(pThis).toolBarDark, Of(pThis).m_clrMenuLight, CLR_INVALID, 45, size / 2);
     DrawImage(pDC, ArrowShowAll, rect);
@@ -944,20 +1025,19 @@ extern "C" void MS_ABI impl__OnFillHighlightedArea_CMFCVisualManagerOffice2003__
         return;
     }
     if (look.m_bIsStandardWinXPTheme) {
-        if (item && (pBrush == &look.m_brHighlightDn || pBrush == &look.m_brHighlightChecked)) {
-            Fill(pDC, rect, pBrush == &look.m_brHighlightDn ? colors.highlightDnLight : colors.highlightCheckedLight);
-            return;
-        }
         if (pBrush == &look.m_brHighlight) {
-            Rise(pDC, rect, colors.highlightDark, colors.highlightLight);
+            if (item) Fill(pDC, rect, colors.highlightDark);
+            else Rise(pDC, rect, colors.highlightDark, colors.highlightLight);
             return;
         }
         if (pBrush == &look.m_brHighlightDn) {
-            Rise(pDC, rect, colors.highlightDnDark, colors.highlightDnLight);
+            if (item) Fill(pDC, rect, colors.highlightDnLight);
+            else Rise(pDC, rect, colors.highlightDnDark, colors.highlightDnLight);
             return;
         }
         if (pBrush == &look.m_brHighlightChecked) {
-            Rise(pDC, rect, colors.highlightCheckedDark, colors.highlightCheckedLight);
+            if (item) Fill(pDC, rect, colors.highlightCheckedLight);
+            else Rise(pDC, rect, colors.highlightCheckedDark, colors.highlightCheckedLight);
             return;
         }
     }
@@ -1040,7 +1120,15 @@ extern "C" void MS_ABI impl__OnDrawRibbonProgressBar_CMFCVisualManagerOffice2003
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonProgressBar* pProgress,
     CRect rectProgress, CRect rectChunk, int bInfiniteMode)
 {
-    pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
+    const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Progress);
+    if (!theme || Plain()) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonProgressBar(pDC, pProgress, rectProgress, rectChunk, bInfiniteMode);
+        return;
+    }
+    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), PP_BAR, 0, rectProgress, nullptr);
+    if (rectChunk.IsRectEmpty()) return;
+    rectChunk.DeflateRect(2, 2);
+    ::DrawThemeBackground(theme, pDC->GetSafeHdc(), PP_CHUNK, 0, rectChunk, nullptr);
 }
 
 // Symbol: ?OnDrawStatusBarProgress@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCStatusBar@@VCRect@@HHKKKH@Z
@@ -1066,7 +1154,7 @@ extern "C" void MS_ABI impl__DrawCustomizeButton_CMFCVisualManagerOffice2003__UE
     const POINT down[] = {{rect.left, rect.top}, {rect.left + 3, rect.top + 2}, {rect.right - 3, rect.top + 3},
                           {rect.right, rect.top}, {rect.right, rect.bottom}, {rect.left, rect.bottom}};
     const HDC target = pDC->GetSafeHdc();
-    const HRGN region = ::CreatePolygonRgn(bIsHorz ? across : down, 6, ALTERNATE);
+    const HRGN region = ::CreatePolygonRgn(bIsHorz ? across : down, 6, WINDING);
     ::SelectClipRgn(target, region);
     ::DeleteObject(region);
 
@@ -1237,7 +1325,13 @@ extern "C" void MS_ABI impl__OnDrawBarGripper_CMFCVisualManagerOffice2003__UEAAX
         return;
     }
     const int distance = 4, size = 2;
-    if (IsToolBar(pBar)) rectGripper.DeflateRect(bHorz ? 0 : 2, bHorz ? 2 : 0);
+    if (IsToolBar(pBar)) {
+        // As far from the ends as the images from the edges of their buttons.
+        const auto* toolbar = static_cast<const CMFCToolBar*>(pBar);
+        const int width = impl__m_bLargeIcons_CMFCToolBar__1HA ? toolbar->GetColumnWidth() : toolbar->GetButtonSize().cx;
+        const int margin = (std::max)(0, (width - static_cast<int>(ImageSizeOf(*toolbar).cx)) / 2);
+        rectGripper.DeflateRect(bHorz ? 0 : margin, bHorz ? margin : 0);
+    }
     const int length = bHorz ? rectGripper.Height() : rectGripper.Width();
     const int count = length / distance - 1;
     const int margin = (length - count * distance) / 2;
@@ -1252,10 +1346,9 @@ extern "C" void MS_ABI impl__OnDrawBarGripper_CMFCVisualManagerOffice2003__UEAAX
 // Symbol: ?OnDrawBrowseButton@CMFCVisualManagerOffice2003@@UEAAHPEAVCDC@@VCRect@@PEAVCMFCEditBrowseCtrl@@W4AFX_BUTTON_STATE@CMFCVisualManager@@AEAK@Z
 extern "C" int MS_ABI impl__OnDrawBrowseButton_CMFCVisualManagerOffice2003__UEAAHPEAVCDC__VCRect__PEAVCMFCEditBrowseCtrl__W4AFX_BUTTON_STATE_CMFCVisualManager__AEAK_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CRect rect,
-    void* pEdit /* CMFCEditBrowseCtrl* -- not declared in the OpenMFC headers */,
-    CMFCVisualManager::AFX_BUTTON_STATE state, unsigned long& clrText)
+    void* /*pEdit*/ /* CMFCEditBrowseCtrl* -- not declared in the OpenMFC headers */,
+    CMFCVisualManager::AFX_BUTTON_STATE state, unsigned long& /*clrText*/)
 {
-    if (Plain()) return pThis->CMFCVisualManagerOfficeXP::OnDrawBrowseButton(pDC, rect, static_cast<CMFCEditBrowseCtrl*>(pEdit), state, clrText);
     Look& look = Of(pThis);
     if (state == CMFCVisualManager::ButtonsIsRegular) {
         Rise(pDC, rect, Global().clrBtnFace, Global().clrBtnHilite);
@@ -1335,7 +1428,22 @@ extern "C" void MS_ABI impl__OnDrawComboDropButton_CMFCVisualManagerOffice2003__
 // Symbol: ?OnDrawControlBorder@CMFCVisualManagerOffice2003@@UEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnDrawControlBorder_CMFCVisualManagerOffice2003__UEAAXPEAVCWnd___Z(
     CMFCVisualManagerOffice2003* pThis, CWnd* pWndCtrl)
-{ REWRITE; }
+{
+    // The line that the theme draws around a combo box.
+    const HANDLE theme = pThis->Theme(CMFCBaseVisualManager::Combo);
+    COLORREF border = RGB(0, 0, 0);
+    if (!theme || !pWndCtrl || !pWndCtrl->GetSafeHwnd() || FAILED(::GetThemeColor(theme, CP_READONLY, 0, TMT_BORDERCOLOR, &border))) {
+        pThis->CMFCVisualManagerOfficeXP::OnDrawControlBorder(pWndCtrl);
+        return;
+    }
+    CWindowDC dc(pWndCtrl);
+    RECT window{};
+    ::GetWindowRect(pWndCtrl->GetSafeHwnd(), &window);
+    CRect rect(0, 0, window.right - window.left, window.bottom - window.top);
+    Frame(&dc, rect, border);
+    rect.DeflateRect(1, 1);
+    Frame(&dc, rect, Global().clrWindow);
+}
 
 // Symbol: ?OnDrawExpandingBox@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@VCRect@@HK@Z
 extern "C" void MS_ABI impl__OnDrawExpandingBox_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__VCRect__HK_Z(
@@ -1440,21 +1548,61 @@ extern "C" unsigned long MS_ABI impl__OnDrawRibbonButtonsGroup_CMFCVisualManager
 // Symbol: ?OnDrawRibbonCategoryCaption@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@PEAVCMFCRibbonContextCaption@@@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryCaption_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonContextCaption___Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonContextCaption* pCaption)
-{ REWRITE; }
+{
+    if (Plain() || !pCaption) return pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonCategoryCaption(pDC, pCaption);
+    const COLORREF color = pThis->RibbonCategoryColorToRGB(static_cast<AFX_RibbonCategoryColor>(pCaption->color));
+    if (color != CLR_INVALID) Rise(pDC, CRect(openmfc::ribbon_side::State(pCaption).rect), color, Global().clrBarFace);
+    return Global().clrBarText;
+}
 
 // Symbol: ?OnDrawRibbonCategoryTab@CMFCVisualManagerOffice2003@@UEAAKPEAVCDC@@PEAVCMFCRibbonTab@@H@Z
 extern "C" unsigned long MS_ABI impl__OnDrawRibbonCategoryTab_CMFCVisualManagerOffice2003__UEAAKPEAVCDC__PEAVCMFCRibbonTab__H_Z(
     CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonTab* pTab, int bIsActive)
-{ REWRITE; }
+{
+    if (Plain() || !pTab) return pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonCategoryTab(pDC, pTab, bIsActive);
+    const GlobalData& global = Global();
+    const Palette& colors = Colors(pThis);
+    const auto& state = openmfc::ribbon_side::State(pTab);
+    const auto* category = pTab->GetParentCategory();
+    const CMFCRibbonBar* bar = category ? category->GetParentRibbonBar() : nullptr;
+    const bool minimized = bar && (bar->m_dwHideFlags & HideRibbonElements), dropped = state.bIsDroppedDown != FALSE, focused = state.bIsFocused != FALSE;
+    const bool active = bIsActive && (!minimized || dropped);
+    const bool hot = !dropped && (state.bIsHighlighted || (minimized && focused));
+    CRect rect = state.rect;
+    rect.top += 3;
+
+    // Truncated tabs get a line between them that is darker the less they show.
+    if (const int ratio = bar ? bar->m_nTabTruncateRatio : 0; ratio > 0) {
+        const COLORREF dark = Scale(global.clrBarShadow, 100 - ratio / 2);
+        Rise(pDC, CRect(rect.right - 1, rect.top, rect.right, rect.bottom), dark, Scale(dark, 120));
+    }
+    if (!active && !hot) return global.clrBarText;
+    rect.right -= 2;
+
+    // The colour of the context, unless the focus shows.
+    const COLORREF color = focused ? colors.highlightDark : pThis->RibbonCategoryColorToRGB(
+        static_cast<AFX_RibbonCategoryColor>(category ? OpenMfcCategoryContext(category).color : pTab->m_Color));
+    COLORREF bottom = global.clrBarFace, top;
+    if (active) {
+        top = hot ? colors.highlightLight : color == CLR_INVALID ? Scale(bottom, 120) : color;
+    } else {
+        bottom = color == CLR_INVALID ? colors.highlightDark : color;
+        top = color == CLR_INVALID ? colors.highlightLight : Scale(bottom, 120);
+    }
+    RibbonTabShape shape(rect);
+    shape.FillWith(pDC, bottom, top);
+    shape.Outline(pDC, global.clrBarShadow);
+    if (active && hot && !focused) {
+        shape.Shrink();
+        shape.Outline(pDC, colors.highlightDark);
+    }
+    return global.clrBarText;
+}
 
 // Symbol: ?OnDrawRibbonQuickAccessToolBarSeparator@CMFCVisualManagerOffice2003@@UEAAXPEAVCDC@@PEAVCMFCRibbonSeparator@@VCRect@@@Z
 extern "C" void MS_ABI impl__OnDrawRibbonQuickAccessToolBarSeparator_CMFCVisualManagerOffice2003__UEAAXPEAVCDC__PEAVCMFCRibbonSeparator__VCRect___Z(
-    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonSeparator* pSeparator, CRect rect)
+    CMFCVisualManagerOffice2003* pThis, CDC* pDC, CMFCRibbonSeparator* /*pSeparator*/, CRect rect)
 {
-    if (Plain()) {
-        pThis->CMFCVisualManagerOfficeXP::OnDrawRibbonQuickAccessToolBarSeparator(pDC, pSeparator, rect);
-        return;
-    }
     const int x = rect.CenterPoint().x;
     Line(pDC, x, rect.top, x, rect.bottom - 1, Of(pThis).m_penSeparator);
     Line(pDC, x + 1, rect.top + 1, x + 1, rect.bottom, Of(pThis).m_penSeparatorLight);

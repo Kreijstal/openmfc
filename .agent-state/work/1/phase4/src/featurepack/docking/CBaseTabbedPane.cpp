@@ -226,10 +226,19 @@ BOOL CBaseTabbedPane::ShowTab(CWnd* window, BOOL show, BOOL activate) {
     return CBaseTabbedPane::ShowTab(window, show, FALSE, activate);
 }
 
-BOOL CBaseTabbedPane::ShowTab(CWnd* window, BOOL show, BOOL, BOOL activate) {
+BOOL CBaseTabbedPane::ShowTab(CWnd* window, BOOL show, BOOL delay, BOOL activate) {
     const int index = m_pTabWnd ? TabOf(*m_pTabWnd, window) : -1;
     if (index < 0) return FALSE;
-    return m_pTabWnd->ShowTab(index, show, TRUE, activate);
+    const HWND group = m_hWnd;
+    const BOOL shown = m_pTabWnd->ShowTab(index, show, TRUE, activate);
+    if (CWnd::FromHandlePermanent(group) != this) return shown;
+    // The first tab that is shown again gets its page back.
+    if (show && m_pTabWnd->GetActiveTab() < 0) m_pTabWnd->SetActiveTab(index);
+    // The group is visible as long as one of its tabs is, even when the user has closed all of it before.
+    const BOOL any = m_pTabWnd->GetVisibleTabsNum() > 0;
+    if (CWnd::FromHandlePermanent(group) == this && (show ? any && !(GetStyle() & WS_VISIBLE) : !any && (GetStyle() & WS_VISIBLE)))
+        ShowPane(show, delay, activate);
+    return shown;
 }
 
 // Symbol: ?AddTab@CBaseTabbedPane@@UEAAHPEAVCWnd@@HHH@Z

@@ -1,0 +1,18 @@
+#include "oi.h"
+AppT app; using Doc = DocT<COleDocument>;
+struct Ser : CObject { DECLARE_SERIAL(Ser) }; IMPLEMENT_SERIAL(Ser, CObject, 1)
+struct PItem : CDocItem { DECLARE_SERIAL(PItem) int v = 0; void Serialize(CArchive& ar) override { CDocItem::Serialize(ar); if (ar.IsStoring()) ar << v; else ar >> v; } }; IMPLEMENT_SERIAL(PItem, CDocItem, 1)
+int main() { Start(app); Reg reg;
+  { Doc d; Step("mon", [&] { for (int a : {1, 2, 3, 4}) { auto* m = d.GetMoniker((OLEGETMONIKER)a); printf(" %d", !!m); } printf("\n"); d.SetPathName(L"C:\\a b\\c.d", FALSE); for (int a : {1, 2, 3, 4}) { auto* m = d.GetMoniker((OLEGETMONIKER)a); LPOLESTR s = nullptr; CComPtr<IBindCtx> b; CreateBindCtx(0, &b); if (m) m->GetDisplayName(b, nullptr, &s); printf(" %d %s", !!m, N(s).c_str()); } printf("\n"); });
+    Step("add null", [&] { d.AddItem(nullptr); }); d.m_docItemList.RemoveAll(); Step("remove null", [&] { d.RemoveItem(nullptr); }); Step("add twice", [&] { auto* p = new PItem; d.AddItem(p); d.AddItem(p); printf(" %d\n", (int)d.m_docItemList.GetCount()); d.RemoveItem(p); printf(" %d doc%d\n", (int)d.m_docItemList.GetCount(), !!p->GetDocument()); }); 
+    Doc e; Step("add to other", [&] { auto* p = new PItem; d.AddItem(p); e.AddItem(p); printf(" %d %d doc%d\n", (int)d.m_docItemList.GetCount(), (int)e.m_docItemList.GetCount(), p->GetDocument() == &e); d.RemoveItem(p); printf(" doc%d\n", p->GetDocument() == &e); });
+    d.m_docItemList.RemoveAll(); e.m_docItemList.RemoveAll(); }
+  Step("wrong class", [&] { CMemFile f; CArchive ar(&f, CArchive::store); Ser s; ar << 1u; ar << &s; ar.Close(); f.SeekToBegin(); Doc d; CArchive in(&f, CArchive::load); in.m_pDocument = &d; try { d.COleDocument::Serialize(in); printf(" ok"); } catch (CArchiveException* e) { printf(" cause %d", e->m_cause); in.Abort(); } printf(" %d\n", (int)d.m_docItemList.GetCount()); });
+  Step("no archive doc", [&] { CMemFile f; CArchive ar(&f, CArchive::store); PItem s; ar << 1u; ar << &s; ar.Close(); f.SeekToBegin(); Doc d; CArchive in(&f, CArchive::load); d.COleDocument::Serialize(in); printf(" %d\n", (int)d.m_docItemList.GetCount()); });
+  for (int comp = 0; comp < 2; ++comp) for (int k = 0; k < 6; ++k) { printf("---- loadstream comp%d kind%d\n", comp, k); Doc d; d.EnableCompoundFile(comp); d.value = 0; CComPtr<IStream> s; CreateStreamOnHGlobal(nullptr, TRUE, &s); if (k == 1) s->Write("abcd\0\0\0\0", 8, nullptr); if (k == 2) s->Write("ab", 2, nullptr);
+    if (k >= 3) { CComPtr<ILockBytes> lb; CreateILockBytesOnHGlobal(nullptr, FALSE, &lb); CComPtr<IStorage> st; StgCreateDocfileOnILockBytes(lb, STGM_CREATE | STGM_READWRITE | STGM_SHARE_EXCLUSIVE, 0, &st); if (k != 4) { CComPtr<IStream> c; st->CreateStream(L"Contents", STGM_CREATE | STGM_WRITE | STGM_SHARE_EXCLUSIVE, 0, 0, &c); c->Write("wxyz\0\0\0\0", 8, nullptr); } st->Commit(0); st.Release(); lb->Flush(); HGLOBAL g; GetHGlobalFromILockBytes(lb, &g); STATSTG t; lb->Stat(&t, STATFLAG_NONAME); s->Write(GlobalLock(g), t.cbSize.LowPart, nullptr); GlobalUnlock(g); }
+    if (k != 5) s->Seek(LARGE_INTEGER{}, 0, nullptr); CComPtr<IStream> l; l.Attach(new LStream(s, "S", nullptr)); 
+    Step("load", [&] { HRESULT h = d.OnLoadDocumentFromStream(l, k == 3 ? STGM_READWRITE : STGM_READ); printf(" =%x value %x\n", h, d.value); }); d.State(); }
+  { Doc d; d.EnableCompoundFile(); Step("null stream", [&] { printf(" =%x\n", d.OnLoadDocumentFromStream(nullptr, 0)); }); d.State(); }
+  for (int comp = 0; comp < 2; ++comp) { Doc d; d.EnableCompoundFile(comp); d.OnNewDocument(); Step("mail", [&] { d.OnFileSendMail(); }); d.State(); d.SetPathName(L"C:\\zz.z", FALSE); Step("mail", [&] { d.OnFileSendMail(); }); d.State(); }
+  reg.~Reg(); Stop(); }
