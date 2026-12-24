@@ -2181,11 +2181,7 @@ public:
     }
     
     int UnionRect(const CRect& rect1, const CRect& rect2) {
-        left = (rect1.left < rect2.left) ? rect1.left : rect2.left;
-        top = (rect1.top < rect2.top) ? rect1.top : rect2.top;
-        right = (rect1.right > rect2.right) ? rect1.right : rect2.right;
-        bottom = (rect1.bottom > rect2.bottom) ? rect1.bottom : rect2.bottom;
-        return !IsRectEmpty();
+        return ::UnionRect(*this, rect1, rect2);   // leaves out empty rectangles
     }
 };
 

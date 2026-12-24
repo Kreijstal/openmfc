@@ -169,7 +169,6 @@ CPaneDivider* NewDivider(CPaneContainerManager& manager) {
 void AttachDivider(CPaneContainer& container, CPaneDivider* divider) {
     container.m_pSlider = divider;
     // The layout functions of the container split it in this direction.
-    if (divider) container.m_bIsRecentSliderHorz = divider->IsHorizontal();
 }
 
 void DestroyDivider(CPaneContainer& container) {
