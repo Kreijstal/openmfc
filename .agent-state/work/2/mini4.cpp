@@ -1,0 +1,26 @@
+#include "plog.h"
+struct F : CMiniFrameWnd { bool quiet=true; bool ncfail=false;
+ using CMiniFrameWnd::m_bActive;using CMiniFrameWnd::m_strCaption;using CMiniFrameWnd::m_nFlags; using CMiniFrameWnd::DefWindowProc;
+ BOOL CreateEx(DWORD e,LPCWSTR c,LPCWSTR t,DWORD s,const RECT&r,CWnd*p,UINT id=0)override{ P("CreateEx virtual %lx %ls %ls %lx %s %s %u",e,c?c:L"0",t?t:L"0",s,R(r),N(p),id); return CMiniFrameWnd::CreateEx(e,c,t,s,r,p,id);} 
+ BOOL PreCreateWindow(CREATESTRUCT&cs)override{ P("name %s cls %ls",cs.lpszName?*cs.lpszName?"text":"empty":"null",cs.lpszClass); return CMiniFrameWnd::PreCreateWindow(cs);}
+ LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(quiet) return CMiniFrameWnd::WindowProc(m,w,l); if(!Noise(m)) P("%s w=%llx act %d fl %x",M(m),m==WM_KILLFOCUS||m==WM_SETFOCUS?0ll:(long long)w,m_bActive,m_nFlags); LRESULT r;{Nest n; r=CMiniFrameWnd::WindowProc(m,w,l);} if(!Noise(m)&&(m_bActive||m_nFlags))P("%s => act %d fl %x",M(m),m_bActive,m_nFlags); return r;}
+ LRESULT DefWindowProc(UINT m,WPARAM w,LPARAM l)override{ if(!quiet&&!Noise(m)) P("Def %s %llx",M(m),m==WM_KILLFOCUS||m==WM_SETFOCUS?0ll:(long long)w); if(m==WM_NCCREATE&&ncfail) return 0; return CMiniFrameWnd::DefWindowProc(m,w,l);}
+ void PostNcDestroy()override{P("PostNcDestroy");}
+};
+struct Par:CFrameWnd{ bool quiet=true; using CFrameWnd::m_nFlags; LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(!quiet&&!Noise(m)) P("par %s w=%llx",M(m),(long long)w); Nest n; return CFrameWnd::WindowProc(m,w,l);}  void PostNcDestroy()override{}};
+struct A:CWinApp{}app;
+int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(::GetModuleHandle(0),0,GetCommandLineW(),0);
+ Par par; par.Create(0,L"par",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CRect(10,10,400,300)); names[par.m_hWnd]="par"; CWnd kid; kid.Create(L"STATIC",L"",WS_CHILD|WS_VISIBLE,CRect(0,0,50,50),&par,5); names[kid.m_hWnd]="kid"; Par oth; oth.Create(0,L"oth",WS_OVERLAPPEDWINDOW|WS_VISIBLE,CRect(10,310,400,500)); names[oth.m_hWnd]="oth";
+ par.quiet=false;
+ { auto mk=[&](const char*what,CWnd*own){ F f; par.quiet=oth.quiet=true; P("-- %s: active %s fg %s",what,N(::GetActiveWindow()),N(::GetForegroundWindow())); f.quiet=false; f.CreateEx(0,0,L"x",WS_POPUP|WS_CAPTION|MFS_SYNCACTIVE,CRect(1,2,103,204),own); f.quiet=true; f.DestroyWindow(); };
+  F s; s.CreateEx(0,0,L"s",WS_POPUP|WS_CAPTION|MFS_SYNCACTIVE,CRect(300,2,403,204),&par); names[s.m_hWnd]="sync"; F n; n.CreateEx(0,0,L"n",WS_POPUP|WS_CAPTION,CRect(300,2,403,204),&par); names[n.m_hWnd]="plain"; F o; o.CreateEx(0,0,L"n",WS_POPUP|WS_CAPTION|MFS_SYNCACTIVE,CRect(300,2,403,204),&oth); names[o.m_hWnd]="osync"; s.ShowWindow(SW_SHOWNA);n.ShowWindow(SW_SHOWNA);o.ShowWindow(SW_SHOWNA);
+  for(CWnd*a:{(CWnd*)&par,(CWnd*)&s,(CWnd*)&n,(CWnd*)&oth,(CWnd*)&o}){ a->SetActiveWindow(); mk("owner par",&par); a->SetActiveWindow(); mk("owner kid",&kid); a->SetActiveWindow(); mk("owner sync",&s); a->SetActiveWindow(); mk("owner none",0);}
+  par.SetActiveWindow(); HANDLE th=::CreateThread(0,0,[](void*)->DWORD{ HWND w=::CreateWindowW(L"STATIC",L"other",WS_POPUP|WS_VISIBLE,0,0,50,50,0,0,0,0); ::SetForegroundWindow(w); MSG m; while(::GetMessage(&m,0,0,0)) ::DispatchMessage(&m); return 0;},0,0,0); ::Sleep(700); mk("other thread",&par);
+  s.DestroyWindow();n.DestroyWindow();o.DestroyWindow(); }
+ { F f; P("== no parent"); P("%d",f.CreateEx(0,L"STATIC",L"abc",WS_POPUP,CRect(1,2,103,204),0)); P("qc %s",N((HWND)f.SendMessage(WM_QUERYCENTERWND,3,4))); f.m_strCaption=L"zz"; P("text %d",f.GetWindowTextLength()); f.SetWindowText(L"q"); P("cap %ls",(LPCWSTR)f.m_strCaption); f.DestroyWindow(); P("cap %ls",(LPCWSTR)f.m_strCaption); }
+ { F f; P("== child"); P("%d",f.CreateEx(0,0,L"abc",WS_CHILD,CRect(1,2,103,204),&kid,9)); P("qc %s",N((HWND)f.SendMessage(WM_QUERYCENTERWND,3,4))); f.DestroyWindow(); F g; g.CreateEx(0,0,L"abc",WS_POPUP,CRect(1,2,103,204),&par); names[g.m_hWnd]="g"; F h; h.CreateEx(0,0,L"abc",WS_POPUP,CRect(1,2,103,204),&g); names[h.m_hWnd]="h"; P("qc2 %s",N((HWND)h.SendMessage(WM_QUERYCENTERWND,3,4))); F i; i.CreateEx(0,0,L"abc",WS_CHILD,CRect(1,2,103,204),&h); P("qc3 %s",N((HWND)i.SendMessage(WM_QUERYCENTERWND,3,4))); i.DestroyWindow();h.DestroyWindow();g.DestroyWindow(); }
+ { F f; P("== nc fail"); f.quiet=false; f.ncfail=true; P("%d",f.CreateEx(0,0,L"abc",WS_POPUP|MFS_SYNCACTIVE,CRect(1,2,103,204),&par)); }
+ // which metric is the frame border
+ { NONCLIENTMETRICSW m{}; m.cbSize=sizeof m; SystemParametersInfoW(SPI_GETNONCLIENTMETRICS,m.cbSize,&m,0); m.iBorderWidth=6; SystemParametersInfoW(SPI_SETNONCLIENTMETRICS,m.cbSize,&m,0); P("frame %d %d",GetSystemMetrics(SM_CXFRAME),GetSystemMetrics(SM_CYFRAME)); F f; f.CreateEx(0,0,L"t",WS_POPUP|MFS_4THICKFRAME,CRect(100,200,300,300),&par); P("top %lld %lld",(long long)f.SendMessage(WM_NCHITTEST,0,MAKELPARAM(100,208)),(long long)f.SendMessage(WM_NCHITTEST,0,MAKELPARAM(100,209))); P("bottom"); for(int y=286;y<300;y++) P("%d %lld",y,(long long)f.SendMessage(WM_NCHITTEST,0,MAKELPARAM(100,y))); for(int y=200;y<212;y++) P("%d %lld",y,(long long)f.SendMessage(WM_NCHITTEST,0,MAKELPARAM(100,y))); CRect r(0,0,100,100); CMiniFrameWnd::CalcBorders(r); P("%s",R(r)); f.DestroyWindow(); }
+ { auto*o=CMiniFrameWnd::CreateObject(); P("%s size %d",o->GetRuntimeClass()->m_lpszClassName,o->GetRuntimeClass()->m_nObjectSize); delete o;}
+ DONE(); }

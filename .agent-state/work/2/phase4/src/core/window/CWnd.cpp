@@ -1,0 +1,1912 @@
+// CWnd — OpenMFC implementation.
+// Sources: dlgcore.cpp, global_core-windows_impl.cpp, global_ctor_quickwins.cpp, menucore.cpp, wincore.cpp
+
+#define OPENMFC_APPCORE_IMPL
+
+#include "detail/DlgcoreSupport.h"
+#include "detail/CWndSupport.h"
+#include "detail/CWndAccessibilitySupport.h"
+#include "detail/CMenuSupport.h"
+#include "detail/WincoreSupport.h"
+#include "detail/RegcoreSupport.h"
+#include "detail/WindowHandleMapSupport.h"
+#include "detail/WindowInputSupport.h"
+#include <cstdarg>
+#include <vector>
+#include "openmfc/afxstat_.h"
+#include "detail/VirtualCall.h"
+
+// Hand-written real implementations for header-defined classes that were one
+// export short of complete. Constructors placement-new into the caller-provided
+// storage so the openmfc C++ constructor establishes the validated member
+// layout. Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (scan of
+// `// Symbol:` comments) removes the weak/typed stubs for these ordinals
+// automatically.
+
+#include "openmfc/afxwin.h"
+#include "openmfc/afxinet.h"
+#include "openmfc/afxdisp.h"
+#include "openmfc/afxole.h"
+
+#include <cstdio>
+#include <new>
+#include <cstdlib>
+#include <cstring>
+#include "detail/CTestCmdUISupport.h"
+extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
+
+#ifdef __GNUC__
+  #define MS_ABI __attribute__((ms_abi))
+#else
+  #define MS_ABI
+#endif
+
+extern "C" LRESULT MS_ABI impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(CWnd*, UINT, WPARAM, LPARAM);
+
+// Runtime-class descriptors used by COleException::Process, defined alongside
+// the exception RTTI tables (ole_oleexception_rtti.cpp,
+// global_simple_exceptions_rtti.cpp).
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleException__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMemoryException__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CNotSupportedException__SAPEAUCRuntimeClass__XZ();
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CInvalidArgException__SAPEAUCRuntimeClass__XZ();
+
+extern "C" void MS_ABI impl__CommonInit_CFile__IEAAXPEB_WIPEAVCAtlTransactionManager_ATL___Z(
+    void* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* pTM);
+extern "C" void MS_ABI impl__CommonBaseInit_CStdioFile__IEAAXPEAU_iobuf__PEAVCAtlTransactionManager_ATL___Z(
+    void* pThis, FILE* pStream, void* pTM);
+extern "C" void MS_ABI impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransactionManager_ATL___Z(
+    void* pThis, const wchar_t* lpszFileName, unsigned int nOpenFlags, void* pTM);
+
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);          // core/runtime/CCmdTarget.cpp
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);            // core/runtime/CCmdTarget.cpp
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT nIDPrompt, UINT nType, UINT nIDHelp); // core/collections/Globals.cpp
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                             // detail/MfcExceptionsSupport.cpp
+extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass); // core/runtime/CObject.cpp
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CFrameWnd__SAPEAUCRuntimeClass__XZ();      // core/frame/CFrameWnd.cpp
+extern "C" void MS_ABI impl__ExitHelpMode_CFrameWnd__UEAAXXZ(CFrameWnd* pThis);                // core/frame/Thunks.cpp
+extern "C" void MS_ABI impl__WinHelpW_CWnd__UEAAX_KI_Z(CWnd* pThis, unsigned long long dwData, unsigned int nCmd); // this file
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// CWnd::GetDlgItem
+// CWnd::GetDlgItem (HWND** overload)
+// Symbol: ?GetDlgItem@CWnd@@QEBAXHPEAPEAUHWND__@@@Z
+extern "C" void MS_ABI impl__GetDlgItem_CWnd__QEBAXHPEAPEAUHWND_____Z(
+    const CWnd* pThis, int nID, HWND* pWnd) {
+    if (!pWnd) {
+        return;
+    }
+    *pWnd = nullptr;
+    if (!pThis || !pThis->m_hWnd) {
+        return;
+    }
+    *pWnd = ::GetDlgItem(pThis->m_hWnd, nID);
+}
+extern "C" void AFXAPI impl__AttachControlSite_COleControlContainer__QEAAXPEAVCWnd__I_Z(
+    COleControlContainer*, CWnd*, UINT);
+// Symbol: ?AttachControlSite@CWnd@@QEAAXPEAV1@I@Z
+extern "C" void MS_ABI impl__AttachControlSite_CWnd__QEAAXPEAV1_I_Z(
+    CWnd* pThis, CWnd* parent, UINT id) {
+    if (pThis && !pThis->m_pCtrlSite && parent && parent->m_pCtrlCont)
+        impl__AttachControlSite_COleControlContainer__QEAAXPEAVCWnd__I_Z(parent->m_pCtrlCont, pThis, id);
+}
+// Symbol: ?CalcWindowRect@CWnd@@UEAAXPEAUtagRECT@@I@Z
+extern "C" void MS_ABI impl__CalcWindowRect_CWnd__UEAAXPEAUtagRECT__I_Z(
+    CWnd* pThis, RECT* lpClientRect, unsigned int nAdjustType)
+{
+    if (!pThis || !lpClientRect) {
+        return;
+    }
+    // Without outside adjustment the client edge is not part of the frame.
+    DWORD ex = pThis->GetExStyle();
+    if (nAdjustType == 0) ex &= ~static_cast<DWORD>(WS_EX_CLIENTEDGE);
+    ::AdjustWindowRectEx(lpClientRect, pThis->GetStyle(), FALSE, ex);
+}
+// Symbol: ?CheckAutoCenter@CWnd@@UEAAHXZ
+extern "C" int MS_ABI impl__CheckAutoCenter_CWnd__UEAAHXZ(CWnd* pThis)
+{
+    if (!pThis) {
+        return FALSE;
+    }
+    return TRUE;
+}
+// Symbol: ?CreateControl@CWnd@@QEAAHAEBVCControlCreationInfo@@KPEBUtagPOINT@@PEBUtagSIZE@@PEAV1@I@Z
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__PEAV1_I_Z(
+    CWnd* pThis,
+    const CControlCreationInfo* pInfo,  // const CControlCreationInfo&
+    unsigned long dwStyle,
+    const POINT* pPoint,
+    const SIZE* pSize,
+    CWnd* pParentWnd,
+    unsigned int nID)
+{
+    return pThis && pInfo && pThis->CreateControl(*pInfo, dwStyle, pPoint, pSize, pParentWnd, nID);
+}
+// Symbol: ?CreateControlSite@CWnd@@MEAAHPEAVCOleControlContainer@@PEAPEAVCOleControlSite@@IAEBU_GUID@@@Z
+extern "C" int MS_ABI impl__CreateControlSite_CWnd__MEAAHPEAVCOleControlContainer__PEAPEAVCOleControlSite__IAEBU_GUID___Z(
+    CWnd* pThis,
+    COleControlContainer* pContainer,
+    COleControlSite** ppSite,
+    unsigned int nID,
+    const GUID* pClsid)
+{
+    (void)pThis;
+    (void)pContainer;
+    (void)nID;
+    (void)pClsid;
+    if (!ppSite) {
+        return FALSE;
+    }
+    *ppSite = nullptr;
+    return TRUE;
+}
+// Symbol: ?HtmlHelpW@CWnd@@UEAAX_KI@Z
+extern "C" void MS_ABI impl__HtmlHelpW_CWnd__UEAAX_KI_Z(
+    CWnd* pThis, unsigned long long data, unsigned int command)
+{
+    if (!pThis) {
+        return;
+    }
+    CWinApp* pApp = AfxGetApp();
+    if (!pApp || !pApp->m_pszHelpFilePath) {
+        return;
+    }
+    HWND hwnd = pThis->m_hWnd;
+    using HtmlHelpFn = HWND(WINAPI*)(HWND, LPCWSTR, UINT, ULONG_PTR);
+    HMODULE hhModule = ::GetModuleHandleW(L"hhctrl.ocx");
+    bool owned = false;
+    if (!hhModule) {
+        hhModule = ::LoadLibraryW(L"hhctrl.ocx");
+        owned = hhModule != nullptr;
+    }
+    if (!hhModule) {
+        hhModule = ::LoadLibraryW(L"hhctrl.dll");
+        owned = hhModule != nullptr;
+    }
+    if (hhModule) {
+        HtmlHelpFn htmlHelp = reinterpret_cast<HtmlHelpFn>(::GetProcAddress(hhModule, "HtmlHelpW"));
+        if (htmlHelp) {
+            htmlHelp(hwnd, pApp->m_pszHelpFilePath, command, data);
+        }
+        if (owned) {
+            ::FreeLibrary(hhModule);
+        }
+    }
+}
+namespace {
+void InvokeSite(COleControlSite* site, DISPID id, WORD flags, VARTYPE type, void* result,
+                const BYTE* types, va_list args) {
+    if (!site) return;
+    using Invoke = void (MS_ABI*)(COleControlSite*, DISPID, WORD, VARTYPE, void*, const BYTE*, va_list);
+    openmfc::detail::WindowSlot<Invoke>(site, 26)(site, id, flags, type, result, types, args);
+}
+
+void SetSiteProperty(COleControlSite* site, DISPID id, VARTYPE type, va_list args) {
+    if (!site) return;
+    using Set = void (MS_ABI*)(COleControlSite*, DISPID, VARTYPE, va_list);
+    openmfc::detail::WindowSlot<Set>(site, 27)(site, id, type, args);
+}
+} // namespace
+
+// Symbol: ?InvokeHelper@CWnd@@QEAAXJGGPEAXPEBEZZ
+extern "C" void MS_ABI impl__InvokeHelper_CWnd__QEAAXJGGPEAXPEBEZZ(
+    CWnd* self, DISPID id, WORD flags, VARTYPE type, void* result, const BYTE* types, ...) {
+    va_list args;
+    va_start(args, types);
+    InvokeSite(self->m_pCtrlSite, id, flags, type, result, types, args);
+    va_end(args);
+}
+// Symbol: ?ModifyStyle@CWnd@@QEAAHKKI@Z
+extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(
+    CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags)
+{
+    if (!pThis) {
+        return FALSE;
+    }
+    return impl__ModifyStyle_CWnd__SAHPEAUHWND____KKI_Z(
+        pThis->m_hWnd, dwRemove, dwAdd, nFlags);
+}
+// Symbol: ?ModifyStyleEx@CWnd@@QEAAHKKI@Z
+extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
+    CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags)
+{
+    if (!pThis) {
+        return FALSE;
+    }
+    return impl__ModifyStyleEx_CWnd__SAHPEAUHWND____KKI_Z(
+        pThis->m_hWnd, dwRemove, dwAdd, nFlags);
+}
+extern "C" void MS_ABI impl__DevModeChange_CWinApp__QEAAXPEA_W_Z(CWinApp*, wchar_t*);
+extern "C" void MS_ABI impl__OnSettingChange_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" void MS_ABI impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(void*);
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[];
+
+// Symbol: ?OnDevModeChange@CWnd@@IEAAXPEA_W@Z
+extern "C" void MS_ABI impl__OnDevModeChange_CWnd__IEAAXPEA_W_Z(CWnd* self, wchar_t* device) {
+    self->OnDevModeChange(device);
+}
+// Symbol: ?OnDrawIconicThumbnailOrLivePreview@CWnd@@UEAAXAEAVCDC@@VCRect@@VCSize@@HAEAH@Z
+extern "C" void MS_ABI impl__OnDrawIconicThumbnailOrLivePreview_CWnd__UEAAXAEAVCDC__VCRect__VCSize__HAEAH_Z(
+    CWnd* pThis, CDC* pDC, CRect rc, CSize sz, int bDwmEnabled, int* bUpdateDwm)
+{
+    (void)rc;
+    (void)sz;
+    (void)bDwmEnabled;
+    (void)bUpdateDwm;
+    if (!pThis || !pThis->m_hWnd) {
+        return;
+    }
+    HDC hdc = pDC ? pDC->GetSafeHdc() : nullptr;
+    ::SendMessageW(pThis->m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(hdc), 0x1E);
+}
+// Symbol: ?OnGesturePan@CWnd@@MEAAHVCPoint@@0@Z
+extern "C" int MS_ABI impl__OnGesturePan_CWnd__MEAAHVCPoint__0_Z(
+    CWnd* pThis, CPoint pt, CPoint pt2)
+{
+    (void)pt;
+    (void)pt2;
+    if (!pThis) {
+        return FALSE;
+    }
+    return FALSE;  // default: not handled
+}
+// Symbol: ?OnGesturePressAndTap@CWnd@@MEAAHVCPoint@@J@Z
+extern "C" int MS_ABI impl__OnGesturePressAndTap_CWnd__MEAAHVCPoint__J_Z(
+    CWnd* pThis, CPoint pt, long dwExtraInfo)
+{
+    (void)pt;
+    (void)dwExtraInfo;
+    if (!pThis) {
+        return FALSE;
+    }
+    return FALSE;  // default: not handled
+}
+// Symbol: ?OnGestureRotate@CWnd@@MEAAHVCPoint@@N@Z
+extern "C" int MS_ABI impl__OnGestureRotate_CWnd__MEAAHVCPoint__N_Z(
+    CWnd* pThis, CPoint pt, double dblRotate)
+{
+    (void)pt;
+    (void)dblRotate;
+    if (!pThis) {
+        return FALSE;
+    }
+    return FALSE;  // default: not handled
+}
+// Symbol: ?OnGestureTwoFingerTap@CWnd@@MEAAHVCPoint@@@Z
+extern "C" int MS_ABI impl__OnGestureTwoFingerTap_CWnd__MEAAHVCPoint___Z(
+    CWnd* pThis, CPoint pt)
+{
+    (void)pt;
+    if (!pThis) {
+        return FALSE;
+    }
+    return FALSE;  // default: not handled
+}
+// Symbol: ?OnGestureZoom@CWnd@@MEAAHVCPoint@@J@Z
+extern "C" int MS_ABI impl__OnGestureZoom_CWnd__MEAAHVCPoint__J_Z(
+    CWnd* pThis, CPoint pt, long dwFactor)
+{
+    (void)pt;
+    (void)dwFactor;
+    if (!pThis) {
+        return FALSE;
+    }
+    return FALSE;  // default: not handled
+}
+// Symbol: ?OnTouchInput@CWnd@@MEAAHVCPoint@@HHPEAUtagTOUCHINPUT@@@Z
+extern "C" int MS_ABI impl__OnTouchInput_CWnd__MEAAHVCPoint__HHPEAUtagTOUCHINPUT___Z(
+    CWnd* pThis, CPoint pt, int nInputNumber, int nTouchInputs, TOUCHINPUT* pInput)
+{
+    (void)pt;
+    (void)nInputNumber;
+    (void)nTouchInputs;
+    (void)pInput;
+    if (!pThis) {
+        return FALSE;
+    }
+    return FALSE;  // default: not handled
+}
+// Symbol: ?RemoveRadioCheckFromGroup@CWnd@@QEBAXPEBUCOleControlSiteOrWnd@@@Z
+extern "C" void MS_ABI impl__RemoveRadioCheckFromGroup_CWnd__QEBAXPEBUCOleControlSiteOrWnd___Z(
+    CWnd* pThis, const COleControlSiteOrWnd* pSiteOrWnd)
+{
+    (void)pSiteOrWnd;
+    if (!pThis || !pThis->m_hWnd) {
+        return;
+    }
+    for (HWND hChild = ::GetWindow(pThis->m_hWnd, GW_CHILD);
+         hChild;
+         hChild = ::GetWindow(hChild, GW_HWNDNEXT)) {
+        DWORD style = static_cast<DWORD>(::GetWindowLongPtrW(hChild, GWL_STYLE));
+        if (style & BS_AUTORADIOBUTTON) {
+            ::SendMessageW(hChild, BM_SETCHECK, BST_UNCHECKED, 0);
+        }
+    }
+}
+// Symbol: ?ScrollWindowEx@CWnd@@QEAAHHHPEBUtagRECT@@0PEAVCRgn@@PEAU2@I@Z
+extern "C" int MS_ABI impl__ScrollWindowEx_CWnd__QEAAHHHPEBUtagRECT__0PEAVCRgn__PEAU2_I_Z(
+    CWnd* pThis, int X, int Y, const RECT* lpRectScroll, const RECT* lpRectClip,
+    CRgn* prgnUpdate, RECT* lpRectUpdate, unsigned int uiFlags)
+{
+    if (!pThis) {
+        return FALSE;
+    }
+    return pThis->ScrollWindowEx(X, Y, lpRectScroll, lpRectClip,
+                                 prgnUpdate, lpRectUpdate, uiFlags);
+}
+// Symbol: ?SetProperty@CWnd@@QEAAXJGZZ
+extern "C" void MS_ABI impl__SetProperty_CWnd__QEAAXJGZZ(CWnd* self, DISPID id, unsigned type, ...) {
+    va_list args;
+    va_start(args, type);
+    SetSiteProperty(self->m_pCtrlSite, id, static_cast<VARTYPE>(type), args);
+    va_end(args);
+}
+// CWnd::GetMenu
+// Symbol: ?GetMenu@CWnd@@UEBAPEAVCMenu@@XZ
+// Ordinal: 5723
+extern "C" CMenu* MS_ABI impl__GetMenu_CWnd__UEBAPEAVCMenu__XZ(const CWnd* pThis) {
+    if (!pThis || !pThis->m_hWnd) {
+        return nullptr;
+    }
+    HMENU hMenu = ::GetMenu(pThis->m_hWnd);
+    return FromHandleTemp(hMenu);
+}
+// CWnd::SetMenu
+// Symbol: ?SetMenu@CWnd@@UEAAHPEAVCMenu@@@Z
+// Ordinal: 13354
+extern "C" int MS_ABI impl__SetMenu_CWnd__UEAAHPEAVCMenu___Z(CWnd* pThis, CMenu* pMenu) {
+    if (!pThis || !pThis->m_hWnd) return FALSE;
+    HMENU hMenu = pMenu ? pMenu->m_hMenu : nullptr;
+    return ::SetMenu(pThis->m_hWnd, hMenu);
+}
+// Symbol: ?GetThisClass@CWnd@@SAPEAUCRuntimeClass@@XZ
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWnd__SAPEAUCRuntimeClass__XZ() {
+    return &CWnd::classCWnd;
+}
+// Symbol: ?GetRuntimeClass@CWnd@@UEBAPEAUCRuntimeClass@@XZ
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CWnd__UEBAPEAUCRuntimeClass__XZ(const CWnd* pThis) {
+    return CWnd::GetThisClass();
+}
+// Symbol: ?ShowWindow@CWnd@@QEAAHH@Z
+extern "C" int MS_ABI impl__ShowWindow_CWnd__QEAAHH_Z(CWnd* pThis, int nCmdShow) {
+    return pThis->ShowWindow(nCmdShow);
+}
+// CWnd::EnableWindow
+// Symbol: ?PreCreateWindow@CWnd@@UEAAHAEAUtagCREATESTRUCTW@@@Z
+extern "C" int MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
+    CWnd*, CREATESTRUCTW& cs)
+{
+    if (!cs.lpszClass) {
+        impl__AfxEndDeferRegisterClass__YAHJ_Z(1);
+        cs.lpszClass = L"AfxWnd140u";
+    }
+    return TRUE;
+}
+// CWnd::MoveWindow
+// Symbol: ?MoveWindow@CWnd@@QEAAXHHHHH@Z
+extern "C" void MS_ABI impl__MoveWindow_CWnd__QEAAXHHHHH_Z(
+    CWnd* pThis, int x, int y, int nWidth, int nHeight, int bRepaint) {
+    if (pThis && pThis->m_hWnd) {
+        ::MoveWindow(pThis->m_hWnd, x, y, nWidth, nHeight, bRepaint);
+    }
+}
+// CWnd::SetWindowTextW
+// Symbol: ?SetWindowTextW@CWnd@@QEAAXPEB_W@Z
+extern "C" void MS_ABI impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(
+    CWnd* pThis, const wchar_t* lpszString) {
+    if (pThis && pThis->m_hWnd) {
+        ::SetWindowTextW(pThis->m_hWnd, lpszString ? lpszString : L"");
+    }
+}
+// CWnd::GetWindowTextW
+// Symbol: ?GetWindowTextW@CWnd@@QEBAHPEA_WH@Z
+extern "C" int MS_ABI impl__GetWindowTextW_CWnd__QEBAHPEA_WH_Z(
+    const CWnd* pThis, wchar_t* lpszStringBuf, int nMaxCount) {
+    if (!pThis || !pThis->m_hWnd || !lpszStringBuf || nMaxCount <= 0) {
+        if (lpszStringBuf && nMaxCount > 0) {
+            lpszStringBuf[0] = L'\0';
+        }
+        return 0;
+    }
+    return ::GetWindowTextW(pThis->m_hWnd, lpszStringBuf, nMaxCount);
+}
+// CWnd::GetWindowTextW (CString& overload)
+// Symbol: ?GetWindowTextW@CWnd@@QEBAXAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
+extern "C" void MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CWnd* pThis, CString* rString) {
+    if (!rString) {
+        return;
+    }
+    if (!pThis || !pThis->m_hWnd) {
+        rString->Empty();
+        return;
+    }
+    int length = ::GetWindowTextLengthW(pThis->m_hWnd);
+    if (length <= 0) {
+        rString->Empty();
+        return;
+    }
+    // GetBuffer(length + 1) to accommodate null terminator for GetWindowTextW
+    wchar_t* buffer = rString->GetBuffer(length + 1);
+    ::GetWindowTextW(pThis->m_hWnd, buffer, length + 1);
+    // Not every window returns the number of characters: a masked edit returns bytes.
+    rString->ReleaseBuffer();
+}
+// CWnd::GetWindowTextLengthW
+// Symbol: ?GetWindowTextLengthW@CWnd@@QEBAHXZ
+extern "C" int MS_ABI impl__GetWindowTextLengthW_CWnd__QEBAHXZ(const CWnd* pThis) {
+    if (!pThis || !pThis->m_hWnd) {
+        return 0;
+    }
+    return ::GetWindowTextLengthW(pThis->m_hWnd);
+}
+// Symbol: ?GetDescendantWindow@CWnd@@SAPEAV1@PEAUHWND__@@HH@Z
+extern "C" CWnd* MS_ABI impl__GetDescendantWindow_CWnd__SAPEAV1_PEAUHWND____HH_Z(
+    HWND hWnd, int nID, int bOnlyPerm) {
+    return static_cast<CWnd*>(CWnd::GetDescendantWindow(hWnd, nID, bOnlyPerm));
+}
+// Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
+    CWnd* pThis,
+    const GUID& clsid,
+    const WCHAR* pWindowName,
+    DWORD dwStyle,
+    const RECT& rect,
+    CWnd* pParentWnd,
+    UINT nID,
+    CFile* pPersist,
+    int bStorage,
+    WCHAR* pLicKey) {
+    return pThis && pThis->CreateControl(clsid, pWindowName, dwStyle, rect, pParentWnd, nID,
+                                          pPersist, bStorage, pLicKey);
+}
+// Symbol: ?CreateControl@CWnd@@QEAAHAEBU_GUID@@PEB_WKPEBUtagPOINT@@PEBUtagSIZE@@PEAV1@IPEAVCFile@@HPEA_W@Z
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHAEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__PEAV1_IPEAVCFile__HPEA_W_Z(
+    CWnd* pThis,
+    const GUID& clsid,
+    const WCHAR* pWindowName,
+    DWORD dwStyle,
+    const POINT* pPoint,
+    const SIZE* pSize,
+    CWnd* pParentWnd,
+    UINT nID,
+    CFile* pPersist,
+    int bStorage,
+    WCHAR* pLicKey) {
+    return pThis && pThis->CreateControl(clsid, pWindowName, dwStyle, pPoint, pSize, pParentWnd, nID,
+                                          pPersist, bStorage, pLicKey);
+}
+// Symbol: ?CreateControl@CWnd@@QEAAHPEB_W0KAEBUtagRECT@@PEAV1@IPEAVCFile@@HPEA_W@Z
+extern "C" int MS_ABI impl__CreateControl_CWnd__QEAAHPEB_W0KAEBUtagRECT__PEAV1_IPEAVCFile__HPEA_W_Z(
+    CWnd* pThis,
+    const WCHAR* lpszClass,
+    const WCHAR* pWindowName,
+    DWORD dwStyle,
+    const RECT& rect,
+    CWnd* pParentWnd,
+    UINT nID,
+    CFile* pPersist,
+    int bStorage,
+    WCHAR* pLicKey) {
+    return pThis && pThis->CreateControl(lpszClass, pWindowName, dwStyle, rect, pParentWnd, nID,
+                                          pPersist, bStorage, pLicKey);
+}
+// Symbol: ?GetDlgItemTextW@CWnd@@QEBAHHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
+extern "C" int MS_ABI impl__GetDlgItemTextW_CWnd__QEBAHHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CWnd* pThis, int nID, CString* rString) {
+    if (!rString) {
+        return 0;
+    }
+    rString->Empty();
+    if (!pThis || !pThis->m_hWnd) {
+        return 0;
+    }
+
+    HWND hItem = ::GetDlgItem(pThis->m_hWnd, nID);
+    int length = hItem ? ::GetWindowTextLengthW(hItem) : 0;
+    if (length <= 0) {
+        return 0;
+    }
+
+    wchar_t* buffer = rString->GetBuffer(length + 1);
+    int copied = ::GetWindowTextW(hItem, buffer, length + 1);
+    rString->ReleaseBuffer(copied > 0 ? copied : 0);
+    return copied > 0 ? copied : 0;
+}
+// Symbol: ?IsFrameWnd@CWnd@@UEBAHXZ
+extern "C" int MS_ABI impl__IsFrameWnd_CWnd__UEBAHXZ(const CWnd* pThis) {
+    return (pThis && dynamic_cast<const CFrameWnd*>(pThis) != nullptr) ? TRUE : FALSE;
+}
+// Symbol: ?OnAmbientProperty@CWnd@@UEAAHPEAVCOleControlSite@@JPEAUtagVARIANT@@@Z
+extern "C" int MS_ABI impl__OnAmbientProperty_CWnd__UEAAHPEAVCOleControlSite__JPEAUtagVARIANT___Z(
+    CWnd* pThis, COleControlSite* pSite, long dispid, VARIANT* pVar)
+{
+    if (!pThis || !pVar) return FALSE;
+    auto* container = pThis->m_pCtrlCont;
+    if (!container && pSite) container = pSite->m_pCtrlCont;
+    return container && container->GetAmbientProp(pSite, dispid, pVar);
+}
+// Symbol: ?OnToolHitTest@CWnd@@UEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
+extern "C" LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
+    const CWnd* pThis, CPoint point, TOOLINFOW* pTI) {
+    HWND window = pThis ? pThis->GetSafeHwnd() : nullptr;
+    if (!window) return -1;
+
+    HWND child = ::RealChildWindowFromPoint(window, point);
+    if (child == window) return -1;
+    if (!child) {
+        POINT screen = point;
+        ::ClientToScreen(window, &screen);
+        for (auto item = ::GetWindow(window, GW_CHILD); item; item = ::GetWindow(item, GW_HWNDNEXT)) {
+            if (::GetDlgCtrlID(item) == 0xffff || !(::GetWindowLongW(item, GWL_STYLE) & WS_VISIBLE))
+                continue;
+            RECT bounds{};
+            if (::GetWindowRect(item, &bounds) && ::PtInRect(&bounds, screen)) child = item;
+        }
+    }
+    if (!child) return -1;
+
+    const UINT id = ::GetDlgCtrlID(child);
+    if (pTI && pTI->cbSize >= offsetof(TOOLINFOW, lpReserved)) {
+        pTI->hwnd = window;
+        pTI->uId = reinterpret_cast<UINT_PTR>(child);
+        pTI->lpszText = LPSTR_TEXTCALLBACKW;
+        pTI->uFlags |= TTF_IDISHWND;
+        if (!(::SendMessageW(child, WM_GETDLGCODE, 0, 0) & DLGC_BUTTON)) {
+            constexpr UINT notButton = 0x80000000u;
+            pTI->uFlags |= notButton | TTF_CENTERTIP;
+        }
+    }
+    return id;
+}
+// Symbol: ?PreSubclassWindow@CWnd@@UEAAXXZ
+extern "C" void MS_ABI impl__PreSubclassWindow_CWnd__UEAAXXZ(CWnd* pThis) {
+    CWnd_PreSubclassWindowCompat(pThis);
+}
+
+// Symbol: ?OnCommand@CWnd@@MEAAH_K_J@Z
+extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd* pThis, WPARAM wParam, LPARAM lParam) {
+    const UINT id = LOWORD(wParam);
+    if (!id) return FALSE;
+    int code = HIWORD(wParam);
+    if (const auto control = reinterpret_cast<HWND>(lParam)) {
+        // UpdateData changes the controls of this window. Handlers must not read them back meanwhile.
+        const auto* thread = AfxGetThreadState();
+        if (thread && thread->m_hLockoutNotifyWindow == pThis->m_hWnd) return TRUE;
+        // The control may handle its own notification (ON_CONTROL_REFLECT).
+        if (CWnd::ReflectLastMsg(control, nullptr)) return TRUE;
+    } else {
+        // A disabled command is not carried out, also when it comes from an accelerator.
+        CTestCmdUI state;
+        state.m_nID = id;
+        pThis->OnCmdMsg(id, CN_UPDATE_COMMAND_UI, &state, nullptr);
+        if (!state.m_bEnabled) return TRUE;
+        code = CN_COMMAND;
+    }
+    return pThis->OnCmdMsg(id, code, nullptr, nullptr);
+}
+// Symbol: ?OnFinalRelease@CWnd@@UEAAXXZ
+extern "C" void MS_ABI impl__OnFinalRelease_CWnd__UEAAXXZ(CWnd* pThis) {
+    if (!pThis) {
+        return;
+    }
+
+    if (pThis->m_hWnd && ::IsWindow(pThis->m_hWnd)) {
+        // Release window resources as part of final COM/OLE lifetime transition.
+        if (!::DestroyWindow(pThis->m_hWnd)) {
+            pThis->PostNcDestroy();
+        }
+        return;
+    }
+
+    pThis->PostNcDestroy();
+}
+namespace {
+// An ON_NOTIFY entry receives the address of this pair via OnCmdMsg.
+struct WindowNotification {
+    LRESULT* result;
+    NMHDR* header;
+};
+}
+
+// Symbol: ?OnNotify@CWnd@@MEAAH_K_JPEA_J@Z
+extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd* self, WPARAM, LPARAM lp, LRESULT* result) {
+    auto* header = reinterpret_cast<NMHDR*>(lp);
+    if (!self || !header || !header->hwndFrom) return FALSE;
+    auto* thread = AfxGetThreadState();
+    if (thread && thread->m_hLockoutNotifyWindow == self->m_hWnd) return TRUE;
+    LRESULT ignored = 0;
+    if (!result) result = &ignored;
+    const auto id = static_cast<UINT>(::GetDlgCtrlID(header->hwndFrom));
+    const auto code = MAKELONG(header->code, WM_NOTIFY);
+    if (CWnd::ReflectLastMsg(header->hwndFrom, result)) return TRUE;
+    WindowNotification notify{result, header};
+    return self->OnCmdMsg(id, code, &notify, nullptr);
+}
+void CWnd::CancelToolTips(int p0)
+{
+    bool enabled = p0 != FALSE;
+    std::lock_guard<std::mutex> lock(g_wndStateMutex);
+    for (auto& it : g_wndRuntimeStates) {
+        it.second.toolTipsEnabled = enabled;
+        if (!enabled) {
+            it.second.trackingToolTipsEnabled = false;
+        }
+    }
+}
+CObject* CWnd::CreateObject()
+{
+    return new(std::nothrow) CWnd();
+}
+void* CWnd::GetDescendantWindow(HWND parent, int id, int permanent) {
+    if (!parent) return nullptr;
+    HWND match = ::GetDlgItem(parent, id);
+    if (match) {
+        if (::GetWindow(match, GW_CHILD))
+            if (auto* nested = GetDescendantWindow(match, id, permanent)) return nested;
+        if (!permanent) return CWnd::FromHandle(match);
+        if (auto* child = impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(match)) return child;
+    }
+    for (HWND item = ::GetWindow(parent, GW_CHILD); item; item = ::GetWindow(item, GW_HWNDNEXT)) {
+        if (item != match)
+            if (auto* nested = GetDescendantWindow(item, id, permanent)) return nested;
+    }
+    return nullptr;
+}
+int CWnd::GrayCtlColor(HDC p0, HWND p1, UINT p2, HBRUSH p3, DWORD p4)
+{
+    if (!p0 || !p1) {
+        return FALSE;
+    }
+
+    // MFC historically uses a light gray brush for controls that request gray
+    // disabled color treatment while preserving default text colors.
+    COLORREF textColor = ::GetSysColor(COLOR_WINDOWTEXT);
+    COLORREF backColor = ::GetSysColor(COLOR_3DFACE);
+    if (p4) {
+        textColor = ::GetSysColor(COLOR_GRAYTEXT);
+        backColor = RGB(240, 240, 240);
+    }
+
+    switch (p2) {
+        case WM_CTLCOLORMSGBOX:
+        case WM_CTLCOLOREDIT:
+        case WM_CTLCOLORLISTBOX:
+        case WM_CTLCOLORSTATIC:
+            break;
+        default:
+            break;
+    }
+    ::SetTextColor(p0, textColor);
+    ::SetBkColor(p0, backColor);
+    (void)p1;
+    (void)p3;
+    return TRUE;
+}
+int CWnd::ModifyStyle(HWND p0, DWORD p1, DWORD p2, UINT p3)
+{
+    if (!p0) {
+        return FALSE;
+    }
+
+    ::SetLastError(0);
+    LONG_PTR style = ::GetWindowLongPtrW(p0, GWL_STYLE);
+    if (style == 0 && ::GetLastError() != 0) {
+        return FALSE;
+    }
+    LONG_PTR newStyle = (style & ~static_cast<LONG_PTR>(p1)) | static_cast<LONG_PTR>(p2);
+    if (newStyle == style) {
+        return TRUE;
+    }
+
+    ::SetLastError(0);
+    LONG_PTR prevStyle = ::SetWindowLongPtrW(p0, GWL_STYLE, newStyle);
+    if (prevStyle == 0 && ::GetLastError() != 0) {
+        return FALSE;
+    }
+    if (p3 != 0) {
+        if (!::SetWindowPos(p0, nullptr, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+int CWnd::ModifyStyleEx(HWND p0, DWORD p1, DWORD p2, UINT p3)
+{
+    if (!p0) {
+        return FALSE;
+    }
+
+    ::SetLastError(0);
+    LONG_PTR style = ::GetWindowLongPtrW(p0, GWL_EXSTYLE);
+    if (style == 0 && ::GetLastError() != 0) {
+        return FALSE;
+    }
+    LONG_PTR newStyle = (style & ~static_cast<LONG_PTR>(p1)) | static_cast<LONG_PTR>(p2);
+    if (newStyle == style) {
+        return TRUE;
+    }
+
+    ::SetLastError(0);
+    LONG_PTR prevStyle = ::SetWindowLongPtrW(p0, GWL_EXSTYLE, newStyle);
+    if (prevStyle == 0 && ::GetLastError() != 0) {
+        return FALSE;
+    }
+    if (p3 != 0) {
+        if (!::SetWindowPos(p0, nullptr, 0, 0, 0, 0,
+                            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED)) {
+            return FALSE;
+        }
+    }
+    return TRUE;
+}
+int CWnd::ReflectLastMsg(HWND p0, LONGLONG* p1)
+{
+    CWnd* pWnd = p0 ? impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(p0) : nullptr;
+    if (!pWnd) {
+        if (p1) {
+            *p1 = 0;
+        }
+        return FALSE;
+    }
+    return pWnd->SendChildNotifyLastMsg(p1);
+}
+
+void CWnd::ActivateTopParent()
+{
+    if (!m_hWnd) {
+        return;
+    }
+    CWnd* top=GetTopLevelParent();
+    HWND hTop=top ? top->GetSafeHwnd() : nullptr;
+    if (!hTop) {
+        return;
+    }
+    ::SetActiveWindow(hTop);
+    ::SetForegroundWindow(hTop);
+}
+void CWnd::AttachControlSite(COleControlSite* site, UINT id)
+{
+    if (m_pCtrlSite && m_pCtrlSite->m_pWndCtrl == this) m_pCtrlSite->m_pWndCtrl = nullptr;
+    if (site) {
+        if (site->m_pWndCtrl && site->m_pWndCtrl->m_pCtrlSite == site)
+            site->m_pWndCtrl->m_pCtrlSite = nullptr;
+        site->m_pWndCtrl = this;
+        site->m_nID = id;
+    }
+    m_pCtrlSite = site;
+}
+void CWnd::BindDefaultProperty(long id, WORD type, const WCHAR* field, void* source) {
+    if (!m_pCtrlSite) return;
+    using Bind = void (MS_ABI*)(COleControlSite*, DISPID, VARTYPE, const WCHAR*, CWnd*);
+    openmfc::detail::WindowSlot<Bind>(m_pCtrlSite, 48)(
+        m_pCtrlSite, id, type, field, static_cast<CWnd*>(source));
+}
+
+void CWnd::BindProperty(long id, void* source) {
+    if (!m_pCtrlSite) return;
+    using Bind = void (MS_ABI*)(COleControlSite*, DISPID, CWnd*);
+    openmfc::detail::WindowSlot<Bind>(m_pCtrlSite, 49)(m_pCtrlSite, id, static_cast<CWnd*>(source));
+}
+void CWnd::CenterWindow(void* p0)
+{
+    if (!m_hWnd) {
+        return;
+    }
+
+    HWND hParent = nullptr;
+    if (p0) {
+        if (::IsWindow(reinterpret_cast<HWND>(p0))) {
+            hParent = static_cast<HWND>(p0);
+        } else if (auto* pWnd = static_cast<CWnd*>(p0)) {
+            hParent = pWnd->m_hWnd;
+        }
+    }
+
+    if (!hParent) {
+        hParent = ::GetParent(m_hWnd);
+    }
+    if (!hParent) {
+        hParent = ::GetDesktopWindow();
+    }
+
+    RECT rcParent;
+    RECT rcWindow;
+    if (!::GetWindowRect(m_hWnd, &rcWindow) || !::GetWindowRect(hParent, &rcParent)) {
+        return;
+    }
+
+    int width = rcWindow.right - rcWindow.left;
+    int height = rcWindow.bottom - rcWindow.top;
+    int x = rcParent.left + ((rcParent.right - rcParent.left - width) / 2);
+    int y = rcParent.top + ((rcParent.bottom - rcParent.top - height) / 2);
+
+    ::SetWindowPos(m_hWnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+void CWnd::CheckDlgButton(int p0, UINT p1)
+{
+    if (!m_hWnd) {
+        return;
+    }
+    ::CheckDlgButton(m_hWnd, p0, p1);
+}
+void CWnd::CheckRadioButton(int p0, int p1, int p2)
+{
+    if (!m_hWnd) {
+        return;
+    }
+    for (int controlId = p0; controlId <= p1; ++controlId) {
+        HWND hCtrl = ::GetDlgItem(m_hWnd, controlId);
+        if (!hCtrl) {
+            continue;
+        }
+        ::SendMessageW(hCtrl, BM_SETCHECK, (controlId == p2) ? BST_CHECKED : BST_UNCHECKED, 0);
+    }
+}
+
+extern "C" BOOL MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+    COleControlContainer*, CWnd*, const GUID*, LPCWSTR, DWORD, const POINT*, const SIZE*, UINT,
+    CFile*, BOOL, BSTR, COleControlSite**);
+extern "C" BOOL MS_ABI impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(
+    COleControlContainer*, CWnd*, const void*, DWORD, const POINT*, const SIZE*, UINT);
+
+BOOL CWnd::CreateControl(REFCLSID clsid, LPCWSTR name, DWORD style, const RECT& rect, CWnd* parent,
+                         UINT id, CFile* file, BOOL storage, BSTR license)
+{
+    const POINT point{rect.left, rect.top};
+    const SIZE size{rect.right - rect.left, rect.bottom - rect.top};
+    return CreateControl(clsid, name, style, &point, &size, parent, id, file, storage, license);
+}
+
+BOOL CWnd::CreateControl(REFCLSID clsid, LPCWSTR name, DWORD style, const POINT* point,
+                         const SIZE* size, CWnd* parent, UINT id, CFile* file, BOOL storage, BSTR license)
+{
+    if (!parent || !parent->InitControlContainer(FALSE)) return FALSE;
+    return impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBU_GUID__PEB_WKPEBUtagPOINT__PEBUtagSIZE__IPEAVCFile__HPEA_WPEAPEAVCOleControlSite___Z(
+        parent->m_pCtrlCont, this, &clsid, name, style, point, size, id, file, storage, license, nullptr);
+}
+
+BOOL CWnd::CreateControl(const CControlCreationInfo& info, DWORD style, const POINT* point,
+                         const SIZE* size, CWnd* parent, UINT id)
+{
+    if (!parent || !parent->InitControlContainer(FALSE)) return FALSE;
+    return impl__CreateControl_COleControlContainer__QEAAHPEAVCWnd__AEBVCControlCreationInfo__KPEBUtagPOINT__PEBUtagSIZE__I_Z(
+        parent->m_pCtrlCont, this, &info, style, point, size, id);
+}
+
+BOOL CWnd::CreateControl(LPCWSTR progId, LPCWSTR name, DWORD style, const RECT& rect,
+                         CWnd* parent, UINT id, CFile* file, BOOL storage, BSTR license)
+{
+    if (!progId) return FALSE;
+    CLSID clsid{};
+    HRESULT hr = (*progId == L'{') ? ::CLSIDFromString(progId, &clsid) : ::CLSIDFromProgID(progId, &clsid);
+    return SUCCEEDED(hr) && CreateControl(clsid, name, style, rect, parent, id, file, storage, license);
+}
+
+BOOL CWnd::CreateControlContainer(COleControlContainer** result)
+{
+    if (!result) return FALSE;
+    *result = nullptr; // The default site factory is selected by InitControlContainer.
+    return TRUE;
+}
+
+LONGLONG CWnd::DefWindowProcW(UINT p0, ULONGLONG p1, LONGLONG p2)
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    if (m_pfnSuper) {
+        return ::CallWindowProcW(m_pfnSuper, m_hWnd, p0, p1, p2);
+    }
+    return impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(this, p0, p1, p2);
+}
+int CWnd::EnableToolTips(int p0)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+    GetWindowRuntimeState(this).toolTipsEnabled = p0 != FALSE;
+    return TRUE;
+}
+int CWnd::EnableTrackingToolTips(int p0)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+    GetWindowRuntimeState(this).trackingToolTipsEnabled = p0 != FALSE;
+    return TRUE;
+}
+void CWnd::FilterToolTipMessage(MSG* p0)
+{
+    if (!p0 || !m_hWnd) {
+        return;
+    }
+    if (!GetWindowRuntimeState(this).toolTipsEnabled) {
+        return;
+    }
+    if (p0->message == WM_MOUSEMOVE || p0->message == WM_LBUTTONUP || p0->message == WM_RBUTTONUP) {
+        ::SendMessageW(m_hWnd, WM_MOUSEMOVE, p0->wParam, p0->lParam);
+    }
+}
+void* CWnd::FindSiteOrWnd(const COleControlSiteOrWnd* item) const
+{
+    if (!m_pCtrlCont || !item) return nullptr;
+    return m_pCtrlCont->m_listSitesOrWnds.Find(const_cast<COleControlSiteOrWnd*>(item)).pNode;
+}
+
+void* CWnd::FindSiteOrWndWithFocus() const
+{
+    if (!m_pCtrlCont) return nullptr;
+    const auto& items = m_pCtrlCont->m_listSitesOrWnds;
+    const HWND focus = ::GetFocus();
+    for (auto pos = items.GetHeadPosition(); pos != nullptr;) {
+        const auto here = pos;
+        auto* item = static_cast<COleControlSiteOrWnd*>(items.GetNext(pos));
+        if (item && ((focus && item->GetSafeHwnd() == focus) ||
+            (item->m_pSite && item->m_pSite == m_pCtrlCont->m_pSiteFocus)))
+            return here.pNode;
+    }
+    return nullptr;
+}
+
+long CWnd::GetAccessibilityHitTest(long p0, long p1, VARIANT* p2)
+{
+    if (!m_hWnd || !p2) {
+        return 0;
+    }
+    // Default to returning self unless a child window explicitly owns the point.
+    POINT pt = {p0, p1};
+    ::ClientToScreen(m_hWnd, &pt);
+
+    VARIANT result = {};
+    result.vt = VT_I4;
+    result.lVal = 0; // CHILDID_SELF
+
+    HWND hHit = ::WindowFromPoint(pt);
+    if (hHit && hHit != m_hWnd) {
+        HWND hChild = ::GetWindow(m_hWnd, GW_CHILD);
+        while (hChild) {
+            RECT rc{};
+            if (::GetWindowRect(hChild, &rc) && pt.x >= rc.left && pt.x < rc.right && pt.y >= rc.top && pt.y < rc.bottom) {
+                result.lVal = static_cast<long>(::GetDlgCtrlID(hChild));
+                break;
+            }
+            hChild = ::GetWindow(hChild, GW_HWNDNEXT);
+        }
+    }
+
+    *p2 = result;
+    return 0;
+}
+long CWnd::GetAccessibilityLocation(VARIANT p0, long* p1, long* p2, long* p3, long* p4)
+{
+    if (!m_hWnd || !p1 || !p2 || !p3 || !p4) {
+        return 0;
+    }
+
+    HWND hTarget = m_hWnd;
+    if (p0.vt == VT_I4 && p0.lVal > 0) {
+        hTarget = ::GetDlgItem(m_hWnd, static_cast<int>(p0.lVal));
+    }
+    if (!hTarget) {
+        return 0;
+    }
+
+    RECT rc{};
+    if (!::GetWindowRect(hTarget, &rc)) {
+        return 0;
+    }
+    *p1 = rc.left;
+    *p2 = rc.top;
+    *p3 = rc.right;
+    *p4 = rc.bottom;
+    return 0;
+}
+long CWnd::GetAccessibleChild(VARIANT p0, IDispatch** p1)
+{
+    if (!p1) {
+        return 0;
+    }
+    *p1 = nullptr;
+
+    if (!m_hWnd) {
+        return 0;
+    }
+
+    // Child enumeration for accessibility can return NULL for unsupported children.
+    // We expose child HWND/ID data through VARIANT, while there is no concrete
+    // IDispatch wrapper in this clean-room port, so return S_FALSE by not
+    // producing a dispatch pointer.
+    (void)p0;
+    return 0;
+}
+long CWnd::GetAccessibleChildCount()
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    long count = 0;
+    for (HWND hChild = ::GetWindow(m_hWnd, GW_CHILD); hChild; hChild = ::GetWindow(hChild, GW_HWNDNEXT)) {
+        ++count;
+    }
+    return count;
+}
+long CWnd::GetAccessibleName(VARIANT p0, WCHAR** p1)
+{
+    (void)p0;
+    if (!p1) {
+        return 0;
+    }
+
+    *p1 = nullptr;
+    if (!m_hWnd) {
+        return 0;
+    }
+    int len = ::GetWindowTextLengthW(m_hWnd);
+    if (len <= 0) {
+        return 0;
+    }
+    ++len;
+    WCHAR* text = static_cast<WCHAR*>(::CoTaskMemAlloc(static_cast<size_t>(len) * sizeof(WCHAR)));
+    if (!text) {
+        return 0;
+    }
+    int copied = ::GetWindowTextW(m_hWnd, text, len);
+    if (copied <= 0) {
+        ::CoTaskMemFree(text);
+        return 0;
+    }
+    text[copied] = L'\0';
+    *p1 = text;
+    return 1;
+}
+int CWnd::GetCheckedRadioButton(int p0, int p1) const
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    for (int id = p0; id <= p1; ++id) {
+        HWND hBtn = ::GetDlgItem(m_hWnd, id);
+        if (!hBtn) {
+            continue;
+        }
+        LRESULT check = ::SendMessageW(hBtn, BM_GETCHECK, 0, 0);
+        if (check == BST_CHECKED) {
+            return id;
+        }
+    }
+    return 0;
+}
+COleControlContainer* CWnd::GetControlContainer()
+{
+    return m_pCtrlCont;
+}
+IUnknown* CWnd::GetControlUnknown()
+{
+    return m_pCtrlSite ? m_pCtrlSite->m_pObject : nullptr;
+}
+int CWnd::GetDlgCtrlID() const
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    return static_cast<int>(::GetDlgCtrlID(m_hWnd));
+}
+UINT CWnd::GetDlgItemInt(int p0, int* p1, int p2) const
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    BOOL translated = FALSE;
+    UINT value = ::GetDlgItemInt(m_hWnd, p0, &translated, p2 != FALSE);
+    if (p1) {
+        *p1 = translated ? 1 : 0;
+    }
+    return value;
+}
+int CWnd::GetDlgItemTextW(int p0, void*& p1, void** p2, void* p3) const
+{
+    if (!m_hWnd || !p1) {
+        return 0;
+    }
+
+    HWND hItem = ::GetDlgItem(m_hWnd, p0);
+    if (!hItem) {
+        return 0;
+    }
+
+    // Backward-compatible "wide string" text extraction path:
+    // If p2 is provided as a pointer-to-pointer, return freshly allocated text.
+    int len = ::GetWindowTextLengthW(hItem);
+    if (len <= 0) {
+        *reinterpret_cast<void**>(p2) = nullptr;
+        return 0;
+    }
+
+    ++len;
+    WCHAR* text = static_cast<WCHAR*>(::CoTaskMemAlloc(static_cast<size_t>(len) * sizeof(WCHAR)));
+    if (!text) {
+        return 0;
+    }
+    int copied = ::GetWindowTextW(hItem, text, len);
+    if (copied <= 0) {
+        ::CoTaskMemFree(text);
+        text = nullptr;
+        copied = 0;
+    }
+
+    if (copied > 0) {
+        if (p3) {
+            // caller-provided destination pointer
+            auto* dest = static_cast<WCHAR*>(p3);
+            ::lstrcpynW(dest, text, static_cast<int>(copied + 1));
+        }
+        p1 = text;
+        if (p2) {
+            *reinterpret_cast<void**>(p2) = text;
+        }
+    } else {
+        if (p2) {
+            *reinterpret_cast<void**>(p2) = nullptr;
+        }
+    }
+    return copied;
+}
+int CWnd::GetDlgItemTextW(int p0, WCHAR* p1, int p2) const
+{
+    if (!m_hWnd || !p1 || p2 <= 0) {
+        return 0;
+    }
+    return ::GetDlgItemTextW(m_hWnd, p0, p1, p2);
+}
+IUnknown* CWnd::GetDSCCursor()
+{
+    return GetControlUnknown();
+}
+
+int CWnd::GetGestureConfig(CGestureConfig* config) {
+    if (!config) return FALSE;
+    if (!m_bGestureInited) {
+        CGestureConfig initial;
+        m_bGestureInited = TRUE;
+        SetGestureConfig(&initial);
+    }
+    UINT count = config->m_nConfigs;
+    return ::GetGestureConfig(m_hWnd, 0, 0, &count, config->m_pConfigs, sizeof(GESTURECONFIG));
+}
+
+namespace {
+COleControlSiteOrWnd* NavigateDialog(const CWnd* host, void* start, bool previous, bool tab) {
+    if (!host->m_pCtrlCont) return nullptr;
+    const auto& list = host->m_pCtrlCont->m_listSitesOrWnds;
+    if (list.IsEmpty()) return nullptr;
+    const auto focus = start ? nullptr : host->FindSiteOrWndWithFocus();
+    std::vector<COleControlSiteOrWnd*> order;
+    INT_PTR current = -1;
+    auto pos = list.GetHeadPosition();
+    while (pos != nullptr) {
+        const auto node = pos.pNode;
+        auto* item = static_cast<COleControlSiteOrWnd*>(list.GetNext(pos));
+        if (!item) continue;
+        if (item == start || node == focus) current = static_cast<INT_PTR>(order.size());
+        order.push_back(item);
+    }
+    if (current < 0) return nullptr;
+    INT_PTR first = 0, end = static_cast<INT_PTR>(order.size());
+    if (!tab) {
+        first = current;
+        while (first && !(order[first]->GetStyle() & WS_GROUP)) --first;
+        end = current + 1;
+        while (end < static_cast<INT_PTR>(order.size()) && !(order[end]->GetStyle() & WS_GROUP)) ++end;
+    }
+    for (INT_PTR checked = first; checked < end; ++checked) {
+        if (previous) current = current == first ? end - 1 : current - 1;
+        else current = current + 1 == end ? first : current + 1;
+        auto* entry = order[current];
+        DWORD style = entry->GetStyle();
+        if ((style & (WS_DISABLED | WS_VISIBLE)) != WS_VISIBLE) continue;
+        if (tab && !(style & WS_TABSTOP)) continue;
+        if (!tab && entry->m_hWnd && (::SendMessageW(entry->m_hWnd, WM_GETDLGCODE, 0, 0) & DLGC_STATIC))
+            continue;
+        return entry;
+    }
+    return nullptr;
+}
+}
+
+COleControlSiteOrWnd* CWnd::GetNextDlgGroupItem(void* current) const
+{
+    return NavigateDialog(this, current, false, false);
+}
+
+COleControlSiteOrWnd* CWnd::GetNextDlgTabItem(void* current, int previous) const
+{
+    return NavigateDialog(this, current, previous != FALSE, true);
+}
+
+_AFX_OCC_DIALOG_INFO* CWnd::GetOccDialogInfo() {
+    return nullptr;   // only dialogs have it
+}
+BOOL CWnd::SetOccDialogInfo(_AFX_OCC_DIALOG_INFO*) { return FALSE; }
+
+COleControlSite* CWnd::GetOleControlSite(UINT p0) const
+{
+    COleControlContainer* pContainer = const_cast<CWnd*>(this)->GetControlContainer();
+    if (!pContainer) {
+        return nullptr;
+    }
+    return pContainer->FindItem(p0);
+}
+
+
+COleControlSiteOrWnd* CWnd::GetPrevDlgGroupItem(void* current) const
+{
+    return NavigateDialog(this, current, true, false);
+}
+void CWnd::GetProperty(long id, WORD type, void* result) const {
+    if (m_pCtrlSite)
+        const_cast<CWnd*>(this)->InvokeHelper(id, DISPATCH_PROPERTYGET, type, result, nullptr);
+}
+
+long CWnd::GetWindowLessChildCount()
+{
+    if (!m_pCtrlCont) return 0;
+    long count = 0;
+    const auto& items = m_pCtrlCont->m_listSitesOrWnds;
+    for (auto pos = items.GetHeadPosition(); pos != nullptr;) {
+        auto* item = static_cast<COleControlSiteOrWnd*>(items.GetNext(pos));
+        if (item && item->m_pSite && item->m_pSite->m_bIsWindowless) ++count;
+    }
+    return count;
+}
+int CWnd::GetWindowPlacement(WINDOWPLACEMENT* p0) const
+{
+    if (!m_hWnd || !p0) {
+        return FALSE;
+    }
+    p0->length = sizeof(*p0);
+    return ::GetWindowPlacement(m_hWnd, p0);
+}
+long CWnd::GetWindowedChildCount()
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    long count = 0;
+    for (HWND hWnd = ::GetWindow(m_hWnd, GW_CHILD); hWnd; hWnd = ::GetWindow(hWnd, GW_HWNDNEXT)) {
+        ++count;
+    }
+    return count;
+}
+// Commands of a floating tool window that are meant for the frame it belongs to.
+int CWnd::HandleFloatingSysCommand(UINT command, INT_PTR lParam)
+{
+    const UINT type = command & 0xfff0;
+    CWnd* top = GetTopLevelParent();
+    if (type == SC_NEXTWINDOW || type == SC_PREVWINDOW) {
+        if (LOWORD(lParam) != VK_F6 || !top) return FALSE;
+        ::SetFocus(top->m_hWnd);
+        return TRUE;
+    }
+    if (type != SC_CLOSE && type != SC_KEYMENU) return FALSE;
+    // The key alone does not open the menu of the frame.
+    if (type == SC_KEYMENU && !lParam) return TRUE;
+    if (!top) return FALSE;
+
+    // The frame may destroy any of these windows.
+    const HWND window = m_hWnd, frame = top->m_hWnd, focus = ::GetFocus();
+    ::SetActiveWindow(frame);
+    ::SendMessageW(frame, WM_SYSCOMMAND, command, lParam);
+    if (::IsWindow(window)) ::SetActiveWindow(window);
+    if (::IsWindow(focus)) ::SetFocus(focus);
+    return TRUE;
+}
+int CWnd::InitControlContainer(int fromResource)
+{
+    if (!m_pCtrlCont) {
+        if (!CreateControlContainer(&m_pCtrlCont)) return FALSE;
+        if (!m_pCtrlCont) {
+            auto* manager = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_pOccManager;
+            m_pCtrlCont = manager ? manager->CreateContainer(this) : new COleControlContainer(this);
+        }
+        if (!m_pCtrlCont) return FALSE;
+        if (!fromResource) m_pCtrlCont->FillListSitesOrWnds(GetOccDialogInfo());
+    }
+    for (CWnd* current = this; current && !(current->m_nFlags & 0x100);) {
+        current->m_nFlags |= 0x100;
+        HWND parent = current->m_hWnd ? ::GetParent(current->m_hWnd) : nullptr;
+        if (!parent || !(::GetWindowLongW(parent, GWL_STYLE) & WS_CHILD)) break;
+        current = static_cast<CWnd*>(CWnd::FromHandlePermanent(parent));
+    }
+    return TRUE;
+}
+void CWnd::InvokeHelper(long id, WORD flags, WORD type, void* result, const BYTE* types, ...) {
+    va_list args;
+    va_start(args, types);
+    InvokeSite(m_pCtrlSite, id, flags, type, result, types, args);
+    va_end(args);
+}
+UINT CWnd::IsDlgButtonChecked(int p0) const
+{
+    if (!m_hWnd) {
+        return BST_UNCHECKED;
+    }
+    HWND hControl = ::GetDlgItem(m_hWnd, p0);
+    if (!hControl) {
+        return BST_UNCHECKED;
+    }
+    return static_cast<UINT>(::SendMessageW(hControl, BM_GETCHECK, 0, 0));
+}
+
+int CWnd::MessageBoxW(const WCHAR* p0, const WCHAR* p1, UINT p2)
+{
+    return static_cast<int>(::MessageBoxW(m_hWnd, p0, p1, p2));
+}
+LONGLONG CWnd::OnActivateTopLevel(ULONGLONG, LONGLONG) {
+    CancelToolTips(FALSE);
+    return 0;
+}
+int CWnd::OnCharToItem(UINT, CListBox* list, UINT) {
+    LRESULT result{};
+    if (list && list->SendChildNotifyLastMsg(&result)) return static_cast<int>(result);
+    return static_cast<int>(Default());
+}
+int CWnd::OnChildNotify(UINT message, ULONGLONG wParam, LONGLONG lParam, LONGLONG* result)
+{
+    return ReflectChildNotify(message, wParam, lParam, result);
+}
+int CWnd::OnCompareItem(int, COMPAREITEMSTRUCT* item) {
+    LRESULT result{};
+    if (item && ReflectLastMsg(item->hwndItem, &result)) return static_cast<int>(result);
+    return static_cast<int>(Default());
+}
+// The control may choose its colors itself (ON_WM_CTLCOLOR_REFLECT).
+HBRUSH CWnd::OnCtlColor(CDC*, void* control, UINT) {
+    LRESULT result = 0;
+    if (auto* window = static_cast<CWnd*>(control); window && window->SendChildNotifyLastMsg(&result))
+        return reinterpret_cast<HBRUSH>(result);
+    return reinterpret_cast<HBRUSH>(Default());
+}
+void CWnd::OnDeleteItem(int, DELETEITEMSTRUCT* item) {
+    if (!item || !ReflectLastMsg(item->hwndItem, nullptr)) Default();
+}
+namespace {
+void ForwardSettingsMessage(CWnd* wnd) {
+    if (!wnd->m_hWnd || (wnd->GetStyle() & WS_CHILD)) return;
+    const MSG* msg = CWnd::GetCurrentMessage();
+    if (msg) CWnd::SendMessageToDescendants(wnd->m_hWnd, msg->message, msg->wParam, msg->lParam, TRUE, TRUE);
+}
+} // namespace
+
+void CWnd::OnDevModeChange(wchar_t* device) {
+    CWinApp* app = AfxGetApp();
+    if (app && app->m_pMainWnd == this)
+        impl__DevModeChange_CWinApp__QEAAXPEA_W_Z(app, device);
+    ForwardSettingsMessage(this);
+}
+
+void CWnd::OnDisplayChange(UINT, int, int) {
+    if (AfxGetMainWnd() == this)
+        impl__OnSettingChange_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    ForwardSettingsMessage(this);
+    Default();
+}
+LONGLONG CWnd::OnDragList(ULONGLONG, LONGLONG info) {
+    LRESULT result = 0;
+    const auto* drag = reinterpret_cast<const DRAGLISTINFO*>(info);
+    return drag && ReflectLastMsg(drag->hWnd, &result) ? result : Default();
+}
+void CWnd::OnDrawItem(int, DRAWITEMSTRUCT* item) {
+    if (item && item->CtlType == ODT_MENU) {
+        if (auto* menu = CMenu::FromHandlePermanent(reinterpret_cast<HMENU>(item->hwndItem))) {
+            menu->DrawItem(item);
+            return;
+        }
+    } else if (item && ReflectLastMsg(item->hwndItem, nullptr)) {
+        return;
+    }
+    Default();
+}
+void CWnd::OnEnterIdle(UINT, void*) { Default(); }
+int CWnd::OnGesturePan(void* p0, CPoint p1)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+
+    POINT pt = {p1.x, p1.y};
+    ::ClientToScreen(m_hWnd, &pt);
+    HWND hChild = ::WindowFromPoint(pt);
+    if (hChild && hChild != m_hWnd) {
+        CWnd* pChild = CWnd::FromHandle(hChild);
+        RECT rc{};
+        if (pChild && pChild->m_hWnd && ::GetWindowRect(hChild, &rc)) {
+            CPoint childPt{pt.x - rc.left, pt.y - rc.top};
+            return pChild->OnGesturePan(p0, childPt);
+        }
+    }
+
+    (void)p0;
+    CWnd_SetMessageText(this, L"Gesture pan");
+    return TRUE;
+}
+int CWnd::OnGesturePressAndTap(void* p0, CPoint p1, DWORD p2)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+
+    POINT pt = {p1.x, p1.y};
+    ::ClientToScreen(m_hWnd, &pt);
+    HWND hChild = ::WindowFromPoint(pt);
+    if (hChild && hChild != m_hWnd) {
+        CWnd* pChild = CWnd::FromHandle(hChild);
+        RECT rc{};
+        if (pChild && pChild->m_hWnd && ::GetWindowRect(hChild, &rc)) {
+            CPoint childPt{pt.x - rc.left, pt.y - rc.top};
+            return pChild->OnGesturePressAndTap(p0, childPt, p2);
+        }
+    }
+
+    HWND hContextWnd = hChild ? hChild : m_hWnd;
+    if (hContextWnd) {
+        ::PostMessageW(hContextWnd, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(m_hWnd), MAKELPARAM(pt.x, pt.y));
+    }
+    CWnd_SetMessageText(this, L"Gesture press and tap");
+    (void)p0;
+    (void)p2;
+    return TRUE;
+}
+int CWnd::OnGestureRotate(void* p0, CPoint p1, DWORD p2)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+
+    POINT pt = {p1.x, p1.y};
+    ::ClientToScreen(m_hWnd, &pt);
+    HWND hChild = ::WindowFromPoint(pt);
+    if (hChild && hChild != m_hWnd) {
+        CWnd* pChild = CWnd::FromHandle(hChild);
+        RECT rc{};
+        if (pChild && pChild->m_hWnd && ::GetWindowRect(hChild, &rc)) {
+            CPoint childPt{pt.x - rc.left, pt.y - rc.top};
+            return pChild->OnGestureRotate(p0, childPt, p2);
+        }
+    }
+
+    CString angleText;
+    angleText.Format(L"Gesture rotate: %lu", static_cast<unsigned long>(p2));
+    CWnd_SetMessageText(this, angleText.GetString());
+    (void)p0;
+    (void)p2;
+    return TRUE;
+}
+int CWnd::OnGestureTwoFingerTap(void* p0, CPoint p1)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+
+    POINT pt = {p1.x, p1.y};
+    ::ClientToScreen(m_hWnd, &pt);
+    HWND hChild = ::WindowFromPoint(pt);
+    if (hChild && hChild != m_hWnd) {
+        CWnd* pChild = CWnd::FromHandle(hChild);
+        RECT rc{};
+        if (pChild && pChild->m_hWnd && ::GetWindowRect(hChild, &rc)) {
+            CPoint childPt{pt.x - rc.left, pt.y - rc.top};
+            return pChild->OnGestureTwoFingerTap(p0, childPt);
+        }
+    }
+
+    HWND hContextWnd = hChild ? hChild : m_hWnd;
+    if (hContextWnd) {
+        ::PostMessageW(hContextWnd, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(m_hWnd), MAKELPARAM(pt.x, pt.y));
+    }
+    CWnd_SetMessageText(this, L"Gesture two-finger tap");
+    (void)p0;
+    return TRUE;
+}
+int CWnd::OnGestureZoom(void* p0, CPoint p1, DWORD p2)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+
+    POINT pt = {p1.x, p1.y};
+    ::ClientToScreen(m_hWnd, &pt);
+    HWND hChild = ::WindowFromPoint(pt);
+    if (hChild && hChild != m_hWnd) {
+        CWnd* pChild = CWnd::FromHandle(hChild);
+        RECT rc{};
+        if (pChild && pChild->m_hWnd && ::GetWindowRect(hChild, &rc)) {
+            CPoint childPt{pt.x - rc.left, pt.y - rc.top};
+            return pChild->OnGestureZoom(p0, childPt, p2);
+        }
+    }
+
+    if (p2) {
+        ::SendMessageW(m_hWnd, WM_MOUSEWHEEL, MAKEWPARAM(0, p2 > 0 ? 120 : -120), MAKELPARAM(pt.x, pt.y));
+    }
+    CWnd_SetMessageText(this, L"Gesture zoom");
+    (void)p0;
+    (void)p2;
+    return TRUE;
+}
+void CWnd::OnHScroll(UINT, UINT, CScrollBar* scrollbar) {
+    if (!scrollbar || !scrollbar->SendChildNotifyLastMsg(nullptr)) Default();
+}
+void CWnd::OnHelp()
+{
+    if (!m_hWnd) {
+        return;
+    }
+    auto* pFrame = GetTopLevelFrame();
+    if (pFrame) {
+        static_cast<CFrameWnd*>(pFrame)->SetMessageText(L"Help requested");
+    }
+    MessageBoxW(L"Help requested", L"Help", MB_OK | MB_ICONINFORMATION);
+}
+void CWnd::OnHelpFinder()
+{
+    OnHelp();
+}
+void CWnd::OnHelpIndex()
+{
+    OnHelp();
+}
+// F1 in a top-level window runs the application's help command.
+BOOL CWnd::OnHelpInfo(HELPINFO*) {
+    if (!(GetStyle() & WS_CHILD)) {
+        if (CWnd* main = AfxGetMainWnd()) {
+            main->SendMessage(WM_COMMAND, 0xe146);   // ID_HELP
+            return TRUE;
+        }
+    }
+    return static_cast<BOOL>(Default());
+}
+void CWnd::OnHelpUsing()
+{
+    OnHelp();
+}
+namespace {
+CMenu* FindMeasureMenu(HMENU menu, UINT item) {
+    for (int i = 0, n = ::GetMenuItemCount(menu); i < n; ++i) {
+        if (HMENU nested = ::GetSubMenu(menu, i)) {
+            if (static_cast<UINT>(reinterpret_cast<UINT_PTR>(nested)) == item)
+                return CMenu::FromHandlePermanent(menu);
+            if (auto* match = FindMeasureMenu(nested, item)) return match;
+        } else if (::GetMenuItemID(menu, i) == item) {
+            return CMenu::FromHandlePermanent(menu);
+        }
+    }
+    return nullptr;
+}
+}
+
+void CWnd::OnMeasureItem(int id, MEASUREITEMSTRUCT* item) {
+    if (item && item->CtlType == ODT_MENU) {
+        auto* state = AfxGetThreadState();
+        HMENU handle = state && state->m_hTrackingWindow == m_hWnd ? state->m_hTrackingMenu : nullptr;
+        if (!handle) {
+            if (auto* menu = GetMenu()) handle = menu->GetSafeHmenu();
+        }
+        if (handle) {
+            if (auto* owner = FindMeasureMenu(handle, item->itemID)) {
+                owner->MeasureItem(item);
+                return;
+            }
+        }
+    } else if (auto* child = static_cast<CWnd*>(GetDescendantWindow(m_hWnd, id, TRUE))) {
+        if (child->SendChildNotifyLastMsg(nullptr)) return;
+    }
+    Default();
+}
+// Each WM_CTLCOLOR* message becomes the single WM_CTLCOLOR of the message maps.
+LONGLONG CWnd::OnNTCtlColor(ULONGLONG dc, LONGLONG window) {
+    const MSG* message = GetCurrentMessage();
+    struct { HWND window; HDC dc; UINT type; } color{
+        reinterpret_cast<HWND>(window), reinterpret_cast<HDC>(dc), message->message - WM_CTLCOLORMSGBOX};
+    const LRESULT brush = WindowProc(0x19 /* WM_CTLCOLOR */, 0, reinterpret_cast<LPARAM>(&color));
+    return brush ? brush : Default();
+}
+void CWnd::OnParentNotify(UINT message, LONGLONG child) {
+    if (LOWORD(message) != WM_CREATE || !ReflectLastMsg(reinterpret_cast<HWND>(child), nullptr))
+        Default();
+}
+void CWnd::OnSetFocus(void*) { Default(); }
+
+void CWnd::OnSettingChange(UINT, const WCHAR*) { OnDisplayChange(0, 0, 0); }
+
+void CWnd::OnSysColorChange() {
+    CWinApp* app = AfxGetApp();
+    if (app && app->m_pMainWnd == this)
+        impl__UpdateSysColors_AFX_GLOBAL_DATA__QEAAXXZ(impl__afxGlobalData__3UAFX_GLOBAL_DATA__A);
+    if (m_hWnd && !(GetStyle() & WS_CHILD))
+        SendMessageToDescendants(m_hWnd, WM_SYSCOLORCHANGE, 0, 0, TRUE, TRUE);
+    Default();
+}
+void CWnd::OnTouchInput(ULONGLONG p0, ULONGLONG p1, TOUCHINPUT* p2, UINT p3)
+{
+    if (!m_hWnd || !p2) {
+        return;
+    }
+
+    (void)p0;
+    (void)p1;
+    // Convert coordinates into pixels (TouchInput stores 1/100 pixel units).
+    for (UINT i = 0; i < p3; ++i) {
+        TOUCHINPUT& input = p2[i];
+        POINT pt = { static_cast<LONG>(input.x / 100), static_cast<LONG>(input.y / 100) };
+        ::ScreenToClient(m_hWnd, &pt);
+        input.x = static_cast<long>(pt.x);
+        input.y = static_cast<long>(pt.y);
+    }
+}
+int CWnd::OnTouchInputs(ULONGLONG p0, ULONGLONG p1, TOUCHINPUT* p2, UINT p3)
+{
+    if (!m_hWnd || !p2 || p3 == 0) {
+        return FALSE;
+    }
+
+    for (UINT i = 0; i < p3; ++i) {
+        OnTouchInput(p0, p1, &p2[i], 1);
+    }
+    return static_cast<int>(p3);
+}
+int CWnd::OnVKeyToItem(UINT, CListBox* list, UINT) {
+    LRESULT result{};
+    if (list && list->SendChildNotifyLastMsg(&result)) return static_cast<int>(result);
+    return static_cast<int>(Default());
+}
+void CWnd::OnVScroll(UINT, UINT, CScrollBar* scrollbar) {
+    if (!scrollbar || !scrollbar->SendChildNotifyLastMsg(nullptr)) Default();
+}
+BOOL CWnd::PaintWindowlessControls(CDC* p0)
+{
+    (void)p0;
+    if (!m_hWnd) {
+        return FALSE;
+    }
+    return ::InvalidateRect(m_hWnd, nullptr, FALSE);
+}
+void CWnd::PrepareForHelp() {
+    // Help must not start while a window is in a mode such as dragging or an open menu.
+    auto cancelTree = [](HWND window) {
+        ::SendMessageW(window, WM_CANCELMODE, 0, 0);
+        ::EnumChildWindows(window, +[](HWND child, LPARAM) -> BOOL {
+            ::SendMessageW(child, WM_CANCELMODE, 0, 0);
+            return TRUE;
+        }, 0);
+    };
+    cancelTree(m_hWnd);
+    if (CWnd* top = GetTopLevelParent()) cancelTree(top->m_hWnd);
+    if (HWND capture = ::GetCapture()) ::SendMessageW(capture, WM_CANCELMODE, 0, 0);
+}
+// A message about a control goes to the map of the control itself, under the
+// numbers of the ON_..._REFLECT entries. Returns FALSE when it has no handler.
+int CWnd::ReflectChildNotify(UINT message, ULONGLONG wParam, LONGLONG lParam, LONGLONG* result)
+{
+    switch (message) {
+    case WM_HSCROLL:
+    case WM_VSCROLL:
+    case WM_PARENTNOTIFY:
+    case WM_DRAWITEM:
+    case WM_MEASUREITEM:
+    case WM_DELETEITEM:
+    case WM_VKEYTOITEM:
+    case WM_CHARTOITEM:
+    case WM_COMPAREITEM:
+        return OnWndMsg(WM_REFLECT_BASE + message, static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam), result);
+    case WM_COMMAND: {
+        const BOOL handled = OnCmdMsg(0, MAKELONG(HIWORD(wParam), WM_COMMAND + WM_REFLECT_BASE), nullptr, nullptr);
+        if (handled && result) *result = 1;
+        return handled;
+    }
+    case WM_NOTIFY: {
+        auto* header = reinterpret_cast<NMHDR*>(lParam);
+        LRESULT ignored = 0;
+        WindowNotification notify{result ? result : &ignored, header};
+        return OnCmdMsg(0, MAKELONG(header->code, WM_NOTIFY + WM_REFLECT_BASE), &notify, nullptr);
+    }
+    default:
+        break;
+    }
+    if (message < WM_CTLCOLORMSGBOX || message > WM_CTLCOLORSTATIC) return FALSE;
+    struct ControlColor { HWND window; HDC dc; UINT type; };   // AFX_CTLCOLOR
+    ControlColor color{reinterpret_cast<HWND>(lParam), reinterpret_cast<HDC>(wParam), message - WM_CTLCOLORMSGBOX};
+    LRESULT brush = 0;
+    // Without a brush the parent chooses the colors.
+    if (!OnWndMsg(WM_REFLECT_BASE + 0x19 /* WM_CTLCOLOR */, 0, reinterpret_cast<LPARAM>(&color), &brush) || !brush) return FALSE;
+    if (result) *result = brush;
+    return TRUE;
+}
+void CWnd::RemoveRadioCheckFromGroup(const CObject* p0)
+{
+    (void)p0;
+    if (!m_hWnd) {
+        return;
+    }
+    for (HWND hChild = ::GetWindow(m_hWnd, GW_CHILD); hChild; hChild = ::GetWindow(hChild, GW_HWNDNEXT)) {
+        DWORD style = static_cast<DWORD>(::GetWindowLongPtrW(hChild, GWL_STYLE));
+        if (style & BS_AUTORADIOBUTTON) {
+            ::SendMessageW(hChild, BM_SETCHECK, BST_UNCHECKED, 0);
+        }
+    }
+}
+int CWnd::ScrollWindowEx(int p0, int p1, const RECT* p2, const RECT* p3, CRgn* p4, RECT* p5, UINT p6)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+
+    HRGN hRgn = p4 ? static_cast<HRGN>(p4->m_hObject) : nullptr;
+    return ::ScrollWindowEx(m_hWnd, p0, p1, p2, p3, hRgn, p5, p6);
+}
+LONGLONG CWnd::SendDlgItemMessageW(int p0, UINT p1, ULONGLONG p2, LONGLONG p3)
+{
+    if (!m_hWnd) {
+        return 0;
+    }
+    return ::SendDlgItemMessageW(m_hWnd, p0, p1, p2, p3);
+}
+BOOL CWnd::SetDlgCtrlID(int p0)
+{
+    if (!m_hWnd) {
+        return FALSE;
+    }
+    ::SetLastError(ERROR_SUCCESS);
+    LONG_PTR previous = ::SetWindowLongPtrW(m_hWnd, GWL_ID, static_cast<LONG_PTR>(p0));
+    return previous != 0 || ::GetLastError() == ERROR_SUCCESS;
+}
+void CWnd::SetDlgItemInt(int p0, UINT p1, int p2)
+{
+    if (!m_hWnd) {
+        return;
+    }
+    ::SetDlgItemInt(m_hWnd, p0, p1, p2 != FALSE);
+}
+void CWnd::SetDlgItemTextW(int p0, const WCHAR* p1)
+{
+    if (!m_hWnd) {
+        return;
+    }
+    ::SetDlgItemTextW(m_hWnd, p0, p1 ? p1 : L"");
+}
+
+int CWnd::SetGestureConfig(CGestureConfig* config) {
+    return config && ::SetGestureConfig(m_hWnd, 0, config->m_nConfigs, config->m_pConfigs,
+                                        sizeof(GESTURECONFIG));
+}
+
+void CWnd::SetProperty(long id, WORD type, ...) {
+    va_list args;
+    va_start(args, type);
+    SetSiteProperty(m_pCtrlSite, id, type, args);
+    va_end(args);
+}
+int CWnd::SetWindowPlacement(const WINDOWPLACEMENT* p0)
+{
+    if (!m_hWnd || !p0) {
+        return FALSE;
+    }
+    return ::SetWindowPlacement(m_hWnd, p0) ? TRUE : FALSE;
+}
+int CWnd::SubclassDlgItem(UINT id, void* parent) {
+    auto* wnd = static_cast<CWnd*>(parent);
+    if (!wnd) return FALSE;
+    HWND child = ::GetDlgItem(wnd->m_hWnd, id);
+    if (child) return SubclassWindow(child);
+    if (!wnd->m_pCtrlCont) return FALSE;
+    impl__AttachControlSite_CWnd__QEAAXPEAV1_I_Z(this, wnd, id);
+    return m_pCtrlSite != nullptr;
+}
+int CWnd::SubclassWindow(HWND hwnd)
+{
+    if (!::IsWindow(hwnd) || m_hWnd || !Attach(hwnd)) return FALSE;
+    PreSubclassWindow();
+    if (m_hWnd != hwnd || !::IsWindow(hwnd)) return FALSE;
+    WNDPROC previous = reinterpret_cast<WNDPROC>(::SetWindowLongPtrW(
+        hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(AfxWndProc)));
+    if (!previous) {
+        Detach();
+        return FALSE;
+    }
+    WNDPROC* super = GetSuperWndProcAddr();
+    if (super && previous != AfxWndProc) *super = previous;
+    return TRUE;
+}
+HWND CWnd::UnsubclassWindow()
+{
+    if (!m_hWnd) {
+        return nullptr;
+    }
+
+    HWND hWnd = m_hWnd;
+    if (m_pfnSuper) {
+        ::SetWindowLongPtrW(m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(m_pfnSuper));
+        m_pfnSuper = nullptr;
+    }
+    Detach();
+    return hWnd;
+}
+void CWnd::OnDrawIconicThumbnailOrLivePreview(CDC*& p0, CRect p1, CSize p2, int p3, int*& p4)
+{
+    if (!m_hWnd) {
+        return;
+    }
+
+    if (!p0 || !p0->m_hDC) {
+        return;
+    }
+
+    RECT bounds = {p1.left, p1.top, p1.right, p1.bottom};
+    if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) {
+        bounds.left = 0;
+        bounds.top = 0;
+        bounds.right = p2.cx > 0 ? p2.cx : 256;
+        bounds.bottom = p2.cy > 0 ? p2.cy : 256;
+    }
+
+    HDC hdc = p0->m_hDC;
+    UINT printFlags = PRF_CLIENT | PRF_ERASEBKGND | PRF_CHILDREN;
+    if (p3) {
+        printFlags |= PRF_NONCLIENT;
+    }
+
+    ::SendMessageW(m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(hdc), printFlags);
+
+    if (p4) {
+        *p4 = bounds.right - bounds.left;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// CWnd::WinHelp / WinHelpInternal
+// ---------------------------------------------------------------------------
+
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget*);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
+// Symbol: ?WinHelpW@CWnd@@UEAAX_KI@Z
+extern "C" void MS_ABI impl__WinHelpW_CWnd__UEAAX_KI_Z(CWnd* pThis, unsigned long long dwData, unsigned int nCmd) {
+    CWinApp* app = AfxGetApp();
+    if (!app) return;
+    impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(app);
+    pThis->PrepareForHelp();
+    CWnd* top = pThis->GetTopLevelParent();
+    const BOOL shown = ::WinHelpW(top ? top->m_hWnd : pThis->m_hWnd, app->m_pszHelpFilePath, nCmd, dwData);
+    impl__EndWaitCursor_CCmdTarget__QEAAXXZ(app);
+    if (!shown) impl__AfxMessageBox__YAHIII_Z(0xf107 /* AFX_IDP_FAILED_TO_LAUNCH_HELP */, 0, 0xffffffff);
+}
+
+// Symbol: ?WinHelpInternal@CWnd@@UEAAX_KI@Z
+extern "C" void MS_ABI impl__WinHelpInternal_CWnd__UEAAX_KI_Z(CWnd* pThis, unsigned long long dwData, unsigned int nCmd) {
+    const CWinApp* app = AfxGetApp();
+    if (!app || app->m_eHelpType != 1 /* afxHTMLHelp */) {
+        pThis->WinHelp(dwData, nCmd);
+        return;
+    }
+    // The commands that exist in both systems have other numbers in HTML Help.
+    switch (nCmd) {
+    case HELP_CONTEXT: nCmd = 0x000f /* HH_HELP_CONTEXT */; break;
+    case HELP_FINDER: nCmd = 0x0000 /* HH_DISPLAY_TOPIC */; break;
+    case HELP_CONTENTS: nCmd = 0x0001 /* HH_DISPLAY_TOC */; break;
+    }
+    pThis->HtmlHelpW(dwData, nCmd);
+}

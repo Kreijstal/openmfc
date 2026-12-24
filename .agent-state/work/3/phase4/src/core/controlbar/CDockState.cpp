@@ -110,7 +110,7 @@ private:
 }  // namespace
 
 // Symbol: ??0CDockState@@QEAA@XZ
-extern "C" void* MS_ABI impl___0CDockState__QEAA_XZ(void* pThis) {
+extern "C" void* impl___0CDockState__QEAA_XZ(void* pThis) {
     openmfc::detail::tables::InstallOnReturn install(pThis, openmfc::detail::tables::of::CDockState);
     auto& state = *::new (pThis) DockStateLayout{};
     state.m_dwVersion = currentVersion;
@@ -125,17 +125,17 @@ extern "C" void* MS_ABI impl___0CDockState__QEAA_XZ(void* pThis) {
 }
 
 // Symbol: ??1CDockState@@UEAA@XZ
-extern "C" void MS_ABI impl___1CDockState__UEAA_XZ(void* pThis) {
+extern "C" void impl___1CDockState__UEAA_XZ(void* pThis) {
     auto& state = State(pThis);
     Clear(state);
     state.~DockStateLayout();
 }
 
 // Symbol: ?Clear@CDockState@@QEAAXXZ
-extern "C" void MS_ABI impl__Clear_CDockState__QEAAXXZ(void* pThis) { Clear(State(pThis)); }
+extern "C" void impl__Clear_CDockState__QEAAXXZ(void* pThis) { Clear(State(pThis)); }
 
 // Symbol: ?CreateObject@CDockState@@SAPEAVCObject@@XZ
-extern "C" CObject* MS_ABI impl__CreateObject_CDockState__SAPEAVCObject__XZ() {
+extern "C" CObject* impl__CreateObject_CDockState__SAPEAVCObject__XZ() {
     void* memory = impl___2_YAPEAX_K_Z(sizeof(DockStateLayout));
     return memory ? static_cast<CObject*>(impl___0CDockState__QEAA_XZ(memory)) : nullptr;
 }
@@ -167,17 +167,17 @@ extern "C" CArchive* impl___5_YAAEAVCArchive__AEAV0_AEAPEAVCDockState___Z(CArchi
 }
 
 // Symbol: ?GetScreenSize@CDockState@@QEAA?AVCSize@@XZ
-extern "C" void* MS_ABI impl__GetScreenSize_CDockState__QEAA_AVCSize__XZ(void* pThis, SIZE* pRet) {
+extern "C" void* impl__GetScreenSize_CDockState__QEAA_AVCSize__XZ(void* pThis, SIZE* pRet) {
     return ::new (pRet) SIZE(ScreenSize(State(pThis)));
 }
 
 // Symbol: ?GetVersion@CDockState@@QEAAKXZ
-extern "C" unsigned long MS_ABI impl__GetVersion_CDockState__QEAAKXZ(void* pThis) {
+extern "C" unsigned long impl__GetVersion_CDockState__QEAAKXZ(void* pThis) {
     return State(pThis).m_dwVersion;
 }
 
 // Symbol: ?LoadState@CDockState@@QEAAXPEB_W@Z
-extern "C" void MS_ABI impl__LoadState_CDockState__QEAAXPEB_W_Z(void* pThis, const wchar_t* lpszProfileName) {
+extern "C" void impl__LoadState_CDockState__QEAAXPEB_W_Z(void* pThis, const wchar_t* lpszProfileName) {
     CWinApp* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (!app) return;
     auto& state = State(pThis);
@@ -199,7 +199,7 @@ extern "C" void MS_ABI impl__LoadState_CDockState__QEAAXPEB_W_Z(void* pThis, con
 }
 
 // Symbol: ?SaveState@CDockState@@QEAAXPEB_W@Z
-extern "C" void MS_ABI impl__SaveState_CDockState__QEAAXPEB_W_Z(void* pThis, const wchar_t* lpszProfileName) {
+extern "C" void impl__SaveState_CDockState__QEAAXPEB_W_Z(void* pThis, const wchar_t* lpszProfileName) {
     CWinApp* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
     if (!app) return;
     auto& state = State(pThis);
@@ -220,12 +220,12 @@ extern "C" void MS_ABI impl__SaveState_CDockState__QEAAXPEB_W_Z(void* pThis, con
 }
 
 // Symbol: ?ScalePoint@CDockState@@QEAAXAEAVCPoint@@@Z
-extern "C" void MS_ABI impl__ScalePoint_CDockState__QEAAXAEAVCPoint___Z(void* pThis, POINT* pPt) {
+extern "C" void impl__ScalePoint_CDockState__QEAAXAEAVCPoint___Z(void* pThis, POINT* pPt) {
     *pPt = Scaled(State(pThis), *pPt);
 }
 
 // Symbol: ?ScaleRectPos@CDockState@@QEAAXAEAVCRect@@@Z
-extern "C" void MS_ABI impl__ScaleRectPos_CDockState__QEAAXAEAVCRect___Z(void* pThis, RECT* pRect) {
+extern "C" void impl__ScaleRectPos_CDockState__QEAAXAEAVCRect___Z(void* pThis, RECT* pRect) {
     const auto& state = State(pThis);
     POINT position = Scaled(state, {pRect->left, pRect->top});
     if (position.x < state.m_rectClip.left) position.x = state.m_rectClip.left;
@@ -234,12 +234,12 @@ extern "C" void MS_ABI impl__ScaleRectPos_CDockState__QEAAXAEAVCRect___Z(void* p
 }
 
 // Symbol: ?Serialize@CDockState@@UEAAXAEAVCArchive@@@Z
-extern "C" void MS_ABI impl__Serialize_CDockState__UEAAXAEAVCArchive___Z(void* pThis, CArchive* ar) {
+extern "C" void impl__Serialize_CDockState__UEAAXAEAVCArchive___Z(void* pThis, CArchive* ar) {
     if (ar->IsStoring()) Store(State(pThis), *ar);
     else Load(State(pThis), *ar);
 }
 
 // Symbol: ?SetScreenSize@CDockState@@QEAAXAEAVCSize@@@Z
-extern "C" void MS_ABI impl__SetScreenSize_CDockState__QEAAXAEAVCSize___Z(void* pThis, SIZE* pSize) {
+extern "C" void impl__SetScreenSize_CDockState__QEAAXAEAVCSize___Z(void* pThis, SIZE* pSize) {
     SetSavedScreenSize(State(pThis), *pSize);
 }

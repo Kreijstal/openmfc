@@ -132,3 +132,26 @@ void S(CMDIFrameWnd& f, const char* what) {
 }
 void Upd(CMDIFrameWnd& f) { if (AreaX* a = AreaOf(f)) a->UpdateTabs(FALSE); Pump(); }
 CMFCTabCtrl* G(CMDIFrameWnd& f, int i) { AreaX* a = AreaOf(f); POSITION p = a->m_lstTabbedGroups.FindIndex(i); return p ? (CMFCTabCtrl*)a->m_lstTabbedGroups.GetAt(p) : nullptr; }
+#include <commctrl.h>
+struct MsgName { UINT* id; const char* n; };
+bool g_msgs = false;
+LRESULT CALLBACK Spy(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR id, DWORD_PTR who) {
+    static MsgName mn[] = { {&AFX_WM_GETDRAGBOUNDS,"GETDRAGBOUNDS"},{&AFX_WM_ON_DRAGCOMPLETE,"ON_DRAGCOMPLETE"},{&AFX_WM_ON_TABGROUPMOUSEMOVE,"ON_TABGROUPMOUSEMOVE"},{&AFX_WM_ON_CANCELTABMOVE,"ON_CANCELTABMOVE"},{&AFX_WM_ON_MOVETABCOMPLETE,"ON_MOVETABCOMPLETE"},{&AFX_WM_ON_MOVETOTABGROUP,"ON_MOVETOTABGROUP"},{&AFX_WM_CHANGE_ACTIVE_TAB,"CHANGE_ACTIVE_TAB"},{&AFX_WM_CHANGING_ACTIVE_TAB,"CHANGING_ACTIVE_TAB"},{&AFX_WM_ON_MOVE_TAB,"ON_MOVE_TAB"} };
+    const char* s = nullptr; for (auto& e : mn) if (*e.id == m) s = e.n;
+    char b[60]; if (!s) switch (m) { case WM_MDIACTIVATE: s = "WM_MDIACTIVATE"; break; case WM_MDIREFRESHMENU: s = "WM_MDIREFRESHMENU"; break; case WM_MDINEXT: s = "WM_MDINEXT"; break; case WM_MDIDESTROY: s = "WM_MDIDESTROY"; break; case WM_MDISETMENU: s = "WM_MDISETMENU"; break; case WM_SETREDRAW: s = "WM_SETREDRAW"; break; case WM_MDIMAXIMIZE: s = "WM_MDIMAXIMIZE"; break; case WM_MDIRESTORE: s = "WM_MDIRESTORE"; break; case WM_MDICREATE: s = "WM_MDICREATE"; break; case WM_CAPTURECHANGED: s = "WM_CAPTURECHANGED"; break; case WM_CANCELMODE: s = "WM_CANCELMODE"; break; default: if (m >= 0xc000 && g_msgs) { wchar_t t[50] = L""; GetClipboardFormatNameW(m, t, 50); sprintf(b, "'%ls'", t); s = b; } }
+    char pre[200] = ""; bool on = s && g_msgs;
+    if (on) {
+        if (m == WM_MDIACTIVATE || m == WM_MDIDESTROY || m == WM_MDINEXT || m == WM_MDIMAXIMIZE || m == WM_MDIRESTORE) sprintf(pre, "%s", NH((HWND)w));
+        else if (m == AFX_WM_ON_TABGROUPMOUSEMOVE || m == AFX_WM_ON_MOVETABCOMPLETE || m == AFX_WM_ON_CANCELTABMOVE) sprintf(pre, "w %d l %d,%d", (int)w, (int)(short)LOWORD(l), (int)(short)HIWORD(l));
+        else if (m == AFX_WM_ON_DRAGCOMPLETE) { CRect r = l ? *(RECT*)l : CRect(0, 0, 0, 0); sprintf(pre, "%s " RF, N((void*)w), RA(r)); }
+        else if (m == AFX_WM_CHANGE_ACTIVE_TAB || m == AFX_WM_CHANGING_ACTIVE_TAB) sprintf(pre, "w %d", (int)w);
+        else if (m == AFX_WM_ON_MOVETOTABGROUP) sprintf(pre, "w %s l %s", N((void*)w), N((void*)l));
+        L("  > %s %s %s", (const char*)who, s, pre);
+    }
+    LRESULT r = DefSubclassProc(h, m, w, l);
+    if (on) { L("  < %s %s = %d", (const char*)who, s, (int)r); if (m == AFX_WM_GETDRAGBOUNDS && l) { CRect q = *(RECT*)l; L("    bounds " RF, RA(q)); } }
+    return r;
+}
+void Watch(HWND h, const char* n) { SetWindowSubclass(h, Spy, 77, (DWORD_PTR)n); }
+void Mouse(CWnd* t, UINT m, CPoint p, WPARAM w = MK_LBUTTON) { CPoint s = p; t->ClientToScreen(&s); ::SetCursorPos(s.x, s.y); t->SendMessage(m, w, MAKELPARAM(p.x, p.y)); }
+CPoint TabMid(CMFCTabCtrl* t, int i) { CRect r; t->GetTabRect(i, r); return r.CenterPoint(); }
