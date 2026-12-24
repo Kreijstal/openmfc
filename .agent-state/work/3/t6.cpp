@@ -1,0 +1,7 @@
+#include "tt.h"
+static POINT at; struct Pos:CMFCToolTipCtrl{ LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(m==WM_WINDOWPOSCHANGING&&gLog){ WINDOWPOS&p=*(WINDOWPOS*)l; if(!(p.flags&SWP_NOSIZE))P(" [%d %d %d %d f%x]",p.x,p.y,p.cx,p.cy,p.flags);} return CMFCToolTipCtrl::WindowProc(m,w,l);} };
+int main(){ BEGIN
+ for(LPCWSTR d:{L"d",L"d\nd\nd"}){ int last=-1; for(int cy=850;cy<1024;++cy){ SetCursorPos(300,cy); Pos t; t.Create(f); t.SetDescription(d); t.SetLocation(CPoint(100,100)); Track((Tip&)t,*f,L"Lab"); CRect r; ::GetWindowRect(t.m_hWnd,r); int k=r.top!=100; if(k!=last)P("cy %d top %d h %d\n",cy,r.top,r.Height()); last=k; t.DestroyWindow(); } }
+ { int last=-1; for(int cx=1150;cx<1280;++cx){ SetCursorPos(cx,300); Pos t; t.Create(f); t.SetDescription(L"d"); t.SetLocation(CPoint(100,100)); Track((Tip&)t,*f,L"Lab"); CRect r; ::GetWindowRect(t.m_hWnd,r); int k=r.left!=100; if(k!=last)P("cx %d left %d w %d\n",cx,r.left,r.Width()); last=k; t.DestroyWindow(); } }
+ SetCursorPos(300,300); CRect wa(50,60,800,700); P("spi %d\n",SystemParametersInfo(SPI_SETWORKAREA,0,&wa,0)); MONITORINFO mi{sizeof mi}; GetMonitorInfo(MonitorFromWindow(f->m_hWnd,2),&mi); P("work %d %d %d %d\n",mi.rcWork.left,mi.rcWork.top,mi.rcWork.right,mi.rcWork.bottom); for(CPoint p:{CPoint(790,100),CPoint(790,690),CPoint(1000,100),CPoint(5,5),CPoint(1270,100)}){ Pos t; t.Create(f); t.SetDescription(L"d"); t.SetLocation(p); P("%d,%d",p.x,p.y); gLog=true; Track((Tip&)t,*f,L"Lab"); gLog=false; P("\n"); t.DestroyWindow(); }
+ END; }

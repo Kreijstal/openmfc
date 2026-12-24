@@ -14,7 +14,6 @@
 extern "C" void* MS_ABI impl___0CMFCControlBarImpl__QEAA_PEAVCPane___Z(void* pThis, void* pBar);
 extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* pdwMajor, unsigned long* pdwMinor);
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
-extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long fToRegister);
 extern "C" void MS_ABI impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(CWnd* pThis, CCmdTarget* pTarget, int bDisableIfNoHndler);
 extern "C" LONGLONG MS_ABI impl__OnToolHitTest_CWnd__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(const CWnd* pThis, CPoint point, TOOLINFOW* pTI);
 extern "C" CFrameWnd* MS_ABI impl__AFXGetParentFrame__YAPEAVCFrameWnd__PEBVCWnd___Z(const CWnd* pWnd);
@@ -66,7 +65,6 @@ static_assert(sizeof(CMFCReBar) == 1040, "size of CMFCReBar, as its runtime clas
 namespace {
 constexpr int kUnlimited = 32767;                // a bar takes all the space along its edge
 constexpr UINT kReBarID = 0xE804;                // AFX_IDW_REBAR
-constexpr long kRegisterReBarClass = 0x8000;     // AFX_WNDCOMMCTL_COOL_REG
 
 CMFCReBar& Bar(void* bar) { return *static_cast<CMFCReBar*>(static_cast<CPane*>(bar)); }
 const CMFCReBar& Bar(const void* bar) { return *static_cast<const CMFCReBar*>(static_cast<const CPane*>(bar)); }
@@ -92,7 +90,8 @@ UINT CMFCReBar::BandInfoSize() {
 BOOL CMFCReBar::Create(CWnd* parent, DWORD controlStyle, DWORD style, UINT id) {
     // Only the frames of the feature pack have a place for the bar.
     if (!parent || !openmfc::detail::mfccore::DockingManagerForFrame(parent)) AfxThrowInvalidArgException();
-    if (!impl__AfxEndDeferRegisterClass__YAHJ_Z(kRegisterReBarClass)) return FALSE;
+    const INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_COOL_CLASSES};
+    if (!::InitCommonControlsEx(&controls)) return FALSE;
 
     m_pDockSite = reinterpret_cast<CDockSite*>(parent);
     m_dwStyle = style & CBRS_ALL;

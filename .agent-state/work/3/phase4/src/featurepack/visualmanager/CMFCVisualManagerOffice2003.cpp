@@ -9,7 +9,6 @@
 
 #include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
-#include "detail/OfficeVisualSupport.h"
 #include "detail/VirtualCall.h"
 #include "detail/CMFCAutoHideButtonSupport.h"
 #include "detail/FeaturePackDockSite.h"

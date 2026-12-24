@@ -1,0 +1,30 @@
+#include <afxwin.h>
+#include <afxext.h>
+#include <afxcontrolbars.h>
+#include <cstdio>
+#include <initializer_list>
+CWinApp app; static bool gLog=false;
+#define P(...) printf(__VA_ARGS__)
+struct Tip:CMFCToolTipCtrl{ Tip(CMFCToolTipInfo*p=0):CMFCToolTipCtrl(p){} using CMFCToolTipCtrl::m_pToolBar; using CMFCToolTipCtrl::m_pToolBarImages; using CMFCToolTipCtrl::m_pHotButton; using CMFCToolTipCtrl::m_pRibbonButton; using CMFCToolTipCtrl::m_Params; using CMFCToolTipCtrl::m_nRibbonImageType; using CMFCToolTipCtrl::m_strDescription; using CMFCToolTipCtrl::m_sizeImage; using CMFCToolTipCtrl::m_sizeCornerRadius; using CMFCToolTipCtrl::m_ptMargin; using CMFCToolTipCtrl::m_ptLocation; using CMFCToolTipCtrl::m_nFixedWidthRegular; using CMFCToolTipCtrl::m_nFixedWidthWithImage; using CMFCToolTipCtrl::GetHotButton; using CMFCToolTipCtrl::GetFixedWidth; using CMFCToolTipCtrl::OnCreate; using CMFCToolTipCtrl::OnShow; using CMFCToolTipCtrl::OnPop; using CMFCToolTipCtrl::OnPaint; using CMFCToolTipCtrl::OnEraseBkgnd; using CMFCToolTipCtrl::m_hWndOwner;
+ CSize icon{-1,-1};
+ CSize GetIconSize()override{ CSize s=CMFCToolTipCtrl::GetIconSize(); if(icon.cx>=0)s=icon; if(gLog)P("  GetIconSize -> %d %d\n",s.cx,s.cy); return s; }
+ void OnFillBackground(CDC*d,CRect r,COLORREF&a,COLORREF&b)override{ if(gLog)P("  OnFillBackground %d %d %d %d in %lx %lx\n",r.left,r.top,r.right,r.bottom,a,b); CMFCToolTipCtrl::OnFillBackground(d,r,a,b); if(gLog)P("   -> %lx %lx\n",a,b); }
+ void OnDrawBorder(CDC*d,CRect r,COLORREF c)override{ if(gLog)P("  OnDrawBorder %d %d %d %d %lx\n",r.left,r.top,r.right,r.bottom,c); CMFCToolTipCtrl::OnDrawBorder(d,r,c);}
+ BOOL OnDrawIcon(CDC*d,CRect r)override{ if(gLog)P("  OnDrawIcon %d %d %d %d\n",r.left,r.top,r.right,r.bottom); BOOL b=CMFCToolTipCtrl::OnDrawIcon(d,r); if(gLog)P("   -> %d\n",b); return b;}
+ CSize OnDrawLabel(CDC*d,CRect r,BOOL c)override{ CSize s=CMFCToolTipCtrl::OnDrawLabel(d,r,c); if(gLog)P("  OnDrawLabel %d %d %d %d calc %d text %lx bk %d -> %d %d\n",r.left,r.top,r.right,r.bottom,c,d->GetTextColor(),d->GetBkMode(),s.cx,s.cy); return s;}
+ CSize OnDrawDescription(CDC*d,CRect r,BOOL c)override{ CSize s=CMFCToolTipCtrl::OnDrawDescription(d,r,c); if(gLog)P("  OnDrawDescription %d %d %d %d calc %d -> %d %d\n",r.left,r.top,r.right,r.bottom,c,s.cx,s.cy); return s;}
+ void OnDrawSeparator(CDC*d,int a,int b,int y)override{ if(gLog)P("  OnDrawSeparator %d %d %d\n",a,b,y); CMFCToolTipCtrl::OnDrawSeparator(d,a,b,y);}
+ void SetDescription(const CString s)override{ if(gLog)P("  SetDescription '%ls'\n",(LPCTSTR)s); CMFCToolTipCtrl::SetDescription(s);}
+};
+struct Raw:Tip{ LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(gLog&&m!=WM_TIMER&&m<0x400)P(" >%x %lx\n",m,m==WM_NCPAINT||m==WM_ERASEBKGND||m==0x317||m==0x318?0:(long)w); LRESULT r=Tip::WindowProc(m,w,l); return r;} Raw(CMFCToolTipInfo*p=0):Tip(p){} };
+struct Fr:CFrameWndEx{};
+static void Par(const CMFCToolTipInfo&p){ P(" params bal %d icon %d desc %d round %d bold %d sep %d vm %d w %d ang %d fill %lx grad %lx text %lx border %lx\n",p.m_bBalloonTooltip,p.m_bDrawIcon,p.m_bDrawDescription,p.m_bRoundedCorners,p.m_bBoldLabel,p.m_bDrawSeparator,p.m_bVislManagerTheme,p.m_nMaxDescrWidth,p.m_nGradientAngle,p.m_clrFill,p.m_clrFillGradient,p.m_clrText,p.m_clrBorder); }
+static void Mem(Tip&t){ P(" tb %d img %d hot %d rib %d type %d desc '%ls' size %d %d corner %d %d margin %d %d loc %d %d fix %d %d\n",t.m_pToolBar!=0,t.m_pToolBarImages!=0,t.m_pHotButton!=0,t.m_pRibbonButton!=0,t.m_nRibbonImageType,(LPCTSTR)t.m_strDescription,t.m_sizeImage.cx,t.m_sizeImage.cy,t.m_sizeCornerRadius.cx,t.m_sizeCornerRadius.cy,t.m_ptMargin.x,t.m_ptMargin.y,t.m_ptLocation.x,t.m_ptLocation.y,t.m_nFixedWidthRegular,t.m_nFixedWidthWithImage); }
+static void Pump(int ms=0){ DWORD e=GetTickCount()+ms; do{ MSG m; while(PeekMessage(&m,0,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessage(&m);} if(ms)Sleep(5);}while(GetTickCount()<e); }
+static void WR(const char*t,Tip&w){ CRect r; ::GetWindowRect(w.m_hWnd,r); P("%s: rect %d %d size %d %d vis %d style %lx ex %lx rgn %d\n",t,r.left,r.top,r.Width(),r.Height(),::IsWindowVisible(w.m_hWnd),w.GetStyle(),w.GetExStyle(),[&]{CRgn g;g.CreateRectRgn(0,0,0,0);return ::GetWindowRgn(w.m_hWnd,g);}()); }
+static void Track(Tip&t,CWnd&p,LPCWSTR text,int x=100,int y=100){ TOOLINFO ti{}; ti.cbSize=TTTOOLINFO_V1_SIZE; ti.hwnd=p.m_hWnd; ti.uId=1; ti.uFlags=TTF_TRACK|TTF_ABSOLUTE; ti.lpszText=(LPWSTR)text; t.SendMessage(TTM_ADDTOOL,0,(LPARAM)&ti); t.SendMessage(TTM_TRACKPOSITION,0,MAKELPARAM(x,y)); t.SendMessage(TTM_TRACKACTIVATE,TRUE,(LPARAM)&ti); }
+static void Untrack(Tip&t,CWnd&p){ TOOLINFO ti{}; ti.cbSize=TTTOOLINFO_V1_SIZE; ti.hwnd=p.m_hWnd; ti.uId=1; t.SendMessage(TTM_TRACKACTIVATE,FALSE,(LPARAM)&ti); t.SendMessage(TTM_DELTOOL,0,(LPARAM)&ti); }
+#define BEGIN setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); AfxOleInit(); Fr*f=new Fr; app.m_pMainWnd=f; f->Create(0,L"t",WS_OVERLAPPEDWINDOW,CRect(0,0,400,300)); f->ShowWindow(SW_SHOW); Pump();
+#define END fflush(stdout); TerminateProcess(GetCurrentProcess(),0)
+static int CALLBACK Rec(HDC,HANDLETABLE*,const ENHMETARECORD*r,int,LPARAM){ switch(r->iType){ case EMR_EXTTEXTOUTW:{ auto*e=(EMREXTTEXTOUTW*)r; P("   text '%.*ls' at %ld %ld opt %lx clip %ld %ld %ld %ld\n",(int)e->emrtext.nChars,(wchar_t*)((BYTE*)r+e->emrtext.offString),e->emrtext.ptlReference.x,e->emrtext.ptlReference.y,e->emrtext.fOptions,e->emrtext.rcl.left,e->emrtext.rcl.top,e->emrtext.rcl.right,e->emrtext.rcl.bottom); break;} case EMR_EXTCREATEFONTINDIRECTW:{ auto*e=(EMREXTCREATEFONTINDIRECTW*)r; P("   font h %ld w %ld\n",e->elfw.elfLogFont.lfHeight,e->elfw.elfLogFont.lfWeight); break;} case EMR_HEADER: case EMR_EOF: case EMR_GDICOMMENT: break; default: P("   emr %lu",r->iType); for(DWORD i=0;i<(r->nSize-8)/4&&i<6;++i)P(" %ld",(long)r->dParm[i]); P("\n"); } return 1; }
+template<class F> static void Meta(const char*n,F f){ P("%s\n",n); CDC d; d.Attach(CreateEnhMetaFile(0,0,0,0)); f(d); HENHMETAFILE m=CloseEnhMetaFile(d.Detach()); EnumEnhMetaFile(0,m,(ENHMFENUMPROC)Rec,0,0); DeleteEnhMetaFile(m); }
