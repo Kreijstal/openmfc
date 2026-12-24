@@ -138,7 +138,19 @@
          }
 --- a/phase4/src/featurepack/visualmanager/CMFCVisualManagerOffice2003.cpp
 +++ b/phase4/src/featurepack/visualmanager/CMFCVisualManagerOffice2003.cpp
-@@ -159,9 +159,6 @@
+@@ -7,9 +7,10 @@
+ 
+ #define OPENMFC_APPCORE_IMPL
+ 
++#include "detail/RibbonBarElements.h"
++#include "detail/RibbonCategoryLayout.h"
+ #include "detail/VisualManagerDrawing.h"
+ #include "detail/MfccoreSupport.h"
+-#include "detail/OfficeVisualSupport.h"
+ #include "detail/VirtualCall.h"
+ #include "detail/CMFCAutoHideButtonSupport.h"
+ #include "detail/FeaturePackDockSite.h"
+@@ -159,9 +160,6 @@
  
  void DrawImage(CDC* dc, int image, const CRect& rect, ImageColor color = Black) {
      impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCRect__W4IMAGE_STATE_1_AEBVCSize___Z(dc, image, rect, color, CSize(0, 0));
@@ -148,7 +160,7 @@
  }
  void DrawImage(CDC* dc, int image, const CPoint& position, ImageColor color, const CSize& size) {
      impl__Draw_CMenuImages__SAXPEAVCDC__W4IMAGES_IDS_1_AEBVCPoint__W4IMAGE_STATE_1_AEBVCSize___Z(dc, image, position, color, size);
-@@ -938,7 +935,8 @@
+@@ -938,7 +936,8 @@
  {
      if (!pDC || !pBar) AfxThrowInvalidArgException();
      Look& look = Of(pThis);

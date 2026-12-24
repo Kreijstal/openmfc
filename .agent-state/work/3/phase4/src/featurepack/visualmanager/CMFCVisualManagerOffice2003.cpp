@@ -7,6 +7,8 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/RibbonBarElements.h"
+#include "detail/RibbonCategoryLayout.h"
 #include "detail/VisualManagerDrawing.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/VirtualCall.h"
