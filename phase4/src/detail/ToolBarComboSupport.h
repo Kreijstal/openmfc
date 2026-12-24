@@ -7,7 +7,6 @@ namespace openmfc::detail {
 bool AttachToolBarComboEditor(CEdit& edit);
 CComboBox* CreateToolBarFontWindow(CWnd* parent, const RECT& bounds, DWORD style, UINT id);
 bool DestroyToolBarFontWindow(CWnd* window);
-void RefreshToolBarComboItems(CMFCToolBarComboBoxButton& button);
 void ReleaseToolBarComboWindows(CMFCToolBarComboBoxButton& button);
 bool DrawToolBarFontComboItem(CMFCToolBarComboBoxButton& button, DRAWITEMSTRUCT& item);
 bool IsFlatToolBarCombo(const CMFCToolBarComboBoxButton& button);
