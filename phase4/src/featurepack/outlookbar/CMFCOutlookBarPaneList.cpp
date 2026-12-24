@@ -1,13 +1,24 @@
-// CMFCOutlookBarPaneList — OpenMFC implementation.
-// Sources: global_cmfcoutlookbarpanelist.cpp, manual_small_stub_implementations.cpp
+// CMFCOutlookBarPaneList, the page buttons of a CMFCPropertySheet with the look
+// of an outlook bar.
 
-#include "detail/CMFCOutlookBarPaneListSupport.h"
+#include "detail/CMFCOutlookBarPaneSupport.h"
 #include "detail/Mfc05MsgmapSupport.h"
+
+namespace {
+class OutlookBarPaneList : public CMFCOutlookBarPane {
+public:
+    CPropertySheet* m_pParent;
+};
+}
+
+extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCOutlookBarPane__KAPEBUAFX_MSGMAP__XZ();
+extern "C" int MS_ABI impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButton___Z(
+    const CMFCToolBar*, const CMFCToolBarButton*);
+extern "C" void MS_ABI impl__ScrollUp_CMFCOutlookBarPane__IEAAXXZ(void*);
+extern "C" void MS_ABI impl__ScrollDown_CMFCOutlookBarPane__IEAAXXZ(void*);
 
 // CMFCOutlookBarPaneList inherits CMFCOutlookBarPane without declaring its own
 // message map, so both accessors use the base class's static map.
-extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCOutlookBarPane__KAPEBUAFX_MSGMAP__XZ();
-
 // Symbol: ?GetMessageMap@CMFCOutlookBarPaneList@@MEBAPEBUAFX_MSGMAP@@XZ
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetMessageMap_CMFCOutlookBarPaneList__MEBAPEBUAFX_MSGMAP__XZ(
     void* pThis) {
@@ -19,31 +30,29 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCOutlookBarPaneLi
     return impl__GetThisMessageMap_CMFCOutlookBarPane__KAPEBUAFX_MSGMAP__XZ();
 }
 // Symbol: ?EnsureVisible@CMFCOutlookBarPaneList@@AEAAXH@Z
-// Pre-existing stub retained: retail has a geometry-dependent scrolling path;
-// this body only checks null and reads the shadow parent slot, so it does not scroll.
 extern "C" void MS_ABI impl__EnsureVisible_CMFCOutlookBarPaneList__AEAAXH_Z(
-    void* pThis, int bVisible) {
-    struct CMFCOutlookBarPaneListLayout {
-        void* vfptr;
-        char _opaque[11120 - 8 - 8];
-        void* m_pParent;
-    };
+    void* pThis, int iButton) {
+    auto* list = static_cast<OutlookBarPaneList*>(pThis);
+    const auto* button = list && list->m_hWnd ? list->GetButton(iButton) : nullptr;
+    if (!button) return;
+    RECT client{};
+    ::GetClientRect(list->m_hWnd, &client);
+    if (client.bottom <= button->m_rect.Height()) return;   // no room for a button
 
-    const auto* self = static_cast<const CMFCOutlookBarPaneListLayout*>(pThis);
-    if (self == nullptr) {
-        return;
+    // Scroll one button at a time.
+    for (int steps = list->GetCount(); steps > 0; --steps) {
+        const int first = list->m_iFirstVisibleButton;
+        if (iButton < first) impl__ScrollUp_CMFCOutlookBarPane__IEAAXXZ(list);
+        else if (iButton > first && button->m_rect.bottom > client.bottom) impl__ScrollDown_CMFCOutlookBarPane__IEAAXXZ(list);
+        if (list->m_iFirstVisibleButton == first) break;
     }
-
-    (void)bVisible;
-    (void)self->m_pParent;
 }
 // Symbol: ?OnSendCommand@CMFCOutlookBarPaneList@@EEAAHPEBVCMFCToolBarButton@@@Z
-// Pre-existing approximation retained: retail runs a multi-call command path;
-// this body only rejects nulls and returns success without that dispatch.
 extern "C" int MS_ABI impl__OnSendCommand_CMFCOutlookBarPaneList__EEAAHPEBVCMFCToolBarButton___Z(
     void* pThis, const void* pButton) {
-    if (pThis == nullptr || pButton == nullptr) {
-        return 0;
-    }
-    return 1;
+    auto* list = static_cast<OutlookBarPaneList*>(pThis);
+    if (!list || !list->m_pParent || !pButton) return FALSE;
+    list->m_pParent->SetActivePage(impl__ButtonToIndex_CMFCToolBar__QEBAHPEBVCMFCToolBarButton___Z(
+        list, static_cast<const CMFCToolBarButton*>(pButton)));
+    return TRUE;
 }

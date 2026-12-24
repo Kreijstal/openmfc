@@ -18,6 +18,11 @@
 #include <cstring>
 #include <limits>
 #include "detail/VirtualCall.h"
+#include "TabLayout.h"
+
+using openmfc::detail::tabs::Global;
+using openmfc::detail::tabs::MembersAt;
+using openmfc::detail::tabs::TabAccess;
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -76,7 +81,13 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeCla
 extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                     // detail/MemcoreSupport.cpp
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();        // detail/MfcExceptionsSupport.cpp
 
+extern "C" CSize* impl__Size_CMenuImages__SA_AVCSize__XZ(CSize*);
+extern "C" void impl__SetAutorepeatMode_CMFCButton__QEAAXH_Z(CMFCButton*, int);
+extern "C" void impl__OnDrawBorder_CMFCTabButton__EEAAXPEAVCDC__AEAVCRect__I_Z(CMFCButton*, CDC*, CRect*, UINT);
+extern "C" void impl__OnFillBackground_CMFCTabButton__EEAAXPEAVCDC__AEBVCRect___Z(CMFCButton*, CDC*, const CRect*);
+
 // Exports of this file used before their definitions.
+extern "C" void impl__ReposButtons_CMFCTabCtrl__IEAAXVCPoint__VCSize__HH_Z(CMFCTabCtrl*, CPoint, CSize, int, int);
 extern "C" void MS_ABI impl__DrawResizeDragRect_CMFCTabCtrl__MEAAXAEAVCRect__0_Z(
     CMFCTabCtrl* pThis, CRect& rectNew, CRect& rectLast);
 extern "C" void MS_ABI impl__HideActiveWindowHorzScrollBar_CMFCTabCtrl__QEAAXXZ(CMFCTabCtrl* pThis);
@@ -85,78 +96,6 @@ extern "C" int MS_ABI impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(CMFCTabCtrl* pThi
 extern "C" int MS_ABI impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLLINFO___Z(
     CMFCTabCtrl* pThis, SCROLLINFO* pScrollInfo);
 extern "C" void MS_ABI impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis);
-
-//------------------------------------------------------------------------------
-// Layout offsets shared with the exported x64 methods.
-namespace {
-static_assert(sizeof(CMFCBaseTabCtrl) == 0x3c0, "retail CMFCBaseTabCtrl size");
-static_assert(sizeof(CMFCTabCtrl) == 0x3d68, "retail CMFCTabCtrl size");
-
-template <class T>
-inline T& TabField(const CMFCBaseTabCtrl* p, std::size_t off)
-{
-    return *reinterpret_cast<T*>(reinterpret_cast<unsigned char*>(
-        const_cast<CMFCBaseTabCtrl*>(p)) + off);
-}
-inline int& TabInt(const CMFCBaseTabCtrl* p, std::size_t off) { return TabField<int>(p, off); }
-inline CRect& TabRect(const CMFCBaseTabCtrl* p, std::size_t off) { return TabField<CRect>(p, off); }
-inline HWND TabHwnd(const CMFCBaseTabCtrl* p) { return p->GetSafeHwnd(); }
-
-// Retail CMFCTabCtrl members (offsets from the mfc140u bodies cited below).
-constexpr std::size_t kFlat             = 0x3c0;  // m_bFlat
-constexpr std::size_t kIsOneNoteStyle   = 0x3c4;  // 3D OneNote style
-constexpr std::size_t kIsVS2005Style    = 0x3c8;
-constexpr std::size_t kLeftRightRounded = 0x3cc;
-constexpr std::size_t kSharedScroll     = 0x3d0;
-constexpr std::size_t kScroll           = 0x3d4;
-constexpr std::size_t kTabCloseButton   = 0x3d8;
-constexpr std::size_t kDrawFrame        = 0x3f0;
-constexpr std::size_t kHideNoTabs       = 0x3f4;
-constexpr std::size_t kActiveTabBold    = 0x3f8;
-constexpr std::size_t kActiveTabCloseBtn= 0x3fc;
-constexpr std::size_t kTabDocumentsMenu = 0x400;
-constexpr std::size_t kHiddenDocuments  = 0x404;
-constexpr std::size_t kResize           = 0x40c;
-constexpr std::size_t kScrollLeft       = 0x410;  // int scroll-bar strip left
-constexpr std::size_t kTabsHorzOffset   = 0x414;
-constexpr std::size_t kTabsHorzOffsetMax= 0x418;
-constexpr std::size_t kTabsTotalWidth   = 0x41c;
-constexpr std::size_t kFirstVisibleTab  = 0x420;
-constexpr std::size_t kHorzScrollWidth  = 0x424;
-constexpr std::size_t kTabMaxWidth      = 0x428;
-constexpr std::size_t kRectTabSplitter  = 0x42c;  // CRect
-constexpr std::size_t kRectTabsArea2    = 0x43c;  // CRect (Draw3DTab clip)
-constexpr std::size_t kRectTabsArea     = 0x44c;  // CRect
-constexpr std::size_t kRectResizeDrag   = 0x47c;  // CRect
-constexpr std::size_t kRectResizeBounds = 0x48c;  // CRect
-constexpr std::size_t kWndScroll        = 0x4a0;  // embedded CScrollBar (m_hWnd at +0x40)
-constexpr std::size_t kBtnScrollLeft    = 0x588;  // embedded CMFCTabButton, 0xb20 bytes each
-constexpr std::size_t kBtnScrollRight   = 0x10a8;
-constexpr std::size_t kBtnClose         = 0x3208;
-constexpr std::size_t kResizeMode       = 0x3d28;
-constexpr std::size_t kButtonsListHead  = 0x3d38; // CList<HWND,HWND> m_lstButtons (at 0x3d30), m_pNodeHead
-// Retail CMFCBaseTabCtrl members.
-constexpr std::size_t kTabsArraySize    = 0x110;  // m_arTabs.GetSize()
-constexpr std::size_t kToolTip          = 0x1b8;  // CToolTipCtrl* m_pToolTip
-constexpr std::size_t kToolTipClose     = 0x1c0;  // CToolTipCtrl* m_pToolTipClose
-constexpr std::size_t kCustomToolTips   = 0x1c8;
-constexpr std::size_t kCurTab           = 0x1cc;  // m_iCurTab
-
-inline bool AnyRoundedStyle(const CMFCBaseTabCtrl* p)
-{
-    return TabInt(p, kIsOneNoteStyle) || TabInt(p, kIsVS2005Style) || TabInt(p, kLeftRightRounded);
-}
-inline HWND ChildHwnd(const CMFCBaseTabCtrl* p, std::size_t off)
-{
-    return TabField<HWND>(p, off + 0x40);  // CWnd::m_hWnd of the embedded child
-}
-
-// CList<HWND,HWND>::CNode: pNext +0, pPrev +8, data +0x10.
-struct HwndListNode { HwndListNode* pNext; HwndListNode* pPrev; HWND data; };
-
-} // namespace
-
-
 
 //=============================================================================
 // Symbol: ?DrawResizeDragRect@CMFCTabCtrl@@MEAAXAEAVCRect@@0@Z
@@ -203,6 +142,8 @@ extern "C" CWnd* MS_ABI impl__FindTargetWnd_CMFCTabCtrl__MEAAPEAVCWnd__AEBVCPoin
 extern "C" int MS_ABI impl__GetTabFromPoint_CMFCTabCtrl__UEBAHAEAVCPoint___Z(
     const CMFCTabCtrl* pThis, CPoint& point)
 {
+    // Tabs that are scrolled out are not hit.
+    if (!pThis || !::PtInRect(TabAccess::Of(*pThis).Strip().tabs, point)) return -1;
     return impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z(pThis, point);
 }
 // Symbol: ?HideActiveWindowHorzScrollBar@CMFCTabCtrl@@QEAAXXZ
@@ -215,7 +156,9 @@ extern "C" void MS_ABI impl__HideNoTabs_CMFCTabCtrl__QEAAXH_Z(
     CMFCTabCtrl* pThis, int bHide)
 {
     if (!pThis) return;
-    EnsureTabCtrlState(pThis).hideNoTabs = bHide;
+    auto& hide = TabAccess::Of(*pThis).Frame().hideNoTabs;
+    if (hide == bHide) return;
+    hide = EnsureTabCtrlState(pThis).hideNoTabs = bHide;
     pThis->RecalcLayout();
 }
 // Symbol: ?HideSingleTab@CMFCTabCtrl@@UEAAXH@Z
@@ -245,44 +188,18 @@ extern "C" int MS_ABI impl__IsPtInTabArea_CMFCTabCtrl__UEBAHVCPoint___Z(
 }
 namespace {
 constexpr UINT tabTooltipType = 0x0004;
-constexpr size_t flatTabOffset = 0x3c0;
-constexpr size_t sharedScrollbarOffset = 0x3d0;
-constexpr size_t sharedScrollbarWidthOffset = 0x424;
-constexpr int sharedScrollbarSplitterWidth = 5;
-constexpr size_t tabScrollOffset = 0x3d4;
-constexpr size_t documentsMenuOffset = 0x400;
-constexpr size_t hiddenDocumentsOffset = 0x404;
-constexpr size_t tabScrollPositionOffset = 0x414;
-constexpr size_t firstVisibleTabOffset = 0x420;
-constexpr size_t activeTabBoldOffset = 0x3f8;
-constexpr size_t tabMaxWidthOffset = 0x428;
-
-BOOL& TabControlFlag(CMFCTabCtrl& tabs, size_t offset) {
-    return *reinterpret_cast<BOOL*>(reinterpret_cast<BYTE*>(&tabs) + offset);
-}
-
-bool HasRoundedTabStyle(CMFCTabCtrl& tabs) {
-    return TabControlFlag(tabs, 0x3c4) || TabControlFlag(tabs, 0x3c8) || TabControlFlag(tabs, 0x3cc);
-}
-
-void ResetRoundedTabScroll(CMFCTabCtrl& tabs) {
-    if (!HasRoundedTabStyle(tabs)) return;
-    TabControlFlag(tabs, tabScrollPositionOffset) = 0;
-    TabControlFlag(tabs, firstVisibleTabOffset) = 0;
-}
 
 void SetTabStyleFlags(CMFCTabCtrl& tabs, int style, bool creating) {
+    auto& access = TabAccess::Of(tabs);
     const bool sharedScroll = style == CMFCTabCtrl::STYLE_FLAT_SHARED_HORZ_SCROLL;
-    const bool flat = style == CMFCTabCtrl::STYLE_FLAT || (creating && sharedScroll);
-    const bool oneNote = style == CMFCTabCtrl::STYLE_3D_ONENOTE;
-    TabControlFlag(tabs, flatTabOffset) = flat;
-    TabControlFlag(tabs, 0x3c4) = oneNote;
-    TabControlFlag(tabs, 0x3c8) = style == CMFCTabCtrl::STYLE_3D_VS2005;
-    TabControlFlag(tabs, 0x3cc) = style == CMFCTabCtrl::STYLE_3D_ROUNDED || style == CMFCTabCtrl::STYLE_3D_ROUNDED_SCROLL;
-    TabControlFlag(tabs, 0xf0) = oneNote;
+    access.m_bFlat = style == CMFCTabCtrl::STYLE_FLAT || (creating && sharedScroll);
+    access.m_bIsOneNoteStyle = style == CMFCTabCtrl::STYLE_3D_ONENOTE;
+    access.m_bIsVS2005Style = style == CMFCTabCtrl::STYLE_3D_VS2005;
+    access.m_bLeftRightRounded = style == CMFCTabCtrl::STYLE_3D_ROUNDED || style == CMFCTabCtrl::STYLE_3D_ROUNDED_SCROLL;
+    access.m_bHighLightTabs = access.m_bIsOneNoteStyle;
     if (creating) {
-        TabControlFlag(tabs, sharedScrollbarOffset) = sharedScroll;
-        TabControlFlag(tabs, tabScrollOffset) = flat || oneNote || style == CMFCTabCtrl::STYLE_3D_VS2005 ||
+        access.m_bSharedScroll = sharedScroll;
+        access.m_bScroll = access.m_bFlat || access.Slanted() ||
             style == CMFCTabCtrl::STYLE_3D_SCROLLED || style == CMFCTabCtrl::STYLE_3D_ROUNDED_SCROLL;
     }
 }
@@ -294,7 +211,8 @@ extern "C" int MS_ABI impl__ModifyTabStyle_CMFCTabCtrl__QEAAHW4Style_1__Z(
 {
     if (!pThis) return FALSE;
     SetTabStyleFlags(*pThis, style, false);
-    pThis->RefreshTabs();
+    static_cast<CMFCBaseTabCtrl*>(pThis)->SetTabsHeight();
+    impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(pThis);
     return TRUE;
 }
 // Symbol: ?MoveTab@CMFCTabCtrl@@UEAAXHH@Z
@@ -338,20 +256,13 @@ impl__OnDragEnter_CMFCTabCtrl__UEAAKPEAVCOleDataObject__KVCPoint___Z(
 {
     return pThis ? pThis->CMFCTabCtrl::OnDragEnter(data, keys, point) : DROPEFFECT_NONE;
 }
-// Retail (0x1800071e0) is literally `xor eax,eax; ret` -- it always returns
-// DROPEFFECT_NONE. Transcribed exactly.
 // Symbol: ?OnDragOver@CMFCTabCtrl@@UEAAKPEAVCOleDataObject@@KVCPoint@@@Z
 extern "C" unsigned long MS_ABI
 impl__OnDragOver_CMFCTabCtrl__UEAAKPEAVCOleDataObject__KVCPoint___Z(
-    CMFCTabCtrl* pThis, COleDataObject* data, unsigned long keys, CPoint point)
+    CMFCTabCtrl*, COleDataObject*, unsigned long, CPoint)
 {
-    return pThis ? pThis->CMFCBaseTabCtrl::OnDragOver(data, keys, point) : DROPEFFECT_NONE;
+    return DROPEFFECT_NONE;   // the tabs take nothing by themselves
 }
-// Retail (0x180137360) is the full tab-strip painter: it queries the global
-// visual data (0x180009774), computes the tab rectangles through the drawing
-// manager, draws the header/close buttons/scrollbar per the style flags and
-// finishes with the active tab. Requires AFX_GLOBAL_DATA, CDrawingManager and
-// the whole header geometry -- none of which is modeled.
 // Symbol: ?OnDraw@CMFCTabCtrl@@UEAAXPEAVCDC@@@Z
 extern "C" void MS_ABI impl__OnDraw_CMFCTabCtrl__UEAAXPEAVCDC___Z(
     CMFCTabCtrl* pThis, CDC* pDC)
@@ -359,14 +270,9 @@ extern "C" void MS_ABI impl__OnDraw_CMFCTabCtrl__UEAAXPEAVCDC___Z(
     if (pThis) pThis->DrawTabs(pDC);
 }
 // Symbol: ?OnEraseBkgnd@CMFCTabCtrl@@IEAAHPEAVCDC@@@Z
-extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCTabCtrl__IEAAHPEAVCDC___Z(
-    CMFCTabCtrl* pThis, CDC* pDC)
+extern "C" int MS_ABI impl__OnEraseBkgnd_CMFCTabCtrl__IEAAHPEAVCDC___Z(CMFCTabCtrl*, CDC*)
 {
-    if (!pThis || pThis->IsTransparent() || !pDC || !pDC->GetSafeHdc()) return TRUE;
-    RECT rect{};
-    if (::GetClientRect(pThis->GetSafeHwnd(), &rect))
-        ::FillRect(pDC->GetSafeHdc(), &rect, ::GetSysColorBrush(COLOR_BTNFACE));
-    return TRUE;
+    return TRUE;   // OnPaint draws everything
 }
 // Symbol: ?OnHScroll@CMFCTabCtrl@@IEAAXIIPEAVCScrollBar@@@Z
 extern "C" void MS_ABI impl__OnHScroll_CMFCTabCtrl__IEAAXIIPEAVCScrollBar___Z(
@@ -409,21 +315,57 @@ extern "C" void MS_ABI impl__OnPaint_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
 {
     if (pThis) pThis->OnPaint();
 }
-static_assert(sizeof(CMFCTabCtrl) == 0x3d68);
+namespace {
+constexpr int textMargin = 4;      // on both sides of a label
+constexpr int imageMargin = 4;
+constexpr int splitterWidth = 5;
+constexpr int gripWidth = 5;
+constexpr int buttonGap = 3;
+
+// The visual manager draws the buttons of the tab control.
+struct StripButton : CMFCButton {
+    void OnFillBackground(CDC* dc, const CRect& bounds) override {
+        impl__OnFillBackground_CMFCTabButton__EEAAXPEAVCDC__AEBVCRect___Z(this, dc, &bounds);
+    }
+    void OnDrawBorder(CDC* dc, CRect& bounds, UINT state) override {
+        impl__OnDrawBorder_CMFCTabButton__EEAAXPEAVCDC__AEAVCRect__I_Z(this, dc, &bounds, state);
+    }
+};
+
+// Images and states of CMenuImages.
+enum StandardImage { ArrowDownLarge = 13, ArrowRightLarge = 14, ArrowLeftLarge = 17, ArrowFirst, ArrowLast,
+    ArrowRightTab3d, ArrowLeftTab3d, ArrowRightDisabledTab3d, ArrowLeftDisabledTab3d,
+    ArrowDownBold = 33, CloseImage = 5 };
+enum ImageState { ImageBlack = 0, ImageWhite = 4 };
+
+void SetImage(CMFCButton& button, int image, int state, int disabled = 0) {
+    if (button.m_hWnd)
+        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(&button, image, state, disabled);
+}
+
+CSize ButtonImageSize() {
+    CSize size;
+    impl__Size_CMenuImages__SA_AVCSize__XZ(&size);
+    return size;
+}
+
+// Strings of the library.
+constexpr UINT closeText = 16032;
+constexpr UINT scrollLeftText = 16034;
+constexpr UINT scrollRightText = 16035;
+
+std::wstring TabText(UINT resource, const wchar_t* fallback) {
+    CString text;
+    return text.LoadString(resource) ? text.GetString() : fallback;
+}
+}
 
 CMFCTabCtrl::CMFCTabCtrl() {
-    static_assert(offsetof(CMFCTabCtrl, m_tabCloseButton) == 0x3d8);
-    static_assert(offsetof(CMFCTabCtrl, m_flatFrame) == 0x3e0);
-    static_assert(offsetof(CMFCTabCtrl, m_drawFrame) == 0x3f0);
-    static_assert(offsetof(CMFCTabCtrl, m_activeTabCloseButton) == 0x3fc);
-    static_assert(offsetof(CMFCTabCtrl, m_resizing) == 0x40c);
-    static_assert(offsetof(CMFCTabCtrl, m_resizeGrip) == 0x46c);
-    static_assert(offsetof(CMFCTabCtrl, m_resizeDrag) == 0x47c);
-    static_assert(offsetof(CMFCTabCtrl, m_resizeBounds) == 0x48c);
-    static_assert(offsetof(CMFCTabCtrl, m_wndScrollWnd) == 0x4a0);
-    static_assert(offsetof(CMFCTabCtrl, m_buttons) == 0x588);
-    static_assert(offsetof(CMFCTabCtrl, m_lstButtons) == 0x3d30);
-    static_assert(offsetof(CMFCTabCtrl, m_resizeMode) == 0x3d28);
+    static_assert(sizeof(StripButton) == sizeof(m_buttons[0]));
+    for (auto& button : m_buttons) {
+        button.~TabButton();
+        new(&button) StripButton;
+    }
 }
 
 CMFCTabCtrl::~CMFCTabCtrl() {
@@ -444,17 +386,19 @@ BOOL CMFCTabCtrl::CreateTabs(int style, const RECT& rect, CWnd* parent, UINT id,
     if (!CMFCBaseTabCtrl::Create(WS_VISIBLE | WS_CLIPSIBLINGS, rect, parent, id)) return FALSE;
     SetTabStyleFlags(*this, style, true);
     m_tabCloseButton = closeButton;
+    static_cast<CMFCBaseTabCtrl*>(this)->SetTabsHeight();
     if (!InitializeTabControls()) {
         DestroyWindow();
         return FALSE;
     }
     EnsureTabCtrlState(this).liveLayout = true;
+    TabAccess::Of(*this).SizeScrollBar();
     RecalcLayout();
     return TRUE;
 }
 
 CScrollBar* CMFCTabCtrl::GetScrollBar() {
-    return TabControlFlag(*this, sharedScrollbarOffset) ? &m_wndScrollWnd : nullptr;
+    return m_bSharedScroll ? &m_wndScrollWnd : nullptr;
 }
 
 void CMFCTabCtrl::HideActiveWindowHorzScrollBar() {
@@ -497,7 +441,7 @@ void CMFCTabCtrl::AdjustWndScroll() {
     if (!scrollbar || !scrollbar->GetSafeHwnd() || !state) return;
     const CRect bounds = state->sharedScrollbarBounds;
     ::SetWindowPos(scrollbar->GetSafeHwnd(), nullptr, bounds.left, bounds.top, bounds.Width(), bounds.Height(),
-        SWP_NOACTIVATE | SWP_NOZORDER | (bounds.IsRectEmpty() ? SWP_HIDEWINDOW : SWP_SHOWWINDOW));
+        SWP_NOACTIVATE | SWP_NOZORDER);
 }
 
 void CMFCTabCtrl::OnHScroll(UINT code, UINT position, CScrollBar* source) {
@@ -541,15 +485,14 @@ void CMFCTabCtrl::OnHScroll(UINT code, UINT position, CScrollBar* source) {
 }
 
 void CMFCTabCtrl::SetCloseButton(BOOL enable) {
-    if (m_tabCloseButton == enable) return;
     m_tabCloseButton = enable;
-    RefreshTabs();
+    RecalcLayout();
 }
 
 void CMFCTabCtrl::EnableActiveTabCloseButton(BOOL enable) {
-    if (m_activeTabCloseButton == enable) return;
     m_activeTabCloseButton = enable;
-    RefreshTabs();
+    RecalcLayout();
+    if (m_hWnd && m_iActiveTab >= 0) EnsureVisible(m_iActiveTab);
 }
 
 void CMFCTabCtrl::SetFlatFrame(BOOL flat, BOOL repaint) {
@@ -564,8 +507,8 @@ void CMFCTabCtrl::SetFlatFrame(BOOL flat, BOOL repaint) {
 bool CMFCTabCtrl::PressTabCloseButton(CPoint point) {
     const auto* current = FindTabCtrlState(this);
     if (!current) return false;
-    const RECT bounds = TabCloseButtonBounds(*current);
-    if (!::PtInRect(&bounds, point)) return false;
+    const CRect bounds = m_closeButtonRect;
+    if (!::PtInRect(bounds, point)) return false;
     const HWND control = m_hWnd;
     const int id = current->tabs[current->activeTab].id;
     ::SetCapture(control);
@@ -574,43 +517,46 @@ bool CMFCTabCtrl::PressTabCloseButton(CPoint point) {
     state.closePressedTabId = id;
     state.closeButtonHot = true;
     m_closeButtonPressed = m_closeButtonHighlighted = m_activeTabCloseButton;
-    ::InvalidateRect(control, &bounds, FALSE);
+    openmfc::detail::tabs::RepaintNow(control);
     return true;
 }
 
+// The button keeps the mouse while the cursor is over it, so that it sees the
+// cursor leave. A click that leaves the button is given up.
 void CMFCTabCtrl::TrackTabCloseButton(CPoint point) {
     const auto* current = FindTabCtrlState(this);
     if (!current) return;
-    const RECT bounds = TabCloseButtonBounds(*current);
-    const bool hot = ::PtInRect(&bounds, point) != FALSE;
+    const bool hot = ::PtInRect(m_closeButtonRect, point) != FALSE;
     if (current->closeButtonHot == hot) return;
-    auto& state = EnsureTabCtrlState(this);
-    state.closeButtonHot = hot;
-    m_closeButtonHighlighted = hot && m_activeTabCloseButton;
-    if (hot) {
-        TRACKMOUSEEVENT track{sizeof(track), TME_LEAVE, m_hWnd};
-        ::TrackMouseEvent(&track);
+    if (!hot) {
+        CancelTabCloseButton();
+        return;
     }
-    ::InvalidateRect(m_hWnd, &bounds, FALSE);
+    EnsureTabCtrlState(this).closeButtonHot = true;
+    m_closeButtonHighlighted = m_activeTabCloseButton;
+    const HWND control = m_hWnd;
+    ::SetCapture(control);
+    openmfc::detail::tabs::RepaintNow(control);
+    openmfc::detail::tabs::RepaintNow(control);
 }
 
 void CMFCTabCtrl::CancelTabCloseButton() {
     const auto* current = FindTabCtrlState(this);
-    if (!current) return;
-    const bool pressed = current->closePressedTabId != -1;
-    if (!pressed && !current->closeButtonHot) return;
-    const RECT bounds = TabCloseButtonBounds(*current);
+    if (!current || (current->closePressedTabId == -1 && !current->closeButtonHot)) return;
     auto& state = EnsureTabCtrlState(this);
     state.closePressedTabId = -1;
     state.closeButtonHot = false;
     m_closeButtonHighlighted = m_closeButtonPressed = FALSE;
     const HWND control = m_hWnd;
-    ::InvalidateRect(control, &bounds, FALSE);
-    if (pressed && ::GetCapture() == control) ::ReleaseCapture();
+    if (::GetCapture() == control) ::ReleaseCapture();
+    if (CWnd::FromHandlePermanent(control) != this) return;
+    openmfc::detail::tabs::RepaintNow(control);
+    openmfc::detail::tabs::RepaintNow(control);
 }
 
 void CMFCTabCtrl::OnCancelMode() {
     const HWND control = m_hWnd;
+    MembersAt<BOOL>(_mfctabctrl_splitter_prefix) = FALSE;
     CancelTabCloseButton();
     if (CWnd::FromHandlePermanent(control) != this) return;
     StopResize(TRUE);
@@ -624,7 +570,7 @@ void CMFCTabCtrl::SetResizeMode(ResizeMode mode) {
         if (CWnd::FromHandlePermanent(control) != this) return;
     }
     m_resizeMode = mode;
-    RefreshTabs();
+    RecalcLayout();
 }
 
 void CMFCTabCtrl::DrawResizeDragRect(const CRect& next, const CRect& previous) {
@@ -662,10 +608,20 @@ bool CMFCTabCtrl::StartResize(CPoint point) {
     return true;
 }
 
-void CMFCTabCtrl::OnMouseMove(UINT, CPoint point) {
+void CMFCTabCtrl::OnMouseMove(UINT flags, CPoint point) {
+    if (MembersAt<BOOL>(_mfctabctrl_splitter_prefix)) {
+        auto& strip = TabAccess::Of(*this).Strip();
+        const int least = 2 * ::GetSystemMetrics(SM_CXHSCROLL);
+        const int most = strip.scrollBarRight - strip.tabs.left - splitterWidth;
+        strip.scrollBarWidth = (std::max)(least, (std::min)(int(strip.scrollBarRight - point.x), most));
+        RecalcLayout();
+        return;
+    }
     POINT screen = point;
     if (!m_resizing) {
+        const HWND control = m_hWnd;
         TrackTabCloseButton(point);
+        if (CWnd::FromHandlePermanent(control) == this) HandleTabMouse(WM_MOUSEMOVE, flags, point);
         return;
     }
     if (!::ClientToScreen(m_hWnd, &screen)) return;
@@ -683,16 +639,28 @@ void CMFCTabCtrl::OnMouseMove(UINT, CPoint point) {
     m_resizeDrag = next;
 }
 
-void CMFCTabCtrl::OnLButtonUp(UINT, CPoint point) {
+void CMFCTabCtrl::OnLButtonUp(UINT flags, CPoint point) {
+    if (auto& tracking = MembersAt<BOOL>(_mfctabctrl_splitter_prefix)) {
+        tracking = FALSE;
+        ::ReleaseCapture();
+        return;
+    }
     if (m_resizing) {
         StopResize(FALSE);
         return;
     }
     const auto* state = FindTabCtrlState(this);
-    if (!state || state->closePressedTabId == -1) return;
-    const RECT bounds = TabCloseButtonBounds(*state);
+    if (!state || state->closePressedTabId == -1) {
+        const HWND control = m_hWnd;
+        const bool pressed = m_iPressed >= 0;
+        HandleTabMouse(WM_LBUTTONUP, flags, point);
+        if (!pressed && CWnd::FromHandlePermanent(control) == this && TabAccess::Of(*this).Overlapping())
+            openmfc::detail::tabs::RepaintNow(control);
+        return;
+    }
+    const CRect bounds = m_closeButtonRect;
     HWND target = nullptr;
-    if (::PtInRect(&bounds, point) && state->tabs[state->activeTab].id == state->closePressedTabId) {
+    if (::PtInRect(bounds, point) && state->tabs[state->activeTab].id == state->closePressedTabId) {
         if (const auto* page = GetTabWnd(state->activeTab)) target = page->GetSafeHwnd();
     }
     const HWND control = m_hWnd;
@@ -722,12 +690,14 @@ void CMFCTabCtrl::StopResize(BOOL cancel) {
 }
 
 BOOL CMFCTabCtrl::SetResizeCursor() {
+    bool horizontal = m_resizeMode == RESIZE_VERT;
     if (!m_resizing) {
         POINT cursor{};
-        if (!::GetCursorPos(&cursor) || !::ScreenToClient(m_hWnd, &cursor) ||
-            !::PtInRect(m_resizeGrip, cursor)) return FALSE;
+        if (!::GetCursorPos(&cursor) || !::ScreenToClient(m_hWnd, &cursor)) return FALSE;
+        if (::PtInRect(TabAccess::Of(*this).Strip().splitter, cursor)) horizontal = true;
+        else if (!::PtInRect(m_resizeGrip, cursor)) return FALSE;
     }
-    ::SetCursor(::LoadCursorW(nullptr, m_resizeMode == RESIZE_VERT ? IDC_SIZEWE : IDC_SIZENS));
+    ::SetCursor(::LoadCursorW(nullptr, horizontal ? IDC_SIZEWE : IDC_SIZENS));
     return TRUE;
 }
 
@@ -740,141 +710,73 @@ LRESULT CMFCTabCtrl::OnUpdateToolTips(WPARAM types, LPARAM) {
     return 0;
 }
 
-LRESULT CMFCTabCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_DESTROY) DestroyTabControls();
-    if (message == WM_COMMAND && lParam && HandleTabCommand(reinterpret_cast<HWND>(lParam))) return TRUE;
-    if (message && message == impl__AFX_WM_UPDATETOOLTIPS__3IA)
-        return OnUpdateToolTips(wParam, lParam);
+extern "C" int impl__OnCreate_CMFCTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(CMFCTabCtrl*, CREATESTRUCTW*);
+extern "C" int impl__OnSetCursor_CMFCTabCtrl__IEAAHPEAVCWnd__II_Z(CMFCTabCtrl*, CWnd*, UINT, UINT);
+extern "C" void impl__OnSetFocus_CMFCTabCtrl__IEAAXPEAVCWnd___Z(CMFCTabCtrl*, CWnd*);
+extern "C" void impl__OnSettingChange_CMFCTabCtrl__IEAAXIPEB_W_Z(CMFCTabCtrl*, UINT, const wchar_t*);
+extern "C" void impl__OnSysColorChange_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl*);
+extern "C" void impl__OnDestroy_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl*);
+extern "C" void impl__OnHScroll_CMFCTabCtrl__IEAAXIIPEAVCScrollBar___Z(CMFCTabCtrl*, UINT, UINT, CScrollBar*);
+extern "C" void impl__OnWindowPosChanged_CMFCTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(CMFCTabCtrl*, WINDOWPOS*);
+extern "C" void impl__OnWindowPosChanging_CMFCTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(CMFCTabCtrl*, WINDOWPOS*);
 
-    if (message == WM_NCHITTEST) {
-        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-        if (::ScreenToClient(m_hWnd, &point) && ::PtInRect(m_resizeGrip, point)) return HTCLIENT;
-    } else if (message == WM_SETCURSOR && SetResizeCursor()) {
-        return TRUE;
-    }
-    if (m_resizing) {
-        if (message == WM_MOUSEMOVE || message == WM_LBUTTONUP) {
-            const CPoint point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
-            if (message == WM_MOUSEMOVE) OnMouseMove(static_cast<UINT>(wParam), point);
-            else OnLButtonUp(static_cast<UINT>(wParam), point);
+// Passes the messages without an entry in the message map to their handlers.
+// Only the controls that the library creates get here.
+LRESULT CMFCTabCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
+    if (message && message == impl__AFX_WM_UPDATETOOLTIPS__3IA &&
+        !openmfc::detail::tabs::MapHandles(GetMessageMap(), 0xC000)) return OnUpdateToolTips(wParam, lParam);
+    const CPoint point(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
+    const auto window = [](WPARAM handle) { return CWnd::FromHandle(reinterpret_cast<HWND>(handle)); };
+    const auto missing = [&] { return !openmfc::detail::tabs::MapHandles(GetMessageMap(), message); };
+    switch (message) {
+    case WM_CREATE:
+        if (missing()) return impl__OnCreate_CMFCTabCtrl__IEAAHPEAUtagCREATESTRUCTW___Z(this, reinterpret_cast<CREATESTRUCTW*>(lParam));
+        break;
+    case WM_DESTROY:
+        if (missing()) return impl__OnDestroy_CMFCTabCtrl__IEAAXXZ(this), 0;
+        break;
+    case WM_MOUSEMOVE:
+        if (missing()) return OnMouseMove(static_cast<UINT>(wParam), point), 0;
+        break;
+    case WM_LBUTTONUP:
+        if (missing()) return OnLButtonUp(static_cast<UINT>(wParam), point), 0;
+        break;
+    case WM_CANCELMODE:
+        if (missing()) return OnCancelMode(), 0;
+        break;
+    case WM_ERASEBKGND:
+        if (missing()) return TRUE;   // OnPaint draws everything
+        break;
+    case WM_SETCURSOR:
+        if (missing()) return impl__OnSetCursor_CMFCTabCtrl__IEAAHPEAVCWnd__II_Z(this, window(wParam), LOWORD(lParam), HIWORD(lParam));
+        break;
+    case WM_HSCROLL:
+        if (missing()) {
+            impl__OnHScroll_CMFCTabCtrl__IEAAXIIPEAVCScrollBar___Z(this, LOWORD(wParam), HIWORD(wParam),
+                reinterpret_cast<CScrollBar*>(window(static_cast<WPARAM>(lParam))));
             return 0;
         }
-        const bool escape = message == WM_KEYDOWN && wParam == VK_ESCAPE;
-        if (escape || message == WM_CANCELMODE || message == WM_CAPTURECHANGED || message == WM_NCDESTROY) {
-            const HWND control = m_hWnd;
-            StopResize(TRUE);
-            if (escape || CWnd::FromHandlePermanent(control) != this) return 0;
-        }
-    }
-    if (auto* scrollbar = GetScrollBar()) {
-        if (message == WM_HSCROLL && lParam && reinterpret_cast<HWND>(lParam) == scrollbar->GetSafeHwnd()) {
-            OnHScroll(LOWORD(wParam), HIWORD(wParam), scrollbar);
-            return 0;
-        }
-        if (FindTabCtrlState(this)) {
-            auto& state = EnsureTabCtrlState(this);
-            if (message == WM_LBUTTONDOWN && !m_pInPlaceEdit) {
-                const POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-                if (::PtInRect(state.sharedScrollSplitter, point)) {
-                    state.sharedScrollDragOffset = state.sharedScrollSplitter.right - point.x;
-                    state.resizingSharedScrollbar = true;
-                    ::SetCapture(m_hWnd);
-                    return 0;
-                }
-            } else if (message == WM_MOUSEMOVE && state.resizingSharedScrollbar) {
-                if (!state.sharedScrollSplitter.IsRectEmpty()) {
-                    const int width = state.sharedScrollbarBounds.right - GET_X_LPARAM(lParam) -
-                        state.sharedScrollDragOffset;
-                    TabControlFlag(*this, sharedScrollbarWidthOffset) = (std::max)(1, width);
-                    RecalcLayout();
-                }
-                return 0;
-            } else if (message == WM_NCHITTEST || message == WM_SETCURSOR) {
-                POINT cursor{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-                if (message == WM_SETCURSOR) ::GetCursorPos(&cursor);
-                if (::ScreenToClient(m_hWnd, &cursor) && ::PtInRect(state.sharedScrollSplitter, cursor)) {
-                    if (message == WM_NCHITTEST) return HTCLIENT;
-                    ::SetCursor(::LoadCursorW(nullptr, IDC_SIZEWE));
-                    return TRUE;
-                }
-            }
-            if (message == WM_NCDESTROY) state.forwardingSharedScroll = false;
-            if (state.resizingSharedScrollbar && (message == WM_LBUTTONUP || message == WM_CANCELMODE ||
-                    message == WM_CAPTURECHANGED || message == WM_NCDESTROY)) {
-                state.resizingSharedScrollbar = false;
-                const HWND control = m_hWnd;
-                if (message != WM_CAPTURECHANGED && ::GetCapture() == control) ::ReleaseCapture();
-                if (message == WM_LBUTTONUP || CWnd::FromHandlePermanent(control) != this) return 0;
-            }
-        }
-    }
-    if (message == WM_MOUSEMOVE) {
-        OnMouseMove(static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-    } else if (const auto* state = FindTabCtrlState(this)) {
-        if (message == WM_LBUTTONUP && state->closePressedTabId != -1) {
-            OnLButtonUp(static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-            return 0;
-        }
-        if (message == WM_MOUSELEAVE && state->closePressedTabId == -1) {
-            CancelTabCloseButton();
-        } else if (message == WM_CAPTURECHANGED || message == WM_CANCELMODE || message == WM_NCDESTROY) {
-            const HWND control = m_hWnd;
-            CancelTabCloseButton();
-            if (CWnd::FromHandlePermanent(control) != this) return 0;
-        }
+        break;
+    case WM_SETFOCUS:
+        if (missing()) return impl__OnSetFocus_CMFCTabCtrl__IEAAXPEAVCWnd___Z(this, window(wParam)), 0;
+        break;
+    case WM_SETTINGCHANGE:
+        if (missing()) return impl__OnSettingChange_CMFCTabCtrl__IEAAXIPEB_W_Z(this, static_cast<UINT>(wParam), reinterpret_cast<const wchar_t*>(lParam)), 0;
+        break;
+    case WM_SYSCOLORCHANGE:
+        if (missing()) return impl__OnSysColorChange_CMFCTabCtrl__IEAAXXZ(this), 0;
+        break;
+    case WM_WINDOWPOSCHANGING:
+        if (missing()) return impl__OnWindowPosChanging_CMFCTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(this, reinterpret_cast<WINDOWPOS*>(lParam)), 0;
+        break;
+    case WM_WINDOWPOSCHANGED:
+        if (missing()) return impl__OnWindowPosChanged_CMFCTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(this, reinterpret_cast<WINDOWPOS*>(lParam)), 0;
+        break;
     }
     return CMFCBaseTabCtrl::WindowProc(message, wParam, lParam);
 }
 
 namespace {
-class TabImages {
-public:
-    explicit TabImages(const CMFCBaseTabCtrl& tabs)
-        : list_(tabs.GetImageListHandle()), size_(tabs.GetImageSize()),
-          count_(list_ ? ::ImageList_GetImageCount(list_) : 0) {
-        if (list_ && size_.cx && size_.cy)
-            ::ImageList_GetIconSize(list_, &listSize_.cx, &listSize_.cy);
-    }
-
-    CSize Size(const TabEntry& tab) const {
-        if (tab.customIcon)
-            return CSize((std::max)(size_.cx, ::GetSystemMetrics(SM_CXSMICON)),
-                         (std::max)(size_.cy, ::GetSystemMetrics(SM_CYSMICON)));
-        if (HasListImage(tab)) return listSize_;
-        if (tab.windowIcon) return CSize(::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON));
-        return CSize(0, 0);
-    }
-
-    void Draw(HDC dc, const TabEntry& tab, int x, int y, CSize size) const {
-        if (tab.customIcon || !HasListImage(tab)) {
-            const HICON icon = tab.customIcon ? tab.customIcon.get() : tab.windowIcon;
-            if (icon) ::DrawIconEx(dc, x, y, icon, size.cx, size.cy, 0, nullptr, DI_NORMAL);
-        } else {
-            ::ImageList_Draw(list_, static_cast<int>(tab.image), dc, x, y, ILD_TRANSPARENT);
-        }
-    }
-
-private:
-    bool HasListImage(const TabEntry& tab) const {
-        return count_ > 0 && tab.image < static_cast<UINT>(count_) && listSize_.cx > 0 && listSize_.cy > 0;
-    }
-
-    HIMAGELIST list_;
-    CSize size_;
-    CSize listSize_{0, 0};
-    int count_;
-};
-
-using TabFont = std::unique_ptr<std::remove_pointer_t<HFONT>, decltype(&::DeleteObject)>;
-
-TabFont CreateBoldTabFont(CMFCTabCtrl& tabs, HGDIOBJ regular) {
-    LOGFONTW font{};
-    if (!TabControlFlag(tabs, activeTabBoldOffset) ||
-        !::GetObjectW(regular, sizeof(font), &font)) return TabFont(nullptr, &::DeleteObject);
-    font.lfWeight = FW_BOLD;
-    return TabFont(::CreateFontIndirectW(&font), &::DeleteObject);
-}
-
 UINT_PTR TabTooltipId(const TabEntry& tab) {
     return static_cast<UINT_PTR>(tab.id) + 1;
 }
@@ -951,290 +853,474 @@ void UpdateCloseTooltip(CMFCTabCtrl& tabs, CToolTipCtrl*& closeTooltip) {
     ::SendMessageW(tooltip, message, 0, reinterpret_cast<LPARAM>(&tool));
 }
 
-RECT TabCloseBounds(const CRect& strip, const CRect& area) {
-    const int size = (std::min)(15, strip.Height() - 4);
-    if (size <= 0 || area.Width() < size + 4 || strip.IsRectEmpty()) return RECT{};
-    const int top = strip.top + (strip.Height() - size) / 2;
-    return RECT{area.right - size - 2, top, area.right - 2, top + size};
 }
 
-bool HasOverflowedDocuments(const TabCtrlState& state) {
-    return std::any_of(state.tabs.begin(), state.tabs.end(),
-        [](const auto& tab) { return tab.visible && !tab.temporary && tab.rect.IsRectEmpty(); });
+int TabAccess::Overlap() const {
+    if (Slanted()) return m_nTabsHeight - 5;
+    return m_bFlat || m_bLeftRightRounded ? m_nTabsHeight / 2 : 0;
 }
 
-int TabStripEnd(const TabCtrlState& state) {
-    return state.closeButton && !state.activeCloseButton
-        ? state.strip.right - (std::min)(19, state.strip.Width()) : state.strip.right;
+int TabAccess::ImageWidth(int index) const {
+    const auto* tab = GetTabInfo(index);
+    return tab && (tab->m_uiIcon != UINT(-1) || tab->m_hIcon) ? m_sizeImage.cx : 0;
 }
 
-RECT DocumentsButtonBounds(const TabCtrlState& state) {
-    if (!state.documentsMenu || state.strip.IsRectEmpty() ||
-        std::none_of(state.tabs.begin(), state.tabs.end(),
-            [](const TabEntry& tab) { return tab.visible && !tab.temporary; }))
-        return RECT{};
-    CRect area = state.strip;
-    area.right = TabStripEnd(state);
-    return TabCloseBounds(state.strip, area);
+void TabAccess::MeasureTabs(CDC& dc) {
+    auto& regular = Global().fontRegular;
+    auto& bold = Global().fontBold;
+    const bool boldActiveOnly = Frame().activeTabBold && !Slanted();
+    auto& state = EnsureTabCtrlState(this);
+    state.tabNaturalWidths.assign(m_iTabsNum, 0);
+    const HGDIOBJ old = ::SelectObject(dc.m_hDC, bold.m_hObject);
+    for (int i = 0; i < m_iTabsNum; ++i) {
+        auto* tab = GetTabInfo(i);
+        if (!tab->m_bVisible) continue;
+        const bool active = i == m_iActiveTab;
+        int width = 2 * textMargin + imageMargin + ImageWidth(i);
+        if (!tab->m_bIconOnly) {
+            // Only the tabs behind the active one lose the room for bold text.
+            ::SelectObject(dc.m_hDC, boldActiveOnly && i > m_iActiveTab ? regular.m_hObject : bold.m_hObject);
+            SIZE text{};
+            ::GetTextExtentPoint32W(dc.m_hDC, tab->m_strText.GetString(), tab->m_strText.GetLength(), &text);
+            width += text.cx;
+        }
+        if (m_bIsOneNoteStyle) width += m_nTabsHeight + 2 * textMargin;
+        else if (m_bIsVS2005Style) width += m_nTabsHeight;
+        else if (m_bLeftRightRounded) width += m_nTabsHeight / 2;
+        if (m_activeTabCloseButton && active) width += m_nTabsHeight - 2;
+        state.tabNaturalWidths[i] = width;
+    }
+    ::SelectObject(dc.m_hDC, old);
 }
 
-
+// Every tab gets its whole width. Tabs that do not fit are scrolled out, or
+// left to the menu of documents.
+void TabAccess::PlaceTabsInFullWidth(CDC&) {
+    auto& strip = Strip();
+    auto& state = EnsureTabCtrlState(this);
+    const int slope = m_nTabsHeight / 2;
+    const int step = 1 - Overlap();
+    int x = strip.tabs.left - strip.offset;
+    int total = slope;
+    for (const int i : DisplayedTabIndices(state)) {
+        auto& entry = state.tabs[i];
+        if (!entry.visible) continue;
+        int width = state.tabNaturalWidths[i];
+        if (m_bScroll && strip.tabMaxWidth > 0) width = (std::min)(width, strip.tabMaxWidth);
+        if (m_bFlat) width += slope;
+        if (Documents().menu && x + width - (m_bFlat ? slope : 0) > strip.tabs.right) {
+            state.tabNaturalWidths[i] = 0;
+            Documents().hidden = TRUE;
+            continue;
+        }
+        entry.rect.SetRect(x, strip.tabs.top, x + width, strip.tabs.bottom);
+        if (m_location == LOCATION_TOP) entry.rect.top += 2;
+        else entry.rect.bottom -= 2;
+        x += width + step;
+        total += width + (i > 0 || m_bFlat ? step : 1);
+    }
+    strip.totalWidth = total;
 }
 
+// Without scrolling the tabs share the strip: the narrow ones keep their
+// width, the others divide the rest.
+void TabAccess::PlaceTabsInAvailableWidth() {
+    auto& strip = Strip();
+    auto& state = EnsureTabCtrlState(this);
+    const int slope = m_bLeftRightRounded ? m_nTabsHeight / 2 : 0;
+    const int count = GetVisibleTabsNum();
+    CRect client;
+    ::GetClientRect(m_hWnd, client);
+    if (m_resizeMode == RESIZE_VERT) client.right -= gripWidth + 1;
+
+    const auto needed = [&](int i) { return state.tabNaturalWidths[i] + (slope ? 0 : 1); };
+    int share = (strip.tabs.Width() - (slope ? m_nTabsHeight / 3 : 0)) / count;
+    int spare = 0;
+    int narrow = 0;
+    int widestImage = 0;
+    for (int i = 0; i < m_iTabsNum; ++i) {
+        if (!state.tabs[i].visible) continue;
+        widestImage = (std::max)(widestImage, ImageWidth(i));
+        if (needed(i) >= share) continue;
+        spare += share - needed(i);
+        ++narrow;
+    }
+    const int gap = spare > 0 ? 1 : 0;
+    if (narrow && narrow < count) share += spare / (count - narrow);
+    int common = share - 1;
+    if (slope) common = (std::max)(common, widestImage + slope - 1);
+    else if (common < widestImage + imageMargin) common = client.Width() / count;
+
+    int x = strip.tabs.left;
+    int total = 0;
+    for (const int i : DisplayedTabIndices(state)) {
+        auto& entry = state.tabs[i];
+        if (!entry.visible) continue;
+        int width = common;
+        const int natural = needed(i) - 1;
+        if (natural <= common || entry.iconOnly)
+            width = (std::min)(common, entry.iconOnly ? natural - imageMargin - slope : natural);
+        entry.rect.SetRect(x, strip.tabs.top, x + width + slope, strip.tabs.bottom);
+        if (m_location == LOCATION_TOP && !m_bFlat) entry.rect.top += 2;
+        else entry.rect.bottom -= 2;
+        x += width + gap;
+        total += state.tabNaturalWidths[i] + 1 - (i > 0 && !m_bFlat ? Overlap() : 0);
+    }
+    strip.totalWidth = total;
+}
+
+// The button is a square at the end of the active tab.
 RECT openmfc::detail::mfccore::TabCloseButtonBounds(const TabCtrlState& state) {
-    if (state.activeTab < 0 || state.activeTab >= static_cast<int>(state.tabs.size())) return RECT{};
-    if (state.activeCloseButton) return TabCloseBounds(state.strip, state.tabs[state.activeTab].rect);
-    if (state.closeButton) return TabCloseBounds(state.strip, state.strip);
-    return RECT{};
+    if (!state.activeCloseButton || state.activeTab < 0 ||
+        state.activeTab >= static_cast<int>(state.tabs.size())) return RECT{};
+    const auto& tab = state.tabs[state.activeTab];
+    if (!tab.visible || tab.rect.IsRectEmpty()) return RECT{};
+    CRect close = tab.rect;
+    const bool top = state.location == CMFCBaseTabCtrl::LOCATION_TOP;
+    close.top += top ? 3 : 1;
+    close.bottom -= top ? 1 : 3;
+    close.right -= 2;
+    close.left = close.right - close.Height();
+    return *static_cast<const RECT*>(close);
+}
+
+void TabAccess::PlaceCloseButton() {
+    const auto* active = GetTabInfo(m_iActiveTab);
+    const CRect close(TabCloseButtonBounds(*FindTabCtrlState(this)));
+    auto& state = EnsureTabCtrlState(this);
+    if (!::EqualRect(close, m_closeButtonRect)) state.closeButtonHot = false;
+    m_closeButtonRect = close;
+    m_closeButtonHighlighted = !close.IsRectEmpty() && state.closeButtonHot;
+    m_closeButtonPressed = !close.IsRectEmpty() && state.closePressedTabId == active->m_iTabID;
+}
+
+void TabAccess::PlaceTabs() {
+    if (!m_hWnd) return;
+    SyncTabInfo();
+    const int visible = GetVisibleTabsNum();
+    auto& state = EnsureTabCtrlState(this);
+    if (!visible) {
+        for (auto& entry : state.tabs) entry.rect.SetRectEmpty();
+        SyncTabInfo();
+        return;
+    }
+    if (visible == 1 && m_bHideSingleTab) {
+        if (m_bSharedScroll) for (auto& entry : state.tabs) entry.rect.SetRectEmpty();
+        SyncTabInfo();
+        return;
+    }
+    for (auto& entry : state.tabs) entry.rect.SetRectEmpty();
+    Documents().hidden = FALSE;
+    CClientDC dc(this);
+    MeasureTabs(dc);
+    int needed = 0;
+    for (int i = 0; i < m_iTabsNum; ++i)
+        if (state.tabs[i].visible) needed += state.tabNaturalWidths[i] + 1 - (m_bFlat ? 0 : Overlap());
+    if (m_bScroll || Documents().menu || needed < Strip().tabs.Width()) PlaceTabsInFullWidth(dc);
+    else PlaceTabsInAvailableWidth();
+    SyncTabInfo();
+    PlaceCloseButton();
+}
+
+void TabAccess::ScrollTabs() {
+    auto& strip = Strip();
+    auto& state = EnsureTabCtrlState(this);
+    if (!m_bScroll || m_iTabsNum == 0) {
+        strip.offset = strip.offsetMax = state.maxTabScroll = 0;
+        return;
+    }
+    strip.offsetMax = state.maxTabScroll = (std::max)(0, strip.totalWidth - strip.tabs.Width());
+    if (!Overlapping() && strip.offset > strip.offsetMax) {
+        strip.offset = strip.offsetMax;
+        AdjustTabs();
+        RepaintNow(m_hWnd);
+    }
+    ShowScrollRange();
+}
+
+void TabAccess::ShowScrollRange() {
+    if (!m_bScroll || m_bFlat || !m_buttons[0].m_hWnd) return;
+    const auto& strip = Strip();
+    BOOL left = strip.offset > 0;
+    BOOL right = strip.offset < strip.offsetMax;
+    if (Overlapping()) {
+        left = strip.firstVisible > 0;
+        const CMFCTabInfo* last = nullptr;
+        if (!GetVisibleTabsNum()) return;
+        for (int i = m_iTabsNum - 1; i >= 0 && !last; --i)
+            if (GetTabInfo(i)->m_bVisible) last = GetTabInfo(i);
+        right = last && last->m_rect.right > strip.tabs.right;
+    }
+    if (Documents().menu) right = TRUE;
+    m_buttons[0].EnableWindow(left);
+    m_buttons[1].EnableWindow(right);
+}
+
+BOOL TabAccess::Reveal(int index) {
+    if (index < 0 || index >= m_iTabsNum) return FALSE;
+    auto& strip = Strip();
+    if (!m_hWnd || !m_bScroll || strip.tabs.Width() <= 0) return TRUE;
+    const CRect tab = GetTabInfo(index)->m_rect;
+    if (Documents().menu) {
+        if (index > 0 && tab.IsRectEmpty()) CMFCBaseTabCtrl::MoveTab(index, 0);
+        return TRUE;
+    }
+
+    const bool before = tab.left < strip.tabs.left;
+    const bool after = tab.right > strip.tabs.right;
+    if (!before && !after) return TRUE;
+    if (Overlapping()) {
+        if (tab.IsRectEmpty()) return TRUE;
+        // The first tab moves on until the tabs up to this one fit.
+        const auto& widths = EnsureTabCtrlState(this).tabNaturalWidths;
+        const auto advance = [&](int i) { return GetTabInfo(i)->m_bVisible ? widths[i] - (m_nTabsHeight - 5) : 0; };
+        int width = 0;
+        for (int i = 0; i <= index; ++i) width += advance(i);
+        strip.offset = strip.firstVisible = 0;
+        while (strip.firstVisible < index && width > strip.tabs.Width()) {
+            const int hidden = advance(strip.firstVisible++);
+            width -= hidden;
+            strip.offset += hidden;
+        }
+    } else {
+        if (!before && tab.Width() > strip.tabs.Width()) return TRUE;
+        strip.offset = (std::max)(0, strip.offset + int(before ? tab.left - strip.tabs.left : tab.right - strip.tabs.right));
+    }
+    AdjustTabs();
+    AdjustTabsScroll();
+    ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+    return TRUE;
+}
+
+// The scroll bar gets half of the control when there is room for both.
+void TabAccess::SizeScrollBar() {
+    CRect client;
+    ::GetClientRect(m_hWnd, client);
+    const int border = GetTabBorderSize();
+    const int buttons = 4 * (ButtonImageSize().cx + 4 + buttonGap) + 2;
+    const int least = 2 * ::GetSystemMetrics(SM_CXHSCROLL);
+    const int room = client.Width() - 2 * (border > 0 ? border + 1 : 1) - buttons;
+    Strip().scrollBarWidth = room <= least ? 0 : room / 2 > least ? room / 2 : room;
+}
+
+void TabAccess::LayOut() {
+    if (!m_hWnd) return;
+    auto& strip = Strip();
+    auto& state = EnsureTabCtrlState(this);
+    state.closeButton = m_tabCloseButton;
+    state.activeCloseButton = m_activeTabCloseButton;
+
+    CRect client;
+    ::GetClientRect(m_hWnd, client);
+    strip.clip = client;
+    m_resizeGrip.SetRectEmpty();
+    if (m_resizeMode == RESIZE_VERT) {
+        m_resizeGrip = client;
+        m_resizeGrip.left = client.right - gripWidth;
+        client.right = m_resizeGrip.left - 1;
+    } else if (m_resizeMode == RESIZE_HORIZ) {
+        m_resizeGrip = client;
+        m_resizeGrip.top = client.bottom - gripWidth;
+        client.bottom = m_resizeGrip.top - 1;
+    }
+
+    const int height = GetTabsHeight();
+    const int border = GetTabBorderSize();
+    const bool top = m_location == LOCATION_TOP;
+    const int inset = border > 0 ? border + 1 : 0;
+    auto& tabs = strip.tabs;
+    auto& page = strip.page;
+
+    // The strip of the tabs.
+    const int lift = m_bFlat ? (std::max)(0, border - 1) : 0;
+    tabs = client;
+    if (top) {
+        tabs.top += lift;
+        tabs.bottom = tabs.top + height;
+    } else {
+        tabs.bottom -= lift;
+        tabs.top = tabs.bottom - height;
+    }
+    tabs.left += m_bFlat ? 3 : 2;
+    tabs.right -= m_bFlat ? 3 : 2;
+
+    // The pages get the rest inside of the border.
+    page = client;
+    if (inset) {
+        page.DeflateRect(inset, inset);
+        if (m_resizeMode == RESIZE_VERT) page.right = m_resizeGrip.left;
+        if (m_resizeMode == RESIZE_HORIZ && top) page.bottom = m_resizeGrip.top;
+    } else if (m_bFlat) {
+        page.left += 1;
+        if (top) page.bottom -= 1;
+        else page.top += 1;
+    }
+    if (top) page.top = tabs.bottom + border;
+    else page.bottom = m_bFlat ? tabs.top : tabs.top - border;
+
+    // Buttons.
+    int shown = m_lstButtons.GetCount();
+    if (shown && Documents().menu) --shown;
+    if (shown && (!m_tabCloseButton || m_activeTabCloseButton)) --shown;
+    const bool noStrip = height <= 0 || (m_bSharedScroll && (m_bHideSingleTab || Frame().hideNoTabs) &&
+        GetVisibleTabsNum() <= (m_bHideSingleTab ? 1 : 0));
+    const CSize image = ButtonImageSize();
+    if (m_bFlat) {
+        CSize size(image.cx + 4, image.cy + 4);
+        const int step = size.cx + buttonGap;
+        CPoint first(client.left + (inset ? inset : 1), tabs.top + (tabs.Height() - size.cy) / 2);
+        if (!noStrip) {
+            const CRect all(client.left + inset, tabs.top, client.right - inset, tabs.bottom);
+            tabs.left += shown * step;
+            if (client.Height() < height + border) {
+                tabs.left = tabs.right = 0;
+                size.cy = 0;
+                first.y = tabs.top;
+            } else if (tabs.right < tabs.left) {
+                tabs = all;
+            }
+        }
+        impl__ReposButtons_CMFCTabCtrl__IEAAXVCPoint__VCSize__HH_Z(this, first, size, noStrip, buttonGap);
+    } else if (m_bScroll) {
+        const int side = (std::min)(image.cx + 6, height - 4);
+        if (noStrip) shown = 0;
+        tabs.right -= shown * (side + buttonGap);
+        if (Overlapping() && !Documents().menu) {
+            tabs.left += side;
+            tabs.right += side;
+        }
+        impl__ReposButtons_CMFCTabCtrl__IEAAXVCPoint__VCSize__HH_Z(this, CPoint(tabs.right + 1, tabs.CenterPoint().y - side / 2), CSize(side, side), noStrip, buttonGap);
+    }
+
+    // The scroll bar that belongs to the active page.
+    auto& bar = state.sharedScrollbarBounds;
+    bar.SetRectEmpty();
+    strip.splitter.SetRectEmpty();
+    strip.scrollBarRight = tabs.right - ::GetSystemMetrics(SM_CXVSCROLL);
+    if (m_bSharedScroll && noStrip) {
+        bar = tabs;
+        bar.bottom -= 2;
+    } else if (m_bSharedScroll && strip.scrollBarWidth > 0) {
+        bar.SetRect(strip.scrollBarRight - strip.scrollBarWidth, tabs.top + 1, strip.scrollBarRight, tabs.bottom - 2);
+        strip.splitter.SetRect(bar.left - splitterWidth, tabs.top + 2, bar.left, tabs.bottom - 2);
+        tabs.right = strip.splitter.left;
+    }
+    state.sharedScrollSplitter = strip.splitter;
+    state.strip = tabs;
+    state.page = page;
+}
+
+void TabAccess::ShowPage(int index, bool show) const {
+    const auto* page = GetTabWnd(index);
+    const HWND window = page ? page->GetSafeHwnd() : nullptr;
+    if (window && (show || m_bHideInactiveWnd)) ::ShowWindow(window, show ? SW_SHOW : SW_HIDE);
+}
+
+void TabAccess::SelectActive(int index) {
+    m_iActiveTab = index;
+    EnsureTabCtrlState(this).activeTab = index;
+}
+
+BOOL TabAccess::Command(HWND source) {
+    auto& strip = Strip();
+    if (!source) return FALSE;
+    if (source == m_buttons[1].m_hWnd && Documents().menu) {
+        RECT rect{};
+        ::GetWindowRect(source, &rect);
+        OnShowTabDocumentsMenu(CPoint(rect.left, rect.bottom));
+        return TRUE;
+    }
+    if (source == m_buttons[4].m_hWnd) {
+        if (auto* page = GetActiveWnd()) ::SendMessageW(page->GetSafeHwnd(), WM_CLOSE, 0, 0);
+        return TRUE;
+    }
+    if (source == m_buttons[2].m_hWnd) {
+        strip.offset = strip.firstVisible = 0;
+    } else if (source == m_buttons[3].m_hWnd) {
+        strip.offset = strip.offsetMax;
+    } else if (source == m_buttons[0].m_hWnd || source == m_buttons[1].m_hWnd) {
+        const bool left = source == m_buttons[0].m_hWnd;
+        if (Overlapping()) {
+            const auto& widths = EnsureTabCtrlState(this).tabNaturalWidths;
+            if (left && strip.firstVisible > 0)
+                strip.offset -= (std::max)(0, widths[--strip.firstVisible] - (m_nTabsHeight - 6));
+            else if (!left && strip.firstVisible < m_iTabsNum)
+                strip.offset += (std::max)(0, widths[strip.firstVisible++] - (m_nTabsHeight - 5));
+            strip.offset = (std::max)(0, strip.offset);
+        } else {
+            constexpr int distance = 20;
+            strip.offset = (std::clamp)(strip.offset + (left ? -distance : distance), 0, strip.offsetMax);
+        }
+    } else {
+        return FALSE;
+    }
+    AdjustTabs();
+    AdjustTabsScroll();
+    ::InvalidateRect(m_hWnd, nullptr, FALSE);
+    return TRUE;
 }
 
 void CMFCTabCtrl::RecalcLayout() {
     if (!m_hWnd) return;
-    auto& state = EnsureTabCtrlState(this);
-    RECT client{};
-    if (!::GetClientRect(m_hWnd, &client)) return;
-    state.closeButton = m_tabCloseButton;
-    state.activeCloseButton = m_activeTabCloseButton;
-
-    m_resizeGrip.SetRectEmpty();
-    constexpr LONG resizeSpace = 6;
-    if (m_resizeMode == RESIZE_VERT) {
-        const LONG edge = client.right;
-        client.right = (std::max)(client.left, edge - resizeSpace);
-        m_resizeGrip.SetRect(client.right + 1, client.top, edge, client.bottom);
-    } else if (m_resizeMode == RESIZE_HORIZ) {
-        const LONG edge = client.bottom;
-        client.bottom = (std::max)(client.top, edge - resizeSpace);
-        m_resizeGrip.SetRect(client.left, client.bottom + 1, client.right, edge);
-    }
-
-    const int tabsHeight = GetTabsHeight();
-    const int inset = (std::clamp)(tabsHeight > 0 ? GetTabBorderSize() : state.tabBorderSize, 0,
-        static_cast<int>((std::min)(client.right, client.bottom)) / 2);
-    ::InflateRect(&client, -inset, -inset);
-    const int count = GetVisibleTabsNum();
-    const TabImages images(*this);
-    int height = tabsHeight > 0 ? tabsHeight : ::GetSystemMetrics(SM_CYSMCAPTION) + 7;
-    if (tabsHeight <= 0) {
-        for (const auto& tab : state.tabs) {
-            if (tab.visible) height = (std::max)(height, static_cast<int>(images.Size(tab).cy) + 6);
-        }
-    }
-    height = (std::min)(height, static_cast<int>(client.bottom - client.top));
-    const bool hideLabels = (state.hideNoTabs && count == 0) || (state.hideSingleTab && count <= 1);
-    if (hideLabels && !GetScrollBar()) height = 0;
-
-    state.page = CRect(client);
-    state.strip = CRect(client);
-    if (state.location == 1) {
-        state.page.top += height;
-        state.strip.bottom = state.page.top;
-    } else {
-        state.page.bottom -= height;
-        state.strip.top = state.page.bottom;
-    }
-    state.sharedScrollbarBounds.SetRectEmpty();
-    state.sharedScrollSplitter.SetRectEmpty();
-    if (GetScrollBar() && height > 3) {
-        const int minWidth = 2 * ::GetSystemMetrics(SM_CXHSCROLL);
-        const int maxWidth = state.strip.Width() - sharedScrollbarSplitterWidth - 32;
-        auto& width = TabControlFlag(*this, sharedScrollbarWidthOffset);
-        if (hideLabels || count == 0) {
-            state.sharedScrollbarBounds = state.strip;
-            state.strip.right = state.strip.left;
-        } else if (maxWidth >= minWidth) {
-            if (width == 0) width = (std::max)(minWidth, state.strip.Width() / 2);
-            state.sharedScrollbarBounds = state.strip;
-            state.sharedScrollbarBounds.left = state.strip.right - (std::clamp)(width, minWidth, maxWidth);
-            state.sharedScrollSplitter = state.sharedScrollbarBounds;
-            state.sharedScrollSplitter.right = state.sharedScrollbarBounds.left;
-            state.sharedScrollSplitter.left = state.sharedScrollSplitter.right - sharedScrollbarSplitterWidth;
-            state.strip.right = state.sharedScrollSplitter.left;
-        }
-        if (!state.sharedScrollbarBounds.IsRectEmpty()) {
-            ++state.sharedScrollbarBounds.top;
-            state.sharedScrollbarBounds.bottom -= 2;
-        }
-    }
-    const CRect page = state.page;
+    auto& access = TabAccess::Of(*this);
     const HWND control = m_hWnd;
-
-    const HDC dc = ::GetDC(control);
-    const auto regularFont = ::GetStockObject(DEFAULT_GUI_FONT);
-    const auto oldFont = dc ? ::SelectObject(dc, regularFont) : nullptr;
-    const auto boldFont = CreateBoldTabFont(*this, regularFont);
-    const RECT documentsButton = DocumentsButtonBounds(state);
-    const bool documentsMenu = !::IsRectEmpty(&documentsButton);
-    int lastX = documentsMenu ? documentsButton.left - 2 : TabStripEnd(state);
-    auto& widths = state.tabNaturalWidths;
-    widths.assign(state.tabs.size(), 0);
-    std::vector<int> fullWidths(state.tabs.size());
-    const int maxWidth = TabControlFlag(*this, tabMaxWidthOffset);
-    LONGLONG totalWidth = 0;
-    for (int i = 0; i < static_cast<int>(state.tabs.size()); ++i) {
-        const auto& tab = state.tabs[i];
-        if (!tab.visible || hideLabels || height <= 0) continue;
-        SIZE text{};
-        if (dc && !tab.iconOnly) {
-            if (boldFont) ::SelectObject(dc, i == state.activeTab ? boldFont.get() : regularFont);
-            ::GetTextExtentPoint32W(dc, tab.label.c_str(), static_cast<int>(tab.label.size()), &text);
-        }
-        const int closeWidth = state.activeCloseButton && i == state.activeTab ? 19 : 0;
-        const int imageWidth = images.Size(tab).cx;
-        const int padding = tab.iconOnly ? 12 : 20 + (imageWidth ? 4 : 0);
-        fullWidths[i] = static_cast<int>((std::clamp)(
-            LONGLONG(text.cx) + padding + imageWidth + closeWidth,
-            tab.iconOnly ? 16LL : 32LL, LONGLONG((std::numeric_limits<int>::max)())));
-        widths[i] = maxWidth > 0 ? (std::min)(maxWidth, fullWidths[i]) : fullWidths[i];
-        totalWidth += widths[i];
-    }
-    if (dc) {
-        if (oldFont) ::SelectObject(dc, oldFont);
-        ::ReleaseDC(control, dc);
-    }
-
-    const auto displayed = DisplayedTabIndices(state);
-    int anchor = -1;
-    int active = -1;
-    int first = 0;
-    const bool scroll = TabControlFlag(*this, tabScrollOffset) && !documentsMenu;
-    state.scrollLeft.SetRectEmpty();
-    state.scrollRight.SetRectEmpty();
-    if (scroll && totalWidth > lastX - state.strip.left) {
-        CRect buttons = state.strip;
-        buttons.right = lastX;
-        const RECT right = TabCloseBounds(state.strip, buttons);
-        buttons.right = right.left;
-        const RECT left = TabCloseBounds(state.strip, buttons);
-        if (!::IsRectEmpty(&left) && left.left > state.strip.left + 3) {
-            state.scrollLeft = CRect(left);
-            state.scrollRight = CRect(right);
-            lastX = left.left - 2;
-        }
-    }
-    const int available = (std::max)(0, lastX - state.strip.left);
-    state.maxTabScroll = scroll ? static_cast<int>((std::clamp)(
-        totalWidth - available, 0LL, LONGLONG((std::numeric_limits<int>::max)()))) : 0;
-    for (int position = 0; position < static_cast<int>(displayed.size()); ++position) {
-        const int index = displayed[position];
-        if (index == state.activeTab) active = position;
-        if (state.tabs[index].id == state.revealTabId && widths[index]) anchor = position;
-        state.tabs[index].rect.SetRectEmpty();
-    }
-    if (anchor == -1 && documentsMenu) anchor = active;
-
-    auto& offset = TabControlFlag(*this, tabScrollPositionOffset);
-    if (documentsMenu && anchor >= 0) {
-        LONGLONG space = available;
-        for (int position = anchor; position >= 0; --position) {
-            space -= widths[displayed[position]];
-            if (space < 0) {
-                first = (std::min)(position + 1, anchor);
-                break;
-            }
-        }
-        offset = 0;
-    } else if (scroll) {
-        LONGLONG targetOffset = offset;
-        if (anchor >= 0) {
-            LONGLONG anchorLeft = 0;
-            for (int position = 0; position < anchor; ++position) anchorLeft += widths[displayed[position]];
-            const auto anchorRight = anchorLeft + widths[displayed[anchor]];
-            if (anchorLeft < offset || widths[displayed[anchor]] > available) targetOffset = anchorLeft;
-            else if (anchorRight > LONGLONG(offset) + available) targetOffset = anchorRight - available;
-        }
-        offset = static_cast<int>((std::clamp)(targetOffset, 0LL, LONGLONG(state.maxTabScroll)));
-    } else {
-        offset = 0;
-    }
-
-    LONGLONG x = LONGLONG(state.strip.left) - offset;
-    int remaining = count;
-    int firstDrawn = -1;
-    std::vector<std::pair<HWND, BOOL>> windows;
-    for (int position = 0; position < static_cast<int>(displayed.size()); ++position) {
-        const int index = displayed[position];
-        auto& tab = state.tabs[index];
-        if (widths[index] && position >= first) {
-            const int space = scroll ? 0 : static_cast<int>((std::max)(0LL, lastX - x));
-            int width = widths[index];
-            if (documentsMenu) {
-                const bool display = space >= 32 || position == anchor || (anchor < 0 && x == state.strip.left);
-                width = display ? (std::min)(width, space) : 0;
-            } else if (!scroll) {
-                width = (std::min)(width, space - (std::min)(space / 2, remaining - 1));
-            }
-            const auto left = (std::max)(x, LONGLONG(state.strip.left));
-            const auto right = (std::min)(x + width, LONGLONG(lastX));
-            if (right > left) {
-                tab.rect.SetRect(static_cast<int>(left), state.strip.top, static_cast<int>(right), state.strip.bottom);
-                if (firstDrawn < 0) firstDrawn = position;
-            }
-            x += width;
-            --remaining;
-        }
-        if (tab.window && tab.window->GetSafeHwnd())
-            windows.emplace_back(tab.window->GetSafeHwnd(), tab.visible && state.activeTab == index);
-    }
-    const CRect close = m_activeTabCloseButton ? CRect(TabCloseButtonBounds(state)) : CRect{};
-    if (!::EqualRect(close, m_closeButtonRect)) state.closeButtonHot = false;
-    m_closeButtonRect = close;
-    m_closeButtonHighlighted = !close.IsRectEmpty() && state.closeButtonHot;
-    m_closeButtonPressed = !close.IsRectEmpty() && state.tabs[state.activeTab].id == state.closePressedTabId;
-
-    TabControlFlag(*this, firstVisibleTabOffset) = (std::max)(0, firstDrawn);
-    TabControlFlag(*this, hiddenDocumentsOffset) = documentsMenu && HasOverflowedDocuments(state);
-    m_nTabsHeight = height;
-    m_nTabBorderSize = state.tabBorderSize;
-    m_bWindowPosChanged = FALSE;
     SyncTabInfo();
-    if (!m_lstButtons.IsEmpty()) {
-        const RECT bounds[] = {*static_cast<const RECT*>(state.scrollLeft),
-            documentsMenu ? documentsButton : *static_cast<const RECT*>(state.scrollRight),
-            RECT{}, RECT{}, m_tabCloseButton && !m_activeTabCloseButton ? TabCloseButtonBounds(state) : RECT{}};
-        for (int i = 0; i < 5; ++i) {
-            const RECT& rect = bounds[i];
-            HWND button = m_buttons[i].GetSafeHwnd();
-            if (button) ::SetWindowPos(button, nullptr, rect.left, rect.top, rect.right - rect.left,
-                rect.bottom - rect.top, SWP_NOZORDER | SWP_NOACTIVATE | (::IsRectEmpty(&rect) ? SWP_HIDEWINDOW : SWP_SHOWWINDOW));
-        }
-        ::SetWindowTextW(m_buttons[1].GetSafeHwnd(), documentsMenu ? L"\x25be" : L"\x203a");
-        impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(this);
-    }
-    UpdateLabelTooltips(*this, state, fullWidths, m_labelTooltip);
+    access.LayOut();
+    AdjustWndScroll();
+    AdjustTabs();
+    if (!m_iTabsNum) AdjustTabs();
+    AdjustTabsScroll();
+    if (CWnd::FromHandlePermanent(control) != this) return;
+    auto& state = EnsureTabCtrlState(this);
+    UpdateLabelTooltips(*this, state, state.tabNaturalWidths, m_labelTooltip);
     if (CWnd::FromHandlePermanent(control) != this) return;
     UpdateCloseTooltip(*this, m_closeTooltip);
-    for (const auto& [window, show] : windows) {
-        if (CWnd::FromHandlePermanent(control) != this) return;
+    const CRect page = access.Strip().page;
+    std::vector<HWND> windows;
+    for (const auto& tab : state.tabs)
+        if (tab.window && tab.window->GetSafeHwnd()) windows.push_back(tab.window->GetSafeHwnd());
+    for (const HWND window : windows) {
         if (::GetParent(window) != control) continue;
         ::SetWindowPos(window, nullptr, page.left, page.top, page.Width(), page.Height(),
-            SWP_NOACTIVATE | SWP_NOZORDER | (m_bAutoSizeWindow ? 0 : SWP_NOSIZE) |
-            (show ? SWP_SHOWWINDOW : m_bHideInactiveWnd ? SWP_HIDEWINDOW : 0));
+            SWP_NOACTIVATE | SWP_NOZORDER | (m_bAutoSizeWindow ? 0 : SWP_NOSIZE));
+        if (CWnd::FromHandlePermanent(control) != this) return;
     }
-    if (CWnd::FromHandlePermanent(control) != this) return;
-    AdjustWndScroll();
-    if (CWnd::FromHandlePermanent(control) != this) return;
     SynchronizeScrollBar();
-    if (CWnd::FromHandlePermanent(control) == this) {
-        ::InvalidateRect(control, nullptr, FALSE);
-        PositionTabEditor();
-    }
+    if (CWnd::FromHandlePermanent(control) != this) return;
+    ::RedrawWindow(control, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+    if (CWnd::FromHandlePermanent(control) == this) PositionTabEditor();
 }
 
 BOOL CMFCTabCtrl::ActivateTab(int index) {
-    const auto* state = FindTabCtrlState(this);
-    if (!state || index < 0 || index >= static_cast<int>(state->tabs.size()) || !state->tabs[index].visible)
-        return FALSE;
-    if (state->activeTab == index) return TRUE;
+    auto& access = TabAccess::Of(*this);
+    if (index < 0 || index >= m_iTabsNum) return FALSE;
+    if (m_iActiveTab == index) return TRUE;
     const HWND control = m_hWnd;
-    const int id = state->tabs[index].id;
+    const int id = GetTabInfo(index)->m_iTabID;
     if (FireChangingActiveTab(index)) return FALSE;
     if (control && CWnd::FromHandlePermanent(control) != this) return FALSE;
-    state = FindTabCtrlState(this);
-    if (!state || index >= static_cast<int>(state->tabs.size()) || state->tabs[index].id != id ||
-        !state->tabs[index].visible) return FALSE;
-    CMFCBaseTabCtrl::SetActiveTab(index);
-    if (!control || CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(index);
+    if (index >= m_iTabsNum || GetTabInfo(index)->m_iTabID != id) return FALSE;
+
+    const auto* old = GetTabWnd(m_iActiveTab);
+    const HWND focus = ::GetFocus();
+    const bool moveFocus = focus && old && old->GetSafeHwnd() &&
+        (focus == old->GetSafeHwnd() || ::IsChild(old->GetSafeHwnd(), focus));
+    if (GetTabWnd(m_iActiveTab) != GetTabWnd(index)) access.ShowPage(m_iActiveTab, false);
+    access.SelectActive(index);
+    access.ShowPage(index, true);
+    if (control && CWnd::FromHandlePermanent(control) != this) return FALSE;
+    if (moveFocus) if (auto* page = GetTabWnd(index)) ::SetFocus(page->GetSafeHwnd());
+
+    if (control) {
+        // The active tab can be wider than the others.
+        EnsureVisible(index);
+        if (m_activeTabCloseButton || access.Frame().activeTabBold) RecalcLayout();
+        if (CWnd::FromHandlePermanent(control) != this) return FALSE;
+        SynchronizeScrollBar();
+        ::RedrawWindow(control, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_NOCHILDREN);
+        if (CWnd::FromHandlePermanent(control) != this) return FALSE;
+    }
+    FireChangeActiveTab(m_iActiveTab);
     return TRUE;
 }
 
@@ -1255,135 +1341,252 @@ void CMFCTabCtrl::ActivateMDITab(int index) {
 }
 
 BOOL CMFCTabCtrl::EnsureVisible(int index) {
-    auto& state = EnsureTabCtrlState(this);
-    if (index < 0 || index >= static_cast<int>(state.tabs.size())) return FALSE;
-    if (!m_hWnd || !state.tabs[index].visible || !TabControlFlag(*this, tabScrollOffset)) return TRUE;
-    const auto& tab = state.tabs[index];
-    if (!tab.rect.IsRectEmpty() && index < static_cast<int>(state.tabNaturalWidths.size()) &&
-        tab.rect.Width() >= state.tabNaturalWidths[index]) return TRUE;
-
-    state.revealTabId = tab.id;
-    if (state.documentsMenu) CMFCBaseTabCtrl::MoveTab(index, 0);
-    else RecalcLayout();
-    return TRUE;
+    return TabAccess::Of(*this).Reveal(index);
 }
 
 void CMFCTabCtrl::MoveTab(int from, int to) {
-    ResetRoundedTabScroll(*this);
     CMFCBaseTabCtrl::MoveTab(from, to);
+    if (TabAccess::Of(*this).Overlapping() && m_bScroll) EnsureVisible(m_iActiveTab);
 }
 
 void CMFCTabCtrl::SwapTabs(int first, int second) {
-    ResetRoundedTabScroll(*this);
     CMFCBaseTabCtrl::SwapTabs(first, second);
 }
 
-extern "C" COLORREF MS_ABI impl__GetTabBkColor_CMFCBaseTabCtrl__UEBAKH_Z(const CMFCBaseTabCtrl*, int);
+namespace openmfc::detail::tabs {
+struct FrameColors {
+    COLORREF dark{}, black{}, highlight{}, face{}, darkShadow{}, light{};
+    CBrush* brushFace = nullptr;
+    CBrush* brushBlack = nullptr;
+};
+}
 
-void CMFCTabCtrl::DrawTabs(CDC* dc) {
-    const auto* state = FindTabCtrlState(this);
+namespace {
+using openmfc::detail::tabs::FrameColors;
+
+void Fill(HDC dc, int left, int top, int right, int bottom) {
+    ::PatBlt(dc, left, top, right - left, bottom - top, PATCOPY);
+}
+
+void FillSolid(HDC dc, const RECT& rect, COLORREF color) {
+    ::SetBkColor(dc, color);
+    ::ExtTextOutW(dc, 0, 0, ETO_OPAQUE, &rect, nullptr, 0, nullptr);
+}
+
+void Edge(HDC dc, const CRect& rect, COLORREF topLeft, COLORREF bottomRight) {
+    const int right = rect.right, bottom = rect.bottom;
+    FillSolid(dc, RECT{rect.left, rect.top, right - 1, rect.top + 1}, topLeft);
+    FillSolid(dc, RECT{rect.left, rect.top, rect.left + 1, bottom - 1}, topLeft);
+    FillSolid(dc, RECT{right, rect.top, right - 1, bottom}, bottomRight);
+    FillSolid(dc, RECT{rect.left, bottom, right, bottom - 1}, bottomRight);
+}
+
+void Line(HDC dc, int fromX, int fromY, int toX, int toY) {
+    ::MoveToEx(dc, fromX, fromY, nullptr);
+    ::LineTo(dc, toX, toY);
+}
+
+struct Pen {
+    explicit Pen(COLORREF color) : handle(::CreatePen(PS_SOLID, 1, color)) {}
+    ~Pen() { ::DeleteObject(handle); }
+    Pen(const Pen&) = delete;
+    Pen& operator=(const Pen&) = delete;
+    HPEN handle;
+};
+
+HPEN PenHandle(const Pen& pen) { return pen.handle; }
+HBRUSH BrushHandle(const CBrush* brush) { return brush ? static_cast<HBRUSH>(brush->m_hObject) : nullptr; }
+}
+
+void TabAccess::PaintFrame(CDC* dc, const FrameColors& colors) {
+    const HDC handle = dc->GetSafeHdc();
+    const auto& strip = Strip();
+    CRect client;
+    ::GetClientRect(m_hWnd, client);
+    const bool top = m_location == LOCATION_TOP;
+    const int border = GetTabBorderSize();
+    // The frame ends at the tabs.
+    CRect frame = client;
+    if (border <= 0) {
+        if (top) frame.top = strip.tabs.bottom;
+        else frame.bottom = strip.tabs.top;
+        if (m_bFlat) ::SelectObject(handle, BrushHandle(colors.brushBlack));
+        Fill(handle, frame.left, frame.top, frame.left + 1, frame.bottom + 1);
+        Fill(handle, frame.right - 1, frame.top, frame.right, frame.bottom + 1);
+        Fill(handle, frame.left, frame.top, frame.right, frame.top + 1);
+        Fill(handle, frame.left, frame.bottom, frame.right, frame.bottom + 1);
+        ::SelectObject(handle, BrushHandle(colors.brushFace));
+        return;
+    }
+    if (top) frame.top = m_bFlat ? strip.tabs.bottom - 1 : strip.tabs.bottom;
+    else frame.bottom = m_bFlat ? strip.tabs.top + 1 : strip.tabs.top;
+    const CRect outer = m_bFlat ? client : frame;
+    const Pen black(colors.black);
+    const Pen highlight(colors.highlight);
+    const HGDIOBJ oldPen = ::SelectObject(handle, PenHandle(black));
+
+    if (m_drawFrame) {
+        CRect inner = outer;
+        inner.DeflateRect(1, 1);
+        if (!m_flatFrame) {
+            Edge(handle, outer, colors.highlight, colors.darkShadow);
+            Edge(handle, inner, colors.light, colors.dark);
+            inner.DeflateRect(1, 1);
+        }
+        const int right = m_flatFrame ? border + 1 : border;
+        Fill(handle, inner.left, inner.top, inner.left + border, inner.bottom);
+        Fill(handle, inner.left, inner.top, inner.right, inner.top + border);
+        Fill(handle, inner.right - right, inner.top, inner.right, inner.bottom);
+        Fill(handle, inner.left, inner.bottom - border, inner.right, inner.bottom);
+        if (top) Fill(handle, inner.left, inner.top, inner.right, strip.page.top);
+        else Fill(handle, inner.left, strip.page.bottom, inner.right, inner.bottom);
+        if (!m_flatFrame) frame = inner;
+    }
+    const int line = top ? frame.top : frame.bottom - 1;
+    if (m_bFlat) {
+        const int inset = border + (m_flatFrame || !m_drawFrame ? 1 : 2);
+        const int edge = top ? strip.tabs.bottom : strip.tabs.top;
+        Line(handle, client.left + inset, edge, client.right - inset, edge);
+    }
+    if (m_drawFrame && !m_flatFrame) {
+        Edge(handle, frame, colors.darkShadow, colors.highlight);
+    } else {
+        Edge(handle, frame, colors.face, colors.face);
+        if (m_drawFrame) Edge(handle, frame, colors.dark, colors.dark);
+        if (!m_bIsOneNoteStyle) {
+            ::SelectObject(handle, PenHandle(top ? highlight : black));
+            Line(handle, frame.left, line, m_drawFrame ? frame.right - 1 : frame.right - border - 1, line);
+        }
+    }
+    ::SelectObject(handle, oldPen);
+}
+
+void TabAccess::PaintTabs(CDC* dc, const FrameColors& colors) {
+    const HDC handle = dc->GetSafeHdc();
+    const auto& strip = Strip();
+    const int border = GetTabBorderSize();
+    const Pen black(colors.black);
+    const Pen active(GetActiveTabColor());
+    const HBRUSH activeBrush = ::CreateSolidBrush(GetActiveTabColor());
+    const HGDIOBJ oldPen = ::GetCurrentObject(handle, OBJ_PEN);
+    const HGDIOBJ oldBrush = ::GetCurrentObject(handle, OBJ_BRUSH);
+    const auto& global = Global();
+    const HGDIOBJ oldFont = ::SelectObject(handle, global.fontRegular.m_hObject);
+    const int oldMode = ::SetBkMode(handle, TRANSPARENT);
+    const COLORREF oldText = ::SetTextColor(handle, global.clrBtnText);
+
+    CRect area = strip.tabs;
+    area.InflateRect(1, border);
+    const HRGN clip = ::CreateRectRgnIndirect(area);
+    const auto draw = [&](int index, bool isActive) {
+        auto* tab = GetTabInfo(index);
+        if (!tab || !tab->m_bVisible) return;
+        m_iCurTab = index;
+        ::SelectClipRgn(handle, clip);
+        if (m_bFlat) {
+            ::SelectObject(handle, PenHandle(black));
+            DrawFlatTab(dc, tab, isActive);
+        } else {
+            Draw3DTab(dc, tab, isActive);
+        }
+    };
+    for (int i = m_iTabsNum - 1; i >= 0; --i) if (i != m_iActiveTab) draw(i, false);
+    if (auto* tab = GetTabInfo(m_iActiveTab)) {
+        if (m_bFlat || Frame().activeTabBold) ::SelectObject(handle, global.fontBold.m_hObject);
+        if (m_bFlat) {
+            ::SelectObject(handle, activeBrush);
+            ::SetTextColor(handle, GetActiveTabTextColor());
+        }
+        draw(m_iActiveTab, true);
+        if (m_bFlat && tab->m_bVisible && !tab->m_rect.IsRectEmpty()) {
+            // The active tab is open to the page.
+            ::SelectObject(handle, PenHandle(active));
+            const int y = m_location == LOCATION_TOP ? strip.tabs.bottom : strip.tabs.top;
+            Line(handle, tab->m_rect.left + 1, y, tab->m_rect.right, y);
+        }
+    }
+    ::SelectClipRgn(handle, nullptr);
+    ::DeleteObject(clip);
+    ::SelectObject(handle, oldPen);
+    ::SelectObject(handle, oldBrush);
+    ::DeleteObject(activeBrush);
+    ::SelectObject(handle, oldFont);
+    ::SetTextColor(handle, oldText);
+    ::SetBkMode(handle, oldMode);
+}
+
+void TabAccess::Paint(CDC* dc) {
     const HDC handle = dc ? dc->GetSafeHdc() : nullptr;
-    if (!handle || !state) return;
-    RECT client{};
-    ::GetClientRect(m_hWnd, &client);
-    if (!m_bTransparent) {
-        auto* visual = CMFCVisualManager::GetInstance();
-        if (!visual->OnEraseTabsFrame(dc, client, this))
-            ::FillRect(handle, &client, ::GetSysColorBrush(COLOR_BTNFACE));
-        if (!state->strip.IsRectEmpty()) visual->OnEraseTabsArea(dc, state->strip, this);
-    }
-    if (m_drawFrame && !state->page.IsRectEmpty()) {
-        CRect pageFrame = state->page;
-        pageFrame.InflateRect(1, 1);
-        RECT frame{};
-        if (::IntersectRect(&frame, pageFrame, &client)) {
-            if (m_flatFrame) ::FrameRect(handle, &frame, ::GetSysColorBrush(COLOR_BTNSHADOW));
-            else ::DrawEdge(handle, &frame, EDGE_SUNKEN, BF_RECT);
-        }
-    }
-    if (!m_resizeGrip.IsRectEmpty()) {
-        RECT edge = *static_cast<const RECT*>(m_resizeGrip);
-        if (m_resizeMode == RESIZE_VERT) edge.right = edge.left + 1;
-        else edge.bottom = edge.top + 1;
-        ::FillRect(handle, &edge, ::GetSysColorBrush(COLOR_BTNSHADOW));
-    }
+    if (!handle || !m_hWnd) return;
+    auto& strip = Strip();
+    auto* visual = CMFCVisualManager::GetInstance();
+    FrameColors colors;
+    visual->GetTabFrameColors(this, colors.dark, colors.black, colors.highlight, colors.face, colors.darkShadow,
+        colors.light, colors.brushFace, colors.brushBlack);
+    const Pen dark(colors.dark);
     const int saved = ::SaveDC(handle);
-    if (!saved) return;
-    const auto regularFont = ::GetStockObject(DEFAULT_GUI_FONT);
-    const auto boldFont = CreateBoldTabFont(*this, regularFont);
-    ::SelectObject(handle, regularFont);
-    ::SetBkMode(handle, TRANSPARENT);
-    for (int i = 0; i < static_cast<int>(state->tabs.size()); ++i) {
-        const auto& tab = state->tabs[i];
-        if (!tab.visible || tab.rect.IsRectEmpty()) continue;
-        const bool active = state->activeTab == i;
-        if (boldFont) ::SelectObject(handle, active ? boldFont.get() : regularFont);
-        m_iCurTab = i;
-        Draw3DTab(dc, GetTabInfo(i), active);
+    ::SelectObject(handle, BrushHandle(colors.brushFace));
+    ::SelectObject(handle, PenHandle(dark));
+
+    CRect client;
+    ::GetClientRect(m_hWnd, client);
+    ::GetClipBox(handle, strip.clip);
+    ::ExcludeClipRect(handle, strip.page.left, strip.page.top, strip.page.right, strip.page.bottom);
+    CRect area = client;
+    if (m_location == LOCATION_TOP) area.bottom = strip.tabs.bottom;
+    else area.top = strip.tabs.top;
+    if (!visual->OnEraseTabsFrame(dc, client, this) && !m_drawFrame && GetTabBorderSize() > 0)
+        Fill(handle, client.left, client.top, client.right, client.bottom);
+    visual->OnEraseTabsArea(dc, area, this);
+    PaintFrame(dc, colors);
+    if (GetTabsHeight() > 0) PaintTabs(dc, colors);
+
+    if (m_bFlat && strip.offset > 0) {
+        ::SelectObject(handle, PenHandle(dark));
+        Line(handle, strip.tabs.left - 1, strip.tabs.top + 1, strip.tabs.left - 1, strip.tabs.bottom - 2);
     }
-    RECT close = TabCloseButtonBounds(*state);
-    if (!::IsRectEmpty(&close)) {
-        UINT flags = DFCS_CAPTIONCLOSE;
-        if (!state->closeButtonHot) flags |= DFCS_FLAT;
-        else if (state->tabs[state->activeTab].id == state->closePressedTabId) flags |= DFCS_PUSHED;
-        ::DrawFrameControl(handle, &close, DFC_CAPTION, flags);
+    if (!strip.splitter.IsRectEmpty()) {
+        CRect splitter = strip.splitter;
+        ::SelectObject(handle, BrushHandle(colors.brushFace));
+        Fill(handle, splitter.left, splitter.top, splitter.right, splitter.bottom);
+        Edge(handle, splitter, colors.darkShadow, colors.dark);
+        splitter.DeflateRect(1, 1);
+        Edge(handle, splitter, colors.highlight, colors.dark);
     }
-    RECT left = *static_cast<const RECT*>(state->scrollLeft);
-    RECT right = *static_cast<const RECT*>(state->scrollRight);
-    if (!::IsRectEmpty(&left)) {
-        const int offset = TabControlFlag(*this, tabScrollPositionOffset);
-        ::DrawFrameControl(handle, &left, DFC_SCROLL,
-            DFCS_SCROLLLEFT | DFCS_FLAT | (offset == 0 ? DFCS_INACTIVE : 0));
-        ::DrawFrameControl(handle, &right, DFC_SCROLL,
-            DFCS_SCROLLRIGHT | DFCS_FLAT | (offset == state->maxTabScroll ? DFCS_INACTIVE : 0));
-    }
-    RECT documents = DocumentsButtonBounds(*state);
-    if (!::IsRectEmpty(&documents)) {
-        ::DrawFrameControl(handle, &documents, DFC_SCROLL, DFCS_SCROLLCOMBOBOX | DFCS_FLAT);
-        if (HasOverflowedDocuments(*state)) {
-            RECT overflow{documents.left + 4, documents.top + 4, documents.right - 4, documents.top + 5};
-            ::FillRect(handle, &overflow, ::GetSysColorBrush(COLOR_BTNTEXT));
-        }
-    }
-    if (!state->sharedScrollSplitter.IsRectEmpty()) {
-        RECT splitter = *static_cast<const RECT*>(state->sharedScrollSplitter);
-        ::DrawEdge(handle, &splitter, EDGE_ETCHED, BF_RIGHT);
+    if (m_resizeMode != RESIZE_NO) {
+        CPen pen;
+        pen.Attach(dark.handle);
+        visual->OnDrawTabResizeBar(dc, this, m_resizeMode == RESIZE_VERT, m_resizeGrip, colors.brushFace, &pen);
+        pen.Detach();
     }
     if (saved) ::RestoreDC(handle, saved);
 }
 
+void CMFCTabCtrl::DrawTabs(CDC* dc) {
+    TabAccess::Of(*this).Paint(dc);
+}
+
 void CMFCTabCtrl::OnPaint() {
-    CPaintDC dc(this);
-    OnDraw(&dc);
+    CPaintDC paint(this);
+    CRect client;
+    ::GetClientRect(m_hWnd, client);
+    CDC memory;
+    const HBITMAP bitmap = ::CreateCompatibleBitmap(paint.m_hDC, client.Width(), client.Height());
+    if (!bitmap || !memory.Attach(::CreateCompatibleDC(paint.m_hDC))) {
+        if (bitmap) ::DeleteObject(bitmap);
+        OnDraw(&paint);
+        return;
+    }
+    // Drawing the whole control at once avoids flicker.
+    const HGDIOBJ old = ::SelectObject(memory.m_hDC, bitmap);
+    ::BitBlt(memory.m_hDC, 0, 0, client.Width(), client.Height(), paint.m_hDC, 0, 0, SRCCOPY);
+    OnDraw(&memory);
+    ::BitBlt(paint.m_hDC, 0, 0, client.Width(), client.Height(), memory.m_hDC, 0, 0, SRCCOPY);
+    ::SelectObject(memory.m_hDC, old);
+    ::DeleteObject(bitmap);
 }
 
 namespace {
-bool ScrollTabStrip(CMFCTabCtrl& tabs, const TabCtrlState& state, CPoint point) {
-    const bool left = ::PtInRect(state.scrollLeft, point);
-    if (!left && !::PtInRect(state.scrollRight, point)) return false;
-    auto& offset = TabControlFlag(tabs, tabScrollPositionOffset);
-    if (left ? offset == 0 : offset == state.maxTabScroll) return true;
-
-    LONGLONG target = LONGLONG(offset) + (left ? -20 : 20);
-    if (HasRoundedTabStyle(tabs)) {
-        const auto displayed = DisplayedTabIndices(state);
-        LONGLONG boundary = 0;
-        for (int index : displayed) {
-            if (!state.tabNaturalWidths[index]) continue;
-            const auto next = boundary + state.tabNaturalWidths[index];
-            if (left ? next >= offset : next > offset) {
-                target = left ? boundary : next;
-                break;
-            }
-            boundary = next;
-        }
-    }
-    offset = static_cast<int>((std::clamp)(target, 0LL, LONGLONG(state.maxTabScroll)));
-    EnsureTabCtrlState(&tabs).revealTabId = -1;
-    tabs.RecalcLayout();
-    return true;
-}
-
 void SelectTabAndFocus(CMFCTabCtrl& tabs, int index) {
     const HWND control = tabs.m_hWnd;
     if (!tabs.ActivateTab(index) || CWnd::FromHandlePermanent(control) != &tabs) return;
@@ -1392,38 +1595,28 @@ void SelectTabAndFocus(CMFCTabCtrl& tabs, int index) {
 }
 }
 
-void CMFCTabCtrl::OnLButtonDown(UINT, CPoint point) {
+void CMFCTabCtrl::OnLButtonDown(UINT flags, CPoint point) {
+    if (m_pInPlaceEdit) {
+        HandleTabMouse(WM_LBUTTONDOWN, flags, point);
+        return;
+    }
+    if (::PtInRect(TabAccess::Of(*this).Strip().splitter, point)) {
+        MembersAt<BOOL>(_mfctabctrl_splitter_prefix) = TRUE;
+        ::SetCapture(m_hWnd);
+        return;
+    }
     if (StartResize(point) || PressTabCloseButton(point)) return;
-    if (const auto* state = FindTabCtrlState(this)) {
-        if (ScrollTabStrip(*this, *state, point)) return;
-        const RECT documents = DocumentsButtonBounds(*state);
-        if (::PtInRect(&documents, point)) {
-            POINT anchor{documents.left, documents.bottom};
-            ::ClientToScreen(m_hWnd, &anchor);
-            OnShowTabDocumentsMenu(CPoint(anchor.x, anchor.y));
-            return;
-        }
-    }
-    const int index = openmfc::detail::Virtual<136>(impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z)(this, point);
-    if (index >= 0) {
-        m_iPressed = index;
-        m_ptHot = point;
-        const HWND control = m_hWnd;
-        if (m_bEnableTabSwap || m_bActivateOnBtnUp) ::SetCapture(control);
-        if (!m_bActivateOnBtnUp && CWnd::FromHandlePermanent(control) == this) SelectTabAndFocus(*this, index);
-    }
-    else Default();
+    HandleTabMouse(WM_LBUTTONDOWN, flags, point);
 }
 
 void CMFCTabCtrl::SetTabMaxWidth(int width) {
-    TabControlFlag(*this, tabMaxWidthOffset) = width;
-    RefreshTabs();
+    TabAccess::Of(*this).Strip().tabMaxWidth = width;
+    RecalcLayout();
 }
 
 void CMFCTabCtrl::SetActiveTabBoldFont(BOOL bold) {
-    if (TabControlFlag(*this, activeTabBoldOffset) == bold) return;
-    TabControlFlag(*this, activeTabBoldOffset) = bold;
-    RefreshTabs();
+    TabAccess::Of(*this).Frame().activeTabBold = bold;
+    RecalcLayout();
 }
 
 BOOL CMFCTabCtrl::OnNotify(WPARAM id, LPARAM notification, LRESULT* result) {
@@ -1433,17 +1626,12 @@ BOOL CMFCTabCtrl::OnNotify(WPARAM id, LPARAM notification, LRESULT* result) {
 }
 
 void CMFCTabCtrl::EnableInPlaceEdit(BOOL enable) {
-    if (TabControlFlag(*this, flatTabOffset)) CMFCBaseTabCtrl::EnableInPlaceEdit(enable);
+    if (m_bFlat) CMFCBaseTabCtrl::EnableInPlaceEdit(enable);
 }
 
 void CMFCTabCtrl::OnLButtonDblClk(UINT flags, CPoint point) {
     if (::PtInRect(m_resizeGrip, point)) return;
-    if (const auto* state = FindTabCtrlState(this)) {
-        const RECT documents = DocumentsButtonBounds(*state);
-        const RECT close = TabCloseButtonBounds(*state);
-        if (::PtInRect(&documents, point) || ::PtInRect(&close, point) ||
-            ::PtInRect(state->scrollLeft, point) || ::PtInRect(state->scrollRight, point)) return;
-    }
+    if (::PtInRect(m_closeButtonRect, point)) return;
     if (auto* target = openmfc::detail::Virtual<149>(impl__FindTargetWnd_CMFCTabCtrl__MEAAPEAVCWnd__AEBVCPoint___Z)(this, point)) {
         POINT mapped{point.x, point.y};
         ::MapWindowPoints(m_hWnd, target->m_hWnd, &mapped, 1);
@@ -1455,21 +1643,26 @@ void CMFCTabCtrl::OnLButtonDblClk(UINT flags, CPoint point) {
 
 void CMFCTabCtrl::OnSize(UINT, int, int) {
     Default();
-    if (const auto* state = FindTabCtrlState(this); state && state->liveLayout) RecalcLayout();
+    const auto* state = FindTabCtrlState(this);
+    if (!state || !state->liveLayout) return;
+    auto& access = TabAccess::Of(*this);
+    const HWND control = m_hWnd;
+    access.SizeScrollBar();
+    if (access.Overlapping()) access.Strip().offset = access.Strip().firstVisible = 0;
+    RecalcLayout();
+    if (CWnd::FromHandlePermanent(control) == this && access.Overlapping() && m_iActiveTab >= 0)
+        EnsureVisible(m_iActiveTab);
 }
 void CMFCTabCtrl::EnableTabSwap(BOOL bEnable) {
-    TabCtrlState& state = EnsureTabCtrlState(this);
-    m_bEnableTabSwap = state.tabSwapEnabled = bEnable != FALSE;
+    m_bEnableTabSwap = EnsureTabCtrlState(this).tabSwapEnabled = bEnable != FALSE;
 }
 void CMFCTabCtrl::SetTabBorderSize(int nTabBorderSize) {
-    TabCtrlState& state = EnsureTabCtrlState(this);
-    m_nTabBorderSize = state.tabBorderSize = nTabBorderSize;
-    RefreshTabs();
+    CMFCBaseTabCtrl::SetTabBorderSize(nTabBorderSize, TRUE);
 }
 void CMFCTabCtrl::SetTabsHeight(int nTabHeight) {
-    TabCtrlState& state = EnsureTabCtrlState(this);
-    m_nTabsHeight = state.tabsHeight = nTabHeight;
-    RefreshTabs();
+    if (nTabHeight > 0) m_nTabsHeight = nTabHeight;
+    else CMFCBaseTabCtrl::SetTabsHeight();
+    RecalcLayout();
 }
 
 // Symbol: ?ActivateMDITab@CMFCTabCtrl@@QEAAXH@Z
@@ -1481,44 +1674,13 @@ extern "C" void MS_ABI impl__ActivateMDITab_CMFCTabCtrl__QEAAXH_Z(CMFCTabCtrl* p
 // Symbol: ?AdjustTabs@CMFCTabCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis)
 {
-    if (pThis) pThis->RecalcLayout();
+    if (pThis) TabAccess::Of(*pThis).PlaceTabs();
 }
 
-// Retail RVA 0x13a310 (mfc140u), transcribed over the retail member offsets:
-//   !m_bScroll (+0x3d4)         -> m_nTabsHorzOffset = m_nFirstVisibleTab = 0
-//   m_iTabsNum == 0             -> offset = offsetMax = firstVisible = 0
-//   offsetMax = max(0, m_nTabsTotalWidth - m_rectTabsArea.Width());
-//   offset = rounded styles ? max(0, offset) : min(max(0, offset), offsetMax);
-//   on change: AdjustTabs() (vslot 0x5c8), InvalidateRect(m_rectTabsArea,
-//   TRUE), UpdateWindow(); then UpdateScrollButtonsState().
 // Symbol: ?AdjustTabsScroll@CMFCTabCtrl@@MEAAXXZ
 extern "C" void MS_ABI impl__AdjustTabsScroll_CMFCTabCtrl__MEAAXXZ(CMFCTabCtrl* pThis)
 {
-    if (!pThis) return;
-    if (!TabInt(pThis, kScroll)) {
-        TabInt(pThis, kTabsHorzOffset) = 0;
-        TabInt(pThis, kFirstVisibleTab) = 0;
-        return;
-    }
-    if (TabInt(pThis, 0x150) == 0) {  // m_iTabsNum
-        TabInt(pThis, kTabsHorzOffset) = 0;
-        TabInt(pThis, kTabsHorzOffsetMax) = 0;
-        TabInt(pThis, kFirstVisibleTab) = 0;
-        return;
-    }
-    const CRect& rectTabsArea = TabRect(pThis, kRectTabsArea);
-    const int nPrevHorzOffset = TabInt(pThis, kTabsHorzOffset);
-    const int nMax = (std::max)(0, TabInt(pThis, kTabsTotalWidth) - rectTabsArea.Width());
-    TabInt(pThis, kTabsHorzOffsetMax) = nMax;
-    int nOffset = (std::max)(0, nPrevHorzOffset);
-    if (!AnyRoundedStyle(pThis)) nOffset = (std::min)(nOffset, nMax);
-    TabInt(pThis, kTabsHorzOffset) = nOffset;
-    if (nPrevHorzOffset != nOffset) {
-        openmfc::detail::Virtual<185>(impl__AdjustTabs_CMFCTabCtrl__MEAAXXZ)(pThis);
-        ::InvalidateRect(TabHwnd(pThis), rectTabsArea, TRUE);
-        ::UpdateWindow(TabHwnd(pThis));
-    }
-    impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(pThis);
+    if (pThis) TabAccess::Of(*pThis).ScrollTabs();
 }
 
 // Symbol: ?AdjustWndScroll@CMFCTabCtrl@@MEAAXXZ
@@ -1534,39 +1696,24 @@ extern "C" int MS_ABI impl__Create_CMFCTabCtrl__QEAAHW4Style_1_AEBUtagRECT__PEAV
     return pThis && pRect && pThis->CreateTabs(style, *pRect, pParentWnd, nID, location, bCloseBtn);
 }
 
-// Retail RVA 0x1392f0 (mfc140u): with a rounded style (+0x3c4/+0x3c8/+0x3cc)
-// a tab whose rect.left (CMFCTabInfo +0x20) is left of m_rectTabsArea.left
-// (+0x44c) is skipped; visible tabs (CMFCTabInfo +0x48) are drawn when the
-// clip rect (+0x43c) is empty or intersects the tab rect, through
-// CMFCVisualManager::GetInstance()->OnDrawTab(pDC, pTab->m_rect, m_iCurTab
-// (+0x1cc), bActive, this) (vslot 0x1f8).
 // Symbol: ?Draw3DTab@CMFCTabCtrl@@MEAAXPEAVCDC@@PEAVCMFCTabInfo@@H@Z
 extern "C" void MS_ABI impl__Draw3DTab_CMFCTabCtrl__MEAAXPEAVCDC__PEAVCMFCTabInfo__H_Z(
     CMFCTabCtrl* pThis, CDC* pDC, void* pTabInfo, int bActive)
 {
-    if (!pThis || !pTabInfo) return;
-    unsigned char* pTab = static_cast<unsigned char*>(pTabInfo);
-    const CRect& rectTab = *reinterpret_cast<const CRect*>(pTab + 0x20);
-    if (AnyRoundedStyle(pThis) && rectTab.left < TabRect(pThis, kRectTabsArea).left) return;
-    if (!*reinterpret_cast<const int*>(pTab + 0x48)) return;
-    const CRect& rectClip = TabRect(pThis, kRectTabsArea2);
-    CRect rectInter(0, 0, 0, 0);
-    if (!::IsRectEmpty(rectClip) && !::IntersectRect(rectInter, rectTab, rectClip)) return;
-    CMFCVisualManager::GetInstance()->OnDrawTab(pDC, rectTab, TabInt(pThis, kCurTab), bActive, pThis);
+    if (!pThis || !pDC || !pTabInfo) return;
+    auto& tabs = TabAccess::Of(*pThis);
+    const CRect bounds = static_cast<CMFCTabInfo*>(pTabInfo)->m_rect;
+    if (bounds.IsRectEmpty() || (tabs.Overlapping() && bounds.left < tabs.Strip().tabs.left)) return;
+    CMFCVisualManager::GetInstance()->OnDrawTab(pDC, bounds, tabs.m_iCurTab, bActive, pThis);
 }
 
-// Retail RVA 0x1393d0 (mfc140u): for a visible tab (CMFCTabInfo +0x48) call
-// CMFCVisualManager::GetInstance()->OnDrawTab(pDC, pTab->m_rect (+0x20),
-// m_iCurTab (+0x1cc), bActive, this) (vslot 0x1f8).
 // Symbol: ?DrawFlatTab@CMFCTabCtrl@@MEAAXPEAVCDC@@PEAVCMFCTabInfo@@H@Z
 extern "C" void MS_ABI impl__DrawFlatTab_CMFCTabCtrl__MEAAXPEAVCDC__PEAVCMFCTabInfo__H_Z(
     CMFCTabCtrl* pThis, CDC* pDC, void* pTabInfo, int bActive)
 {
-    if (!pThis || !pTabInfo) return;
-    unsigned char* pTab = static_cast<unsigned char*>(pTabInfo);
-    if (!*reinterpret_cast<const int*>(pTab + 0x48)) return;
-    CMFCVisualManager::GetInstance()->OnDrawTab(pDC, *reinterpret_cast<const CRect*>(pTab + 0x20),
-        TabInt(pThis, kCurTab), bActive, pThis);
+    if (!pThis || !pDC || !pTabInfo) return;
+    const CRect bounds = static_cast<CMFCTabInfo*>(pTabInfo)->m_rect;
+    CMFCVisualManager::GetInstance()->OnDrawTab(pDC, bounds, TabAccess::Of(*pThis).m_iCurTab, bActive, pThis);
 }
 
 // Symbol: ?OnSetCursor@CMFCTabCtrl@@IEAAHPEAVCWnd@@II@Z
@@ -1576,22 +1723,13 @@ extern "C" int MS_ABI impl__OnSetCursor_CMFCTabCtrl__IEAAHPEAVCWnd__II_Z(
     return pThis && (pThis->SetResizeCursor() || impl__Default_CWnd__IEAA_JXZ(pThis));
 }
 
-// Retail RVA 0x13cbe0 (mfc140 ANSI twin) calls CWnd::OnSetFocus (entry RVA
-// 0x28d720), obtains the active tab window through vtable byte offset 0x430
-// (slot 0x86), then calls CWnd::SetFocus (entry RVA 0x2a7a70). The active
-// window is obtained with the existing base thunk rather than a virtual-slot
-// dispatch; NULL this is defensively ignored.
 // Symbol: ?OnSetFocus@CMFCTabCtrl@@IEAAXPEAVCWnd@@@Z
 extern "C" void MS_ABI impl__OnSetFocus_CMFCTabCtrl__IEAAXPEAVCWnd___Z(
     CMFCTabCtrl* pThis, CWnd* pOldWnd)
 {
     if (!pThis) return;
-    impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(static_cast<CWnd*>(pThis), pOldWnd);
-    CWnd* pActive = openmfc::detail::Virtual<134>(impl__GetActiveWnd_CMFCBaseTabCtrl__UEBAPEAVCWnd__XZ)(
-        static_cast<const CMFCBaseTabCtrl*>(pThis));
-    if (pActive) {
-        (void)impl__SetFocus_CWnd__QEAAPEAV1_XZ(pActive);
-    }
+    impl__OnSetFocus_CWnd__IEAAXPEAV1__Z(pThis, pOldWnd);
+    if (auto* page = pThis->GetActiveWnd()) ::SetFocus(page->GetSafeHwnd());
 }
 
 // Symbol: ?OnSettingChange@CMFCTabCtrl@@IEAAXIPEB_W@Z
@@ -1604,6 +1742,7 @@ extern "C" void MS_ABI impl__OnSettingChange_CMFCTabCtrl__IEAAXIPEB_W_Z(
 }
 
 namespace {
+// The members of CMap<UINT, UINT, HICON, HICON>, in the order of afxtempl.h.
 struct DocumentIconAssociation {
     UINT command;
     HICON icon;
@@ -1620,8 +1759,6 @@ struct DocumentIconMap {
     void* blocks = nullptr;
     INT_PTR blockSize = 10;
 };
-static_assert(sizeof(DocumentIconAssociation) == 0x20);
-static_assert(sizeof(DocumentIconMap) == 0x38 && offsetof(DocumentIconMap, count) == 0x18);
 
 UINT DocumentIconHash(UINT command) {
     const auto key = static_cast<LONG>(command);
@@ -1751,12 +1888,21 @@ private:
 }
 
 void CMFCTabCtrl::EnableTabDocumentsMenu(BOOL enable) {
-    auto& state = EnsureTabCtrlState(this);
-    if (state.documentsMenu == enable || (TabControlFlag(*this, flatTabOffset) && !TabControlFlag(*this, tabScrollOffset)))
-        return;
-    state.documentsMenu = enable;
-    TabControlFlag(*this, documentsMenuOffset) = enable;
-    RefreshTabs();
+    auto& access = TabAccess::Of(*this);
+    access.Documents().menu = EnsureTabCtrlState(this).documentsMenu = enable;
+    if (!m_hWnd) return;
+    auto& strip = access.Strip();
+    // Flat tabs keep the arrow that belongs to the state before the layout.
+    if (m_bFlat) impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(this);
+    if (enable) {
+        RecalcLayout();
+        strip.offset = strip.firstVisible = 0;
+    } else {
+        strip.offset = strip.firstVisible = 0;
+        RecalcLayout();
+    }
+    if (!m_bFlat) impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(this);
+    if (m_iActiveTab >= 0) EnsureVisible(m_iActiveTab);
 }
 
 HICON CMFCTabCtrl::GetDocumentIcon(UINT command) {
@@ -1892,38 +2038,29 @@ extern "C" void MS_ABI impl__RecalcLayout_CMFCTabCtrl__UEAAXXZ(CMFCTabCtrl* pThi
     if (pThis) pThis->CMFCTabCtrl::RecalcLayout();
 }
 
-// Retail RVA 0x13bfa0 (mfc140u): walks m_lstButtons (CList<HWND> at +0x3d30;
-// a NULL entry raises AfxThrowInvalidArgException). A button is hidden
-// (SetWindowPos 0,0,0,0) when bHide, when it is the close button (+0x3208)
-// and the close button is not shown (+0x3d8 set and +0x3fc clear), or when it
-// is the first button and the documents menu (+0x400) is on. Otherwise it is
-// placed at pt (the first button of a rounded style left of the tabs area,
-// m_rectTabsArea.left - cx - 1, without advancing pt) with sizeButton, and pt.x
-// advances by cx + nButtonMargin. Each button is invalidated and updated.
 // Symbol: ?ReposButtons@CMFCTabCtrl@@IEAAXVCPoint@@VCSize@@HH@Z
 extern "C" void MS_ABI impl__ReposButtons_CMFCTabCtrl__IEAAXVCPoint__VCSize__HH_Z(
     CMFCTabCtrl* pThis, CPoint pt, CSize sizeButton, int bHide, int nButtonMargin)
 {
     if (!pThis) return;
-    BOOL bIsFirst = TRUE;
-    for (HwndListNode* pos = TabField<HwndListNode*>(pThis, kButtonsListHead); pos != nullptr; ) {
-        HWND hWndButton = pos->data;
-        if (!hWndButton) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
-        pos = pos->pNext;
-        const BOOL bCloseHidden = TabInt(pThis, kTabCloseButton) && !TabInt(pThis, kActiveTabCloseBtn);
-        if (bHide || (!bCloseHidden && hWndButton == ChildHwnd(pThis, kBtnClose)) ||
-            (TabInt(pThis, kTabDocumentsMenu) && bIsFirst)) {
-            ::SetWindowPos(hWndButton, nullptr, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER);
-        } else {
-            const bool bLeftOfArea = AnyRoundedStyle(pThis) && bIsFirst;
-            const int x = bLeftOfArea ? TabRect(pThis, kRectTabsArea).left - sizeButton.cx - 1 : pt.x;
-            ::SetWindowPos(hWndButton, nullptr, x, pt.y, sizeButton.cx, sizeButton.cy,
-                SWP_NOACTIVATE | SWP_NOZORDER);
-            if (!bLeftOfArea) pt.x += sizeButton.cx + nButtonMargin;
+    auto& tabs = TabAccess::Of(*pThis);
+    auto& list = tabs.m_lstButtons;
+    bool first = true;
+    for (auto position = list.GetHeadPosition(); position != nullptr; first = false) {
+        const HWND window = list.GetNext(position);
+        const bool close = window == tabs.m_buttons[4].m_hWnd;
+        CRect bounds;
+        if (!bHide && !(first && tabs.Documents().menu) &&
+            !(close && (!tabs.m_tabCloseButton || tabs.m_activeTabCloseButton))) {
+            bounds = CRect(pt.x, pt.y, pt.x + sizeButton.cx, pt.y + sizeButton.cy);
+            // Overlapping tabs lie between the first button and the others.
+            if (first && tabs.Overlapping() && !tabs.m_bFlat)
+                bounds.OffsetRect(tabs.Strip().tabs.left - sizeButton.cx - 1 - pt.x, 0);
+            else
+                pt.x += sizeButton.cx + nButtonMargin;
         }
-        ::InvalidateRect(hWndButton, nullptr, TRUE);
-        ::UpdateWindow(hWndButton);
-        bIsFirst = FALSE;
+        ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.Width(), bounds.Height(),
+            SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
@@ -1938,10 +2075,7 @@ extern "C" int MS_ABI impl__SetActiveTab_CMFCTabCtrl__UEAAHH_Z(
 extern "C" void MS_ABI impl__SetActiveTabBoldFont_CMFCTabCtrl__QEAAXH_Z(CMFCTabCtrl* pThis, BOOL enable)
 {
     if (!pThis) return;
-    const HWND control = pThis->m_hWnd;
     pThis->SetActiveTabBoldFont(enable);
-    if (control && CWnd::FromHandlePermanent(control) == pThis)
-        impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLLINFO___Z(pThis, nullptr);
 }
 
 // Symbol: ?SetDrawFrame@CMFCTabCtrl@@QEAAXH@Z
@@ -1976,33 +2110,24 @@ extern "C" void MS_ABI impl__SetResizeMode_CMFCTabCtrl__QEAAXW4ResizeMode_1__Z(
     if (pThis) pThis->SetResizeMode(static_cast<CMFCTabCtrl::ResizeMode>(mode));
 }
 
-// Retail RVA 0x13c400 (mfc140u): auto-repeat delay (CMFCButton +0x144) of the
-// left (+0x588) and right (+0x10a8) scroll buttons = 50 unless the OneNote
-// style (+0x3c4) or the documents menu (+0x400) is on (then 0); std images
-// via CMFCButton::SetStdImage with state 4 (no rounded style) or 0:
-// left IdArrowLeftLarge(0x15)/0x17, right documents ? 0xd/0xd : 0x14/0x16,
-// close (+0x3208) 5/0.
 // Symbol: ?SetScrollButtons@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(CMFCTabCtrl* pThis)
 {
     if (!pThis) return;
-    const int nAutoRepeat =
-        (!TabInt(pThis, kIsOneNoteStyle) && !TabInt(pThis, kTabDocumentsMenu)) ? 50 : 0;
-    TabInt(pThis, kBtnScrollRight + 0x144) = nAutoRepeat;
-    TabInt(pThis, kBtnScrollLeft + 0x144) = nAutoRepeat;
-    unsigned char* base = reinterpret_cast<unsigned char*>(pThis);
-    const int nState = AnyRoundedStyle(pThis) ? 0 : 4;
-    impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
-        base + kBtnScrollLeft, 0x15, nState, 0x17);
-    if (TabInt(pThis, kTabDocumentsMenu)) {
-        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
-            base + kBtnScrollRight, 0xd, nState, 0xd);
-    } else {
-        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
-            base + kBtnScrollRight, 0x14, nState, 0x16);
-    }
-    impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
-        base + kBtnClose, 5, nState, 0);
+    auto& tabs = TabAccess::Of(*pThis);
+    auto& left = tabs.m_buttons[0];
+    auto& right = tabs.m_buttons[1];
+    if (!left.m_hWnd) return;
+    const int state = tabs.Overlapping() ? ImageBlack : ImageWhite;
+    const bool documents = tabs.Documents().menu != FALSE;
+    constexpr int repeat = 50;
+    SetImage(left, ArrowLeftTab3d, state, ArrowLeftDisabledTab3d);
+    impl__SetAutorepeatMode_CMFCButton__QEAAXH_Z(&left, documents || tabs.Overlapping() ? 0 : repeat);
+    if (documents) SetImage(right, tabs.Documents().hidden ? ArrowDownBold : ArrowDownLarge, state, ArrowDownLarge);
+    else SetImage(right, ArrowRightTab3d, state, ArrowRightDisabledTab3d);
+    impl__SetAutorepeatMode_CMFCButton__QEAAXH_Z(&right, documents || tabs.Overlapping() ? 0 : repeat);
+    right.SetTooltip(documents ? L"Active Files" : TabText(scrollRightText, L"Scroll Right").c_str());
+    SetImage(tabs.m_buttons[4], CloseImage, state);
 }
 
 // Symbol: ?SetTabMaxWidth@CMFCTabCtrl@@QEAAXH@Z
@@ -2029,78 +2154,43 @@ extern "C" int MS_ABI impl__SynchronizeScrollBar_CMFCTabCtrl__QEAAHPEAUtagSCROLL
 {
     return pThis && pThis->SynchronizeScrollBar(info);
 }
-// Retail RVA 0x13c1d0 (mfc140u): only with a window, m_bScroll (+0x3d4) and
-// not m_bFlat (+0x3c0). Without a rounded style: left button enabled when
-// m_nTabsHorzOffset (+0x414) > 0, right when the documents menu (+0x400) is
-// on or the offset is below its max (+0x418). With one: both disabled when
-// there are no tabs (m_arTabs size +0x110), else left enabled when
-// m_nFirstVisibleTab (+0x420) > 0 and right when the documents menu is on or
-// the last tab's rect.right (CMFCTabInfo +0x28) passes m_rectTabsArea.right
-// and the first visible tab precedes it. With the documents menu the right
-// button image is 0xd (or 0x21 with hidden documents, +0x404). Finally every
-// disabled button of m_lstButtons gets WM_CANCELMODE. CWnd::EnableWindow on
-// the embedded buttons is their ::EnableWindow(m_hWnd) (no control site).
-// The tab-record array is this model's side table, so the last tab's rect is
-// the side-table rect.
 // Symbol: ?UpdateScrollButtonsState@CMFCTabCtrl@@IEAAXXZ
 extern "C" void MS_ABI impl__UpdateScrollButtonsState_CMFCTabCtrl__IEAAXXZ(
     CMFCTabCtrl* pThis)
 {
-    if (!pThis) return;
-    if (!TabHwnd(pThis) || !TabInt(pThis, kScroll) || TabInt(pThis, kFlat)) return;
-    const HWND hLeft = ChildHwnd(pThis, kBtnScrollLeft);
-    const HWND hRight = ChildHwnd(pThis, kBtnScrollRight);
-    BOOL bEnableRight = FALSE;
-    if (!AnyRoundedStyle(pThis)) {
-        ::EnableWindow(hLeft, TabInt(pThis, kTabsHorzOffset) > 0);
-        bEnableRight = TabInt(pThis, kTabDocumentsMenu) ||
-            TabInt(pThis, kTabsHorzOffset) < TabInt(pThis, kTabsHorzOffsetMax);
-    } else {
-        std::vector<TabEntry> tabs;
-        if (const auto* state = FindTabCtrlState(pThis)) tabs = state->tabs;
-        if (tabs.empty()) {
-            ::EnableWindow(hLeft, FALSE);
-        } else {
-            ::EnableWindow(hLeft, TabInt(pThis, kFirstVisibleTab) > 0);
-            const int iLast = static_cast<int>(tabs.size()) - 1;
-            if (TabInt(pThis, kTabDocumentsMenu)) {
-                bEnableRight = TRUE;
-            } else {
-                bEnableRight = tabs[iLast].rect.right > TabRect(pThis, kRectTabsArea).right &&
-                    TabInt(pThis, kFirstVisibleTab) < iLast;
-            }
-        }
-    }
-    ::EnableWindow(hRight, bEnableRight);
-    if (TabInt(pThis, kTabDocumentsMenu)) {
-        impl__SetStdImage_CMFCButton__QEAAXW4IMAGES_IDS_CMenuImages__W4IMAGE_STATE_3_0_Z(
-            reinterpret_cast<unsigned char*>(pThis) + kBtnScrollRight,
-            TabInt(pThis, kHiddenDocuments) ? 0x21 : 0xd, AnyRoundedStyle(pThis) ? 0 : 4, 0xd);
-    }
-    for (HwndListNode* pos = TabField<HwndListNode*>(pThis, kButtonsListHead); pos != nullptr; ) {
-        HWND hWndButton = pos->data;
-        if (!hWndButton) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
-        pos = pos->pNext;
-        if (!::IsWindowEnabled(hWndButton)) ::SendMessageW(hWndButton, WM_CANCELMODE, 0, 0);
-    }
+    if (pThis) TabAccess::Of(*pThis).ShowScrollRange();
 }
 
 BOOL CMFCTabCtrl::InitializeTabControls() {
     if (!m_hWnd) return FALSE;
     const RECT empty{};
     if (m_bSharedScroll && !m_wndScrollWnd.m_hWnd &&
-        !m_wndScrollWnd.Create(WS_CHILD | SBS_HORZ, empty, this, 0)) return FALSE;
-    if (!m_lstButtons.IsEmpty()) return TRUE;
-    const wchar_t* labels[] = {L"\x2039", L"\x203a", L"\xab", L"\xbb", L"\xd7"};
-    for (int i = 0; i < 5; ++i) {
-        auto& button = m_buttons[i];
-        if (!button.Create(labels[i], WS_CHILD | BS_PUSHBUTTON | BS_FLAT, empty, this, 0)) {
+        !m_wndScrollWnd.Create(WS_CHILD | WS_VISIBLE | SBS_HORZ | WS_DISABLED, empty, this, UINT(-1))) return FALSE;
+    if (!m_bScroll || !m_lstButtons.IsEmpty()) return TRUE;
+
+    enum { Left, Right, First, Last, Close };
+    struct { int button; int image; int repeat; UINT text; const wchar_t* fallback; } const buttons[] = {
+        {First, ArrowFirst, 0, 0, nullptr},
+        {Left, ArrowLeftLarge, 50, scrollLeftText, L"Scroll Left"},
+        {Right, ArrowRightLarge, 50, scrollRightText, L"Scroll Right"},
+        {Last, ArrowLast, 0, 0, nullptr},
+        {Close, CloseImage, 0, closeText, L"Close"},
+    };
+    for (const auto& item : buttons) {
+        if (!m_bFlat && (item.button == First || item.button == Last)) continue;
+        auto& button = m_buttons[item.button];
+        if (!button.Create(L"", WS_CHILD | WS_VISIBLE | BS_OWNERDRAW, empty, this, UINT(-1))) {
             DestroyTabControls();
             return FALSE;
         }
         m_lstButtons.AddTail(button.GetSafeHwnd());
+        button.m_bDrawFocus = FALSE;
+        button.m_nFlatStyle = 1;
+        SetImage(button, item.image, ImageBlack);
+        impl__SetAutorepeatMode_CMFCButton__QEAAXH_Z(&button, item.repeat);
+        if (!m_bFlat && item.fallback) button.SetTooltip(TabText(item.text, item.fallback).c_str());
     }
-    impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(this);
+    if (!m_bFlat) impl__SetScrollButtons_CMFCTabCtrl__IEAAXXZ(this);
     return TRUE;
 }
 
@@ -2111,24 +2201,7 @@ void CMFCTabCtrl::DestroyTabControls() {
 }
 
 BOOL CMFCTabCtrl::HandleTabCommand(HWND source) {
-    const auto* state = FindTabCtrlState(this);
-    if (!state || !source) return FALSE;
-    if (source == m_buttons[1].m_hWnd && state->documentsMenu) {
-        const RECT rect = DocumentsButtonBounds(*state);
-        POINT anchor{rect.left, rect.bottom};
-        ::ClientToScreen(m_hWnd, &anchor);
-        OnShowTabDocumentsMenu(CPoint(anchor.x, anchor.y));
-    } else if (source == m_buttons[0].m_hWnd || source == m_buttons[1].m_hWnd) {
-        const auto& rect = source == m_buttons[0].m_hWnd ? state->scrollLeft : state->scrollRight;
-        ScrollTabStrip(*this, *state, rect.CenterPoint());
-    } else if (source == m_buttons[2].m_hWnd || source == m_buttons[3].m_hWnd) {
-        TabControlFlag(*this, tabScrollPositionOffset) = source == m_buttons[2].m_hWnd ? 0 : state->maxTabScroll;
-        EnsureTabCtrlState(this).revealTabId = -1;
-        RecalcLayout();
-    } else if (source == m_buttons[4].m_hWnd) {
-        if (auto* page = GetTabWnd(GetActiveTab())) ::SendMessageW(page->m_hWnd, WM_CLOSE, 0, 0);
-    } else return FALSE;
-    return TRUE;
+    return TabAccess::Of(*this).Command(source);
 }
 
 BOOL CMFCTabCtrl::PreTranslateMessage(MSG* message) {
@@ -2158,22 +2231,21 @@ BOOL CMFCTabCtrl::PreTranslateMessage(MSG* message) {
 
 // ---- functions that the public header defines inline ---------------------------
 int CMFCTabCtrl::GetTabsHeight() const {
-    return !m_bSharedScroll && m_bHideSingleTab && GetVisibleTabsNum() <= 1 ? 0 : m_nTabsHeight;
+    if (!m_bSharedScroll) {
+        const int visible = GetVisibleTabsNum();
+        if ((m_bHideSingleTab && visible <= 1) || (TabAccess::Of(*this).Frame().hideNoTabs && !visible)) return 0;
+    }
+    return m_nTabsHeight;
 }
-// The tabs occupy a strip along the edge that the location names.
 void CMFCTabCtrl::GetTabsRect(CRect& rect) const {
-    rect.SetRectEmpty();
-    if (!m_hWnd) return;
-    ::GetClientRect(m_hWnd, rect);
-    const int height = GetTabsHeight();
-    if (GetLocation() == 1) rect.bottom = rect.top + height;   // LOCATION_TOP
-    else rect.top = rect.bottom - height;
+    rect = TabAccess::Of(*this).Strip().tabs;
 }
 void CMFCTabCtrl::GetTabArea(CRect& top, CRect& bottom) const {
     top.SetRectEmpty();
     bottom.SetRectEmpty();
-    GetTabsRect(GetLocation() == 1 ? top : bottom);
+    GetTabsRect(GetLocation() == LOCATION_TOP ? top : bottom);
 }
 int CMFCTabCtrl::GetFirstVisibleTabNum() const {
-    return m_arTabIndices.GetSize() == m_arTabs.GetSize() && m_arTabIndices.GetSize() > 0 ? m_arTabIndices[0] : 0;
+    return m_arTabIndices.GetSize() == m_arTabs.GetSize() && m_arTabIndices.GetSize() > 0
+        ? m_arTabIndices[0] : TabAccess::Of(*this).Strip().firstVisible;
 }

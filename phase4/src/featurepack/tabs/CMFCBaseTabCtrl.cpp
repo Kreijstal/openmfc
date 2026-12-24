@@ -6,27 +6,9 @@
 #include "detail/CMFCBaseTabCtrlSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/VirtualCall.h"
+#include "TabLayout.h"
 
-// The tab model owns each record's caption, image index, stable ID and visibility.
-// The location, count and active index also mirror the inline retail fields.
 
-// ABI note for GetMaxWindowSize: the retail MSVC x64 convention for a member
-// function returning CSize passes `this` in %rcx and the hidden CSize* return
-// slot in %rdx (verified in the retail body, which writes the accumulated size
-// through %rdx and returns that pointer in %rax).  That impl is therefore
-// declared as (pThis, pRet) -- pThis first -- unlike the pRet-first convention
-// used for free-standing helper chunks, so real MSVC callers get the correct
-// register assignment.
-//
-// Conventions (see IMPLEMENTATION_GUIDE.md):
-//   * every export is `extern "C"` + `__attribute__((ms_abi))`;
-//   * the implicit `this` is the first explicit parameter;
-//   * NULL-check pThis everywhere;
-//   * struct-returning exports take the hidden return slot in the register the
-//     retail body uses, as documented at each definition.
-//
-// Kept in a global_*.cpp file so the build's AUTO_EXCLUDES pass (the scan of
-// `// Symbol:` comments) drops the generated weak stubs for these ordinals.
 
 #include "openmfc/afx.h"
 #include "openmfc/afxwin.h"
@@ -46,6 +28,8 @@
 #endif
 
 extern "C" UINT impl__AFX_WM_ON_RENAME_TAB__3IA;
+extern "C" UINT impl__AFX_WM_ON_MOVE_TAB__3IA;
+extern "C" int impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(WNDCLASSW*);
 
 //---------------------------------------------------------------------------
 // Cross-file impl helpers, plus forward declarations of exports defined
@@ -110,8 +94,7 @@ extern "C" void MS_ABI impl__AddTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__IIH_Z(
 
     wchar_t label[kMaxTabLabel];
     const bool haveLabel = LoadTabLabel(uiResTabLabel, label, kMaxTabLabel);
-    pThis->AddTab(pTabWnd, haveLabel ? label : nullptr, uiImageId,
-                  bDetachable ? TRUE : FALSE);
+    pThis->AddTab(pTabWnd, haveLabel ? label : L"", uiImageId, bDetachable);
 }
 // Symbol: ?AddTab@CMFCBaseTabCtrl@@UEAAXPEAVCWnd@@PEB_WIH@Z
 extern "C" void MS_ABI impl__AddTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__PEB_WIH_Z(
@@ -119,7 +102,7 @@ extern "C" void MS_ABI impl__AddTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__PEB_WIH_Z(
     unsigned int uiImageId, int bDetachable)
 {
     if (!pThis) return;
-    pThis->CMFCBaseTabCtrl::AddTab(pTabWnd, lpszTabLabel, uiImageId, bDetachable ? TRUE : FALSE);
+    pThis->CMFCBaseTabCtrl::AddTab(pTabWnd, lpszTabLabel, uiImageId, bDetachable);
 }
 extern "C" CBasePane* MS_ABI impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
     CDockingManager*, UINT, int);
@@ -232,7 +215,7 @@ extern "C" void MS_ABI impl__EnableAutoColor_CMFCBaseTabCtrl__QEAAXH_Z(
         for (auto& tab : state.tabs) tab.backgroundColor = COLORREF(-1);
     }
     state.autoColor = enable;
-    if (enable && state.autoColors.empty()) openmfc::detail::Virtual<180>(impl__InitAutoColors_CMFCBaseTabCtrl__MEAAXXZ)(pThis);
+    openmfc::detail::Virtual<180>(impl__InitAutoColors_CMFCBaseTabCtrl__MEAAXXZ)(pThis);
     pThis->SyncTabInfo();
     if (pThis->m_hWnd) ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
 }
@@ -246,7 +229,7 @@ extern "C" int MS_ABI impl__EnableCustomToolTips_CMFCBaseTabCtrl__QEAAHH_Z(
 extern "C" int MS_ABI impl__EnableTabDetach_CMFCBaseTabCtrl__UEAAHHH_Z(
     CMFCBaseTabCtrl* tabs, int index, int detachable) {
     if (!TabAt(tabs, index)) return FALSE;
-    EnsureTabCtrlState(tabs).tabs[index].detachable = detachable != FALSE;
+    EnsureTabCtrlState(tabs).tabs[index].detachable = detachable;
     tabs->SyncTabInfo();
     return TRUE;
 }
@@ -309,25 +292,14 @@ extern "C" CWnd* MS_ABI impl__GetFirstVisibleTab_CMFCBaseTabCtrl__UEAAPEAVCWnd__
 extern "C" CWnd* MS_ABI impl__GetFirstVisibleTab_CMFCBaseTabCtrl__UEAAPEAVCWnd__HAEAH_Z(
     const CMFCBaseTabCtrl* pThis, int iStartTab, int& iTab)
 {
-    if (!pThis) {
-        iTab = -1;
-        return nullptr;
-    }
-    const int nCount = pThis->GetTabsCount();
-    const int nStart = iStartTab < 0 ? 0 : iStartTab;
-    for (int i = nStart; i < nCount; ++i) {
-        if (openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(pThis, i)) {
-            iTab = i;
-            return pThis->GetTabWnd(i);
-        }
-    }
-    if (iStartTab > 0) {
-        // Retail restarts the scan from the first tab (tail-jump to vslot
-        // 0x4b8 with iStartTab = 0).
-        return impl__GetFirstVisibleTab_CMFCBaseTabCtrl__UEAAPEAVCWnd__HAEAH_Z(
-            pThis, 0, iTab);
-    }
     iTab = -1;
+    if (!pThis) return nullptr;
+    if (iStartTab < 0) AfxThrowInvalidArgException();
+    for (int i = iStartTab; i < pThis->GetTabsCount(); ++i) {
+        if (!openmfc::detail::Virtual<161>(impl__IsTabVisible_CMFCBaseTabCtrl__UEBAHH_Z)(pThis, i)) continue;
+        iTab = i;
+        return pThis->GetTabWnd(i);
+    }
     return nullptr;
 }
 // Symbol: ?GetLastVisibleTab@CMFCBaseTabCtrl@@UEAAPEAVCWnd@@AEAH@Z
@@ -474,7 +446,7 @@ extern "C" int MS_ABI impl__GetTabRect_CMFCBaseTabCtrl__UEBAHHAEAVCRect___Z(
 {
     const auto* tab = TabAt(pThis, iTab);
     if (!tab) return FALSE;
-    rect = tab->rect;
+    rect = tab->visible ? tab->rect : CRect();
     return tab->visible;
 }
 // Symbol: ?GetTabTextColor@CMFCBaseTabCtrl@@UEBAKH@Z
@@ -534,14 +506,16 @@ extern "C" void MS_ABI impl__InsertTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__IHIH_Z(
     if (!pThis) return;
     wchar_t label[kMaxTabLabel];
     const bool haveLabel = LoadTabLabel(labelId, label, kMaxTabLabel);
-    pThis->InsertTab(window, haveLabel ? label : nullptr, index, image, detachable);
+    pThis->InsertTab(window, haveLabel ? label : L"", index, image, detachable);
 }
 // Symbol: ?InsertTab@CMFCBaseTabCtrl@@UEAAXPEAVCWnd@@PEB_WHIH@Z
 extern "C" void MS_ABI impl__InsertTab_CMFCBaseTabCtrl__UEAAXPEAVCWnd__PEB_WHIH_Z(
     CMFCBaseTabCtrl* pThis, CWnd* window, const wchar_t* label,
     int index, UINT image, int detachable)
 {
-    if (pThis) pThis->CMFCBaseTabCtrl::InsertTab(window, label, index, image, detachable);
+    if (!pThis) return;
+    if (!window || !label) AfxThrowInvalidArgException();
+    pThis->CMFCBaseTabCtrl::InsertTab(window, label, index, image, detachable);
 }
 // Symbol: ?InvalidateTab@CMFCBaseTabCtrl@@QEAAXH@Z
 extern "C" void MS_ABI impl__InvalidateTab_CMFCBaseTabCtrl__QEAAXH_Z(
@@ -697,57 +671,40 @@ extern "C" long MS_ABI impl__accLocation_CMFCBaseTabCtrl__MEAAJPEAJ000UtagVARIAN
 extern "C" long MS_ABI impl__accNavigate_CMFCBaseTabCtrl__MEAAJJUtagVARIANT__PEAU2__Z(
     CMFCBaseTabCtrl* pThis, long navDir, VARIANT varStart, VARIANT* pvarEnd)
 {
-    if (!pThis) return E_INVALIDARG;
-    if (!pvarEnd) return E_INVALIDARG;
-
-    pvarEnd->vt = 0;   // VT_EMPTY
-    if (varStart.vt != 3 /*VT_I4*/) return E_INVALIDARG;
-
-    const long nChildren = AccessibleTabCount(pThis);
+    if (!pThis || !pvarEnd || varStart.vt != VT_I4) return E_INVALIDARG;
+    pvarEnd->vt = VT_EMPTY;
+    const long start = varStart.lVal;
+    const long count = AccessibleTabCount(pThis);
+    bool found = false;
     switch (navDir) {
-    case 3:  // NAVDIR_LEFT
-    case 6:  // NAVDIR_PREVIOUS
-        {
-            const long n = varStart.lVal;
-            if (n == 0) return S_FALSE;
-            const long next = n - 1;
-            pvarEnd->vt = 3;
-            pvarEnd->lVal = next;
-            if (next > 0) return S_OK;
-            pvarEnd->vt = 0;   // out of range -> empty + S_FALSE
-        }
-        return S_FALSE;
-
-    case 4:  // NAVDIR_RIGHT
-    case 5:  // NAVDIR_NEXT
-        {
-            const long n = varStart.lVal;
-            if (n == 0) return S_FALSE;
-            const long next = n + 1;
-            pvarEnd->vt = 3;
-            pvarEnd->lVal = next;
-            if (next <= nChildren) return S_OK;
-            pvarEnd->vt = 0;   // out of range -> empty + S_FALSE
-        }
-        return S_FALSE;
-
-    case 7:  // NAVDIR_FIRSTCHILD
-        if (varStart.lVal != 0) return S_FALSE;
-        pvarEnd->vt = 3;
+    case NAVDIR_FIRSTCHILD:
+        if (start != CHILDID_SELF) return S_FALSE;
         pvarEnd->lVal = 1;
-        return S_OK;
-
-    case 8:  // NAVDIR_LASTCHILD
-        // Retail (0x18001afe4): non-zero start child -> S_FALSE; otherwise the
-        // last child is the visible-child count itself (1-based ids).
-        if (varStart.lVal != 0) return S_FALSE;
-        pvarEnd->vt = 3;
-        pvarEnd->lVal = nChildren;
-        return S_OK;
-
-    default:   // retail returns S_FALSE for every other navDir (incl. up/down)
+        found = true;
+        break;
+    case NAVDIR_LASTCHILD:
+        if (start != CHILDID_SELF) return S_FALSE;
+        pvarEnd->lVal = count;
+        found = true;
+        break;
+    case NAVDIR_NEXT:
+    case NAVDIR_RIGHT:
+        if (start == CHILDID_SELF) return S_FALSE;
+        pvarEnd->lVal = start + 1;
+        found = pvarEnd->lVal <= count;
+        break;
+    case NAVDIR_PREVIOUS:
+    case NAVDIR_LEFT:
+        if (start == CHILDID_SELF) return S_FALSE;
+        pvarEnd->lVal = start - 1;
+        found = pvarEnd->lVal > 0;
+        break;
+    default:
         return S_FALSE;
     }
+    if (!found) return S_FALSE;
+    pvarEnd->vt = VT_I4;
+    return S_OK;
 }
 // Symbol: ?get_accChild@CMFCBaseTabCtrl@@MEAAJUtagVARIANT@@PEAPEAUIDispatch@@@Z
 extern "C" long MS_ABI impl__get_accChild_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEAPEAUIDispatch___Z(
@@ -780,7 +737,11 @@ extern "C" long MS_ABI impl__get_accName_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEAP
 {
     if (!pThis || !pszName) return E_INVALIDARG;
     if (varChildID.vt != VT_I4) return S_OK;
-    if (varChildID.lVal <= 0) {
+    if (varChildID.lVal < 0) {
+        *pszName = nullptr;
+        return S_OK;
+    }
+    if (varChildID.lVal == 0) {
         std::wstring caption;
         if (const HWND window = pThis->GetSafeHwnd()) {
             caption.resize(::GetWindowTextLengthW(window) + 1);
@@ -795,7 +756,8 @@ extern "C" long MS_ABI impl__get_accName_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEAP
 extern "C" long MS_ABI impl__get_accRole_CMFCBaseTabCtrl__MEAAJUtagVARIANT__PEAU2__Z(
     CMFCBaseTabCtrl* pThis, VARIANT varChildID, VARIANT* pvarRole)
 {
-    if (!pThis || !pvarRole || varChildID.vt != VT_I4 || varChildID.lVal < 0) return E_INVALIDARG;
+    if (!pThis || !pvarRole || varChildID.vt != VT_I4) return E_INVALIDARG;
+    if (varChildID.lVal < 0) return S_OK;
     pvarRole->vt = VT_I4;
     pvarRole->lVal = ROLE_SYSTEM_PAGETABLIST;
     if (varChildID.lVal > 0) {
@@ -920,7 +882,9 @@ extern "C" void MS_ABI impl__OnSysColorChange_CMFCBaseTabCtrl__IEAAXXZ(
 {
     if (!pThis) return;
     impl__OnSysColorChange_CWnd__IEAAXXZ(pThis);
-    pThis->RefreshTabs();
+    openmfc::detail::Virtual<180>(impl__InitAutoColors_CMFCBaseTabCtrl__MEAAXXZ)(pThis);
+    pThis->SyncTabInfo();
+    if (pThis->m_hWnd) ::InvalidateRect(pThis->m_hWnd, nullptr, FALSE);
 }
 // Symbol: ?OnWindowPosChanged@CMFCBaseTabCtrl@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanged_CMFCBaseTabCtrl__IEAAXPEAUtagWINDOWPOS___Z(
@@ -1037,12 +1001,7 @@ extern "C" void MS_ABI impl__SetDrawNoPrefix_CMFCBaseTabCtrl__QEAAXHH_Z(
 {
     if (!pThis) return;
     pThis->SetDrawNoPrefix(bDrawNoPrefix);
-    if (bPostPaint) {
-        HWND hWnd = pThis->GetSafeHwnd();
-        if (hWnd) {
-            ::PostMessageW(hWnd, WM_PAINT, 0, 0);
-        }
-    }
+    if (bPostPaint && pThis->m_hWnd) ::RedrawWindow(pThis->m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
 }
 // Symbol: ?SetImageList@CMFCBaseTabCtrl@@UEAAHIHK@Z
 extern "C" int MS_ABI impl__SetImageList_CMFCBaseTabCtrl__UEAAHIHK_Z(
@@ -1078,37 +1037,8 @@ extern "C" int MS_ABI impl__SetTabHicon_CMFCBaseTabCtrl__UEAAHHPEAUHICON_____Z(
 {
     return pThis && pThis->CMFCBaseTabCtrl::SetTabHicon(index, icon);
 }
-static_assert(sizeof(CMFCBaseTabCtrl) == 0x3c0);
-
 CMFCBaseTabCtrl::CMFCBaseTabCtrl() {
-    static_assert(sizeof(CMFCTabInfo) == 0x60);
-    static_assert(offsetof(CMFCTabInfo, m_pWnd) == 0x30);
-    static_assert(offsetof(CMFCTabInfo, m_bVisible) == 0x48);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_arTabs) == 0x100);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_arTabIndices) == 0x128);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_bAutoDestroyWindow) == 0x1e4);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_bLabelNoPrefix) == 0x1f8);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_DropTarget) == 0x290);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_AccData) == 0x360);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_location) == 0xf8);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_iTabsNum) == 0x150);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_iActiveTab) == 0x154);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_Images) == 0x160);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_hImageList) == 0x170);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_sizeImage) == 0x178);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_labelTooltip) == 0x1b8);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_closeTooltip) == 0x1c0);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_customToolTips) == 0x1c8);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_activeTabColor) == 0x204);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_activeTabTextColor) == 0x208);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_bHideSingleTab) == 0x1f4);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_bIsMDITab) == 0x200);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_iEditedTab) == 0x220);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_pInPlaceEdit) == 0x228);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_bIsInPlaceEdit) == 0x230);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_closeButtonHighlighted) == 0x344);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_closeButtonPressed) == 0x348);
-    static_assert(offsetof(CMFCBaseTabCtrl, m_closeButtonRect) == 0x34c);
+    m_nTabBorderSize = 2;
 }
 
 CMFCBaseTabCtrl::~CMFCBaseTabCtrl() {
@@ -1116,8 +1046,42 @@ CMFCBaseTabCtrl::~CMFCBaseTabCtrl() {
     RemoveTabCtrlState(this);
 }
 
+namespace {
+const wchar_t* TabWindowClass() {
+    static const std::wstring name = [] {
+        wchar_t text[96];
+        const HCURSOR cursor = ::LoadCursorW(nullptr, IDC_ARROW);
+        const HBRUSH brush = reinterpret_cast<HBRUSH>(static_cast<INT_PTR>(COLOR_BTNFACE + 1));
+        const auto number = [](const void* handle) { return static_cast<UINT>(reinterpret_cast<UINT_PTR>(handle)); };
+        swprintf_s(text, L"Afx:TabWnd:%x:%x:%x:%x", number(AfxGetInstanceHandle()), CS_DBLCLKS, number(cursor), number(brush));
+        WNDCLASSW type{};
+        type.style = CS_DBLCLKS;
+        type.lpfnWndProc = ::DefWindowProcW;
+        type.hInstance = AfxGetInstanceHandle();
+        type.hCursor = cursor;
+        type.hbrBackground = brush;
+        type.lpszClassName = text;
+        impl__AfxRegisterClass__YAHPEAUtagWNDCLASSW___Z(&type);
+        return std::wstring(text);
+    }();
+    return name.c_str();
+}
+}
+
+// The larger one of text and image decides.
+void openmfc::detail::tabs::BaseTabAccess::FitHeight() {
+    TEXTMETRICW metrics{};
+    const HDC screen = ::GetDC(nullptr);
+    const HGDIOBJ old = ::SelectObject(screen, Global().fontRegular.m_hObject);
+    ::GetTextMetricsW(screen, &metrics);
+    ::SelectObject(screen, old);
+    ::ReleaseDC(nullptr, screen);
+    m_nTabsHeight = metrics.tmHeight + (IsVS2005Style() ? 6 : 7);
+    if (m_sizeImage.cy > 0) m_nTabsHeight = (std::max)(m_nTabsHeight, int(m_sizeImage.cy) + 7);
+}
+
 BOOL CMFCBaseTabCtrl::Create(DWORD style, const RECT& rect, CWnd* parent, UINT id) {
-    if (!parent || !CWnd::Create(L"STATIC", L"", style | WS_CHILD | WS_CLIPCHILDREN, rect, parent, id)) return FALSE;
+    if (!parent || !CWnd::Create(TabWindowClass(), L"", style | WS_CHILD | WS_CLIPCHILDREN, rect, parent, id)) return FALSE;
     InitializeTabWindow();
     return TRUE;
 }
@@ -1289,7 +1253,7 @@ BOOL CMFCBaseTabCtrl::RenameTab() {
 }
 
 BOOL CMFCBaseTabCtrl::SetTabLabel(int index, const CString& label) {
-    if (!TabAt(this, index)) return FALSE;
+    if (!TabAt(this, index) || label.IsEmpty()) return FALSE;
     auto& tab = EnsureTabCtrlState(this).tabs[index];
     tab.label = label.GetString();
     const HWND control = m_hWnd;
@@ -1319,53 +1283,42 @@ BOOL CMFCBaseTabCtrl::PreTranslateMessage(MSG* message) {
     return m_pInPlaceEdit ? FALSE : CWnd::PreTranslateMessage(message);
 }
 
+// Passes the messages without an entry in the message map to their handlers.
+// Only the controls that the library creates get here.
 LRESULT CMFCBaseTabCtrl::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
-    if (message == WM_DESTROY) {
-        const HWND control = m_hWnd;
-        DestroyTabWindow();
-        if (CWnd::FromHandlePermanent(control) != this) return 0;
-    }
-
-    if (message == WM_RBUTTONDOWN || ((message == WM_LBUTTONUP || message == WM_MOUSEMOVE) && m_iPressed >= 0)) {
-        const HWND control = m_hWnd;
-        HandleTabMouse(message, static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
-        if (CWnd::FromHandlePermanent(control) != this) return 0;
-    } else if (message == WM_CANCELMODE || message == WM_CAPTURECHANGED) {
-        m_iPressed = -1;
-        m_bReadyToDetach = FALSE;
-    }
-    if (message == WM_NCHITTEST) {
-        // The tab strip is interactive even though the underlying STATIC
-        // control returns HTTRANSPARENT for the rest of the window.
-        const auto* state = FindTabCtrlState(this);
-        if (state && state->liveLayout) {
-            POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-            if (::ScreenToClient(m_hWnd, &point) && ::PtInRect(state->strip, point)) return HTCLIENT;
-        }
-    }
-    if (!m_pInPlaceEdit) return CWnd::WindowProc(message, wParam, lParam);
     const HWND control = m_hWnd;
-    const HWND editor = m_pInPlaceEdit->m_hWnd;
-    if (HandleTabEditKey(message, wParam)) return 0;
-    if (message == WM_CANCELMODE || message == WM_NCDESTROY ||
-        (message == WM_CAPTURECHANGED && reinterpret_cast<HWND>(lParam) != editor)) {
-        CloseTabEditor(false);
-    } else if (::GetCapture() == control && message >= WM_MOUSEMOVE && message <= WM_XBUTTONDBLCLK &&
-        message != WM_MOUSEWHEEL) {
-        POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
-        ::MapWindowPoints(control, editor, &point, 1);
-        RECT bounds{};
-        if (::GetClientRect(editor, &bounds) && ::PtInRect(&bounds, point))
-            return ::SendMessageW(editor, message, wParam, MAKELPARAM(point.x, point.y));
-        if (message != WM_MOUSEMOVE) CloseTabEditor(true);
-        return 0;
+    const auto handle = [&] {
+        HandleTabMouse(message, static_cast<UINT>(wParam), CPoint(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
+        return CWnd::FromHandlePermanent(control) == this;
+    };
+    switch (message) {
+    case WM_DESTROY:
+    case WM_RBUTTONDOWN:
+    case WM_LBUTTONUP:
+    case WM_MOUSEMOVE:
+    case WM_CANCELMODE:
+        if (openmfc::detail::tabs::MapHandles(GetMessageMap(), message)) break;
+        if (message == WM_DESTROY) {
+            DestroyTabWindow();
+            if (CWnd::FromHandlePermanent(control) != this) return 0;
+        } else if (message == WM_CANCELMODE) {
+            CMFCBaseTabCtrl::OnCancelMode();
+            return 0;
+        } else if (!handle()) {
+            return 0;
+        }
+        break;
     }
-    return CWnd::FromHandlePermanent(control) == this ? CWnd::WindowProc(message, wParam, lParam) : 0;
+    return CWnd::WindowProc(message, wParam, lParam);
 }
 
 void CMFCBaseTabCtrl::OnCancelMode() {
     const HWND control = m_hWnd;
+    m_iPressed = m_iHighlighted = -1;
+    m_bReadyToDetach = FALSE;
     CloseTabEditor(false);
+    if (CWnd::FromHandlePermanent(control) != this) return;
+    openmfc::detail::tabs::RepaintNow(control);
     if (CWnd::FromHandlePermanent(control) != this) return;
     Default();
     if (::GetCapture() == control) ::ReleaseCapture();
@@ -1380,6 +1333,16 @@ void CMFCBaseTabCtrl::OnLButtonDblClk(UINT, CPoint point) {
     if (tab && ::PtInRect(tab->rect, point)) StartRenameTab(active);
 }
 
+namespace {
+// Images change the height of the tabs. The program lays the tabs out again.
+void UpdateTabHeight(CMFCBaseTabCtrl& tabs) {
+    tabs.SyncTabInfo();
+    const auto* state = FindTabCtrlState(&tabs);
+    if (state && state->liveLayout) tabs.SetTabsHeight();
+    else tabs.RefreshTabs();
+}
+}
+
 BOOL CMFCBaseTabCtrl::SetImageList(UINT resource, int width, COLORREF transparent) {
     if (!resource || width <= 0) return FALSE;
     CImageList loaded;
@@ -1390,7 +1353,7 @@ BOOL CMFCBaseTabCtrl::SetImageList(UINT resource, int width, COLORREF transparen
     m_Images.DeleteImageList();
     m_Images.Attach(loaded.Detach());
     m_sizeImage = CSize(cx, cy);
-    RefreshTabs();
+    UpdateTabHeight(*this);
     return TRUE;
 }
 
@@ -1404,14 +1367,14 @@ BOOL CMFCBaseTabCtrl::SetImageList(HIMAGELIST images) {
         m_hImageList = images;
     }
     m_sizeImage = CSize(cx, cy);
-    RefreshTabs();
+    UpdateTabHeight(*this);
     return TRUE;
 }
 
 void CMFCBaseTabCtrl::ClearImageList() {
     m_Images.DeleteImageList();
     m_sizeImage = CSize(0, 0);
-    RefreshTabs();
+    UpdateTabHeight(*this);
 }
 
 void CMFCBaseTabCtrl::ResetImageList() {
@@ -1433,7 +1396,7 @@ BOOL CMFCBaseTabCtrl::SetTabIcon(int index, UINT image) {
     auto& tab = EnsureTabCtrlState(this).tabs[index];
     tab.image = image;
     tab.customIcon.reset();
-    RefreshTabs();
+    UpdateTabHeight(*this);
     return TRUE;
 }
 
@@ -1450,7 +1413,7 @@ BOOL CMFCBaseTabCtrl::SetTabHicon(int index, HICON icon) {
     }
     tab.customIcon = std::move(copy);
     tab.image = UINT(-1);
-    RefreshTabs();
+    UpdateTabHeight(*this);
     return TRUE;
 }
 
@@ -1507,9 +1470,10 @@ void OpenMfcRefreshOutlookTabs(CMFCBaseTabCtrl* tabs, bool changed);
 void CMFCBaseTabCtrl::RefreshTabs() {
     const bool changed = m_arTabs.GetSize() != m_iTabsNum;
     SyncTabInfo();
+    if (!m_hWnd) return;
     const auto* state = FindTabCtrlState(this);
-    if (state && state->liveLayout && m_hWnd) static_cast<CMFCTabCtrl*>(this)->RecalcLayout();
-    else if (m_hWnd) OpenMfcRefreshOutlookTabs(this, changed);
+    if (state && state->liveLayout) RecalcLayout();
+    else OpenMfcRefreshOutlookTabs(this, changed);
 }
 
 extern "C" UINT impl__AFX_WM_ON_GET_TAB_TOOLTIP__3IA;
@@ -1540,7 +1504,7 @@ BOOL CMFCBaseTabCtrl::EnableCustomToolTips(BOOL enable) {
 BOOL CMFCBaseTabCtrl::OnNeedTipText(UINT, NMHDR* header, LRESULT* result) {
     if (!header || header->code != static_cast<UINT>(TTN_GETDISPINFOW)) return FALSE;
     if (m_closeTooltip && header->hwndFrom == m_closeTooltip->GetSafeHwnd()) {
-        constexpr UINT closeResource = 0x3ea0;
+        constexpr UINT closeResource = 16032;   // IDS_AFXBARRES_CLOSEBAR
         CString label;
         auto& text = EnsureTabCtrlState(this).tooltipText;
         text = label.LoadString(closeResource) ? label.GetString() : L"Close";
@@ -1586,13 +1550,26 @@ void CMFCBaseTabCtrl::HideSingleTab(BOOL hide) {
 }
 
 void CMFCBaseTabCtrl::SetLocation(int location) {
-    m_location = location == 1 ? 1 : 0;
+    m_location = location == LOCATION_TOP ? LOCATION_TOP : LOCATION_BOTTOM;
     EnsureTabCtrlState(this).location = m_location;
     RefreshTabs();
 }
 
 void CMFCBaseTabCtrl::AddTab(CWnd* window, const wchar_t* label, UINT image, BOOL detachable) {
-    InsertTab(window, label, GetTabsCount(), image, detachable);
+    if (!window) AfxThrowInvalidArgException();
+    InsertTab(window, label, -1, image, detachable);
+}
+
+namespace {
+void SetActiveIndex(CMFCBaseTabCtrl& tabs, int& active, int index) {
+    active = EnsureTabCtrlState(&tabs).activeTab = index;
+}
+
+HWND PageOf(const CMFCBaseTabCtrl& tabs, int index) {
+    const auto* page = tabs.GetTabWnd(index);
+    const HWND window = page ? page->GetSafeHwnd() : nullptr;
+    return window && ::GetParent(window) == tabs.m_hWnd ? window : nullptr;
+}
 }
 
 BOOL CMFCBaseTabCtrl::InsertTab(CWnd* window, const wchar_t* label, int index, UINT image, BOOL detachable) {
@@ -1608,7 +1585,7 @@ BOOL CMFCBaseTabCtrl::InsertTab(CWnd* window, const wchar_t* label, int index, U
     TabEntry entry;
     entry.window = window;
     entry.image = image;
-    entry.detachable = detachable;
+    entry.detachable = detachable && window->IsKindOf(RUNTIME_CLASS(CDockablePane));
     if (label) {
         entry.label = label;
     } else if (HWND hwnd = window->GetSafeHwnd()) {
@@ -1621,68 +1598,116 @@ BOOL CMFCBaseTabCtrl::InsertTab(CWnd* window, const wchar_t* label, int index, U
     state.tabs.insert(state.tabs.begin() + index, std::move(entry));
     if (!state.displayTabIds.empty())
         state.displayTabIds.insert(state.displayTabIds.begin() + index, state.tabs[index].id);
-    const bool activate = state.activeTab < 0;
-    if (activate) state.activeTab = index;
-    else if (state.activeTab >= index) ++state.activeTab;
     m_iTabsNum = count + 1;
-    m_iActiveTab = state.activeTab;
+    SyncTabInfo();
+
+    // The active position stays, so a tab in front of the active one takes its
+    // place when it is inserted right there.
+    m_iLastActiveTab = m_iActiveTab;
     const HWND control = m_hWnd;
+    if (control && count > 0) {
+        const HWND page = PageOf(*this, index);
+        if (index == m_iActiveTab) {
+            ++m_iLastActiveTab;
+            if (const HWND old = PageOf(*this, m_iLastActiveTab); old && m_bHideInactiveWnd) ::ShowWindow(old, SW_HIDE);
+            if (page) ::ShowWindow(page, SW_SHOW);
+        } else if (page && m_bHideInactiveWnd) {
+            ::ShowWindow(page, SW_HIDE);
+        }
+        if (CWnd::FromHandlePermanent(control) != this) return TRUE;
+    }
+    OnChangeTabs();
+    if (control && CWnd::FromHandlePermanent(control) != this) return TRUE;
     RefreshTabs();
-    if (activate && control && CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(index);
-    if (!control || CWnd::FromHandlePermanent(control) == this) OnChangeTabs();
+    if (count == 0 && (!control || CWnd::FromHandlePermanent(control) == this)) SetActiveTab(0);
     return TRUE;
 }
 
-int CMFCBaseTabCtrl::RemoveTab(int index, int) {
+int CMFCBaseTabCtrl::RemoveTab(int index, BOOL recalcLayout) {
     TabCtrlState& state = EnsureTabCtrlState(this);
     if (index < 0 || index >= static_cast<int>(state.tabs.size())) return FALSE;
+    const HWND control = m_hWnd;
     CWnd* page = state.tabs[index].window;
-    if (state.liveLayout && m_hWnd && page && ::GetParent(page->GetSafeHwnd()) == m_hWnd)
-        ::ShowWindow(page->GetSafeHwnd(), SW_HIDE);
+    const HWND window = page ? page->GetSafeHwnd() : nullptr;
+    if (m_pInPlaceEdit) CloseTabEditor(false);
     if (!state.displayTabIds.empty()) {
         const auto ordered = std::find(state.displayTabIds.begin(), state.displayTabIds.end(), state.tabs[index].id);
         if (ordered != state.displayTabIds.end()) state.displayTabIds.erase(ordered);
     }
     state.tabs.erase(state.tabs.begin() + index);
-    if (state.activeTab == index) {
-        state.activeTab = FirstVisibleTab(state, index > 0 ? index - 1 : 0);
-        state.revealTabId = state.activeTab < 0 ? -1 : state.tabs[state.activeTab].id;
-    } else if (state.activeTab > index) {
-        --state.activeTab;
+    const int count = m_iTabsNum = static_cast<int>(state.tabs.size());
+    SyncTabInfo();
+    if (m_bAutoDestroyWindow && ::IsWindow(window)) {
+        ::DestroyWindow(window);
+        if (control && CWnd::FromHandlePermanent(control) != this) return TRUE;
     }
-    m_iTabsNum = static_cast<int>(state.tabs.size());
-    m_iActiveTab = state.activeTab;
-    RefreshTabs();
     OnChangeTabs();
+    if (control && CWnd::FromHandlePermanent(control) != this) return TRUE;
+
+    const int active = m_iActiveTab;
+    if (!recalcLayout) {
+        if (index <= active) SetActiveIndex(*this, m_iActiveTab, -1);
+        return TRUE;
+    }
+    if (index == active || active >= count) SetActiveIndex(*this, m_iActiveTab, -1);
+    RefreshTabs();
+    if (control && CWnd::FromHandlePermanent(control) != this) return TRUE;
+    if (active < 0) return TRUE;
+    if (index <= active) SetActiveIndex(*this, m_iActiveTab, -1);
+    if (count == 0) {
+        FireChangeActiveTab(-1);
+        return TRUE;
+    }
+
+    int next = (std::min)(index, active);
+    const int last = index < m_iLastActiveTab ? m_iLastActiveTab - 1 : m_iLastActiveTab;
+    if (m_bActivateLastActiveTab && last >= 0) {
+        next = last < count ? last : 0;
+    } else if (m_bActivateLastVisibleTab && index <= active) {
+        impl__GetLastVisibleTab_CMFCBaseTabCtrl__UEAAPEAVCWnd__AEAH_Z(this, next);
+    }
+    next = (std::clamp)(next, 0, count - 1);
+    int visible = -1;
+    GetFirstVisibleTab(next, visible);
+    if (visible < 0) GetFirstVisibleTab(0, visible);
+    SetActiveTab(visible);
+    if (visible < 0) SetActiveIndex(*this, m_iActiveTab, -1);
+    if (!control || CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(m_iActiveTab);
     return TRUE;
 }
 
-BOOL CMFCBaseTabCtrl::ShowTab(int index, BOOL show, BOOL keepActive, BOOL activate) {
+BOOL CMFCBaseTabCtrl::ShowTab(int index, BOOL show, BOOL recalcLayout, BOOL activate) {
     TabCtrlState& state = EnsureTabCtrlState(this);
     if (index < 0 || index >= static_cast<int>(state.tabs.size())) return FALSE;
+    if (!state.tabs[index].visible == !show) return TRUE;
     state.tabs[index].visible = show;
-    const int previous = state.activeTab;
-    if (!show && state.activeTab == index)
-        state.activeTab = FirstVisibleTab(state, index);
-    else if (show && (state.activeTab < 0 || (activate && !keepActive)))
-        state.activeTab = index;
-    if (previous != state.activeTab)
-        state.revealTabId = state.activeTab < 0 ? -1 : state.tabs[state.activeTab].id;
-    m_iActiveTab = state.activeTab;
-    RefreshTabs();
+    SyncTabInfo();
+    const HWND control = m_hWnd;
+    if (const HWND page = PageOf(*this, index); page && !show) ::ShowWindow(page, SW_HIDE);
+    if (recalcLayout) {
+        RefreshTabs();
+        if (control && CWnd::FromHandlePermanent(control) != this) return TRUE;
+    }
+
+    int next = show ? m_iActiveTab : -1;
+    const bool hidesActive = !show && index == m_iActiveTab;
+    if (hidesActive) {
+        GetFirstVisibleTab(index, next);
+        if (next < 0) GetLastVisibleTab(next);
+        if (next < 0) SetActiveIndex(*this, m_iActiveTab, -1);
+    }
+    if (hidesActive || activate) {
+        SetActiveTab(next);
+        if (!control || CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(m_iActiveTab);
+    }
     return TRUE;
 }
 
+// Derived controls with a layout of their own select the tab here.
 BOOL CMFCBaseTabCtrl::SetActiveTab(int index) {
-    TabCtrlState& state = EnsureTabCtrlState(this);
     const auto* tab = TabAt(this, index);
     const int next = tab && tab->visible ? index : -1;
-    if (next != state.activeTab) {
-        state.revealTabId = next == -1 ? -1 : tab->id;
-    }
-    if (state.activeTab != next) m_iLastActiveTab = state.activeTab;
-    state.activeTab = next;
-    m_iActiveTab = next;
+    SetActiveIndex(*this, m_iActiveTab, next);
     RefreshTabs();
     return next == index;
 }
@@ -1720,33 +1745,36 @@ void CMFCBaseTabCtrl::SetMDITab(BOOL mdi) {
 
 void CMFCBaseTabCtrl::ReorderTabRecords(int from, int to) {
     auto& state = EnsureTabCtrlState(this);
-    const int count = static_cast<int>(state.tabs.size());
-    if (from < 0 || from >= count || to < 0 || to >= count) return;
-    const int active = state.activeTab;
+    const int active = m_iActiveTab;
+    const int activeId = active >= 0 && active < m_iTabsNum ? state.tabs[active].id : -1;
     MoveTabEntry(state.tabs, from, to);
-    if (active == from) state.activeTab = to;
-    else if (from < active && active <= to) --state.activeTab;
-    else if (to <= active && active < from) ++state.activeTab;
-    m_iActiveTab = state.activeTab;
-    RefreshTabs();
+    SyncTabInfo();
+    const auto position = std::find_if(state.tabs.begin(), state.tabs.end(),
+        [activeId](const TabEntry& tab) { return tab.id == activeId; });
+    const int next = position == state.tabs.end() ? active : static_cast<int>(position - state.tabs.begin());
+    if (next == active) return;
+    const HWND control = m_hWnd;
+    // The page of the active tab stays; only its position is new.
+    SetActiveTab(next);
+    if (!control || CWnd::FromHandlePermanent(control) == this) FireChangeActiveTab(m_iActiveTab);
 }
 
 void CMFCBaseTabCtrl::MoveTab(int from, int to) {
     auto& state = EnsureTabCtrlState(this);
     const int count = static_cast<int>(state.tabs.size());
     if (to == -1) to = count - 1;
-    if (from < 0 || from >= count || to < 0 || to >= count) return;
+    if (from < 0 || from >= count || to < 0 || to >= count) AfxThrowInvalidArgException();
+    const HWND control = m_hWnd;
     if (!m_bIsMDITab) {
+        if (from == to) return;
+        if (m_iActiveTab < 0) AfxThrowInvalidArgException();
         ReorderTabRecords(from, to);
+        if (!control || CWnd::FromHandlePermanent(control) == this) RefreshTabs();
         return;
     }
-    if (state.displayTabIds.empty()) {
-        state.displayTabIds.reserve(count);
-        for (const auto& tab : state.tabs) state.displayTabIds.push_back(tab.id);
-    }
     const auto position = std::find(state.displayTabIds.begin(), state.displayTabIds.end(), state.tabs[from].id);
-    if (position == state.displayTabIds.end()) return;
-    MoveTabEntry(state.displayTabIds, static_cast<int>(position - state.displayTabIds.begin()), to);
+    if (position != state.displayTabIds.end())
+        MoveTabEntry(state.displayTabIds, static_cast<int>(position - state.displayTabIds.begin()), to);
     RefreshTabs();
 }
 
@@ -1763,7 +1791,7 @@ void CMFCBaseTabCtrl::SwapTabs(int first, int second) {
         else if (id == secondId) id = firstId;
     }
     std::swap(state.tabs[first], state.tabs[second]);
-    RefreshTabs();
+    SyncTabInfo();
 }
 
 BOOL CMFCBaseTabCtrl::SetTabsOrder(const CArray<int, int>& order) {
@@ -1785,7 +1813,7 @@ BOOL CMFCBaseTabCtrl::SetTabsOrder(const CArray<int, int>& order) {
     state.tabs = std::move(reordered);
     state.displayTabIds.clear();
     state.activeTab = m_iActiveTab = active;
-    RefreshTabs();
+    SyncTabInfo();
     return TRUE;
 }
 
@@ -1932,7 +1960,7 @@ void CMFCBaseTabCtrl::DestroyTabRecords(BOOL refresh) {
             if (child && ::GetParent(child) == control) pages.push_back(child);
         }
     }
-    m_iActiveTab = m_iLastActiveTab = m_iHighlighted = m_iPressed = -1;
+    m_iActiveTab = m_iHighlighted = m_iPressed = -1;
     m_iTabsNum = 0;
     if (FindTabCtrlState(this)) {
         auto& state = EnsureTabCtrlState(this);
@@ -1948,9 +1976,11 @@ void CMFCBaseTabCtrl::DestroyTabRecords(BOOL refresh) {
     for (auto child : pages)
         if (::IsWindow(child) && ::GetParent(child) == control) ::DestroyWindow(child);
     if (refresh && (!control || CWnd::FromHandlePermanent(control) == this)) {
+        m_nNextTabID = 1;
+        OnChangeTabs();
+        if (control && CWnd::FromHandlePermanent(control) != this) return;
         RefreshTabs();
         FireChangeActiveTab(-1);
-        OnChangeTabs();
     }
 }
 
@@ -2012,51 +2042,96 @@ void CMFCBaseTabCtrl::HandleTabMouse(UINT message, UINT flags, CPoint point) {
     const auto* state = FindTabCtrlState(this);
     if (!state) return;
     const HWND control = m_hWnd;
-    const int hit = openmfc::detail::Virtual<136>(impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z)(this, point);
+    const auto alive = [&] { return CWnd::FromHandlePermanent(control) == this; };
+    if (m_pInPlaceEdit) {
+        // The control has the capture while a label is edited: clicks in the
+        // edit box belong to it, others end the editing.
+        const HWND editor = m_pInPlaceEdit->m_hWnd;
+        POINT inside{point.x, point.y};
+        ::MapWindowPoints(control, editor, &inside, 1);
+        RECT bounds{};
+        if (::GetClientRect(editor, &bounds) && ::PtInRect(&bounds, inside)) {
+            ::SendMessageW(editor, message, flags, MAKELPARAM(inside.x, inside.y));
+            return;
+        }
+        if (message == WM_MOUSEMOVE) return;
+        CloseTabEditor(true);
+        return;
+    }
+    const auto hitTest = [&] {
+        CPoint position = point;
+        return openmfc::detail::Virtual<136>(impl__GetTabFromPoint_CMFCBaseTabCtrl__UEBAHAEAVCPoint___Z)(this, position);
+    };
+    const int hit = hitTest();
     if (message == WM_MOUSEMOVE) {
-        const BOOL close = ::PtInRect(m_closeButtonRect, point);
-        if (m_closeButtonHighlighted != close) {
-            m_closeButtonHighlighted = close;
-            ::InvalidateRect(control, m_closeButtonRect, FALSE);
-        }
-        if (hit != m_iHighlighted && m_bHighLightTabs) {
+        if (hit != m_iHighlighted) {
             m_iHighlighted = hit;
-            ::InvalidateRect(control, nullptr, FALSE);
+            if (m_bHighLightTabs) ::InvalidateRect(control, nullptr, FALSE);
         }
-        if (m_iPressed >= 0 && flags & MK_LBUTTON && ::GetCapture() == control) {
-            if (m_bEnableTabSwap && hit >= 0 && hit != m_iPressed) {
-                const int from = m_iPressed;
-                m_iPressed = hit;
-                MoveTab(from, hit);
-            } else if (hit < 0 && IsTabDetachable(m_iPressed) && !::PtInRect(state->strip, point)) {
-                EnterDragMode();
-                DetachTab(1, m_iPressed, FALSE);
-            }
+        if (!m_bReadyToDetach || !(flags & MK_LBUTTON) || ::GetCapture() != control) return;
+        const int active = m_iActiveTab;
+        if (hit >= 0 && hit != active && m_bEnableTabSwap) {
+            SwapTabs(hit, active);
+            RefreshTabs();
+            if (alive()) SetActiveTab(hit);
+        } else if (hit < 0 && IsTabDetachable(active) && !::PtInRect(state->strip, point)) {
+            m_iPressed = -1;
+            DetachTab(1 /* DM_MOUSE */, active, FALSE);
         }
         return;
     }
     if (message == WM_LBUTTONUP) {
         const int pressed = std::exchange(m_iPressed, -1);
-        m_bReadyToDetach = FALSE;
+        const bool dragging = std::exchange(m_bReadyToDetach, FALSE) && pressed < 0;
+        if (dragging) m_iHighlighted = -1;
         if (::GetCapture() == control) ::ReleaseCapture();
-        if (!m_bActivateOnBtnUp || pressed != hit || CWnd::FromHandlePermanent(control) != this) return;
-    } else if (message == WM_LBUTTONDOWN) {
-        if (state->liveLayout && ::PtInRect(m_closeButtonRect, point)) {
-            static_cast<CMFCTabCtrl*>(this)->OnLButtonDown(flags, point);
+        if (!alive()) return;
+        if (pressed >= 0) {
+            if (pressed != hit || pressed == m_iActiveTab) {
+                openmfc::detail::tabs::RepaintNow(control);
+                return;
+            }
+            m_iHighlighted = -1;
+            m_iLastActiveTab = m_iActiveTab;
+            m_bSetActiveTabByMouseClick = TRUE;
+            SetActiveTab(pressed);
+            if (!alive()) return;
+            FireChangeActiveTab(m_iActiveTab);
+            if (!alive()) return;
+            m_bSetActiveTabByMouseClick = FALSE;
+            openmfc::detail::tabs::RepaintNow(control);
+        } else if (m_iTabBeforeDrag != m_iActiveTab) {
+            if (const HWND parent = ::GetParent(control))
+                ::SendMessageW(parent, impl__AFX_WM_ON_MOVE_TAB__3IA, m_iTabBeforeDrag, m_iActiveTab);
+        }
+        return;
+    }
+    if (message == WM_LBUTTONDOWN) {
+        if (hit < 0) {
+            m_iHighlighted = -1;
             return;
         }
-        if (hit < 0) return;
-        m_iPressed = hit;
-        m_ptHot = point;
+        const bool release = ActivateOnBtnUp();
+        if (release) {
+            m_iPressed = m_iHighlighted = hit;
+            if (hit != m_iActiveTab) openmfc::detail::tabs::RepaintNow(control);
+            if (!alive()) return;
+        } else if (hit != m_iActiveTab) {
+            m_iLastActiveTab = m_iActiveTab;
+            m_bSetActiveTabByMouseClick = TRUE;
+            m_bWindowPosChanged = FALSE;
+            const BOOL activated = SetActiveTab(hit);
+            if (!alive()) return;
+            m_bSetActiveTabByMouseClick = FALSE;
+            m_iHighlighted = -1;
+            if (!activated) return;
+        }
+        // The layout can move the tab away from the cursor.
+        if (hitTest() != hit || (!release && m_bWindowPosChanged)) return;
         ::SetCapture(control);
-        if (m_bActivateOnBtnUp) return;
-    } else if (message != WM_RBUTTONDOWN || !m_bActivateTabOnRightClick) return;
-    if (hit < 0) return;
-    m_bSetActiveTabByMouseClick = TRUE;
-    if (state->liveLayout) static_cast<CMFCTabCtrl*>(this)->ActivateTab(hit);
-    else if (!FireChangingActiveTab(hit)) {
-        SetActiveTab(hit);
-        FireChangeActiveTab(hit);
+        EnterDragMode();
+        m_ptHot = point;
+        return;
     }
-    if (CWnd::FromHandlePermanent(control) == this) m_bSetActiveTabByMouseClick = FALSE;
+    if (message == WM_RBUTTONDOWN && m_bActivateTabOnRightClick && hit >= 0) SetActiveTab(hit);
 }
