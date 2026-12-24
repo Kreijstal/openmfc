@@ -1,3 +1,70 @@
+From f9ecb38d37d19417dcff09f1f9774fe7d733a23c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 20:21:52 +0000
+Subject: [PATCH 2/2] Correct dialogs, property sheets and number fields
+
+73 functions of CDialog, CDialogEx, CPropertySheet, the DDX and DDV
+functions and command targets that came from the disassembly of
+Microsoft's DLL are written again from the public headers, the
+documentation and the observed behaviour of the DLL.
+
+- Number fields refuse "abc" and empty text with a message and return to
+  the field; the checks of ranges and lengths show their messages.
+- Closing a modeless property sheet with X, Esc or the system menu
+  removes it; it left an empty window.
+- A click in a CDialogEx closes its open menu, and the items of menus in
+  dialogs are no longer disabled for want of a frame.
+- Templates without a font use the system font, as Microsoft's do.
+- AfxMessageBox shows a box also for an unknown string.
+
+The new clients dialogs and number_fields run against both libraries.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/collections/Globals.cpp       |   7 +-
+ phase4/src/core/dialog/CCommonDialog.cpp      | 136 ++-
+ phase4/src/core/dialog/CDataExchange.cpp      |  18 +-
+ phase4/src/core/dialog/CDialog.cpp            | 170 +---
+ phase4/src/core/dialog/CDialogEx.cpp          | 346 +++----
+ phase4/src/core/dialog/CDialogImpl.cpp        |   8 +-
+ .../src/core/dialog/CDialogInitialization.cpp |  50 +-
+ phase4/src/core/dialog/CDialogTemplate.cpp    | 789 ++++++----------
+ phase4/src/core/dialog/CPageSetupDialog.cpp   | 142 +--
+ phase4/src/core/dialog/CPropertyPage.cpp      |  24 +-
+ phase4/src/core/dialog/CPropertySheet.cpp     | 129 ++-
+ phase4/src/core/dialog/Thunks.cpp             |   7 +-
+ .../src/core/runtime/CCmdTargetDispatch.cpp   |  78 +-
+ phase4/src/core/runtime/CCmdTargetVerbs.cpp   |  95 +-
+ .../src/core/runtime/CCmdTargetVirtuals.cpp   |  61 +-
+ phase4/src/core/runtime/CObject.cpp           |   5 +-
+ phase4/src/core/runtime/CommandRouting.cpp    |  37 +-
+ phase4/src/core/runtime/DdxExchange.cpp       | 894 +++++++++++++-----
+ phase4/src/core/runtime/Globals.cpp           |  98 +-
+ phase4/src/core/runtime/Thunks.cpp            |   9 +-
+ phase4/src/core/window/CWnd.cpp               |   7 +-
+ phase4/src/core/window/CWndCommandUI.cpp      |   9 +-
+ phase4/src/core/window/CWndDialogCreation.cpp |  13 +
+ phase4/src/core/window/CWndDynamicLayout.cpp  |   2 +-
+ phase4/src/detail/DdxCore.h                   | 280 ------
+ phase4/src/detail/DialogExMembers.h           |  48 +
+ phase4/src/detail/DlgcoreSupport.cpp          |  11 +-
+ phase4/src/detail/DlgcoreSupport.h            |  28 -
+ .../featurepack/controls/CMFCColorDialog.cpp  |   3 +-
+ .../controls/CMFCDesktopAlertDialog.cpp       |   3 +-
+ .../controls/CMFCDropDownListBox.cpp          |   7 +-
+ .../controls/CMFCImageEditorDialog.cpp        |   3 +-
+ phase4/src/featurepack/menu/CMFCPopupMenu.cpp |   3 +
+ .../src/featurepack/menu/CMFCPopupMenuBar.cpp |  10 +-
+ tests/build_ui_clients.py                     |   8 +-
+ tests/test_dialogs.cpp                        | 562 +++++++++++
+ tests/test_number_fields.cpp                  | 373 ++++++++
+ 37 files changed, 2501 insertions(+), 1972 deletions(-)
+ delete mode 100644 phase4/src/detail/DdxCore.h
+ create mode 100644 phase4/src/detail/DialogExMembers.h
+ create mode 100644 tests/test_dialogs.cpp
+ create mode 100644 tests/test_number_fields.cpp
+
 diff --git a/phase4/src/core/collections/Globals.cpp b/phase4/src/core/collections/Globals.cpp
 index 25d60624..6db81b38 100644
 --- a/phase4/src/core/collections/Globals.cpp
@@ -4515,6 +4582,60 @@ index 468f5496..00000000
 -    property set, matching an empty page */ }
 -
 -} // namespace openmfc_ddx
+diff --git a/phase4/src/detail/DialogExMembers.h b/phase4/src/detail/DialogExMembers.h
+new file mode 100644
+index 00000000..2ef2e89b
+--- /dev/null
++++ b/phase4/src/detail/DialogExMembers.h
+@@ -0,0 +1,48 @@
++#pragma once
++// The data of CDialogEx as in afxdialogex.h. The class in openmfc/afxwin.h only reserves
++// the space for it.
++#include "openmfc/afxwin.h"
++#include <new>
++
++extern "C" void* MS_ABI impl___0CDialogImpl__IEAA_AEAVCWnd___Z(void* pThis, void* pWnd);   // core/dialog/CDialogImpl.cpp
++extern "C" void MS_ABI impl___1CDialogImpl__MEAA_XZ(void* pThis);                              // likewise
++
++namespace openmfc::detail {
++
++struct DialogExMembers {
++    HBITMAP m_hBkgrBitmap;
++    SIZE m_sizeBkgrBitmap;
++    CBrush m_brBkgr;
++    int m_BkgrLocation;
++    struct {                     // CDialogImpl
++        void** table;
++        CWnd* dialog;
++    } m_Impl;
++    BOOL m_bAutoDestroyBmp;
++};
++
++inline DialogExMembers& MembersOf(CDialogEx* dialog) {
++    struct Access : CDialogEx {
++        using CDialogEx::m_clrBackground;        // the first word of the space
++        using CDialogEx::_dialogex_padding;      // the rest of it
++    };
++    static_assert(sizeof(CDialogEx) - sizeof(CDialog) == sizeof(DialogExMembers), "space for the members");
++    return reinterpret_cast<DialogExMembers&>(static_cast<Access*>(dialog)->m_clrBackground);
++}
++
++// Every constructor calls this before CommonConstruct.
++inline void ConstructMembers(CDialogEx* dialog) {
++    auto& members = MembersOf(dialog);
++    new (&members) DialogExMembers{};
++    impl___0CDialogImpl__IEAA_AEAVCWnd___Z(&members.m_Impl, dialog);
++}
++
++// For the destructors of the dialogs in this library. The compiler of the program
++// generates the same for its own classes.
++inline void DestroyMembers(CDialogEx* dialog) {
++    auto& members = MembersOf(dialog);
++    impl___1CDialogImpl__MEAA_XZ(&members.m_Impl);
++    members.m_brBkgr.~CBrush();
++}
++
++} // namespace openmfc::detail
 diff --git a/phase4/src/detail/DlgcoreSupport.cpp b/phase4/src/detail/DlgcoreSupport.cpp
 index 4c809e03..a836532b 100644
 --- a/phase4/src/detail/DlgcoreSupport.cpp
@@ -4777,3 +4898,953 @@ index 70bc6426..33aed337 100644
              libs.append('wininet.lib')
          if client in SDK_CLIENTS:
              options.append('/D_AFXDLL')
+diff --git a/tests/test_dialogs.cpp b/tests/test_dialogs.cpp
+new file mode 100644
+index 00000000..84e9cfd9
+--- /dev/null
++++ b/tests/test_dialogs.cpp
+@@ -0,0 +1,562 @@
++// Dialogs and property sheets: fonts and sizes of templates, the end of modal and
++// modeless ones, backgrounds and menus of CDialogEx, commands and their routes.
++#include <afxwin.h>
++#include <afxcontrolbars.h>
++#include <afxdlgs.h>
++#include <afxext.h>
++#include <afxole.h>
++#include <afxpriv.h>
++#include <dlgs.h>
++
++#include <cstdio>
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace {
++int checks = 0;
++int failures = 0;
++
++void Check(bool passed, const char* text, int line) {
++    ++checks;
++    if (passed) return;
++    ++failures;
++    std::printf("line %d: %s\n", line, text);
++}
++#define CHECK(...) Check((__VA_ARGS__), #__VA_ARGS__, __LINE__)
++
++class Application : public CWinApp {
++public:
++    int DoMessageBox(LPCTSTR, UINT, UINT) override { return IDOK; }
++} application;
++
++class Template {
++public:
++    Template(DWORD style, short width, short height, const wchar_t* font = nullptr, WORD size = 8, bool extended = false)
++        : extended_(extended) {
++        if (font) style |= DS_SETFONT;
++        if (extended) {
++            words_ = {1, 0xFFFF, 0, 0, 0, 0};
++            Long(style);
++        } else {
++            Long(style);
++            Long(0);
++        }
++        count_ = words_.size();
++        for (const int value : {0, 10, 10, static_cast<int>(width), static_cast<int>(height), 0, 0}) words_.push_back(static_cast<WORD>(value));
++        Text(L"Title");
++        if (!font) return;
++        words_.push_back(size);
++        if (extended) words_.insert(words_.end(), {FW_NORMAL, 0});
++        Text(font);
++    }
++    Template& Add(int id, const wchar_t* type, const wchar_t* text, DWORD style, int x, int y, int width, int height) {
++        if (words_.size() % 2) words_.push_back(0);
++        style |= WS_CHILD | WS_VISIBLE;
++        if (extended_) Long(0), Long(0), Long(style);
++        else Long(style), Long(0);
++        for (const int value : {x, y, width, height, id}) words_.push_back(static_cast<WORD>(value));
++        if (extended_) words_.push_back(0);
++        Text(type);
++        Text(text);
++        words_.push_back(0);
++        ++words_[count_];
++        return *this;
++    }
++    const DLGTEMPLATE* Get() const { return reinterpret_cast<const DLGTEMPLATE*>(words_.data()); }
++
++private:
++    void Long(DWORD value) {
++        words_.push_back(LOWORD(value));
++        words_.push_back(HIWORD(value));
++    }
++    void Text(const wchar_t* text) {
++        do words_.push_back(*text);
++        while (*text++);
++    }
++    std::vector<WORD> words_;
++    std::size_t count_ = 0;
++    bool extended_;
++};
++
++void Pump(int milliseconds) {
++    const DWORD start = ::GetTickCount();
++    do {
++        MSG message;
++        while (::PeekMessage(&message, nullptr, 0, 0, PM_NOREMOVE)) AfxGetThread()->PumpMessage();
++        ::Sleep(5);
++    } while (::GetTickCount() - start < static_cast<DWORD>(milliseconds));
++}
++
++// Waits for something that other threads or later messages bring about.
++bool Becomes(const std::function<bool()>& condition) {
++    for (int i = 0; i < 100 && !condition(); ++i) Pump(20);
++    return condition();
++}
++
++// ---- Templates --------------------------------------------------------------
++
++struct TemplateAccess : CDialogTemplate {
++    using CDialogTemplate::CDialogTemplate;
++    using CDialogTemplate::GetTemplateSize;
++};
++
++CSize ClientSize(const DLGTEMPLATE* data) {
++    CDialog dialog;
++    CHECK(dialog.CreateIndirect(data));
++    CRect client;
++    dialog.GetClientRect(client);
++    dialog.DestroyWindow();
++    return client.Size();
++}
++
++void TestTemplates() {
++    for (const bool extended : {false, true}) {
++        Template plain(WS_POPUP | WS_CAPTION, 120, 90, nullptr, 0, extended);
++        plain.Add(100, L"EDIT", L"text", 0, 5, 5, 50, 12).Add(101, L"BUTTON", L"button", 0, 5, 20, 50, 12);
++        TemplateAccess copy(plain.Get());
++        CString name;
++        WORD size = 0;
++        CHECK(copy.m_hTemplate && copy.m_bSystemFont && !copy.HasFont() && !copy.GetFont(name, size));
++        CHECK(copy.m_dwTemplateSize == TemplateAccess::GetTemplateSize(plain.Get()));
++        CHECK(copy.SetFont(L"Courier New", 11) && copy.HasFont() && copy.GetFont(name, size) && name == L"Courier New" && size == 11);
++        CHECK(!copy.SetFont(CString(L'x', LF_FACESIZE), 9));
++        CHECK(copy.SetSystemFont() && copy.GetFont(name, size) && name != L"Courier New" && size > 0);
++        CSize units(0, 0);
++        copy.GetSizeInDialogUnits(&units);
++        CHECK(units == CSize(120, 90));
++
++        // A template without a font gets that of the system.
++        const HGLOBAL data = copy.Detach();
++        CHECK(!copy.m_hTemplate);
++        const auto* named = static_cast<const DLGTEMPLATE*>(::GlobalLock(data));
++        CHECK(ClientSize(plain.Get()) == ClientSize(named));
++        CDialog dialog;
++        CHECK(dialog.CreateIndirect(named));
++        CHECK(::GetDlgItem(dialog, 100) && ::GetDlgItem(dialog, 101) && !::GetDlgItem(dialog, 102));
++        dialog.DestroyWindow();
++        ::GlobalUnlock(data);
++        ::GlobalFree(data);
++    }
++}
++
++// ---- Dialogs ----------------------------------------------------------------
++
++class Dialog : public CDialog {
++public:
++    using CDialog::CDialog;
++    BOOL PreCreateWindow(CREATESTRUCT& create) override {
++        ++preCreate;
++        return CDialog::PreCreateWindow(create);
++    }
++    BOOL OnInitDialog() override {
++        CDialog::OnInitDialog();
++        if (initialize) initialize();
++        return TRUE;
++    }
++    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override {
++        if (message == WM_KICKIDLE && idle) {
++            const auto action = std::move(idle);
++            idle = nullptr;
++            action();
++        }
++        return CDialog::WindowProc(message, wParam, lParam);
++    }
++    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
++        if (code == CN_UPDATE_COMMAND_UI) ++updates;
++        return CDialog::OnCmdMsg(id, code, extra, info);
++    }
++    void OnUpdateItem(CCmdUI* command) { command->SetText(L"updated"); }
++    std::function<void()> initialize, idle;
++    int preCreate = 0, updates = 0;
++    DECLARE_MESSAGE_MAP()
++};
++BEGIN_MESSAGE_MAP(Dialog, CDialog)
++    ON_UPDATE_COMMAND_UI(100, &Dialog::OnUpdateItem)
++END_MESSAGE_MAP()
++
++class Owner : public CWnd {
++public:
++    void Create() { CHECK(CreateEx(0, AfxRegisterWndClass(0), L"Owner", WS_OVERLAPPEDWINDOW | WS_VISIBLE, CRect(0, 0, 400, 300), nullptr, 0)); }
++    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
++        ++commands;
++        return id == 0x8055 || CWnd::OnCmdMsg(id, code, extra, info);
++    }
++    int commands = 0;
++} owner;
++
++void TestModal() {
++    const Template form = Template(WS_POPUP | WS_CAPTION | WS_SYSMENU, 100, 60, L"MS Shell Dlg")
++                              .Add(IDOK, L"BUTTON", L"OK", WS_TABSTOP | BS_DEFPUSHBUTTON, 5, 5, 40, 14);
++    const auto run = [&](Dialog& dialog) {
++        CHECK(dialog.InitModalIndirect(form.Get(), &owner));
++        const INT_PTR result = dialog.DoModal();
++        CHECK(!dialog.m_hWnd && owner.IsWindowEnabled() && dialog.preCreate == 0);
++        return result;
++    };
++    Dialog ok, closed, ended, early;
++    ok.idle = [&] {
++        CHECK(!owner.IsWindowEnabled() && ok.IsWindowVisible());
++        ok.PostMessage(WM_COMMAND, IDOK, reinterpret_cast<LPARAM>(::GetDlgItem(ok, IDOK)));
++    };
++    CHECK(run(ok) == IDOK);
++    closed.idle = [&] { closed.PostMessage(WM_SYSCOMMAND, SC_CLOSE); };
++    CHECK(run(closed) == IDCANCEL);
++    ended.idle = [&] { ended.EndDialog(77); };
++    CHECK(run(ended) == 77);
++    early.initialize = [&] { early.EndDialog(55); };
++    CHECK(run(early) == 55);
++    CHECK(Dialog(12345).DoModal() == -1);
++}
++
++void TestCommands() {
++    const Template form = Template(WS_POPUP | WS_CAPTION, 100, 60, L"MS Shell Dlg")
++                              .Add(100, L"BUTTON", L"first", 0, 5, 5, 40, 14)
++                              .Add(101, L"BUTTON", L"second", 0, 5, 25, 40, 14)
++                              .Add(102, L"EDIT", L"third", 0, 5, 45, 40, 14);
++    Dialog dialog;
++    CHECK(dialog.CreateIndirect(form.Get(), &owner));
++
++    // The controls of a dialog are updated through its message map, not through OnCmdMsg.
++    struct Target : CCmdTarget {
++        BOOL OnCmdMsg(UINT id, int code, void*, AFX_CMDHANDLERINFO*) override {
++            if (code == CN_UPDATE_COMMAND_UI) ids.push_back(id);
++            return FALSE;
++        }
++        std::vector<UINT> ids;
++    } target;
++    dialog.updates = 0;
++    dialog.UpdateDialogControls(&target, TRUE);
++    CString text;
++    dialog.GetDlgItemText(100, text);
++    CHECK(dialog.updates == 0 && text == L"updated" && target.ids == std::vector<UINT>{101, 102});
++    CHECK(dialog.GetDlgItem(100)->IsWindowEnabled() && !dialog.GetDlgItem(101)->IsWindowEnabled() && dialog.GetDlgItem(102)->IsWindowEnabled());
++
++    // Only commands of the program reach the owner.
++    owner.commands = 0;
++    CHECK(dialog.OnCmdMsg(0x8055, CN_COMMAND, nullptr, nullptr) && owner.commands == 1);
++    CHECK(!dialog.OnCmdMsg(0x7055, CN_COMMAND, nullptr, nullptr) && !dialog.OnCmdMsg(0xF055, CN_COMMAND, nullptr, nullptr) &&
++          !dialog.OnCmdMsg(0x8055, BN_DOUBLECLICKED, nullptr, nullptr) && owner.commands == 1);
++    dialog.DestroyWindow();
++
++    struct Centered : CDialog {
++        using CDialog::CheckAutoCenter;
++    } centered, placed;
++    const DLGTEMPLATE origin{WS_POPUP, 0, 0, 0, 0, 50, 50}, elsewhere{WS_POPUP, 0, 0, 5, 0, 50, 50};
++    centered.InitModalIndirect(&origin);
++    placed.InitModalIndirect(&elsewhere);
++    CHECK(centered.CheckAutoCenter() && !placed.CheckAutoCenter());
++}
++
++// ---- CDialogEx --------------------------------------------------------------
++
++class BackgroundDialog : public CDialogEx {
++public:
++    using CDialogEx::m_bAutoDestroyBmp;
++    using CDialogEx::m_brBkgr;
++    using CDialogEx::m_hBkgrBitmap;
++};
++
++COLORREF Erased(CWnd& window, CPoint point) {
++    CClientDC screen(&window);
++    CRect client;
++    window.GetClientRect(client);
++    CDC memory;
++    memory.CreateCompatibleDC(&screen);
++    CBitmap bitmap;
++    bitmap.CreateCompatibleBitmap(&screen, client.Width(), client.Height());
++    CBitmap* previous = memory.SelectObject(&bitmap);
++    window.SendMessage(WM_ERASEBKGND, reinterpret_cast<WPARAM>(memory.m_hDC));
++    if (point.x < 0) point.x += client.Width();
++    if (point.y < 0) point.y += client.Height();
++    const COLORREF color = memory.GetPixel(point);
++    memory.SelectObject(previous);
++    return color;
++}
++
++void TestBackground() {
++    const Template form = Template(WS_POPUP | WS_CAPTION | WS_VISIBLE, 100, 60, L"MS Shell Dlg")
++                              .Add(100, L"STATIC", L"text", 0, 5, 5, 40, 14)
++                              .Add(101, L"EDIT", L"text", ES_READONLY, 5, 25, 40, 14);
++    BackgroundDialog dialog;
++    CHECK(dialog.CreateIndirect(form.Get()));
++    CClientDC dc(&dialog);
++    const auto brush = [&](int id) {
++        return reinterpret_cast<HBRUSH>(dialog.SendMessage(WM_CTLCOLORSTATIC, reinterpret_cast<WPARAM>(dc.m_hDC),
++                                                           reinterpret_cast<LPARAM>(::GetDlgItem(dialog, id))));
++    };
++    const HBRUSH plain = brush(100);
++    dialog.SetBackgroundColor(RGB(0, 0, 255));
++    CHECK(Erased(dialog, CPoint(3, 3)) == RGB(0, 0, 255));
++    CHECK(brush(100) == static_cast<HBRUSH>(dialog.m_brBkgr) && dc.GetBkMode() == TRANSPARENT && brush(101) != brush(100));
++
++    CClientDC screen(&dialog);
++    CDC memory;
++    memory.CreateCompatibleDC(&screen);
++    CBitmap red;
++    red.CreateCompatibleBitmap(&screen, 8, 8);
++    CBitmap* previous = memory.SelectObject(&red);
++    memory.FillSolidRect(0, 0, 8, 8, RGB(255, 0, 0));
++    memory.SelectObject(previous);
++    const auto image = static_cast<HBITMAP>(red.Detach());
++    dialog.SetBackgroundImage(image, CDialogEx::BACKGR_BOTTOMRIGHT, FALSE);
++    CHECK(Erased(dialog, CPoint(-3, -3)) == RGB(255, 0, 0) && Erased(dialog, CPoint(3, 3)) == RGB(0, 0, 255));
++    dialog.SetBackgroundColor(CLR_INVALID);
++    CHECK(!dialog.m_brBkgr.GetSafeHandle() && brush(100) == ::GetStockObject(HOLLOW_BRUSH));
++    dialog.SetBackgroundImage(image, CDialogEx::BACKGR_TILE, FALSE);
++    CHECK(Erased(dialog, CPoint(3, 3)) == RGB(255, 0, 0) && Erased(dialog, CPoint(40, 30)) == RGB(255, 0, 0));
++    dialog.SetBackgroundImage(static_cast<HBITMAP>(nullptr));
++    CHECK(::GetObjectType(image) == OBJ_BITMAP && brush(100) == plain);
++    dialog.SetBackgroundImage(image);
++    dialog.DestroyWindow();
++    CHECK(::GetObjectType(image) == 0 && !dialog.m_hBkgrBitmap);       // the dialog owned it
++}
++
++void TestDialogMenu() {
++    const Template form = Template(WS_POPUP | WS_CAPTION | WS_VISIBLE, 250, 150, L"MS Shell Dlg")
++                              .Add(100, L"EDIT", L"text", WS_TABSTOP, 5, 5, 40, 14);
++    struct MenuDialog : CDialogEx {
++        BOOL OnCommand(WPARAM wParam, LPARAM lParam) override {
++            if (!lParam) command = LOWORD(wParam);
++            return CDialogEx::OnCommand(wParam, lParam);
++        }
++        UINT command = 0;
++    };
++    for (const UINT input : {WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_KEYDOWN, WM_SYSKEYDOWN}) {
++        MenuDialog dialog;
++        CHECK(dialog.CreateIndirect(form.Get()));
++        const HMENU items = ::CreatePopupMenu();
++        ::AppendMenu(items, MF_STRING, 500, L"One");
++        ::AppendMenu(items, MF_STRING, 501, L"Two");
++        CRect bounds;
++        dialog.GetWindowRect(bounds);
++        auto* menu = new CMFCPopupMenu;
++        CHECK(menu->Create(&dialog, bounds.right - 60, bounds.top + 60, items, FALSE, TRUE));
++        const HWND window = menu->m_hWnd;
++        // A command that no function handles can still be chosen in the menu of a dialog.
++        auto* item = menu->GetMenuBar()->GetButton(0);
++        CHECK(::IsWindow(window) && item && !(item->m_nStyle & TBBS_DISABLED));
++        switch (input) {
++        case WM_KEYDOWN:
++            dialog.PostMessage(WM_KEYDOWN, VK_DOWN);
++            dialog.PostMessage(WM_KEYDOWN, VK_RETURN);
++            break;
++        case WM_SYSKEYDOWN: dialog.PostMessage(WM_SYSKEYDOWN, VK_MENU); break;
++        default: dialog.PostMessage(input, 0, MAKELPARAM(5, bounds.Height() - 60));
++        }
++        CHECK(Becomes([&] { return !::IsWindow(window); }));
++        CHECK(Becomes([&] { return dialog.command == (input == WM_KEYDOWN ? 500u : 0u); }));
++        CHECK(!CMFCPopupMenu::GetActiveMenu());
++        dialog.DestroyWindow();
++    }
++}
++
++// ---- Property sheets --------------------------------------------------------
++
++class Page : public CPropertyPage {
++public:
++    explicit Page(short height) : form(WS_CHILD | WS_CAPTION, 150, height, L"MS Shell Dlg") {
++        form.Add(100, L"EDIT", L"text", WS_TABSTOP, 5, 5, 40, 12);
++        m_psp.dwFlags |= PSP_DLGINDIRECT;
++        m_psp.pResource = form.Get();
++    }
++    BOOL OnQueryCancel() override {
++        ++queries;
++        return mayCancel;
++    }
++    void OnReset() override { ++resets; }
++    Template form;
++    int queries = 0, resets = 0;
++    BOOL mayCancel = TRUE;
++};
++
++class Sheet : public CPropertySheet {
++public:
++    Sheet() : CPropertySheet(L"Sheet") {}
++    LRESULT WindowProc(UINT message, WPARAM wParam, LPARAM lParam) override {
++        if (message == WM_CLOSE) ++closes;
++        if (message == WM_KICKIDLE && idle) {
++            const auto action = std::move(idle);
++            idle = nullptr;
++            action();
++        }
++        return CPropertySheet::WindowProc(message, wParam, lParam);
++    }
++    void PostNcDestroy() override { ++destroyed; }
++    std::function<void()> idle;
++    int closes = 0, destroyed = 0;
++};
++
++int PageHeight(short units) {
++    Page page(units);
++    Sheet sheet;
++    sheet.AddPage(&page);
++    CHECK(sheet.Create(&owner));
++    CRect bounds;
++    page.GetWindowRect(bounds);
++    sheet.DestroyWindow();
++    return bounds.Height();
++}
++
++void TestSheets() {
++    // The sheet is as low as its pages.
++    const int low = PageHeight(40);
++    const int middle = PageHeight(80);
++    CHECK(low < middle);
++
++    for (const WPARAM command : {static_cast<WPARAM>(SC_CLOSE), static_cast<WPARAM>(0)}) {
++        Page page(60);
++        Sheet sheet;
++        sheet.AddPage(&page);
++        CHECK(sheet.Create(&owner));
++        page.mayCancel = FALSE;
++        if (command) sheet.PostMessage(WM_SYSCOMMAND, command);
++        else sheet.PostMessage(WM_CLOSE);
++        CHECK(Becomes([&] { return page.queries == 1; }));
++        CHECK(sheet.closes == 1 && page.resets == 0 && sheet.m_hWnd);
++        page.mayCancel = TRUE;
++        sheet.PostMessage(WM_CLOSE);
++        CHECK(Becomes([&] {
++            if (sheet.m_hWnd) sheet.PostMessage(WM_NULL);        // the sheet goes with the next message
++            return sheet.destroyed == 1;
++        }));
++        CHECK(page.resets == 1 && !sheet.m_hWnd);
++        if (sheet.m_hWnd) sheet.DestroyWindow();
++    }
++
++    Page first(60), second(60);
++    Sheet modal;
++    modal.AddPage(&first);
++    modal.AddPage(&second);
++    modal.idle = [&] {
++        CHECK(!owner.IsWindowEnabled() && modal.GetActivePage() == &first && modal.SetActivePage(1) && modal.GetActivePage() == &second);
++        modal.PostMessage(WM_SYSCOMMAND, SC_CLOSE);
++    };
++    CHECK(modal.DoModal() == IDCANCEL && owner.IsWindowEnabled() && modal.closes == 1 && !(modal.m_psh.dwFlags & PSH_MODELESS));
++    Page only(60);
++    Sheet ended;
++    ended.AddPage(&only);
++    ended.idle = [&] { ended.EndDialog(9); };
++    CHECK(ended.DoModal() == 9);
++}
++
++void TestResizableSheet() {
++    Page page(60);
++    Sheet sheet;
++    sheet.AddPage(&page);
++    sheet.EnableDynamicLayout(TRUE);
++    CHECK(sheet.Create(&owner));
++    CHECK((sheet.GetStyle() & WS_THICKFRAME) != 0);
++    CRect before, after, frame;
++    page.GetWindowRect(before);
++    sheet.GetWindowRect(frame);
++    sheet.SetWindowPos(nullptr, 0, 0, frame.Width() + 60, frame.Height() + 40, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
++    page.GetWindowRect(after);
++    CHECK(after.Width() == before.Width() + 60 && after.Height() == before.Height() + 40);
++    MINMAXINFO limits{};
++    sheet.SendMessage(WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&limits));
++    CHECK(limits.ptMinTrackSize.x == frame.Width() && limits.ptMinTrackSize.y == frame.Height());
++    sheet.DestroyWindow();
++}
++
++// ---- Common dialogs ---------------------------------------------------------
++
++void TestCommonDialogs() {
++    struct Color : CColorDialog {
++        using CColorDialog::OnCancel;
++        using CColorDialog::OnOK;
++    } color;
++    const Template form(WS_POPUP | WS_CAPTION, 100, 60, L"MS Shell Dlg");
++    CHECK(static_cast<CDialog&>(color).CDialog::CreateIndirect(form.Get()));
++    color.OnOK();                       // Windows closes the dialog, not the class
++    color.OnCancel();
++    CHECK(color.m_hWnd && color.m_cc.lpfnHook);
++    CHECK(color.m_cc.lpfnHook(color, WM_USER, 0, 0) == 0 && color.m_cc.lpfnHook(color, WM_COMMAND, pshHelp, 0) == TRUE);
++    color.DestroyWindow();
++
++    struct Setup : CPageSetupDialog {
++        UINT PreDrawPage(WORD paper, WORD flags, LPPAGESETUPDLG) override { return paper * 100 + flags; }
++        UINT OnDrawPage(CDC* dc, UINT message, LPRECT) override { return dc ? message : 0; }
++        using CPageSetupDialog::PaintHookProc;
++    } setup;
++    CHECK(setup.GetDeviceName().IsEmpty() && setup.GetPortName().IsEmpty() && !setup.GetDevMode());
++    CWnd sample;
++    CHECK(sample.CreateEx(0, AfxRegisterWndClass(0), L"", WS_CHILD, CRect(0, 0, 9, 9), &owner, 1));
++    const HWND parent = owner.Detach();
++    setup.Attach(parent);
++    CClientDC dc(&sample);
++    CHECK(Setup::PaintHookProc(sample, WM_PSD_PAGESETUPDLG, MAKEWPARAM(2, 1), 0) == 201);
++    CHECK(Setup::PaintHookProc(sample, WM_PSD_MARGINRECT, reinterpret_cast<WPARAM>(dc.m_hDC), 0) == WM_PSD_MARGINRECT);
++    CHECK(Setup::PaintHookProc(parent, WM_PSD_MARGINRECT, reinterpret_cast<WPARAM>(dc.m_hDC), 0) == 0);
++    setup.Detach();
++    owner.Attach(parent);
++    sample.DestroyWindow();
++}
++
++// ---- Verbs and dispatch maps ------------------------------------------------
++
++} // namespace
++
++class Server : public CCmdTarget {
++public:
++    using CCmdTarget::GetDispEntry;
++    BOOL OnOpen(LPMSG, HWND, LPCRECT) { return last = 1; }
++    BOOL OnHide(LPMSG, HWND, LPCRECT) { return last = 2; }
++    void Method() {}
++    long value = 0;
++    int last = 0;
++    DECLARE_MESSAGE_MAP()
++    DECLARE_DISPATCH_MAP()
++};
++BEGIN_MESSAGE_MAP(Server, CCmdTarget)
++    ON_OLEVERB(AFX_IDS_OPENFILE, Server::OnOpen)
++    ON_STDOLEVERB(OLEIVERB_HIDE, Server::OnHide)
++END_MESSAGE_MAP()
++BEGIN_DISPATCH_MAP(Server, CCmdTarget)
++    DISP_FUNCTION(Server, "Method", Server::Method, VT_EMPTY, VTS_NONE)
++    DISP_PROPERTY_ID(Server, "Value", 5, value, VT_I4)
++    DISP_DEFVALUE(Server, "Value")
++END_DISPATCH_MAP()
++
++namespace {
++
++void TestServer() {
++    Server server;
++    CHECK(server.DoOleVerb(0, nullptr, nullptr, nullptr) && server.last == 1);
++    CHECK(server.DoOleVerb(OLEIVERB_HIDE, nullptr, nullptr, nullptr) && server.last == 2);
++    CHECK(!server.DoOleVerb(1, nullptr, nullptr, nullptr));
++    IEnumOLEVERB* verbs = nullptr;
++    CHECK(server.EnumOleVerbs(&verbs) && verbs);
++    if (verbs) {
++        OLEVERB verb{};
++        CHECK(verbs->Next(1, &verb, nullptr) == S_OK && verb.lVerb == 0 && verb.lpszVerbName);
++        ::CoTaskMemFree(verb.lpszVerbName);
++        CHECK(verbs->Next(1, &verb, nullptr) == S_FALSE);
++        verbs->Release();
++    }
++    const auto name = [&](long id) {
++        const auto* entry = server.GetDispEntry(id);
++        return CString(entry && entry->lpszName ? entry->lpszName : L"");
++    };
++    CHECK(name(1) == L"Method" && name(5) == L"Value" && name(DISPID_VALUE) == L"Value" && name(2).IsEmpty() && name(9).IsEmpty());
++}
++} // namespace
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    wchar_t commandLine[] = L"";
++    CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, commandLine, SW_SHOW) && AfxOleInit());
++    owner.Create();
++    TestTemplates();
++    TestModal();
++    TestCommands();
++    TestBackground();
++    TestDialogMenu();
++    TestSheets();
++    TestResizableSheet();
++    TestCommonDialogs();
++    TestServer();
++    owner.DestroyWindow();
++    std::printf("dialogs: %d checks, %d failures\n", checks, failures);
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_number_fields.cpp b/tests/test_number_fields.cpp
+new file mode 100644
+index 00000000..d898398c
+--- /dev/null
++++ b/tests/test_number_fields.cpp
+@@ -0,0 +1,373 @@
++// DDX and DDV functions for numbers, texts, controls and recordset fields: what a
++// dialog accepts, how it complains, and where the user continues after a mistake.
++#include <afxwin.h>
++#include <afxcmn.h>
++#include <afxdlgs.h>
++#include <afxdtctl.h>
++#include <afxext.h>
++#include <afxdisp.h>
++#include <afxtempl.h>
++
++#include <cfloat>
++#include <climits>
++#include <cmath>
++#include <cstdio>
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace {
++int checks = 0;
++int failures = 0;
++
++void Check(bool passed, const char* text, int line) {
++    ++checks;
++    if (passed) return;
++    ++failures;
++    std::printf("line %d: %s\n", line, text);
++}
++#define CHECK(...) Check((__VA_ARGS__), #__VA_ARGS__, __LINE__)
++
++// Answers the message boxes and remembers the last one.
++class Application : public CWinApp {
++public:
++    int DoMessageBox(LPCTSTR text, UINT type, UINT help) override {
++        ++boxes;
++        lastText = text ? text : L"";
++        lastType = type;
++        lastHelp = help;
++        return answer;
++    }
++    int boxes = 0;
++    int answer = IDOK;
++    CString lastText;
++    UINT lastType = 0, lastHelp = 0;
++} application;
++
++enum Item { Number = 100, Other, CheckBox, FirstRadio = 110, NoRadio, SecondRadio, ListBox = 120, Combo = 130, DropList,
++            Scroll = 140, Slider, Date, Month };
++
++class Template {
++public:
++    Template() {
++        Long(WS_POPUP | WS_CAPTION | WS_VISIBLE | DS_SETFONT);
++        Long(0);
++        words.push_back(0);                 // number of items
++        for (const WORD value : {10, 10, 220, 220, 0, 0}) words.push_back(value);
++        Text(L"Fields");
++        words.push_back(8);
++        Text(L"MS Shell Dlg");
++    }
++    void Add(int id, const wchar_t* type, DWORD style = 0) {
++        if (words.size() % 2) words.push_back(0);
++        Long(style | WS_CHILD | WS_VISIBLE);
++        Long(0);
++        const WORD row = words[4]++;
++        for (const int value : {5 + row % 2 * 105, 5 + row / 2 * 22, 100, 20, id}) words.push_back(static_cast<WORD>(value));
++        Text(type);
++        Text(L"");
++        words.push_back(0);
++    }
++    const DLGTEMPLATE* Get() const { return reinterpret_cast<const DLGTEMPLATE*>(words.data()); }
++
++private:
++    void Long(DWORD value) {
++        words.push_back(LOWORD(value));
++        words.push_back(HIWORD(value));
++    }
++    void Text(const wchar_t* text) {
++        do words.push_back(*text);
++        while (*text++);
++    }
++    std::vector<WORD> words;
++};
++
++class Dialog : public CDialog {
++public:
++    void DoDataExchange(CDataExchange* exchange) override {
++        if (fields) fields(exchange);
++    }
++    std::function<void(CDataExchange*)> fields;
++} dialog;
++
++HWND Control(int id) { return ::GetDlgItem(dialog.m_hWnd, id); }
++
++CString TextOf(int id) {
++    CString text;
++    dialog.GetDlgItemText(id, text);
++    return text;
++}
++
++bool Exchange(bool save, std::function<void(CDataExchange*)> fields) {
++    dialog.fields = std::move(fields);
++    application.boxes = 0;
++    const BOOL done = dialog.UpdateData(save);
++    dialog.fields = nullptr;
++    return done != FALSE;
++}
++
++template<class Function>
++bool Rejects(Function function, UINT prompt, UINT type) {
++    ::SetFocus(Control(Other));
++    return !Exchange(true, function) && application.boxes == 1 && application.lastHelp == prompt &&
++           application.lastType == type && !application.lastText.IsEmpty();
++}
++
++template<class Value>
++bool Reads(const wchar_t* text, Value expected) {
++    dialog.SetDlgItemText(Number, text);
++    Value value = 77;
++    return Exchange(true, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, value); }) && value == expected &&
++           application.boxes == 0;
++}
++
++// The variable keeps its value. The user is back in the field with its text selected.
++template<class Value>
++bool Refuses(const wchar_t* text, UINT prompt) {
++    dialog.SetDlgItemText(Number, text);
++    Value value = 77;
++    if (!Rejects([&](CDataExchange* exchange) { DDX_Text(exchange, Number, value); }, prompt, 0)) return false;
++    DWORD first = 1, last = 0;
++    ::SendMessage(Control(Number), EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
++    return value == 77 && ::GetFocus() == Control(Number) && first == 0 && last == ::wcslen(text);
++}
++
++template<class Value>
++CString Shown(Value value) {
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, value); }));
++    return TextOf(Number);
++}
++
++template<class Value>
++void TestNoNumber(UINT prompt) {
++    for (const wchar_t* text : {L"", L" ", L"abc", L"-", L"+", L"- 5", L"--5", L"x5", L"$5"}) CHECK(Refuses<Value>(text, prompt));
++    CHECK(Reads<Value>(L"12", 12));
++    CHECK(Reads<Value>(L"  12 ", 12));
++    CHECK(Reads<Value>(L"\t+12\t", 12));
++    CHECK(Reads<Value>(L"12abc", 12));
++    CHECK(Reads<Value>(L"0012", 12));
++}
++
++void TestNumbers() {
++    TestNoNumber<BYTE>(AFX_IDP_PARSE_BYTE);
++    TestNoNumber<short>(AFX_IDP_PARSE_INT);
++    TestNoNumber<int>(AFX_IDP_PARSE_INT);
++    TestNoNumber<long>(AFX_IDP_PARSE_INT);
++    TestNoNumber<LONGLONG>(AFX_IDP_PARSE_INT);
++    TestNoNumber<UINT>(AFX_IDP_PARSE_UINT);
++    TestNoNumber<DWORD>(AFX_IDP_PARSE_UINT);
++    TestNoNumber<ULONGLONG>(AFX_IDP_PARSE_UINT);
++    TestNoNumber<float>(AFX_IDP_PARSE_REAL);
++    TestNoNumber<double>(AFX_IDP_PARSE_REAL);
++
++    CHECK(Reads<BYTE>(L"255", 255) && Refuses<BYTE>(L"256", AFX_IDP_PARSE_BYTE) && Refuses<BYTE>(L"70000", AFX_IDP_PARSE_BYTE));
++    CHECK(Reads<short>(L"-32768", SHRT_MIN) && Reads<short>(L"32768", SHRT_MIN));
++    CHECK(Reads<int>(L"-2147483648", INT_MIN) && Reads<int>(L"99999999999", 1215752191));
++    CHECK(Reads<UINT>(L"4294967295", UINT_MAX) && Reads<UINT>(L"-1", UINT_MAX));
++    CHECK(Reads<LONGLONG>(L"-9223372036854775808", LLONG_MIN) && Reads<LONGLONG>(L"99999999999", 99999999999));
++    CHECK(Reads<ULONGLONG>(L"18446744073709551615", ULLONG_MAX) && Reads<ULONGLONG>(L"18446744073709551616", 0));
++    CHECK(Reads<int>(L"1.9", 1) && Refuses<int>(L".9", AFX_IDP_PARSE_INT) && Reads<int>(L"0x10", 0));
++    CHECK(Reads<double>(L"1.5", 1.5) && Reads<double>(L".5", .5) && Reads<double>(L"-2e3", -2000.) && Reads<float>(L"0.25", .25f));
++    CHECK(Refuses<double>(L"2e", AFX_IDP_PARSE_REAL) && Refuses<float>(L"3E+", AFX_IDP_PARSE_REAL));
++
++    CHECK(Shown(BYTE(255)) == L"255" && Shown(short(-5)) == L"-5" && Shown(INT_MIN) == L"-2147483648");
++    CHECK(Shown(UINT_MAX) == L"4294967295" && Shown(LLONG_MIN) == L"-9223372036854775808" && Shown(ULLONG_MAX) == L"18446744073709551615");
++    CHECK(Shown(1.5) == L"1.5" && Shown(1. / 3) == L"0.333333333333333" && Shown(1.f / 3) == L"0.333333" && Shown(0.) == L"0");
++    CHECK(Shown(1234565.f) == L"1.23457e+06");          // a half is rounded up
++}
++
++// The text of the prompt is translated, the numbers in it are not.
++template<class Function>
++bool RejectsRange(Function function, UINT prompt, const wchar_t* first, const wchar_t* last) {
++    return Rejects(function, prompt, MB_ICONEXCLAMATION) && application.lastText.Find(first) >= 0 && application.lastText.Find(last) >= 0;
++}
++
++template<class Value, class Function>
++void TestRange(Function validate, UINT prompt) {
++    const auto field = [validate](Value value) {
++        return [validate, value](CDataExchange* exchange) {
++            exchange->PrepareEditCtrl(Number);
++            validate(exchange, value, Value(17), Value(42));
++        };
++    };
++    CHECK(Exchange(true, field(17)) && Exchange(true, field(30)) && Exchange(true, field(42)) && application.boxes == 0);
++    CHECK(RejectsRange(field(16), prompt, L"17", L"42") && ::GetFocus() == Control(Number));
++    CHECK(RejectsRange(field(43), prompt, L"17", L"42"));
++    CHECK(Exchange(false, field(5)) && application.boxes == 0);      // the program may show anything
++}
++
++void TestRanges() {
++    TestRange<BYTE>(DDV_MinMaxByte, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<short>(DDV_MinMaxShort, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<int>(DDV_MinMaxInt, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<long>(DDV_MinMaxLong, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<UINT>(DDV_MinMaxUInt, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<DWORD>(DDV_MinMaxDWord, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<LONGLONG>(DDV_MinMaxLongLong, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<ULONGLONG>(DDV_MinMaxULongLong, AFX_IDP_PARSE_INT_RANGE);
++    TestRange<float>(DDV_MinMaxFloat, AFX_IDP_PARSE_REAL_RANGE);
++    TestRange<double>(DDV_MinMaxDouble, AFX_IDP_PARSE_REAL_RANGE);
++    CHECK(RejectsRange([](CDataExchange* exchange) { DDV_MinMaxInt(exchange, 0, INT_MIN, -1); }, AFX_IDP_PARSE_INT_RANGE,
++                       L"-2147483648", L"-1"));
++    CHECK(Exchange(true, [](CDataExchange* exchange) { DDV_MinMaxDouble(exchange, NAN, 0, 1); }));
++
++    // The slider keeps its range by itself.
++    ::SendMessage(Control(Slider), TBM_SETRANGE, FALSE, MAKELONG(0, 100));
++    int position = 50;
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_Slider(exchange, Slider, position); DDV_MinMaxSlider(exchange, position, 3, 9); }));
++    CHECK(::SendMessage(Control(Slider), TBM_GETRANGEMAX, 0, 0) == 100);
++    position = 5;
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_Slider(exchange, Slider, position); DDV_MinMaxSlider(exchange, position, 3, 9); }));
++    CHECK(::SendMessage(Control(Slider), TBM_GETRANGEMIN, 0, 0) == 3 && ::SendMessage(Control(Slider), TBM_GETRANGEMAX, 0, 0) == 9);
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_Slider(exchange, Slider, position); DDV_MinMaxSlider(exchange, position, 3, 9); }) && position == 5);
++}
++
++void TestTexts() {
++    CString text = L"five5";
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, text); DDV_MaxChars(exchange, text, 5); }));
++    CHECK(TextOf(Number) == L"five5" && ::SendMessage(Control(Number), EM_GETLIMITTEXT, 0, 0) == 5);
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, text); DDV_MaxChars(exchange, text, 5); }));
++    CHECK(Rejects([&](CDataExchange* exchange) { DDX_Text(exchange, Number, text); DDV_MaxChars(exchange, text, 4); },
++                  AFX_IDP_PARSE_STRING_SIZE, MB_ICONEXCLAMATION) && application.lastText.Find(L'4') >= 0);
++    ::SendMessage(Control(Number), EM_LIMITTEXT, 0, 0);
++
++    wchar_t buffer[8] = L"";
++    dialog.SetDlgItemText(Number, L"0123456789");
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, buffer, 8); }) && ::wcscmp(buffer, L"0123456") == 0);
++    text = CString(L'x', 5000);
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, text); }));
++    text.Empty();
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, text); }) && text.GetLength() == 5000);
++    dialog.SetDlgItemText(Number, L"");
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_Text(exchange, Number, text); }) && text.IsEmpty());
++}
++
++template<class Function>
++int Saved(Function function) {
++    int value = 77;
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { function(exchange, value); }));
++    return value;
++}
++
++void TestControls() {
++    const auto check = [](CDataExchange* exchange, int& value) { DDX_Check(exchange, CheckBox, value); };
++    for (int value : {BST_CHECKED, BST_INDETERMINATE, BST_UNCHECKED}) {
++        const int expected = value;
++        CHECK(Exchange(false, [&](CDataExchange* exchange) { check(exchange, value); }) && Saved(check) == expected);
++    }
++    for (int value : {-1, 3}) CHECK(Exchange(false, [&](CDataExchange* exchange) { check(exchange, value); }) && value == 0 && Saved(check) == 0);
++
++    // Only radio buttons count.
++    const auto radio = [](CDataExchange* exchange, int& value) { DDX_Radio(exchange, FirstRadio, value); };
++    for (int value : {0, 1, -1}) CHECK(Exchange(false, [&](CDataExchange* exchange) { radio(exchange, value); }) && Saved(radio) == value);
++    int second = 1;
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { radio(exchange, second); }));
++    CHECK(::SendMessage(Control(SecondRadio), BM_GETCHECK, 0, 0) == BST_CHECKED);
++
++    for (const wchar_t* item : {L"alpha", L"beta", L"gamma"}) {
++        ::SendMessage(Control(ListBox), LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item));
++        for (const int id : {Combo, DropList}) ::SendMessage(Control(id), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(item));
++    }
++    const auto list = [](CDataExchange* exchange, int& value) { DDX_LBIndex(exchange, ListBox, value); };
++    const auto combo = [](CDataExchange* exchange, int& value) { DDX_CBIndex(exchange, DropList, value); };
++    for (int value : {2, -1, 0}) {
++        CHECK(Exchange(false, [&](CDataExchange* exchange) { list(exchange, value); combo(exchange, value); }));
++        CHECK(Saved(list) == value && Saved(combo) == value);
++    }
++
++    CString text = L"be";
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_LBString(exchange, ListBox, text); DDX_CBString(exchange, DropList, text); }));
++    CHECK(Saved(list) == 1 && Saved(combo) == 1);
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_LBString(exchange, ListBox, text); }) && text == L"beta");
++    text = L"gam";
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_LBStringExact(exchange, ListBox, text); DDX_CBStringExact(exchange, DropList, text); }));
++    CHECK(Saved(list) == 1 && Saved(combo) == 1);       // no such item
++    text = L"new";
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_CBString(exchange, Combo, text); }) && TextOf(Combo) == L"new");
++    text.Empty();
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_CBString(exchange, Combo, text); }) && text == L"new");
++    ::SendMessage(Control(ListBox), LB_SETCURSEL, static_cast<WPARAM>(-1), 0);
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_LBString(exchange, ListBox, text); }) && text.IsEmpty());
++
++    ::SetScrollRange(Control(Scroll), SB_CTL, 0, 50, FALSE);
++    int position = 20;
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_Scroll(exchange, Scroll, position); }));
++    CHECK(Saved([](CDataExchange* exchange, int& value) { DDX_Scroll(exchange, Scroll, value); }) == 20);
++
++    // A field without a control is a mistake of the program.
++    CDataExchange missing(&dialog, TRUE);
++    bool thrown = false;
++    try {
++        DDX_Check(&missing, 999, position);
++    } catch (CNotSupportedException* error) {
++        error->Delete();
++        thrown = true;
++    }
++    CHECK(thrown);
++}
++
++void TestDates() {
++    const COleDateTime moment(2021, 5, 6, 7, 8, 9);
++    COleDateTime date = moment;
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_DateTimeCtrl(exchange, Date, date); DDX_MonthCalCtrl(exchange, Month, date); }));
++    CTime time;
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_DateTimeCtrl(exchange, Date, time); }));
++    CHECK(time == CTime(2021, 5, 6, 7, 8, 9));
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_MonthCalCtrl(exchange, Month, date); }));
++    CHECK(date.GetStatus() == COleDateTime::valid && date == COleDateTime(2021, 5, 6, 0, 0, 0));
++
++    // A date that the user has switched off.
++    date.SetStatus(COleDateTime::null);
++    CHECK(Exchange(false, [&](CDataExchange* exchange) { DDX_DateTimeCtrl(exchange, Date, date); }));
++    date = moment;
++    CHECK(Exchange(true, [&](CDataExchange* exchange) { DDX_DateTimeCtrl(exchange, Date, date); }) && date.GetStatus() == COleDateTime::null);
++}
++
++void TestMessageBox() {
++    application.boxes = 0;
++    application.answer = IDNO;
++    CHECK(AfxMessageBox(12345u, MB_YESNO) == IDNO && application.boxes == 1);     // there is no such text
++    CHECK(application.lastText.IsEmpty() && application.lastType == MB_YESNO && application.lastHelp == 12345);
++    CHECK(AfxMessageBox(AFX_IDP_PARSE_INT, MB_YESNO, 7) == IDNO && application.lastHelp == 7 && !application.lastText.IsEmpty());
++}
++
++void TestHash() {
++    CHECK(HashKey<LPCWSTR>(L"") == 2166136261u && HashKey<LPCSTR>("a") == HashKey<LPCWSTR>(L"a"));
++    CHECK(HashKey<LPCWSTR>(L"abc") == 1134309195u);
++}
++} // namespace
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    wchar_t commandLine[] = L"";
++    CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, commandLine, SW_SHOW));
++    INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_WIN95_CLASSES | ICC_DATE_CLASSES};
++    ::InitCommonControlsEx(&controls);
++
++    Template form;
++    form.Add(Number, L"EDIT", WS_TABSTOP | ES_AUTOHSCROLL);
++    form.Add(Other, L"EDIT", WS_TABSTOP | ES_AUTOHSCROLL);
++    form.Add(CheckBox, L"BUTTON", WS_TABSTOP | BS_AUTO3STATE);
++    form.Add(FirstRadio, L"BUTTON", WS_TABSTOP | WS_GROUP | BS_AUTORADIOBUTTON);
++    form.Add(NoRadio, L"STATIC");
++    form.Add(SecondRadio, L"BUTTON", BS_AUTORADIOBUTTON);
++    form.Add(ListBox, L"LISTBOX", WS_TABSTOP | WS_GROUP);
++    form.Add(Combo, L"COMBOBOX", WS_TABSTOP | CBS_DROPDOWN);
++    form.Add(DropList, L"COMBOBOX", WS_TABSTOP | CBS_DROPDOWNLIST);
++    form.Add(Scroll, L"SCROLLBAR", SBS_HORZ);
++    form.Add(Slider, TRACKBAR_CLASS);
++    form.Add(Date, DATETIMEPICK_CLASS, DTS_SHOWNONE);
++    form.Add(Month, MONTHCAL_CLASS);
++    CHECK(dialog.CreateIndirect(form.Get()));
++
++    TestNumbers();
++    TestRanges();
++    TestTexts();
++    TestControls();
++    TestDates();
++    TestMessageBox();
++    TestHash();
++    dialog.DestroyWindow();
++    std::printf("number fields: %d checks, %d failures\n", checks, failures);
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+-- 
+2.43.0
+

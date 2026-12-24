@@ -1,7 +1,7 @@
 From d0acc768eeee74d9ec33decb513558bd0c02f20e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 24 Dec 2026 17:45:44 +0000
-Subject: [PATCH] Rewrite the Office 2003 look
+Subject: [PATCH 1/2] Rewrite the Office 2003 look
 
 91 functions of CMFCVisualManagerOffice2003 that came from the
 disassembly of Microsoft's DLL are written again from the public
