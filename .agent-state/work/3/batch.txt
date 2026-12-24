@@ -1,2 +1,6 @@
-phase4/src/featurepack/controls/CMFCToolTipCtrl.cpp
-phase4/src/featurepack/controls/CMFCReBar.cpp
+phase4/src/core/controlbar/CDockContext.cpp
+phase4/src/core/controlbar/CReBar.cpp
+phase4/src/core/controlbar/CDockState.cpp
+phase4/src/core/controlbar/COleResizeBar.cpp
+phase4/src/core/controlbar/CDockContextLifetime.cpp
+phase4/src/core/controlbar/Thunks.cpp

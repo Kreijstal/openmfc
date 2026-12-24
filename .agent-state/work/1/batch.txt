@@ -1,5 +1,8 @@
-phase4/src/featurepack/docking/CSmartDockingManager.cpp
-phase4/src/featurepack/docking/CBaseTabbedPane.cpp
-phase4/src/featurepack/docking/CSmartDockingStandaloneGuide.cpp
-phase4/src/featurepack/docking/CSmartDockingGroupGuide.cpp
-phase4/src/featurepack/docking/CRecentDockSiteInfo.cpp
+phase4/src/core/view/CHtmlEditView.cpp
+phase4/src/core/view/CRichEditView.cpp
+phase4/src/core/view/CPreviewViewEx.cpp
+phase4/src/core/view/Thunks.cpp
+phase4/src/core/view/CScrollViewInput.cpp
+phase4/src/core/view/CViewScrolling.cpp
+phase4/src/core/window/Thunks.cpp
+phase4/src/core/window/CWndVirtuals.cpp

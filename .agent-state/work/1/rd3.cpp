@@ -1,5 +1,0 @@
-#include "dk.h"
-struct P3:CRecentPaneContainerInfo{}; void D(const char*t,CRecentPaneContainerInfo&i){printf("[%s]",t);RI("",i);}
-int wmain(){ Frame f; Init(f); Pane a,b; a.Make(&f,L"A",100,CBRS_LEFT); b.Make(&f,L"B",101,CBRS_RIGHT); printf("last %d\n",a.m_nLastPercent); f.DockPane(&a); b.DockToWindow(&a,CBRS_ALIGN_BOTTOM); Pump(); printf("last %d %d\n",a.m_nLastPercent,b.m_nLastPercent);
- CPaneContainerManager g; g.Create(&f,0); CPaneContainer&c=*new CPaneContainer(&g),&d=*new CPaneContainer(&g); c.AddRef();d.AddRef(); CRecentPaneContainerInfo x,y; D("ctor",x); x.StoreDockInfo(&c,&b); D("st",x); x.StoreDockInfo(&d,&b,&a); D("st2",x); printf("c %d d %d\n",c.GetRefCount(),d.GetRefCount()); x.m_bIsRecentLeftBar=0; x.m_lstRecentListOfBars.AddTail((HWND)1); y.SetInfo(x); D("si",y); printf("d %d\n",d.GetRefCount()); y.SetInfo(x); D("si",y); printf("d %d\n",d.GetRefCount()); y=x; D("=",y); printf("d %d\n",d.GetRefCount()); y.Init(); D("init",y); Guard([&]{x.StoreDockInfo(&d,0,0);}); D("nobar",x); x.StoreDockInfo(0,&a); D("nocont",x); printf("d %d\n",d.GetRefCount());
- puts("done"); TerminateProcess(GetCurrentProcess(),0); }

@@ -1,6 +1,0 @@
-#include "ol.h"
-AppT app; long __stdcall H(EXCEPTION_POINTERS* e) { printf("  exc %x\n", e->ExceptionRecord->ExceptionCode); return EXCEPTION_CONTINUE_SEARCH; }
-struct U : IUnknown { STDMETHODIMP QueryInterface(REFIID i, void** o) { if (i == IID_IUnknown) { *o = this; return S_OK; } *o = nullptr; return E_NOINTERFACE; } STDMETHODIMP_(ULONG) AddRef() { return 2; } STDMETHODIMP_(ULONG) Release() { return 1; } } u;
-int main() { Start(app); AddVectoredExceptionHandler(1, H); g_quiet = true; IRunningObjectTable* r = nullptr; { DWORD t0 = GetTickCount(); HRESULT h = GetRunningObjectTable(0, &r); printf("got %x %d ms %d\n", h, !!r, (int)(GetTickCount() - t0) / 1000); } printf("init %x\n", OleInitialize(nullptr)); printf("%x\n", GetRunningObjectTable(0, &r)); if (!r) Stop(); CString a = g_dir + L"a.dat"; 
- for (LPCWSTR p : {L"C:\\a.dat", a.GetString()}) { IMoniker* m; CreateFileMoniker(p, &m); DWORD k = 0; printf("rot %x\n", r->Register(0, &u, m, &k)); printf("rev %x\n", r->Revoke(k)); { LT t; LDoc& d = Make(t); printf("ldoc\n"); printf("rot %x\n", r->Register(0, &d.m_xPersistFile, m, &k)); printf("ref %d run %x\n", d.m_dwRef, r->IsRunning(m)); printf("rev %x\n", r->Revoke(k)); printf("ref %d\n", d.m_dwRef); } }
- Stop(); }

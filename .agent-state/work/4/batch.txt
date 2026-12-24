@@ -1,16 +1,1 @@
-phase4/src/core/dialog/CDialogTemplate.cpp
-phase4/src/core/dialog/CDialogEx.cpp
-phase4/src/core/dialog/CPageSetupDialog.cpp
-phase4/src/core/dialog/CCommonDialog.cpp
-phase4/src/core/dialog/CDialog.cpp
-phase4/src/core/dialog/CDialogInitialization.cpp
-phase4/src/core/dialog/CPropertySheet.cpp
-phase4/src/core/dialog/Thunks.cpp
-phase4/src/core/runtime/DdxExchange.cpp
-phase4/src/core/runtime/CCmdTargetDispatch.cpp
-phase4/src/core/runtime/Globals.cpp
-phase4/src/core/runtime/CCmdTargetVerbs.cpp
-phase4/src/core/runtime/CCmdTargetVirtuals.cpp
-phase4/src/core/runtime/CommandRouting.cpp
-phase4/src/core/runtime/Thunks.cpp
-phase4/src/core/runtime/CObject.cpp
+phase4/src/core/frame/CMDIClientAreaWnd.cpp

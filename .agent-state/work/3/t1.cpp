@@ -1,6 +1,0 @@
-#include "tt.h"
-int main(){ BEGIN
- { Tip t; Par(t.GetParams()); Mem(t); CMFCToolTipInfo i; i.m_nMaxDescrWidth=77; i.m_bBalloonTooltip=TRUE; t.SetParams(&i); Par(t.m_Params); t.SetParams(0); Par(t.m_Params); Tip u(&i); Par(u.m_Params); Mem(u); t.SetDescription(L"abc"); t.SetLocation(CPoint(3,4)); t.SetFixedWidth(10,20); Mem(t); P("fixed %d\n",t.GetFixedWidth()); CSize s=t.GetIconSize(); P("icon %d %d\n",s.cx,s.cy); t.SetFixedWidth(0,0); P("fixed %d\n",t.GetFixedWidth()); }
- Raw t; gLog=true; P("create %d\n",t.Create(f)); gLog=false; WR("created",t); Mem(t); { CRect m; t.GetMargin(m); P("margin %d %d %d %d maxw %d delays %d %d %d %d owner %d\n",m.left,m.top,m.right,m.bottom,(int)t.SendMessage(TTM_GETMAXTIPWIDTH),t.GetDelayTime(TTDT_AUTOPOP),t.GetDelayTime(TTDT_INITIAL),t.GetDelayTime(TTDT_RESHOW),t.GetDelayTime(TTDT_AUTOMATIC),t.m_hWndOwner!=0); LOGFONT lf{}; if(t.GetFont())t.GetFont()->GetLogFont(&lf); P("font %d weight %ld\n",t.GetFont()!=0,lf.lfWeight); }
- t.SetDescription(L"Description text"); gLog=true; Track(t,*f,L"Label"); P("-pump\n"); Pump(200); P("-paint\n"); t.RedrawWindow(0,0,RDW_INVALIDATE|RDW_UPDATENOW|RDW_ERASE); gLog=false; WR("shown",t); Mem(t); gLog=true; P("-pop\n"); Untrack(t,*f); gLog=false; WR("popped",t); Mem(t);
- END; }

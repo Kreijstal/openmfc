@@ -1,3 +1,8 @@
-phase4/src/core/ole/COleDocument.cpp
-phase4/src/core/ole/CProperty.cpp
-phase4/src/core/ole/COleLinkingDoc.cpp
+phase4/src/core/frame/CMiniFrameWnd.cpp
+phase4/src/core/frame/CMDIChildWnd.cpp
+phase4/src/core/frame/CControlFrameWnd.cpp
+phase4/src/core/frame/CMDIFrameWnd.cpp
+phase4/src/core/frame/CFrameWnd.cpp
+phase4/src/core/frame/CMDITabInfo.cpp
+phase4/src/core/frame/Thunks.cpp
+phase4/src/core/frame/CFrameWndTracking.cpp
