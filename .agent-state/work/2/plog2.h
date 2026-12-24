@@ -7,5 +7,5 @@ template<class B> struct L:B{ const char*nm="?"; bool quiet=true; bool defs=fals
  LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(m==WM_NCCREATE) names[this->m_hWnd]=nm; if(quiet||Noise(m)) return B::WindowProc(m,w,l); P("%s %s %s%s",nm,M(m),W(m,w),l==0?"":l>0&&l<0x40000000&&(m==WM_COMMANDHELP||m==WM_COMMAND||m==WM_SYSCOMMAND||m==WM_SETMESSAGESTRING||m==WM_FLOATSTATUS)?" l":""); Extra(m,w,l); Nest n; LRESULT r=B::WindowProc(m,w,l); if(r&&m!=WM_NCACTIVATE&&m!=WM_NCCREATE&&m!=WM_SETTEXT&&m!=WM_HELPPROMPTADDR) P("= %llx",(unsigned long long)r); return r;}
  LRESULT DefWindowProc(UINT m,WPARAM w,LPARAM l)override{ if(!quiet&&defs&&!Noise(m)) P("%s Def %s %s",nm,M(m),W(m,w)); return B::DefWindowProc(m,w,l);}
  void PostNcDestroy()override{ if(!quiet) P("%s PostNcDestroy",nm);} };
-struct App:CWinApp{};
+struct App:CWinApp{ void WinHelp(DWORD_PTR d,UINT c)override{P("app WinHelp %llx %u",(long long)d,c);} void HtmlHelp(DWORD_PTR d,UINT c)override{P("app HtmlHelp %llx %u",(long long)d,c);} void WinHelpInternal(DWORD_PTR d,UINT c)override{P("app WinHelpInternal %llx %u",(long long)d,c);} };
 #define INIT() setvbuf(stdout,0,_IONBF,0); AfxWinInit(::GetModuleHandle(0),0,GetCommandLineW(),0)

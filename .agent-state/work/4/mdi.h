@@ -118,7 +118,8 @@ void Dump(CMDIFrameWnd& f, const char* what, bool flags = false) {
     for (HWND h = ::GetWindow(c, GW_CHILD); h; h = ::GetWindow(h, GW_HWNDNEXT)) { CWnd* w = CWnd::FromHandlePermanent(h); CRect q = RP(h); if (w && w->IsKindOf(RUNTIME_CLASS(CMFCTabCtrl))) { L("   z tabs"); continue; }
         CMDIChildWndEx* e = (CMDIChildWndEx*)w; L("   z %s " RF " style %x ex %x rel %s", NH(h), RA(q), GetWindowLong(h, GWL_STYLE), GetWindowLong(h, GWL_EXSTYLE), e && a && a->m_bIsMDITabbedGroup ? (e->GetRelatedTabGroup() ? "set" : "null") : "-"); }
 }
-#define START int main() { setvbuf(stdout, nullptr, _IONBF, 0); AfxOleInit(); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), SW_SHOW); CMDIFrameWndEx::m_bDisableSetRedraw = TRUE;
+LONG CALLBACK Veh(EXCEPTION_POINTERS* e) { DWORD c = e->ExceptionRecord->ExceptionCode; if (c == 0xC0000005 || c == 0xC0000409 || c == 0xC00000FD) { HMODULE m = 0; GetModuleHandleExW(6, (LPCWSTR)e->ExceptionRecord->ExceptionAddress, &m); wchar_t n[300] = L""; GetModuleFileNameW(m, n, 300); printf("CRASH %x %ls+%llx\n", c, wcsrchr(n, L'\\') ? wcsrchr(n, L'\\') + 1 : n, (unsigned long long)((char*)e->ExceptionRecord->ExceptionAddress - (char*)m)); } return EXCEPTION_CONTINUE_SEARCH; }
+#define START int main() { AddVectoredExceptionHandler(1, Veh); setvbuf(stdout, nullptr, _IONBF, 0); AfxOleInit(); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), SW_SHOW); CMDIFrameWndEx::m_bDisableSetRedraw = TRUE;
 #define FINISH L("done"); ::TerminateProcess(::GetCurrentProcess(), 0); return 0; }
 // compact state
 void S(CMDIFrameWnd& f, const char* what) {

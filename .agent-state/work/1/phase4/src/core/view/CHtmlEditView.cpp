@@ -97,8 +97,8 @@ BOOL CHtmlEditView::OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO*
             else if (elementType == radioElement) ui->SetRadio(on);
         }
     } else if (status & OLECMDF_ENABLED) {
-        if (hasHandler) ExecHandler(id);
-        else if (const auto target = CommandTarget())
+        if (hasHandler) return ExecHandler(id);
+        if (const auto target = CommandTarget())
             target->Exec(&editorCommands, command, OLECMDEXECOPT_DODEFAULT, nullptr, nullptr);
     }
     return TRUE;

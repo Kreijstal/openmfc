@@ -113,7 +113,14 @@ extern "C" int MS_ABI impl__OnCommand_CMDIFrameWnd__MEAAH_K_J_Z(CMDIFrameWnd* pT
 }
 // Symbol: ?OnCommandHelp@CMDIFrameWnd@@IEAA_J_K_J@Z
 extern "C" LRESULT MS_ABI impl__OnCommandHelp_CMDIFrameWnd__IEAA_J_K_J_Z(
-    CMDIFrameWnd* pThis, WPARAM wParam, LPARAM lParam) { REWRITE; }
+    CMDIFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
+    if (!lParam && pThis->IsTracking()) lParam = 0x10000 /* HID_BASE_COMMAND */ + pThis->GetTrackingID();
+    // The active child knows the document and is asked first.
+    if (auto* child = pThis->MDIGetActive(nullptr);
+        child && impl__AfxCallWndProc__YA_JPEAVCWnd__PEAUHWND____I_K_J_Z(child, child->m_hWnd, 0x0365 /* WM_COMMANDHELP */, wParam, lParam))
+        return TRUE;
+    return pThis->CFrameWnd::OnCommandHelp(wParam, lParam);
+}
 // Symbol: ?OnCreateClient@CMDIFrameWnd@@UEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__OnCreateClient_CMDIFrameWnd__UEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
     CMDIFrameWnd* pThis, CREATESTRUCTW* pCreateStruct, CCreateContext* pContext) {

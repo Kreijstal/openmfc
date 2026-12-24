@@ -34,6 +34,7 @@ extern "C" void MS_ABI impl__DrawDragRect_CDC__QEAAXPEBUtagRECT__UtagSIZE__01PEA
     CDC*, const RECT*, SIZE, const RECT*, SIZE, CBrush*, CBrush*);
 extern "C" void MS_ABI impl__SetTaskbarTabOrder_CMDIChildWndEx__QEAAXPEAV1__Z(CMDIChildWndEx*, CMDIChildWndEx*);
 extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(CMFCRibbonBar*, CWnd*);
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockSite__SAPEAUCRuntimeClass__XZ();
 extern "C" UINT impl__AFX_WM_ON_MOVETOTABGROUP__3IA;
 extern "C" std::uint32_t impl__m_dwExcludeStyle_CMDIChildWndEx__2KA;
 extern "C" int impl__m_bDisableSetRedraw_CMDIFrameWndEx__2HA;
@@ -262,8 +263,8 @@ public:
 
     // Tabs
     void UpdateTabs(bool revealActive);
-    void UpdatePlainTabs(bool revealActive);
-    void UpdateGroups(bool revealActive);
+    HWND UpdatePlainTabs();
+    HWND UpdateGroups();
     void ForgetDocuments(CMFCTabCtrl* tabs, HWND closing = nullptr);
     int IconOf(CMFCTabCtrl* tabs, CMDIChildWndEx& document);
     void AddDocument(CMFCTabCtrl* tabs, CMDIChildWndEx& document);
@@ -554,7 +555,7 @@ void ClientArea::MoveToNextGroup(bool next) {
 // size. The last one takes the rest.
 void ClientArea::LayOutGroups(const CRect& bounds) {
     const auto groups = Groups();
-    if (groups.empty()) return;
+    if (groups.empty() || m_bDisableUpdateTabs) return;
     const bool below = m_groupAlignment == stacked;
     const int available = below ? bounds.Height() : bounds.Width();
     std::vector<int> sizes;
@@ -698,10 +699,25 @@ void ClientArea::EnableGroups(bool enable, const CMDITabInfo& settings) {
 // Tabs
 // ---------------------------------------------------------------------------
 void ClientArea::UpdateTabs(bool revealActive) {
-    if (!m_hWnd || m_bDisableUpdateTabs) return;
-    const UpdateLock lock(m_bDisableUpdateTabs);    // activating a document updates the tabs, too
-    if (m_bIsMDITabbedGroup) UpdateGroups(revealActive);
-    else if (m_bTabIsEnabled) UpdatePlainTabs(revealActive);
+    if (!m_hWnd || m_bDisableUpdateTabs || (!m_bIsMDITabbedGroup && !m_bTabIsEnabled)) return;
+    HWND selected = nullptr;
+    bool layOut = m_bIsMDITabbedGroup != FALSE;
+    {
+        const UpdateLock lock(m_bDisableUpdateTabs);    // activating a document updates the tabs, too
+        if (m_bIsMDITabbedGroup) {
+            selected = UpdateGroups();
+        } else {
+            const int height = m_wndTab.GetTabsHeight();
+            selected = UpdatePlainTabs();
+            layOut = m_wndTab.GetTabsHeight() != height || !m_wndTab.GetTabsNum();
+        }
+    }
+    if (layOut) LayOutFrame();
+    SelectDocument(selected);
+    if (!revealActive) return;
+    int index = -1;
+    auto* tabs = m_bIsMDITabbedGroup ? GroupOf(ActiveWindow(), index) : &m_wndTab;
+    if (tabs && tabs->GetSafeHwnd()) tabs->EnsureVisible(tabs->GetActiveTab());
 }
 
 // Remove the tabs of documents that are closed, hidden or do not want a tab.
@@ -745,12 +761,11 @@ void ClientArea::RefreshTab(CMFCTabCtrl* tabs, int index, CMDIChildWndEx& docume
     if (tabs->GetTabIcon(index) != icon && (m_mdiTabParams.m_bTabIcons || tabs == &m_wndTab)) tabs->SetTabIcon(index, icon);
 }
 
-void ClientArea::UpdatePlainTabs(bool revealActive) {
-    if (!m_wndTab.GetSafeHwnd()) return;
-    const int height = m_wndTab.GetTabsHeight();
+// These two return the document to select.
+HWND ClientArea::UpdatePlainTabs() {
+    if (!m_wndTab.GetSafeHwnd()) return nullptr;
     ForgetDocuments(&m_wndTab);
-    HWND selected = ActiveWindow();
-    bool added = false;
+    HWND selected = nullptr;
     for (auto* document : Documents()) {
         const HWND window = document->m_hWnd;
         const int index = m_wndTab.GetTabFromHwnd(window);
@@ -759,21 +774,15 @@ void ClientArea::UpdatePlainTabs(bool revealActive) {
         } else if (::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
             AddDocument(&m_wndTab, *document);
             // The first tab next to others wins, whatever document is active.
-            if (!added && m_wndTab.GetTabsNum() > 1) added = true, selected = window;
+            if (!selected && m_wndTab.GetTabsNum() > 1) selected = window;
         }
     }
-    const int index = m_wndTab.GetTabFromHwnd(selected);
-    if (index >= 0) {
-        if (index != m_wndTab.GetActiveTab()) m_wndTab.SetActiveTab(index);
-        else if (added) Activate(selected);
-        if (revealActive) m_wndTab.EnsureVisible(index);
-    }
-    if (m_wndTab.GetTabsHeight() != height || !m_wndTab.GetTabsNum()) LayOutFrame();
+    return selected;
 }
 
 // A document has the group that it was once added to as its related group. It
 // does not come back when its tab has been removed.
-void ClientArea::UpdateGroups(bool revealActive) {
+HWND ClientArea::UpdateGroups() {
     ShowDocumentCaptions(false);
     for (auto* group : Groups()) {
         if (!HasGroup(group)) continue;
@@ -792,21 +801,13 @@ void ClientArea::UpdateGroups(bool revealActive) {
             auto* target = ActiveGroup();
             if (!target) target = FirstGroup();
             if (!target) target = InsertGroup(nullptr, WindowBounds(m_hWnd), true);
-            if (!target) return;
+            if (!target) break;
             AddDocument(target, *document);
             ChildAccess::RelatedGroup(*document) = target;
-        }
-        if (window == active) selected = window;
-    }
-    LayOutFrame();
-    int index = -1;
-    if (auto* group = selected ? GroupOf(selected, index) : nullptr) {
-        if (index != group->GetActiveTab()) group->SetActiveTab(index);
-        if (HasGroup(group)) {
-            MarkActiveGroup(group);
-            if (revealActive) group->EnsureVisible(index);
+            if (window == active) selected = window;
         }
     }
+    return selected;
 }
 
 void ClientArea::SelectDocument(HWND document) {
@@ -1152,14 +1153,23 @@ void ClientArea::SerializeState(CArchive& archive) {
         if (tabs) {
             SerializeGroup(archive, &m_wndTab, false);
         } else if (groups) {
-            for (int left = ReadCount(archive); left > 0; --left) {
-                auto* group = InsertGroup(nullptr, CRect(0, 0, 0, 0), true);
-                if (!group) AfxThrowMemoryException();
-                SerializeGroup(archive, group, true);
-                if (HasGroup(group) && !group->GetTabsNum()) RemoveGroup(group, false);
+            m_groupAlignment = alignment == stacked ? stacked : sideBySide;
+            const auto finish = [this] {
+                for (auto* group : Groups()) if (HasGroup(group) && !group->GetTabsNum()) RemoveGroup(group, false);
+                if (m_lstTabbedGroups.GetCount() < 2) m_groupAlignment = noAlignment;
+                UpdateSplitters();
+            };
+            try {
+                for (int left = ReadCount(archive); left > 0; --left) {
+                    auto* group = InsertGroup(nullptr, WindowBounds(m_hWnd), true);
+                    if (!group) AfxThrowMemoryException();
+                    SerializeGroup(archive, group, true);
+                }
+            } catch (...) {
+                finish();
+                throw;
             }
-            m_groupAlignment = m_lstTabbedGroups.GetCount() < 2 ? noAlignment : alignment == stacked ? stacked : sideBySide;
-            UpdateSplitters();
+            finish();
         } else {
             SerializeDocuments(archive);
         }
@@ -1305,6 +1315,8 @@ extern "C" void MS_ABI impl__CalcWindowRect_CMDIClientAreaWnd__MEAAXPEAUtagRECT_
     } else if (client.m_bTabIsEnabled && client.m_wndTab.GetSafeHwnd()) {
         if (!client.m_bTabIsVisible) return;
         const CRect place(*bounds);
+        const CRect screen = WindowBounds(client.m_wndTab.m_hWnd);
+        if (screen.Width() == place.Width() && screen.Height() == place.Height()) client.m_wndTab.RecalcLayout();
         ::SetWindowPos(client.m_wndTab.m_hWnd, HWND_BOTTOM, place.left, place.top, place.Width(), place.Height(), SWP_NOACTIVATE);
         if (!client.m_wndTab.GetTabsNum()) return;
         CRect page = TabAccess::Of(client.m_wndTab).Strip().page;
@@ -1470,9 +1482,12 @@ extern "C" __int64 MS_ABI impl__OnDragComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z(
     if (!next || client.m_bInsideDragComplete) return FALSE;
     client.m_bInsideDragComplete = TRUE;
     CRect bounds(*reinterpret_cast<const RECT*>(lParam));
+    // Only the size of the group is new, not its position.
+    const CRect current = WindowBounds(group->GetSafeHwnd());
     CRect rest = WindowBounds(next->GetSafeHwnd());
     if (client.m_groupAlignment == ClientArea::stacked) rest.top = bounds.bottom;
     else rest.left = bounds.right;
+    bounds.OffsetRect(current.left - bounds.left, current.top - bounds.top);
     for (auto [tabs, place] : {std::pair{group, bounds}, std::pair{next, rest}}) {
         client.ScreenToClient(place);
         ::SetWindowPos(tabs->GetSafeHwnd(), nullptr, place.left, place.top, (std::max)(0, place.Width()),
@@ -1545,10 +1560,16 @@ extern "C" void MS_ABI impl__OnMDINext_CMDIClientAreaWnd__IEAAXPEAVCWnd__H_Z(voi
 }
 
 namespace {
+// A bar of the frame, which can be inside a dock site.
 template<class Bar>
-Bar* FrameBar(const CWnd& frame) {
-    for (HWND window = ::GetWindow(frame.m_hWnd, GW_CHILD); window; window = ::GetWindow(window, GW_HWNDNEXT))
+Bar* FrameBar(HWND parent, HWND client) {
+    for (HWND window = ::GetWindow(parent, GW_CHILD); window; window = ::GetWindow(window, GW_HWNDNEXT)) {
+        if (window == client) continue;
         if (auto* bar = Permanent<Bar>(window)) return bar;
+        const auto* object = static_cast<CWnd*>(CWnd::FromHandlePermanent(window));
+        if (object && object->IsKindOf(impl__GetThisClass_CDockSite__SAPEAUCRuntimeClass__XZ()))
+            if (auto* bar = FrameBar<Bar>(window, client)) return bar;
+    }
     return nullptr;
 }
 }
@@ -1570,9 +1591,9 @@ extern "C" HMENU MS_ABI impl__OnMDIRefreshMenu_CMDIClientAreaWnd__IEAAPEAUHMENU_
     const auto result = reinterpret_cast<HMENU>(impl__Default_CWnd__IEAA_JXZ(&client));
     auto* frame = client.FrameEx();
     if (!frame) return result;
-    if (auto* bar = FrameBar<CMFCMenuBar>(*frame))
+    if (auto* bar = FrameBar<CMFCMenuBar>(frame->m_hWnd, client.m_hWnd))
         FrameAccess::WindowMenu(*frame) = reinterpret_cast<HMENU>(frame->GetWindowMenuPopup(bar->m_hDefaultMenu));
-    if (auto* ribbon = FrameBar<CMFCRibbonBar>(*frame))
+    if (auto* ribbon = FrameBar<CMFCRibbonBar>(frame->m_hWnd, client.m_hWnd))
         impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, client.ActiveDocument());
     return result;
 }

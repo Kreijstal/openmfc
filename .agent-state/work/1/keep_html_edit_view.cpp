@@ -97,7 +97,7 @@ void Connect() {
     };
     target.call = [](int index, void** arguments) -> HRESULT {
         const bool page = arguments[0] && *static_cast<const GUID*>(arguments[0]) == CGID_MSHTML;
-        if (index == 3) {   // QueryStatus
+        if (index == 0) {   // QueryStatus, the first method after those of IUnknown
             auto* command = static_cast<OLECMD*>(arguments[2]);
             Log(std::string(page ? "query " : "other ") + std::to_string(command->cmdID));
             command->cmdf = status;
@@ -118,6 +118,7 @@ constexpr UINT plain = 100, checkBox = 101, radio = 102, handled = 103, unknown 
 
 struct View : CHtmlEditView {
     using CHtmlView::m_pBrowserApp;
+    BOOL handlerResult = TRUE;
     void PostNcDestroy() override {}
     UINT GetDHtmlCommandMapping(UINT id, BOOL& hasHandler, UINT& element) override {
         const UINT found = CHtmlEditView::GetDHtmlCommandMapping(id, hasHandler, element);
@@ -130,7 +131,7 @@ struct View : CHtmlEditView {
     BOOL ExecHandler(UINT id) override {
         CHECK(!CHtmlEditView::ExecHandler(id));
         Log("handler " + std::to_string(id));
-        return FALSE;
+        return handlerResult;
     }
     void OnMessageMap() { Log("message map"); }
     DECLARE_MESSAGE_MAP()
@@ -181,6 +182,9 @@ void TestCommands() {
     Send(view, plain, CN_COMMAND);   // the page comes before the message map
     CHECK_LOG("query 1100;exec 1100;");
     Send(view, handled, CN_COMMAND);
+    CHECK_LOG("query 1103;handler 103;");
+    view.handlerResult = FALSE;
+    CHECK(!view.OnCmdMsg(handled, CN_COMMAND, nullptr, nullptr));
     CHECK_LOG("query 1103;handler 103;");
     Send(view, unknown, CN_COMMAND);
     CHECK_LOG("message map;");

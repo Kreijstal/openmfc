@@ -77,8 +77,12 @@ bool WantsHorizontal(const DockContext& context) {
     return ((context.m_dwStyle & CBRS_ORIENT_HORZ) != 0) != (context.m_bFlip != FALSE);
 }
 
+bool FloatsHorizontally(const DockContext& context) {
+    return (context.m_dwStyle & (context.m_bFlip ? CBRS_ORIENT_VERT : CBRS_ORIENT_HORZ)) != 0;
+}
+
 RECT& FloatingOutline(DockContext& context) {
-    return WantsHorizontal(context) ? context.m_rectFrameDragHorz : context.m_rectFrameDragVert;
+    return FloatsHorizontally(context) ? context.m_rectFrameDragHorz : context.m_rectFrameDragVert;
 }
 
 DWORD DockBarAt(const DockContext& context, const RECT& rect, DWORD style, CDockBar** dockBar = nullptr) {
@@ -150,7 +154,7 @@ void SetKeyState(DockContext& context, BOOL& flag, BOOL value) {
 
 void HandleKey(DockContext& context, int key, BOOL down) {
     if (key == VK_CONTROL) SetKeyState(context, context.m_bForceFrame, down);
-    if (key == VK_SHIFT) SetKeyState(context, context.m_bFlip, down);
+    if (key == VK_SHIFT) SetKeyState(context, context.m_bFlip, down != FALSE);
 }
 
 // A window that is painted under the outline would leave parts of it on the screen.
@@ -248,7 +252,7 @@ void DropBar(DockContext& context) {
         return;
     }
 
-    context.m_dwMRUFloatStyle = (WantsHorizontal(context) ? CBRS_ALIGN_TOP : CBRS_ALIGN_LEFT) |
+    context.m_dwMRUFloatStyle = (FloatsHorizontally(context) ? CBRS_ALIGN_TOP : CBRS_ALIGN_LEFT) |
                                 (context.m_dwDockStyle & CBRS_FLOAT_MULTI);
     context.m_ptMRUFloatPos = TopLeft(FloatingOutline(context));
     site->FloatControlBar(context.m_pBar, CPoint(context.m_ptMRUFloatPos), context.m_dwMRUFloatStyle);
@@ -384,14 +388,15 @@ extern "C" void impl__StartDrag_CDockContext__UEAAXVCPoint___Z(void* pThis, CPoi
             context.m_rectDragHorz = RectAt(corner, LayoutSize(bar, -1, dockedHorizontally));
             context.m_rectDragVert = RectAt(corner, LayoutSize(bar, -1, dockedVertically));
         } else if (context.m_dwStyle & CBRS_ORIENT_HORZ) {
-            // The turned outline has the mouse in its middle.
-            const SIZE vertical = LayoutSize(bar, -1, dockedVertically);
+            // A turned toolbar is as thick as before, so the mouse is in the
+            // middle of its outline.
+            const int thickness = current.bottom - current.top;
             context.m_rectDragHorz = current;
-            context.m_rectDragVert = RectAt({pt.x - vertical.cx / 2, current.top}, vertical);
+            context.m_rectDragVert = RectAt({pt.x - thickness / 2, current.top}, LayoutSize(bar, -1, dockedVertically));
         } else {
-            const SIZE horizontal = LayoutSize(bar, -1, dockedHorizontally);
+            const int thickness = current.right - current.left;
             context.m_rectDragVert = current;
-            context.m_rectDragHorz = RectAt({current.left, pt.y - horizontal.cy / 2}, horizontal);
+            context.m_rectDragHorz = RectAt({current.left, pt.y - thickness / 2}, LayoutSize(bar, -1, dockedHorizontally));
         }
         context.m_rectFrameDragHorz = FrameAround(context.m_rectDragHorz);
         context.m_rectFrameDragVert = FrameAround(context.m_rectDragVert);
@@ -432,14 +437,16 @@ extern "C" void impl__ToggleDocking_CDockContext__UEAAXXZ(void* pThis) {
     if (!site) return;
 
     if (impl__IsFloating_CControlBar__QEBAHXZ(bar)) {
-        // Back to the last place. Without one, the frame selects the dock bar.
+        // Back to the last place. The frame knows it when the user has not
+        // dragged the bar to a dock bar yet.
         RECT place = context.m_rectMRUDockPos;
+        CControlBar* dockBar = nullptr;
         if (context.m_uMRUDockID) {
-            const CControlBar* dockBar = site->GetControlBar(context.m_uMRUDockID);
+            dockBar = site->GetControlBar(context.m_uMRUDockID);
             if (!dockBar) impl__AfxThrowInvalidArgException__YAXXZ();
             ::MapWindowPoints(dockBar->m_hWnd, nullptr, reinterpret_cast<POINT*>(&place), 2);
         }
-        site->DockControlBar(bar, context.m_uMRUDockID, &place);
+        site->ReDockControlBar(bar, reinterpret_cast<CDockBar*>(dockBar), &place);
         site->RecalcLayout(TRUE);
         return;
     }

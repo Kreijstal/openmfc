@@ -38,7 +38,24 @@ using namespace openmfc::detail::frame;
 
 // Names from the public headers: private messages and WF_* flags.
 constexpr UINT messageSetMessageString = 0x362, messageDisableModal = 0x36c;
+constexpr UINT messageCommandHelp = 0x365, messageHelpHitTest = 0x366, messageExitHelpMode = 0x367;
+constexpr UINT idIdleMessage = 0xe001, idFirstMdiChild = 0xff00;
+// The texts of the commands of the system menu, and the one of the MDI child windows.
+constexpr UINT idSystemCommands = 0xef00, idMdiChildMessage = 0xef1f;
+constexpr UINT SystemCommandId(UINT command) { return ((command - 0xf000) >> 4) + idSystemCommands; }
+constexpr UINT messageKickIdle = 0x36a;
+// The help commands, the text of the help mode and the cursor.
+constexpr UINT idContextHelp = 0xe145, idHelp = 0xe146, idDefaultHelp = 0xe147, idHelpModeMessage = 0xe002, idHelpCursor = 30977;
+constexpr DWORD helpBaseCommand = 0x10000, helpBaseResource = 0x20000, helpBaseNonClient = 0x40000, noHelpContext = DWORD(-1);
+// States of m_bHelpMode.
+constexpr BOOL helpInactive = 0, helpActive = 1, helpEntering = 2;
 constexpr UINT stayDisabled = 0x04, stayActive = 0x20, ignorePopMessage = 0x40, modalDisable = 0x80;
+
+COleFrameHook* InPlaceHook(const CFrameWnd& frame) {
+    COleFrameHook* hook = nullptr;
+    std::memcpy(&hook, frame.m_retailMiddle.m_pNotifyHook, sizeof hook);
+    return hook;
+}
 }
 
 using openmfc::detail::frame::ControlBars;
@@ -313,8 +330,21 @@ void CFrameWnd::BringToTop(int nCmdShow) {
         ::BringWindowToTop(::GetLastActivePopup(m_hWnd));
     }
 }
+// The cursor of the application for the help mode, or that of Windows.
+static HCURSOR HelpCursor() {
+    static const HCURSOR cursor = [] {
+        const wchar_t* name = MAKEINTRESOURCEW(idHelpCursor);
+        const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_GROUP_CURSOR);
+        const HCURSOR own = ::LoadCursorW(module, name);
+        return own ? own : ::LoadCursorW(nullptr, IDC_HELP);
+    }();
+    return cursor;
+}
+
 int CFrameWnd::CanEnterHelpMode() {
-    return m_hWnd ? TRUE : FALSE;
+    // Only a program that handles the command has help for its windows.
+    AFX_CMDHANDLERINFO info{};
+    return HelpCursor() && OnCmdMsg(idContextHelp, CN_COMMAND, nullptr, &info);
 }
 
 CWnd* CFrameWnd::CreateView(CCreateContext* pContext, unsigned int nID) {
@@ -344,9 +374,9 @@ void CFrameWnd::EndModalState() {
 }
 void CFrameWnd::ExitHelpMode() {
     if (!m_retailMiddle.m_bHelpMode) return;
-    m_retailMiddle.m_bHelpMode = FALSE;
-    if (m_hWnd && ::GetCapture() == m_hWnd) ::ReleaseCapture();
-    ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_ARROW)));
+    m_retailMiddle.m_bHelpMode = helpInactive;
+    if (::GetCapture() == m_hWnd) ::ReleaseCapture();
+    PostMessage(messageExitHelpMode);   // wakes the loop in OnContextHelp
 }
 
 
@@ -380,11 +410,8 @@ int CFrameWnd::GetMenuBarInfo(long id, long lParam, MENUBARINFO* pmbi) const {
 }
 
 CWnd* CFrameWnd::GetMessageBar() {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    HWND hWndStatus = ::GetDlgItem(m_hWnd, AFX_IDW_STATUS_BAR);
-    return hWndStatus ? CWnd::FromHandle(hWndStatus) : nullptr;
+    const HWND bar = m_hWnd ? ::GetDlgItem(m_hWnd, AFX_IDW_STATUS_BAR) : nullptr;
+    return bar ? CWnd::FromHandle(bar) : nullptr;
 }
 void CFrameWnd::GetMessageString(unsigned int nID, CString& rMessage) const {
     rMessage.Empty();
@@ -433,7 +460,22 @@ BOOL CFrameWnd::LoadAccelTable(const wchar_t* lpszAccelTable) {
     return m_hAccelTable != nullptr;
 }
 
-int CFrameWnd::NegotiateBorderSpace(unsigned int nBorderCmd, RECT* lpRectBorder) { REWRITE; }
+int CFrameWnd::NegotiateBorderSpace(unsigned int nBorderCmd, RECT* lpRectBorder) {
+    RECT& border = m_retailMiddle.m_rectBorder;
+    switch (nBorderCmd) {
+    case borderGet:   // the area that the control bars leave
+        RepositionBars(0, 0xffff, AFX_IDW_PANE_FIRST, reposQuery, lpRectBorder);
+        return TRUE;
+    case borderSet: {
+        const RECT wanted = lpRectBorder ? *lpRectBorder : RECT{};
+        if (::EqualRect(&border, &wanted)) return FALSE;   // no new layout is needed
+        border = wanted;
+        return TRUE;
+    }
+    default:   // any request is granted
+        return TRUE;
+    }
+}
 // Tells the frame and the tool windows that it owns about a new state.
 void CFrameWnd::NotifyFloatingWindows(DWORD flags) {
     CWnd* parent = (GetStyle() & WS_CHILD) ? this : GetTopLevelParent();
@@ -539,12 +581,15 @@ void CFrameWnd::OnClose() {
     }
     DestroyWindow();
 }
+// Asks for the help of a command; the application may have a general topic.
+static void ShowCommandHelp(CFrameWnd& frame, UINT id) {
+    if (!frame.SendMessage(messageCommandHelp, 0, helpBaseCommand + id)) frame.SendMessage(WM_COMMAND, idDefaultHelp);
+}
 int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
     const UINT id = LOWORD(wParam);
-    if (m_retailMiddle.m_bHelpMode && !lParam && id &&
-        id != 0xe145 /* ID_CONTEXT_HELP */ && id != 0xe146 /* ID_HELP */ && id != 0xe147 /* ID_DEFAULT_HELP */) {
-        // In help mode a command shows its help instead.
-        if (!SendMessageW(0x0365 /* WM_COMMANDHELP */, 0, 0x10000 + id)) SendMessageW(WM_COMMAND, 0xe147 /* ID_DEFAULT_HELP */, 0);
+    if (m_retailMiddle.m_bHelpMode == helpActive && !lParam && id &&
+        id != idContextHelp && id != idHelp && id != idDefaultHelp) {
+        ShowCommandHelp(*this, id);   // instead of the command itself
         return TRUE;
     }
     return CWnd::OnCommand(static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
@@ -552,14 +597,53 @@ int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
 extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp*, ULONG_PTR, UINT);
 __int64 CFrameWnd::OnCommandHelp(unsigned __int64, __int64 context) {
     if (!context)
-        context = IsTracking() ? 0x10000u + GetTrackingID() : 0x20000u + m_nIDHelp;
+        context = IsTracking() ? helpBaseCommand + GetTrackingID() : helpBaseResource + m_nIDHelp;
     if (!context) return FALSE;
     if (auto* app = AfxGetApp())
         app->WinHelpInternal(static_cast<ULONG_PTR>(context), HELP_CONTEXT);
     return TRUE;
 }
+// Shift+F1: the user clicks the window or command that needs an explanation.
 void CFrameWnd::OnContextHelp() {
-    OnHelp();
+    BOOL& mode = m_retailMiddle.m_bHelpMode;
+    if (mode == helpActive || !CanEnterHelpMode()) return;
+    if (mode != helpEntering) {
+        // The loop starts with a message of its own, after the menu or the key is done.
+        mode = helpEntering;
+        PostMessage(WM_COMMAND, idContextHelp);
+        return;
+    }
+    mode = helpActive;
+    if (auto* hook = InPlaceHook(*this)) hook->OnContextHelp(TRUE);
+    SendMessage(messageSetMessageString, idHelpModeMessage);
+
+    const HWND window = m_hWnd;
+    CWinThread* thread = AfxGetThread();
+    DWORD context = 0;
+    for (LONG idle = 0; mode;) {
+        MSG message;
+        if (::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE)) {
+            if (message.message == WM_QUIT) break;   // for the loop of the application
+            const bool more = ProcessHelpMsg(message, &context) != 0;
+            if (!::IsWindow(window)) return;
+            if (!more) break;
+            idle = 0;
+        } else if (!thread || !thread->OnIdle(idle++)) {
+            ::WaitMessage();
+            if (!::IsWindow(window)) return;
+        }
+    }
+    mode = helpInactive;
+    ::SetCapture(m_hWnd);   // Windows sends WM_SETCURSOR again
+    ::ReleaseCapture();
+    PostMessage(messageKickIdle);
+    if (auto* hook = InPlaceHook(*this)) hook->OnContextHelp(FALSE);
+    SendMessage(messageSetMessageString, idIdleMessage);
+
+    if (context == noHelpContext) SendMessage(WM_COMMAND, idDefaultHelp);
+    else if (context) {
+        if (auto* app = AfxGetApp()) app->WinHelpInternal(context, HELP_CONTEXT);
+    }
 }
 int CFrameWnd::OnCreateClient(CREATESTRUCTW*, CCreateContext* pContext) {
     return !pContext || !pContext->m_pNewViewClass || CreateView(pContext, AFX_IDW_PANE_FIRST);
@@ -659,16 +743,19 @@ void CFrameWnd::OnEnterIdle(unsigned int nWhy, CWnd* pWho) {
     SetMessageText(m_nIDTracking);
 }
 int CFrameWnd::OnEraseBkgnd(CDC*) { return static_cast<int>(Default()); }
+// F1: the first window from `window` upwards that knows an answer shows it.
+static bool AskForHelp(HWND window) {
+    for (; window; window = ::GetParent(window))
+        if (::SendMessageW(window, messageCommandHelp, 0, 0)) return true;
+    return false;
+}
 void CFrameWnd::OnHelp() {
-    SetMessageText(L"Help requested");
-    if (m_nIDHelp) {
-        CString message;
-        message.Format(L"Help topic id: %u", m_nIDHelp);
-        SetMessageText(message.GetString());
-    }
+    CWnd* top = GetTopLevelParent();
+    if (AskForHelp(::GetFocus()) || (top && AskForHelp(::GetLastActivePopup(top->m_hWnd)))) return;
+    SendMessage(WM_COMMAND, idDefaultHelp);
 }
 __int64 CFrameWnd::OnHelpHitTest(unsigned __int64, __int64) {
-    return m_nIDHelp ? 0x20000 + m_nIDHelp : 0;   // HID_BASE_RESOURCE
+    return m_nIDHelp ? helpBaseResource + m_nIDHelp : 0;
 }
 __int64 CFrameWnd::OnHelpPromptAddr(unsigned __int64, __int64) {
     return reinterpret_cast<__int64>(&m_retailMiddle.m_dwPromptContext);
@@ -700,20 +787,12 @@ LRESULT CFrameWnd::OnIdleUpdateCmdUIMessage(WPARAM, LPARAM) {
     return 0;
 }
 
-namespace {
-COleFrameHook* FrameMenuHook(const CFrameWnd& frame) {
-    COleFrameHook* hook = nullptr;
-    std::memcpy(&hook, frame.m_retailMiddle.m_pNotifyHook, sizeof(hook));
-    return hook;
-}
-}
-
 void CFrameWnd::OnInitMenu(CMenu* pMenu) {
-    if (auto* hook = FrameMenuHook(*this)) hook->OnInitMenu(pMenu);
+    if (auto* hook = InPlaceHook(*this)) hook->OnInitMenu(pMenu);
 }
 void CFrameWnd::OnInitMenuPopup(CMenu* pPopupMenu, unsigned int nIndex, int bSysMenu) {
     if (!pPopupMenu || !pPopupMenu->m_hMenu || bSysMenu) return;
-    if (auto* hook = FrameMenuHook(*this); hook && hook->OnInitMenuPopup(pPopupMenu, nIndex, bSysMenu))
+    if (auto* hook = InPlaceHook(*this); hook && hook->OnInitMenuPopup(pPopupMenu, nIndex, bSysMenu))
         return;
 
     CCmdUI command;
@@ -736,20 +815,20 @@ void CFrameWnd::OnInitMenuPopup(CMenu* pPopupMenu, unsigned int nIndex, int bSys
         index = remaining < count ? (std::max)(0, index + 1 - (count - remaining)) : index + 1;
     }
 }
-__int64 CFrameWnd::OnMenuChar(unsigned int, unsigned int, CMenu*) { REWRITE; }
+__int64 CFrameWnd::OnMenuChar(unsigned int, unsigned int, CMenu*) { return Default(); }
 void CFrameWnd::OnMenuSelect(unsigned int nItemID, unsigned int nFlags, HMENU hSysMenu) {
-    if (!m_hWnd) {
+    if (auto* hook = InPlaceHook(*this); hook && hook->OnMenuSelect(nItemID, nFlags, hSysMenu)) return;
+    if (nFlags == 0xffff) {   // the menu has been closed
+        m_nIDTracking = idIdleMessage;
+        SendMessage(messageSetMessageString, m_nIDTracking);
+        if (CWnd* bar = GetMessageBar()) ::UpdateWindow(bar->m_hWnd);
         return;
     }
-    if (auto* hook = FrameMenuHook(*this); hook && hook->OnMenuSelect(nItemID, nFlags, hSysMenu))
-        return;
-    if (nItemID == 0 || nItemID == 0xFFFF) {
-        SetMessageText(L"");
-        return;
-    }
-    CString text;
-    GetMessageString(nItemID, text);
-    SetMessageText(text.GetString());
+    // OnEnterIdle shows the text when the menu rests.
+    if (!nItemID || (nFlags & (MF_SEPARATOR | MF_POPUP))) m_nIDTracking = 0;
+    else if (nItemID >= 0xf000 && nItemID < 0xf1f0) m_nIDTracking = SystemCommandId(nItemID);
+    else if (nItemID >= idFirstMdiChild) m_nIDTracking = idMdiChildMessage;
+    else m_nIDTracking = nItemID;
 }
 int CFrameWnd::OnNcActivate(int bActive) {
     if (m_nFlags & stayActive) bActive = TRUE;
@@ -768,7 +847,7 @@ int CFrameWnd::OnQueryEndSession() {
 int CFrameWnd::OnQueryNewPalette() { return static_cast<int>(Default()); }
 int CFrameWnd::OnSetCursor(CWnd*, unsigned int, unsigned int) {
     if (m_retailMiddle.m_bHelpMode) {
-        ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_HELP)));
+        ::SetCursor(HelpCursor());
         return TRUE;
     }
     return static_cast<int>(Default());
@@ -821,7 +900,24 @@ void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
     Default();
     if (nType != SIZE_MINIMIZED) RecalcLayout(TRUE);
 }
-void CFrameWnd::OnSysCommand(unsigned int, __int64) { Default(); }
+void CFrameWnd::OnSysCommand(unsigned int nID, __int64) {
+    if (m_retailMiddle.m_bHelpMode == helpActive) {
+        switch (nID & 0xfff0) {   // the commands of the system menu
+        case SC_SIZE:
+        case SC_MOVE:
+        case SC_MINIMIZE:
+        case SC_MAXIMIZE:
+        case SC_NEXTWINDOW:
+        case SC_PREVWINDOW:
+        case SC_CLOSE:
+        case SC_RESTORE:
+        case SC_TASKLIST:
+            ShowCommandHelp(*this, SystemCommandId(nID));
+            return;
+        }
+    }
+    Default();
+}
 // The text of a tooltip follows the line break in the string of the command.
 BOOL CFrameWnd::OnToolTipText(unsigned int, NMHDR* pNMHDR, __int64* lResult) {
     auto* wide = reinterpret_cast<TOOLTIPTEXTW*>(pNMHDR);
@@ -883,32 +979,86 @@ void CFrameWnd::OnVScroll(unsigned int, unsigned int, CScrollBar*) {
 void CFrameWnd::PostNcDestroy() {
     if (!m_hWnd) delete this;
 }
+static DWORD HelpContextAt(HWND window, POINT screen, LRESULT hit) {
+    if (hit != HTCLIENT) return static_cast<DWORD>(helpBaseNonClient + hit);
+    // The innermost child window with a topic decides.
+    for (;;) {
+        POINT point = screen;
+        ::ScreenToClient(window, &point);
+        if (const auto context = static_cast<DWORD>(::SendMessageW(window, messageHelpHitTest, 0, MAKELPARAM(point.x, point.y))))
+            return context;
+        if (!(::GetWindowLongW(window, GWL_STYLE) & WS_CHILD)) return noHelpContext;
+        window = ::GetParent(window);
+        if (!window) return noHelpContext;
+    }
+}
+
+// Handles a message that is still in the queue while the help mode is active.
+// Returns 0 at its end, with the topic that the user has chosen.
 int CFrameWnd::ProcessHelpMsg(MSG& msg, DWORD* pContext) {
-    (void)pContext;
-    if (!m_hWnd) {
-        return 0;
+    const UINT type = msg.message;
+    MSG taken;
+    const auto take = [&taken, type] { return ::PeekMessageW(&taken, nullptr, type, type, PM_REMOVE) != 0; };
+
+    if (type == messageExitHelpMode || (type == WM_KEYDOWN && msg.wParam == VK_ESCAPE)) {
+        take();
+        return FALSE;
     }
-    if (msg.message == WM_HELP) {
-        OnHelp();
-        return 1;
+    if ((type >= WM_MOUSEFIRST && type <= WM_MOUSELAST) || (type >= WM_NCMOUSEMOVE && type <= WM_NCMBUTTONDBLCLK)) {
+        BOOL own = FALSE;
+        const HWND window = SetHelpCapture(msg.pt, &own);
+        if (!window) return TRUE;
+        const LPARAM point = MAKELPARAM(msg.pt.x, msg.pt.y);
+        const LRESULT hit = own ? ::SendMessageW(window, WM_NCHITTEST, 0, point) : HTNOWHERE;
+        if (own && type == WM_LBUTTONDOWN && hit == HTMENU) {
+            // The menu opens and gives help for the chosen command. Without the
+            // capture Windows turns the click into one on the menu.
+            ::ReleaseCapture();
+            if (!::PeekMessageW(&taken, nullptr, WM_NCLBUTTONDOWN, WM_NCLBUTTONDOWN, PM_REMOVE)) {
+                take();
+                taken = msg;
+                taken.hwnd = window;
+                taken.message = WM_NCLBUTTONDOWN;
+                taken.wParam = HTMENU;
+                taken.lParam = point;
+            }
+            ::DispatchMessageW(&taken);
+            return TRUE;
+        }
+        take();
+        if (!own) {
+            ::DispatchMessageW(&msg);   // other windows of the application work as usual
+            return TRUE;
+        }
+        if (type != WM_LBUTTONDOWN) return TRUE;
+        *pContext = HelpContextAt(window, msg.pt, hit);
+        return FALSE;
     }
-    return 0;
+    // Keys do nothing, apart from those for the menu.
+    if (take() && !(type >= WM_KEYDOWN && type <= WM_DEADCHAR)) ::DispatchMessageW(&taken);
+    return TRUE;
 }
 
 
 
-HWND CFrameWnd::SetHelpCapture(POINT pt, int* pHit) {
-    if (!m_hWnd) {
-        if (pHit) {
-            *pHit = HTNOWHERE;
-        }
-        return nullptr;
+// The window at the point. The mouse belongs to the frame while it is above its
+// own windows; pOwn tells about that.
+HWND CFrameWnd::SetHelpCapture(POINT pt, int* pOwn) {
+    if (!m_retailMiddle.m_bHelpMode) return nullptr;
+    HWND window = ::WindowFromPoint(pt);
+    const HWND desktop = ::GetDesktopWindow();
+    if (!window) window = desktop;
+    const bool foreign = window != desktop && ::GetWindowThreadProcessId(window, nullptr) != ::GetCurrentThreadId();
+    const bool own = !foreign && window != desktop && impl__AfxIsDescendant__YAHPEAUHWND____0_Z(m_hWnd, window);
+    if (own) {
+        if (::GetCapture() != m_hWnd) ::SetCapture(m_hWnd);
+        ::SetCursor(HelpCursor());
+    } else {
+        if (window == desktop) ::SetCursor(::LoadCursorW(nullptr, IDC_ARROW));
+        if (::GetCapture() == m_hWnd) ::ReleaseCapture();
     }
-
-    if (pHit) {
-        *pHit = HTCLIENT;
-    }
-    return m_hWnd;
+    if (pOwn) *pOwn = own;
+    return foreign ? nullptr : window;
 }
 int CFrameWnd::SetMenu(CMenu* pMenu) {
     if (!m_hWnd) {

@@ -6,15 +6,17 @@
 #include <new>
 
 extern "C" void* impl___2_YAPEAX_K_Z(size_t);
+extern "C" int impl__FindBar_CDockBar__QEAAHPEAVCControlBar__H_Z(void* dockBar, CControlBar* bar, int exclude);
+extern "C" int impl__RemoveControlBar_CDockBar__QEAAHPEAVCControlBar__HH_Z(
+    void* dockBar, CControlBar* bar, int exclude, int placeHolder);
 
 using openmfc::detail::dock::DockContext;
 
 namespace {
 // The frame a bar gets when it floats for the first time.
-DWORD FirstFloatStyle(const CControlBar& bar) {
-    const bool horizontal = (bar.m_dwStyle & CBRS_ORIENT_HORZ) != 0;
-    if (bar.m_dwStyle & CBRS_SIZE_DYNAMIC) return CBRS_SIZE_DYNAMIC | (horizontal ? CBRS_ALIGN_TOP : 0);
-    return (bar.m_dwStyle & CBRS_FLOAT_MULTI) | (horizontal ? CBRS_ALIGN_TOP : CBRS_ALIGN_LEFT);
+DWORD FirstFloatStyle(DWORD style) {
+    if (style & CBRS_SIZE_DYNAMIC) return style & (CBRS_SIZE_DYNAMIC | CBRS_ALIGN_TOP);
+    return (style & CBRS_FLOAT_MULTI) | (style & CBRS_ORIENT_HORZ ? CBRS_ALIGN_TOP : CBRS_ALIGN_LEFT);
 }
 }
 
@@ -25,14 +27,19 @@ extern "C" void* impl___0CDockContext__QEAA_PEAVCControlBar___Z(void* pThis, CCo
     auto& context = *::new (pThis) DockContext{};
     context.m_pBar = pBar;
     context.m_pDockSite = static_cast<CFrameWnd*>(pBar->m_pDockSite);
-    context.m_dwMRUFloatStyle = FirstFloatStyle(*pBar);
+    context.m_dwMRUFloatStyle = FirstFloatStyle(pBar->m_dwStyle);
     context.m_ptMRUFloatPos = {CW_USEDEFAULT, 0};
     return pThis;
 }
 
 // Symbol: ??1CDockContext@@UEAA@XZ
 extern "C" void impl___1CDockContext__UEAA_XZ(void* pThis) {
-    static_cast<DockContext*>(pThis)->~DockContext();
+    auto& context = *static_cast<DockContext*>(pThis);
+    // The dock bar must not keep a pointer to a bar that goes away.
+    CControlBar* bar = context.m_pBar;
+    if (bar && bar->m_pDockBar && impl__FindBar_CDockBar__QEAAHPEAVCControlBar__H_Z(bar->m_pDockBar, bar, -1) > 0)
+        impl__RemoveControlBar_CDockBar__QEAAHPEAVCControlBar__HH_Z(bar->m_pDockBar, bar, -1, -1);
+    context.~DockContext();
 }
 
 // Symbol: ?EnableDocking@CControlBar@@QEAAXK@Z

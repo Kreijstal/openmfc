@@ -122,10 +122,7 @@ void CMDIChildWnd::OnSize(UINT type, int cx, int cy) {
     if (CMDIFrameWnd* frame = GetMDIFrame()) frame->OnUpdateFrameTitle(TRUE);
 }
 
-BOOL CMDIChildWnd::OnNcActivate(BOOL active) {
-    // Without a call to Default(), which would use the original parameter.
-    return static_cast<BOOL>(DefWindowProcW(WM_NCACTIVATE, active && !m_bPseudoInactive, 0));
-}
+BOOL CMDIChildWnd::OnNcActivate(BOOL) { return static_cast<BOOL>(Default()); }
 
 void CMDIChildWnd::OnMDIActivate(BOOL activate, CWnd* activated, CWnd*) {
     m_bPseudoInactive = FALSE;

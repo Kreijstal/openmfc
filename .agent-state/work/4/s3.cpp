@@ -15,7 +15,7 @@ struct Stub : Child { bool veto = false; using Child::Child; LRESULT WindowProc(
 void Close(LF& f) { while (CWnd* c = f.MDIGetActive()) c->DestroyWindow(); f.DestroyWindow(); }
 START
     RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\OmfcProbe"); struct A2 : CWinAppEx { using CWinAppEx::SetRegistryKey; }; ((A2&)app).SetRegistryKey(L"OmfcProbe"); o1.v = 0x11; o2.v = 0x22;
-    for (int mode = 0; mode < 3; ++mode) { L("#### mode %d", mode); LF f; f.Open(TRUE, 1000, 700); CMDITabInfo i; if (mode == 1) f.EnableMDITabs(TRUE, FALSE); if (mode == 2) f.EnableMDITabbedGroups(TRUE, i);
+    for (int mode = 0; mode < 3; ++mode) { L("#### mode %d", mode); LF f; f.Open(TRUE, 1000, 700); CMDITabInfo i; if (!mode) f.EnableMDITabs(FALSE); if (mode == 1) f.EnableMDITabs(TRUE, FALSE); if (mode == 2) f.EnableMDITabbedGroups(TRUE, i);
       Stub* s[4]; const char* n[] = { "A","B","C","D" }; for (int k = 0; k < 4; ++k) { s[k] = new Stub(n[k]); s[k]->path = L"c:\\same"; s[k]->Open(f); } s[2]->path = L"c:\\Same"; s[3]->obj = &o1; Upd(f); if (mode == 2) { f.MDIActivate(s[1]); AreaOf(f)->MDITabNewGroup(TRUE); Pump(); }
       AreaX* a = AreaOf(f); L("save %d", a->SaveState(L"Software\\OmfcProbe\\X\\", -1)); Reg(HKEY_CURRENT_USER, L"Software\\OmfcProbe"); RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\OmfcProbe");
       a->SaveState(L"Software\\OmfcProbe\\Y", 7);

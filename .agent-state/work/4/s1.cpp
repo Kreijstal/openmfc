@@ -3,9 +3,7 @@
 START { 
     app.m_pszProfileName = _tcsdup(L"probe4"); struct A2 : CWinAppEx { using CWinAppEx::SetRegistryKey; }; ((A2&)app).SetRegistryKey(L"OmfcProbe"); RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\OmfcProbe"); app.SetRegistryBase(L"Base");
     Frame f; f.Open(TRUE, 1000, 700); CMDITabInfo i; AreaX* a = AreaOf(f);
-    Arch("serialize none", [&](CArchive& ar) { a->Serialize(ar); });
-    Arch("open children none", [&](CArchive& ar) { PRIV(*a, SerializeOpenChildren)(ar); });
-    f.EnableMDITabs(TRUE, TRUE); Arch("serialize tabs empty", [&](CArchive& ar) { a->Serialize(ar); });
+    f.EnableMDITabs(TRUE, TRUE); a = AreaOf(f); Arch("serialize tabs empty", [&](CArchive& ar) { a->Serialize(ar); });
     Child* c[4]; const char* n[] = { "A","B","C","D" }; for (int k = 0; k < 3; ++k) { c[k] = new Child(n[k]); c[k]->path.Format(L"c:\\%hs.txt", n[k]); c[k]->Open(f); } Obj o; o.v = 0x1234; c[1]->obj = &o; c[2]->path = L""; Upd(f);
     Arch("serialize tabs", [&](CArchive& ar) { a->Serialize(ar); });
     Arch("open children", [&](CArchive& ar) { PRIV(*a, SerializeOpenChildren)(ar); });

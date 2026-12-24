@@ -1,0 +1,5 @@
+#include "docklog.h"
+int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); 
+ Frame f; F=&f; lg=false; f.Create(0,L"f",WS_OVERLAPPEDWINDOW,CRect(100,100,700,500)); FH=f; app.m_pMainWnd=&f; f.EnableDocking(CBRS_ALIGN_ANY); f.ShowWindow(SW_SHOW);
+ for(int m1=0;m1<2;++m1)for(int m2=0;m2<2;++m2)for(int re=0;re<2;++re){ Bar a,b; Make(a,f,401,CBRS_TOP|(m1?CBRS_FLOAT_MULTI:0)); a.EnableDocking(CBRS_ALIGN_ANY|(m1?CBRS_FLOAT_MULTI:0)); Make(b,f,402,CBRS_TOP|(m2?CBRS_FLOAT_MULTI:0)); b.EnableDocking(CBRS_ALIGN_ANY|(m2?CBRS_FLOAT_MULTI:0)); f.DockControlBar(&b); f.FloatControlBar(&a,CPoint(300,300)); CDockBar*d=a.m_pDockBar; printf("%d%d%d first %lx ",m1,m2,re,d->m_dwStyle); if(re==0)f.DockControlBar(&b,d); else if(re==1)f.ReDockControlBar(&b,d); ; printf("second %lx ",d->m_dwStyle); f.DockControlBar(&a,AFX_IDW_DOCKBAR_LEFT); printf("left %lx",((CControlBar*)f.GetControlBar(AFX_IDW_DOCKBAR_LEFT))->m_dwStyle); if(re==0)printf(" after %lx",d->m_dwStyle); puts(""); }
+ TerminateProcess(GetCurrentProcess(),0); }

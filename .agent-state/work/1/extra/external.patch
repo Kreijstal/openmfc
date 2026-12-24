@@ -107,7 +107,7 @@ diff -urN base/phase4/src/core/doc/CSingleDocTemplate.cpp src/phase4/src/core/do
                  return nullptr;
 diff -urN base/phase4/src/core/frame/CFrameWnd.cpp src/phase4/src/core/frame/CFrameWnd.cpp
 --- base/phase4/src/core/frame/CFrameWnd.cpp	2026-12-24 22:56:12.256995367 +0000
-+++ src/phase4/src/core/frame/CFrameWnd.cpp	2026-12-24 23:20:11.086019091 +0000
++++ src/phase4/src/core/frame/CFrameWnd.cpp	2026-12-24 23:50:06.560175531 +0000
 @@ -3,6 +3,7 @@
  
  #define OPENMFC_APPCORE_IMPL
@@ -648,6 +648,17 @@ diff -urN base/phase4/src/detail/DocumentRecovery.h src/phase4/src/detail/Docume
 +// The restart manager is ending the program, so nobody can answer questions.
 +bool IsShutdown();
 +}
+diff -urN base/phase4/src/detail/DocviewSupport.cpp src/phase4/src/detail/DocviewSupport.cpp
+--- base/phase4/src/detail/DocviewSupport.cpp	2026-12-24 22:56:14.147470221 +0000
++++ src/phase4/src/detail/DocviewSupport.cpp	2026-12-24 23:54:04.510734994 +0000
+@@ -291,6 +291,7 @@
+             return nullptr;
+         }
+         pDoc->SetPathName(lpszPathName);
++        pDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
+     }
+ 
+     pThis->InitialUpdateFrame(pFrame, pDoc, bMakeVisible);
 diff -urN base/phase4/src/detail/PreviewViewEx.h src/phase4/src/detail/PreviewViewEx.h
 --- base/phase4/src/detail/PreviewViewEx.h	1970-01-01 00:00:00.000000000 +0000
 +++ src/phase4/src/detail/PreviewViewEx.h	2026-12-24 23:31:20.183104451 +0000
