@@ -1,0 +1,5 @@
+#include "ol.h"
+AppT app;
+int main() { Start(app); Reg reg; g_quiet = true; CString a = g_dir + L"a.dat", b = g_dir + L"b.dat"; { CFile f(a, CFile::modeCreate | CFile::modeWrite); f.Write("aaaa\0\0\0\0", 8); } COleObjectFactory fac(kDoc, RUNTIME_CLASS(LDoc), FALSE, L"T.D"); LT t; LT tf(&fac); g_answer = IDOK;
+  for (int emb = 0; emb < 2; ++emb) for (int def = 0; def < 2; ++def) for (int f = 0; f < 2; ++f) for (int op = 0; op < 8; ++op) { LDoc& d = Make(f ? tf : t); d.m_bEmbedded = emb; d.m_bDeferErrors = def; AfxOleSetUserCtrl(FALSE); BOOL r = -1; switch (op) { case 0: r = d.OnNewDocument(); break; case 1: r = d.OnOpenDocument(a); break; case 2: r = d.OnSaveDocument(b); break; case 3: r = d.OnOpenDocument(g_dir + L"none"); break; case 4: d.SetRoot(new LStorage(Mem(), "R")); r = d.OnOpenDocument(nullptr); break; case 5: d.OnShowViews(TRUE); break; case 6: d.OnCloseDocument(); break; case 7: d.OnIdle(); break; } printf("emb%d def%d fac%d op%d =%d user%d emb%d\n", emb, def, f, op, r, AfxOleGetUserCtrl(), d.m_bEmbedded); d.OnCloseDocument(); }
+  reg.~Reg(); Stop(); }
