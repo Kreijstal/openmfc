@@ -1,577 +1,817 @@
-// CToolBar — OpenMFC implementation.
-// Sources: cbarcore.cpp
+// CToolBar: a control bar with the toolbar of the common controls.
+//
+// The bar keeps the sizes of its buttons and wraps them into rows itself. A
+// separator with a command reserves space for a child window with that id. Its
+// width, like that of other separators, is stored as the image of the button.
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
 #include "detail/ClassicDockingSupport.h"
-#include <cstddef>
-#include <cstring>
 #include "detail/MessageMapEntries.h"
-#include "detail/VirtualCall.h"
+#include "openmfc/afxpriv.h"
 
-// ---------------------------------------------------------------------------
-// Bodies marked "transcribed from retail" were decoded from the retail export
-// (disas.py; the retail source is bartool.cpp).  Function bodies are
-// byte-identical between mfc140.dll and mfc140u.dll; every RVA quoted in the
-// comments added with these transcriptions is an mfc140u.dll address (function
-// entries unless labelled as a vftable or global).
-//
-// Sibling thunks (declared with the signature their mangled name describes;
-// every definition was located with grep before use).
-// ---------------------------------------------------------------------------
-extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                                   // core/window/Thunks.cpp
-extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);                       // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(
-    CWnd* pThis, unsigned long dwRemove, unsigned long dwAdd, unsigned int nFlags);                     // core/window/CWnd.cpp
-extern "C" void MS_ABI impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(
-    CWnd* pThis, CCmdTarget* pTarget, int bDisableIfNoHndler);                                          // core/window/Thunks.cpp
-extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-    CCmdTarget* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);                  // core/runtime/CCmdTarget.cpp
-extern "C" void MS_ABI impl__EraseNonClient_CControlBar__QEAAXXZ(CControlBar* pThis);                   // core/controlbar/CControlBar.cpp
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();                                     // detail/MfcExceptionsSupport.cpp
+#include <vector>
+
+extern "C" void MS_ABI impl__EraseNonClient_CControlBar__QEAAXXZ(CControlBar* pThis);
+extern "C" void MS_ABI impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(CControlBar*, WINDOWPOS*);
 extern "C" HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(
-    const wchar_t* lpszName, const wchar_t* lpszType);                                                  // core/runtime/Globals.cpp
+    const wchar_t* lpszName, const wchar_t* lpszType);
 extern "C" HBITMAP MS_ABI impl__AfxLoadSysColorBitmap__YAPEAUHBITMAP____PEAUHINSTANCE____PEAUHRSRC____H_Z(
-    HINSTANCE module, HRSRC resource, BOOL monochrome);                                                // core/gdi/SysColorBitmap.cpp
-extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* pdwMajor, unsigned long* pdwMinor); // featurepack/CMFC_misc_stubs.cpp
-
-// Thunks defined further down in this file that earlier bodies call.
-extern "C" void MS_ABI impl__Layout_CToolBar__IEAAXXZ(CToolBar* pThis);
-extern "C" __int64 MS_ABI impl__OnSetSizeHelper_CToolBar__IEAA_JAEAVCSize___J_Z(CToolBar* pThis, CSize* pSize, __int64 lParam);
-extern "C" int MS_ABI impl__AddReplaceBitmap_CToolBar__QEAAHPEAUHBITMAP_____Z(CToolBar* pThis, HBITMAP hbmImageWell);
+    HINSTANCE module, HRSRC resource, BOOL monochrome);
+extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
+    CString& part, const wchar_t* text, int index, wchar_t separator);
+extern "C" long MS_ABI impl__GetCommCtrlVersion__YAJPEAK0_Z(unsigned long* pdwMajor, unsigned long* pdwMinor);
 
 namespace {
 
-// Members retail touches, pinned to the offsets the disassembly uses
-// (include/openmfc/afxole.h declares them at these offsets; retail agrees:
-// AddReplaceBitmap 0x1db7d0 reads m_hbmImageWell at +0x158 and m_sizeImage.cx
-// at +0x164, LoadBitmapW 0x1db720 writes m_hRsrcImageWell +0x148 and
-// m_hInstImageWell +0x150, OnPaint 0x1dcea0 tests m_bDelayedButtonLayout
-// +0x160, OnSetButtonSize 0x1dced0 passes &m_sizeButton = +0x16c).
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "CWnd::m_hWnd");
-static_assert(offsetof(CToolBar, m_hRsrcImageWell) == 0x148, "CToolBar::m_hRsrcImageWell");
-static_assert(offsetof(CToolBar, m_hInstImageWell) == 0x150, "CToolBar::m_hInstImageWell");
-static_assert(offsetof(CToolBar, m_hbmImageWell) == 0x158, "CToolBar::m_hbmImageWell");
-static_assert(offsetof(CToolBar, m_bDelayedButtonLayout) == 0x160, "CToolBar::m_bDelayedButtonLayout");
-static_assert(offsetof(CToolBar, m_sizeImage) == 0x164, "CToolBar::m_sizeImage");
-static_assert(offsetof(CToolBar, m_sizeButton) == 0x16c, "CToolBar::m_sizeButton");
+using Button = ::TBBUTTON;    // CToolBar has a type with this name, too.
+using Buttons = std::vector<Button>;
 
-// The commctrl TBBUTTON as retail's helpers address it on x64 (fsState +8,
-// fsStyle +9, bReserved +0xa, iString +0x18, 0x20 bytes compared by memcmp in
-// _SetButton).  Spelled ::TBBUTTON because CToolBar declares a nested TBBUTTON.
-static_assert(offsetof(::TBBUTTON, iBitmap) == 0x00 && offsetof(::TBBUTTON, idCommand) == 0x04 &&
-              offsetof(::TBBUTTON, fsState) == 0x08 && offsetof(::TBBUTTON, fsStyle) == 0x09 &&
-              offsetof(::TBBUTTON, bReserved) == 0x0a && offsetof(::TBBUTTON, iString) == 0x18 &&
-              sizeof(::TBBUTTON) == 0x20, "x64 TBBUTTON layout");
+constexpr DWORD layoutStretch = 0x01;
+constexpr DWORD layoutHorizontal = 0x02;
+constexpr DWORD layoutMruWidth = 0x04;
+constexpr DWORD layoutHorizontalDock = 0x08;
+constexpr DWORD layoutVerticalDock = 0x10;
+constexpr DWORD layoutLengthIsHeight = 0x20;
+constexpr DWORD layoutCommit = 0x40;
 
-// Message numbers exactly as the retail bodies pass them.  Note 0x415 is
-// TB_INSERTBUTTONA: retail _SetButton (0x1dba90) uses that value in mfc140u too.
-constexpr UINT kTB_ADDBITMAP       = 0x413;
-constexpr UINT kTB_INSERTBUTTON415 = 0x415;
-constexpr UINT kTB_DELETEBUTTON    = 0x416;
-constexpr UINT kTB_GETBUTTON       = 0x417;
-constexpr UINT kTB_BUTTONCOUNT     = 0x418;
-constexpr UINT kTB_GETITEMRECT     = 0x41d;
-constexpr UINT kTB_REPLACEBITMAP   = 0x42e;
-constexpr UINT kTB_SETMAXTEXTROWS  = 0x43c;
-constexpr UINT kTB_GETTEXTROWS     = 0x43d;
-constexpr UINT kTB_SETEXTENDEDSTYLE = 0x454;
-constexpr UINT kTB_GETEXTENDEDSTYLE = 0x455;
-// afxext.h TBBS_* (MAKELONG(style, state)) as CToolCmdUI tests them.
-constexpr UINT kTBBS_CHECKBOX      = 0x00000002;   // TBSTYLE_CHECK
-constexpr UINT kTBBS_CHECKED       = 0x00010000;   // TBSTATE_CHECKED << 16
-constexpr UINT kTBBS_PRESSED       = 0x00020000;   // TBSTATE_PRESSED << 16
-constexpr UINT kTBBS_DISABLED      = 0x00040000;   // TBSTATE_ENABLED << 16
-constexpr UINT kTBBS_INDETERMINATE = 0x00100000;   // TBSTATE_INDETERMINATE << 16
-// OnUpdateCmdUI's command codes: CN_UPDATE_COMMAND_UI (-1), CN_COMMAND (0), and
-// the reflected MAKELONG(CN_UPDATE_COMMAND_UI, WM_COMMAND + WM_REFLECT_BASE).
-constexpr int kCN_UPDATE_COMMAND_UI = -1;
-constexpr int kCN_COMMAND = 0;
-constexpr int kReflectUpdateCode = static_cast<int>(0xbd11ffffu);
-// _afxComCtlVersion thresholds in OnSetSizeHelper: VERSION_IE4 = MAKELONG(71, 4)
-// and VERSION_6 = MAKELONG(0, 6).
-constexpr long kVERSION_IE4 = 0x40047;
-constexpr long kVERSION_6   = 0x60000;
+constexpr int unlimited = 32767;
+constexpr int flatSeparatorWidth = 6;
+constexpr int separatorWidth = 8;
+constexpr int borderWidth = 2;
 
-// _afxComCtlVersion (global 0x3b1b94, mfc140u; OnSetSizeHelper reads it
-// directly).  DEVIATION: retail keeps one module-wide cache that CToolBar's
-// creation path fills; this file keeps its own, filled on first use from the
-// exported GetCommCtrlVersion exactly as core/controlbar/CReBar.cpp does, so a
-// value is always available instead of the -1 an unfilled retail cache holds.
-long ComCtlVersion() {
-    static const long version = [] {
+// The space around an image in a button.
+constexpr int imageMarginX = 7;
+constexpr int imageMarginY = 7;
+
+constexpr DWORD borderless = TBSTYLE_FLAT | TBSTYLE_TRANSPARENT;
+
+// The code of ON_UPDATE_COMMAND_UI_REFLECT.
+constexpr int reflectedUpdate = MAKELONG(CN_UPDATE_COMMAND_UI, WM_COMMAND + WM_REFLECT_BASE);
+
+// A toolbar resource.
+struct ToolBarData {
+    WORD version;
+    WORD width;     // of an image
+    WORD height;
+    WORD count;     // of the command ids that follow
+
+    const WORD* Items() const { return reinterpret_cast<const WORD*>(this + 1); }
+};
+
+// Protected members of the base classes.
+struct ToolBarAccess : CToolBar {
+    static LRESULT Control(const CToolBar* bar, UINT message, WPARAM wParam, LPARAM lParam) {
+        return (const_cast<CToolBar*>(bar)->*&ToolBarAccess::DefWindowProcW)(message, wParam, lParam);
+    }
+};
+
+// Sends a message to the common control, not to the message map of the bar.
+LRESULT Control(const CToolBar* bar, UINT message, WPARAM wParam = 0, LPARAM lParam = 0) {
+    return ToolBarAccess::Control(bar, message, wParam, lParam);
+}
+
+bool HasNewControls() {
+    static const bool isNew = [] {
         unsigned long major = 0, minor = 0;
-        impl__GetCommCtrlVersion__YAJPEAK0_Z(&major, &minor);
-        return static_cast<long>(((major & 0xffffu) << 16) | (minor & 0xffffu));
+        return SUCCEEDED(impl__GetCommCtrlVersion__YAJPEAK0_Z(&major, &minor)) && major >= 6;
     }();
-    return version;
+    return isNew;
 }
 
-// this->DefWindowProc(msg, wParam, lParam): CWnd vslot 73 (`call *0x248(%rax)`)
-// in every retail body below.  Retail's CWnd::DefWindowProc calls
-// ::CallWindowProc(m_pfnSuper, ...) for the attached common control. A handle
-// supplied by a caller can still have its original window procedure.
-// Same helper as SbDefWindowProc in core/controlbar/CStatusBar.cpp and
-// RbDefWindowProc in CReBar.cpp.
-inline LRESULT TbDefWindowProc(const CToolBar* pThis, UINT msg, WPARAM wParam, LPARAM lParam) {
-    if (pThis->m_hWnd == nullptr) return 0;
-    if (pThis->m_pfnSuper != nullptr) {
-        return ::CallWindowProcW(pThis->m_pfnSuper, pThis->m_hWnd, msg, wParam, lParam);
-    }
-    return ::SendMessageW(pThis->m_hWnd, msg, wParam, lParam);
-}
-
-// CToolBar::_GetButton (unexported, 0x1dba60 mfc140u), transcribed:
-//     DefWindowProc(TB_GETBUTTON, nIndex, (LPARAM)pButton);
-//     pButton->fsState ^= TBSTATE_ENABLED;       // TBSTATE_ENABLED == TBBS_DISABLED, so invert it
-// DEVIATION: the caller's buffer is zeroed first so a failed TB_GETBUTTON
-// yields zeros instead of retail's uninitialised stack.
-inline bool TbGetButton(const CToolBar* bar, int index, ::TBBUTTON* button) {
-    std::memset(button, 0, sizeof(*button));
-    if (!TbDefWindowProc(bar, kTB_GETBUTTON, index, reinterpret_cast<LPARAM>(button))) return false;
-    button->fsState ^= TBSTATE_ENABLED;
-    return true;
-}
-
-// CToolBar::_SetButton (unexported, 0x1dba90 mfc140u), transcribed:
-//     TBBUTTON button;  DefWindowProc(TB_GETBUTTON, nIndex, &button);
-//     pButton->fsState ^= TBSTATE_ENABLED;
-//     button.bReserved[0..1] = 0;  pButton->bReserved[0..1] = 0;   // two 16-bit stores
-//     if (memcmp(pButton, &button, sizeof(TBBUTTON)) == 0) return;
-//     DWORD dwStyle = GetStyle();                                  // 0x2a9690
-//     ModifyStyle(WS_VISIBLE, 0);                                  // 0x2a96f0
-//     DefWindowProc(TB_DELETEBUTTON, nIndex, 0);
-//     if (pButton->iString < -1) {
-//         int iTextRows = ::SendMessage(m_hWnd, TB_GETTEXTROWS, 0, 0);
-//         ::SendMessage(m_hWnd, WM_SETREDRAW, FALSE, 0);
-//         ::SendMessage(m_hWnd, TB_SETMAXTEXTROWS, iTextRows + 1, 0);
-//         ::SendMessage(m_hWnd, TB_SETMAXTEXTROWS, iTextRows, 0);
-//         ::SendMessage(m_hWnd, WM_SETREDRAW, TRUE, 0);
-//         pButton->iString += 1000000;                             // addq $0xf4240
-//     }
-//     DefWindowProc(0x415 /*TB_INSERTBUTTONA*/, nIndex, pButton);
-//     ModifyStyle(0, dwStyle & WS_VISIBLE);
-//     if (((pButton->fsStyle ^ button.fsStyle) & TBSTYLE_SEP) ||
-//         ((pButton->fsStyle & TBSTYLE_SEP) && pButton->iBitmap != button.iBitmap))
-//         ::InvalidateRect(m_hWnd, NULL, TRUE);                    // Invalidate()
-//     else {
-//         CRect rect(0, 0, 0, 0);
-//         if (DefWindowProc(TB_GETITEMRECT, nIndex, &rect))
-//             ::InvalidateRect(m_hWnd, &rect, TRUE);
-//     }
-// The IAT slots were resolved in mfc140u: memcmp, SendMessageW, InvalidateRect.
-bool TbSetButton(CToolBar* pThis, int nIndex, ::TBBUTTON* pButton) {
-    const WPARAM wIndex = static_cast<WPARAM>(static_cast<INT_PTR>(nIndex));
-    ::TBBUTTON button;
-    std::memset(&button, 0, sizeof(button));   // DEVIATION: retail leaves it uninitialised
-    if (!TbDefWindowProc(pThis, kTB_GETBUTTON, wIndex, reinterpret_cast<LPARAM>(&button))) return false;
-    pButton->fsState ^= TBSTATE_ENABLED;
-    button.bReserved[0] = 0;
-    button.bReserved[1] = 0;
-    pButton->bReserved[0] = 0;
-    pButton->bReserved[1] = 0;
-    if (std::memcmp(pButton, &button, sizeof(::TBBUTTON)) == 0) return true;
-
-    const DWORD dwStyle = impl__GetStyle_CWnd__QEBAKXZ(pThis);
-    impl__ModifyStyle_CWnd__QEAAHKKI_Z(pThis, WS_VISIBLE, 0, 0);
-    if (!TbDefWindowProc(pThis, kTB_DELETEBUTTON, wIndex, 0)) {
-        impl__ModifyStyle_CWnd__QEAAHKKI_Z(pThis, 0, dwStyle & WS_VISIBLE, 0);
-        return false;
-    }
-    if (pButton->iString < -1) {
-        const LRESULT iTextRows = ::SendMessageW(pThis->m_hWnd, kTB_GETTEXTROWS, 0, 0);
-        ::SendMessageW(pThis->m_hWnd, WM_SETREDRAW, FALSE, 0);
-        ::SendMessageW(pThis->m_hWnd, kTB_SETMAXTEXTROWS,
-                       static_cast<WPARAM>(static_cast<INT_PTR>(static_cast<int>(iTextRows) + 1)), 0);
-        ::SendMessageW(pThis->m_hWnd, kTB_SETMAXTEXTROWS,
-                       static_cast<WPARAM>(static_cast<INT_PTR>(static_cast<int>(iTextRows))), 0);
-        ::SendMessageW(pThis->m_hWnd, WM_SETREDRAW, TRUE, 0);
-        pButton->iString += 1000000;
-    }
-    const bool inserted = TbDefWindowProc(
-        pThis, kTB_INSERTBUTTON415, wIndex, reinterpret_cast<LPARAM>(pButton)) != 0;
-    if (!inserted && !TbDefWindowProc(pThis, kTB_INSERTBUTTON415, wIndex, reinterpret_cast<LPARAM>(&button))) {
-        pThis->m_nCount = static_cast<int>(TbDefWindowProc(pThis, kTB_BUTTONCOUNT, 0, 0));
-    }
-    impl__ModifyStyle_CWnd__QEAAHKKI_Z(pThis, 0, dwStyle & WS_VISIBLE, 0);
-
-    if (!inserted) return false;
-
-    if (((pButton->fsStyle ^ button.fsStyle) & TBSTYLE_SEP) ||
-        ((pButton->fsStyle & TBSTYLE_SEP) && pButton->iBitmap != button.iBitmap)) {
-        ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE);
-    } else {
-        RECT rect = {0, 0, 0, 0};
-        if (TbDefWindowProc(pThis, kTB_GETITEMRECT, wIndex, reinterpret_cast<LPARAM>(&rect))) {
-            ::InvalidateRect(pThis->m_hWnd, &rect, TRUE);
-        }
-    }
-    return true;
-}
-
-// CToolBar::GetButtonStyle, retail 0x1dbdc0 (mfc140u), transcribed:
-//     TBBUTTON button;  _GetButton(nIndex, &button);
-//     return MAKELONG(button.fsStyle, button.fsState);
-inline UINT TbGetButtonStyle(const CToolBar* pThis, int nIndex) {
-    ::TBBUTTON button;
-    if (!TbGetButton(pThis, nIndex, &button)) return 0;
-    return static_cast<UINT>(button.fsStyle) | (static_cast<UINT>(button.fsState) << 16);
-}
-
-// CToolBar::SetButtonStyle, retail 0x1dbe00 (mfc140u), transcribed:
-//     TBBUTTON button;  _GetButton(nIndex, &button);
-//     if (button.fsStyle != (BYTE)LOWORD(nStyle) || button.fsState != (BYTE)HIWORD(nStyle)) {
-//         button.fsStyle = (BYTE)LOWORD(nStyle);
-//         button.fsState = (BYTE)HIWORD(nStyle);
-//         _SetButton(nIndex, &button);
-//         m_bDelayedButtonLayout = TRUE;               // movl $1,0x160(%rbx)
-//     }
-void TbSetButtonStyle(CToolBar* pThis, int nIndex, UINT nStyle) {
-    ::TBBUTTON button;
-    if (!TbGetButton(pThis, nIndex, &button)) return;
-    const BYTE newStyle = static_cast<BYTE>(nStyle);
-    const BYTE newState = static_cast<BYTE>(nStyle >> 16);
-    if (button.fsStyle != newStyle || button.fsState != newState) {
-        button.fsStyle = newStyle;
-        button.fsState = newState;
-        if (TbSetButton(pThis, nIndex, &button)) pThis->m_bDelayedButtonLayout = TRUE;
-    }
-}
-
-constexpr DWORD kLM_STRETCH  = 0x01;
-constexpr DWORD kLM_HORZ     = 0x02;
-constexpr DWORD kLM_MRUWIDTH = 0x04;
-constexpr DWORD kLM_HORZDOCK = 0x08;
-constexpr DWORD kLM_VERTDOCK = 0x10;
-constexpr DWORD kLM_LENGTHY  = 0x20;
-constexpr DWORD kLM_COMMIT   = 0x40;
-constexpr int kMaxToolbarLength = 32767;
-
-bool IsSeparator(const ::TBBUTTON& button) {
-    return (button.fsStyle & TBSTYLE_SEP) != 0;
-}
-
-bool IsEmbeddedControl(const ::TBBUTTON& button) {
-    return IsSeparator(button) && button.idCommand != 0;
-}
-
-// The common control uses the Marlett arrow for draw-dropdown buttons.
+// The arrow of a drop-down button is as wide as the check mark of a menu.
 int DropDownArrowWidth() {
-    static const int width = [] {
-        HDC dc = ::GetDC(nullptr);
-        int result = -1;
-        if (!dc) return result;
-        HFONT font = ::CreateFontW(::GetSystemMetrics(SM_CYMENUCHECK), 0, 0, 0,
-                                   FW_NORMAL, FALSE, FALSE, FALSE, SYMBOL_CHARSET,
-                                   0, 0, 0, 0, L"Marlett");
-        HGDIOBJ previous = font ? ::SelectObject(dc, font) : nullptr;
-        ::GetCharWidthW(dc, L'6', L'6', &result);
-        if (previous && previous != HGDI_ERROR) ::SelectObject(dc, previous);
-        if (font) ::DeleteObject(font);
-        ::ReleaseDC(nullptr, dc);
-        return result;
-    }();
+    static const int width = ::GetSystemMetrics(SM_CXMENUCHECK);
     return width;
 }
 
-// Retail measures wrapped separators as vertical gaps, and hidden buttons
-// contribute neither size nor a break. A dropdown arrow widens only the measured size.
-CSize MeasureButtons(const CToolBar* bar, const ::TBBUTTON* buttons, int count) {
-    const bool flatSeparators = (impl__GetStyle_CWnd__QEBAKXZ(bar) & TBSTYLE_FLAT) != 0 ||
-                                ComCtlVersion() == kVERSION_IE4;
-    const bool drawArrows = (TbDefWindowProc(bar, kTB_GETEXTENDEDSTYLE, 0, 0) &
-                             TBSTYLE_EX_DRAWDDARROWS) != 0;
-    const int buttonHeight = bar->m_sizeButton.cy;
-    CSize size;
-    CPoint cursor(0, 0);
+// ---------------------------------------------------------------------------
+// Buttons
+
+bool IsHidden(const Button& button) { return (button.fsState & TBSTATE_HIDDEN) != 0; }
+bool IsWrapped(const Button& button) { return (button.fsState & TBSTATE_WRAP) != 0; }
+bool IsSeparator(const Button& button) { return (button.fsStyle & TBSTYLE_SEP) != 0; }
+bool IsPlaceOfControl(const Button& button) { return IsSeparator(button) && button.idCommand != 0; }
+
+bool Equal(const Button& a, const Button& b) {
+    return a.iBitmap == b.iBitmap && a.idCommand == b.idCommand && a.fsState == b.fsState &&
+           a.fsStyle == b.fsStyle && a.dwData == b.dwData && a.iString == b.iString;
+}
+
+Button NewButton() {
+    Button button{};
+    button.fsState = TBSTATE_ENABLED;
+    button.iString = -1;
+    return button;
+}
+
+// Without such a button, the result is FALSE and the button is empty.
+bool GetButton(const CToolBar* bar, int index, Button& button) {
+    button = {};
+    return Control(bar, TB_GETBUTTON, index, reinterpret_cast<LPARAM>(&button)) != 0;
+}
+
+int CountButtons(const CToolBar* bar) {
+    return static_cast<int>(Control(bar, TB_BUTTONCOUNT));
+}
+
+Buttons GetButtons(const CToolBar* bar) {
+    Buttons buttons(std::max(CountButtons(bar), 0));
+    for (size_t i = 0; i < buttons.size(); ++i) GetButton(bar, static_cast<int>(i), buttons[i]);
+    return buttons;
+}
+
+// The control notices the new height of the text only if the number of its lines changes.
+void MeasureText(CToolBar* bar) {
+    const auto lines = bar->SendMessageW(TB_GETTEXTROWS);
+    bar->SendMessageW(WM_SETREDRAW, FALSE);
+    bar->SendMessageW(TB_SETMAXTEXTROWS, lines + 1);
+    bar->SendMessageW(TB_SETMAXTEXTROWS, lines);
+    bar->SendMessageW(WM_SETREDRAW, TRUE);
+}
+
+// The control cannot change all properties of a button, so it gets a new one.
+void SetButton(CToolBar* bar, int index, const Button& button) {
+    Button old;
+    if (!GetButton(bar, index, old) || Equal(old, button)) return;
+
+    const bool visible = (bar->GetStyle() & WS_VISIBLE) != 0;
+    if (visible) CWnd::ModifyStyle(bar->m_hWnd, WS_VISIBLE, 0, 0);
+    Control(bar, TB_DELETEBUTTON, index);
+    if (button.iString != old.iString) MeasureText(bar);
+    Control(bar, TB_INSERTBUTTONA, index, reinterpret_cast<LPARAM>(&button));
+    if (visible) CWnd::ModifyStyle(bar->m_hWnd, 0, WS_VISIBLE, 0);
+
+    const bool moved = IsSeparator(old) != IsSeparator(button) ||
+                       (IsSeparator(button) && old.iBitmap != button.iBitmap);
+    if (moved) {
+        bar->Invalidate();
+    } else {
+        RECT rect{};
+        if (Control(bar, TB_GETITEMRECT, index, reinterpret_cast<LPARAM>(&rect))) bar->InvalidateRect(&rect);
+    }
+}
+
+// The program sees whether a button is disabled, the control whether it is enabled.
+UINT StyleOf(const Button& button) {
+    return MAKELONG(button.fsStyle, button.fsState ^ TBSTATE_ENABLED);
+}
+
+void SetStyle(Button& button, UINT style) {
+    button.fsStyle = LOBYTE(LOWORD(style));
+    button.fsState = static_cast<BYTE>(LOBYTE(HIWORD(style)) ^ TBSTATE_ENABLED);
+}
+
+// ---------------------------------------------------------------------------
+// Sizes
+
+// A separator at the end of a row lies between the rows. The control makes it
+// smaller there if it has no line.
+int SpaceBetweenRows(const CToolBar* bar, const Button& separator) {
+    return bar->GetStyle() & TBSTYLE_FLAT ? separator.iBitmap : separator.iBitmap * 2 / 3;
+}
+
+CSize MeasureButtons(const CToolBar* bar, const Button* buttons, int count) {
+    const bool arrows = (Control(bar, TB_GETEXTENDEDSTYLE) & TBSTYLE_EX_DRAWDDARROWS) != 0;
+    int x = 0, y = 0;
+    CSize size(0, 0);
     for (int i = 0; i < count; ++i) {
-        const auto& button = buttons[i];
-        if (button.fsState & TBSTATE_HIDDEN) continue;
-
-        const bool wraps = (button.fsState & TBSTATE_WRAP) != 0;
-        const bool separator = IsSeparator(button);
-        const int width = separator ? button.iBitmap
-            : bar->m_sizeButton.cx + ((drawArrows && (button.fsStyle & TBSTYLE_DROPDOWN)) ? DropDownArrowWidth() : 0);
-        int separatorGap = 0;
-        if (wraps && separator) {
-            separatorGap = flatSeparators ? button.iBitmap : static_cast<int>(2LL * button.iBitmap / 3);
-            size.cy = std::max(size.cy, cursor.y + buttonHeight + separatorGap);
-        } else {
-            size.cx = std::max(size.cx, cursor.x + width);
-            if (!separator) size.cy = std::max(size.cy, cursor.y + buttonHeight);
+        const Button& button = buttons[i];
+        if (IsHidden(button)) continue;
+        if (!IsSeparator(button)) {
+            x += bar->m_sizeButton.cx;
+            if (arrows && (button.fsStyle & TBSTYLE_DROPDOWN)) x += DropDownArrowWidth();
+            size.cy = std::max<LONG>(size.cy, y + bar->m_sizeButton.cy);
+        } else if (!IsWrapped(button)) {
+            x += button.iBitmap;
         }
-
-        if (wraps) {
-            cursor.x = 0;
-            cursor.y += buttonHeight + separatorGap;
-        } else {
-            cursor.x += width;
+        size.cx = std::max<LONG>(size.cx, x);
+        if (IsWrapped(button)) {
+            x = 0;
+            y += bar->m_sizeButton.cy + (IsSeparator(button) ? SpaceBetweenRows(bar, button) : 0);
         }
+        size.cy = std::max<LONG>(size.cy, y);
     }
     return size;
 }
 
-// Prefer the last ordinary separator on this row. Command-bearing separators
-// reserve space for child controls and stay with the surrounding buttons.
-int WrapButtons(const CToolBar* bar, ::TBBUTTON* buttons, int count, int width) {
+// The place where a row ends that begins at the first button and has no space
+// for the last one. Separators are better places than buttons, but a place for
+// a control stays with the button after it.
+int FindRowEnd(const Button* buttons, int first, int last) {
+    if (IsSeparator(buttons[last]) && !IsPlaceOfControl(buttons[last])) return last;
+    int end = -1;
+    for (int i = last - 1; i >= first; --i) {
+        if (IsHidden(buttons[i]) || IsPlaceOfControl(buttons[i])) continue;
+        if (IsSeparator(buttons[i])) return i;
+        if (end < 0) end = i;
+    }
+    return end;
+}
+
+// Wraps the buttons into rows of the width, and returns the number of rows.
+int WrapButtons(const CToolBar* bar, Button* buttons, int count, int width) {
     int rows = 1;
-    int rowWidth = 0;
+    int first = 0;
+    int x = 0;
     for (int i = 0; i < count; ++i) {
-        auto& button = buttons[i];
-        button.fsState &= ~TBSTATE_WRAP;
-        if (button.fsState & TBSTATE_HIDDEN) continue;
-
-        rowWidth += IsSeparator(button) ? button.iBitmap : bar->m_sizeButton.cx;
-        if (rowWidth <= width) continue;
-
-        int split = i;
-        for (; split >= 0 && !(buttons[split].fsState & TBSTATE_WRAP); --split) {
-            const auto& candidate = buttons[split];
-            if (!(candidate.fsState & TBSTATE_HIDDEN) && IsSeparator(candidate) && candidate.idCommand == 0) break;
+        buttons[i].fsState &= ~TBSTATE_WRAP;
+        if (IsHidden(buttons[i])) continue;
+        const int next = x + (IsSeparator(buttons[i]) ? buttons[i].iBitmap : bar->m_sizeButton.cx);
+        const int end = next > width ? FindRowEnd(buttons, first, i) : -1;
+        if (end < 0) {
+            x = next;
+            continue;
         }
-        if (split < 0 || (buttons[split].fsState & TBSTATE_WRAP)) {
-            split = i - 1;
-            for (; split >= 0 && !(buttons[split].fsState & TBSTATE_WRAP); --split) {
-                const auto& candidate = buttons[split];
-                if (!(candidate.fsState & TBSTATE_HIDDEN) && !IsEmbeddedControl(candidate)) break;
-            }
-        }
-        if (split >= 0 && !(buttons[split].fsState & TBSTATE_WRAP)) {
-            buttons[split].fsState |= TBSTATE_WRAP;
-            i = split;
-            rowWidth = 0;
-            ++rows;
-        }
+        buttons[end].fsState |= TBSTATE_WRAP;
+        ++rows;
+        x = 0;
+        i = end;
+        first = end + 1;
     }
     return rows;
 }
 
-void SizeButtons(const CToolBar* bar, ::TBBUTTON* buttons, int count, int length, BOOL vertical) {
-    if (!vertical) {
-        const int targetRows = WrapButtons(bar, buttons, count, length);
-        if (WrapButtons(bar, buttons, count, 0) != targetRows) {
-            int low = 0;
-            int high = length;
-            while (low < high) {
-                const int width = low + (high - low) / 2;
-                if (WrapButtons(bar, buttons, count, width) == targetRows) {
-                    high = width;
-                } else if (low == width) {
-                    WrapButtons(bar, buttons, count, high);
-                    break;
-                } else {
-                    low = width;
-                }
-            }
+// Finds the narrowest rows for the number of rows that the width needs.
+void FitWidth(const CToolBar* bar, Button* buttons, int count, int width) {
+    const int rows = WrapButtons(bar, buttons, count, width);
+    int widest = MeasureButtons(bar, buttons, count).cx;
+    if (widest <= width) {
+        for (int low = 0; low < widest;) {
+            const int middle = (low + widest) / 2;
+            if (WrapButtons(bar, buttons, count, middle) == rows &&
+                MeasureButtons(bar, buttons, count).cx <= middle)
+                widest = middle;
+            else
+                low = middle + 1;
         }
-        WrapButtons(bar, buttons, count, MeasureButtons(bar, buttons, count).cx);
-        return;
     }
+    WrapButtons(bar, buttons, count, widest);
+}
 
-    WrapButtons(bar, buttons, count, 0);
-    CSize narrow = MeasureButtons(bar, buttons, count);
-    WrapButtons(bar, buttons, count, kMaxToolbarLength);
-    CSize wide = MeasureButtons(bar, buttons, count);
+// Looks for the width at which the rows have the height, or a little less.
+void FitHeight(const CToolBar* bar, Button* buttons, int count, int height) {
+    const auto wrap = [&](int width) {
+        WrapButtons(bar, buttons, count, width);
+        return MeasureButtons(bar, buttons, count);
+    };
+    CSize narrow = wrap(0);
+    CSize wide = wrap(unlimited);
     while (narrow.cx < wide.cx) {
-        WrapButtons(bar, buttons, count, narrow.cx + (wide.cx - narrow.cx) / 2);
-        const CSize size = MeasureButtons(bar, buttons, count);
-        if (size.cy == length) break;
-        if (size.cy > length) {
-            if (size.cx == narrow.cx && size.cy == narrow.cy) {
-                WrapButtons(bar, buttons, count, wide.cx);
-                break;
-            }
-            narrow = size;
-        } else {
-            if (size.cx == wide.cx && size.cy == wide.cy) {
-                WrapButtons(bar, buttons, count, narrow.cx);
-                break;
-            }
-            wide = size;
-        }
+        const CSize size = wrap((narrow.cx + wide.cx) / 2);
+        if (size.cy == height) return;
+        const auto is = [size](CSize other) { return size.cx == other.cx && size.cy == other.cy; };
+        if (is(narrow) && size.cy < height) return;
+        if (is(narrow) || is(wide)) break;
+        (size.cy > height ? narrow : wide) = size;
     }
+    WrapButtons(bar, buttons, count, wide.cx);
 }
 
-void CommitButtons(CToolBar* bar, std::vector<::TBBUTTON>& buttons, CSize size) {
-    struct EmbeddedControl {
-        int index;
-        int id;
-        POINT oldPosition;
-    };
+void SizeButtons(const CToolBar* bar, Button* buttons, int count, int length, BOOL vertical) {
+    if (vertical) FitHeight(bar, buttons, count, length);
+    else FitWidth(bar, buttons, count, length);
+}
 
+CRect BordersOf(const CToolBar* bar, bool horizontal) {
+    CRect rect(0, 0, 0, 0);
+    bar->CalcInsideRect(rect, horizontal ? layoutHorizontal : 0);
+    return rect;
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+
+// A child window in the place that a separator reserves.
+struct EmbeddedControl {
+    int index;
+    int id;
+    CRect place;
+};
+
+std::vector<EmbeddedControl> FindControls(const CToolBar* bar, const Buttons& buttons) {
     std::vector<EmbeddedControl> controls;
-    struct LayoutFlag {
-        BOOL& flag;
-        BOOL previous;
-        ~LayoutFlag() { flag = previous; }
-    };
-    const LayoutFlag delayed{bar->m_bDelayedButtonLayout, bar->m_bDelayedButtonLayout};
-    bar->m_bDelayedButtonLayout = FALSE;
     for (size_t i = 0; i < buttons.size(); ++i) {
-        const auto& button = buttons[i];
-        if (!IsEmbeddedControl(button)) continue;
-
-        RECT rect{};
-        bar->GetItemRect(static_cast<int>(i), &rect);
-        POINT position{rect.left, rect.top};
-        ::ClientToScreen(bar->m_hWnd, &position);
-        controls.push_back({static_cast<int>(i), button.idCommand, position});
+        if (!IsPlaceOfControl(buttons[i])) continue;
+        EmbeddedControl control{static_cast<int>(i), buttons[i].idCommand, CRect(0, 0, 0, 0)};
+        bar->GetItemRect(control.index, control.place);
+        controls.push_back(control);
     }
+    return controls;
+}
 
-    constexpr DWORD floatingDynamic = CBRS_FLOATING | CBRS_SIZE_DYNAMIC;
-    if ((bar->m_dwStyle & floatingDynamic) == floatingDynamic) bar->m_nMRUWidth = size.cx;
-    for (size_t i = 0; i < buttons.size(); ++i) {
-        TbSetButton(bar, static_cast<int>(i), &buttons[i]);
-    }
-
-    for (const auto& control : controls) {
-        HWND child = ::GetDlgItem(bar->m_hWnd, control.id);
-        RECT childRect{};
-        if (!child || !::GetWindowRect(child, &childRect)) continue;
-
+// Keeps the distance of a control to the corner of its place.
+void MoveControls(const CToolBar* bar, const std::vector<EmbeddedControl>& controls) {
+    for (const EmbeddedControl& control : controls) {
+        const HWND window = ::GetDlgItem(bar->m_hWnd, control.id);
+        if (!window) continue;
         RECT rect{};
-        bar->GetItemRect(control.index, &rect);
-        ::SetWindowPos(child, nullptr,
-                       rect.left + childRect.left - control.oldPosition.x,
-                       rect.top + childRect.top - control.oldPosition.y,
-                       0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        ::GetWindowRect(window, &rect);
+        ::MapWindowPoints(nullptr, bar->m_hWnd, reinterpret_cast<POINT*>(&rect), 2);
+        CRect place(0, 0, 0, 0);
+        bar->GetItemRect(control.index, place);
+        ::SetWindowPos(window, nullptr, place.left + rect.left - control.place.left,
+                       place.top + rect.top - control.place.top, 0, 0,
+                       SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
-CSize CalculateToolbarLayout(CToolBar* bar, DWORD mode, int length) {
-    const int count = static_cast<int>(TbDefWindowProc(bar, kTB_BUTTONCOUNT, 0, 0));
+void WrapForLayout(CToolBar* bar, Buttons& buttons, DWORD mode, int length) {
     const DWORD style = bar->m_dwStyle;
-    const BOOL horizontal = mode & kLM_HORZ;
-    CSize size;
-    if (count > 0) {
-        std::vector<::TBBUTTON> buttons(count);
-        for (int i = 0; i < count; ++i) TbGetButton(bar, i, &buttons[i]);
-        if (!(style & CBRS_SIZE_FIXED)) {
-            int limit = horizontal ? kMaxToolbarLength : 0;
-            BOOL vertical = FALSE;
-            if (style & CBRS_SIZE_DYNAMIC) {
-                if (mode & kLM_MRUWIDTH) {
-                    limit = bar->m_nMRUWidth;
-                } else if (mode & kLM_HORZDOCK) {
-                    limit = kMaxToolbarLength;
-                } else if (mode & kLM_VERTDOCK) {
-                    limit = 0;
-                } else if (length != -1) {
-                    CRect inside;
-                    bar->CalcInsideRect(inside, horizontal);
-                    vertical = mode & kLM_LENGTHY;
-                    limit = length + (vertical ? inside.Height() : inside.Width());
-                } else if (style & CBRS_FLOATING) {
-                    limit = bar->m_nMRUWidth;
-                }
-            }
-            SizeButtons(bar, buttons.data(), count, limit, vertical);
-        }
+    if (style & CBRS_SIZE_FIXED) return;
 
+    const int count = static_cast<int>(buttons.size());
+    const bool dynamic = (style & CBRS_SIZE_DYNAMIC) != 0;
+    int width;
+    if (dynamic && (mode & layoutMruWidth)) {
+        width = bar->m_nMRUWidth;
+    } else if (dynamic && (mode & layoutHorizontalDock)) {
+        width = unlimited;
+    } else if (dynamic && (mode & layoutVerticalDock)) {
+        width = 0;
+    } else if (dynamic && length != -1) {
+        const CRect borders = BordersOf(bar, (mode & layoutHorizontal) != 0);
+        const bool vertical = (mode & layoutLengthIsHeight) != 0;
+        SizeButtons(bar, buttons.data(), count,
+                    length + (vertical ? borders.Height() : borders.Width()), vertical);
+        return;
+    } else if (dynamic && (style & CBRS_FLOATING)) {
+        width = bar->m_nMRUWidth;
+    } else {
+        width = mode & layoutHorizontal ? unlimited : 0;
+    }
+    SizeButtons(bar, buttons.data(), count, width, FALSE);
+}
+
+CSize CalculateLayout(CToolBar* bar, DWORD mode, int length) {
+    CSize size(0, 0);
+    Buttons buttons = GetButtons(bar);
+    if (!buttons.empty()) {
+        const int count = static_cast<int>(buttons.size());
+        WrapForLayout(bar, buttons, mode, length);
         size = MeasureButtons(bar, buttons.data(), count);
-        if (mode & kLM_COMMIT) CommitButtons(bar, buttons, size);
+
+        if (mode & layoutCommit) {
+            // GetItemRect must not begin another layout.
+            const BOOL delayed = std::exchange(bar->m_bDelayedButtonLayout, FALSE);
+            const auto controls = FindControls(bar, buttons);
+            if ((bar->m_dwStyle & (CBRS_FLOATING | CBRS_SIZE_DYNAMIC)) == (CBRS_FLOATING | CBRS_SIZE_DYNAMIC))
+                bar->m_nMRUWidth = size.cx;
+            for (int i = 0; i < count; ++i) SetButton(bar, i, buttons[i]);
+            MoveControls(bar, controls);
+            bar->m_bDelayedButtonLayout = delayed;
+        }
     }
 
-    CRect inside;
-    bar->CalcInsideRect(inside, horizontal);
-    const CSize stretch = bar->CControlBar::CalcFixedLayout(mode & kLM_STRETCH, horizontal);
-    size.cx = std::max(size.cx - inside.Width(), stretch.cx);
-    size.cy = std::max(size.cy - inside.Height(), stretch.cy);
+    const CRect borders = BordersOf(bar, (mode & layoutHorizontal) != 0);
+    size -= borders.Size();
+    const CSize least = bar->CControlBar::CalcFixedLayout(mode & layoutStretch, mode & layoutHorizontal);
+    return CSize(std::max(size.cx, least.cx), std::max(size.cy, least.cy));
+}
+
+void LayoutNow(CToolBar* bar) {
+    bar->m_bDelayedButtonLayout = FALSE;
+    const DWORD style = bar->m_dwStyle;
+    DWORD mode = layoutCommit;
+    if (style & CBRS_ORIENT_HORZ) mode |= layoutHorizontal;
+    if ((style & (CBRS_SIZE_DYNAMIC | CBRS_FLOATING)) == (CBRS_SIZE_DYNAMIC | CBRS_FLOATING)) mode |= layoutMruWidth;
+    else if (style & CBRS_ORIENT_HORZ) mode |= layoutHorizontalDock;
+    else mode |= layoutVerticalDock;
+    bar->CalcDynamicLayout(0, mode);
+}
+
+// ---------------------------------------------------------------------------
+// Settings of the control while it calculates sizes
+
+// The control adds a border to the buttons of an ordinary toolbar, and version 6
+// also makes space for the arrows of drop-down buttons. The bar wants neither.
+LRESULT CalculateWithoutBorders(CToolBar* bar) {
+    const HWND window = bar->m_hWnd;
+    const DWORD added = borderless & ~bar->GetStyle();
+    if (added) CWnd::ModifyStyle(window, 0, added, 0);
+    DWORD extended = 0;
+    if (HasNewControls()) {
+        extended = static_cast<DWORD>(::SendMessageW(window, TB_GETEXTENDEDSTYLE, 0, 0));
+        ::SendMessageW(window, TB_SETEXTENDEDSTYLE, 0, extended & ~TBSTYLE_EX_DRAWDDARROWS);
+    }
+
+    const LRESULT result = bar->Default();
+
+    if (added) CWnd::ModifyStyle(window, added, 0, 0);
+    if (extended & TBSTYLE_EX_DRAWDDARROWS) ::SendMessageW(window, TB_SETEXTENDEDSTYLE, 0, extended);
+    return result;
+}
+
+template<class Size> LRESULT SetControlSize(CToolBar* bar, Size& size, LPARAM value) {
+    const LRESULT result = CalculateWithoutBorders(bar);
+    if (result) {
+        size.cx = static_cast<short>(LOWORD(value));
+        size.cy = static_cast<short>(HIWORD(value));
+    }
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Images
+
+int CountImages(const CToolBar* bar, HBITMAP bitmap) {
+    BITMAP info{};
+    if (!::GetObjectW(bitmap, sizeof(info), &info) || bar->m_sizeImage.cx <= 0) return 0;
+    return info.bmWidth / bar->m_sizeImage.cx;
+}
+
+// The bar owns the bitmap if the control takes it.
+bool ReplaceImages(CToolBar* bar, HBITMAP bitmap) {
+    const int count = CountImages(bar, bitmap);
+    bool done;
+    if (!bar->m_hbmImageWell) {
+        TBADDBITMAP images{nullptr, reinterpret_cast<UINT_PTR>(bitmap)};
+        done = Control(bar, TB_ADDBITMAP, count, reinterpret_cast<LPARAM>(&images)) == 0;
+    } else {
+        TBREPLACEBITMAP images{nullptr, reinterpret_cast<UINT_PTR>(bar->m_hbmImageWell),
+                               nullptr, reinterpret_cast<UINT_PTR>(bitmap), count};
+        done = Control(bar, TB_REPLACEBITMAP, 0, reinterpret_cast<LPARAM>(&images)) != 0;
+    }
+    if (done) {
+        if (bar->m_hbmImageWell && bar->m_hbmImageWell != bitmap) ::DeleteObject(bar->m_hbmImageWell);
+        bar->m_hbmImageWell = bitmap;
+    }
+    return done;
+}
+
+HBITMAP LoadImages(HINSTANCE instance, HRSRC resource) {
+    return impl__AfxLoadSysColorBitmap__YAPEAUHBITMAP____PEAUHINSTANCE____PEAUHRSRC____H_Z(instance, resource, FALSE);
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// Construction
+
+CToolBar::CToolBar()
+    : m_hRsrcImageWell(nullptr), m_hInstImageWell(nullptr), m_hbmImageWell(nullptr),
+      m_bDelayedButtonLayout(TRUE), m_pStringMap(nullptr) {
+    m_sizeImage = {16, 15};
+    m_sizeButton = {23, 22};
+    m_cyTopBorder = 3;
+    m_cyBottomBorder = 3;
+}
+
+CToolBar::~CToolBar() {
+    if (m_hbmImageWell) ::DeleteObject(m_hbmImageWell);
+    delete static_cast<CMapStringToPtr*>(m_pStringMap);
+    m_nCount = 0;
+}
+
+// Symbol: ?GetRuntimeClass@CToolBar@@UEBAPEAUCRuntimeClass@@XZ
+extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CToolBar__UEBAPEAUCRuntimeClass__XZ(const CToolBar* pThis) {
+    return pThis ? pThis->CToolBar::GetRuntimeClass() : CToolBar::GetThisClass();
+}
+
+// Symbol: ?GetThisClass@CToolBar@@SAPEAUCRuntimeClass@@XZ
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CToolBar__SAPEAUCRuntimeClass__XZ() {
+    return CToolBar::GetThisClass();
+}
+
+// Symbol: ?OnNcCreate@CToolBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
+extern "C" int MS_ABI impl__OnNcCreate_CToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(CToolBar* pThis, CREATESTRUCTW* lpCreateStruct) {
+    if (!pThis->Default()) return FALSE;
+    Control(pThis, TB_BUTTONSTRUCTSIZE, sizeof(Button));
+    DropDownArrowWidth();    // Later changes of the metrics have no effect.
+    return TRUE;
+}
+
+// Symbol: ?SetOwner@CToolBar@@QEAAXPEAVCWnd@@@Z
+extern "C" void MS_ABI impl__SetOwner_CToolBar__QEAAXPEAVCWnd___Z(CToolBar* pThis, CWnd* pOwner) {
+    const HWND owner = pOwner ? pOwner->m_hWnd : nullptr;
+    if (pThis->m_hWnd) Control(pThis, TB_SETPARENT, reinterpret_cast<WPARAM>(owner));
+    pThis->m_hWndOwner = owner;
+}
+
+// ---------------------------------------------------------------------------
+// Sizes
+
+void CToolBar::SetSizes(SIZE button, SIZE image) {
+    if (m_hWnd) {
+        SendMessageW(TB_SETBITMAPSIZE, 0, MAKELONG(image.cx, image.cy));
+        SendMessageW(TB_SETBUTTONSIZE, 0, MAKELONG(button.cx, button.cy));
+        Invalidate();
+    } else {
+        m_sizeButton = button;
+        m_sizeImage = image;
+    }
+}
+
+void CToolBar::SetHeight(int height) {
+    if (m_dwStyle & CBRS_BORDER_TOP) height -= borderWidth;
+    if (m_dwStyle & CBRS_BORDER_BOTTOM) height -= borderWidth;
+    // A small height cuts off the buttons at the bottom.
+    const int space = height - m_sizeButton.cy;
+    m_cyBottomBorder = space < 0 ? space : space / 2;
+    m_cyTopBorder = space - m_cyBottomBorder;
+    if (m_hWnd) {
+        ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        Invalidate();
+    }
+}
+
+CSize CToolBar::GetButtonSize() const {
+    return CSize(m_sizeButton.cx, m_sizeButton.cy);
+}
+
+int CToolBar::GetHeight() const {
+    return m_sizeButton.cy;
+}
+
+SIZE CToolBar::GetToolBarCtrlSize() const {
+    SIZE size{};
+    if (m_hWnd) Control(this, TB_GETMAXSIZE, 0, reinterpret_cast<LPARAM>(&size));
     return size;
 }
 
-// ---- MSVC-layout CToolCmdUI for OnUpdateCmdUI -------------------------------
-// OnUpdateCmdUI (0x1dd4f0) builds a CToolCmdUI on its stack (vftable 0x3227e8,
-// mfc140u) and hands it to OnCmdMsg, so the object a client's
-// ON_UPDATE_COMMAND_UI handler receives must have the retail CCmdUI layout and
-// an MSVC-style vtable.  That vftable is [0x1dd420 CToolCmdUI::Enable,
-// 0x1dd480 CToolCmdUI::SetCheck, 0x1dea90 CCmdUI::SetRadio, 0x27d0 SetText].
-// OpenMFC's CCmdUI (afxole.h) has a different layout and a virtual destructor,
-// and the CToolCmdUI exports in core/cmdui/CToolCmdUI.cpp dispatch through it,
-// so the overrides are transcribed here as file-local MS_ABI functions, as
-// core/controlbar/CStatusBar.cpp does for CStatusCmdUI.
-struct MsCmdUI {
-    const void* const* vfptr;   // +0x00
-    UINT     m_nID;             // +0x08
-    int      m_nIndex;          // +0x0c
-    void*    m_pMenu;           // +0x10
-    void*    m_pSubMenu;        // +0x18
-    void*    m_pOther;          // +0x20  (the CToolBar)
-    BOOL     m_bEnableChanged;  // +0x28
-    BOOL     m_bContinueRouting;// +0x2c
-    UINT     m_nIndexMax;       // +0x30
-    void*    m_pParentMenu;     // +0x38
-};
-static_assert(sizeof(MsCmdUI) == 0x40, "retail CCmdUI is 0x40 bytes");
-static_assert(offsetof(MsCmdUI, m_nID) == 0x08 && offsetof(MsCmdUI, m_nIndex) == 0x0c &&
-              offsetof(MsCmdUI, m_pOther) == 0x20 && offsetof(MsCmdUI, m_bEnableChanged) == 0x28 &&
-              offsetof(MsCmdUI, m_nIndexMax) == 0x30 && offsetof(MsCmdUI, m_pParentMenu) == 0x38,
-              "retail CCmdUI offsets");
+// Symbol: ?OnSetSizeHelper@CToolBar@@IEAA_JAEAVCSize@@_J@Z
+extern "C" __int64 MS_ABI impl__OnSetSizeHelper_CToolBar__IEAA_JAEAVCSize___J_Z(CToolBar* pThis, CSize* pSize, __int64 lParam)
+{
+    return SetControlSize(pThis, *pSize, lParam);
+}
 
-// CToolCmdUI::Enable(BOOL), retail 0x1dd420 (mfc140u), transcribed:
-//     m_bEnableChanged = TRUE;                                        // +0x28
-//     CToolBar* pToolBar = (CToolBar*)m_pOther;                       // +0x20, no NULL check
-//     UINT nNewStyle = pToolBar->GetButtonStyle(m_nIndex) & ~TBBS_DISABLED;   // btr $0x12
-//     if (!bOn) { nNewStyle &= ~TBBS_PRESSED; nNewStyle |= TBBS_DISABLED; }   // btr $0x11; bts $0x12
-//     pToolBar->SetButtonStyle(m_nIndex, nNewStyle);                  // tail jump 0x1dbe00
-void MS_ABI CmdUI_Enable(MsCmdUI* self, int bOn) {
-    self->m_bEnableChanged = TRUE;
-    CToolBar* pToolBar = static_cast<CToolBar*>(self->m_pOther);
-    if (pToolBar == nullptr) return;   // retail would fault
-    UINT nNewStyle = TbGetButtonStyle(pToolBar, self->m_nIndex) & ~kTBBS_DISABLED;
-    if (!bOn) {
-        nNewStyle &= ~kTBBS_PRESSED;
-        nNewStyle |= kTBBS_DISABLED;
-    }
-    TbSetButtonStyle(pToolBar, self->m_nIndex, nNewStyle);
+// Symbol: ?OnSetButtonSize@CToolBar@@IEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnSetButtonSize_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64, __int64 lParam)
+{
+    return SetControlSize(pThis, pThis->m_sizeButton, lParam);
 }
-// CToolCmdUI::SetCheck(int), retail 0x1dd480 (mfc140u), transcribed:
-//     UINT nNewStyle = pToolBar->GetButtonStyle(m_nIndex) & ~(TBBS_CHECKED | TBBS_INDETERMINATE);  // & 0xffeeffff
-//     if (nCheck == 1) nNewStyle |= TBBS_CHECKED;
-//     else if (nCheck == 2) nNewStyle |= TBBS_INDETERMINATE;
-//     pToolBar->SetButtonStyle(m_nIndex, nNewStyle | TBBS_CHECKBOX);  // or $0x2; tail jump 0x1dbe00
-void MS_ABI CmdUI_SetCheck(MsCmdUI* self, int nCheck) {
-    CToolBar* pToolBar = static_cast<CToolBar*>(self->m_pOther);
-    if (pToolBar == nullptr) return;   // retail would fault
-    UINT nNewStyle = TbGetButtonStyle(pToolBar, self->m_nIndex) & ~(kTBBS_CHECKED | kTBBS_INDETERMINATE);
-    if (nCheck == 1) nNewStyle |= kTBBS_CHECKED;
-    else if (nCheck == 2) nNewStyle |= kTBBS_INDETERMINATE;
-    TbSetButtonStyle(pToolBar, self->m_nIndex, nNewStyle | kTBBS_CHECKBOX);
-}
-// Slot 2 is CCmdUI::SetRadio (0x1dea90, mfc140u), which first calls the
-// SetCheck virtual (slot 1) with (bOn != 0) and then does menu work only when
-// m_pMenu != NULL && m_pSubMenu == NULL.  m_pMenu is always NULL in the
-// toolbar's CmdUI, so only the SetCheck forward is transcribed.
-void MS_ABI CmdUI_SetRadio(MsCmdUI* self, int bOn) { CmdUI_SetCheck(self, bOn ? 1 : 0); }
-// Slot 3, CToolCmdUI::SetText, resolves to 0x27d0 (mfc140u), a bare `ret`
-// shared by many empty functions: the toolbar ignores text updates.
-void MS_ABI CmdUI_SetText(MsCmdUI* /*self*/, const wchar_t* /*lpszText*/) {}
-const void* const g_msToolCmdUIVtbl[4] = {
-    reinterpret_cast<const void*>(&CmdUI_Enable),
-    reinterpret_cast<const void*>(&CmdUI_SetCheck),
-    reinterpret_cast<const void*>(&CmdUI_SetRadio),
-    reinterpret_cast<const void*>(&CmdUI_SetText),
-};
-} // namespace
 
-CSize CToolBar::CalcDynamicLayout(int length, DWORD mode) {
-    if (length == -1 && !(mode & (kLM_MRUWIDTH | kLM_COMMIT)) &&
-        (mode & (kLM_HORZDOCK | kLM_VERTDOCK))) {
-        return CalcFixedLayout(mode & kLM_STRETCH, mode & kLM_HORZDOCK);
-    }
-    return CalculateToolbarLayout(this, mode, length);
+// Symbol: ?OnSetBitmapSize@CToolBar@@IEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnSetBitmapSize_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64 /*wParam*/, __int64 lParam)
+{
+    return SetControlSize(pThis, pThis->m_sizeImage, lParam);
 }
+
+// The control takes a new font or new settings.
+// Symbol: ?OnPreserveZeroBorderHelper@CToolBar@@IEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z(
+    CToolBar* pThis, unsigned __int64, __int64)
+{
+    return CalculateWithoutBorders(pThis);
+}
+
+// The control takes a new image list. The buttons must not grow for their arrows.
+// Symbol: ?OnPreserveSizingPolicyHelper@CToolBar@@IEAA_J_K_J@Z
+extern "C" __int64 MS_ABI impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64, __int64)
+{
+    if (!HasNewControls()) return pThis->Default();
+
+    std::vector<UINT> styles(std::max<int>(static_cast<int>(pThis->SendMessageW(TB_BUTTONCOUNT)), 0));
+    for (size_t i = 0; i < styles.size(); ++i) {
+        const int index = static_cast<int>(i);
+        styles[i] = pThis->GetButtonStyle(index);
+        pThis->SetButtonStyle(index, styles[i] & ~TBSTYLE_DROPDOWN);
+    }
+    const LRESULT result = pThis->Default();
+    for (size_t i = 0; i < styles.size(); ++i) pThis->SetButtonStyle(static_cast<int>(i), styles[i]);
+    return result;
+}
+
+// ---------------------------------------------------------------------------
+// Resources and images
+
+BOOL CToolBar::LoadToolBar(UINT id) {
+    return LoadToolBar(MAKEINTRESOURCEW(id));
+}
+
+BOOL CToolBar::LoadToolBar(const wchar_t* name) {
+    if (!name) return FALSE;
+    const HINSTANCE instance = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_TOOLBAR);
+    const HRSRC resource = ::FindResourceW(instance, name, RT_TOOLBAR);
+    const HGLOBAL global = resource ? ::LoadResource(instance, resource) : nullptr;
+    const auto* data = global ? static_cast<const ToolBarData*>(::LockResource(global)) : nullptr;
+    const DWORD size = data ? ::SizeofResource(instance, resource) : 0;
+    if (size < sizeof(ToolBarData) || (size - sizeof(ToolBarData)) / sizeof(WORD) < data->count) return FALSE;
+
+    const std::vector<UINT> ids(data->Items(), data->Items() + data->count);
+    if (!SetButtons(ids.data(), data->count)) return FALSE;
+    SetSizes({data->width + imageMarginX, data->height + imageMarginY}, {data->width, data->height});
+    return LoadBitmap(name);
+}
+
+// Symbol: ?LoadBitmapW@CToolBar@@QEAAHPEB_W@Z
+extern "C" int MS_ABI impl__LoadBitmapW_CToolBar__QEAAHPEB_W_Z(CToolBar* bar, const wchar_t* name) {
+    return bar && bar->LoadBitmap(name);
+}
+
+BOOL CToolBar::LoadBitmap(UINT id) {
+    return LoadBitmap(MAKEINTRESOURCEW(id));
+}
+
+BOOL CToolBar::LoadBitmap(const wchar_t* name) {
+    if (!name) return FALSE;
+    const HINSTANCE instance = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_BITMAP);
+    const HRSRC resource = ::FindResourceW(instance, name, RT_BITMAP);
+    const HBITMAP bitmap = resource ? LoadImages(instance, resource) : nullptr;
+    if (!bitmap) return FALSE;
+    if (!ReplaceImages(this, bitmap)) {
+        ::DeleteObject(bitmap);
+        return FALSE;
+    }
+    m_hInstImageWell = instance;    // For new system colors.
+    m_hRsrcImageWell = resource;
+    return TRUE;
+}
+
+BOOL CToolBar::SetBitmap(HBITMAP bitmap) {
+    m_hInstImageWell = nullptr;
+    m_hRsrcImageWell = nullptr;
+    return ReplaceImages(this, bitmap);
+}
+
+// Symbol: ?AddReplaceBitmap@CToolBar@@QEAAHPEAUHBITMAP__@@@Z
+extern "C" int MS_ABI impl__AddReplaceBitmap_CToolBar__QEAAHPEAUHBITMAP_____Z(
+    CToolBar* bar, HBITMAP bitmap) {
+    return ReplaceImages(bar, bitmap);
+}
+
+// Symbol: ?OnSysColorChange@CToolBar@@IEAAXXZ
+extern "C" void MS_ABI impl__OnSysColorChange_CToolBar__IEAAXXZ(CToolBar* bar) {
+    if (!bar->m_hInstImageWell || !bar->m_hbmImageWell) return;
+    const HBITMAP bitmap = LoadImages(static_cast<HINSTANCE>(bar->m_hInstImageWell),
+                                      static_cast<HRSRC>(bar->m_hRsrcImageWell));
+    if (bitmap && !ReplaceImages(bar, bitmap)) ::DeleteObject(bitmap);
+}
+
+// ---------------------------------------------------------------------------
+// Buttons
+
+BOOL CToolBar::SetButtons(const UINT* ids, int count) {
+    for (int i = CountButtons(this); i > 0; --i) Control(this, TB_DELETEBUTTON);
+
+    int image = 0;
+    const int separator = GetStyle() & TBSTYLE_FLAT ? flatSeparatorWidth : separatorWidth;
+    for (int i = 0; i < count; ++i) {
+        Button button = NewButton();
+        if (ids) {
+            button.idCommand = ids[i];
+            if (ids[i] == ID_SEPARATOR) {
+                button.fsStyle = TBSTYLE_SEP;
+                button.iBitmap = separator;
+            } else {
+                button.iBitmap = image++;
+            }
+        }
+        if (!Control(this, TB_ADDBUTTONSA, 1, reinterpret_cast<LPARAM>(&button))) return FALSE;
+    }
+    m_nCount = CountButtons(this);
+    m_bDelayedButtonLayout = TRUE;
+    return TRUE;
+}
+
+int CToolBar::CommandToIndex(UINT id) const {
+    return m_hWnd ? static_cast<int>(Control(this, TB_COMMANDTOINDEX, id)) : -1;
+}
+
+UINT CToolBar::GetItemID(int index) const {
+    Button button;
+    GetButton(this, index, button);
+    return button.idCommand;
+}
+
+void CToolBar::GetItemRect(int index, LPRECT rect) const {
+    if (m_bDelayedButtonLayout) LayoutNow(const_cast<CToolBar*>(this));
+    if (!Control(this, TB_GETITEMRECT, index, reinterpret_cast<LPARAM>(rect))) ::SetRectEmpty(rect);
+}
+
+UINT CToolBar::GetButtonStyle(int index) const {
+    Button button;
+    return GetButton(this, index, button) ? StyleOf(button) : 0;
+}
+
+void CToolBar::SetButtonStyle(int index, UINT style) {
+    Button button;
+    if (!GetButton(this, index, button) || StyleOf(button) == style) return;
+    SetStyle(button, style);
+    SetButton(this, index, button);
+    m_bDelayedButtonLayout = TRUE;
+}
+
+void CToolBar::GetButtonInfo(int index, UINT& id, UINT& style, int& image) const {
+    Button button;
+    const bool found = GetButton(this, index, button);
+    id = button.idCommand;
+    style = found ? StyleOf(button) : 0;
+    image = button.iBitmap;
+}
+
+// Symbol: ?GetButtonInfo@CToolBar@@QEBAXHAEAI0AEAH@Z
+extern "C" void MS_ABI impl__GetButtonInfo_CToolBar__QEBAXHAEAI0AEAH_Z(
+    const CToolBar* pThis, int nIndex, UINT* pnID, UINT* pnStyle, int* piImage) {
+    pThis->GetButtonInfo(nIndex, *pnID, *pnStyle, *piImage);
+}
+
+BOOL CToolBar::SetButtonInfo(int index, UINT id, UINT style, int image) {
+    Button old;
+    if (!GetButton(this, index, old)) return FALSE;
+    Button button = old;
+    button.idCommand = id;
+    button.iBitmap = image;
+    SetStyle(button, style);
+    if (!Equal(old, button)) {
+        SetButton(this, index, button);
+        m_bDelayedButtonLayout = TRUE;
+    }
+    return TRUE;
+}
+
+// The control has a list of strings. Each text is in it once.
+BOOL CToolBar::SetButtonText(int index, const wchar_t* text) {
+    if (!m_pStringMap) m_pStringMap = new CMapStringToPtr;
+    auto& strings = *static_cast<CMapStringToPtr*>(m_pStringMap);
+    void* number = nullptr;
+    if (!strings.Lookup(text, number)) {
+        std::vector<wchar_t> list(text, text + std::wcslen(text));
+        list.resize(list.size() + 2);    // An empty string ends the list.
+        const LRESULT added = Control(this, TB_ADDSTRINGW, 0, reinterpret_cast<LPARAM>(list.data()));
+        if (added == -1) return FALSE;
+        number = reinterpret_cast<void*>(added);
+        strings.SetAt(text, number);
+    }
+
+    Button button;
+    if (!GetButton(this, index, button)) return FALSE;
+    button.iString = reinterpret_cast<INT_PTR>(number);
+    SetButton(this, index, button);
+    m_bDelayedButtonLayout = TRUE;
+    return TRUE;
+}
+
+CString CToolBar::GetButtonText(int index) const {
+    CString text;
+    GetButtonText(index, text);
+    return text;
+}
+
+void CToolBar::GetButtonText(int index, CString& text) const {
+    text.Empty();
+    Button button;
+    if (!m_pStringMap || !GetButton(this, index, button)) return;
+    auto& strings = *static_cast<CMapStringToPtr*>(m_pStringMap);
+    for (auto position = strings.GetStartPosition(); position;) {
+        CString string;
+        void* number;
+        strings.GetNextAssoc(position, string, number);
+        if (reinterpret_cast<INT_PTR>(number) == button.iString) {
+            text = string;
+            return;
+        }
+    }
+}
+
+// Symbol: ?GetButtonText@CToolBar@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
+extern "C" CString* MS_ABI impl__GetButtonText_CToolBar__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
+    const CToolBar* pThis, CString* pRet, int nIndex) {
+    return new (pRet) CString(pThis->GetButtonText(nIndex));
+}
+
+// Symbol: ?GetButtonText@CToolBar@@QEBAXHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
+extern "C" void MS_ABI impl__GetButtonText_CToolBar__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
+    const CToolBar* pThis, int nIndex, CString* pStr) {
+    pThis->GetButtonText(nIndex, *pStr);
+}
+
+// Symbol: ?get_accName@CToolBar@@UEAAJUtagVARIANT@@PEAPEA_W@Z
+extern "C" long MS_ABI impl__get_accName_CToolBar__UEAAJUtagVARIANT__PEAPEA_W_Z(
+    CToolBar* pThis, VARIANT varChild, wchar_t** pszName)
+{
+    return pThis->CToolBar::get_accName(varChild, pszName);
+}
+
+// The name of a button is the text of its tool tip, the second line of the
+// string of the command.
+HRESULT CToolBar::get_accName(VARIANT child, BSTR* name) {
+    if (!name) return E_INVALIDARG;
+    *name = nullptr;
+    if (child.vt != VT_I4) return E_INVALIDARG;
+    if (child.lVal == CHILDID_SELF) {
+        std::vector<wchar_t> title(GetWindowTextLengthW() + 1);
+        GetWindowTextW(title.data(), static_cast<int>(title.size()));
+        *name = ::SysAllocString(title.data());
+        return *name ? S_OK : E_OUTOFMEMORY;
+    }
+
+    Button button;
+    if (child.lVal < 1 || !GetButton(this, child.lVal - 1, button)) return E_INVALIDARG;
+    CString text, tip;
+    if (text.LoadStringW(button.idCommand)) impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(tip, text, 1, L'\n');
+    else tip = GetButtonText(child.lVal - 1);
+    *name = ::SysAllocString(tip);
+    return *name ? S_OK : E_OUTOFMEMORY;
+}
+
+// ---------------------------------------------------------------------------
+// Layout
 
 CSize CToolBar::CalcFixedLayout(BOOL stretch, BOOL horizontal) {
-    const DWORD mode = (stretch ? kLM_STRETCH : 0) | (horizontal ? kLM_HORZ : 0);
-    return CalculateToolbarLayout(this, mode, -1);
-}
-
-// Symbol: ?CalcDynamicLayout@CToolBar@@UEAA?AVCSize@@HK@Z
-extern "C" CSize* MS_ABI impl__CalcDynamicLayout_CToolBar__UEAA_AVCSize__HK_Z(
-    CToolBar* pThis, CSize* result, int length, DWORD mode) {
-    return new (result) CSize(pThis->CToolBar::CalcDynamicLayout(length, mode));
+    return CalculateLayout(this, (stretch ? layoutStretch : 0) | (horizontal ? layoutHorizontal : 0), -1);
 }
 
 // Symbol: ?CalcFixedLayout@CToolBar@@UEAA?AVCSize@@HH@Z
@@ -580,10 +820,24 @@ extern "C" CSize* MS_ABI impl__CalcFixedLayout_CToolBar__UEAA_AVCSize__HH_Z(
     return new (result) CSize(pThis->CToolBar::CalcFixedLayout(stretch, horizontal));
 }
 
+CSize CToolBar::CalcDynamicLayout(int length, DWORD mode) {
+    // The size in a dock bar is a fixed one, which a program can override.
+    if (length == -1 && !(mode & (layoutMruWidth | layoutCommit)) &&
+        (mode & (layoutHorizontalDock | layoutVerticalDock)))
+        return CalcFixedLayout(mode & layoutStretch, mode & layoutHorizontalDock);
+    return CalculateLayout(this, mode, length);
+}
+
+// Symbol: ?CalcDynamicLayout@CToolBar@@UEAA?AVCSize@@HK@Z
+extern "C" CSize* MS_ABI impl__CalcDynamicLayout_CToolBar__UEAA_AVCSize__HK_Z(
+    CToolBar* pThis, CSize* result, int length, DWORD mode) {
+    return new (result) CSize(pThis->CToolBar::CalcDynamicLayout(length, mode));
+}
+
 // Symbol: ?CalcLayout@CToolBar@@IEAA?AVCSize@@KH@Z
 extern "C" CSize* MS_ABI impl__CalcLayout_CToolBar__IEAA_AVCSize__KH_Z(
     CToolBar* pThis, CSize* result, DWORD mode, int length) {
-    return new (result) CSize(CalculateToolbarLayout(pThis, mode, length));
+    return new (result) CSize(CalculateLayout(pThis, mode, length));
 }
 
 // Symbol: ?CalcSize@CToolBar@@IEAA?AVCSize@@PEAU_TBBUTTON@@H@Z
@@ -591,285 +845,7 @@ extern "C" CSize* MS_ABI impl__CalcSize_CToolBar__IEAA_AVCSize__PEAU_TBBUTTON__H
     CToolBar* pThis, CSize* result, TBBUTTON* buttons, int count) {
     return new (result) CSize(MeasureButtons(pThis, buttons, count));
 }
-// Symbol: ?get_accName@CToolBar@@UEAAJUtagVARIANT@@PEAPEA_W@Z
-extern "C" long MS_ABI impl__get_accName_CToolBar__UEAAJUtagVARIANT__PEAPEA_W_Z(
-    CToolBar* pThis, VARIANT varChild, wchar_t** pszName) {
-    if (!pszName) return E_POINTER;
-    *pszName = nullptr;
-    int index = (varChild.vt == VT_I4) ? (int)varChild.lVal - 1 : -1;
-    CString text = pThis && index >= 0 ? pThis->GetButtonText(index) : CString(L"Toolbar");
-    *pszName = ::SysAllocString((const wchar_t*)text);
-    return *pszName ? S_OK : E_OUTOFMEMORY;
-}
-// Symbol: ?GetRuntimeClass@CToolBar@@UEBAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CToolBar__UEBAPEAUCRuntimeClass__XZ(const CToolBar* pThis) {
-    return pThis ? pThis->CToolBar::GetRuntimeClass() : CToolBar::GetThisClass();
-}
-// Symbol: ?GetThisClass@CToolBar@@SAPEAUCRuntimeClass@@XZ
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CToolBar__SAPEAUCRuntimeClass__XZ() {
-    return CToolBar::GetThisClass();
-}
-// Symbol: ?Layout@CToolBar@@IEAAXXZ
-extern "C" void MS_ABI impl__Layout_CToolBar__IEAAXXZ(CToolBar* bar) {
-    bar->m_bDelayedButtonLayout = FALSE;
-    constexpr DWORD floatingDynamic = CBRS_FLOATING | CBRS_SIZE_DYNAMIC;
-    const DWORD style = bar->m_dwStyle;
-    DWORD mode = kLM_COMMIT;
-    if ((style & floatingDynamic) == floatingDynamic) {
-        mode |= kLM_HORZ | kLM_MRUWIDTH;
-    } else if (style & CBRS_ORIENT_HORZ) {
-        mode |= kLM_HORZ | kLM_HORZDOCK;
-    } else {
-        mode |= kLM_VERTDOCK;
-    }
-    bar->CalcDynamicLayout(0, mode);
-}
 
-void CToolBar::OnBarStyleChange(DWORD oldStyle, DWORD newStyle) {
-    if (m_hWnd && ((oldStyle ^ newStyle) & CBRS_BORDER_ANY)) {
-        ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
-                       SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    }
-    m_bDelayedButtonLayout = TRUE;
-}
-
-// Symbol: ?OnBarStyleChange@CToolBar@@UEAAXKK@Z
-extern "C" void MS_ABI impl__OnBarStyleChange_CToolBar__UEAAXKK_Z(
-    CToolBar* pThis, DWORD oldStyle, DWORD newStyle) {
-    if (pThis) pThis->CToolBar::OnBarStyleChange(oldStyle, newStyle);
-}
-// Symbol: ?OnEraseBkgnd@CToolBar@@IEAAHPEAVCDC@@@Z
-extern "C" int MS_ABI impl__OnEraseBkgnd_CToolBar__IEAAHPEAVCDC___Z(CToolBar* pThis, CDC* pDC) {
-    return pThis ? static_cast<int>(pThis->Default()) : FALSE;
-}
-extern "C" void MS_ABI impl__CalcInsideRect_CControlBar__UEBAXAEAVCRect__H_Z(const CControlBar*, CRect&, int);
-// Symbol: ?OnNcCalcSize@CToolBar@@IEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
-extern "C" void MS_ABI impl__OnNcCalcSize_CToolBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
-    CToolBar* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp) {
-    // The borders of a control bar are drawn outside the client area.
-    if (!pThis || !lpncsp) return;
-    CRect inside(0, 0, 0, 0);
-    pThis->CalcInsideRect(inside, (pThis->GetBarStyle() & CBRS_ORIENT_HORZ) != 0);
-    lpncsp->rgrc[0].left += inside.left;
-    lpncsp->rgrc[0].top += inside.top;
-    lpncsp->rgrc[0].right += inside.right;
-    lpncsp->rgrc[0].bottom += inside.bottom;
-}
-// Symbol: ?OnNcCreate@CToolBar@@IEAAHPEAUtagCREATESTRUCTW@@@Z
-extern "C" int MS_ABI impl__OnNcCreate_CToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(CToolBar* pThis, CREATESTRUCTW* lpCreateStruct) {
-    if (!pThis || !pThis->GetSafeHwnd() || !lpCreateStruct) return FALSE;
-    if (!TbDefWindowProc(pThis, WM_NCCREATE, 0, reinterpret_cast<LPARAM>(lpCreateStruct))) return FALSE;
-    if (pThis->m_hWndOwner)
-        TbDefWindowProc(pThis, TB_SETPARENT, reinterpret_cast<WPARAM>(pThis->m_hWndOwner), 0);
-    TbDefWindowProc(pThis, TB_BUTTONSTRUCTSIZE, sizeof(::TBBUTTON), 0);
-    return TRUE;
-}
-// Symbol: ?OnNcHitTest@CToolBar@@IEAA_JVCPoint@@@Z
-extern "C" __int64 MS_ABI impl__OnNcHitTest_CToolBar__IEAA_JVCPoint___Z(CToolBar* pThis, CPoint point) {
-    return HTCLIENT;
-}
-namespace {
-// Version 6 of the controls sizes buttons with a drop-down arrow differently.
-// The arrows are off while the control works out the size of its buttons.
-class HiddenArrows {
-public:
-    explicit HiddenArrows(HWND bar) : bar_(bar) {
-        if (ComCtlVersion() < kVERSION_6 || !::IsWindow(bar)) return;
-        const auto style = static_cast<DWORD>(::SendMessageW(bar, kTB_GETEXTENDEDSTYLE, 0, 0));
-        style_ = static_cast<DWORD>(::SendMessageW(bar, kTB_SETEXTENDEDSTYLE, 0, style & ~DWORD(TBSTYLE_EX_DRAWDDARROWS)));
-    }
-    ~HiddenArrows() {
-        if (style_ && ::IsWindow(bar_)) ::SendMessageW(bar_, kTB_SETEXTENDEDSTYLE, 0, style_);
-    }
-    HiddenArrows(const HiddenArrows&) = delete;
-    HiddenArrows& operator=(const HiddenArrows&) = delete;
-private:
-    HWND bar_;
-    DWORD style_ = 0;
-};
-}
-// The control takes a new image list.
-// Symbol: ?OnPreserveSizingPolicyHelper@CToolBar@@IEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64, __int64) {
-    if (!pThis) return 0;
-    const HiddenArrows hidden(pThis->GetSafeHwnd());
-    return impl__Default_CWnd__IEAA_JXZ(pThis);
-}
-// The control takes a new font or new settings. It measures flat buttons without a border.
-// Symbol: ?OnPreserveZeroBorderHelper@CToolBar@@IEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z(
-    CToolBar* pThis, unsigned __int64, __int64) {
-    if (!pThis) return 0;
-    const DWORD style = impl__GetStyle_CWnd__QEBAKXZ(pThis);
-    const BOOL modified = impl__ModifyStyle_CWnd__QEAAHKKI_Z(pThis, 0, TBSTYLE_TRANSPARENT | TBSTYLE_FLAT, 0);
-    const __int64 result = impl__Default_CWnd__IEAA_JXZ(pThis);
-    if (modified) ::SetWindowLongW(pThis->m_hWnd, GWL_STYLE, static_cast<LONG>(style));
-    return result;
-}
-// Transcribed from retail CToolBar::OnSetButtonSize, RVA 0x1dced0 (mfc140u;
-// TB_SETBUTTONSIZE handler):
-//     return OnSetSizeHelper(m_sizeButton, lParam);     // lea 0x16c(%rcx),%rdx; tail jump 0x1dcef0
-// (Replaces an earlier body that called SetSizes, which re-sends
-// TB_SETBUTTONSIZE from inside the TB_SETBUTTONSIZE handler.)
-// Symbol: ?OnSetButtonSize@CToolBar@@IEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnSetButtonSize_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64, __int64 lParam) {
-    if (pThis == nullptr) return 0;
-    return impl__OnSetSizeHelper_CToolBar__IEAA_JAEAVCSize___J_Z(
-        pThis, reinterpret_cast<CSize*>(&pThis->m_sizeButton), lParam);
-}
-// Transcribed from retail CToolBar::OnSetSizeHelper, RVA 0x1dcef0 (mfc140u):
-//     BOOL bModify = FALSE;  DWORD dwStyle = 0;  DWORD dwStyleEx = 0;
-//     if (_afxComCtlVersion >= VERSION_IE4) {                   // 0x40047, signed compare
-//         dwStyle = GetStyle();                                  // 0x2a9690
-//         bModify = ModifyStyle(0, TBSTYLE_TRANSPARENT | TBSTYLE_FLAT);   // 0x8800; 0x2a96f0
-//         if (_afxComCtlVersion >= VERSION_6 && ::IsWindow(GetSafeHwnd())) {   // 0x60000
-//             DWORD ex = ::SendMessage(m_hWnd, TB_GETEXTENDEDSTYLE, 0, 0);
-//             dwStyleEx = ::SendMessage(m_hWnd, TB_SETEXTENDEDSTYLE, 0, ex & ~TBSTYLE_EX_DRAWDDARROWS);
-//         }                                                      // (dwStyleEx = the previous extended style)
-//     }
-//     LRESULT lResult = Default();                               // 0x28ac80
-//     if (lResult) size = DWORD(lParam);                         // cx = (short)LOWORD, cy = (short)HIWORD
-//     if (bModify) ::SetWindowLong(m_hWnd, GWL_STYLE, dwStyle);
-//     if (dwStyleEx) ::SendMessage(m_hWnd, TB_SETEXTENDEDSTYLE, 0, dwStyleEx);
-//     return lResult;
-// IAT slots resolved in mfc140u: IsWindow, SendMessageW, SetWindowLongW.
-// (Replaces an earlier body that always wrote *pSize into m_sizeButton.)
-// Symbol: ?OnSetSizeHelper@CToolBar@@IEAA_JAEAVCSize@@_J@Z
-extern "C" __int64 MS_ABI impl__OnSetSizeHelper_CToolBar__IEAA_JAEAVCSize___J_Z(CToolBar* pThis, CSize* pSize, __int64 lParam) {
-    if (pThis == nullptr || pSize == nullptr) return 0;
-    BOOL bModify = FALSE;
-    DWORD dwStyle = 0;
-    DWORD dwStyleEx = 0;
-    if (ComCtlVersion() >= kVERSION_IE4) {
-        dwStyle = impl__GetStyle_CWnd__QEBAKXZ(pThis);
-        bModify = impl__ModifyStyle_CWnd__QEAAHKKI_Z(pThis, 0, TBSTYLE_TRANSPARENT | TBSTYLE_FLAT, 0);
-        if (ComCtlVersion() >= kVERSION_6 && ::IsWindow(pThis->GetSafeHwnd())) {
-            const LRESULT ex = ::SendMessageW(pThis->m_hWnd, kTB_GETEXTENDEDSTYLE, 0, 0);
-            dwStyleEx = static_cast<DWORD>(::SendMessageW(
-                pThis->m_hWnd, kTB_SETEXTENDEDSTYLE, 0,
-                ex & static_cast<LPARAM>(0xfffffffeu) /* ~TBSTYLE_EX_DRAWDDARROWS */));
-        }
-    }
-    const __int64 lResult = impl__Default_CWnd__IEAA_JXZ(pThis);
-    if (lResult) {
-        pSize->cx = static_cast<short>(LOWORD(static_cast<DWORD>(lParam)));
-        pSize->cy = static_cast<short>(HIWORD(static_cast<DWORD>(lParam)));
-    }
-    if (bModify) ::SetWindowLongW(pThis->m_hWnd, GWL_STYLE, static_cast<LONG>(dwStyle));
-    if (dwStyleEx) ::SendMessageW(pThis->m_hWnd, kTB_SETEXTENDEDSTYLE, 0, static_cast<LPARAM>(dwStyleEx));
-    return lResult;
-}
-// Symbol: ?OnSysColorChange@CToolBar@@IEAAXXZ
-extern "C" void MS_ABI impl__OnSysColorChange_CToolBar__IEAAXXZ(CToolBar* bar) {
-    if (!bar || !bar->m_hInstImageWell || !bar->m_hbmImageWell) return;
-
-    HBITMAP bitmap = impl__AfxLoadSysColorBitmap__YAPEAUHBITMAP____PEAUHINSTANCE____PEAUHRSRC____H_Z(
-        static_cast<HINSTANCE>(bar->m_hInstImageWell), static_cast<HRSRC>(bar->m_hRsrcImageWell), FALSE);
-    if (bitmap && !impl__AddReplaceBitmap_CToolBar__QEAAHPEAUHBITMAP_____Z(bar, bitmap)) {
-        ::DeleteObject(bitmap);
-    }
-}
-// Symbol: ?OnToolHitTest@CToolBar@@UEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
-extern "C" __int64 MS_ABI impl__OnToolHitTest_CToolBar__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
-    const CToolBar* pThis, CPoint point, TOOLINFOW* pTI) {
-    if (!pThis || !pThis->GetSafeHwnd()) return -1;
-    int count = (int)::SendMessageW(pThis->GetSafeHwnd(), TB_BUTTONCOUNT, 0, 0);
-    for (int i = 0; i < count; ++i) {
-        RECT rc = {};
-        if (::SendMessageW(pThis->GetSafeHwnd(), TB_GETITEMRECT, i, (LPARAM)&rc) && ::PtInRect(&rc, POINT{point.x, point.y})) {
-            if (pTI) {
-                pTI->hwnd = pThis->GetSafeHwnd();
-                pTI->uId = (UINT_PTR)pThis->GetItemID(i);
-                pTI->rect = rc;
-            }
-            return i;
-        }
-    }
-    return -1;
-}
-INT_PTR CToolBar::OnToolHitTest(CPoint point, TOOLINFOW* info) const {
-    return impl__OnToolHitTest_CToolBar__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(this, point, info);
-}
-
-// Transcribed from retail CToolBar::OnUpdateCmdUI, RVA 0x1dd4f0 (mfc140u):
-//     CToolCmdUI state;                                  // vftable 0x3227e8; CCmdUI ctor inlined (all zero)
-//     state.m_pOther = this;
-//     state.m_nIndexMax = (UINT)DefWindowProc(TB_BUTTONCOUNT, 0, 0);   // vslot 73
-//     for (state.m_nIndex = 0; state.m_nIndex < state.m_nIndexMax; state.m_nIndex++) {
-//         TBBUTTON button;  _GetButton(state.m_nIndex, &button);        // 0x1dba60
-//         state.m_nID = button.idCommand;
-//         if (button.fsStyle & TBSTYLE_SEP) continue;                   // ignore separators
-//         // allow reflections
-//         if (CWnd::OnCmdMsg(0, MAKELONG(CN_UPDATE_COMMAND_UI, WM_COMMAND + WM_REFLECT_BASE), &state, NULL))
-//             continue;                                                 // 0x1de460 = CCmdTarget::OnCmdMsg, direct call
-//         // allow the toolbar itself to have update handlers
-//         if (CWnd::OnCmdMsg(state.m_nID, CN_UPDATE_COMMAND_UI, &state, NULL))
-//             continue;
-//         // allow the owner to process the update -- CCmdUI::DoUpdate(pTarget, bDisableIfNoHndler) inlined:
-//         if (state.m_nID == 0 || LOWORD(state.m_nID) == 0xFFFF) continue;
-//         ENSURE_ARG(pTarget != NULL);                                  // AfxThrowInvalidArgException, 0x227720
-//         state.m_bEnableChanged = FALSE;
-//         pTarget->OnCmdMsg(state.m_nID, CN_UPDATE_COMMAND_UI, &state, NULL);          // vslot 5
-//         if (bDisableIfNoHndler && !state.m_bEnableChanged) {
-//             AFX_CMDHANDLERINFO info;  info.pTarget = NULL;
-//             BOOL bHandler = pTarget->OnCmdMsg(state.m_nID, CN_COMMAND, &state, &info);   // vslot 5
-//             state.Enable(bHandler);    // vtable slot 0; devirtualised to CToolCmdUI::Enable when it matches
-//         }
-//     }
-//     // update the dialog controls added to the toolbar
-//     UpdateDialogControls(pTarget, bDisableIfNoHndler);                 // 0x291460
-// Here the vtable is g_msToolCmdUIVtbl, so state.Enable is CmdUI_Enable.
-// Symbol: ?OnUpdateCmdUI@CToolBar@@UEAAXPEAVCFrameWnd@@H@Z
-extern "C" void MS_ABI impl__OnUpdateCmdUI_CToolBar__UEAAXPEAVCFrameWnd__H_Z(CToolBar* pThis, CFrameWnd* pTarget, int bDisableIfNoHndler) {
-    if (pThis == nullptr) return;
-    MsCmdUI state;
-    std::memset(&state, 0, sizeof(state));
-    state.vfptr = g_msToolCmdUIVtbl;
-    state.m_pOther = pThis;
-    state.m_nIndexMax = static_cast<UINT>(TbDefWindowProc(pThis, kTB_BUTTONCOUNT, 0, 0));
-    for (state.m_nIndex = 0; static_cast<UINT>(state.m_nIndex) < state.m_nIndexMax; ++state.m_nIndex) {
-        ::TBBUTTON button;
-        TbGetButton(pThis, state.m_nIndex, &button);
-        state.m_nID = static_cast<UINT>(button.idCommand);
-        if (button.fsStyle & TBSTYLE_SEP) continue;
-        if (openmfc::detail::Virtual<5>(impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z)(pThis, 0, kReflectUpdateCode, &state, nullptr)) {
-            continue;
-        }
-        if (openmfc::detail::Virtual<5>(impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z)(pThis, state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr)) {
-            continue;
-        }
-        if (state.m_nID == 0 || static_cast<WORD>(state.m_nID) == 0xFFFF) continue;
-        if (pTarget == nullptr) { impl__AfxThrowInvalidArgException__YAXXZ(); return; }
-        state.m_bEnableChanged = FALSE;
-        pTarget->OnCmdMsg(state.m_nID, kCN_UPDATE_COMMAND_UI, &state, nullptr);
-        if (bDisableIfNoHndler && !state.m_bEnableChanged) {
-            AFX_CMDHANDLERINFO info{};
-            const BOOL bHandler = pTarget->OnCmdMsg(state.m_nID, kCN_COMMAND, &state, &info);
-            CmdUI_Enable(&state, bHandler);
-        }
-    }
-    impl__UpdateDialogControls_CWnd__QEAAXPEAVCCmdTarget__H_Z(pThis, pTarget, bDisableIfNoHndler);
-}
-void CToolBar::OnUpdateCmdUI(CFrameWnd* target, BOOL disableIfNoHandler) {
-    impl__OnUpdateCmdUI_CToolBar__UEAAXPEAVCFrameWnd__H_Z(this, target, disableIfNoHandler);
-}
-
-extern "C" void MS_ABI impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(CControlBar*, WINDOWPOS*);
-// Symbol: ?OnWindowPosChanging@CToolBar@@IEAAXPEAUtagWINDOWPOS@@@Z
-extern "C" void MS_ABI impl__OnWindowPosChanging_CToolBar__IEAAXPEAUtagWINDOWPOS___Z(CToolBar* pThis, WINDOWPOS* lpWndPos) {
-    // The borders are redrawn with the bar, so the base class need not invalidate them.
-    if (!pThis || !lpWndPos) return;
-    const DWORD style = pThis->m_dwStyle;
-    pThis->m_dwStyle &= ~CBRS_BORDER_ANY;
-    impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(pThis, lpWndPos);
-    pThis->m_dwStyle = style;
-}
-// Symbol: ?SetOwner@CToolBar@@QEAAXPEAVCWnd@@@Z
-extern "C" void MS_ABI impl__SetOwner_CToolBar__QEAAXPEAVCWnd___Z(CToolBar* pThis, CWnd* pOwner) {
-    if (pThis && pThis->GetSafeHwnd()) {
-        ::SetWindowLongPtrW(pThis->GetSafeHwnd(), GWLP_HWNDPARENT, (LONG_PTR)(pOwner ? pOwner->GetSafeHwnd() : nullptr));
-    }
-}
 // Symbol: ?SizeToolBar@CToolBar@@IEAAXPEAU_TBBUTTON@@HHH@Z
 extern "C" void MS_ABI impl__SizeToolBar_CToolBar__IEAAXPEAU_TBBUTTON__HHH_Z(
     CToolBar* bar, TBBUTTON* buttons, int count, int length, BOOL vertical) {
@@ -881,329 +857,146 @@ extern "C" int MS_ABI impl__WrapToolBar_CToolBar__IEAAHPEAU_TBBUTTON__HH_Z(
     CToolBar* bar, TBBUTTON* buttons, int count, int width) {
     return WrapButtons(bar, buttons, count, width);
 }
-// Symbol: ?GetButtonText@CToolBar@@QEBA?AV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@H@Z
-extern "C" CString* MS_ABI impl__GetButtonText_CToolBar__QEBA_AV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__H_Z(
-    const CToolBar* pThis, CString* pRet, int nIndex) {
-    new (pRet) CString(pThis->GetButtonText(nIndex));
-    return pRet;
-}
-// Symbol: ?GetButtonText@CToolBar@@QEBAXHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
-extern "C" void MS_ABI impl__GetButtonText_CToolBar__QEBAXHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
-    const CToolBar* pThis, int nIndex, CString* pStr) {
-    pThis->GetButtonText(nIndex, *pStr);
-}
-CToolBar::CToolBar()
-    : m_hRsrcImageWell(nullptr), m_hInstImageWell(nullptr), m_hbmImageWell(nullptr),
-      m_bDelayedButtonLayout(TRUE), m_pStringMap(nullptr) {
-    // m_nCount and the docking members are inherited from CControlBar (ctor).
-    m_sizeButton.cx = 23;
-    m_sizeButton.cy = 22;
-    m_sizeImage.cx = 16;
-    m_sizeImage.cy = 15;
-    m_cyTopBorder = 3;
-    m_cyBottomBorder = 3;
-    EnableActiveAccessibility();
-}
-CToolBar::~CToolBar() {
-    if (m_hbmImageWell) {
-        ::DeleteObject(m_hbmImageWell);
-        m_hbmImageWell = nullptr;
-    }
-}
-BOOL CToolBar::LoadToolBar(UINT id) {
-    return LoadToolBar(MAKEINTRESOURCEW(id));
+
+// Symbol: ?Layout@CToolBar@@IEAAXXZ
+extern "C" void MS_ABI impl__Layout_CToolBar__IEAAXXZ(CToolBar* bar) {
+    LayoutNow(bar);
 }
 
-BOOL CToolBar::LoadToolBar(const wchar_t* name) {
-    if (!m_hWnd || !name) return FALSE;
-
-    const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_TOOLBAR);
-    const HRSRC resource = ::FindResourceW(module, name, RT_TOOLBAR);
-    constexpr size_t headerWords = 4;
-    constexpr size_t headerSize = headerWords * sizeof(WORD);
-    if (!resource) return FALSE;
-    const size_t resourceSize = ::SizeofResource(module, resource);
-    if (resourceSize < headerSize) return FALSE;
-
-    const HGLOBAL data = ::LoadResource(module, resource);
-    const auto* words = data ? static_cast<const WORD*>(::LockResource(data)) : nullptr;
-    if (!words) return FALSE;
-    const SIZE imageSize{words[1], words[2]};
-    const size_t count = words[3];
-    constexpr int buttonPadding = 7;
-    if (count > (resourceSize - headerSize) / sizeof(WORD) ||
-        imageSize.cx == 0 || imageSize.cy == 0 ||
-        imageSize.cx > SHRT_MAX - buttonPadding || imageSize.cy > SHRT_MAX - buttonPadding) {
-        return FALSE;
-    }
-
-    const std::vector<UINT> ids(words + headerWords, words + headerWords + count);
-    if (!SetButtons(ids.data(), static_cast<int>(count))) return FALSE;
-    SetSizes(SIZE{imageSize.cx + buttonPadding, imageSize.cy + buttonPadding}, imageSize);
-    return LoadBitmap(name);
-}
-
-BOOL CToolBar::LoadBitmap(UINT id) {
-    return LoadBitmap(MAKEINTRESOURCEW(id));
-}
-
-BOOL CToolBar::LoadBitmap(const wchar_t* name) {
-    if (!m_hWnd || !name) return FALSE;
-    const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_BITMAP);
-    const HRSRC resource = ::FindResourceW(module, name, RT_BITMAP);
-    if (!resource) return FALSE;
-    HBITMAP bitmap = impl__AfxLoadSysColorBitmap__YAPEAUHBITMAP____PEAUHINSTANCE____PEAUHRSRC____H_Z(
-        module, resource, FALSE);
-    if (!bitmap) return FALSE;
-    if (!impl__AddReplaceBitmap_CToolBar__QEAAHPEAUHBITMAP_____Z(this, bitmap)) {
-        ::DeleteObject(bitmap);
-        return FALSE;
-    }
-    m_hInstImageWell = module;
-    m_hRsrcImageWell = resource;
-    return TRUE;
-}
-BOOL CToolBar::SetButtons(const UINT* ids, int count) {
-    if (!m_hWnd || count < 0) return FALSE;
-    BOOL success = TRUE;
-    const int previousCount = static_cast<int>(TbDefWindowProc(this, kTB_BUTTONCOUNT, 0, 0));
-    for (int i = 0; i < previousCount && success; ++i) {
-        success = TbDefWindowProc(this, kTB_DELETEBUTTON, 0, 0) != 0;
-    }
-
-    ::TBBUTTON button{};
-    button.fsState = TBSTATE_ENABLED;
-    button.iString = -1;
-    const int separatorWidth = (impl__GetStyle_CWnd__QEBAKXZ(this) & TBSTYLE_FLAT) ||
-                               ComCtlVersion() == kVERSION_IE4 ? 6 : 8;
-    int image = 0;
-    for (int i = 0; i < count && success; ++i) {
-        if (ids) {
-            button.idCommand = static_cast<int>(ids[i]);
-            button.fsStyle = ids[i] == ID_SEPARATOR ? TBSTYLE_SEP : TBSTYLE_BUTTON;
-            button.iBitmap = ids[i] == ID_SEPARATOR ? separatorWidth : image++;
-        }
-        success = TbDefWindowProc(this, TB_ADDBUTTONSA, 1, reinterpret_cast<LPARAM>(&button)) != 0;
-    }
-
-    m_nCount = static_cast<int>(TbDefWindowProc(this, kTB_BUTTONCOUNT, 0, 0));
+void CToolBar::OnBarStyleChange(DWORD oldStyle, DWORD newStyle) {
+    if (m_hWnd && (oldStyle ^ newStyle) & CBRS_BORDER_ANY)
+        ::SetWindowPos(m_hWnd, nullptr, 0, 0, 0, 0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     m_bDelayedButtonLayout = TRUE;
-    return success;
 }
 
-BOOL CToolBar::SetButtonInfo(int index, UINT id, UINT style, int image) {
-    ::TBBUTTON button;
-    if (!TbGetButton(this, index, &button)) return FALSE;
-    const int command = static_cast<int>(id);
-    const BYTE state = static_cast<BYTE>(HIWORD(style));
-    const BYTE type = static_cast<BYTE>(LOWORD(style));
-    if (button.idCommand != command || button.fsState != state || button.fsStyle != type || button.iBitmap != image) {
-        button.idCommand = command;
-        button.fsState = state;
-        button.fsStyle = type;
-        button.iBitmap = image;
-        if (!TbSetButton(this, index, &button)) return FALSE;
-        m_bDelayedButtonLayout = TRUE;
-    }
-    return TRUE;
+// Symbol: ?OnBarStyleChange@CToolBar@@UEAAXKK@Z
+extern "C" void MS_ABI impl__OnBarStyleChange_CToolBar__UEAAXKK_Z(
+    CToolBar* pThis, DWORD oldStyle, DWORD newStyle) {
+    if (pThis) pThis->CToolBar::OnBarStyleChange(oldStyle, newStyle);
 }
 
-void CToolBar::GetButtonInfo(int index, UINT& id, UINT& style, int& image) const {
-    ::TBBUTTON button;
-    if (TbGetButton(this, index, &button)) {
-        id = static_cast<UINT>(button.idCommand);
-        style = MAKELONG(button.fsStyle, button.fsState);
-        image = button.iBitmap;
-    } else {
-        id = 0;
-        style = 0;
-        image = -1;
-    }
-}
-int CToolBar::CommandToIndex(UINT nIDFind) const {
-    if (!m_hWnd) return -1;
-    return (int)::SendMessageW(m_hWnd, TB_COMMANDTOINDEX, nIDFind, 0);
-}
-UINT CToolBar::GetItemID(int nIndex) const {
-    if (!m_hWnd) return 0;
-    TBBUTTON tb = {};
-    if (::SendMessageW(m_hWnd, TB_GETBUTTON, nIndex, (LPARAM)&tb))
-        return tb.idCommand;
-    return 0;
-}
-void CToolBar::GetItemRect(int nIndex, LPRECT lpRect) const {
-    if (!lpRect) return;
-    if (m_bDelayedButtonLayout) impl__Layout_CToolBar__IEAAXXZ(const_cast<CToolBar*>(this));
-    if (!TbDefWindowProc(this, kTB_GETITEMRECT, nIndex, reinterpret_cast<LPARAM>(lpRect))) {
-        ::SetRectEmpty(lpRect);
-    }
-}
-void CToolBar::SetSizes(SIZE sizeButton, SIZE sizeImage) {
-    if (!::IsWindow(m_hWnd)) {
-        m_sizeButton = sizeButton;
-        m_sizeImage = sizeImage;
-        return;
-    }
-    ::SendMessageW(m_hWnd, TB_SETBITMAPSIZE, 0, MAKELPARAM(sizeImage.cx, sizeImage.cy));
-    ::SendMessageW(m_hWnd, TB_SETBUTTONSIZE, 0, MAKELPARAM(sizeButton.cx, sizeButton.cy));
-    if (ComCtlVersion() >= kVERSION_6) {
-        const LRESULT size = ::SendMessageW(m_hWnd, TB_GETBUTTONSIZE, 0, 0);
-        m_sizeButton = SIZE{LOWORD(size), HIWORD(size)};
-    }
-    ::InvalidateRect(m_hWnd, nullptr, TRUE);
-}
-CSize CToolBar::GetButtonSize() const {
-    return CSize(m_sizeButton.cx, m_sizeButton.cy);
-}
-SIZE CToolBar::GetToolBarCtrlSize() const {
-    SIZE sz = {0, 0};
-    if (m_hWnd) ::SendMessageW(m_hWnd, TB_GETMAXSIZE, 0, (LPARAM)&sz);
-    return sz;
-}
-void CToolBar::SetHeight(int cyHeight) {
-    // The buttons keep their size. The space around them grows or shrinks.
-    m_cyTopBorder = m_cyBottomBorder = 0;
-    CRect decoration(0, 0, 0, 0);
-    CalcInsideRect(decoration, TRUE);
-    const int extra = cyHeight + (decoration.bottom - decoration.top) - m_sizeButton.cy;
-    m_cyBottomBorder = extra > 0 ? extra / 2 : extra;
-    m_cyTopBorder = extra > 0 ? extra - m_cyBottomBorder : 0;
-}
-int CToolBar::GetHeight() const {
-    return m_sizeButton.cy;
-}
-void CToolBar::SetButtonStyle(int index, UINT style) {
-    TbSetButtonStyle(this, index, style);
+// Symbol: ?OnNcCalcSize@CToolBar@@IEAAXHPEAUtagNCCALCSIZE_PARAMS@@@Z
+extern "C" void MS_ABI impl__OnNcCalcSize_CToolBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z(
+    CToolBar* pThis, int bCalcValidRects, NCCALCSIZE_PARAMS* lpncsp) {
+    CRect borders(0, 0, 0, 0);
+    pThis->CControlBar::CalcInsideRect(borders, (pThis->m_dwStyle & CBRS_ORIENT_HORZ) != 0);
+    RECT& client = lpncsp->rgrc[0];
+    client.left += borders.left;
+    client.top += borders.top;
+    client.right += borders.right;
+    client.bottom += borders.bottom;
 }
 
-UINT CToolBar::GetButtonStyle(int index) const {
-    return TbGetButtonStyle(this, index);
+// Symbol: ?OnWindowPosChanging@CToolBar@@IEAAXPEAUtagWINDOWPOS@@@Z
+extern "C" void MS_ABI impl__OnWindowPosChanging_CToolBar__IEAAXPEAUtagWINDOWPOS___Z(CToolBar* pThis, WINDOWPOS* lpWndPos) {
+    impl__OnWindowPosChanging_CControlBar__QEAAXPEAUtagWINDOWPOS___Z(pThis, lpWndPos);
 }
-BOOL CToolBar::SetButtonText(int nIndex, const wchar_t* lpszText) {
-    if (!m_hWnd) return FALSE;
-    TBBUTTONINFOW tbi = {};
-    tbi.cbSize = sizeof(TBBUTTONINFOW);
-    tbi.dwMask = TBIF_TEXT;
-    tbi.pszText = (LPWSTR)lpszText;
-    return static_cast<BOOL>(::SendMessageW(m_hWnd, TB_SETBUTTONINFOW, nIndex, (LPARAM)&tbi));
+
+// ---------------------------------------------------------------------------
+// Painting
+
+// Symbol: ?OnEraseBkgnd@CToolBar@@IEAAHPEAVCDC@@@Z
+extern "C" int MS_ABI impl__OnEraseBkgnd_CToolBar__IEAAHPEAVCDC___Z(CToolBar* pThis, CDC* pDC) {
+    return static_cast<int>(pThis->Default());
 }
-CString CToolBar::GetButtonText(int nIndex) const {
-    CString str;
-    if (!m_hWnd) return str;
-    wchar_t buf[256] = {};
-    TBBUTTONINFOW tbi = {};
-    tbi.cbSize = sizeof(TBBUTTONINFOW);
-    tbi.dwMask = TBIF_TEXT;
-    tbi.pszText = buf;
-    tbi.cchText = 256;
-    if (::SendMessageW(m_hWnd, TB_GETBUTTONINFOW, nIndex, (LPARAM)&tbi))
-        str = buf;
-    return str;
+
+// Symbol: ?OnNcPaint@CToolBar@@IEAAXXZ
+extern "C" void MS_ABI impl__OnNcPaint_CToolBar__IEAAXXZ(CToolBar* pThis) {
+    impl__EraseNonClient_CControlBar__QEAAXXZ(pThis);
 }
-void CToolBar::GetButtonText(int nIndex, CString& rString) const {
-    rString = GetButtonText(nIndex);
+
+// Symbol: ?OnPaint@CToolBar@@IEAAXXZ
+extern "C" void MS_ABI impl__OnPaint_CToolBar__IEAAXXZ(CToolBar* pThis) {
+    if (pThis->m_bDelayedButtonLayout) LayoutNow(pThis);
+    pThis->Default();
 }
-BOOL CToolBar::SetBitmap(HBITMAP bitmap) {
-    if (!impl__AddReplaceBitmap_CToolBar__QEAAHPEAUHBITMAP_____Z(this, bitmap)) return FALSE;
-    m_hInstImageWell = nullptr;
-    m_hRsrcImageWell = nullptr;
-    return TRUE;
+
+// ---------------------------------------------------------------------------
+// Mouse
+
+// Symbol: ?OnNcHitTest@CToolBar@@IEAA_JVCPoint@@@Z
+extern "C" __int64 MS_ABI impl__OnNcHitTest_CToolBar__IEAA_JVCPoint___Z(CToolBar* pThis, CPoint point) {
+    return HTCLIENT;
 }
-void CToolBar::SetToolTips(CToolTipCtrl* pToolTip) {
-    // Real MFC keeps no tooltip member; the toolbar control owns it.
-    if (m_hWnd && pToolTip && pToolTip->GetSafeHwnd()) {
-        ::SendMessageW(m_hWnd, TB_SETTOOLTIPS, (WPARAM)pToolTip->GetSafeHwnd(), 0);
+
+INT_PTR CToolBar::OnToolHitTest(CPoint point, TOOLINFOW* info) const {
+    // A child window comes first.
+    const INT_PTR child = CWnd::OnToolHitTest(point, info);
+    if (child != -1) return child;
+
+    const int count = CountButtons(this);
+    for (int i = 0; i < count; ++i) {
+        RECT rect{};
+        if (!Control(this, TB_GETITEMRECT, i, reinterpret_cast<LPARAM>(&rect))) continue;
+        // The edges belong to the button, too.
+        ++rect.right;
+        ++rect.bottom;
+        Button button;
+        if (!::PtInRect(&rect, point) || !GetButton(this, i, button) || IsSeparator(button)) continue;
+        if (info) {
+            info->hwnd = m_hWnd;
+            info->rect = rect;
+            info->uId = button.idCommand;
+            info->lpszText = LPSTR_TEXTCALLBACKW;
+        }
+        return button.idCommand ? button.idCommand : -1;
     }
+    return -1;
 }
+
+// Symbol: ?OnToolHitTest@CToolBar@@UEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
+extern "C" __int64 MS_ABI impl__OnToolHitTest_CToolBar__UEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
+    const CToolBar* pThis, CPoint point, TOOLINFOW* pTI) {
+    return pThis->CToolBar::OnToolHitTest(point, pTI);
+}
+
+// ---------------------------------------------------------------------------
+// Updating while the program is idle
+
+void CToolBar::OnUpdateCmdUI(CFrameWnd* target, BOOL disableIfNoHandler) {
+    CToolCmdUI state;
+    state.m_pOther = this;
+    state.m_nIndexMax = CountButtons(this);
+    for (state.m_nIndex = 0; state.m_nIndex < state.m_nIndexMax; ++state.m_nIndex) {
+        Button button;
+        if (!GetButton(this, state.m_nIndex, button) || IsSeparator(button)) continue;
+        state.m_nID = button.idCommand;
+        // The bar itself is asked first.
+        if (CWnd::OnCmdMsg(0, reflectedUpdate, &state, nullptr)) continue;
+        if (CWnd::OnCmdMsg(state.m_nID, CN_UPDATE_COMMAND_UI, &state, nullptr)) continue;
+        state.DoUpdate(target, disableIfNoHandler);
+    }
+    UpdateDialogControls(target, disableIfNoHandler);
+}
+
+// Symbol: ?OnUpdateCmdUI@CToolBar@@UEAAXPEAVCFrameWnd@@H@Z
+extern "C" void MS_ABI impl__OnUpdateCmdUI_CToolBar__UEAAXPEAVCFrameWnd__H_Z(CToolBar* pThis, CFrameWnd* pTarget, int bDisableIfNoHndler) {
+    pThis->CToolBar::OnUpdateCmdUI(pTarget, bDisableIfNoHndler);
+}
+
+// ---------------------------------------------------------------------------
+// Functions that the class of Microsoft does not have
+
+void CToolBar::SetToolTips(CToolTipCtrl* tips) {
+    if (m_hWnd) Control(this, TB_SETTOOLTIPS, reinterpret_cast<WPARAM>(tips ? tips->m_hWnd : nullptr));
+}
+
 CToolTipCtrl* CToolBar::GetToolTips() const {
     if (!m_hWnd) return nullptr;
-    HWND h = (HWND)::SendMessageW(m_hWnd, TB_GETTOOLTIPS, 0, 0);
-    if (!h) return nullptr;
-    return reinterpret_cast<CToolTipCtrl*>(CWnd::FromHandle(h));
+    return static_cast<CToolTipCtrl*>(CWnd::FromHandle(reinterpret_cast<HWND>(Control(this, TB_GETTOOLTIPS))));
 }
+
 void CToolBar::EnableDocking(DWORD dwDockStyle) {
     impl__EnableDocking_CControlBar__QEAAXK_Z(this, dwDockStyle);
 }
+
 BOOL CToolBar::IsFloating() const {
     return impl__IsFloating_CControlBar__QEBAHXZ(this);
 }
 
-// === Moved from ManualThunks.cpp ===
-// Transcribed from retail CToolBar::GetButtonInfo, RVA 0x1dc790 (mfc140u):
-//     TBBUTTON button;  _GetButton(nIndex, &button);      // 0x1dba60
-//     nID = button.idCommand;
-//     nStyle = MAKELONG(button.fsStyle, button.fsState);  // fsState already XOR TBSTATE_ENABLED
-//     iImage = button.iBitmap;
-// (Replaces an auto-generated placeholder whose parameter list was
-// `(void* pThis, void* p0, void* p1, void* p2, void* p3)`.)
-// Symbol: ?GetButtonInfo@CToolBar@@QEBAXHAEAI0AEAH@Z
-extern "C" void MS_ABI impl__GetButtonInfo_CToolBar__QEBAXHAEAI0AEAH_Z(
-    const CToolBar* pThis, int nIndex, UINT* pnID, UINT* pnStyle, int* piImage) {
-    if (pThis == nullptr || pnID == nullptr || pnStyle == nullptr || piImage == nullptr) return;
-    pThis->GetButtonInfo(nIndex, *pnID, *pnStyle, *piImage);
-}
-
-// Symbol: ?AddReplaceBitmap@CToolBar@@QEAAHPEAUHBITMAP__@@@Z
-extern "C" int MS_ABI impl__AddReplaceBitmap_CToolBar__QEAAHPEAUHBITMAP_____Z(
-    CToolBar* bar, HBITMAP bitmap) {
-    if (!bar || !bar->m_hWnd || !bitmap || bar->m_sizeImage.cx <= 0) return FALSE;
-    const HBITMAP previous = bar->m_hbmImageWell;
-    if (bitmap == previous) return TRUE;
-
-    BITMAP info{};
-    if (!::GetObjectW(bitmap, sizeof(info), &info)) return FALSE;
-    const int count = info.bmWidth / bar->m_sizeImage.cx;
-    if (count <= 0) return FALSE;
-
-    if (!previous) {
-        TBADDBITMAP add{nullptr, reinterpret_cast<UINT_PTR>(bitmap)};
-        if (TbDefWindowProc(bar, kTB_ADDBITMAP, count, reinterpret_cast<LPARAM>(&add)) != 0) return FALSE;
-    } else {
-        TBREPLACEBITMAP replace{nullptr, reinterpret_cast<UINT_PTR>(previous), nullptr,
-                                reinterpret_cast<UINT_PTR>(bitmap), count};
-        if (!TbDefWindowProc(bar, kTB_REPLACEBITMAP, 0, reinterpret_cast<LPARAM>(&replace))) return FALSE;
-        ::DeleteObject(previous);
-    }
-    bar->m_hbmImageWell = bitmap;
-    return TRUE;
-}
-
-// Symbol: ?LoadBitmapW@CToolBar@@QEAAHPEB_W@Z
-extern "C" int MS_ABI impl__LoadBitmapW_CToolBar__QEAAHPEB_W_Z(CToolBar* bar, const wchar_t* name) {
-    return bar && bar->LoadBitmap(name);
-}
-
-// Retail CToolBar::OnNcPaint (WM_NCPAINT handler) resolves to RVA 0x1d9430
-// (mfc140u), the same folded body as CStatusBar::OnNcPaint:
-//     EraseNonClient();                                  // tail jump 0x1d6e50
-// Symbol: ?OnNcPaint@CToolBar@@IEAAXXZ
-extern "C" void MS_ABI impl__OnNcPaint_CToolBar__IEAAXXZ(CToolBar* pThis) {
-    if (pThis == nullptr) return;
-    impl__EraseNonClient_CControlBar__QEAAXXZ(pThis);
-}
-
-// Transcribed from retail CToolBar::OnPaint, RVA 0x1dcea0 (mfc140u; WM_PAINT handler):
-//     if (m_bDelayedButtonLayout)                        // +0x160
-//         Layout();                                      // 0x1dbd60
-//     Default();                                         // tail jump 0x28ac80
-// Symbol: ?OnPaint@CToolBar@@IEAAXXZ
-extern "C" void MS_ABI impl__OnPaint_CToolBar__IEAAXXZ(CToolBar* pThis) {
-    if (pThis == nullptr) return;
-    if (pThis->m_bDelayedButtonLayout) impl__Layout_CToolBar__IEAAXXZ(pThis);
-    impl__Default_CWnd__IEAA_JXZ(pThis);
-}
-
-// Transcribed from retail CToolBar::OnSetBitmapSize, RVA 0x1dcee0 (mfc140u;
-// TB_SETBITMAPSIZE handler):
-//     return OnSetSizeHelper(m_sizeImage, lParam);       // lea 0x164(%rcx),%rdx; tail jump 0x1dcef0
-// (Replaces an auto-generated placeholder `(unsigned __int64 p0, __int64 p1)`
-// that had no `this`.)
-// Symbol: ?OnSetBitmapSize@CToolBar@@IEAA_J_K_J@Z
-extern "C" __int64 MS_ABI impl__OnSetBitmapSize_CToolBar__IEAA_J_K_J_Z(CToolBar* pThis, unsigned __int64 /*wParam*/, __int64 lParam) {
-    if (pThis == nullptr) return 0;
-    return impl__OnSetSizeHelper_CToolBar__IEAA_JAEAVCSize___J_Z(
-        pThis, reinterpret_cast<CSize*>(&pThis->m_sizeImage), lParam);
-}
+// ---------------------------------------------------------------------------
+// Message map
 
 LRESULT CToolBar::OnNcCreateMessage(WPARAM, LPARAM create) {
     return impl__OnNcCreate_CToolBar__IEAAHPEAUtagCREATESTRUCTW___Z(this, reinterpret_cast<CREATESTRUCTW*>(create));
@@ -1242,9 +1035,9 @@ OPENMFC_BEGIN_MESSAGE_MAP(CToolBar, CControlBar)
     OPENMFC_EXPORTED_HANDLER(WM_WINDOWPOSCHANGING, 0, 0, 0, AfxSig_v_v_WINDOWPOS, impl__OnWindowPosChanging_CToolBar__IEAAXPEAUtagWINDOWPOS___Z)
     OPENMFC_EXPORTED_HANDLER(WM_SETTINGCHANGE, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z)
     OPENMFC_EXPORTED_HANDLER(WM_SETFONT, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveZeroBorderHelper_CToolBar__IEAA_J_K_J_Z)
-    OPENMFC_EXPORTED_HANDLER(0x436, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
-    OPENMFC_EXPORTED_HANDLER(0x434, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
-    OPENMFC_EXPORTED_HANDLER(0x430, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(TB_SETDISABLEDIMAGELIST, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(TB_SETHOTIMAGELIST, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(TB_SETIMAGELIST, 0, 0, 0, AfxSig_l_w_l, impl__OnPreserveSizingPolicyHelper_CToolBar__IEAA_J_K_J_Z)
 END_MESSAGE_MAP()
 
 // Symbol: ?GetMessageMap@CToolBar@@MEBAPEBUAFX_MSGMAP@@XZ
