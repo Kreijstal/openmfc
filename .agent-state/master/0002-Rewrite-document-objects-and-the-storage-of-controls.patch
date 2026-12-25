@@ -1,7 +1,7 @@
 From 5a9c1d622653f6e65b3c9a503cf88043dbf93629 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 03:09:09 +0000
-Subject: [PATCH 2/2] Rewrite document objects and the storage of controls in
+Subject: [PATCH 2/3] Rewrite document objects and the storage of controls in
  archives
 
 CDocObjectServer and CArchivePropExchange are new code.

@@ -2266,6 +2266,7 @@ public:
 //=============================================================================
 // COleIPFrameWnd - OLE In-place Frame Window
 //=============================================================================
+extern "C" void __cdecl impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ(COleIPFrameWnd*);
 class COleIPFrameWnd : public CFrameWnd {
     DECLARE_DYNCREATE(COleIPFrameWnd)
 public:

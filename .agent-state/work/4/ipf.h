@@ -2,7 +2,7 @@
 #include "srv.h"
 #include "ctx.h"
 struct Cont : IOleInPlaceFrame { long refs = 5; const char* n = "cont"; HWND w = nullptr; HRESULT csh = S_OK, insert = S_OK, accel = S_FALSE; int groups = 1;
-  STDMETHODIMP QueryInterface(REFIID, void** o) override { *o = nullptr; return E_NOINTERFACE; } STDMETHODIMP_(ULONG) AddRef() override { return ++refs; } STDMETHODIMP_(ULONG) Release() override { L("%s.Release", n); return --refs; }
+  STDMETHODIMP QueryInterface(REFIID, void** o) override { *o = nullptr; return E_NOINTERFACE; } STDMETHODIMP_(ULONG) AddRef() override { return ++refs; } STDMETHODIMP_(ULONG) Release() override { return --refs; }
   STDMETHODIMP GetWindow(HWND* h) override { *h = w; return S_OK; } STDMETHODIMP ContextSensitiveHelp(BOOL b) override { L("%s.CSH %d", n, b); return csh; }
   STDMETHODIMP GetBorder(LPRECT r) override { L("%s.GetBorder", n); SetRect(r, 0, 0, 500, 400); return S_OK; } STDMETHODIMP RequestBorderSpace(LPCBORDERWIDTHS r) override { L("%s.Request %s", n, R(r)); return S_OK; } STDMETHODIMP SetBorderSpace(LPCBORDERWIDTHS r) override { L("%s.SetBorder %s", n, R(r)); return S_OK; }
   STDMETHODIMP SetActiveObject(IOleInPlaceActiveObject* a, LPCOLESTR s) override { L("%s.SetActive %d %S", n, !!a, s ? s : L"null"); return S_OK; }
