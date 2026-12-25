@@ -16,7 +16,9 @@
 #include <cwchar>
 #include <ctime>
 #include <cwctype>
+#include <memory>
 #include <type_traits>
+#include <vector>
 
 #ifdef __GNUC__
   #define MS_ABI __attribute__((ms_abi))
@@ -44,6 +46,8 @@ void* MS_ABI impl___0AFX_DDPDATA__QEAA_PEAXHH0IPEB_W_Z(
 
 // core/ole/COlePropertyPage.cpp
 int MS_ABI impl__SetPropCheck_COlePropertyPage__QEAAHPEB_WH_Z(COlePropertyPage*, const wchar_t*, int);
+int MS_ABI impl__GetControlStatus_COlePropertyPage__QEAAHI_Z(COlePropertyPage*, unsigned int);
+int MS_ABI impl__MessageBoxW_COlePropertyPage__QEAAHPEB_W0I_Z(COlePropertyPage*, const wchar_t*, const wchar_t*, unsigned int);
 int MS_ABI impl__GetPropCheck_COlePropertyPage__QEAAHPEB_WPEAH_Z(COlePropertyPage*, const wchar_t*, int*);
 int MS_ABI impl__SetPropRadio_COlePropertyPage__QEAAHPEB_WH_Z(COlePropertyPage*, const wchar_t*, int);
 int MS_ABI impl__GetPropRadio_COlePropertyPage__QEAAHPEB_WPEAH_Z(COlePropertyPage*, const wchar_t*, int*);
@@ -498,18 +502,14 @@ COlePropertyPage& Page(void* exchange) {
     return *static_cast<COlePropertyPage*>(Exchange(exchange).m_pDlgWnd);
 }
 
-// The first member of a property page.
-CPtrArray& PendingProperties(void* exchange) {
-    return *reinterpret_cast<CPtrArray*>(static_cast<CDialog*>(&Page(exchange)) + 1);
-}
-
 // The value of the control reaches the variable only after this call, so the
-// property is set at the end.
+// property is set at the end, if the user has changed the control.
 template<class Value>
 void SetPropertyLater(void* target, int id, Value& value, const wchar_t* name,
                       void (MS_ABI* finish)(void*, int, void*, const wchar_t*)) {
+    if (!impl__GetControlStatus_COlePropertyPage__QEAAHI_Z(&Page(target), id)) return;
     void* memory = ::operator new(sizeof(PropertyExchange));
-    PendingProperties(target).Add(impl___0AFX_DDPDATA__QEAA_PEAXHH0IPEB_W_Z(
+    Page(target).m_arrayDDP.Add(impl___0AFX_DDPDATA__QEAA_PEAXHH0IPEB_W_Z(
         memory, reinterpret_cast<void*>(finish), id, 0, &value, sizeof(value), name));
 }
 
@@ -577,19 +577,26 @@ extern "C" void MS_ABI impl__DDP_EndText__YAXPEAVCDataExchange__HPEAV__CStringT_
 }
 // Symbol: ?DDP_PostProcessing@@YAXPEAVCDataExchange@@@Z
 extern "C" void MS_ABI impl__DDP_PostProcessing__YAXPEAVCDataExchange___Z(void* pDX) {
-    auto& pending = PendingProperties(pDX);
-    if (!Exchange(pDX).m_bSaveAndValidate) return;
-    for (INT_PTR i = 0; i < pending.GetSize(); ++i) {
-        auto* property = static_cast<PropertyExchange*>(pending[i]);
+    auto& exchange = Exchange(pDX);
+    if (!exchange.m_bSaveAndValidate) return;
+    // The page may get other objects or go into another exchange while an object works.
+    std::vector<std::unique_ptr<PropertyExchange>> pending;
+    auto& waiting = Page(pDX).m_arrayDDP;
+    for (INT_PTR i = 0; i < waiting.GetSize(); ++i) pending.emplace_back(static_cast<PropertyExchange*>(waiting[i]));
+    waiting.RemoveAll();
+    for (const auto& property : pending) {
         try {
-            Exchange(pDX).PrepareCtrl(property->id);
+            exchange.PrepareCtrl(property->id);
             property->finish(pDX, property->id, property->value, property->name);
-        } catch (CException* error) {
+        } catch (COleDispatchException* error) {
+            // The object explains why it does not accept the value, and the user can correct it.
+            impl__MessageBoxW_COlePropertyPage__QEAAHPEB_W0I_Z(&Page(pDX), error->m_strDescription.GetString(), nullptr, MB_ICONEXCLAMATION);
+            error->Delete();
+            exchange.Fail();
+        } catch (COleException* error) {
             error->Delete();           // the other properties are still set
         }
-        delete property;
     }
-    pending.RemoveAll();
 }
 // Symbol: ?DDP_Radio@@YAXPEAVCDataExchange@@HAEAHPEB_W@Z
 extern "C" void MS_ABI impl__DDP_Radio__YAXPEAVCDataExchange__HAEAHPEB_W_Z(void* pDX, int nIDC, int* pv, const wchar_t* name) {

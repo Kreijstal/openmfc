@@ -124,7 +124,6 @@ std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>
 std::mutex g_userToolMutex;
 std::mutex g_tabbedPaneMutex;
 std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
-std::unordered_map<void*, HDC> g_windowlessDCs;
 void* GetGuidTypeLibCache(const GUID& guid) {
     wchar_t guidText[64] = {};
     ::StringFromGUID2(guid, guidText, 64);

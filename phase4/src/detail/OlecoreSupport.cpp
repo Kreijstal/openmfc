@@ -1068,7 +1068,8 @@ extern "C" void MS_ABI impl__SetProperty_COleDispatchDriver__QEAAXJGZZ(
     BYTE params[2] = { static_cast<BYTE>(vtProp), 0 };
     va_list args;
     va_start(args, vtProp);
-    pThis->InvokeHelperV(dwDispID, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, params, args);
+    const WORD put = vtProp == VT_DISPATCH ? DISPATCH_PROPERTYPUTREF : DISPATCH_PROPERTYPUT;
+    pThis->InvokeHelperV(dwDispID, put, VT_EMPTY, nullptr, params, args);
     va_end(args);
 }
 extern "C" void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(

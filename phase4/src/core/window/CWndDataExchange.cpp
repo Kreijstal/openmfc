@@ -6,7 +6,6 @@
 #else
 #define MS_ABI
 #endif
-extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT,UINT,UINT);
 namespace {
 struct NotificationLockout {
     _AFX_THREAD_STATE* state;
@@ -24,7 +23,7 @@ int CWnd::UpdateData(int save) {
     } catch(CUserException* error) {
         error->Delete();return FALSE;
     } catch(CException* error) {
-        impl__AfxMessageBox__YAHIII_Z(0xf108,MB_ICONSTOP,0);
+        error->ReportError(MB_ICONEXCLAMATION,0xf108);  // AFX_IDP_INTERNAL_FAILURE
         error->Delete();return FALSE;
     }
 }

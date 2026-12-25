@@ -62,31 +62,23 @@ extern "C" void MS_ABI impl__CommonInit_CStdioFile__IEAAXPEB_WIPEAVCAtlTransacti
 // Symbol: ??0CPen@@QEAA@HHK@Z
 extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHK_Z(CPen* pThis, int nPenStyle, int nWidth, unsigned long crColor) {
     if (!pThis) return nullptr;
-    pThis->m_hObject = ::CreatePen(nPenStyle, nWidth, crColor);
-    return pThis;
+    CPen* pen = new (pThis) CPen();
+    if (!pen->Attach(::CreatePen(nPenStyle, nWidth, crColor))) AfxThrowResourceException();
+    return pen;
 }
 // CPen::CPen(int nPenStyle, int nWidth, const LOGBRUSH*, int nStyleCount,
 //            const DWORD* lpStyle) — the geometric/cosmetic ExtCreatePen form.
-// Mirrors the existing CPen(int,int,COLORREF) thunk in gdicore.cpp, which stores
-// the created handle straight into CGdiObject::m_hObject.
 // Symbol: ??0CPen@@QEAA@HHPEBUtagLOGBRUSH@@HPEBK@Z
 extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHPEBUtagLOGBRUSH__HPEBK_Z(
     CPen* pThis, int nPenStyle, int nWidth, const LOGBRUSH* pLogBrush,
     int nStyleCount, const DWORD* lpStyle)
 {
     if (!pThis) return nullptr;
-    // Placement-new first: this is a constructor thunk, so the CPen/CGdiObject
-    // subobjects and the vtable pointer must be established before any member
-    // is written. Storing m_hObject into raw storage (as this did originally)
-    // left the vptr uninitialized, so the first virtual call on the pen --
-    // including ~CGdiObject -> DeleteObject -- dispatched through garbage.
-    CPen* p = new (pThis) CPen();
-    p->m_hObject = ::ExtCreatePen(static_cast<DWORD>(nPenStyle),
-                                  static_cast<DWORD>(nWidth),
-                                  pLogBrush,
-                                  static_cast<DWORD>(nStyleCount),
-                                  lpStyle);
-    return p;
+    CPen* pen = new (pThis) CPen();
+    if (!pen->Attach(::ExtCreatePen(static_cast<DWORD>(nPenStyle), static_cast<DWORD>(nWidth), pLogBrush,
+                                    static_cast<DWORD>(nStyleCount), lpStyle)))
+        AfxThrowResourceException();
+    return pen;
 }
 // Symbol: ?GetRuntimeClass@CPen@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" void* MS_ABI impl__GetRuntimeClass_CPen__UEBAPEAUCRuntimeClass__XZ(

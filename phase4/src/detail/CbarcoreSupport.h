@@ -174,9 +174,6 @@ extern std::mutex g_tabbedPaneMutex;
 namespace openmfc { namespace detail { namespace cbarcore {
 extern std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
 } } }
-namespace openmfc { namespace detail { namespace cbarcore {
-extern std::unordered_map<void*, HDC> g_windowlessDCs;
-} } }
 
 namespace openmfc { namespace detail { namespace cbarcore {
 inline void NormalizeRange(int nMin, int nMax, int& outMin, int& outMax) {

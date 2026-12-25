@@ -1,31 +1,9 @@
-// Test that InvokeHelperV frees EXCEPINFO BSTRs on DISP_E_EXCEPTION.
+// COleDispatchDriver throws the error of the object as COleDispatchException and frees the
+// strings of the EXCEPINFO.
 #include <cstdio>
-#include <string>
-
-#define _OLEAUT32_
-#define SysFreeString TrackedSysFreeString
+#include <cstring>
 #include "openmfc/afxdisp.h"
-#undef SysFreeString
-#undef _OLEAUT32_
-
-extern "C" void __stdcall SysFreeString(BSTR bstr);
-
-static int g_sysFreeCount = 0;
-
-extern "C" void __stdcall TrackedSysFreeString(BSTR bstr) {
-    ++g_sysFreeCount;
-    SysFreeString(bstr);
-}
-
-struct DispatchException {
-    WORD code;
-    std::wstring description;
-    DWORD helpContext;
-};
-
-struct OleException {
-    LONG status;
-};
+#include <psapi.h>
 
 class ErrorDispatch : public IDispatch {
 public:
@@ -80,8 +58,10 @@ public:
         pExcepInfo->wCode = 123;
         pExcepInfo->dwHelpContext = 77;
         pExcepInfo->bstrDescription = SysAllocString(L"boom");
-        pExcepInfo->bstrSource = SysAllocString(L"source");
-        pExcepInfo->bstrHelpFile = SysAllocString(L"help");
+        pExcepInfo->bstrSource = ::SysAllocStringLen(nullptr, 100000);
+        pExcepInfo->bstrHelpFile = ::SysAllocStringLen(nullptr, 100000);
+        ::memset(pExcepInfo->bstrSource, 1, 200000);
+        ::memset(pExcepInfo->bstrHelpFile, 1, 200000);
         return DISP_E_EXCEPTION;
     }
 
@@ -90,53 +70,42 @@ private:
     LONG m_ref;
 };
 
-void AFXAPI AfxThrowOleException(LONG sc) {
-    throw OleException{sc};
+// Whether the call throws the error of the object.
+bool Throws(COleDispatchDriver& driver) {
+    try {
+        driver.InvokeHelper(1, DISPATCH_METHOD, VT_EMPTY, nullptr, nullptr);
+    } catch (COleDispatchException* error) {
+        const bool same = error->m_wCode == 123 && error->m_dwHelpContext == 77 && error->m_strDescription == L"boom";
+        error->Delete();
+        return same;
+    }
+    return false;
 }
 
-void AFXAPI AfxThrowOleDispatchException(WORD wCode, UINT nDescriptionID, UINT nHelpID) {
-    (void)nDescriptionID;
-    throw DispatchException{wCode, L"", nHelpID};
-}
-
-void AFXAPI AfxThrowOleDispatchException(WORD wCode, const wchar_t* lpszDescription, UINT nHelpID) {
-    std::wstring desc = lpszDescription ? lpszDescription : L"";
-    throw DispatchException{wCode, desc, nHelpID};
+SIZE_T UsedMemory() {
+    PROCESS_MEMORY_COUNTERS counters{sizeof(counters)};
+    ::K32GetProcessMemoryInfo(::GetCurrentProcess(), &counters, sizeof(counters));
+    return counters.PagefileUsage;
 }
 
 int main() {
-    ErrorDispatch* dispatch = new ErrorDispatch();
-    COleDispatchDriver driver(dispatch, FALSE);
-
-    bool caught = false;
-    try {
-        driver.InvokeHelper(1, DISPATCH_METHOD, VT_EMPTY, nullptr, nullptr);
-    } catch (const DispatchException& ex) {
-        caught = true;
-        if (ex.code != 123 || ex.helpContext != 77 || ex.description != L"boom") {
-            std::printf("FAIL: DispatchException mismatch\n");
-            dispatch->Release();
-            return 1;
+    auto* dispatch = new ErrorDispatch;
+    int result = 0;
+    {
+        COleDispatchDriver driver(dispatch, FALSE);
+        for (int i = 0; i < 20 && !result; ++i)
+            if (!Throws(driver)) result = 1;
+        if (result) std::printf("FAIL: the error of the object is not thrown\n");
+        // 400 KB in each call.
+        const SIZE_T before = UsedMemory();
+        for (int i = 0; i < 500 && !result; ++i) Throws(driver);
+        const SIZE_T after = UsedMemory();
+        if (!result && after > before + 50000000) {
+            std::printf("FAIL: the strings are not freed\n");
+            result = 1;
         }
-    } catch (const OleException&) {
-        std::printf("FAIL: unexpected OleException\n");
-        dispatch->Release();
-        return 1;
     }
-
-    if (!caught) {
-        std::printf("FAIL: expected DispatchException\n");
-        dispatch->Release();
-        return 1;
-    }
-
-    if (g_sysFreeCount != 3) {
-        std::printf("FAIL: expected 3 SysFreeString calls, got %d\n", g_sysFreeCount);
-        dispatch->Release();
-        return 1;
-    }
-
-    std::printf("OK: InvokeHelperV frees EXCEPINFO BSTRs on exception\n");
     dispatch->Release();
-    return 0;
+    if (!result) std::printf("OK: COleDispatchDriver throws the error of the object and frees its strings\n");
+    return result;
 }

@@ -10,14 +10,15 @@
 // Symbol: ??0CBrush@@QEAA@K@Z
 extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_K_Z(CBrush* pThis, unsigned long crColor) {
     if (!pThis) return nullptr;
-    pThis->m_hObject = ::CreateSolidBrush(crColor);
+    pThis = new (pThis) CBrush();
+    if (!pThis->Attach(::CreateSolidBrush(crColor))) AfxThrowResourceException();
     return pThis;
 }
 // Symbol: ??0CBrush@@QEAA@HK@Z
 extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_HK_Z(CBrush* pThis, int nIndex, unsigned long crColor) {
     if (!pThis) return nullptr;
     pThis = new(pThis) CBrush();
-    pThis->m_hObject = ::CreateHatchBrush(nIndex, crColor);
+    if (!pThis->Attach(::CreateHatchBrush(nIndex, crColor))) AfxThrowResourceException();
     return pThis;
 }
 // CBrush constructor with bitmap
@@ -25,9 +26,8 @@ extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_HK_Z(CBrush* pThis, int nIndex, u
 extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_PEAVCBitmap___Z(CBrush* pThis, const CBitmap* pBitmap) {
     if (!pThis) return nullptr;
     pThis = new(pThis) CBrush();
-    pThis->m_hObject = ::CreatePatternBrush(
-        pBitmap ? static_cast<HBITMAP>(pBitmap->m_hObject) : nullptr
-    );
+    if (!pThis->Attach(::CreatePatternBrush(pBitmap ? static_cast<HBITMAP>(pBitmap->m_hObject) : nullptr)))
+        AfxThrowResourceException();
     return pThis;
 }
 // CBrush::CreateDIBPatternBrush

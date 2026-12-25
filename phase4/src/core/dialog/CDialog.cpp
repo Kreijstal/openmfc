@@ -22,9 +22,19 @@ extern "C" void MS_ABI impl__DoEnableModeless_CWinApp__SAXH_Z(int bEnable);     
 
 namespace {
 
+// The template is in memory from GlobalAlloc or a resource from LoadResource. Unlocked memory stays
+// where it is, Windows moves it only when its size changes.
+const DLGTEMPLATE* TemplateIn(HGLOBAL data) {
+    if (const void* memory = ::GlobalLock(data)) {
+        ::GlobalUnlock(data);
+        return static_cast<const DLGTEMPLATE*>(memory);
+    }
+    return static_cast<const DLGTEMPLATE*>(::LockResource(data));
+}
+
 const DLGTEMPLATE* IndirectTemplateOf(CDialog* dialog) {
     return dialog->m_hDialogTemplate
-        ? static_cast<const DLGTEMPLATE*>(::LockResource(dialog->m_hDialogTemplate))
+        ? TemplateIn(dialog->m_hDialogTemplate)
         : dialog->m_lpDialogTemplate;
 }
 
@@ -115,7 +125,7 @@ extern "C" BOOL MS_ABI impl__Create_CDialog__UEAAHIPEAVCWnd___Z(
 // Symbol: ?CreateIndirect@CDialog@@IEAAHPEAXPEAVCWnd@@PEAUHINSTANCE__@@@Z
 extern "C" BOOL MS_ABI impl__CreateIndirect_CDialog__IEAAHPEAXPEAVCWnd__PEAUHINSTANCE_____Z(CDialog* self,HGLOBAL data,CWnd* parent,HINSTANCE module) {
     self->m_lpDialogInit=nullptr;
-    return CreateIndirectWindow(self,static_cast<const DLGTEMPLATE*>(::LockResource(data)),parent,module);
+    return CreateIndirectWindow(self,TemplateIn(data),parent,module);
 }
 // Symbol: ?CreateIndirect@CDialog@@IEAAHPEBUDLGTEMPLATE@@PEAVCWnd@@PEAXPEAUHINSTANCE__@@@Z
 extern "C" BOOL MS_ABI impl__CreateIndirect_CDialog__IEAAHPEBUDLGTEMPLATE__PEAVCWnd__PEAXPEAUHINSTANCE_____Z(CDialog* self,const DLGTEMPLATE* data,CWnd* parent,void* init,HINSTANCE module) {

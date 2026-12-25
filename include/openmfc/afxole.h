@@ -1168,39 +1168,23 @@ static_assert(sizeof(COleStreamFile)==56 && offsetof(COleStreamFile,m_lpStream)=
 //=============================================================================
 // COlePropertyPage - OLE Property Page
 //=============================================================================
+struct AFX_PPFIELDSTATUS {
+    UINT nID;
+    BOOL bDirty;
+};
+
 class COlePropertyPage : public CDialog {
     DECLARE_DYNAMIC(COlePropertyPage)
 public:
-    COlePropertyPage();
-    COlePropertyPage(UINT nIDTemplate, UINT nIDCaption = 0);
+    COlePropertyPage(UINT nIDTemplate, UINT nIDCaption);
     virtual ~COlePropertyPage();
 
     void SetPageName(const wchar_t* pszName);
     void SetHelpInfo(const wchar_t* lpszDocString, const wchar_t* lpszHelpFile = nullptr, DWORD dwHelpContext = 0);
-
-    // IPropertyPage helpers
-    BOOL OnApply();
-
-    BOOL IsModified() const { return m_bModified; }
-    void SetModified(BOOL bModified = TRUE) { m_bModified = bModified; }
     void SetModifiedFlag(BOOL bModified = TRUE);
 
-    IPropertyPageSite* GetPageSite() const { return m_pPageSite; }
-
-public:
-    IPropertyPageSite* m_pPageSite;
-    BOOL m_bModified;
-    wchar_t* m_pszPageName;
-    wchar_t* m_pszHelpFile;
-    DWORD m_dwHelpContext;
-    wchar_t* m_pszDocString;
-
-protected:
-    char _olepropertypage_padding[160];
-
-public:
     // Virtual functions in the order of the public headers.
-    virtual BOOL OnSetPageSite();
+    virtual void OnSetPageSite();
     virtual void OnObjectsChanged();
     virtual BOOL OnHelp(LPCTSTR);
     virtual BOOL OnEditProperty(DISPID dispid);
@@ -1211,7 +1195,58 @@ public:
     BOOL PreTranslateMessage(MSG*) override;
     LRESULT WindowProc(UINT, WPARAM, LPARAM) override;
     BOOL OnInitDialog() override;
+
+    struct XPropertyPage : IPropertyPage2 {
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE SetPageSite(IPropertyPageSite*) override;
+        HRESULT STDMETHODCALLTYPE Activate(HWND, LPCRECT, BOOL) override;
+        HRESULT STDMETHODCALLTYPE Deactivate() override;
+        HRESULT STDMETHODCALLTYPE GetPageInfo(PROPPAGEINFO*) override;
+        HRESULT STDMETHODCALLTYPE SetObjects(ULONG, IUnknown**) override;
+        HRESULT STDMETHODCALLTYPE Show(UINT) override;
+        HRESULT STDMETHODCALLTYPE Move(LPCRECT) override;
+        HRESULT STDMETHODCALLTYPE IsPageDirty() override;
+        HRESULT STDMETHODCALLTYPE Apply() override;
+        HRESULT STDMETHODCALLTYPE Help(LPCOLESTR) override;
+        HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG*) override;
+        HRESULT STDMETHODCALLTYPE EditProperty(DISPID) override;
+    };
+    struct XPropNotifySink : IPropertyNotifySink {
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE OnChanged(DISPID) override;
+        HRESULT STDMETHODCALLTYPE OnRequestEdit(DISPID) override;
+    };
+
+    // Properties that DDP_PostProcessing sets when all controls have been read. The only data member
+    // that programs can use.
+    CPtrArray m_arrayDDP;
+
+    BOOL m_bDirty = FALSE;
+    UINT m_idDlg;
+    UINT m_idCaption;
+    CString m_strPageName;
+    SIZE m_sizePage{};
+    CString m_strDocString;
+    CString m_strHelpFile;
+    DWORD m_dwHelpContext = 0;
+    IPropertyPageSite* m_pPageSite = nullptr;
+    IDispatch** m_ppDisp = nullptr;             // the objects with the properties
+    DWORD* m_pAdvisors = nullptr;               // and the connections that report their changes
+    BOOL m_bPropsChanged = FALSE;               // a property changed, but the page still shows the old value
+    ULONG m_nObjects = 0;
+    BOOL m_bInitializing = TRUE;                // changes of controls are not the user's
+    int m_nControls = 0;
+    AFX_PPFIELDSTATUS* m_pStatus = nullptr;     // which controls the user has changed
+    CDWordArray m_IDArray;                      // controls that do not modify the page
+    HGLOBAL m_hDialog = nullptr;
+    XPropertyPage m_xPropertyPage;
+    XPropNotifySink m_xPropNotifySink;
 };
+static_assert(offsetof(COlePropertyPage, m_arrayDDP) == sizeof(CDialog) && sizeof(COlePropertyPage) == 512, "the layout of afxctl.h");
 
 //=============================================================================
 // COleDocument - OLE Container Document
