@@ -13,8 +13,8 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - run: gh run download 51462054213 -n openmfc-dll -D clients
+      - run: gh run download 51825550068 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          python tests/build_ui_clients.py --build clients --reference --client customize_pages
+          python tests/build_ui_clients.py --build clients --client ole_storage
           exit /b 0
