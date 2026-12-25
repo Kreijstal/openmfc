@@ -23,10 +23,11 @@ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', '
                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
 
 # Microsoft's CContextMenuManager::LoadState sometimes reads beyond a button and
-# crashes, and ole_binding crashes there at random for an unknown reason. The
+# crashes, and ole_binding and customize_pages crash there at random for an
+# unknown reason, the latter inside a window procedure (0xc000041d). The
 # reference run repeats these clients. Runs with OpenMFC never repeat.
-UNSTABLE_REFERENCE = ('context_menus', 'ole_binding')
-ACCESS_VIOLATION = 'exit code 0xc0000005'
+UNSTABLE_REFERENCE = ('context_menus', 'ole_binding', 'customize_pages')
+CRASHES = ('exit code 0xc0000005', 'exit code 0xc000041d')
 
 
 def open_windows(process_id):
@@ -160,7 +161,7 @@ def main():
         else:
             reason = run_client([*runner, str(exe)], out, env)
             for _ in range(3):
-                if not (args.reference and client in UNSTABLE_REFERENCE and reason == ACCESS_VIOLATION):
+                if not (args.reference and client in UNSTABLE_REFERENCE and reason in CRASHES):
                     break
                 print(f'{name}: {reason} in the Microsoft DLL, running it again', flush=True)
                 reason = run_client([*runner, str(exe)], out, env)

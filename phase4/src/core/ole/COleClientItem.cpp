@@ -1663,10 +1663,9 @@ extern "C" void MS_ABI impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive
     // The document completes the save with CommitItem when its file is complete.
     pThis->m_bNeedCommit = TRUE;
     if (document->m_bSameAsLoad) {
-        if (IsDirty(object.get())) {
-            CheckOle(object->Save(pThis->m_lpStorage, TRUE));
-            CheckOle(pThis->m_lpStorage->Commit(STGC_DEFAULT));
-        }
+        if (IsDirty(object.get())) CheckOle(object->Save(pThis->m_lpStorage, TRUE));
+        // Others may have written to the storage, for example the class of the object.
+        CheckOle(pThis->m_lpStorage->Commit(STGC_DEFAULT));
         return;
     }
     if (auto* pending = std::exchange(pThis->m_lpNewStorage, nullptr)) pending->Release();
