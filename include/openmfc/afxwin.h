@@ -1321,11 +1321,20 @@ public:
     static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
 
 protected:
-    int OnCreate(CREATESTRUCTW* create);
     const AFX_MSGMAP* GetMessageMap() const override;
-    char _mdichild_padding[16];
 
 public:
+    HMENU m_hMenuShared;        // the menu of the frame while this child is active
+    BOOL m_bPseudoInactive;     // active for Windows, but not for the framework
+
+    void SetHandles(HMENU menu, HACCEL accelerators);
+    BOOL UpdateClientEdge(RECT* rect = nullptr);
+    int OnCreate(CREATESTRUCTW* create);
+    BOOL OnNcCreate(CREATESTRUCTW* create);
+    void OnSize(UINT type, int cx, int cy);
+    BOOL OnNcActivate(BOOL active);
+    void OnMDIActivate(BOOL activate, CWnd* activated, CWnd* deactivated);
+
     // Virtual functions in the order of the public headers.
     virtual BOOL Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
     DWORD dwStyle = 0, const struct tagRECT& rect = {},
@@ -2035,6 +2044,7 @@ inline int AFXAPI AfxWinInit(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, i
     auto* module=reinterpret_cast<BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ());
     *reinterpret_cast<HINSTANCE*>(module+0x10)=hInstance;
     *reinterpret_cast<HINSTANCE*>(module+0x18)=hInstance;
+    module[0x28]=FALSE;   // m_bDLL: this module is a program
     CWinApp* pApp = AfxGetApp();
     if (pApp != nullptr) {
         pApp->m_hInstance = hInstance;

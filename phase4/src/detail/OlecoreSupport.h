@@ -126,9 +126,6 @@ extern "C" HFONT MS_ABI impl__GetFontHandle_CFontHolder__QEAAPEAUHFONT____XZ(voi
 // OLE State
 //=============================================================================
 namespace openmfc { namespace detail { namespace olecore {
-extern int g_nOleLockCount;
-} } }
-namespace openmfc { namespace detail { namespace olecore {
 extern thread_local COleMessageFilter* g_pMessageFilter;
 } } }
 namespace openmfc { namespace detail { namespace olecore {

@@ -22,9 +22,8 @@ bool Accepts(COleDataObject* data) {
 }
 
 BOOL CMFCTabDropTarget::Register(CMFCBaseTabCtrl* tabs) {
-    if (!COleDropTarget::Register(tabs)) return FALSE;
-    m_pOwner = tabs;
-    return TRUE;
+    m_pOwner = tabs;   // also when OLE refuses
+    return COleDropTarget::Register(tabs);
 }
 
 DROPEFFECT CMFCTabDropTarget::OnDragEnter(CWnd*, COleDataObject* data, DWORD keys, CPoint point) {

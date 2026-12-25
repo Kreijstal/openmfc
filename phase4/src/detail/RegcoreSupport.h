@@ -136,7 +136,8 @@ public:
     AFX_MODULE_STATE()
         : m_pCurrentWinApp(nullptr),m_hCurrentInstanceHandle(nullptr),
           m_hCurrentResourceHandle(nullptr),m_lpszCurrentAppName(nullptr),
-          m_bDLL(FALSE),m_bSystem(FALSE),m_bReserved{},m_fRegisteredClasses(0),
+          // A program says so when its startup code runs.
+          m_bDLL(TRUE),m_bSystem(FALSE),m_bReserved{},m_fRegisteredClasses(0),
           m_pClassInit(nullptr),m_classList(offsetof(CRuntimeClass,m_pNextClass)),
           m_pFactoryInit(nullptr),m_factoryList(0x40),m_nObjectCount(0),m_bUserCtrl(TRUE),
           m_pfnAfxWndProc(&AfxWndProc),m_dwVersion(0),m_pfnFilterToolTipMessage(nullptr),

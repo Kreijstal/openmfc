@@ -124,18 +124,24 @@ public:
     virtual BOOL CreateEx(DWORD exStyle, const wchar_t* className, const wchar_t* title,
                           DWORD style, const RECT& rect, CWnd* parent = nullptr, UINT id = 0);
     static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+    static void AFXAPI CalcBorders(RECT* rect, DWORD style = WS_THICKFRAME | WS_CAPTION, DWORD exStyle = 0);
+
+    BOOL OnNcActivate(BOOL active);
+    LRESULT OnNcHitTest(CPoint point);
+    void OnSysCommand(UINT command, LPARAM lParam);
+    void OnGetMinMaxInfo(MINMAXINFO* info);
+    LRESULT OnFloatStatus(WPARAM flags, LPARAM lParam);
+    LRESULT OnQueryCenterWnd(WPARAM wParam, LPARAM lParam);
+    BOOL OnNcCreate(CREATESTRUCTW* create);
+
 protected:
     BOOL PreCreateWindow(CREATESTRUCTW& create) override;
     const AFX_MSGMAP* GetMessageMap() const override;
-    char _pad[24];
-private:
-    LRESULT OnNcCreateMessage(WPARAM, LPARAM);
-    LRESULT OnNcActivateMessage(WPARAM, LPARAM);
-    LRESULT OnSysCommandMessage(WPARAM, LPARAM);
-    LRESULT OnFloatStatus(WPARAM, LPARAM);
-    LRESULT OnQueryCenterWnd(WPARAM, LPARAM);
-    LRESULT OnNcHitTest(CPoint point);
-    void OnGetMinMaxInfo(MINMAXINFO* info);
+
+    BOOL m_bSysTracking{};
+    BOOL m_bInSys{};
+    BOOL m_bActive;
+    CString m_strCaption;
 };
 
 // AFX_IDW_RIBBON_BAR — needed before CMFCRibbonBar::Create default arg

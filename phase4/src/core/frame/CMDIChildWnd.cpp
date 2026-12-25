@@ -1,192 +1,144 @@
-// CMDIChildWnd — OpenMFC implementation.
-// Sources: frame_font_exports.cpp, wincore.cpp
-
+// CMDIChildWnd: a frame inside the client window of an MDI frame.
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FrameFontExportsSupport.h"
 #include "detail/WincoreSupport.h"
-
-#include <cstddef>
 #include "detail/MessageMapEntries.h"
-#include "detail/VirtualCall.h"
+#include "openmfc/afxole.h"
+
 extern "C" void MS_ABI impl__AfxSetWindowText__YAXPEAUHWND____PEB_W_Z(HWND, LPCWSTR);
 extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
 extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
-
-// ---------------------------------------------------------------------------
-// Retail layout used by the bodies transcribed below (mfc140u.dll; the
-// mfc140.dll ANSI twin carries byte-identical bodies at different RVAs).
-//   CMDIChildWnd (retail afxwin.h, class CMDIChildWnd : public CFrameWnd):
-//     HMENU m_hMenuShared      +0x1d8   SetHandles `mov %rdx,0x1d8(%rcx)` (0x2a7710)
-//     BOOL  m_bPseudoInactive  +0x1e0   OnMDIActivate `movl $0x0,0x1e0(%rcx)` (0x2a7a40);
-//                                       also read by MDIGetActive (0x2a6ad0)
-//   CFrameWnd members the retail bodies touch:
-//     HACCEL m_hAccelTable     +0xf8    SetHandles `mov %r8,0xf8(%rcx)`
-//     COleFrameHook* m_pNotifyHook +0x120  OnMDIActivate `mov 0x120(%rdi),%rcx`
-//     CView* m_pViewActive     +0x170   OnMDIActivate `mov 0x170(%rdi),%rsi`
-//   CMDIFrameWnd::m_hWndMDIClient +0x1d8  UpdateClientEdge `mov 0x1d8(%rbp),%rcx`
-// The public frame layout carries the native accelerator and active-view
-// fields. The notify-hook pointer is still represented by reserved bytes
-// inside _frame_middle (+0x100..+0x163), and is read at its native offset.
-//
-// Retail vftable slots (mfc140u CMDIChildWnd vftable at 0x18033b678, the table
-// whose slot 0 is ?GetRuntimeClass@CMDIChildWnd@@; each slot read out of it):
-//   27  (+0x0d8) ?PreCreateWindow@CMDIChildWnd@@
-//   107 (+0x358) ?OnUpdateFrameTitle@CMDIChildWnd@@  (CMDIFrameWnd vftable
-//                0x18033bb98 slot 107: ?OnUpdateFrameTitle@CMDIFrameWnd@@)
-//   115 (+0x398) ?OnUpdateFrameMenu@CMDIChildWnd@@
-//   116 (+0x3a0) IsTabbedMDIChild (base body 0x71e0 is `xor %eax,%eax; ret`;
-//                the CMDIChildWndEx vftable 0x1802ee018 slot 116 is
-//                ?IsTabbedMDIChild@CMDIChildWndEx@@)
-//   CView slot 102 (+0x330) ?OnActivateView@CView@@ (CEditView vftable
-//                0x1803328c8 and CListView vftable 0x1803321e8, slot 102)
-//   COleFrameHook slot 25 (+0x0c8) OnDocActivate (see core/ole/COleFrameHook.cpp)
-// All addresses above are mfc140u.
-// ---------------------------------------------------------------------------
-
-// Sibling / base-class thunks (signatures from the mangled names; each
-// definition was checked at the path given).
-extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                              // core/window/Thunks.cpp
-extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);                 // core/window/Thunks.cpp
-extern "C" unsigned long MS_ABI impl__GetExStyle_CWnd__QEBAKXZ(const CWnd* pThis);               // core/window/Thunks.cpp
-extern "C" CWnd* MS_ABI impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(HWND hWnd);                // core/window/CWnd.cpp
-extern "C" int MS_ABI impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
-    CFrameWnd* pThis, CREATESTRUCTW* lpcs, CCreateContext* pContext);                          // core/frame/Thunks.cpp
-extern "C" void MS_ABI impl__OnSize_CFrameWnd__IEAAXIHH_Z(
-    CFrameWnd* pThis, unsigned int nType, int cx, int cy);                                     // core/frame/Thunks.cpp
-extern "C" CMDIFrameWnd* MS_ABI impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(
-    CMDIChildWnd* pThis);                                                                      // core/frame/Thunks.cpp
-extern "C" CMDIChildWnd* MS_ABI impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(
-    const CMDIFrameWnd* pThis, int* pbMaximized);                                              // core/frame/Thunks.cpp
-extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(
-    CMDIFrameWnd* pThis, int bAddToTitle);                                                     // core/frame/CMDIFrameWnd.cpp
-extern "C" void MS_ABI impl__OnActivateView_CView__MEAAXHPEAV1_0_Z(
-    CView* pThis, int bActivate, CView* pActivateView, CView* pDeactiveView);                  // core/view/CView.cpp
-extern "C" int MS_ABI impl__OnDocActivate_COleFrameHook__UEAAHH_Z(
-    COleFrameHook* pThis, int bActivate);                                                      // core/ole/Thunks.cpp
-// This file's own thunks, defined further down.
-extern "C" int MS_ABI impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
-    CMDIChildWnd* pThis, CREATESTRUCTW& cs);
-extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(CMDIChildWnd* pThis, int bAddToTitle);
-extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIChildWnd__UEAAXHPEAVCWnd__PEAUHMENU_____Z(
-    CMDIChildWnd* pThis, int bActive, CWnd* pActivateWnd, HMENU hMenuAlt);
-extern "C" int MS_ABI impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(
-    CMDIChildWnd* pThis, RECT* lpRect);
-
-// The linker-provided base of this DLL's own image (IsOwnObject).
-extern "C" IMAGE_DOS_HEADER __ImageBase;
+extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
+extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
+extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
 
 namespace {
-
-constexpr std::size_t kOffMenuShared      = 0x1d8;   // CMDIChildWnd::m_hMenuShared
-constexpr std::size_t kOffPseudoInactive  = 0x1e0;   // CMDIChildWnd::m_bPseudoInactive
-constexpr std::size_t kOffMDIChildEnd     = 0x1e8;   // retail sizeof(CMDIChildWnd)
-constexpr std::size_t kOffNotifyHook      = 0x120;   // CFrameWnd::m_pNotifyHook
-
-constexpr int kSlotPreCreateWindow    = 27;    // +0x0d8
-constexpr int kSlotOnUpdateFrameTitle = 107;   // +0x358
-constexpr int kSlotOnUpdateFrameMenu  = 115;   // +0x398
-constexpr int kSlotIsTabbedMDIChild   = 116;   // +0x3a0
-constexpr int kSlotOnActivateView     = 102;   // +0x330 (CView)
-constexpr int kSlotOnDocActivate      = 25;    // +0x0c8 (COleFrameHook)
-
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads m_hWnd at +0x40");
-static_assert(offsetof(CMDIFrameWnd, m_hWndMDIClient) == 0x1d8, "retail CMDIFrameWnd::m_hWndMDIClient");
-static_assert(offsetof(CFrameWnd, _frame_middle) <= kOffNotifyHook &&
-              kOffNotifyHook + sizeof(void*) <= offsetof(CFrameWnd, m_nIDHelp),
-              "retail CFrameWnd::m_pNotifyHook (+0x120) lies in the reserved frame prefix");
-
-template <typename T>
-inline T& At(void* pObject, std::size_t off) {
-    return *reinterpret_cast<T*>(static_cast<unsigned char*>(pObject) + off);
+MDICREATESTRUCTW ChildCreateStruct(const CREATESTRUCTW& cs) {
+    MDICREATESTRUCTW mdi{};
+    mdi.szClass = cs.lpszClass;
+    mdi.szTitle = cs.lpszName;
+    mdi.hOwner = cs.hInstance;
+    mdi.x = cs.x;
+    mdi.y = cs.y;
+    mdi.cx = cs.cx;
+    mdi.cy = cs.cy;
+    // The window is shown and maximized after it has been created.
+    mdi.style = cs.style & ~(WS_MAXIMIZE | WS_VISIBLE);
+    mdi.lParam = reinterpret_cast<LPARAM>(cs.lpCreateParams);
+    return mdi;
 }
 
-// Virtual dispatch on objects of either origin (the same scheme as
-// core/frame/CFrameImpl.cpp and core/dialog/CDialog.cpp): an object a CLIENT
-// built carries an MSVC vftable in the client's image, where retail's slot
-// numbers are exact, so the call goes through the slot as retail's does; an
-// object THIS DLL built carries g++'s Itanium-shaped vtable, where those slot
-// numbers mean something else, so it is handed to the sibling impl__ thunk for
-// the retail base implementation instead (a DEVIATION: an OpenMFC-side
-// override in a g++-built derived class is not reached).
-bool IsOwnObject(const void* pObject) {
-    const void* vptr = *static_cast<const void* const*>(pObject);
-    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
-    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
-        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
-    const unsigned char* p = static_cast<const unsigned char*>(vptr);
-    return p >= base && p < base + nt->OptionalHeader.SizeOfImage;
+COleFrameHook* InPlaceHook(const CFrameWnd& frame) {
+    COleFrameHook* hook = nullptr;
+    std::memcpy(&hook, frame.m_retailMiddle.m_pNotifyHook, sizeof hook);
+    return hook;
+}
 }
 
-template <typename Fn>
-inline Fn VSlot(const void* pObject, int nSlot) {
-    return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObject))[nSlot]);
-}
+CMDIChildWnd::CMDIChildWnd() : m_hMenuShared(nullptr), m_bPseudoInactive(FALSE) {}
 
-using PreCreateWindowFn    = int (MS_ABI*)(void* pThis, CREATESTRUCTW& cs);
-using OnUpdateFrameTitleFn = void (MS_ABI*)(void* pThis, int bAddToTitle);
-using OnUpdateFrameMenuFn  = void (MS_ABI*)(void* pThis, int bActive, CWnd* pActivateWnd, HMENU hMenuAlt);
-using IsTabbedMDIChildFn   = int (MS_ABI*)(void* pThis);
-using OnActivateViewFn     = void (MS_ABI*)(void* pThis, int bActivate, CView* pActivateView, CView* pDeactiveView);
-using OnDocActivateFn      = int (MS_ABI*)(void* pThis, int bActivate);
+int CMDIChildWnd::Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
+                         DWORD dwStyle, const struct tagRECT& rect,
+                         CMDIFrameWnd* pParentWnd, CCreateContext* pContext) {
+    auto* thread = AfxGetThread();
+    CWnd* parent = pParentWnd ? pParentWnd : thread ? thread->m_pMainWnd : nullptr;
+    if (!parent || !parent->m_hWnd) AfxThrowInvalidArgException();
+    auto* frame = dynamic_cast<CMDIFrameWnd*>(parent);
+    // The client window gets its size before Windows chooses a place in it.
+    if (frame) frame->RecalcLayout(TRUE);
 
-int VPreCreateWindow(CMDIChildWnd* pWnd, CREATESTRUCTW& cs) {
-    if (IsOwnObject(pWnd)) {
-        return openmfc::detail::Virtual<27>(impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRUCTW___Z)(pWnd, cs);
-    }
-    return VSlot<PreCreateWindowFn>(pWnd, kSlotPreCreateWindow)(pWnd, cs);
-}
-
-void VChildOnUpdateFrameTitle(CMDIChildWnd* pWnd, int bAddToTitle) {
-    if (IsOwnObject(pWnd)) {
-        openmfc::detail::Virtual<107>(impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z)(pWnd, bAddToTitle);
-        return;
-    }
-    VSlot<OnUpdateFrameTitleFn>(pWnd, kSlotOnUpdateFrameTitle)(pWnd, bAddToTitle);
-}
-
-void VFrameOnUpdateFrameTitle(CMDIFrameWnd* pFrame, int bAddToTitle) {
-    if (IsOwnObject(pFrame)) {
-        openmfc::detail::Virtual<107>(impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z)(pFrame, bAddToTitle);
-        return;
-    }
-    VSlot<OnUpdateFrameTitleFn>(pFrame, kSlotOnUpdateFrameTitle)(pFrame, bAddToTitle);
-}
-
-void VOnUpdateFrameMenu(CMDIChildWnd* pWnd, int bActive, CWnd* pActivateWnd, HMENU hMenuAlt) {
-    if (IsOwnObject(pWnd)) {
-        openmfc::detail::Virtual<115>(impl__OnUpdateFrameMenu_CMDIChildWnd__UEAAXHPEAVCWnd__PEAUHMENU_____Z)(pWnd, bActive, pActivateWnd, hMenuAlt);
-        return;
-    }
-    VSlot<OnUpdateFrameMenuFn>(pWnd, kSlotOnUpdateFrameMenu)(pWnd, bActive, pActivateWnd, hMenuAlt);
-}
-
-// IsTabbedMDIChild is an inline virtual in retail afxwin.h (`return FALSE;`)
-// with no export of its own for CMDIChildWnd, so a g++-built object gets the
-// base answer FALSE (DEVIATION: a g++-built CMDIChildWndEx is not asked).
-int VIsTabbedMDIChild(CMDIChildWnd* pWnd) {
-    if (IsOwnObject(pWnd)) {
+    CREATESTRUCTW cs{};
+    cs.lpCreateParams = pContext;
+    cs.hInstance = AfxGetInstanceHandle();
+    cs.hwndParent = parent->m_hWnd;
+    cs.x = rect.left;
+    cs.y = rect.top;
+    cs.cx = static_cast<int>(static_cast<UINT>(rect.right) - static_cast<UINT>(rect.left));
+    cs.cy = static_cast<int>(static_cast<UINT>(rect.bottom) - static_cast<UINT>(rect.top));
+    cs.style = static_cast<LONG>(dwStyle);
+    cs.lpszName = lpszWindowName;
+    cs.lpszClass = lpszClassName;
+    if (!PreCreateWindow(cs) || !frame) {
+        PostNcDestroy();   // may delete the window object
         return FALSE;
     }
-    return VSlot<IsTabbedMDIChildFn>(pWnd, kSlotIsTabbedMDIChild)(pWnd);
-}
 
-void VOnActivateView(CView* pView, int bActivate, CView* pActivateView, CView* pDeactiveView) {
-    if (IsOwnObject(pView)) {
-        openmfc::detail::Virtual<102>(impl__OnActivateView_CView__MEAAXHPEAV1_0_Z)(pView, bActivate, pActivateView, pDeactiveView);
-        return;
+    const HWND client = frame->m_hWndMDIClient;
+    const MDICREATESTRUCTW mdi = ChildCreateStruct(cs);
+    impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);
+    const HWND window = reinterpret_cast<HWND>(::SendMessageW(client, WM_MDICREATE, 0, reinterpret_cast<LPARAM>(&mdi)));
+    if (!impl__AfxUnhookWindowCreate__YAHXZ()) PostNcDestroy();   // Windows did not begin to create it
+    if (!window) return FALSE;
+
+    if (cs.style & WS_VISIBLE) {
+        ::BringWindowToTop(window);
+        ::ShowWindow(window, cs.style & WS_MINIMIZE ? SW_SHOWMINIMIZED : cs.style & WS_MAXIMIZE ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
+        ::SendMessageW(client, WM_MDIACTIVATE, reinterpret_cast<WPARAM>(window), 0);
+        ::SendMessageW(client, WM_MDIREFRESHMENU, 0, 0);
     }
-    VSlot<OnActivateViewFn>(pView, kSlotOnActivateView)(pView, bActivate, pActivateView, pDeactiveView);
+    return TRUE;
 }
 
-int VOnDocActivate(COleFrameHook* pHook, int bActivate) {
-    if (IsOwnObject(pHook)) {
-        return impl__OnDocActivate_COleFrameHook__UEAAHH_Z(pHook, bActivate);
-    }
-    return VSlot<OnDocActivateFn>(pHook, kSlotOnDocActivate)(pHook, bActivate);
+BOOL CMDIChildWnd::OnNcCreate(CREATESTRUCTW* create) {
+    if (!Default()) return FALSE;
+    // WM_MDICREATE has no place for the extended style.
+    CREATESTRUCTW cs = *create;
+    PreCreateWindow(cs);
+    ::SetWindowLongW(m_hWnd, GWL_EXSTYLE, static_cast<LONG>(cs.dwExStyle));
+    return TRUE;
 }
 
-} // namespace
+int CMDIChildWnd::OnCreate(CREATESTRUCTW* create) {
+    // The context comes inside the structure of the client window.
+    const auto* mdi = static_cast<const MDICREATESTRUCTW*>(create->lpCreateParams);
+    return OnCreateHelper(create, mdi ? reinterpret_cast<CCreateContext*>(mdi->lParam) : nullptr);
+}
+
+void CMDIChildWnd::SetHandles(HMENU menu, HACCEL accelerators) {
+    m_hMenuShared = menu;
+    m_hAccelTable = accelerators;
+}
+
+// The client window has no edge around a maximized child without an edge.
+// Returns whether the edge changed.
+BOOL CMDIChildWnd::UpdateClientEdge(RECT* rect) {
+    CMDIFrameWnd* frame = GetMDIFrame();
+    auto* active = frame ? static_cast<CMDIChildWnd*>(frame->MDIGetActive()) : nullptr;
+    if (!active || active->IsTabbedMDIChild() || active != this) return FALSE;
+    const HWND client = frame->m_hWndMDIClient;
+    const DWORD edge = (GetStyle() & WS_MAXIMIZE) && !(GetExStyle() & WS_EX_CLIENTEDGE) ? 0 : WS_EX_CLIENTEDGE;
+    const DWORD exStyle = static_cast<DWORD>(::GetWindowLongW(client, GWL_EXSTYLE));
+    if ((exStyle & WS_EX_CLIENTEDGE) == edge) return FALSE;
+    ::SetWindowLongW(client, GWL_EXSTYLE, static_cast<LONG>((exStyle & ~WS_EX_CLIENTEDGE) | edge));
+    ::SetWindowPos(client, nullptr, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+    if (rect) ::GetClientRect(client, rect);
+    return TRUE;
+}
+
+void CMDIChildWnd::OnSize(UINT type, int cx, int cy) {
+    CFrameWnd::OnSize(type, cx, cy);
+    // The title of a maximized child belongs to the title of the frame.
+    if (CMDIFrameWnd* frame = GetMDIFrame()) frame->OnUpdateFrameTitle(TRUE);
+}
+
+BOOL CMDIChildWnd::OnNcActivate(BOOL) { return static_cast<BOOL>(Default()); }
+
+void CMDIChildWnd::OnMDIActivate(BOOL activate, CWnd* activated, CWnd*) {
+    m_bPseudoInactive = FALSE;
+    UpdateClientEdge();
+
+    CView* view = GetActiveView();
+    if (view && !activate) view->OnActivateView(FALSE, view, view);
+    // An item that is active in place shows its own title and menu.
+    COleFrameHook* hook = InPlaceHook(*this);
+    const bool shown = hook && hook->OnDocActivate(activate);
+    if (!shown) OnUpdateFrameTitle(activate || activated);
+    if (view && activate) view->OnActivateView(TRUE, view, view);
+    if (shown) return;
+    OnUpdateFrameMenu(activate, activated, nullptr);
+    if (CMDIFrameWnd* frame = GetMDIFrame()) ::DrawMenuBar(frame->m_hWnd);
+}
 
 // Symbol: ?CreateObject@CMDIChildWnd@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMDIChildWnd__SAPEAVCObject__XZ() {
@@ -235,9 +187,10 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMDIChildWnd__KAPEBU
 }
 // Symbol: ?GetTrackingID@CMDIChildWnd@@UEAAIXZ
 extern "C" UINT MS_ABI impl__GetTrackingID_CMDIChildWnd__UEAAIXZ(CMDIChildWnd* pThis) {
-    return pThis && pThis->m_hWnd ? (UINT)::GetWindowLongPtrW(pThis->m_hWnd, GWLP_ID) : 0;
+    // The MDI frame shows the texts of the menu commands.
+    CMDIFrameWnd* frame = pThis->GetMDIFrame();
+    return frame ? frame->GetTrackingID() : 0;
 }
-extern "C" void MS_ABI impl__SetHandles_CMDIChildWnd__QEAAXPEAUHMENU____PEAUHACCEL_____Z(CMDIChildWnd*, HMENU, HACCEL);
 // Symbol: ?LoadFrame@CMDIChildWnd@@UEAAHIKPEAVCWnd@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__LoadFrame_CMDIChildWnd__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(
     CMDIChildWnd* pThis, UINT nIDResource, DWORD dwDefaultStyle, CWnd* pParentWnd, CCreateContext* pContext) {
@@ -250,7 +203,7 @@ extern "C" int MS_ABI impl__LoadFrame_CMDIChildWnd__UEAAHIKPEAVCWnd__PEAUCCreate
     // The menu belongs to the document template and is shown by the MDI frame.
     if (auto* type = pContext ? pContext->m_pNewDocTemplate : nullptr; type && type->IsKindOf(RUNTIME_CLASS(CMultiDocTemplate))) {
         const auto* multi = static_cast<const CMultiDocTemplate*>(type);
-        impl__SetHandles_CMDIChildWnd__QEAAXPEAUHMENU____PEAUHACCEL_____Z(pThis, multi->m_hMenuShared, multi->m_hAccelTable);
+        pThis->SetHandles(multi->m_hMenuShared, multi->m_hAccelTable);
     }
     const wchar_t* className = pThis->GetIconWndClass(dwDefaultStyle, nIDResource);
     return pThis->Create(className, title.GetString(), dwDefaultStyle | WS_CHILD,
@@ -258,98 +211,17 @@ extern "C" int MS_ABI impl__LoadFrame_CMDIChildWnd__UEAAHIKPEAVCWnd__PEAUCCreate
                          static_cast<CMDIFrameWnd*>(pParentWnd), pContext);
 }
 // Symbol: ?OnCreate@CMDIChildWnd@@IEAAHPEAUtagCREATESTRUCTW@@@Z
-// Transcribed from RVA 0x2a7ca0 (mfc140u), three instructions:
-//     mov (%rdx),%r8          ; lpCreateStruct->lpCreateParams (the MDICREATESTRUCTW*)
-//     mov 0x30(%r8),%r8       ; MDICREATESTRUCTW::lParam -- the CCreateContext*
-//     jmp 0x29dba0            ; ?OnCreateHelper@CFrameWnd@@ (mfc140u), tail call
-// i.e. `return OnCreateHelper(lpcs, (CCreateContext*)((MDICREATESTRUCT*)
-// lpcs->lpCreateParams)->lParam);`.  Create (below) stores pContext in that
-// lParam, as retail's Create does.
-// DEVIATION: retail dereferences lpCreateParams unconditionally; a NULL one is
-// passed on as a NULL context here instead of faulting.
 extern "C" int MS_ABI impl__OnCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z(
-    CMDIChildWnd* pThis, CREATESTRUCTW* pCreateStruct) {
-    const MDICREATESTRUCTW* pMDICreate =
-        static_cast<const MDICREATESTRUCTW*>(pCreateStruct->lpCreateParams);
-    CCreateContext* pContext =
-        pMDICreate != nullptr ? reinterpret_cast<CCreateContext*>(pMDICreate->lParam) : nullptr;
-    return impl__OnCreateHelper_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW__PEAUCCreateContext___Z(
-        pThis, pCreateStruct, pContext);
-}
-int CMDIChildWnd::OnCreate(CREATESTRUCTW* create) {
-    return impl__OnCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z(this, create);
-}
-
+    CMDIChildWnd* pThis, CREATESTRUCTW* pCreateStruct) { return pThis->OnCreate(pCreateStruct); }
 // Symbol: ?OnDestroy@CMDIChildWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnDestroy_CMDIChildWnd__IEAAXXZ(CMDIChildWnd* pThis) {
     if (!pThis) return;
-    impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, nullptr);
+    pThis->UpdateClientEdge();
     impl__OnDestroy_CFrameWnd__IEAAXXZ(pThis);
 }
 // Symbol: ?OnMDIActivate@CMDIChildWnd@@IEAAXHPEAVCWnd@@0@Z
-// Transcribed from RVA 0x2a7a40 (mfc140u; the same bytes are at 0x2a5960 in
-// mfc140.dll).  Retail, in order:
-//     m_bPseudoInactive (+0x1e0) = FALSE;
-//     UpdateClientEdge(NULL);                                  // call 0x2a72f0
-//     CView* pActiveView = m_pViewActive (+0x170);
-//     if (!bActivate && pActiveView != NULL)
-//         pActiveView->OnActivateView(FALSE, pActiveView, pActiveView);   // slot 102
-//     BOOL bHooked = m_pNotifyHook (+0x120) != NULL
-//                 && m_pNotifyHook->OnDocActivate(bActivate);  // slot 25
-//     if (!bHooked)
-//         OnUpdateFrameTitle(bActivate || pActivateWnd != NULL);  // slot 107
-//     if (bActivate && pActiveView != NULL &&
-//         CWnd::FromHandle(::GetActiveWindow()) == GetMDIFrame())    // 0x28ad70, 0x2a7870
-//         pActiveView->OnActivateView(TRUE, pActiveView, pActiveView);
-//     if (!bHooked) {
-//         OnUpdateFrameMenu(bActivate, pActivateWnd, NULL);    // slot 115
-//         ::DrawMenuBar(GetMDIFrame()->m_hWnd);
-//     }
-// The third argument (pDeactivateWnd) is never read.  IAT slots resolved in
-// mfc140u: 0x1802c6e60 GetActiveWindow, 0x1802c70b0 DrawMenuBar.
-// DEVIATIONS: m_pViewActive is read from OpenMFC's named member (+0xe8, where
-// OpenMFC's CFrameWnd keeps the active view) rather than retail +0x170; and
-// ::DrawMenuBar is skipped when GetMDIFrame() is NULL (retail dereferences it
-// unconditionally and faults).  Both GetMDIFrames can return NULL: retail's
-// (0x2a7870) is CWnd::FromHandle(::GetParent(::GetParent(m_hWnd))), and
-// CHandleMap::FromHandle (0x2a6080) returns NULL for a NULL handle; OpenMFC's
-// additionally returns NULL when its dynamic_cast to CMDIFrameWnd fails.
 extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWnd__IEAAXHPEAVCWnd__0_Z(
-    CMDIChildWnd* pThis, int bActivate, CWnd* pActivateWnd, CWnd* pDeactivateWnd) {
-    (void)pDeactivateWnd;
-    At<BOOL>(pThis, kOffPseudoInactive) = FALSE;
-    impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, nullptr);
-
-    CView* pActiveView = reinterpret_cast<CView*>(pThis->m_pViewActive);
-    if (!bActivate && pActiveView != nullptr) {
-        VOnActivateView(pActiveView, FALSE, pActiveView, pActiveView);
-    }
-
-    BOOL bHooked = FALSE;
-    COleFrameHook* pHook = At<COleFrameHook*>(pThis, kOffNotifyHook);
-    if (pHook != nullptr && VOnDocActivate(pHook, bActivate) != 0) {
-        bHooked = TRUE;
-    }
-
-    if (!bHooked) {
-        VChildOnUpdateFrameTitle(pThis, (bActivate || pActivateWnd != nullptr) ? TRUE : FALSE);
-    }
-
-    if (bActivate && pActiveView != nullptr) {
-        CWnd* pActiveWnd = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetActiveWindow());
-        if (pActiveWnd == impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis)) {
-            VOnActivateView(pActiveView, TRUE, pActiveView, pActiveView);
-        }
-    }
-
-    if (!bHooked) {
-        VOnUpdateFrameMenu(pThis, bActivate, pActivateWnd, nullptr);
-        CMDIFrameWnd* pFrame = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis);
-        if (pFrame != nullptr) {
-            ::DrawMenuBar(pFrame->m_hWnd);
-        }
-    }
-}
+    CMDIChildWnd* pThis, int bActivate, CWnd* pActivateWnd, CWnd* pDeactivateWnd) { pThis->OnMDIActivate(bActivate, pActivateWnd, pDeactivateWnd); }
 // Symbol: ?OnMouseActivate@CMDIChildWnd@@IEAAHPEAVCWnd@@II@Z
 extern "C" int MS_ABI impl__OnMouseActivate_CMDIChildWnd__IEAAHPEAVCWnd__II_Z(
     CMDIChildWnd* pThis, CWnd* pDesktopWnd, UINT nHitTest, UINT message) {
@@ -366,48 +238,13 @@ extern "C" int MS_ABI impl__OnMouseActivate_CMDIChildWnd__IEAAHPEAVCWnd__II_Z(
     return result;
 }
 // Symbol: ?OnNcActivate@CMDIChildWnd@@IEAAHH@Z
-// The export (ordinal lookup in mfc_complete_ordinal_mapping.json + the mfc140u
-// export address table) lands on RVA 0xda30 (mfc140u), a body shared by
-// identical-COMDAT folding with other exports: a single `jmp 0x28ac80`, which is
-// ?Default@CWnd@@IEAA_JXZ (mfc140u).  So this bypasses CFrameWnd::OnNcActivate
-// and returns CWnd::Default()'s result (truncated to int, as retail's is).
-extern "C" int MS_ABI impl__OnNcActivate_CMDIChildWnd__IEAAHH_Z(CMDIChildWnd* pThis, int bActive) {
-    (void)bActive;
-    return static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
-}
+extern "C" int MS_ABI impl__OnNcActivate_CMDIChildWnd__IEAAHH_Z(CMDIChildWnd* pThis, int bActive) { return pThis->OnNcActivate(bActive); }
 // Symbol: ?OnNcCreate@CMDIChildWnd@@IEAAHPEAUtagCREATESTRUCTW@@@Z
-// Transcribed from RVA 0x2a7c40 (mfc140u):
-//     if ((BOOL)Default() == 0) return 0;                    // call 0x28ac80, ?Default@CWnd@@
-//     PreCreateWindow(*lpCreateStruct);                      // vftable slot 27, result ignored
-//     ::SetWindowLongW(m_hWnd, GWL_EXSTYLE, lpCreateStruct->dwExStyle);   // `mov 0x48(%rdi),%r8d`
-//     return TRUE;
-// (IAT slot 0x1802c6eb0 resolves to SetWindowLongW in mfc140u.)
 extern "C" int MS_ABI impl__OnNcCreate_CMDIChildWnd__IEAAHPEAUtagCREATESTRUCTW___Z(
-    CMDIChildWnd* pThis, CREATESTRUCTW* pCreateStruct) {
-    const int nDefault = static_cast<int>(impl__Default_CWnd__IEAA_JXZ(pThis));
-    if (nDefault == 0) {
-        return nDefault;
-    }
-    (void)VPreCreateWindow(pThis, *pCreateStruct);
-    ::SetWindowLong(pThis->m_hWnd, GWL_EXSTYLE, static_cast<LONG>(pCreateStruct->dwExStyle));
-    return TRUE;
-}
+    CMDIChildWnd* pThis, CREATESTRUCTW* pCreateStruct) { return pThis->OnNcCreate(pCreateStruct); }
 // Symbol: ?OnSize@CMDIChildWnd@@IEAAXIHH@Z
-// Transcribed from RVA 0x2a72b0 (mfc140u):
-//     CFrameWnd::OnSize(nType, cx, cy);                      // call 0x2a0450, args passed through
-//     GetMDIFrame()->OnUpdateFrameTitle(TRUE);               // call 0x2a7870, then a tail jump
-//                                                            // through the frame's vftable slot 107
-// DEVIATION: retail dereferences GetMDIFrame()'s result unconditionally (and
-// faults when it is NULL, e.g. no grandparent window); a NULL frame is skipped
-// here.  See OnMDIActivate for when either GetMDIFrame returns NULL.
 extern "C" void MS_ABI impl__OnSize_CMDIChildWnd__IEAAXIHH_Z(
-    CMDIChildWnd* pThis, UINT nType, int cx, int cy) {
-    impl__OnSize_CFrameWnd__IEAAXIHH_Z(pThis, nType, cx, cy);
-    CMDIFrameWnd* pFrame = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis);
-    if (pFrame != nullptr) {
-        VFrameOnUpdateFrameTitle(pFrame, TRUE);
-    }
-}
+    CMDIChildWnd* pThis, UINT nType, int cx, int cy) { pThis->OnSize(nType, cx, cy); }
 // Symbol: ?OnToolTipText@CMDIChildWnd@@IEAAHIPEAUtagNMHDR@@PEA_J@Z
 extern "C" int MS_ABI impl__OnToolTipText_CMDIChildWnd__IEAAHIPEAUtagNMHDR__PEA_J_Z(
     CMDIChildWnd* pThis, UINT id, NMHDR* pNMHDR, LRESULT* pResult) {
@@ -427,14 +264,17 @@ extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIChildWnd__UEAAXHPEAVCWnd__PEA
         CDocument* document = pThis->GetActiveDocument();
         menu = document ? document->GetDefaultMenu() : nullptr;
     }
-    if (!menu) menu = At<HMENU>(pThis, kOffMenuShared);
-    if (!menu) return;
-    if (!bActive) {
-        if (pActivateWnd) return;   // the next child shows its menu
-        menu = frame->m_retailPrefix.m_hMenuDefault;
+    if (!menu) menu = pThis->m_hMenuShared;
+    if (menu && bActive) {
+        ::SendMessageW(frame->m_hWndMDIClient, WM_MDISETMENU, reinterpret_cast<WPARAM>(menu),
+                       reinterpret_cast<LPARAM>(frame->GetWindowMenuPopup(menu)));
+    } else if (menu && !pActivateWnd) {
+        // No other child brings a menu.
+        ::SendMessageW(frame->m_hWndMDIClient, WM_MDISETMENU,
+                       reinterpret_cast<WPARAM>(frame->m_retailPrefix.m_hMenuDefault), 0);
+    } else {
+        ::SendMessageW(frame->m_hWndMDIClient, WM_MDIREFRESHMENU, 0, 0);
     }
-    ::SendMessageW(frame->m_hWndMDIClient, WM_MDISETMENU, reinterpret_cast<WPARAM>(menu),
-                   reinterpret_cast<LPARAM>(frame->GetWindowMenuPopup(menu)));
 }
 // Symbol: ?OnUpdateFrameTitle@CMDIChildWnd@@MEAAXH@Z
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIChildWnd__MEAAXH_Z(CMDIChildWnd* pThis, int bAddToTitle) {
@@ -457,7 +297,7 @@ extern "C" void MS_ABI impl__OnWindowPosChanging_CMDIChildWnd__IEAAXPEAUtagWINDO
     if (!(lpWndPos->flags & SWP_NOSIZE)) {
         // A maximized child follows the client area when its edge changes.
         RECT client{};
-        if (impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(pThis, &client) &&
+        if (pThis->UpdateClientEdge(&client) &&
             (pThis->GetStyle() & WS_MAXIMIZE)) {
             ::AdjustWindowRectEx(&client, pThis->GetStyle(), FALSE, pThis->GetExStyle());
             lpWndPos->x = client.left;
@@ -479,164 +319,44 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMDIChildWnd__UEAAHPEAUtagMSG___
     return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 // Symbol: ?SetHandles@CMDIChildWnd@@QEAAXPEAUHMENU__@@PEAUHACCEL__@@@Z
-// Transcribed from RVA 0x2a7710 (mfc140u), two stores and a ret:
-//     m_hMenuShared (+0x1d8) = hMenu;  m_hAccelTable (+0xf8) = hAccel;
-// DEVIATION: m_hAccelTable is written through OpenMFC's named CFrameWnd member
-// (+0xf0), which is what OpenMFC's CFrameWnd::PreTranslateMessage translates
-// with; retail +0xf8 is OpenMFC's m_nIDHelp and must not be overwritten.
 extern "C" void MS_ABI impl__SetHandles_CMDIChildWnd__QEAAXPEAUHMENU____PEAUHACCEL_____Z(
-    CMDIChildWnd* pThis, HMENU hMenu, HACCEL hAccel) {
-    At<HMENU>(pThis, kOffMenuShared) = hMenu;
-    pThis->m_hAccelTable = hAccel;
-}
+    CMDIChildWnd* pThis, HMENU hMenu, HACCEL hAccel) { pThis->SetHandles(hMenu, hAccel); }
 // Symbol: ?UpdateClientEdge@CMDIChildWnd@@IEAAHPEAUtagRECT@@@Z
-// Transcribed from RVA 0x2a72f0 (mfc140u; the same bytes are at 0x2a5210 in
-// mfc140.dll):
-//     CMDIFrameWnd* pFrameWnd = GetMDIFrame();                         // 0x2a7870
-//     CMDIChildWnd* pChild = pFrameWnd->MDIGetActive(NULL);            // 0x2a6ad0
-//     BOOL bTabbed = pChild != NULL && pChild->IsTabbedMDIChild();     // slot 116
-//     if ((pChild == NULL || pChild == this) && !bTabbed) {
-//         HWND hClient = pFrameWnd->m_hWndMDIClient;                   // +0x1d8
-//         DWORD dwStyle = ::GetWindowLongW(hClient, GWL_EXSTYLE);
-//         DWORD dwNewStyle = dwStyle;
-//         if (pChild != NULL && !(GetExStyle() & WS_EX_CLIENTEDGE)     // 0x2a96c0, bit 9
-//                            && (GetStyle() & WS_MAXIMIZE))            // 0x2a9690, bit 24
-//             dwNewStyle &= ~WS_EX_CLIENTEDGE;
-//         else
-//             dwNewStyle |= WS_EX_CLIENTEDGE;
-//         if (dwStyle != dwNewStyle) {
-//             ::RedrawWindow(hClient, NULL, NULL, 0x81);   // RDW_INVALIDATE | RDW_ALLCHILDREN
-//             ::SetWindowLongW(hClient, GWL_EXSTYLE, dwNewStyle);
-//             ::SetWindowPos(hClient, NULL, 0, 0, 0, 0, 0x137);
-//                 // SWP_NOSIZE|NOMOVE|NOZORDER|NOACTIVATE|FRAMECHANGED|NOCOPYBITS
-//             if (lpRect != NULL) ::GetClientRect(hClient, lpRect);
-//             return TRUE;
-//         }
-//     }
-//     return FALSE;
-// IAT slots resolved in mfc140u: 0x1802c71e8 GetWindowLongW, 0x1802c7130
-// RedrawWindow, 0x1802c6eb0 SetWindowLongW, 0x1802c6c90 SetWindowPos,
-// 0x1802c7330 GetClientRect.  hClient is re-read from the frame before every
-// call in retail; it does not change in between, so it is read once here.
-// DEVIATION: a NULL GetMDIFrame() returns FALSE here; retail dereferences it.
 extern "C" int MS_ABI impl__UpdateClientEdge_CMDIChildWnd__IEAAHPEAUtagRECT___Z(
-    CMDIChildWnd* pThis, RECT* lpRect) {
-    CMDIFrameWnd* pFrameWnd = impl__GetMDIFrame_CMDIChildWnd__QEAAPEAVCMDIFrameWnd__XZ(pThis);
-    if (pFrameWnd == nullptr) {
-        return FALSE;
-    }
-    CMDIChildWnd* pChild = impl__MDIGetActive_CMDIFrameWnd__QEBAPEAVCMDIChildWnd__PEAH_Z(pFrameWnd, nullptr);
-    const BOOL bTabbed = (pChild != nullptr && VIsTabbedMDIChild(pChild) != 0) ? TRUE : FALSE;
-    if ((pChild != nullptr && pChild != pThis) || bTabbed) {
-        return FALSE;
-    }
-
-    const HWND hClient = pFrameWnd->m_hWndMDIClient;
-    const DWORD dwStyle = static_cast<DWORD>(::GetWindowLong(hClient, GWL_EXSTYLE));
-    DWORD dwNewStyle = dwStyle;
-    if (pChild != nullptr &&
-        (impl__GetExStyle_CWnd__QEBAKXZ(pThis) & WS_EX_CLIENTEDGE) == 0 &&
-        (impl__GetStyle_CWnd__QEBAKXZ(pThis) & WS_MAXIMIZE) != 0) {
-        dwNewStyle &= ~static_cast<DWORD>(WS_EX_CLIENTEDGE);
-    } else {
-        dwNewStyle |= WS_EX_CLIENTEDGE;
-    }
-    if (dwStyle == dwNewStyle) {
-        return FALSE;
-    }
-
-    ::RedrawWindow(hClient, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
-    ::SetWindowLong(hClient, GWL_EXSTYLE, static_cast<LONG>(dwNewStyle));
-    ::SetWindowPos(hClient, nullptr, 0, 0, 0, 0,
-                   SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE |
-                   SWP_FRAMECHANGED | SWP_NOCOPYBITS);
-    if (lpRect != nullptr) {
-        ::GetClientRect(hClient, lpRect);
-    }
-    return TRUE;
-}
-CMDIChildWnd::CMDIChildWnd() {
-    // Retail m_hMenuShared (+0x1d8) and m_bPseudoInactive (+0x1e0..+0x1e4) must
-    // lie inside _mdichild_padding (which mingw starts at 0x1d4, see the file
-    // header), so the memset below clears both.
-    static_assert(offsetof(CMDIChildWnd, _mdichild_padding) <= kOffMenuShared,
-                  "retail m_hMenuShared (+0x1d8) must lie inside _mdichild_padding");
-    static_assert(offsetof(CMDIChildWnd, _mdichild_padding) + sizeof(_mdichild_padding) >=
-                      kOffPseudoInactive + sizeof(BOOL),
-                  "retail m_bPseudoInactive (+0x1e0) must lie inside _mdichild_padding");
-    static_assert(sizeof(CMDIChildWnd) == kOffMDIChildEnd, "retail sizeof(CMDIChildWnd) is 0x1e8");
-    memset(_mdichild_padding, 0, sizeof(_mdichild_padding));
-}
-extern "C" void MS_ABI impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(CWnd*);
-extern "C" BOOL MS_ABI impl__AfxUnhookWindowCreate__YAHXZ();
-
-int CMDIChildWnd::Create(const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
-                         DWORD dwStyle, const struct tagRECT& rect,
-                         CMDIFrameWnd* pParentWnd, CCreateContext* pContext) {
-    if (!pParentWnd) {
-        CWnd* main = AfxGetMainWnd();
-        if (!main || !main->IsKindOf(RUNTIME_CLASS(CMDIFrameWnd))) return FALSE;
-        pParentWnd = static_cast<CMDIFrameWnd*>(main);
-    }
-    if (m_hWnd || !::IsWindow(pParentWnd->m_hWndMDIClient)) return FALSE;
-    pParentWnd->RecalcLayout(TRUE);   // the client window needs its final size
-
-    CREATESTRUCTW cs{};
-    cs.lpCreateParams = pContext;
-    cs.hInstance = AfxGetInstanceHandle();
-    cs.hwndParent = pParentWnd->m_hWnd;
-    cs.lpszClass = lpszClassName;
-    cs.lpszName = lpszWindowName;
-    cs.style = static_cast<LONG>(dwStyle);
-    cs.x = rect.left;
-    cs.y = rect.top;
-    cs.cx = static_cast<int>(static_cast<UINT>(rect.right) - static_cast<UINT>(rect.left));
-    cs.cy = static_cast<int>(static_cast<UINT>(rect.bottom) - static_cast<UINT>(rect.top));
-    if (!PreCreateWindow(cs)) {
-        PostNcDestroy();   // may delete the frame
-        return FALSE;
-    }
-
-    MDICREATESTRUCTW mcs{};
-    mcs.szClass = cs.lpszClass;
-    mcs.szTitle = cs.lpszName;
-    mcs.hOwner = cs.hInstance;
-    mcs.x = cs.x;
-    mcs.y = cs.y;
-    mcs.cx = cs.cx;
-    mcs.cy = cs.cy;
-    mcs.style = cs.style;
-    // Retail Create (RVA 0x2a6f10, mfc140u) builds a CREATESTRUCT whose
-    // lpCreateParams is pContext and copies that into MDICREATESTRUCT::lParam;
-    // OnCreate reads the CCreateContext* back from there.
-    mcs.lParam = reinterpret_cast<LPARAM>(cs.lpCreateParams);
-
-    const HWND client = pParentWnd->m_hWndMDIClient;
-    impl__AfxHookWindowCreate__YAXPEAVCWnd___Z(this);
-    const auto window = reinterpret_cast<HWND>(::SendMessageW(client, WM_MDICREATE, 0, reinterpret_cast<LPARAM>(&mcs)));
-    if (!impl__AfxUnhookWindowCreate__YAHXZ()) PostNcDestroy();   // may delete the frame
-    return window != nullptr;
-}
+    CMDIChildWnd* pThis, RECT* lpRect) { return pThis->UpdateClientEdge(lpRect); }
 void CMDIChildWnd::ActivateFrame(int nCmdShow) {
     CMDIFrameWnd* frame = GetMDIFrame();
     if (!frame) return;
-    // A new window opens maximized while the active one is.
-    if (nCmdShow == -1 && !IsWindowVisible()) {
-        BOOL maximized = FALSE;
+    BOOL maximized = FALSE;
+    const DWORD style = GetStyle();
+    const bool leavesActive = nCmdShow == SW_HIDE && (style & WS_VISIBLE) && frame->MDIGetActive() == this;
+    if (nCmdShow == -1) {
+        // The active window hands its maximized state on.
         frame->MDIGetActive(&maximized);
-        nCmdShow = maximized ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+        if (maximized || (style & WS_MAXIMIZE)) nCmdShow = SW_SHOWMAXIMIZED;
+        else if (style & WS_MINIMIZE) nCmdShow = SW_SHOWMINIMIZED;
+        else if (!(style & WS_VISIBLE)) nCmdShow = SW_SHOWNORMAL;
     }
-    frame->MDIActivate(this);
-    CFrameWnd::ActivateFrame(nCmdShow);
+    BringToTop(nCmdShow);
+    if (nCmdShow != -1) {
+        ShowWindow(nCmdShow);
+        BringToTop(nCmdShow);
+    }
     ::SendMessageW(frame->m_hWndMDIClient, WM_MDIREFRESHMENU, 0, 0);
+    // A hidden window does not stay the active one.
+    if (leavesActive) frame->MDINext();
 }
 int CMDIChildWnd::DestroyWindow() {
     const HWND window = m_hWnd;
     CMDIFrameWnd* frame = window ? GetMDIFrame() : nullptr;
     if (!frame) return FALSE;
+    // The title of the frame changes once, at the end.
+    const DWORD style = frame->GetStyle();
+    ::SetWindowLongW(frame->m_hWnd, GWL_STYLE, static_cast<LONG>(style & ~FWS_ADDTOTITLE));
     ::SendMessageW(frame->m_hWndMDIClient, WM_MDIDESTROY, reinterpret_cast<WPARAM>(window), 0);
+    ::SetWindowLongW(frame->m_hWnd, GWL_STYLE, static_cast<LONG>(style));
     if (::IsWindow(window)) return FALSE;
-    frame->OnUpdateFrameTitle(TRUE);   // the document may have been in the title
+    frame->OnUpdateFrameTitle(TRUE);
     return TRUE;
 }
 CMDIFrameWnd* CMDIChildWnd::GetMDIFrame() {
