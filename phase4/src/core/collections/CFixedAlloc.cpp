@@ -1,45 +1,33 @@
-// CFixedAlloc — an allocator for blocks of one size that several threads can use.
+// CFixedAlloc: blocks of one size that several threads can use.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/CFixedAllocSupport.h"
 #include "openmfc/afxwin.h"
-
-namespace {
-class Lock {
-public:
-    explicit Lock(CFixedAllocSynchronizedState& allocator) : section_(allocator.m_lock) { ::EnterCriticalSection(&section_); }
-    ~Lock() { ::LeaveCriticalSection(&section_); }
-    Lock(const Lock&) = delete;
-    Lock& operator=(const Lock&) = delete;
-
-private:
-    CRITICAL_SECTION& section_;
-};
-}
-
 // Symbol: ??0CFixedAlloc@@QEAA@II@Z
 extern "C" CFixedAllocSynchronizedState* MS_ABI impl___0CFixedAlloc__QEAA_II_Z(CFixedAllocSynchronizedState* self,unsigned int size,unsigned int count) {
-    fa_construct(self, size, count);
-    ::InitializeCriticalSection(&self->m_lock);
-    return self;
+    fa_construct(self,size,count);::InitializeCriticalSection(&self->m_lock);return self;
 }
 // Symbol: ??1CFixedAlloc@@QEAA@XZ
 extern "C" void MS_ABI impl___1CFixedAlloc__QEAA_XZ(CFixedAllocSynchronizedState* self) {
-    fa_free_all(self);
-    ::DeleteCriticalSection(&self->m_lock);
+    ::DeleteCriticalSection(&self->m_lock);fa_free_all(self);
 }
 // Symbol: ?Alloc@CFixedAlloc@@QEAAPEAXXZ
 extern "C" void* MS_ABI impl__Alloc_CFixedAlloc__QEAAPEAXXZ(CFixedAllocSynchronizedState* self) {
-    const Lock lock(*self);
-    return fa_alloc(self);
+    auto* section=&self->m_lock;::EnterCriticalSection(section);
+    void* result;
+    // Only exceptions of the framework release the lock here, also those of a
+    // failing LeaveCriticalSection.
+    try {result=fa_alloc(self);::LeaveCriticalSection(section);return result;}
+    catch(CException*) {::LeaveCriticalSection(section);throw;}
 }
 // Symbol: ?Free@CFixedAlloc@@QEAAXPEAX@Z
 extern "C" void MS_ABI impl__Free_CFixedAlloc__QEAAXPEAX_Z(CFixedAllocSynchronizedState* self,void* memory) {
-    if (!memory) return;
-    const Lock lock(*self);
-    fa_free(self, memory);
+    if(!memory)return;::EnterCriticalSection(&self->m_lock);
+    __try {fa_free(self,memory);}
+    __finally {::LeaveCriticalSection(&self->m_lock);}
 }
 // Symbol: ?FreeAll@CFixedAlloc@@QEAAXXZ
 extern "C" void MS_ABI impl__FreeAll_CFixedAlloc__QEAAXXZ(CFixedAllocSynchronizedState* self) {
-    const Lock lock(*self);
-    fa_free_all(self);
+    ::EnterCriticalSection(&self->m_lock);
+    __try {fa_free_all(self);}
+    __finally {::LeaveCriticalSection(&self->m_lock);}
 }
