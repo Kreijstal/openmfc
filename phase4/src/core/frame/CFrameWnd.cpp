@@ -3,6 +3,7 @@
 
 #define OPENMFC_APPCORE_IMPL
 
+#include "detail/PrintPreviewState.h"
 #include "detail/FrameFontExportsSupport.h"
 #include "detail/FrameLifetimeSupport.h"
 #include "detail/MenuTearOffSupport.h"
@@ -523,6 +524,8 @@ bool HasOtherFrame(CDocument* document, const CFrameWnd* frame) {
 
 void CFrameWnd::OnClose() {
     if (!m_hWnd) return;
+    // A print preview closes itself and keeps the frame.
+    if (const auto close = reinterpret_cast<BOOL (CALLBACK*)(CFrameWnd*)>(m_retailTail.m_lpfnCloseProc); close && !close(this)) return;
     // Only the active document is asked here; it may refuse.
     CDocument* document = GetActiveDocument();
     if (document && !document->CanCloseFrame(this)) return;
@@ -819,20 +822,48 @@ __int64 CFrameWnd::OnSetMessageString(unsigned __int64 wParam, __int64 lParam) {
     m_nIDLastMessage = id;
     return previous;
 }
+// The first 32 standard control bars change places with those of the other mode.
+// Returns the bits of the bars that were visible.
+static DWORD SwapControlBars(CFrameWnd* frame, DWORD show) {
+    DWORD shown = 0;
+    for (UINT i = 0; i < 32; ++i) {
+        CControlBar* bar = frame->GetControlBar(0xe800 + i);   // AFX_IDW_CONTROLBAR_FIRST
+        if (!bar) continue;
+        const DWORD bit = 1u << i;
+        const BOOL visible = bar->IsVisible(), wanted = (show & bit) != 0;
+        if (visible) shown |= bit;
+        if (!visible != !wanted) frame->ShowControlBar(bar, wanted, TRUE);
+    }
+    return shown;
+}
 void CFrameWnd::OnSetPreviewMode(int bPreview, CPrintPreviewState* pState) {
-    // Entering print preview hides the frame's control bars so the preview view
-    // owns the client area; leaving it restores them. This is the real,
-    // observable frame behavior for WM print-preview mode.
-    (void)pState;
-    if (!m_hWnd) {
+    if (!pState || !m_hWnd) return;
+    constexpr int savedPane = 0xea21;   // AFX_IDW_PANE_SAVE
+    const bool hasMenu = !(GetStyle() & WS_CHILD);   // the menu of a child frame belongs to its parent
+    if (bPreview) {
+        HWND pane = ::GetDlgItem(m_hWnd, static_cast<int>(pState->nIDMainPane));
+        if (pane) ::ShowWindow(pane, SW_HIDE);
+        m_retailTail.m_lpfnCloseProc = reinterpret_cast<void*>(pState->lpfnCloseProc);
+        pState->hMenu = hasMenu ? ::GetMenu(m_hWnd) : nullptr;
+        if (pState->hMenu) ::SetMenu(m_hWnd, nullptr);
+        pState->hAccelTable = m_hAccelTable;
+        const LPCWSTR keys = MAKEINTRESOURCEW(30997);   // AFX_IDR_PREVIEW_ACCEL
+        m_hAccelTable = ::LoadAcceleratorsW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(keys, RT_ACCELERATOR), keys);
+        pState->dwStates = SwapControlBars(this, pState->dwStates);
+        // The preview takes the place of the main pane in the layout.
+        if (HWND main = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(main, GWLP_ID, savedPane);
         return;
     }
-    for (auto* node = ControlBars(this).m_pNodeHead; node; node = node->pNext) {
-        auto* pBar = static_cast<CControlBar*>(node->data);
-        if (pBar) {
-            ShowControlBar(pBar, bPreview ? FALSE : TRUE, FALSE);
-        }
+    m_retailTail.m_lpfnCloseProc = nullptr;
+    if (HWND main = ::GetDlgItem(m_hWnd, savedPane)) {
+        if (HWND preview = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(preview, GWLP_ID, savedPane);
+        ::SetWindowLongPtrW(main, GWLP_ID, AFX_IDW_PANE_FIRST);
     }
+    if (pState->hMenu) ::SetMenu(m_hWnd, pState->hMenu);
+    pState->dwStates = SwapControlBars(this, pState->dwStates);
+    RecalcLayout();
+    m_hAccelTable = pState->hAccelTable;
+    if (HWND pane = ::GetDlgItem(m_hWnd, static_cast<int>(pState->nIDMainPane))) ::ShowWindow(pane, SW_SHOW);
 }
 
 void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {

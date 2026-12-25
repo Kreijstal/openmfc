@@ -95,6 +95,7 @@ public:
     void SetScaledSize(UINT page);
     CSize CalcPageDisplaySize();
     void ShowPageScrollBar();
+    CString PageNumberText(UINT page, UINT displayed) const;
     UINT MinPage() const;
     UINT MaxPage() const;
 

@@ -2,6 +2,7 @@
 #include "openmfc/afxole.h"
 #include "detail/CPlexSupport.h"
 #include "detail/RecoveryHandler.h"
+#include "detail/DocumentRecovery.h"
 
 #include <cstdlib>
 #include <cwchar>
@@ -684,5 +685,32 @@ BOOL Restart(CDataRecoveryHandler* handler) {
     const BOOL reopened = handler->ReopenPreviousDocuments();
     handler->RestoreAutosavedDocuments();
     return reopened;
+}
+
+namespace {
+CDataRecoveryHandler* Handler() {
+    CWinApp* app = AfxGetApp();
+    return app ? Current(app) : nullptr;
+}
+}
+void DocumentOpened(CDocument* document) {
+    if (auto* handler = Handler()) handler->CreateDocumentInfo(document);
+}
+void DocumentSaved(CDocument* document) {
+    if (auto* handler = Handler()) handler->UpdateDocumentInfo(document);
+}
+void DocumentClosed(CDocument* document) {
+    // The next start opens the documents again that the restart manager has closed.
+    auto* handler = Handler();
+    if (handler && !handler->GetShutdownByRestartManager()) handler->RemoveDocumentInfo(document);
+}
+void DocumentIdle(CDocument* document) {
+    auto* handler = Handler();
+    if (!handler || !handler->GetSaveDocumentInfoOnIdle()) return;
+    handler->AutosaveDocumentInfo(document, TRUE);
+}
+bool IsShutdown() {
+    auto* handler = Handler();
+    return handler && handler->GetShutdownByRestartManager();
 }
 }

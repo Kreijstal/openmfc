@@ -1,4 +1,4 @@
-// C++ virtual entry points in native CWnd slot order; ABI bodies retain ownership.
+// The virtual functions of CWnd. The exported functions hold most of the bodies.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
 #ifdef __GNUC__
@@ -126,6 +126,6 @@ HRESULT CWnd::put_accValue(VARIANT child,BSTR value) { return impl__put_accValue
 HRESULT CWnd::SetProxy(IAccessibleProxy* proxy) { return impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z(this,proxy); }
 HRESULT CWnd::CreateAccessibleProxy(WPARAM wparam,LPARAM lparam,LRESULT* out) { return impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z(this,wparam,lparam,out); }
 BOOL CWnd::PreTranslateMessage(MSG* message) { return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(this,message); }
-void CWnd::DoDataExchange(CDataExchange*) {} // Retail folded no-op.
+void CWnd::DoDataExchange(CDataExchange*) {}
 void CWnd::BeginModalState() { ::EnableWindow(m_hWnd,FALSE); }
 void CWnd::EndModalState() { ::EnableWindow(m_hWnd,TRUE); }

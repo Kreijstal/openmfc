@@ -43,6 +43,8 @@ extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView* pThis);
 extern "C" unsigned long impl__lMaxSize_CRichEditView__2KA;
 
 // Same-file impl_ helpers.
+extern "C" unsigned long MS_ABI impl__EditStreamCallBack_CRichEditView__SAK_KPEAEJPEAJ_Z(
+    unsigned __int64 dwCookie, unsigned char* pbBuff, long cb, long* pcb);
 extern "C" void MS_ABI impl__OnCharEffect_CRichEditView__QEAAXKK_Z(
     CRichEditView* pThis, unsigned long dwMask, unsigned long dwEffect);
 extern "C" void MS_ABI impl__OnEditFindReplace_CRichEditView__IEAAXH_Z(
@@ -69,9 +71,6 @@ extern "C" void MS_ABI impl__OnReplaceSel_CRichEditView__MEAAXPEB_WHHH0_Z(
 extern "C" void MS_ABI impl__OnReplaceAll_CRichEditView__MEAAXPEB_W0HH_Z(
     CRichEditView* pThis, const wchar_t* lpszFind, const wchar_t* lpszReplace, int bCase, int bWord);
 
-// Cross-file thunks used by the bodies transcribed below (each definition was
-// located with grep before being declared here; the parameter lists are derived
-// from the mangled names, not copied from the auto-generated definitions).
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                     // core/window/Thunks.cpp
 extern "C" int MS_ABI impl__AfxInitRichEdit5__YAHXZ();                                    // featurepack/CMFC_misc_stubs.cpp
 extern "C" int MS_ABI impl__PreCreateWindow_CCtrlView__MEAAHAEAUtagCREATESTRUCTW___Z(     // core/view/CCtrlView.cpp
@@ -101,24 +100,15 @@ extern "C" void MS_ABI impl___1CDialog__UEAA_XZ(CDialog* pThis);                
 
 namespace {
 
-// Registered clipboard formats.  Retail reads them from the process-wide
-// AFX_OLEDATA block (_oleData.cfRichTextFormat / cfRichTextAndObjects, mfc140u
-// .data 0x3c3360 / 0x3c3364, identified through CanPaste at 0x285370 which tests
-// CF_TEXT, cfRichTextFormat, cfEmbedSource, cfEmbeddedObject, cfFileName,
-// cfFileNameW, CF_METAFILEPICT, CF_DIB, CF_BITMAP in the documented MFC order).
-// Registered formats are process-global by name, so registering them here is
-// equivalent.
 inline unsigned short RichTextFormat() {
-    static unsigned short cf = (unsigned short)::RegisterClipboardFormatW(L"Rich Text Format");       // CF_RTF
-    return cf;
+    static const auto format = static_cast<unsigned short>(::RegisterClipboardFormatW(L"Rich Text Format")); // CF_RTF
+    return format;
 }
 inline unsigned short RichTextAndObjectsFormat() {
     static unsigned short cf = (unsigned short)::RegisterClipboardFormatW(L"RichEdit Text and Objects"); // CF_RETEXTOBJ
     return cf;
 }
 
-// CWaitCursor: retail's `CWaitCursor wait;` is AfxGetApp()->BeginWaitCursor()
-// (through AfxGetModuleState()->m_pCurrentWinApp) with EndWaitCursor in the dtor.
 struct WaitCursorScope {
     CWinApp* pApp;
     WaitCursorScope() : pApp(impl__AfxGetApp__YAPEAVCWinApp__XZ()) {
@@ -144,6 +134,13 @@ RichEditFindState& FindState() {
     static thread_local RichEditFindState state;
     return state;
 }
+
+// The edit control must not see an exception, so the callback keeps the cause
+// and CRichEditView::Stream throws it again.
+struct ArchiveStream {
+    CArchive& archive;
+    int cause = CFileException::none;
+};
 
 inline HWND CtrlHwnd(const CRichEditView* pThis) {
     return pThis->m_hWnd;
@@ -818,39 +815,16 @@ void CRichEditView::Serialize(CArchive& ar) {
 }
 void CRichEditView::Stream(CArchive& ar, int bSelection) {
     auto* doc = static_cast<CRichEditDoc*>(m_pDocument);
-    int nFormat = !doc || doc->m_bRTF ? SF_RTF : SF_TEXT;
-    if (bSelection) nFormat |= SFF_SELECTION;
+    int format = !doc || doc->m_bRTF ? SF_RTF : SF_TEXT;
+    if (bSelection) format |= SFF_SELECTION;
 
-    EDITSTREAM es = {};
-    if (ar.IsStoring()) {
-        es.pfnCallback = [](DWORD_PTR dwCookie, PBYTE pbBuff, LONG cb, PLONG pcb) -> DWORD {
-            CArchive* pAr = (CArchive*)dwCookie;
-            try {
-                pAr->Write(pbBuff, cb);
-                *pcb = cb;
-                return 0;
-            } catch (...) {
-                *pcb = 0;
-                return 1;
-            }
-        };
-        es.dwCookie = (DWORD_PTR)&ar;
-        GetRichEditCtrl().StreamOut(nFormat, es);
-    } else {
-        es.pfnCallback = [](DWORD_PTR dwCookie, PBYTE pbBuff, LONG cb, PLONG pcb) -> DWORD {
-            CArchive* pAr = (CArchive*)dwCookie;
-            try {
-                UINT nRead = pAr->Read(pbBuff, cb);
-                *pcb = (LONG)nRead;
-                return 0;
-            } catch (...) {
-                *pcb = 0;
-                return 1;
-            }
-        };
-        es.dwCookie = (DWORD_PTR)&ar;
-        GetRichEditCtrl().StreamIn(nFormat, es);
-    }
+    ArchiveStream cookie{ar};
+    EDITSTREAM stream{};
+    stream.dwCookie = reinterpret_cast<DWORD_PTR>(&cookie);
+    stream.pfnCallback = reinterpret_cast<EDITSTREAMCALLBACK>(&impl__EditStreamCallBack_CRichEditView__SAK_KPEAEJPEAJ_Z);
+    if (ar.IsStoring()) GetRichEditCtrl().StreamOut(format, stream);
+    else GetRichEditCtrl().StreamIn(format, stream);
+    if (cookie.cause != CFileException::none) AfxThrowFileException(cookie.cause);
 }
 void CRichEditView::WrapChanged() {
     if (!m_hWnd) return;
@@ -1003,30 +977,27 @@ extern "C" void MS_ABI impl__DeleteContents_CRichEditView__UEAAXXZ(CRichEditView
 // Symbol: ?EditStreamCallBack@CRichEditView@@SAK_KPEAEJPEAJ@Z
 extern "C" unsigned long MS_ABI impl__EditStreamCallBack_CRichEditView__SAK_KPEAEJPEAJ_Z(
     unsigned __int64 dwCookie, unsigned char* pbBuff, long cb, long* pcb) {
-    struct StreamCookie {
-        CArchive* pArchive;
-        DWORD dwError;
-    };
-    StreamCookie* pCookie = reinterpret_cast<StreamCookie*>(dwCookie);
-    if (!pCookie || !pCookie->pArchive || !pcb) {
-        return 1;   // retail has no such guard (it would fault)
-    }
-    CArchive* pArchive = pCookie->pArchive;
+    auto& stream = *reinterpret_cast<ArchiveStream*>(dwCookie);
+    *pcb = 0;
     try {
-        impl__Flush_CArchive__QEAAXXZ(pArchive);
-        *pcb = cb;
-        CFile* pFile = pArchive->GetFile();
-        if (pArchive->IsLoading()) {
-            *pcb = (long)OpenMFC_File_Read(pFile, pbBuff, (unsigned int)cb);
+        if (stream.archive.IsStoring()) {
+            stream.archive.Flush();
+            OpenMFC_File_Write(stream.archive.GetFile(), pbBuff, cb);
+            *pcb = cb;
         } else {
-            OpenMFC_File_Write(pFile, pbBuff, (unsigned int)cb);
+            // What the archive has read ahead comes before the rest of the file.
+            while (*pcb < cb && !stream.archive.IsBufferEmpty()) stream.archive >> pbBuff[(*pcb)++];
+            if (!*pcb) *pcb = OpenMFC_File_Read(stream.archive.GetFile(), pbBuff, cb);
         }
-    } catch (...) {
-        *pcb = 0;
-        pCookie->dwError = 1;   // CFileException::genericException
-        return 1;
+        return 0;
+    } catch (CFileException* error) {
+        stream.cause = error->m_cause;
+        error->Delete();
+    } catch (CException* error) {
+        stream.cause = CFileException::genericException;
+        error->Delete();
     }
-    return 0;
+    return 1;
 }
 
 // Symbol: ?FindAndSelect@CRichEditView@@QEAAJKAEAU_findtextexw@@@Z

@@ -100,8 +100,6 @@ extern "C" int MS_ABI impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(
         info->m_strPageDesc = L"Page %u\nPages %u-%u";
     return TRUE;
 }
-// Symbol: ?DoPrintPreview@CView@@QEAAHIPEAV1@PEAUCRuntimeClass@@PEAUCPrintPreviewState@@@Z
-extern "C" int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(CView* pThis, unsigned int, CView* previewView, CRuntimeClass*, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_HIDE); if (previewView && previewView->m_hWnd) ::ShowWindow(previewView->m_hWnd, SW_SHOW); return previewView != nullptr; }
 // The base view has no selection model. A derived view supplies one.
 // Symbol: ?IsSelected@CView@@UEBAHPEBVCObject@@@Z
 extern "C" int MS_ABI impl__IsSelected_CView__UEBAHPEBVCObject___Z(
@@ -157,12 +155,6 @@ extern "C" unsigned long MS_ABI impl__OnDragScroll_CView__UEAAKKVCPoint___Z(
 extern "C" void MS_ABI impl__OnDraw_CView__MEAAXPEAVCDC___Z(CView*, CDC*) {
     // The exported base of the pure virtual drawing hook is empty.
 }
-// Symbol: ?OnEndPrintPreview@CView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@UtagPOINT@@PEAVCPreviewView@@@Z
-extern "C" void MS_ABI impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(CView* pThis, CDC*, void*, POINT, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
-// Symbol: ?OnFilePrint@CView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE); }
-// Symbol: ?OnFilePrintPreview@CView@@IEAAXXZ
-extern "C" void MS_ABI impl__OnFilePrintPreview_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
 // Symbol: ?OnMouseActivate@CView@@IEAAHPEAVCWnd@@II@Z
 extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
     CView* self, CWnd*, UINT, UINT) {
@@ -179,8 +171,7 @@ extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
 }
 // Symbol: ?PostNcDestroy@CView@@MEAAXXZ
 extern "C" void MS_ABI impl__PostNcDestroy_CView__MEAAXXZ(CView* pThis) {
-    if (pThis && pThis->m_pDocument) pThis->m_pDocument->RemoveView(pThis);
-    if (pThis && pThis->m_bFrameOwnsView) delete pThis;
+    delete pThis;   // a view lives as long as its window; the destructor leaves the document
 }
 void CView::PostNcDestroy() {
     impl__PostNcDestroy_CView__MEAAXXZ(this);
@@ -239,4 +230,3 @@ BOOL CView::IsSelected(const CObject* item) const { return impl__IsSelected_CVie
 void CView::OnDragLeave() { impl__OnDragLeave_CView__UEAAXXZ(this); }
 DWORD CView::OnDragScroll(DWORD keys,CPoint point) { return impl__OnDragScroll_CView__UEAAKKVCPoint___Z(this,keys,point); }
 void CView::OnActivateFrame(UINT state,CFrameWnd* frame) { impl__OnActivateFrame_CView__MEAAXIPEAVCFrameWnd___Z(this,state,frame); }
-void CView::OnEndPrintPreview(CDC* dc,void* info,POINT point,CPreviewView* preview) { impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(this,dc,info,point,preview); }

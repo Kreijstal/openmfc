@@ -1,10 +1,10 @@
-// Release x64 scroll commands, scrollbar reflection and mouse-wheel handling.
+// CScrollView: scroll commands, messages of the scroll bars and the mouse wheel.
 #define OPENMFC_APPCORE_IMPL
 #include "detail/WindowMessageSupport.h"
 #include <climits>
 
 namespace openmfc { namespace detail {
-// Native MFC caches these once per DLL, including failed settings queries.
+// The setting is read once, at the first turn of the wheel.
 BOOL scrollViewWheelSettingsInitialized = FALSE;
 UINT scrollViewWheelLines = 0;
 } }
@@ -122,7 +122,6 @@ BOOL CScrollView::OnMouseWheel(UINT flags, short delta, CPoint point) {
     return DoMouseWheel(flags, delta, point);
 }
 
-// Member aggregate returns use RCX=this, RDX=output and return output in RAX.
 // Symbol: ?GetDeviceScrollPosition@CScrollView@@QEBA?AVCPoint@@XZ
 extern "C" CPoint* MS_ABI impl__GetDeviceScrollPosition_CScrollView__QEBA_AVCPoint__XZ(const CScrollView* self, CPoint* out) { return new (out) CPoint(self->GetDeviceScrollPosition()); }
 // Symbol: ?GetWheelScrollDistance@CScrollView@@UEAA?AVCSize@@V2@HH@Z
