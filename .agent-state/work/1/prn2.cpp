@@ -1,0 +1,2 @@
+#include "dop.h"
+int main(){ setvbuf(stdout,nullptr,_IONBF,0); HDC dc=CreateDCW(L"WINSPOOL",L"TestPrinter",0,0); printf("dc %d\n",dc!=0); DOCINFOW di={sizeof di,L"x"}; SetLastError(0); int r=StartDocW(dc,&di); printf("startdoc %d err %lu\n",r,GetLastError()); if(r>0){ printf("%d",StartPage(dc)); Rectangle(dc,1,1,50,50); printf(" %d",EndPage(dc)); printf(" %d\n",EndDoc(dc)); } TerminateProcess(GetCurrentProcess(),0); }

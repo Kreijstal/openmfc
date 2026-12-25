@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+extern "C" int MS_ABI impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(CDockingManager*, void*);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockSite__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__GetPaneList_CDockingManager__QEAAXAEAVCObList__HPEAUCRuntimeClass__H_Z(
     CDockingManager*, CObList*, int, CRuntimeClass*, int);
@@ -51,6 +52,8 @@ public:
     }
     void Close() {
         if (auto* mini = GetParentMiniFrame(TRUE)) ::ShowWindow(mini->m_hWnd, SW_HIDE);
+        if (auto* manager = openmfc::detail::mfccore::DockingManagerForFrame(GetTopLevelFrame()))
+            impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(manager, GetParentMiniFrame(TRUE));
         ::PostMessageW(m_hWnd, removeBar, 0, 0);
     }
 

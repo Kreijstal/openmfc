@@ -1,5 +1,3 @@
-phase4/src/core/gdi/CMetaFileDC.cpp
-phase4/src/core/gdi/CWindowlessDC.cpp
-phase4/src/core/gdi/CPalette.cpp
-phase4/src/core/gdi/Thunks.cpp
-phase4/src/core/ole/COlePropertyPage.cpp
+phase4/src/core/ole/COleClientItem.cpp
+phase4/src/core/ole/CAsyncMonikerFile.cpp
+phase4/src/core/ole/COleIPFrameWnd.cpp

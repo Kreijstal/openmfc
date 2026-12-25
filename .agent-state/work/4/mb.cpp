@@ -1,2 +1,0 @@
-#include "pp.h"
-int main(){ Init(); HWND parent=CreateWindowW(L"static",L"Frame",WS_OVERLAPPEDWINDOW|WS_VISIBLE,0,0,500,400,0,0,0,0); printf("active %d main %d\n",GetActiveWindow()==parent, AfxGetMainWnd()&&AfxGetMainWnd()->m_hWnd==parent); printf("app main %d safe %d\n",AfxGetApp()->GetMainWnd()&&AfxGetApp()->GetMainWnd()->m_hWnd==parent, CWnd::GetSafeOwner_(0,0)==parent); AfxMessageBox(L"x"); try{ AfxThrowNotSupportedException(); }catch(CException*e){ e->ReportError(); e->Delete(); } END; }

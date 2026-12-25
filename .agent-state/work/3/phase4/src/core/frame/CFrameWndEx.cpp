@@ -779,7 +779,9 @@ extern "C" void MS_ABI impl__ShowPane_CFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
     CFrameWndEx* pThis, CBasePane* pBar, int bShow, int bDelay, int bActivate) {
     if (!pThis || !pBar) return;
     pBar->ShowPane(bShow, bDelay, bActivate);
-    if (bShow && !bDelay) pThis->RecalcLayout(TRUE);
+    // A program that overrides the layout learns that a toolbar needs space.
+    if (bShow && !bDelay && pBar->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) && !pBar->IsKindOf(RUNTIME_CLASS(CMFCMenuBar)))
+        pThis->RecalcLayout(TRUE);
 }
 
 // Symbol: ?ShowPopupMenu@CFrameWndEx@@IEAAHPEAVCMFCPopupMenu@@@Z

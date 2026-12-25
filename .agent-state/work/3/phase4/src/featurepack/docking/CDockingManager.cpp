@@ -394,7 +394,10 @@ extern "C" int MS_ABI impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd
 extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
     CDockingManager* pThis, CBasePane* pPane, int tail, int, int) {
     if (!pThis || !pPane) return FALSE;
-    auto& panes = EnsureDockingState(pThis).panes;
+    auto& state = EnsureDockingState(pThis);
+    // Status and caption bars never dock, but their frame lays them out as well.
+    if (!pPane->m_pDockSite) pPane->m_pDockSite = reinterpret_cast<CDockSite*>(state.parentFrame);
+    auto& panes = state.panes;
     if (ContainsPtr(panes, pPane)) return FALSE;
     panes.insert(tail ? panes.end() : panes.begin(), pPane);
     PublishState(pThis);
