@@ -72,6 +72,7 @@ int Transfer(View& view, Storage& file, UINT mode, BOOL selection = FALSE) {
 
 void TestStream(CFrameWnd& frame) {
     Document document;
+    document.m_bAutoDelete = FALSE;       // it is not on the heap
     View view;
     CCreateContext context;
     context.m_pCurrentDoc = &document;
