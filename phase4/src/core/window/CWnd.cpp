@@ -95,7 +95,8 @@ extern "C" void MS_ABI impl__GetDlgItem_CWnd__QEBAXHPEAPEAUHWND_____Z(
     if (!pThis || !pThis->m_hWnd) {
         return;
     }
-    *pWnd = ::GetDlgItem(pThis->m_hWnd, nID);
+    if (pThis->m_pCtrlCont) pThis->m_pCtrlCont->GetDlgItem(nID, pWnd);
+    else *pWnd = ::GetDlgItem(pThis->m_hWnd, nID);
 }
 extern "C" void AFXAPI impl__AttachControlSite_COleControlContainer__QEAAXPEAVCWnd__I_Z(
     COleControlContainer*, CWnd*, UINT);
@@ -218,6 +219,7 @@ extern "C" int MS_ABI impl__ModifyStyle_CWnd__QEAAHKKI_Z(
     if (!pThis) {
         return FALSE;
     }
+    if (pThis->m_pCtrlSite) return pThis->m_pCtrlSite->ModifyStyle(dwRemove, dwAdd, nFlags);
     return impl__ModifyStyle_CWnd__SAHPEAUHWND____KKI_Z(
         pThis->m_hWnd, dwRemove, dwAdd, nFlags);
 }
@@ -228,6 +230,7 @@ extern "C" int MS_ABI impl__ModifyStyleEx_CWnd__QEAAHKKI_Z(
     if (!pThis) {
         return FALSE;
     }
+    if (pThis->m_pCtrlSite) return pThis->m_pCtrlSite->ModifyStyleEx(dwRemove, dwAdd, nFlags);
     return impl__ModifyStyleEx_CWnd__SAHPEAUHWND____KKI_Z(
         pThis->m_hWnd, dwRemove, dwAdd, nFlags);
 }
@@ -401,7 +404,9 @@ extern "C" int MS_ABI impl__PreCreateWindow_CWnd__UEAAHAEAUtagCREATESTRUCTW___Z(
 // Symbol: ?MoveWindow@CWnd@@QEAAXHHHHH@Z
 extern "C" void MS_ABI impl__MoveWindow_CWnd__QEAAXHHHHH_Z(
     CWnd* pThis, int x, int y, int nWidth, int nHeight, int bRepaint) {
-    if (pThis && pThis->m_hWnd) {
+    if (pThis && pThis->m_pCtrlSite) {
+        pThis->m_pCtrlSite->MoveWindow(x, y, nWidth, nHeight);
+    } else if (pThis && pThis->m_hWnd) {
         ::MoveWindow(pThis->m_hWnd, x, y, nWidth, nHeight, bRepaint);
     }
 }
@@ -409,7 +414,9 @@ extern "C" void MS_ABI impl__MoveWindow_CWnd__QEAAXHHHHH_Z(
 // Symbol: ?SetWindowTextW@CWnd@@QEAAXPEB_W@Z
 extern "C" void MS_ABI impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(
     CWnd* pThis, const wchar_t* lpszString) {
-    if (pThis && pThis->m_hWnd) {
+    if (pThis && pThis->m_pCtrlSite) {
+        pThis->m_pCtrlSite->SetWindowTextW(lpszString);
+    } else if (pThis && pThis->m_hWnd) {
         ::SetWindowTextW(pThis->m_hWnd, lpszString ? lpszString : L"");
     }
 }
@@ -417,6 +424,12 @@ extern "C" void MS_ABI impl__SetWindowTextW_CWnd__QEAAXPEB_W_Z(
 // Symbol: ?GetWindowTextW@CWnd@@QEBAHPEA_WH@Z
 extern "C" int MS_ABI impl__GetWindowTextW_CWnd__QEBAHPEA_WH_Z(
     const CWnd* pThis, wchar_t* lpszStringBuf, int nMaxCount) {
+    if (pThis && pThis->m_pCtrlSite && lpszStringBuf && nMaxCount > 0) {
+        CString text;
+        pThis->m_pCtrlSite->GetWindowTextW(text);
+        ::lstrcpynW(lpszStringBuf, text, nMaxCount);
+        return ::lstrlenW(lpszStringBuf);
+    }
     if (!pThis || !pThis->m_hWnd || !lpszStringBuf || nMaxCount <= 0) {
         if (lpszStringBuf && nMaxCount > 0) {
             lpszStringBuf[0] = L'\0';
@@ -430,6 +443,10 @@ extern "C" int MS_ABI impl__GetWindowTextW_CWnd__QEBAHPEA_WH_Z(
 extern "C" void MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     const CWnd* pThis, CString* rString) {
     if (!rString) {
+        return;
+    }
+    if (pThis && pThis->m_pCtrlSite) {
+        pThis->m_pCtrlSite->GetWindowTextW(*rString);
         return;
     }
     if (!pThis || !pThis->m_hWnd) {
@@ -450,6 +467,11 @@ extern "C" void MS_ABI impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTr
 // CWnd::GetWindowTextLengthW
 // Symbol: ?GetWindowTextLengthW@CWnd@@QEBAHXZ
 extern "C" int MS_ABI impl__GetWindowTextLengthW_CWnd__QEBAHXZ(const CWnd* pThis) {
+    if (pThis && pThis->m_pCtrlSite) {
+        CString text;
+        pThis->m_pCtrlSite->GetWindowTextW(text);
+        return text.GetLength();
+    }
     if (!pThis || !pThis->m_hWnd) {
         return 0;
     }
@@ -515,6 +537,11 @@ extern "C" int MS_ABI impl__GetDlgItemTextW_CWnd__QEBAHHAEAV__CStringT__WV__StrT
     rString->Empty();
     if (!pThis || !pThis->m_hWnd) {
         return 0;
+    }
+    if (pThis->m_pCtrlCont) {
+        CWnd* item = pThis->m_pCtrlCont->GetDlgItem(nID);
+        if (item) impl__GetWindowTextW_CWnd__QEBAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(item, rString);
+        return rString->GetLength();
     }
 
     HWND hItem = ::GetDlgItem(pThis->m_hWnd, nID);
@@ -839,11 +866,16 @@ void CWnd::CheckDlgButton(int p0, UINT p1)
     if (!m_hWnd) {
         return;
     }
-    ::CheckDlgButton(m_hWnd, p0, p1);
+    if (m_pCtrlCont) m_pCtrlCont->CheckDlgButton(p0, p1);
+    else ::CheckDlgButton(m_hWnd, p0, p1);
 }
 void CWnd::CheckRadioButton(int p0, int p1, int p2)
 {
     if (!m_hWnd) {
+        return;
+    }
+    if (m_pCtrlCont) {
+        m_pCtrlCont->CheckRadioButton(p0, p1, p2);
         return;
     }
     for (int controlId = p0; controlId <= p1; ++controlId) {
@@ -1098,6 +1130,7 @@ IUnknown* CWnd::GetControlUnknown()
 }
 int CWnd::GetDlgCtrlID() const
 {
+    if (m_pCtrlSite) return m_pCtrlSite->GetDlgCtrlID();
     if (!m_hWnd) {
         return 0;
     }
@@ -1108,6 +1141,7 @@ UINT CWnd::GetDlgItemInt(int p0, int* p1, int p2) const
     if (!m_hWnd) {
         return 0;
     }
+    if (m_pCtrlCont) return m_pCtrlCont->GetDlgItemInt(p0, p1, p2);
     BOOL translated = FALSE;
     UINT value = ::GetDlgItemInt(m_hWnd, p0, &translated, p2 != FALSE);
     if (p1) {
@@ -1168,6 +1202,7 @@ int CWnd::GetDlgItemTextW(int p0, WCHAR* p1, int p2) const
     if (!m_hWnd || !p1 || p2 <= 0) {
         return 0;
     }
+    if (m_pCtrlCont) return m_pCtrlCont->GetDlgItemTextW(p0, p1, p2);
     return ::GetDlgItemTextW(m_hWnd, p0, p1, p2);
 }
 IUnknown* CWnd::GetDSCCursor()
@@ -1203,6 +1238,7 @@ COleControlSiteOrWnd* NavigateDialog(const CWnd* host, void* start, bool previou
         order.push_back(item);
     }
     if (current < 0) return nullptr;
+    auto* const from = order[current];
     INT_PTR first = 0, end = static_cast<INT_PTR>(order.size());
     if (!tab) {
         first = current;
@@ -1221,7 +1257,7 @@ COleControlSiteOrWnd* NavigateDialog(const CWnd* host, void* start, bool previou
             continue;
         return entry;
     }
-    return nullptr;
+    return tab ? nullptr : from;   // alone in its group
 }
 }
 
@@ -1342,6 +1378,7 @@ UINT CWnd::IsDlgButtonChecked(int p0) const
     if (!m_hWnd) {
         return BST_UNCHECKED;
     }
+    if (m_pCtrlCont) return m_pCtrlCont->IsDlgButtonChecked(p0);
     HWND hControl = ::GetDlgItem(m_hWnd, p0);
     if (!hControl) {
         return BST_UNCHECKED;
@@ -1626,7 +1663,10 @@ void CWnd::OnParentNotify(UINT message, LONGLONG child) {
     if (LOWORD(message) != WM_CREATE || !ReflectLastMsg(reinterpret_cast<HWND>(child), nullptr))
         Default();
 }
-void CWnd::OnSetFocus(void*) { Default(); }
+void CWnd::OnSetFocus(void*) {
+    // A control without a window can have the focus instead of its container.
+    if (!m_pCtrlCont || !m_pCtrlCont->HandleSetFocus()) Default();
+}
 
 void CWnd::OnSettingChange(UINT, const WCHAR*) { OnDisplayChange(0, 0, 0); }
 
@@ -1760,30 +1800,30 @@ LONGLONG CWnd::SendDlgItemMessageW(int p0, UINT p1, ULONGLONG p2, LONGLONG p3)
     if (!m_hWnd) {
         return 0;
     }
+    if (m_pCtrlCont) return m_pCtrlCont->SendDlgItemMessageW(p0, p1, p2, p3);
     return ::SendDlgItemMessageW(m_hWnd, p0, p1, p2, p3);
 }
 BOOL CWnd::SetDlgCtrlID(int p0)
 {
-    if (!m_hWnd) {
-        return FALSE;
-    }
-    ::SetLastError(ERROR_SUCCESS);
-    LONG_PTR previous = ::SetWindowLongPtrW(m_hWnd, GWL_ID, static_cast<LONG_PTR>(p0));
-    return previous != 0 || ::GetLastError() == ERROR_SUCCESS;
+    // Returns the previous ID.
+    if (m_pCtrlSite) return m_pCtrlSite->SetDlgCtrlID(p0);
+    return m_hWnd ? static_cast<int>(::SetWindowLongPtrW(m_hWnd, GWLP_ID, p0)) : 0;
 }
 void CWnd::SetDlgItemInt(int p0, UINT p1, int p2)
 {
     if (!m_hWnd) {
         return;
     }
-    ::SetDlgItemInt(m_hWnd, p0, p1, p2 != FALSE);
+    if (m_pCtrlCont) m_pCtrlCont->SetDlgItemInt(p0, p1, p2);
+    else ::SetDlgItemInt(m_hWnd, p0, p1, p2 != FALSE);
 }
 void CWnd::SetDlgItemTextW(int p0, const WCHAR* p1)
 {
     if (!m_hWnd) {
         return;
     }
-    ::SetDlgItemTextW(m_hWnd, p0, p1 ? p1 : L"");
+    if (m_pCtrlCont) m_pCtrlCont->SetDlgItemTextW(p0, p1);
+    else ::SetDlgItemTextW(m_hWnd, p0, p1 ? p1 : L"");
 }
 
 int CWnd::SetGestureConfig(CGestureConfig* config) {

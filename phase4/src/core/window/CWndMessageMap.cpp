@@ -37,7 +37,6 @@ extern const AFX_MSGMAP_ENTRY g_cwndMsgEntries[]={
     ON_WM_VSCROLL()
     ON_WM_SETFOCUS()
     {WM_DESTROY,0,0,0,AfxSig_vv,static_cast<AFX_PMSG>(&CWnd::OnDestroy)},
-    {WM_PAINT,0,0,0,AfxSig_vv,static_cast<AFX_PMSG>(&CWnd::OnPaint)},
     {WM_NCDESTROY,0,0,0,AfxSig_vv,static_cast<AFX_PMSG>(&CWnd::OnNcDestroy)},
     OPENMFC_EXPORTED_HANDLER(WM_CTLCOLORSTATIC, 0, 0, 0, AfxSig_l_w_l, impl__OnNTCtlColor_CWnd__IEAA_J_K_J_Z)
     OPENMFC_EXPORTED_HANDLER(WM_CTLCOLOREDIT, 0, 0, 0, AfxSig_l_w_l, impl__OnNTCtlColor_CWnd__IEAA_J_K_J_Z)
