@@ -1722,7 +1722,9 @@ void ArrangeCaptionStrips(const DockingManagerState& state, RECT& remaining, boo
 RECT DockedFrameBounds(const DockingManagerState& state, const RECT& frameBounds) {
     RECT bounds = frameBounds;
     if (state.fitFrameClient) {
-        state.parentFrame->RepositionBars(0, 0xffff, frameContentId, CWnd::reposQuery, &bounds, &frameBounds);
+        // An MDI frame has no place for classic control bars.
+        if (!state.parentFrame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))
+            state.parentFrame->RepositionBars(0, 0xffff, frameContentId, CWnd::reposQuery, &bounds, &frameBounds);
         const RECT& border = state.parentFrame->m_retailMiddle.m_rectBorder;
         bounds.left += border.left;
         bounds.top += border.top;

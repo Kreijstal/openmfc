@@ -9,6 +9,7 @@
 #include "detail/MenuTearOffSupport.h"
 #include "detail/ClassicDockingSupport.h"
 #include "detail/PrintPreviewState.h"
+#include "detail/RecoveryHandler.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowCreationSupport.h"
 #include "openmfc/afxole.h"
@@ -729,6 +730,10 @@ void CFrameWnd::OnEnable(int bEnable) {
 void CFrameWnd::OnEndSession(int bEnding) {
     auto* app = AfxGetApp();
     if (!bEnding || !app || app->m_pMainWnd != this) return;
+    if (IsRestart()) {
+        if (CDataRecoveryHandler* handler = app->GetDataRecoveryHandler())
+            openmfc::detail::recovery::SetShutdownByRestartManager(handler, TRUE);
+    }
     impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
     impl__CloseAllDocuments_CWinApp__QEAAXH_Z(app, TRUE);
     if (!impl__AfxOleCanExitApp__YAHXZ()) impl__AfxOleSetUserCtrl__YAXH_Z(FALSE);
@@ -850,9 +855,16 @@ __int64 CFrameWnd::OnPopMessageString(unsigned __int64 wParam, __int64 lParam) {
     if (m_nFlags & ignorePopMessage) return 0;
     return SendMessage(messageSetMessageString, wParam, lParam);
 }
+// Whether the restart manager ends the program, for example to replace its files.
+static bool IsRestart() {
+    const MSG* message = CWnd::GetCurrentMessage();
+    return message && message->lParam == ENDSESSION_CLOSEAPP;
+}
 int CFrameWnd::OnQueryEndSession() {
     auto* app = AfxGetApp();
-    return !app || app->m_pMainWnd != this || app->SaveAllModified();
+    if (!app || app->m_pMainWnd != this) return TRUE;
+    // The recovery handler keeps the changes, so the user is not asked.
+    return IsRestart() ? app->SupportsRestartManager() : app->SaveAllModified();
 }
 int CFrameWnd::OnQueryNewPalette() {
     auto* hook = InPlaceHook(*this);

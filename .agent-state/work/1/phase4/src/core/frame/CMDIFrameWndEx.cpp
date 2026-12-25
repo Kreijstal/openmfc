@@ -242,8 +242,11 @@ extern "C" int MS_ABI impl__OnCreate_CMDIFrameWndEx__IEAAHPEAUtagCREATESTRUCTW__
 }
 
 BOOL CMDIFrameWndEx::OnCreateClient(CREATESTRUCTW* create, CCreateContext*) {
-    if (!CreateClient(create, nullptr)) return FALSE;
-    return !m_bDoSubclass || mdi::AttachClientArea(m_wndClientArea, m_hWndMDIClient);
+    // Windows lists the documents in the last menu but one, the menu before "Help".
+    const HMENU bar = ::GetMenu(m_hWnd);
+    const HMENU windows = bar ? ::GetSubMenu(bar, ::GetMenuItemCount(bar) - 2) : nullptr;
+    if (!CreateClient(create, windows ? CMenu::FromHandle(windows) : nullptr)) return FALSE;
+    return !m_bDoSubclass || reinterpret_cast<CWnd*>(m_wndClientArea)->SubclassWindow(m_hWndMDIClient);
 }
 
 // Symbol: ?OnCreateClient@CMDIFrameWndEx@@MEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
@@ -358,21 +361,18 @@ extern "C" void MS_ABI impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(
     CMDIFrameWndEx* pThis, void* pParam) {
     if (pThis) pThis->m_dockManager.AdjustDockingLayout(static_cast<HDWP>(pParam));
 }
-// Moves the client window to the place that the panes leave.
+// The client area moves to the place that the panes leave. It also places its tabs there
+// and tells the program about it (OnSizeMDIClient). A client window that the program created
+// without this class stays where it is.
 // Symbol: ?AdjustClientArea@CMDIFrameWndEx@@UEAAXXZ
 extern "C" void MS_ABI impl__AdjustClientArea_CMDIFrameWndEx__UEAAXXZ(CMDIFrameWndEx* pThis) {
-    const HWND client = pThis ? pThis->m_hWndMDIClient : nullptr;
-    if (!::IsWindow(client)) return;
+    if (!pThis) return;
+    auto* area = reinterpret_cast<CWnd*>(pThis->m_wndClientArea);
+    const HWND window = area->m_hWnd;
+    if (!::IsWindow(window)) return;
     CRect bounds = EnsureDockingState(&pThis->m_dockManager).clientAreaBounds;
-    if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(client))) window->CalcWindowRect(bounds, 0);
-    CRect previous;
-    ::GetWindowRect(client, previous);
-    pThis->OnSizeMDIClient(previous, bounds);
-
-    constexpr LONG clipped = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
-    const LONG style = ::GetWindowLongW(client, GWL_STYLE);
-    if ((style & clipped) != clipped) ::SetWindowLongW(client, GWL_STYLE, style | clipped);
-    ::SetWindowPos(client, HWND_BOTTOM, bounds.left, bounds.top, bounds.Width(), bounds.Height(), SWP_NOACTIVATE);
+    area->CalcWindowRect(bounds, 0);
+    ::SetWindowPos(window, nullptr, bounds.left, bounds.top, bounds.Width(), bounds.Height(), SWP_NOZORDER | SWP_NOACTIVATE);
 }
 // Symbol: ?RecalcLayout@CMDIFrameWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(CMDIFrameWndEx* pThis, int bNotify) {
@@ -626,7 +626,8 @@ void AddWindowsDialogItem(CMDIFrameWndEx& frame, CMFCPopupMenu& popup) {
 extern "C" int MS_ABI impl__ShowPopupMenu_CMDIFrameWndEx__IEAAHPEAVCMFCPopupMenu___Z(CMDIFrameWndEx* pThis, CMFCPopupMenu* pMenuPopup) {
     if (!pThis) return FALSE;
     if (pMenuPopup && !impl__m_bCustomizeMode_CMFCToolBar__1HA) AddWindowsDialogItem(*pThis, *pMenuPopup);
-    return impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__PEAVCFrameWnd___Z(pThis->m_frameImpl, pMenuPopup, pThis);
+    return impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__PEAVCFrameWnd___Z(pThis->m_frameImpl, pMenuPopup, pThis) &&
+        pThis->OnShowPopupMenu(pMenuPopup);
 }
 // Symbol: ?OnShowPopupMenu@CMDIFrameWndEx@@UEAAHPEAVCMFCPopupMenu@@@Z
 extern "C" int MS_ABI impl__OnShowPopupMenu_CMDIFrameWndEx__UEAAHPEAVCMFCPopupMenu___Z(

@@ -10,28 +10,25 @@
 #include "openmfc/afxole.h"
 #include "openmfc/afxpriv.h"
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
 
 static constexpr DWORD idleMenu = 0x01;   // CFrameWnd::idleMenu
 
 // Symbol: ?CreateNewChild@CMDIFrameWnd@@QEAAPEAVCMDIChildWnd@@PEAUCRuntimeClass@@IPEAUHMENU__@@PEAUHACCEL__@@@Z
 extern "C" CMDIChildWnd* MS_ABI impl__CreateNewChild_CMDIFrameWnd__QEAAPEAVCMDIChildWnd__PEAUCRuntimeClass__IPEAUHMENU____PEAUHACCEL_____Z(
     CMDIFrameWnd* pThis, CRuntimeClass* pClass, UINT nResource, HMENU hMenu, HACCEL hAccel) {
-    (void)nResource;
-    (void)hMenu;
-    (void)hAccel;
-    if (!pThis) return nullptr;
-    CObject* pObject = pClass && pClass->m_pfnCreateObject ? pClass->m_pfnCreateObject() : CMDIChildWnd::CreateObject();
-    CMDIChildWnd* pChild = dynamic_cast<CMDIChildWnd*>(pObject);
-    if (!pChild) {
-        delete pObject;
-        pChild = new CMDIChildWnd();
-    }
-    RECT rect = {CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT};
-    if (!pChild->Create(nullptr, L"", WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, rect, pThis, nullptr)) {
-        delete pChild;
+    CObject* object = pClass->CreateObject();
+    auto* child = dynamic_cast<CMDIChildWnd*>(object);
+    if (!child) {
+        delete object;
         return nullptr;
     }
-    return pChild;
+    child->SetHandles(hMenu, hAccel);
+    CCreateContext context;
+    context.m_pCurrentFrame = pThis;
+    if (!child->LoadFrame(nResource, WS_OVERLAPPEDWINDOW | FWS_ADDTOTITLE, nullptr, &context)) return nullptr;
+    child->InitialUpdateFrame(nullptr, TRUE);
+    return child;
 }
 // Symbol: ?CreateObject@CMDIFrameWnd@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CMDIFrameWnd__SAPEAVCObject__XZ() {
@@ -107,8 +104,8 @@ extern "C" int MS_ABI impl__OnCommand_CMDIFrameWnd__MEAAH_K_J_Z(CMDIFrameWnd* pT
                 child, child->m_hWnd, WM_COMMAND, wParam, lParam)) return TRUE;
     }
     if (impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam)) return TRUE;
-    // The window list of the menu belongs to the client window.
-    if (HIWORD(wParam) == 0 && LOWORD(wParam) >= 0xff00 && pThis->m_hWndMDIClient) {
+    // Windows handles the list of windows and the system menu of a maximized child.
+    if ((LOWORD(wParam) & 0xf000) == 0xf000) {
         pThis->DefWindowProcW(WM_COMMAND, wParam, lParam);
         return TRUE;
     }
@@ -205,10 +202,13 @@ extern "C" void MS_ABI impl__OnUpdateMDIWindowCmd_CMDIFrameWnd__IEAAXPEAVCCmdUI_
 // Symbol: ?OnWindowNew@CMDIFrameWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnWindowNew_CMDIFrameWnd__IEAAXXZ(CMDIFrameWnd* pThis) {
     // Opens another window on the document of the active child.
-    if (!pThis) return;
     auto* child = static_cast<CFrameWnd*>(pThis->MDIGetActive());
     CDocument* document = child ? child->GetActiveDocument() : nullptr;
-    CDocTemplate* type = document ? document->GetDocTemplate() : nullptr;
+    if (!document) {
+        impl__AfxMessageBox__YAHIII_Z(0xf109 /* AFX_IDP_COMMAND_FAILURE */, MB_OK, static_cast<UINT>(-1));
+        return;
+    }
+    CDocTemplate* type = document->GetDocTemplate();
     if (!type) return;
     if (CFrameWnd* frame = type->CreateNewFrame(document, child)) type->InitialUpdateFrame(frame, document);
 }
@@ -229,8 +229,8 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___
 // Symbol: ?SetMenuBarState@CMDIFrameWnd@@UEAAHK@Z
 extern "C" int MS_ABI impl__SetMenuBarState_CMDIFrameWnd__UEAAHK_Z(CMDIFrameWnd* pThis, DWORD dwState) {
     if (!dwState) AfxThrowInvalidArgException();
-    // 1 and 2 are AFX_MBS_VISIBLE and AFX_MBS_HIDDEN.
-    return dwState <= 2 && pThis->CFrameWnd::SetMenuBarState(dwState);
+    // The menu can go, but the client window alone decides which one comes back.
+    return dwState == 2 /* AFX_MBS_HIDDEN */ && pThis->CFrameWnd::SetMenuBarState(dwState);
 }
 // Symbol: ?SetMenuBarVisibility@CMDIFrameWnd@@UEAAXK@Z
 extern "C" void MS_ABI impl__SetMenuBarVisibility_CMDIFrameWnd__UEAAXK_Z(CMDIFrameWnd* pThis, DWORD dwStyle) {

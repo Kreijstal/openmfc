@@ -84,7 +84,7 @@ struct Frame : CMDIFrameWndEx {
     void WinHelp(DWORD_PTR d, UINT c) override { V("WinHelp %d %d", (int)d, c); B::WinHelp(d, c); }
     BOOL OnShowPopupMenu(CMFCPopupMenu* p) override { V("OnShowPopupMenu %d", p != nullptr); return B::OnShowPopupMenu(p); }
     void OnClosePopupMenu(CMFCPopupMenu* p) override { V("OnClosePopupMenu %d", p != nullptr); B::OnClosePopupMenu(p); }
-    void OnSizeMDIClient(const CRect& a, const CRect& b) override { V("OnSizeMDIClient %s %s", R(a).c_str(), R(b).c_str()); }
+    void OnSizeMDIClient(const CRect& a, const CRect& b) override { V("OnSizeMDIClient %s", R(b).c_str()); }
     void OnUpdateFrameMenu(HMENU h) override { V("OnUpdateFrameMenu %d", h != nullptr); B::OnUpdateFrameMenu(h); }
     void OnUpdateFrameTitle(BOOL h) override { V("OnUpdateFrameTitle %d", h); B::OnUpdateFrameTitle(h); }
     void OnSetPreviewMode(BOOL b, CPrintPreviewState* s) override { V("OnSetPreviewMode %d", b); B::OnSetPreviewMode(b, s); }

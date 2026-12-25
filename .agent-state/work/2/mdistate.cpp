@@ -1,0 +1,6 @@
+#include "mdi.h"
+App app; HMENU ms[4]; const char*mnm(HMENU h){ static const char*n[]={"m0","m1","m2","m3"}; for(int i=0;i<4;i++) if(h==ms[i]) return n[i]; return h?"other":"null"; }
+struct F:Fr{ using CMDIFrameWnd::m_hMenu; void st(const char*t){ CMenu*g=GetMenu(); P("%s: real %s GetMenu %s m_hMenu %s default %s state %lx",t,mnm(::GetMenu(m_hWnd)),g?mnm(g->m_hMenu):"none",mnm(m_hMenu),mnm(m_hMenuDefault),m_dwMenuBarState);} using CMDIFrameWnd::m_dwMenuBarState; void OnShowMenuBar()override{P("show");} void OnHideMenuBar()override{P("hide");} };
+int main(){ INIT(); for(auto&m:ms) m=MkMenu(true); F f; f.nm="f"; f.logv=false; f.mm=ms[0]; f.Create(0,L"f",WS_OVERLAPPEDWINDOW); f.quiet=false; f.st("start"); MClient mc; mc.SubclassWindow(f.m_hWndMDIClient);
+ P("%d",f.SetMenuBarState(2)); f.st("hidden"); P("%d",f.SetMenu(CMenu::FromHandle(ms[1]))); f.st("SetMenu m1"); f.OnUpdateFrameMenu(ms[2]); f.st("update m2"); P("%d",f.SetMenuBarState(2)); f.st("hidden again"); P("%d",f.SetMenuBarState(1)); f.st("visible"); P("%d",f.SetMenuBarState(1)); f.st("visible again"); f.OnUpdateFrameMenu(ms[3]); f.st("update m3"); P("%d",f.SetMenuBarState(2)); f.st("hidden"); f.OnUpdateFrameMenu(0); f.st("update 0"); P("%d",f.SetMenuBarState(1)); f.st("visible"); P("3: %d",f.SetMenuBarState(3)); f.st("3");
+ mc.UnsubclassWindow(); f.quiet=true; f.DestroyWindow(); DONE(); }
