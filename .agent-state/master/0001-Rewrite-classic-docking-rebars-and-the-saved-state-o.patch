@@ -1,7 +1,8 @@
 From 864de684603234a0b947ddb74543d40bb5273008 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 00:40:11 +0000
-Subject: [PATCH] Rewrite classic docking, rebars and the saved state of bars
+Subject: [PATCH 1/2] Rewrite classic docking, rebars and the saved state of
+ bars
 
 Dragging, floating, resizing and docking of classic control bars, CReBar,
 CDockState and the resize bar of in-place items are new code.

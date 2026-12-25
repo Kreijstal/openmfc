@@ -104,6 +104,7 @@ extern "C" void MS_ABI impl__EnableMDITabs_CMDIClientAreaWnd__QEAAXHAEBVCMDITabI
 extern "C" void MS_ABI impl__EnableMDITabbedGroups_CMDIClientAreaWnd__QEAAXHAEBVCMDITabInfo___Z(void*, int, const void*);
 extern "C" int MS_ABI impl__LoadState_CMDIClientAreaWnd__QEAAHPEB_WI_Z(void*, const wchar_t*, UINT);
 extern "C" int MS_ABI impl__SaveState_CMDIClientAreaWnd__QEAAHPEB_WI_Z(void*, const wchar_t*, UINT);
+extern "C" void MS_ABI impl__UpdateTabs_CMDIClientAreaWnd__QEAAXH_Z(void*, int);
 extern "C" void MS_ABI impl__MDITabMoveToNextGroup_CMDIClientAreaWnd__QEAAXH_Z(void*, int);
 extern "C" void MS_ABI impl__MDITabNewGroup_CMDIClientAreaWnd__QEAAXH_Z(void*, int);
 
@@ -452,6 +453,7 @@ CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) 
     if (!document->Create(nullptr, title, WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW | FWS_ADDTOTITLE | FWS_PREFIXTITLE,
             *static_cast<LPCRECT>(CFrameWnd::rectDefault), this)) return nullptr;
     document->AddTabbedPane(pane);
+    impl__UpdateTabs_CMDIClientAreaWnd__QEAAXH_Z(m_wndClientArea, FALSE);    // the tab shows the icon of the pane
     return document;
 }
 
@@ -575,6 +577,8 @@ extern "C" int MS_ABI impl__SaveMDIState_CMDIFrameWndEx__UEAAHPEB_W_Z(
     return pThis && pThis->CMDIFrameWndEx::SaveMDIState(profile);
 }
 
+// A program that restores its documents (LoadMDIState) creates their windows in overrides of
+// these two functions.
 CMDIChildWndEx* CMDIFrameWndEx::CreateDocumentWindow(const wchar_t*, CObject*) {
     return nullptr;
 }
@@ -585,13 +589,8 @@ extern "C" CMDIChildWndEx* MS_ABI impl__CreateDocumentWindow_CMDIFrameWndEx__UEA
     return pThis ? pThis->CMDIFrameWndEx::CreateDocumentWindow(name, state) : nullptr;
 }
 
-CMDIChildWndEx* CMDIFrameWndEx::CreateNewWindow(const wchar_t* name, CObject*) {
-    auto* app = AfxGetApp();
-    CDocument* document = app && name && *name ? app->OpenDocumentFile(name, FALSE) : nullptr;
-    if (!document) return nullptr;
-    auto position = document->GetFirstViewPosition();
-    auto* view = position ? document->GetNextView(position) : nullptr;
-    return view ? As<CMDIChildWndEx>(view->GetParentFrame()) : nullptr;
+CMDIChildWndEx* CMDIFrameWndEx::CreateNewWindow(const wchar_t*, CObject*) {
+    return nullptr;
 }
 
 // Symbol: ?CreateNewWindow@CMDIFrameWndEx@@UEAAPEAVCMDIChildWndEx@@PEB_WPEAVCObject@@@Z
@@ -1050,12 +1049,8 @@ extern "C" __int64 MS_ABI impl__OnAfterTaskbarActivate_CMDIFrameWndEx__IEAA_J_K_
         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     return 0;
 }
+// The tabs ask the panes behind them for their icons.
 // Symbol: ?UpdateMDITabbedBarsIcons@CMDIFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__UpdateMDITabbedBarsIcons_CMDIFrameWndEx__QEAAXXZ(CMDIFrameWndEx* pThis) {
-    if (!pThis) return;
-    for (HWND window : Documents(*pThis)) {
-        auto* document = Document(window);
-        auto* pane = document ? document->GetTabbedPane() : nullptr;
-        if (pane) ::SendMessageW(window, WM_SETICON, ICON_SMALL, ::SendMessageW(pane->m_hWnd, WM_GETICON, ICON_SMALL, 0));
-    }
+    if (pThis) impl__UpdateTabs_CMDIClientAreaWnd__QEAAXH_Z(pThis->m_wndClientArea, FALSE);
 }

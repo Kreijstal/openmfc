@@ -1,3 +1,24 @@
+From c78a8f3f1b779a2dd761f3dd1b2392202525babc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 00:48:10 +0000
+Subject: [PATCH 2/2] Rewrite the MDI client area with tabs and tab groups
+
+Tabs can be dragged between groups, groups are resized with the splitter, and
+the next and previous document follow the order of the tabs. The state of the
+groups is saved and loaded in the format of MFC.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/frame/CMDIClientAreaWnd.cpp | 4384 ++++++-------------
+ phase4/src/detail/Frame01MsgmapSupport.cpp  |   29 +-
+ phase4/src/featurepack/tabs/CMFCTabCtrl.cpp |   66 +-
+ phase4/src/featurepack/tabs/TabLayout.h     |    7 +
+ tests/build_ui_clients.py                   |    6 +-
+ tests/test_mdi_groups.cpp                   |  423 ++
+ 6 files changed, 1904 insertions(+), 3011 deletions(-)
+ create mode 100644 tests/test_mdi_groups.cpp
+
 diff --git a/phase4/src/core/frame/CMDIClientAreaWnd.cpp b/phase4/src/core/frame/CMDIClientAreaWnd.cpp
 index 9fedca05..d5c5e7e0 100644
 --- a/phase4/src/core/frame/CMDIClientAreaWnd.cpp
@@ -5398,3 +5419,6 @@ index 00000000..b0ee9c11
 +    std::printf("mdi groups passed\n");
 +    ::TerminateProcess(::GetCurrentProcess(), 0);
 +}
+-- 
+2.43.0
+

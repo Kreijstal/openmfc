@@ -351,10 +351,10 @@ int CMDIChildWnd::DestroyWindow() {
     CMDIFrameWnd* frame = window ? GetMDIFrame() : nullptr;
     if (!frame) return FALSE;
     // The title of the frame changes once, at the end.
-    const DWORD addToTitle = frame->GetStyle() & FWS_ADDTOTITLE;
-    CWnd::ModifyStyle(frame->m_hWnd, addToTitle, 0, 0);
+    const DWORD style = frame->GetStyle();
+    ::SetWindowLongW(frame->m_hWnd, GWL_STYLE, static_cast<LONG>(style & ~FWS_ADDTOTITLE));
     ::SendMessageW(frame->m_hWndMDIClient, WM_MDIDESTROY, reinterpret_cast<WPARAM>(window), 0);
-    CWnd::ModifyStyle(frame->m_hWnd, 0, addToTitle, 0);
+    ::SetWindowLongW(frame->m_hWnd, GWL_STYLE, static_cast<LONG>(style));
     if (::IsWindow(window)) return FALSE;
     frame->OnUpdateFrameTitle(TRUE);
     return TRUE;

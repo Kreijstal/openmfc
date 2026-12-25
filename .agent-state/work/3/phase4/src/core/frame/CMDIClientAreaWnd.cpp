@@ -57,21 +57,6 @@ Window* Permanent(HWND window) {
     return object && object->IsKindOf(Window::GetThisClass()) ? static_cast<Window*>(object) : nullptr;
 }
 
-// Members of a document window that its class declaration keeps as reserved
-// space, in the order of the public header.
-struct ChildAccess : CMDIChildWndEx {
-    struct Members {
-        CMFCTabCtrl* relatedGroup;
-        BOOL toBeDestroyed, wasMaximized, minimized;
-        CRect original;     // the placement outside of tab groups
-    };
-    static Members& Of(CMDIChildWndEx& child) {
-        static_assert(sizeof(Members) <= sizeof(_mdichildwndex_padding));
-        return *reinterpret_cast<Members*>(child.*(&ChildAccess::_mdichildwndex_padding));
-    }
-    static CMFCTabCtrl*& RelatedGroup(CMDIChildWndEx& child) { return Of(child).relatedGroup; }
-};
-
 // The popup that lists the open documents is the first reserved member of the frame.
 struct FrameAccess : CMDIFrameWndEx {
     static HMENU& WindowMenu(CMDIFrameWndEx& frame) {
@@ -510,7 +495,7 @@ bool ClientArea::MoveDocument(CMFCTabCtrl* from, CMFCTabCtrl* to, int index) {
     if (!IsDocument(window) || !HasGroup(to)) return true;
     to->AddTab(document, label.GetString(), UINT(-1), FALSE);
     to->SetTabIcon(to->GetTabsNum() - 1, IconOf(to, *document));
-    ChildAccess::RelatedGroup(*document) = to;
+    document->m_pRelatedTabGroup = to;
     if (!from->GetTabsNum()) RemoveGroup(from, false);
     if (HasGroup(to)) FitDocuments(to);
     SelectDocument(window);
@@ -656,7 +641,7 @@ void ClientArea::ShowDocumentCaptions(bool show) {
         const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_STYLE);
         const LONG_PTR wanted = show ? style | styles : style & ~styles;
         if (style == wanted) continue;
-        auto& original = ChildAccess::Of(*document).original;
+        auto& original = document->m_rectOriginal;
         CRect place(0, 0, 0, 0);
         if (show) {
             place = original;
@@ -806,13 +791,13 @@ HWND ClientArea::UpdateGroups() {
         int index = -1;
         if (auto* group = GroupOf(window, index)) {
             RefreshTab(group, index, *document);
-        } else if (!ChildAccess::RelatedGroup(*document) && ::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
+        } else if (!document->m_pRelatedTabGroup && ::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
             auto* target = ActiveGroup();
             if (!target) target = FirstGroup();
             if (!target) target = InsertGroup(nullptr, WindowBounds(m_hWnd), true);
             if (!target) break;
             AddDocument(target, *document);
-            ChildAccess::RelatedGroup(*document) = target;
+            document->m_pRelatedTabGroup = target;
             if (window == active) selected = window;
         }
     }
@@ -1048,7 +1033,7 @@ void ClientArea::SerializeGroup(CArchive& archive, CMFCTabCtrl* tabs, bool group
         if (tabs->GetTabFromHwnd(document->m_hWnd) < 0)
             tabs->AddTab(document, label.GetString(), IconOf(tabs, *document), FALSE);
         tabs->SetTabBkColor(tabs->GetTabFromHwnd(document->m_hWnd), color);
-        if (group) ChildAccess::RelatedGroup(*document) = tabs;
+        if (group) document->m_pRelatedTabGroup = tabs;
         if (index == activeTab) selected = document->m_hWnd;
     }
     BOOL autoColor = FALSE, menu = FALSE, swap = TRUE;
