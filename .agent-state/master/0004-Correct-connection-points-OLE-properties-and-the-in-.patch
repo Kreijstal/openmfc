@@ -1,3 +1,38 @@
+From 9ee640a9589d2a667c25e39818d98a5cf1fbcc16 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 07:26:51 +0000
+Subject: [PATCH 4/4] Correct connection points, OLE properties and the
+ in-place menu bar
+
+COlePropertiesDialog shows its pages instead of returning at once.
+COleDocObjectItem uses the help menu of the frame. CConnectionPoint,
+CMonikerFile, CBlobProperty and CResetPropExchange are corrected.
+
+The extended in-place frames find their menu bar.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ include/openmfc/afxole.h                     |  144 ++-
+ phase4/src/core/ole/CBlobProperty.cpp        |  360 +++---
+ phase4/src/core/ole/CConnectionPoint.cpp     |  805 +++++---------
+ phase4/src/core/ole/CEnumConnections.cpp     |    3 +-
+ phase4/src/core/ole/CMonikerFile.cpp         |  808 ++++----------
+ phase4/src/core/ole/COleDialog.cpp           |   14 +-
+ phase4/src/core/ole/COleDocIPFrameWndEx.cpp  |   10 +-
+ phase4/src/core/ole/COleDocObjectItem.cpp    | 1033 +++++++-----------
+ phase4/src/core/ole/COleFrameHook.cpp        |    8 +-
+ phase4/src/core/ole/COleIPFrameWndEx.cpp     |   10 +-
+ phase4/src/core/ole/COlePropertiesDialog.cpp |  678 +++++-------
+ phase4/src/core/ole/CResetPropExchange.cpp   |  309 +-----
+ phase4/src/detail/InterfaceMapsSupport.cpp   |    5 +-
+ tests/build_ui_clients.py                    |    6 +-
+ tests/test_ole_connections.cpp               |  339 ++++++
+ tests/test_ole_document_objects.cpp          |  389 +++++++
+ 16 files changed, 2185 insertions(+), 2736 deletions(-)
+ create mode 100644 tests/test_ole_connections.cpp
+ create mode 100644 tests/test_ole_document_objects.cpp
+
 diff --git a/include/openmfc/afxole.h b/include/openmfc/afxole.h
 index ec10fc0e..64a68bd1 100644
 --- a/include/openmfc/afxole.h
@@ -5591,3 +5626,6 @@ index 00000000..5642ee21
 +    std::printf(failures ? "%d failures\n" : "ole document objects: passed\n", failures);
 +    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
 +}
+-- 
+2.43.0
+

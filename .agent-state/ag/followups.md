@@ -152,3 +152,5 @@ CPropsetPropExchange/CFontHolder: a font whose stored data cannot be read become
 !! COleTemplateServer::OnCreateObject does not open the document through the template: CreateInstance of an OLE server fails with E_FAIL, m_pAttachedFactory stays unset (batch 60)
 Help loop of CFrameWnd shows the "Ready" message posted at creation; tests/test_cmirrorfile_logic.cpp and test_csharedfile_logic.cpp include CAsyncMonikerFile.cpp and are not run by any script
 RegisterShellFileTypes writes nothing to the registry; keyboard map: Print/Copy buttons are thin strips (no bitmaps); ribbon customize dialog shows a Help button that Microsoft hides; turning tabbed groups on must restore minimized children
+STATE: the user ended the work here. Rewriting stopped: the batches left in queue.json (and COleIPFrameWndEx, COleDocIPFrameWndEx, COleCntrFrameWndEx) keep their old code. The commits after dd4646b1 are not on master and had no full run on real Windows.
+COleClientItem::GetIconicMetafile asks for IOleLink on objects that are not links; COleClientItem::Release throws for an active item without in-place windows
