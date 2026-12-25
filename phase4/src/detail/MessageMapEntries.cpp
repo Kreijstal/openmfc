@@ -332,6 +332,7 @@ void impl__OnPaint_CMFCTasksPane__IEAAXXZ();
 void impl__OnPaint_CMFCToolBarComboBoxEdit__IEAAXXZ();
 void impl__OnPaint_CMFCToolTipCtrl__IEAAXXZ();
 void impl__OnPaint_COleResizeBar__IEAAXXZ();
+void impl__OnPaint_CReBar__IEAAXXZ();
 void impl__OnPaint_CPaneTrackingWnd__IEAAXXZ();
 void impl__OnPaint_CSmartDockingHighlighterWnd__IEAAXXZ();
 void impl__OnPaint_CSplitterWnd__IEAAXXZ();
@@ -1315,7 +1316,7 @@ extern const Entry CPrintDialog[] = {
 
 extern const Entry CReBar[] = {
     {WM_NCCREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnNcCreate_CReBar__IEAAHPEAUtagCREATESTRUCTW___Z},
-    {WM_PAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnEraseBkgnd_CReBar__IEAAHPEAVCDC___Z},
+    {WM_PAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnPaint_CReBar__IEAAXXZ},
     {WM_NCCALCSIZE, 0, 0, 0, AfxSig_v_b_NCCALCSIZEPARAMS, impl__OnNcCalcSize_CReBar__IEAAXHPEAUtagNCCALCSIZE_PARAMS___Z},
     {WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CReBar__IEAAHPEAVCDC___Z},
     {WM_NCPAINT, 0, 0, 0, AfxSig_v_v_v, impl__OnNcPaint_CReBar__IEAAXXZ},

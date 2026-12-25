@@ -112,6 +112,9 @@ struct TabAccess : CMFCTabCtrl {
     using CMFCTabCtrl::m_iActiveTab;
     using CMFCTabCtrl::m_bHideSingleTab;
     using CMFCTabCtrl::m_bTransparent;
+    using CMFCTabCtrl::m_bReadyToDetach;
+    using CMFCTabCtrl::m_bIsMDITab;
+    using CMFCTabCtrl::m_ptHot;
 
     StripMembers& Strip() const {
         return MembersAt<StripMembers>(const_cast<TabAccess*>(this)->_mfctabctrl_resize_prefix);
@@ -143,6 +146,10 @@ struct TabAccess : CMFCTabCtrl {
     BOOL Reveal(int index);
     BOOL Command(HWND source);
     void ShowPage(int index, bool show) const;
+    void ActivateDocument();
+    bool DraggingInGroups() const;
+    bool DragOutside(UINT flags, CPoint point);
+    void DropOutside(CPoint point);
 };
 
 }
