@@ -66,9 +66,8 @@ public:
             distance_ = 0;
             return;
         }
-        TEXTMETRICW metrics{};
-        ::GetTextMetricsW(dc, &metrics);
-        distance_ = 8 * metrics.tmAveCharWidth;
+        // Windows has its own idea of the average width of a character.
+        distance_ = LOWORD(::GetTabbedTextExtentW(dc, L"\t", 1, 0, nullptr));
     }
     int After(int x) const {
         for (int i = 0; i < count_; ++i)
