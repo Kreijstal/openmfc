@@ -37,6 +37,12 @@ extern "C" __int64 MS_ABI impl__OnTabGroupMouseMove_CMDIClientAreaWnd__IEAA_J_K_
 extern "C" __int64 MS_ABI impl__OnCancelTabMove_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
 extern "C" __int64 MS_ABI impl__OnMoveTabComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
 extern "C" __int64 MS_ABI impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" int MS_ABI impl__OnSendIconicThumbnail_CMDITabProxyWnd__IEAAHHH_Z(void*, int, int);
+extern "C" int MS_ABI impl__OnSendIconicLivePreviewBitmap_CMDITabProxyWnd__IEAAHXZ(void*);
+extern "C" void MS_ABI impl__OnActivate_CMDITabProxyWnd__IEAAXIPEAVCWnd__H_Z(void*, UINT, CWnd*, int);
+extern "C" int MS_ABI impl__OnMouseActivate_CMDITabProxyWnd__IEAAHPEAVCWnd__II_Z(void*, CWnd*, UINT, UINT);
+extern "C" void MS_ABI impl__OnSysCommand_CMDITabProxyWnd__IEAAXI_J_Z(void*, UINT, __int64);
+extern "C" void MS_ABI impl__OnClose_CMDITabProxyWnd__IEAAXXZ(void*);
 extern "C" UINT impl__AFX_WM_GETDRAGBOUNDS__3IA;
 extern "C" UINT impl__AFX_WM_ON_DRAGCOMPLETE__3IA;
 extern "C" UINT impl__AFX_WM_ON_TABGROUPMOUSEMOVE__3IA;
@@ -95,7 +101,7 @@ const AFX_MSGMAP_ENTRY mdiChildEntries[] = {
     EXPORTED_HANDLER(WM_MOUSEMOVE, AfxSig_v_u_p, impl__OnMouseMove_CMDIChildWndEx__IEAAXIVCPoint___Z)
     EXPORTED_HANDLER(WM_LBUTTONDOWN, AfxSig_v_u_p, impl__OnLButtonDown_CMDIChildWndEx__IEAAXIVCPoint___Z)
     EXPORTED_HANDLER(WM_ERASEBKGND, AfxSig_b_D_v, impl__OnEraseBkgnd_CMDIChildWndEx__IEAAHPEAVCDC___Z)
-    EXPORTED_HANDLER(WM_SETTEXT, AfxSig_i_v_s, impl__OnSetText_CMDIChildWndEx__IEAAHPEB_W_Z)
+    EXPORTED_HANDLER(WM_SETTEXT, AfxSig_i_v_S, impl__OnSetText_CMDIChildWndEx__IEAAHPEB_W_Z)
     EXPORTED_HANDLER(WM_SETICON, AfxSig_h_b_h, impl__OnSetIcon_CMDIChildWndEx__IEAAPEAUHICON____HPEAU2__Z)
     EXPORTED_HANDLER(0x0363 /* WM_IDLEUPDATECMDUI */, AfxSig_l_w_l, impl__OnIdleUpdateCmdUI_CMDIChildWndEx__IEAA_J_K_J_Z)
     EXPORTED_HANDLER(WM_STYLECHANGED, AfxSig_v_w_l, impl__OnStyleChanged_CMDIChildWndEx__IEAAXHPEAUtagSTYLESTRUCT___Z)
@@ -124,10 +130,19 @@ const AFX_MSGMAP_ENTRY clientAreaEntries[] = {
 #undef REGISTERED_HANDLER
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
+const AFX_MSGMAP_ENTRY tabProxyEntries[] = {
+    EXPORTED_HANDLER(0x0323 /* WM_DWMSENDICONICTHUMBNAIL */, AfxSig_b_v_ii, impl__OnSendIconicThumbnail_CMDITabProxyWnd__IEAAHHH_Z)
+    EXPORTED_HANDLER(0x0326 /* WM_DWMSENDICONICLIVEPREVIEWBITMAP */, AfxSig_b_v_v, impl__OnSendIconicLivePreviewBitmap_CMDITabProxyWnd__IEAAHXZ)
+    EXPORTED_HANDLER(WM_ACTIVATE, AfxSig_ACTIVATE, impl__OnActivate_CMDITabProxyWnd__IEAAXIPEAVCWnd__H_Z)
+    EXPORTED_HANDLER(WM_MOUSEACTIVATE, AfxSig_i_W_uu, impl__OnMouseActivate_CMDITabProxyWnd__IEAAHPEAVCWnd__II_Z)
+    EXPORTED_HANDLER(WM_SYSCOMMAND, AfxSig_v_w_l, impl__OnSysCommand_CMDITabProxyWnd__IEAAXI_J_Z)
+    EXPORTED_HANDLER(WM_CLOSE, AfxSig_v_v_v, impl__OnClose_CMDITabProxyWnd__IEAAXXZ)
+    {0, 0, 0, 0, AfxSig_end, nullptr}
+};
 #undef EXPORTED_HANDLER
 }
 const AFX_MSGMAP classCMDIChildWndEx_msgmap = { gbm_CMDIChildWndEx, mdiChildEntries };
 const AFX_MSGMAP classCMDIClientAreaWnd_msgmap = { gbm_CMDIClientAreaWnd, clientAreaEntries };
 const AFX_MSGMAP classCMDIFrameWndEx_msgmap = { gbm_CMDIFrameWndEx, openmfc::message_maps::Entries(openmfc::message_maps::CMDIFrameWndEx) };
-const AFX_MSGMAP classCMDITabProxyWnd_msgmap = { gbm_CMDITabProxyWnd, g_emptyMsgEntries_Frame01Msgmap };
+const AFX_MSGMAP classCMDITabProxyWnd_msgmap = { gbm_CMDITabProxyWnd, tabProxyEntries };
 } } }  // namespace openmfc::detail::frame01msgmap

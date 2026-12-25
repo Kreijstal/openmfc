@@ -159,6 +159,6 @@ inline void Start(const wchar_t* company = L"OpenMfcProbe") {
     std::wstring key = std::wstring(L"Software\\") + company;
     RegDeleteTreeW(HKEY_CURRENT_USER, key.c_str());
     app.SetRegistryKey(company);
-    MakeResources(IDR);
+    if (!getenv("NORES")) MakeResources(IDR);
 }
 [[noreturn]] inline void Done() { printf("done\n"); TerminateProcess(GetCurrentProcess(), 0); for (;;); }

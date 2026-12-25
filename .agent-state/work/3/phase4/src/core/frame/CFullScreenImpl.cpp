@@ -29,8 +29,8 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAX
     if (!lpMMI) return;
     if (self->m_bFullScreen)
     {
-        lpMMI->ptMaxSize.x      = RcW(self->m_rectFullScreenWindow);
-        lpMMI->ptMaxSize.y      = RcH(self->m_rectFullScreenWindow);
+        lpMMI->ptMaxSize.x      = self->m_rectFullScreenWindow.Width();
+        lpMMI->ptMaxSize.y      = self->m_rectFullScreenWindow.Height();
         lpMMI->ptMaxTrackSize.x = lpMMI->ptMaxSize.x;
         lpMMI->ptMaxTrackSize.y = lpMMI->ptMaxSize.y;
     }
@@ -95,7 +95,7 @@ extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXPEAVCFrameWnd_
     if (!hWnd || !::IsWindow(hWnd)) return;
 
     // Remember the current frame rectangle so RestoreState can undo.
-    ::GetWindowRect(hWnd, &self->m_rectFramePrev);
+    ::GetWindowRect(hWnd, self->m_rectFramePrev);
 
     // Full-screen area = the monitor the frame currently sits on.
     HMONITOR hMon = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
@@ -104,7 +104,7 @@ extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXPEAVCFrameWnd_
     if (hMon && ::GetMonitorInfo(hMon, &mi))
         self->m_rectFullScreenWindow = mi.rcMonitor;
     else
-        ::SetRect(&self->m_rectFullScreenWindow, 0, 0,
+        ::SetRect(self->m_rectFullScreenWindow, 0, 0,
                   ::GetSystemMetrics(SM_CXSCREEN), ::GetSystemMetrics(SM_CYSCREEN));
 
     self->m_bFullScreen = TRUE;
@@ -112,8 +112,8 @@ extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXPEAVCFrameWnd_
     // Undock/hide panes, then stretch the frame across the whole monitor.
     impl__UndockAndHidePanes_CFullScreenImpl__IEAAXPEAVCFrameWnd___Z(pThis, pFrame);
 
-    const RECT& r = self->m_rectFullScreenWindow;
-    ::SetWindowPos(hWnd, HWND_TOP, r.left, r.top, RcW(r), RcH(r),
+    const CRect& r = self->m_rectFullScreenWindow;
+    ::SetWindowPos(hWnd, HWND_TOP, r.left, r.top, r.Width(), r.Height(),
                    SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
 }
 // Symbol: ?RestoreState@CFullScreenImpl@@QEAAXPEAVCFrameWnd@@@Z
@@ -127,8 +127,8 @@ extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___
     HWND hWnd = FrameHwnd(pFrame);
     if (!hWnd || !::IsWindow(hWnd)) return;
 
-    const RECT& r = self->m_rectFramePrev;
-    ::SetWindowPos(hWnd, NULL, r.left, r.top, RcW(r), RcH(r),
+    const CRect& r = self->m_rectFramePrev;
+    ::SetWindowPos(hWnd, NULL, r.left, r.top, r.Width(), r.Height(),
                    SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
 
     auto it = g_fullScreenState.find(pFrame);

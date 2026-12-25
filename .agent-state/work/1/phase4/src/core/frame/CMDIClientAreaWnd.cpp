@@ -1234,17 +1234,6 @@ extern "C" __int64 MS_ABI impl__OnUpdateTabs_CMDIClientAreaWnd__IEAA_J_K_J_Z(voi
     return 0;
 }
 
-void* openmfc::detail::mdi::CreateClientArea() {
-    void* storage = ::operator new(sizeof(ClientArea));
-    return impl___0CMDIClientAreaWnd__QEAA_XZ(storage);
-}
-
-void openmfc::detail::mdi::DeleteClientArea(void* area) {
-    if (!area) return;
-    impl___1CMDIClientAreaWnd__UEAA_XZ(area);
-    ::operator delete(area);
-}
-
 bool openmfc::detail::mdi::AttachClientArea(void* area, HWND window) {
     if (!area) return false;
     auto& client = ClientArea::Of(area);

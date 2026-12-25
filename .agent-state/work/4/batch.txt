@@ -1,1 +1,5 @@
-phase4/src/core/frame/CMDIClientAreaWnd.cpp
+phase4/src/core/gdi/CMetaFileDC.cpp
+phase4/src/core/gdi/CWindowlessDC.cpp
+phase4/src/core/gdi/CPalette.cpp
+phase4/src/core/gdi/Thunks.cpp
+phase4/src/core/ole/COlePropertyPage.cpp

@@ -1,5 +1,4 @@
 // CFrameWnd — OpenMFC implementation.
-// Sources: frame_font_exports.cpp, wincore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
@@ -15,6 +14,7 @@
 #include "openmfc/afxole.h"
 #include <cwchar>
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <dde.h>
 #include "detail/MessageMapEntries.h"
@@ -320,11 +320,15 @@ void CFrameWnd::BeginModalState() {
             impl__AfxIsDescendant__YAHPEAUHWND____0_Z(parent->m_hWnd, window) &&
             !::SendMessageW(window, messageDisableModal, 0, 0)) disabled.push_back(window);
     }
-    for (HWND window : disabled) ::EnableWindow(window, FALSE);
     if (disabled.empty()) return;
-    m_retailTail.m_phWndDisable = new HWND[disabled.size() + 1];
-    std::copy(disabled.begin(), disabled.end(), m_retailTail.m_phWndDisable);
-    m_retailTail.m_phWndDisable[disabled.size()] = nullptr;
+    disabled.push_back(nullptr);
+    // The destructor releases the list with free.
+    auto* list = static_cast<HWND*>(std::malloc(disabled.size() * sizeof(HWND)));
+    if (!list) AfxThrowMemoryException();
+    std::copy(disabled.begin(), disabled.end(), list);
+    m_retailTail.m_phWndDisable = list;
+    disabled.pop_back();
+    for (HWND window : disabled) ::EnableWindow(window, FALSE);
 }
 void CFrameWnd::BringToTop(int nCmdShow) {
     switch (nCmdShow) {
@@ -376,9 +380,10 @@ CWnd* CFrameWnd::CreateView(CCreateContext* pContext, unsigned int nID) {
 
 void CFrameWnd::EndModalState() {
     if (!m_retailTail.m_cModalStack || --m_retailTail.m_cModalStack || !m_retailTail.m_phWndDisable) return;
-    const std::unique_ptr<HWND[]> disabled(std::exchange(m_retailTail.m_phWndDisable, nullptr));
-    for (HWND* window = disabled.get(); *window; ++window)
+    HWND* const disabled = std::exchange(m_retailTail.m_phWndDisable, nullptr);
+    for (HWND* window = disabled; *window; ++window)
         if (::IsWindow(*window)) ::EnableWindow(*window, TRUE);
+    std::free(disabled);
 }
 void CFrameWnd::ExitHelpMode() {
     if (!m_retailMiddle.m_bHelpMode) return;
@@ -1026,7 +1031,7 @@ void CFrameWnd::OnVScroll(unsigned int, unsigned int, CScrollBar*) {
 }
 // Frame windows are created with new and end with their window.
 void CFrameWnd::PostNcDestroy() {
-    if (!m_hWnd) delete this;
+    if (!m_hWnd && this != openmfc::detail::frame::inDestructor) delete this;
 }
 static DWORD HelpContextAt(HWND window, POINT screen, LRESULT hit) {
     if (hit != HTCLIENT) return static_cast<DWORD>(helpBaseNonClient + hit);

@@ -1,0 +1,2 @@
+# cifail.sh SHA : client totals and the failure lines of all runs of a commit
+for r in $(gh run list -R Kreijstal/openmfc --commit $1 --json databaseId,name,conclusion --jq '.[]|select(.conclusion!="success" or .name=="Application clients")|.databaseId'); do echo "== $r"; gh run view $r -R Kreijstal/openmfc --log 2>&1 | cut -f1,3- | sed 's/20[0-9-]*T[0-9:.]*Z//' | grep -a "clients passed\|FAILED\|^[^	]*	 *FAIL\|line [0-9]*:\|Unexpected\|CalledProcess\|exit code" | grep -v warning | cut -c1-240 | sort -u | head -40; done

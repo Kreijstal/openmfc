@@ -1,0 +1,262 @@
+#include "CbarcoreSupport.h"
+
+IMPLEMENT_DYNAMIC(CToolBar, CControlBar)
+CRuntimeClass* AFXAPI CStatusBar::_GetBaseClass() { return CControlBar::GetThisClass(); }
+CRuntimeClass CStatusBar::classCStatusBar = {
+    "CStatusBar", 336, 0xFFFF, nullptr, &CStatusBar::_GetBaseClass, nullptr, nullptr};
+IMPLEMENT_DYNAMIC(CDialogBar, CControlBar)
+IMPLEMENT_DYNAMIC(CSplitterWnd, CWnd)
+void OpenMFC_CopyEditButtonState(CMFCToolBarEditBoxButton* dst, const CMFCToolBarEditBoxButton* src) {
+    if (!dst || !src) return;
+    RegisterEditButton(dst);
+    auto it = g_editContentsByCmd.find(src->m_nID);
+    if (it != g_editContentsByCmd.end()) {
+        g_editContentsByCmd[dst->m_nID] = it->second;
+    }
+}
+namespace openmfc { namespace detail { namespace cbarcore {
+decltype(openmfc::ribbon_state::RibbonMutex()) g_ribbonMutex = openmfc::ribbon_state::RibbonMutex();
+decltype(openmfc::ribbon_state::RibbonPanelStates()) g_ribbonPanels = openmfc::ribbon_state::RibbonPanelStates();
+decltype(openmfc::ribbon_state::RibbonCategoryStates()) g_ribbonCategories = openmfc::ribbon_state::RibbonCategoryStates();
+decltype(openmfc::ribbon_state::RibbonBarStates()) g_ribbonBars = openmfc::ribbon_state::RibbonBarStates();
+std::unordered_map<UINT, int> g_galleryLastSelectedByID;
+std::unordered_map<UINT, RibbonStatusPaneState> g_statusPaneStates;
+std::mutex g_typeLibCacheMutex;
+std::unordered_map<std::wstring, std::unique_ptr<TypeLibCacheHandle>> g_guidTypeLibCaches;
+std::mutex g_splitterWndMutex;
+std::unordered_map<const CSplitterWnd*, SplitterLayoutState> g_splitterWndStates;
+SplitterLayoutState& EnsureSplitterState(const CSplitterWnd* pSplitter) {
+    auto it = g_splitterWndStates.find(pSplitter);
+    if (it == g_splitterWndStates.end()) {
+        it = g_splitterWndStates.emplace(pSplitter, SplitterLayoutState()).first;
+    }
+
+    const int rows = std::max(1, pSplitter ? pSplitter->m_nRows : 1);
+    const int cols = std::max(1, pSplitter ? pSplitter->m_nCols : 1);
+
+    if (static_cast<int>(it->second.rowInfo.size()) != rows) {
+        it->second.rowInfo.assign(rows, {});
+    }
+    if (static_cast<int>(it->second.colInfo.size()) != cols) {
+        it->second.colInfo.assign(cols, {});
+    }
+    if (static_cast<int>(it->second.panes.size()) != rows) {
+        it->second.panes.assign(rows, std::vector<CWnd*>(cols, nullptr));
+    }
+    for (auto& row : it->second.panes) {
+        if (static_cast<int>(row.size()) != cols) {
+            row.assign(cols, nullptr);
+        }
+    }
+    return it->second;
+}
+CWnd* GetSplitterPane(const CSplitterWnd* pSplitter, int row, int col) {
+    if (!pSplitter) return nullptr;
+    const SplitterLayoutState& state = EnsureSplitterState(pSplitter);
+    if (row < 0 || col < 0 || row >= pSplitter->m_nRows || col >= pSplitter->m_nCols) return nullptr;
+    if (row >= static_cast<int>(state.panes.size()) || col >= static_cast<int>(state.panes[row].size())) {
+        return nullptr;
+    }
+    return state.panes[row][col];
+}
+void NormalizeSplitterState(CSplitterWnd* pThis) {
+    if (!pThis) return;
+    SplitterLayoutState& state = EnsureSplitterState(pThis);
+    const int rows = std::max(1, pThis->m_nRows);
+    const int cols = std::max(1, pThis->m_nCols);
+
+    if (static_cast<int>(state.panes.size()) != rows) {
+        state.panes.assign(rows, std::vector<CWnd*>(cols, nullptr));
+    } else {
+        for (auto& row : state.panes) {
+            row.assign(cols, nullptr);
+        }
+    }
+    if (static_cast<int>(state.rowInfo.size()) != rows) {
+        state.rowInfo.assign(rows, {});
+    }
+    if (static_cast<int>(state.colInfo.size()) != cols) {
+        state.colInfo.assign(cols, {});
+    }
+
+    for (size_t i=0;i<state.rowInfo.size();++i) {
+        auto& row=state.rowInfo[i];
+        if(row.min<=0)row.min=pThis->m_pRowInfo && i<static_cast<size_t>(std::max(0,pThis->m_nMaxRows))?pThis->m_pRowInfo[i].nMinSize:0;
+        if(row.ideal<row.min)row.ideal=row.min;
+    }
+    for (size_t i=0;i<state.colInfo.size();++i) {
+        auto& col=state.colInfo[i];
+        if(col.min<=0)col.min=pThis->m_pColInfo && i<static_cast<size_t>(std::max(0,pThis->m_nMaxCols))?pThis->m_pColInfo[i].nMinSize:0;
+        if(col.ideal<col.min)col.ideal=col.min;
+    }
+}
+std::vector<int> SplitterSizesFromInfo(int total, const std::vector<SplitterDim>& info, int fallbackMin) {
+    const int count = static_cast<int>(info.size());
+    if (count <= 0) return {};
+    std::vector<int> sizes(count, std::max(0, fallbackMin));
+    int base = 0;
+    int weightTotal = 0;
+    std::vector<int> weights(count, 1);
+
+    for (int i = 0; i < count; ++i) {
+        const int minSize = std::max(info[i].min, fallbackMin);
+        sizes[i] = minSize;
+        base += minSize;
+        weights[i] = std::max(1, info[i].ideal);
+        weightTotal += weights[i];
+    }
+
+    if (base >= total || weightTotal == 0) return sizes;
+
+    int remaining = total - base;
+    for (int i = 0; i < count; ++i) {
+        int extra = (remaining * weights[i]) / weightTotal;
+        sizes[i] += extra;
+    }
+    int used = 0;
+    for (int v : sizes) used += v;
+    int rem = total - used;
+    for (int i = 0; rem > 0 && i < count; ++i, --rem) {
+        ++sizes[i];
+    }
+    return sizes;
+}
+std::mutex g_userToolMutex;
+std::mutex g_tabbedPaneMutex;
+std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
+void* GetGuidTypeLibCache(const GUID& guid) {
+    wchar_t guidText[64] = {};
+    ::StringFromGUID2(guid, guidText, 64);
+    std::wstring key = guidText;
+    auto it = g_guidTypeLibCaches.find(key);
+    if (it != g_guidTypeLibCaches.end()) {
+        return &it->second->cache;
+    }
+    auto ownedCache = std::make_unique<TypeLibCacheHandle>(guid);
+    void* cache = &ownedCache->cache;
+    g_guidTypeLibCaches.emplace(std::move(key), std::move(ownedCache));
+    return cache;
+}
+decltype(openmfc::docking_state::PaneCoreStateMutex()) g_paneCoreStateMutex_Cbarcore = openmfc::docking_state::PaneCoreStateMutex();
+decltype(openmfc::docking_state::PaneCoreStates()) g_paneCoreState_Cbarcore = openmfc::docking_state::PaneCoreStates();
+std::unordered_map<const void*, DockSiteCoreState> g_dockSiteCoreState;
+CRect NormalizeRect(const RECT* rect, int fallbackWidth, int fallbackHeight) {
+    if (rect != nullptr) {
+        CRect out(*rect);
+        if (out.Width() <= 0) out.right = out.left + fallbackWidth;
+        if (out.Height() <= 0) out.bottom = out.top + fallbackHeight;
+        return out;
+    }
+    return CRect(0, 0, fallbackWidth, fallbackHeight);
+}
+CRect NormalizeRect(const CRect* rect, int fallbackWidth, int fallbackHeight) {
+    if (rect != nullptr) {
+        CRect out(*rect);
+        if (out.Width() <= 0) out.right = out.left + fallbackWidth;
+        if (out.Height() <= 0) out.bottom = out.top + fallbackHeight;
+        return out;
+    }
+    return CRect(0, 0, fallbackWidth, fallbackHeight);
+}
+BOOL TryCreatePaneWindow(CWnd* paneWnd, const wchar_t* className, DWORD style, const CRect& rect, CWnd* parentWnd, UINT id, CCreateContext* context) {
+    if (paneWnd == nullptr || parentWnd == nullptr) return FALSE;
+    if (paneWnd->GetSafeHwnd() != nullptr) return TRUE;
+    const wchar_t* useClass = className != nullptr ? className : L"STATIC";
+    const DWORD useStyle = style != 0 ? style : (WS_CHILD | WS_VISIBLE);
+    return paneWnd->Create(useClass, L"", useStyle, *static_cast<const RECT*>(rect), parentWnd, id, context);
+}
+std::mutex g_featurePackStateMutex;
+std::unordered_map<CFrameImpl*, FrameImplState> g_frameImplStates;
+std::unordered_map<CMDIChildWndEx*, std::wstring> g_taskbarTabText;
+static CRuntimeClass* AFXAPI _openmfc_gb_g_cmdiClientAreaRuntimeClass() { return &CWnd::classCWnd; }
+CRuntimeClass g_cmdiClientAreaRuntimeClass = {
+    "CMDIClientAreaWnd",
+    16368,
+    0xFFFF,
+    nullptr,
+    &_openmfc_gb_g_cmdiClientAreaRuntimeClass,
+    nullptr,
+    nullptr
+};
+std::mutex g_statusBarTextMutex;
+std::unordered_map<const CMFCStatusBar*, std::unordered_map<int, std::wstring>> g_statusBarPaneText;
+std::mutex g_captionBarTextMutex;
+std::unordered_map<const CMFCCaptionBar*, CaptionBarState> g_captionBarText;
+CString GetStoredPaneText(const CMFCStatusBar* pThis, int nIndex) {
+    std::lock_guard<std::mutex> lock(g_statusBarTextMutex);
+    auto itBar = g_statusBarPaneText.find(pThis);
+    if (itBar == g_statusBarPaneText.end()) {
+        return CString();
+    }
+
+    auto itText = itBar->second.find(nIndex);
+    if (itText == itBar->second.end()) {
+        return CString();
+    }
+
+    return CString(itText->second.c_str());
+}
+std::mutex g_wave2Mutex;
+std::unordered_map<void*, PaneState> g_framePanes;
+std::unordered_map<void*, PaneState> g_multiFramePanes;
+std::unordered_map<void*, PaneState> g_containerPanes;
+std::unordered_map<void*, PaneState> g_containerManagerPanes;
+std::unordered_map<void*, PaneState> g_dividerPanes;
+std::unordered_map<void*, void*> g_paneToContainer;
+void AddUniquePane(PaneState& state, void* pane) {
+    if (!pane) return;
+    if (std::find(state.panes.begin(), state.panes.end(), pane) == state.panes.end()) {
+        state.panes.push_back(pane);
+    }
+    if (state.minSize.cx <= 0) state.minSize.cx = kPaneFrameDefaultMinWidth;
+    if (state.minSize.cy <= 0) state.minSize.cy = kPaneFrameDefaultMinHeight;
+    if (state.recentRect.Width() <= 0 || state.recentRect.Height() <= 0) {
+        state.recentRect = CRect(0, 0, kPaneFrameDefaultWidth, kPaneFrameDefaultHeight);
+    }
+}
+void RemovePane(PaneState& state, void* pane) {
+    if (!pane) return;
+    state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pane), state.panes.end());
+}
+void* FirstPane(const PaneState& state) {
+    return state.panes.empty() ? nullptr : state.panes.front();
+}
+thread_local std::unordered_map<UINT, CString> g_editContentsByCmd;
+thread_local std::unordered_map<UINT, std::vector<CMFCToolBarEditBoxButton*>> g_editByCmd;
+void RegisterEditButton(CMFCToolBarEditBoxButton* pButton) {
+    if (!pButton || pButton->m_nID == 0) return;
+    auto& buttons = g_editByCmd[pButton->m_nID];
+    for (CMFCToolBarEditBoxButton* existing : buttons) {
+        if (existing == pButton) return;
+    }
+    buttons.push_back(pButton);
+}
+void UnregisterEditButton(CMFCToolBarEditBoxButton* pButton) {
+    if (!pButton) return;
+    for (auto it = g_editByCmd.begin(); it != g_editByCmd.end(); ) {
+        auto& buttons = it->second;
+        buttons.erase(std::remove(buttons.begin(), buttons.end(), pButton), buttons.end());
+        if (buttons.empty()) {
+            g_editContentsByCmd.erase(it->first);
+            it = g_editByCmd.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+extern "C" void MS_ABI impl__SetClipboardFormatName_CMFCToolBarButton__SAXPEB_W_Z(const wchar_t* p0) {
+    CMFCToolBarButton::SetClipboardFormatName(p0);
+}
+extern "C" void MS_ABI impl__Initialize_CMFCToolBarMenuButton__IEAAXIPEAUHMENU____HPEB_WH_Z(
+    CMFCToolBarMenuButton*, UINT, HMENU, int, const wchar_t*, BOOL);
+extern "C" void* MS_ABI impl___0CMFCToolBarMenuButton__QEAA_IPEAUHMENU____HPEB_WH_Z(
+    void* storage, UINT id, HMENU menu, int image, const wchar_t* text, BOOL user)
+{
+    if (!storage) return nullptr;
+    auto* button = new(storage) CMFCToolBarMenuButton();
+    impl__Initialize_CMFCToolBarMenuButton__IEAAXIPEAUHMENU____HPEB_WH_Z(button, id, menu, image, text, user);
+    return button;
+}
+    std::unordered_map<int, StatusBarProgressState> g_statusBarProgress;
+    std::mutex g_statusBarProgressMutex;
+} } }  // namespace openmfc::detail::cbarcore

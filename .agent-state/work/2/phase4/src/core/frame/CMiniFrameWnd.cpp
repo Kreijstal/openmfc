@@ -6,6 +6,7 @@
 
 #include "detail/FrameActivation.h"
 #include "detail/MessageMapEntries.h"
+#include <utility>
 
 extern "C" int MS_ABI impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(CFrameWnd*, CREATESTRUCTW&);
 extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(
@@ -24,7 +25,12 @@ constexpr DWORD syncActive = 0x0100, thickFrameAround = 0x0200, thickFrame = 0x0
 
 CMiniFrameWnd::CMiniFrameWnd() : m_bActive(FALSE) {}
 
-CMiniFrameWnd::~CMiniFrameWnd() { DestroyWindow(); }
+CMiniFrameWnd::~CMiniFrameWnd() {
+    // A frame deletes itself with its window, but not a second time.
+    const CFrameWnd* const outer = std::exchange(openmfc::detail::frame::inDestructor, this);
+    DestroyWindow();
+    openmfc::detail::frame::inDestructor = outer;
+}
 
 void AFXAPI CMiniFrameWnd::CalcBorders(RECT* rect, DWORD style, DWORD) {
     ::AdjustWindowRectEx(rect, style, FALSE, WS_EX_TOOLWINDOW);

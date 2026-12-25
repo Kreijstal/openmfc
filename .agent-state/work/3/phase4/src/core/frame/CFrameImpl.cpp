@@ -83,9 +83,9 @@ constexpr UINT hitMaximize = HTHELP + 5;
 constexpr UINT hitMinimize = HTHELP + 6;
 
 // What the public class can do. The members are in the class itself.
-class FrameImpl : public CFrameImpl {
+class FrameImpl : public ::CFrameImpl {
 public:
-    using CFrameImpl::CFrameImpl;
+    using ::CFrameImpl::CFrameImpl;
 
     HWND Window() const { return m_pFrame ? m_pFrame->m_hWnd : nullptr; }
     bool OwnsCaption() const;
@@ -121,7 +121,7 @@ public:
     void SetMenuBar(CMFCMenuBar* bar);
     void StoreWindowPlacement() const;
 };
-static_assert(sizeof(FrameImpl) == sizeof(CFrameImpl));
+static_assert(sizeof(FrameImpl) == sizeof(::CFrameImpl));
 
 FrameImpl& Impl(void* impl) { return *static_cast<FrameImpl*>(impl); }
 const FrameImpl& Impl(const void* impl) { return *static_cast<const FrameImpl*>(impl); }
@@ -639,7 +639,7 @@ bool WheelTurned(WPARAM wParam, LPARAM lParam) {
 
 using namespace openmfc::detail::frameimpl;
 
-CFrameImpl::CFrameImpl(CFrameWnd* frame)
+::CFrameImpl::CFrameImpl(CFrameWnd* frame)
     : m_uiUserToolbarFirst(UINT(-1)), m_uiUserToolbarLast(UINT(-1)), m_nIDDefaultResource(0), m_nHotSysButton(0),
       m_nHitSysButton(0), m_uiControlbarsMenuEntryID(0), m_bCaptured(FALSE), m_bIsWindowRgn(FALSE), m_bHasBorder(FALSE),
       m_bIsMDIChildFrame(frame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd))), m_bIsOleInPlaceActive(FALSE), m_bHadCaption(TRUE),
@@ -650,7 +650,7 @@ CFrameImpl::CFrameImpl(CFrameWnd* frame)
     Instances().push_back(&Impl(this));
 }
 
-CFrameImpl::~CFrameImpl() {
+::CFrameImpl::~CFrameImpl() {
     for (auto* bar : Elements<CMFCToolBar>(m_listUserDefinedToolbars)) delete bar;
     const auto torn = Elements<CBasePane>(m_listTearOffToolbars);
     m_listTearOffToolbars.RemoveAll();
@@ -1018,11 +1018,11 @@ extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, 
     if (!pFrame) impl__AfxThrowInvalidArgException__YAXXZ();
     if (!pThis || !pFrame) return pThis;
     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CFrameImpl);
-    return ::new (pThis) CFrameImpl(pFrame);
+    return ::new (pThis) ::CFrameImpl(pFrame);
 }
 // Symbol: ??1CFrameImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis) {
-    if (pThis) static_cast<CFrameImpl*>(pThis)->CFrameImpl::~CFrameImpl();
+    if (pThis) static_cast<::CFrameImpl*>(pThis)->::CFrameImpl::~CFrameImpl();
 }
 
 // Symbol: ?AddFrame@CFrameImpl@@SAXPEAVCFrameWnd@@@Z

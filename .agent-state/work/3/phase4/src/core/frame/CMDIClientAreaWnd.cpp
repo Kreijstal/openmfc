@@ -1195,7 +1195,7 @@ CMDIChildWndEx* NextOnTaskbar(const ClientArea& area, CMFCTabCtrl* tabs, int ind
         for (; index < tabs->GetTabsNum(); ++index) {
             const auto* page = index < 0 ? nullptr : tabs->GetTabWnd(index);
             auto* document = page ? Permanent<CMDIChildWndEx>(page->GetSafeHwnd()) : nullptr;
-            if (document && openmfc::detail::mdi::TaskbarWindow(document)) return document;
+            if (document && (document)->m_tabProxyWnd.m_hWnd) return document;
         }
     }
     return nullptr;
@@ -1286,7 +1286,7 @@ extern "C" void MS_ABI impl__SetTaskbarTabOrder_CMDIClientAreaWnd__QEAAXXZ(void*
                 if (auto* document = Permanent<CMDIChildWndEx>(page->GetSafeHwnd())) documents.push_back(document);
     CMDIChildWndEx* next = nullptr;
     for (auto document = documents.rbegin(); document != documents.rend(); ++document) {
-        if (!openmfc::detail::mdi::TaskbarWindow(*document)) continue;
+        if (!(*document)->m_tabProxyWnd.m_hWnd) continue;
         impl__SetTaskbarTabOrder_CMDIChildWndEx__QEAAXPEAV1__Z(*document, next);
         next = *document;
     }

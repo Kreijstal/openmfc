@@ -67,6 +67,18 @@
      CWinApp* pApp = AfxGetApp();
      if (pApp != nullptr) {
          pApp->m_hInstance = hInstance;
+--- a/phase4/src/core/app/CDataRecoveryHandler.cpp
++++ b/phase4/src/core/app/CDataRecoveryHandler.cpp
+@@ -676,6 +676,9 @@
+ void SetSaveOnIdle(CDataRecoveryHandler* handler, BOOL value) {
+     handler->SetSaveDocumentInfoOnIdle(value);
+ }
++void SetShutdownByRestartManager(CDataRecoveryHandler* handler, BOOL value) {
++    handler->SetShutdownByRestartManager(value);
++}
+ BOOL SaveDocuments(CDataRecoveryHandler* handler) {
+     return handler->SaveOpenDocumentList();
+ }
 --- a/phase4/src/core/ole/COleControl.cpp
 +++ b/phase4/src/core/ole/COleControl.cpp
 @@ -3774,7 +3774,7 @@
@@ -113,6 +125,22 @@
  }
  int CWnd::InitControlContainer(int fromResource)
  {
+--- a/phase4/src/core/window/CWndAccessibilityProxy.cpp
++++ b/phase4/src/core/window/CWndAccessibilityProxy.cpp
+@@ -158,10 +158,9 @@
+     // The marshaled object or client owns the remaining references. The
+     // window's borrowed pointer is cleared by AccessibleProxy's destructor.
+     proxy->Release();
+-    // Successful references are positive pointer-sized LRESULT values. Do
+-    // not truncate one to HRESULT before deciding whether it is an error.
+-    if (token > 0) return S_OK;
+-    return token < 0 ? static_cast<HRESULT>(token) : E_FAIL;
++    // Also an error of LresultFromObject (for example when COM is not
++    // initialized) is the answer to WM_GETOBJECT.
++    return S_OK;
+ }
+ 
+ LONGLONG CWnd::OnGetObject(ULONGLONG wParam, LONGLONG objectID) {
 --- a/phase4/src/detail/OlecoreSupport.cpp
 +++ b/phase4/src/detail/OlecoreSupport.cpp
 @@ -52,18 +52,15 @@
@@ -159,6 +187,16 @@
  extern thread_local COleMessageFilter* g_pMessageFilter;
  } } }
  namespace openmfc { namespace detail { namespace olecore {
+--- a/phase4/src/detail/RecoveryHandler.h
++++ b/phase4/src/detail/RecoveryHandler.h
+@@ -7,6 +7,7 @@
+ CDataRecoveryHandler* Current(CWinApp* app);
+ void SetRestartIdentifier(CDataRecoveryHandler*, const CString&);
+ void SetSaveOnIdle(CDataRecoveryHandler*, BOOL);
++void SetShutdownByRestartManager(CDataRecoveryHandler*, BOOL);
+ BOOL SaveDocuments(CDataRecoveryHandler*);
+ BOOL Restart(CDataRecoveryHandler*);
+ }
 --- a/phase4/src/detail/RegcoreSupport.h
 +++ b/phase4/src/detail/RegcoreSupport.h
 @@ -133,7 +133,8 @@

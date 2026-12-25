@@ -1,0 +1,7 @@
+#include "mdi.h"
+struct F : Frame { }; int shown = 0;
+BOOL CALLBACK Kid(HWND h, LPARAM) { wchar_t c[40]; GetClassNameW(h, c, 40); L("   ctl %d %ls en %d vis %d", GetDlgCtrlID(h), c, IsWindowEnabled(h), (GetWindowLongW(h, GWL_STYLE) & WS_VISIBLE) != 0); if (!wcscmp(c, L"ListBox")) { int n = (int)SendMessage(h, LB_GETCOUNT, 0, 0); for (int i = 0; i < n; ++i) L("    data %d sel %d", SendMessage(h, LB_GETITEMDATA, i, 0) != 0, (int)SendMessage(h, LB_GETSEL, i, 0)); } return TRUE; }
+VOID CALLBACK T(HWND, UINT, UINT_PTR id, DWORD) { HWND d = GetActiveWindow(); if (!d || d == app.m_pMainWnd->m_hWnd) return; KillTimer(0, id); ++shown; bool g = g_log; g_log = true; CWnd* w = CWnd::FromHandlePermanent(d); L("dialog %hs parent %d", w ? w->GetRuntimeClass()->m_lpszClassName : "-", ::GetWindow(d, GW_OWNER) == app.m_pMainWnd->m_hWnd); EnumChildWindows(d, Kid, 0); g_log = g; EndDialog(d, IDCANCEL); ::PostMessage(d, WM_COMMAND, IDCANCEL, 0); }
+int main() { Start(); F f; app.m_pMainWnd = &f; f.logMessages = false; g_log = false; f.LoadFrame(IDR); f.ShowWindow(SW_SHOW); Child a, b; a.Open(f, L"alpha"); b.Open(f, L"beta"); Pump(); 
+ for (int help = 0; help < 2; ++help) { f.EnableWindowsDialog(0x7300, L"Dlg", TRUE, help); g_log = true; L("== help %d", help); SetTimer(0, 0, 300, T); g_log = false; f.ShowWindowsDialog(); SetTimer(0, 0, 300, T); int r = (int)f.SendMessage(WM_COMMAND, 0x7300, 0); g_log = true; L("command %d shown %d", r, shown); g_log = false; }
+ Done(); }

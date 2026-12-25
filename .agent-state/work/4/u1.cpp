@@ -1,7 +1,0 @@
-#include "mdi.h"
-LRESULT CALLBACK Sp(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) { if (m >= WM_USER && m != AFX_WM_CHANGE_ACTIVE_TAB && m != AFX_WM_CHANGING_ACTIVE_TAB) { wchar_t t[80] = L""; if (m >= 0xc000) GetClipboardFormatNameW(m, t, 80); L(" client msg %x '%ls' %d %d (in send %d)", m, t, (int)w, (int)l, InSendMessage()); } return DefSubclassProc(h, m, w, l); }
-START
-for (int mode = 0; mode < 2; ++mode) { Frame f; f.Open(); SetWindowSubclass(f.m_hWndMDIClient, Sp, 3, 0); CMDITabInfo i; if (mode) f.EnableMDITabbedGroups(TRUE, i); else f.EnableMDITabs(TRUE, TRUE); Child* a = new Child("A"); a->Open(f); Pump(); a->OnUpdateFrameTitle(TRUE); a->ActivateFrame(); Child* b = new Child("B"); b->Open(f); Pump(); b->ShowWindow(SW_HIDE); b->ShowWindow(SW_SHOW); f.MDIMaximize(a); Pump(); f.SetWindowPos(0, 0, 0, 500, 500, SWP_NOMOVE); f.SaveMDIState(L"Software\\OmfcProbe2"); f.LoadMDIState(L"Software\\OmfcProbe2"); Pump(); a = new Child("C"); a->Open(f); a->SendMessage(WM_CLOSE); Pump();
- for (UINT m = WM_USER; m < WM_USER + 600; ++m) { AreaX* x = AreaOf(f); int n = 0; Child* c = new Child("T"); c->Open(f); int t0 = mode ? (G(f, 0) ? G(f, 0)->GetTabsNum() : 0) : x->m_wndTab.GetTabsNum(); x->SendMessage(m, 0, 0); int t1 = mode ? (G(f, 0) ? G(f, 0)->GetTabsNum() : 0) : x->m_wndTab.GetTabsNum(); if (t0 != t1) L("message WM_USER+%d updates tabs", m - WM_USER); c->DestroyWindow(); if (m > WM_USER + 40) break; }
- f.DestroyWindow(); }
-FINISH

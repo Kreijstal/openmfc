@@ -2,6 +2,9 @@
 #include "openmfc/afxwin.h"
 
 namespace openmfc::detail::frame {
+// The frame whose destructor destroys its window.
+inline thread_local const CFrameWnd* inDestructor = nullptr;
+
 // WM_FLOATSTATUS and its FS_ flags.
 constexpr UINT messageFloatStatus = 0x036d;
 constexpr WPARAM floatShow = 0x01, floatHide = 0x02, floatActivate = 0x04, floatDeactivate = 0x08,

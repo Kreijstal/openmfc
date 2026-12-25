@@ -10,7 +10,6 @@
 #include "detail/MfccoreSupport.h"
 #include "detail/MDIClientSupport.h"
 #include "detail/PrintPreviewState.h"
-#include "detail/VirtualCall.h"
 
 #include "openmfc/afxmfc.h"
 #include "openmfc/afxole.h"
@@ -109,7 +108,6 @@ extern "C" void MS_ABI impl__MDITabMoveToNextGroup_CMDIClientAreaWnd__QEAAXH_Z(v
 extern "C" void MS_ABI impl__MDITabNewGroup_CMDIClientAreaWnd__QEAAXH_Z(void*, int);
 
 // CMDIChildWndEx and the taskbar
-extern "C" int MS_ABI impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(CMDIChildWndEx*);
 extern "C" int MS_ABI impl__IsRegisteredWithTaskbarTabs_CMDIChildWndEx__QEAAHXZ(CMDIChildWndEx*);
 extern "C" void MS_ABI impl__UnregisterTaskbarTab_CMDIChildWndEx__QEAAXH_Z(CMDIChildWndEx*, int);
 extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
@@ -135,12 +133,11 @@ extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(
 
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 void OpenMfcShowWindowsDialog(CMDIFrameWndEx* frame, BOOL help);
+extern "C" void MS_ABI impl__OnWindowNew_CMDIFrameWndEx__IEAAXXZ(CMDIFrameWndEx*);
+extern "C" void MS_ABI impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(CMDIFrameWndEx*);
 
 namespace mdi = openmfc::detail::mdi;
 namespace frameimpl = openmfc::detail::frame;
-using openmfc::detail::Virtual;
-
-static_assert(sizeof(CMDIFrameWndEx) == 18192);   // sizeof with the public headers
 
 namespace {
 // Names from the public headers
@@ -160,15 +157,15 @@ Class* As(CWnd* window) {
     return window && window->IsKindOf(RUNTIME_CLASS(Class)) ? static_cast<Class*>(window) : nullptr;
 }
 
-CDockingManager& Manager(const CMDIFrameWndEx* frame) {
-    return const_cast<CMDIFrameWndEx*>(frame)->m_dockManager;
+CMDIChildWndEx* Document(HWND window) {
+    return As<CMDIChildWndEx>(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)));
 }
 
 // The document windows. Working with one of them can destroy others.
 std::vector<HWND> Documents(const CMDIFrameWndEx& frame) {
     std::vector<HWND> windows;
     for (HWND window = ::GetWindow(frame.m_hWndMDIClient, GW_CHILD); window; window = ::GetWindow(window, GW_HWNDNEXT))
-        if (As<CMDIChildWndEx>(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)))) windows.push_back(window);
+        if (Document(window)) windows.push_back(window);
     return windows;
 }
 
@@ -180,9 +177,6 @@ CString TextOf(HWND window) {
     return text;
 }
 
-CMDIChildWndEx* Document(HWND window) {
-    return As<CMDIChildWndEx>(static_cast<CWnd*>(CWnd::FromHandlePermanent(window)));
-}
 }
 
 CDockingManager* openmfc::detail::mfccore::DockingManagerForMdiFrame(CMDIFrameWndEx* frame) {
@@ -254,7 +248,7 @@ BOOL CMDIFrameWndEx::OnCreateClient(CREATESTRUCTW* create, CCreateContext*) {
     const HMENU bar = ::GetMenu(m_hWnd);
     const HMENU windows = bar ? ::GetSubMenu(bar, ::GetMenuItemCount(bar) - 2) : nullptr;
     if (!CreateClient(create, windows ? CMenu::FromHandle(windows) : nullptr)) return FALSE;
-    return !m_bDoSubclass || reinterpret_cast<CWnd*>(m_wndClientArea)->SubclassWindow(m_hWndMDIClient);
+    return !m_bDoSubclass || mdi::AttachClientArea(m_wndClientArea, m_hWndMDIClient);
 }
 
 // Symbol: ?OnCreateClient@CMDIFrameWndEx@@MEAAHPEAUtagCREATESTRUCTW@@PEAUCCreateContext@@@Z
@@ -369,10 +363,21 @@ extern "C" int MS_ABI impl__OnMoveMiniFrame_CMDIFrameWndEx__UEAAHPEAVCWnd___Z(
     CMDIFrameWndEx* pThis, CWnd* pFrame) {
     return pThis && pThis->m_dockManager.OnMoveMiniFrame(pFrame);
 }
+namespace {
+// Negotiates the space for the bars of an object that is edited in this frame.
+COleFrameHook* InPlaceHook(const CMDIFrameWndEx& frame) {
+    COleFrameHook* hook = nullptr;
+    std::memcpy(&hook, frame.m_retailMiddle.m_pNotifyHook, sizeof(hook));
+    return hook;
+}
+}
+
 // Symbol: ?AdjustDockingLayout@CMDIFrameWndEx@@UEAAXPEAX@Z
 extern "C" void MS_ABI impl__AdjustDockingLayout_CMDIFrameWndEx__UEAAXPEAX_Z(
     CMDIFrameWndEx* pThis, void* pParam) {
-    if (pThis) pThis->m_dockManager.AdjustDockingLayout(static_cast<HDWP>(pParam));
+    if (!pThis) return;
+    pThis->m_dockManager.AdjustDockingLayout(static_cast<HDWP>(pParam));
+    if (InPlaceHook(*pThis)) pThis->RecalcLayout(TRUE);    // the bars of the object move as well
 }
 // The client area moves to the place that the panes leave. It also places its tabs there
 // and tells the program about it (OnSizeMDIClient). A client window that the program created
@@ -392,15 +397,16 @@ extern "C" void MS_ABI impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(CMDIFrameWndE
     // The panes that are moved ask for the layout again.
     if (!pThis || pThis->m_retailTail.m_bInRecalcLayout) return;
     pThis->m_retailTail.m_bInRecalcLayout = TRUE;
-    pThis->GetInPlaceActiveItem();
-    pThis->m_dockManager.RecalcLayout(bNotify);
+    if (bNotify && InPlaceHook(*pThis)) impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(pThis);
+    else pThis->m_dockManager.RecalcLayout(bNotify);
     pThis->m_retailTail.m_bInRecalcLayout = FALSE;
 }
 // Symbol: ?ActiveItemRecalcLayout@CMDIFrameWndEx@@QEAAXXZ
 extern "C" void MS_ABI impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(
     CMDIFrameWndEx* pThis) {
     if (!pThis) return;
-    pThis->GetInPlaceActiveItem();
+    if (pThis->GetInPlaceActiveItem())
+        if (auto* hook = InPlaceHook(*pThis)) hook->OnRecalcLayout();
     pThis->AdjustClientArea();
 }
 // Symbol: ?NegotiateBorderSpace@CMDIFrameWndEx@@UEAAHIPEAUtagRECT@@@Z
@@ -445,8 +451,7 @@ void CMDIFrameWndEx::OnUpdatePaneMenu(CCmdUI* ui) {
 
 CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) {
     if (!pane || !pane->m_hWnd) return nullptr;
-    if (auto* document = As<CMDIChildWndEx>(static_cast<CWnd*>(CWnd::FromHandlePermanent(::GetParent(pane->m_hWnd)))))
-        return document;
+    if (auto* document = Document(::GetParent(pane->m_hWnd))) return document;
     const CString title = TextOf(pane->m_hWnd);
     auto* document = new CMDIChildWndEx;    // deletes itself with its window
     frameimpl::Title(document) = title;      // for the captions of a window without CDocument
@@ -577,8 +582,8 @@ extern "C" int MS_ABI impl__SaveMDIState_CMDIFrameWndEx__UEAAHPEB_W_Z(
     return pThis && pThis->CMDIFrameWndEx::SaveMDIState(profile);
 }
 
-// A program that restores its documents (LoadMDIState) creates their windows in overrides of
-// these two functions.
+// LoadMDIState asks for a window for each stored document. CreateDocumentWindow is for the program,
+// CreateNewWindow adds another window for a document that has one.
 CMDIChildWndEx* CMDIFrameWndEx::CreateDocumentWindow(const wchar_t*, CObject*) {
     return nullptr;
 }
@@ -589,8 +594,17 @@ extern "C" CMDIChildWndEx* MS_ABI impl__CreateDocumentWindow_CMDIFrameWndEx__UEA
     return pThis ? pThis->CMDIFrameWndEx::CreateDocumentWindow(name, state) : nullptr;
 }
 
-CMDIChildWndEx* CMDIFrameWndEx::CreateNewWindow(const wchar_t*, CObject*) {
-    return nullptr;
+CMDIChildWndEx* CMDIFrameWndEx::CreateNewWindow(const wchar_t* name, CObject*) {
+    if (!AreMDITabs()) {
+        auto* app = AfxGetApp();
+        return app && name && *name && app->OpenDocumentFile(name, TRUE) ? As<CMDIChildWndEx>(MDIGetActive()) : nullptr;
+    }
+    // With tabs it is a window for the active document.
+    CWnd* previous = MDIGetActive();
+    if (!previous || !static_cast<CFrameWnd*>(previous)->GetActiveDocument()) return nullptr;
+    impl__OnWindowNew_CMDIFrameWndEx__IEAAXXZ(this);
+    CWnd* created = MDIGetActive();
+    return created != previous ? As<CMDIChildWndEx>(created) : nullptr;
 }
 
 // Symbol: ?CreateNewWindow@CMDIFrameWndEx@@UEAAPEAVCMDIChildWndEx@@PEB_WPEAVCObject@@@Z
@@ -775,19 +789,14 @@ extern "C" int MS_ABI impl__OnCmdMsg_CMDIFrameWndEx__UEAAHIHPEAXPEAUAFX_CMDHANDL
 extern "C" int MS_ABI impl__OnCommand_CMDIFrameWndEx__MEAAH_K_J_Z(
     CMDIFrameWndEx* pThis, unsigned __int64 wParam, __int64 lParam) {
     if (!pThis) return FALSE;
-    const UINT id = LOWORD(wParam);
     if (HIWORD(wParam) == 1) {    // an accelerator
+        const UINT id = LOWORD(wParam);
         impl__AddCommandUsage_CMFCToolBar__SAXI_Z(id);
         if (impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(pThis->m_frameImpl, VK_ESCAPE, nullptr)) return TRUE;
         auto* tools = impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
         if (tools && impl__InvokeTool_CUserToolsManager__QEAAHI_Z(tools, id)) return TRUE;
     }
-    if (impl__m_bCustomizeMode_CMFCToolBar__1HA) return FALSE;
-    if (id && id == pThis->m_uiWindowsDlgMenuId) {
-        impl__ShowWindowsDialog_CMDIFrameWndEx__QEAAXXZ(pThis);
-        return TRUE;
-    }
-    return impl__OnCommand_CMDIFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
+    return !impl__m_bCustomizeMode_CMFCToolBar__1HA && impl__OnCommand_CMDIFrameWnd__MEAAH_K_J_Z(pThis, wParam, lParam);
 }
 // Symbol: ?PreTranslateMessage@CMDIFrameWndEx@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWndEx__UEAAHPEAUtagMSG___Z(CMDIFrameWndEx* pThis, MSG* pMsg) {
@@ -1025,8 +1034,11 @@ extern "C" void MS_ABI impl__OnLButtonUp_CMDIFrameWndEx__IEAAXIVCPoint___Z(
 extern "C" int MS_ABI impl__GetRegisteredWithTaskBarMDIChildCount_CMDIFrameWndEx__QEAAHXZ(
     CMDIFrameWndEx* pThis) {
     int count = 0;
-    if (pThis) for (HWND window : Documents(*pThis))
-        if (impl__IsRegisteredWithTaskbarTabs_CMDIChildWndEx__QEAAHXZ(Document(window))) ++count;
+    if (!pThis) return 0;
+    for (HWND window : Documents(*pThis)) {
+        auto* document = Document(window);
+        if (document && impl__IsRegisteredWithTaskbarTabs_CMDIChildWndEx__QEAAHXZ(document)) ++count;
+    }
     return count;
 }
 // Symbol: ?RegisterAllMDIChildrenWithTaskbar@CMDIFrameWndEx@@QEAAXH@Z
