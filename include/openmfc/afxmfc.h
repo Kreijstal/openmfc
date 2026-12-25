@@ -8,6 +8,7 @@
 
 #include "afxwin.h"
 #include "afxole.h"
+#include "afxframeimpl.h"
 
 #include <cstddef>
 
@@ -4255,6 +4256,16 @@ public:
     void RecalcLayout();
 };
 
+// The manager inside a frame window has the size of the public class. While its
+// frame exists, CDockingManager.cpp keeps the public members up to date there.
+class CFrameDockingManager : public CDockingManager {
+public:
+    explicit CFrameDockingManager(CFrameWnd* frame);
+
+private:
+    BYTE m_publicMembers[872 - sizeof(CDockingManager)]{};
+};
+
 //=============================================================================
 // Frame Window Extensions
 //=============================================================================
@@ -4278,16 +4289,13 @@ public:
     // Command UI update handlers
     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
 
-    // The SDK exposes these members through inline accessors. Keep their
-    // offsets stable for both subclasses and construction via CreateObject.
     BOOL m_bIsTlbCustMode = FALSE;
     BOOL m_bContextHelp = FALSE;
     BOOL m_bWasMaximized = FALSE;
     BOOL m_bIsMinimized = FALSE;
     HMENU m_hmenuWindow = nullptr;
-    alignas(8) BYTE m_frameImpl[0x190]{};
-    CDockingManager m_dockManager;
-    BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
+    CFrameImpl m_Impl;
+    CFrameDockingManager m_dockManager;
     CFrameWnd* m_pPrintPreviewFrame = nullptr;
 
 public:
@@ -4425,6 +4433,29 @@ public:
     HWND GetWindowMenuPopup(HMENU) override;
 };
 
+// The window that stands for a document on the taskbar.
+class CMDITabProxyWnd : public CWnd {
+public:
+    CMDITabProxyWnd();
+    ~CMDITabProxyWnd() override;
+    static CRuntimeClass* AFXAPI GetThisClass();
+    CRuntimeClass* GetRuntimeClass() const override;
+    const AFX_MSGMAP* GetMessageMap() const override;
+
+    void SetRelatedMDIChildFrame(CMDIChildWndEx* document);
+    HBITMAP GetClientBitmap(int width, int height, BOOL thumbnail);
+    BOOL IsMDIChildActive() const;
+
+    BOOL OnSendIconicThumbnail(int width, int height);
+    BOOL OnSendIconicLivePreviewBitmap();
+    void OnActivate(UINT state, CWnd* other, BOOL minimized);
+    int OnMouseActivate(CWnd* desktop, UINT hitTest, UINT message);
+    void OnSysCommand(UINT command, LPARAM lParam);
+    void OnClose();
+
+    CMDIChildWndEx* m_pRelatedMDIChildFrame = nullptr;
+};
+
 class CMDIChildWndEx : public CMDIChildWnd {
     DECLARE_DYNAMIC(CMDIChildWndEx)
 public:
@@ -4440,9 +4471,23 @@ public:
     void OnDestroy();
     void OnSize(UINT type, int width, int height);
 
+    CMFCTabCtrl* m_pRelatedTabGroup = nullptr;
+    BOOL m_bToBeDestroyed = FALSE;
+    BOOL m_bWasMaximized = FALSE;
+    BOOL m_bIsMinimized = FALSE;
+    CRect m_rectOriginal{0, 0, 0, 0};    // the placement before the document covered the client area
+    BOOL m_bActivating = FALSE;
+    BOOL m_bInOnCreate = FALSE;
+    CFrameImpl m_Impl;
+    CFrameDockingManager m_dockManager;
+    CDockablePane* m_pTabbedControlBar = nullptr;
+    CMDIFrameWndEx* m_pMDIFrame = nullptr;
+    CMDITabProxyWnd m_tabProxyWnd;
+    BOOL m_bTabRegistered = FALSE;
+    BOOL m_bEnableTaskbarThumbnailClip = TRUE;
+
 protected:
     DECLARE_MESSAGE_MAP()
-    char _mdichildwndex_padding[64];
 
 public:
     // Virtual functions in the order of the public headers.

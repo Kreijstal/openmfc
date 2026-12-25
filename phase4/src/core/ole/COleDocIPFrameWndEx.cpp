@@ -158,7 +158,7 @@ CMFCMenuBar* IpfxMenuBar(void* pThis) {
     // FrameImplState::menuBar, written by CFrameImpl::SetMenuBar.
     using namespace openmfc::detail::cbarcore;
     std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    auto it = g_frameImplStates.find(reinterpret_cast<CFrameImpl*>(IpfxFrameImpl(pThis)));
+    auto it = g_frameImplStates.find(reinterpret_cast<openmfc::detail::cbarcore::CFrameImpl*>(IpfxFrameImpl(pThis)));
     return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;
 }
 }  // namespace

@@ -57,21 +57,6 @@ Window* Permanent(HWND window) {
     return object && object->IsKindOf(Window::GetThisClass()) ? static_cast<Window*>(object) : nullptr;
 }
 
-// Members of a document window that its class declaration keeps as reserved
-// space, in the order of the public header.
-struct ChildAccess : CMDIChildWndEx {
-    struct Members {
-        CMFCTabCtrl* relatedGroup;
-        BOOL toBeDestroyed, wasMaximized, minimized;
-        CRect original;     // the placement outside of tab groups
-    };
-    static Members& Of(CMDIChildWndEx& child) {
-        static_assert(sizeof(Members) <= sizeof(_mdichildwndex_padding));
-        return *reinterpret_cast<Members*>(child.*(&ChildAccess::_mdichildwndex_padding));
-    }
-    static CMFCTabCtrl*& RelatedGroup(CMDIChildWndEx& child) { return Of(child).relatedGroup; }
-};
-
 // The documents belong to the client area, so the control neither sizes, hides
 // nor destroys them.
 struct DocumentTabs : CMFCTabCtrl {
@@ -503,7 +488,7 @@ bool ClientArea::MoveDocument(CMFCTabCtrl* from, CMFCTabCtrl* to, int index) {
     if (!IsDocument(window) || !HasGroup(to)) return true;
     to->AddTab(document, label.GetString(), UINT(-1), FALSE);
     to->SetTabIcon(to->GetTabsNum() - 1, IconOf(to, *document));
-    ChildAccess::RelatedGroup(*document) = to;
+    document->m_pRelatedTabGroup = to;
     if (!from->GetTabsNum()) RemoveGroup(from, false);
     if (HasGroup(to)) FitDocuments(to);
     SelectDocument(window);
@@ -596,6 +581,14 @@ void ClientArea::FitDocuments(CMFCTabCtrl* tabs) {
     constexpr UINT flags = SWP_NOACTIVATE | SWP_NOZORDER;
     for (HWND document : documents) {
         if (!IsDocument(document)) continue;
+        // Windows maximizes a document that is activated while another one is maximized.
+        WINDOWPLACEMENT placement{sizeof placement};
+        if ((::IsZoomed(document) || ::IsIconic(document)) && ::IsWindowVisible(document) && ::GetWindowPlacement(document, &placement)) {
+            placement.showCmd = SW_SHOWNOACTIVATE;
+            placement.rcNormalPosition = {page.left, page.top, page.right, page.bottom};
+            ::SetWindowPlacement(document, &placement);
+        }
+        if (!IsDocument(document)) continue;
         ::SetWindowPos(document, nullptr, page.left, page.top, page.Width(), page.Height(), flags);
         // A page can be smaller than the minimum size of a window.
         const CRect fitted = IsDocument(document) ? WindowBounds(document) : page;
@@ -649,7 +642,7 @@ void ClientArea::ShowDocumentCaptions(bool show) {
         const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_STYLE);
         const LONG_PTR wanted = show ? style | styles : style & ~styles;
         if (style == wanted) continue;
-        auto& original = ChildAccess::Of(*document).original;
+        auto& original = document->m_rectOriginal;
         CRect place(0, 0, 0, 0);
         if (show) {
             place = original;
@@ -799,13 +792,13 @@ HWND ClientArea::UpdateGroups() {
         int index = -1;
         if (auto* group = GroupOf(window, index)) {
             RefreshTab(group, index, *document);
-        } else if (!ChildAccess::RelatedGroup(*document) && ::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
+        } else if (!document->m_pRelatedTabGroup && ::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
             auto* target = ActiveGroup();
             if (!target) target = FirstGroup();
             if (!target) target = InsertGroup(nullptr, WindowBounds(m_hWnd), true);
             if (!target) break;
             AddDocument(target, *document);
-            ChildAccess::RelatedGroup(*document) = target;
+            document->m_pRelatedTabGroup = target;
             if (window == active) selected = window;
         }
     }
@@ -1041,7 +1034,7 @@ void ClientArea::SerializeGroup(CArchive& archive, CMFCTabCtrl* tabs, bool group
         if (tabs->GetTabFromHwnd(document->m_hWnd) < 0)
             tabs->AddTab(document, label.GetString(), IconOf(tabs, *document), FALSE);
         tabs->SetTabBkColor(tabs->GetTabFromHwnd(document->m_hWnd), color);
-        if (group) ChildAccess::RelatedGroup(*document) = tabs;
+        if (group) document->m_pRelatedTabGroup = tabs;
         if (index == activeTab) selected = document->m_hWnd;
     }
     BOOL autoColor = FALSE, menu = FALSE, swap = TRUE;
@@ -1203,7 +1196,7 @@ CMDIChildWndEx* NextOnTaskbar(const ClientArea& area, CMFCTabCtrl* tabs, int ind
         for (; index < tabs->GetTabsNum(); ++index) {
             const auto* page = index < 0 ? nullptr : tabs->GetTabWnd(index);
             auto* document = page ? Permanent<CMDIChildWndEx>(page->GetSafeHwnd()) : nullptr;
-            if (document && openmfc::detail::mdi::TaskbarWindow(document)) return document;
+            if (document && (document)->m_tabProxyWnd.m_hWnd) return document;
         }
     }
     return nullptr;
@@ -1283,7 +1276,7 @@ extern "C" void MS_ABI impl__SetTaskbarTabOrder_CMDIClientAreaWnd__QEAAXXZ(void*
                 if (auto* document = Permanent<CMDIChildWndEx>(page->GetSafeHwnd())) documents.push_back(document);
     CMDIChildWndEx* next = nullptr;
     for (auto document = documents.rbegin(); document != documents.rend(); ++document) {
-        if (!openmfc::detail::mdi::TaskbarWindow(*document)) continue;
+        if (!(*document)->m_tabProxyWnd.m_hWnd) continue;
         impl__SetTaskbarTabOrder_CMDIChildWndEx__QEAAXPEAV1__Z(*document, next);
         next = *document;
     }

@@ -715,20 +715,26 @@ extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWndEx__UEAAXPEAUHMENU___
     if (pThis) pThis->CMDIFrameWndEx::OnUpdateFrameMenu(hMenuAlt);
 }
 
+namespace {
+// The menu bar and the ribbon show the buttons of a maximized document.
+void ShowDocumentButtons(CMDIFrameWndEx& frame) {
+    BOOL maximized = FALSE;
+    CWnd* document = frame.MDIGetActive(&maximized);
+    if (auto* bar = frameimpl::GetMenuBar(frame.m_frameImpl))
+        impl__SetMaximizeMode_CMFCMenuBar__QEAAXHPEAVCWnd__H_Z(bar, maximized, document, TRUE);
+    if (auto* ribbon = frameimpl::GetRibbon(frame.m_frameImpl)) {
+        impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, document);
+        impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(ribbon, maximized, document);
+    }
+}
+}
+
 void CMDIFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) {
     impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(this, hMenuAlt);
     if (frameimpl::HasVisibleMenuBar(m_frameImpl) || HasVisibleRibbon(*this))
         SetMenu(IsEditingInPlace(*this) ? CMenu::FromHandle(hMenuAlt) : nullptr);
 
-    // The menu bar and the ribbon show the buttons of a maximized document.
-    BOOL maximized = FALSE;
-    CWnd* document = MDIGetActive(&maximized);
-    if (auto* bar = frameimpl::GetMenuBar(m_frameImpl))
-        impl__SetMaximizeMode_CMFCMenuBar__QEAAXHPEAVCWnd__H_Z(bar, maximized, document, TRUE);
-    if (auto* ribbon = frameimpl::GetRibbon(m_frameImpl)) {
-        impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, document);
-        impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(ribbon, maximized, document);
-    }
+    ShowDocumentButtons(*this);
 }
 
 // Symbol: ?GetWindowMenuPopup@CMDIFrameWndEx@@MEAAPEAUHMENU__@@PEAU2@@Z
@@ -936,8 +942,11 @@ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CMDIFrameWndEx__IEAAXPEAUtagMINMAXI
 // Symbol: ?OnWindowPosChanged@CMDIFrameWndEx@@IEAAXPEAUtagWINDOWPOS@@@Z
 extern "C" void MS_ABI impl__OnWindowPosChanged_CMDIFrameWndEx__IEAAXPEAUtagWINDOWPOS___Z(CMDIFrameWndEx* pThis, WINDOWPOS* lpwp) {
     if (!pThis) return;
-    if (lpwp && (lpwp->flags & SWP_FRAMECHANGED))
+    if (lpwp && (lpwp->flags & SWP_FRAMECHANGED)) {
+        // Windows also draws the frame anew when a document is maximized or restored.
+        if (pThis->m_hWndMDIClient) ShowDocumentButtons(*pThis);
         impl__OnWindowPosChanging_CFrameImpl__IEAAXPEAUtagWINDOWPOS___Z(pThis->m_frameImpl, lpwp);
+    }
     impl__Default_CWnd__IEAA_JXZ(pThis);
 }
 // Symbol: ?OnChangeVisualManager@CMDIFrameWndEx@@IEAA_J_K_J@Z

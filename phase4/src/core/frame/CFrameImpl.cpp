@@ -4,7 +4,6 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/CbarcoreSupport.h"
-#include "detail/CFullScreenImplSupport.h"
 #include "detail/CMFCCustomizeButtonSupport.h"
 #include "detail/CMFCCustomizeMenuButtonSupport.h"
 #include "detail/ClassTables.h"
@@ -34,7 +33,6 @@ extern "C" int MS_ABI impl__AfxMessageBox__YAHPEB_WII_Z(const wchar_t*, unsigned
 extern "C" CObject* MS_ABI impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(CRuntimeClass* pThis);
 extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
 
-extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void*, void*);
 extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void*, void*);
 extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
 
@@ -84,13 +82,10 @@ constexpr UINT hitClose = HTOBJECT;
 constexpr UINT hitMaximize = HTHELP + 5;
 constexpr UINT hitMinimize = HTHELP + 6;
 
-// The data members are those of the public CFrameImpl.
-class FrameImpl {
+// What the public class can do. The members are in the class itself.
+class FrameImpl : public ::CFrameImpl {
 public:
-    explicit FrameImpl(CFrameWnd* frame);
-    virtual ~FrameImpl();
-    FrameImpl(const FrameImpl&) = delete;
-    FrameImpl& operator=(const FrameImpl&) = delete;
+    using ::CFrameImpl::CFrameImpl;
 
     HWND Window() const { return m_pFrame ? m_pFrame->m_hWnd : nullptr; }
     bool OwnsCaption() const;
@@ -125,44 +120,8 @@ public:
 
     void SetMenuBar(CMFCMenuBar* bar);
     void StoreWindowPlacement() const;
-
-    UINT m_uiUserToolbarFirst = UINT(-1);
-    UINT m_uiUserToolbarLast = UINT(-1);
-    UINT m_nIDDefaultResource = 0;
-    UINT m_nHotSysButton = 0;
-    UINT m_nHitSysButton = 0;
-    UINT m_uiControlbarsMenuEntryID = 0;
-    BOOL m_bCaptured = FALSE;
-    BOOL m_bIsWindowRgn = FALSE;
-    BOOL m_bHasBorder = FALSE;
-    BOOL m_bIsMDIChildFrame = FALSE;
-    BOOL m_bIsOleInPlaceActive = FALSE;
-    BOOL m_bHadCaption = TRUE;
-    BOOL m_bLoadDockState = TRUE;
-    BOOL m_bViewMenuShowsToolbarsOnly = FALSE;
-    BOOL m_bWindowPosChanging = FALSE;
-    HMENU m_hDefaultMenu = nullptr;
-    CRect m_rectRedraw{0, 0, 0, 0};
-    CObList m_listUserDefinedToolbars;
-    CObList m_listTearOffToolbars;
-    CObList m_lstCaptionSysButtons;
-    CString m_strControlBarRegEntry;
-    CMFCMenuBar* m_pMenuBar = nullptr;
-    CFrameWnd* m_pFrame;
-    CDockingManager* m_pDockManager = nullptr;
-    S_Cfullscreenimpl m_FullScreenMgr{};
-    CRuntimeClass* m_pCustomUserToolBarRTC = RUNTIME_CLASS(CMFCToolBar);
-    CMFCRibbonBar* m_pRibbonBar = nullptr;
-    CWnd* m_pRibbonStatusBar = nullptr;
 };
-static_assert(offsetof(FrameImpl, m_uiControlbarsMenuEntryID) == 0x1c);
-static_assert(offsetof(FrameImpl, m_hDefaultMenu) == 0x48);
-static_assert(offsetof(FrameImpl, m_listUserDefinedToolbars) == 0x60);
-static_assert(offsetof(FrameImpl, m_pMenuBar) == 0x110);
-static_assert(offsetof(FrameImpl, m_pFrame) == 0x118);
-static_assert(offsetof(FrameImpl, m_FullScreenMgr) == 0x128);
-static_assert(offsetof(FrameImpl, m_pRibbonBar) == 0x180);
-static_assert(sizeof(FrameImpl) == 0x190);
+static_assert(sizeof(FrameImpl) == sizeof(::CFrameImpl));
 
 FrameImpl& Impl(void* impl) { return *static_cast<FrameImpl*>(impl); }
 const FrameImpl& Impl(const void* impl) { return *static_cast<const FrameImpl*>(impl); }
@@ -229,25 +188,6 @@ template<class Class>
 Class* PermanentWindow(HWND window) {
     auto* object = window ? static_cast<CWnd*>(CWnd::FromHandlePermanent(window)) : nullptr;
     return object && object->IsKindOf(RUNTIME_CLASS(Class)) ? static_cast<Class*>(object) : nullptr;
-}
-
-FrameImpl::FrameImpl(CFrameWnd* frame) : m_pFrame(frame) {
-    m_bIsMDIChildFrame = frame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd));
-    impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(&m_FullScreenMgr, this);
-    std::lock_guard<std::mutex> lock(framesMutex);
-    Instances().push_back(this);
-}
-
-FrameImpl::~FrameImpl() {
-    for (auto* bar : Elements<CMFCToolBar>(m_listUserDefinedToolbars)) delete bar;
-    const auto torn = Elements<CBasePane>(m_listTearOffToolbars);
-    m_listTearOffToolbars.RemoveAll();
-    for (auto* bar : torn) delete bar;
-    for (auto* button : Elements<CMFCCaptionButton>(m_lstCaptionSysButtons)) delete button;
-    impl___1CFullScreenImpl__UEAA_XZ(&m_FullScreenMgr);
-    std::lock_guard<std::mutex> lock(framesMutex);
-    auto& instances = Instances();
-    instances.erase(std::remove(instances.begin(), instances.end(), this), instances.end());
 }
 
 bool FrameImpl::OwnsCaption() const {
@@ -454,7 +394,7 @@ void FrameImpl::ChangeVisualManager() {
         ::SetWindowRgn(window, nullptr, TRUE);
     }
     // The change of the size makes everything in the frame move to its new place.
-    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
     ::SetWindowPos(window, nullptr, 0, 0, size.cx + 1, size.cy + 1, flags);
     ::SetWindowPos(window, nullptr, 0, 0, size.cx, size.cy, flags);
 }
@@ -630,11 +570,14 @@ void Close(const CMFCPopupMenu* popup) {
     ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
 }
 
-// Keys typed into a control on a toolbar belong to the control.
+// Keys typed into the control of a toolbar button belong to the control.
 bool ToolBarControlHasFocus() {
     const HWND focus = ::GetFocus();
-    for (HWND parent = focus ? ::GetParent(focus) : nullptr; parent; parent = ::GetParent(parent))
-        if (PermanentWindow<CMFCToolBar>(parent)) return true;
+    for (HWND parent = focus ? ::GetParent(focus) : nullptr; parent; parent = ::GetParent(parent)) {
+        auto* bar = PermanentWindow<CMFCToolBar>(parent);
+        for (int i = 0; bar && i < bar->GetCount(); ++i)
+            if (const auto* button = bar->GetButton(i); button && button->HasFocus()) return true;
+    }
     return false;
 }
 
@@ -698,6 +641,28 @@ bool WheelTurned(WPARAM wParam, LPARAM lParam) {
 }
 
 using namespace openmfc::detail::frameimpl;
+
+::CFrameImpl::CFrameImpl(CFrameWnd* frame)
+    : m_uiUserToolbarFirst(UINT(-1)), m_uiUserToolbarLast(UINT(-1)), m_nIDDefaultResource(0), m_nHotSysButton(0),
+      m_nHitSysButton(0), m_uiControlbarsMenuEntryID(0), m_bCaptured(FALSE), m_bIsWindowRgn(FALSE), m_bHasBorder(FALSE),
+      m_bIsMDIChildFrame(frame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd))), m_bIsOleInPlaceActive(FALSE), m_bHadCaption(TRUE),
+      m_bLoadDockState(TRUE), m_bViewMenuShowsToolbarsOnly(FALSE), m_bWindowPosChanging(FALSE), m_hDefaultMenu(nullptr),
+      m_rectRedraw(0, 0, 0, 0), m_pMenuBar(nullptr), m_pFrame(frame), m_pDockManager(nullptr), m_FullScreenMgr(this),
+      m_pCustomUserToolBarRTC(RUNTIME_CLASS(CMFCToolBar)), m_pRibbonBar(nullptr), m_pRibbonStatusBar(nullptr) {
+    std::lock_guard<std::mutex> lock(framesMutex);
+    Instances().push_back(&Impl(this));
+}
+
+::CFrameImpl::~CFrameImpl() {
+    for (auto* bar : Elements<CMFCToolBar>(m_listUserDefinedToolbars)) delete bar;
+    const auto torn = Elements<CBasePane>(m_listTearOffToolbars);
+    m_listTearOffToolbars.RemoveAll();
+    for (auto* bar : torn) delete bar;
+    for (auto* button : Elements<CMFCCaptionButton>(m_lstCaptionSysButtons)) delete button;
+    std::lock_guard<std::mutex> lock(framesMutex);
+    auto& instances = Instances();
+    instances.erase(std::remove(instances.begin(), instances.end(), &Impl(this)), instances.end());
+}
 
 // ---- quick customization of a toolbar --------------------------------------
 
@@ -1056,11 +1021,11 @@ extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(void* pThis, 
     if (!pFrame) impl__AfxThrowInvalidArgException__YAXXZ();
     if (!pThis || !pFrame) return pThis;
     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CFrameImpl);
-    return ::new (pThis) FrameImpl(pFrame);
+    return ::new (pThis) ::CFrameImpl(pFrame);
 }
 // Symbol: ??1CFrameImpl@@UEAA@XZ
 extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis) {
-    if (pThis) Impl(pThis).FrameImpl::~FrameImpl();
+    if (pThis) static_cast<::CFrameImpl*>(pThis)->::CFrameImpl::~CFrameImpl();
 }
 
 // Symbol: ?AddFrame@CFrameImpl@@SAXPEAVCFrameWnd@@@Z

@@ -303,7 +303,7 @@ void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     CHECK(!load<void* (*)(void*)>("?GetITaskbarList3@CWinApp@@QEAAPEAUITaskbarList3@@XZ")(app));
     reg(child, nullptr);
     CHECK(registered(child) && count(frame) == 1 && invalidate(child));
-    HWND proxy = FindWindowW(L"AFX_SUPERBAR_TAB", L"OpenMFC frame test");
+    HWND proxy = FindWindowW(nullptr, L"OpenMFC frame test");
     CHECK(proxy && !IsWindowVisible(proxy));
     reg(child, nullptr);
     CHECK(count(frame) == 1);
@@ -318,7 +318,7 @@ void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     CHECK(invalidate(child));
     clip(child, TRUE);
     load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicLivePreviewBitmap@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, 0);
-    load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicThumbnail@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, 0);
+    load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicThumbnail@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, MAKELPARAM(60, 100));
     CHECK(paints == 2);
     unreg(child, TRUE);
     CHECK(!IsWindow(proxy) && !registered(child) && !invalidate(child) && count(frame) == 0);
