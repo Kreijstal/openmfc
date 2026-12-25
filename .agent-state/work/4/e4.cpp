@@ -1,0 +1,6 @@
+#include "e2e.h"
+void Run() {
+  Safe("draw", [&] { Box b(false); auto* it = new CItem(b.doc); L("create %d", it->CreateNewItem(kSrv, OLERENDER_DRAW)); CBitmap m; CClientDC w(b.view); CDC d; d.CreateCompatibleDC(&w); m.CreateCompatibleBitmap(&w, 100, 100); d.SelectObject(&m); d.PatBlt(0, 0, 100, 100, WHITENESS); L("draw %d", it->Draw(&d, CRect(10, 10, 90, 90))); int n = 0; for (int x = 0; x < 100; ++x) for (int y = 0; y < 100; ++y) n += d.GetPixel(x, y) != RGB(255, 255, 255); L("painted %d", n > 0); CSize s; L("extent %d", it->GetExtent(&s)); L("%ld %ld", s.cx, s.cy); L("cached %d", it->GetCachedExtent(&s)); it->Close(); });
+  Safe("open", [&] { Box b(false); auto* it = new CItem(b.doc); it->CreateNewItem(kSrv); L("= %d", it->DoVerb(OLEIVERB_OPEN, b.view)); it->S(); auto* s = Last(); POSITION p = s->GetFirstViewPosition(); auto* f = p ? s->GetNextView(p)->GetParentFrame() : nullptr; CString t; if (f) f->GetWindowText(t); L("frame %d visible %d title '%S'", !!f, f && f->IsWindowVisible(), t.GetString()); L("again %d", it->DoVerb(OLEIVERB_SHOW, b.view)); it->S(); s->text = L"opened"; s->SetModifiedFlag(); s->OnUpdateDocument(); it->S("updated"); if (f) f->SendMessage(WM_CLOSE); L("server %d state %d", !!Last(), it->m_nItemState); });
+}
+E2E

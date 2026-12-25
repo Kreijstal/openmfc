@@ -45,5 +45,5 @@ struct Fac:IClassFactory2{ int k; STDMETHODIMP QueryInterface(REFIID i,void**o){
  STDMETHODIMP GetLicInfo(LICINFO*l){ l->fRuntimeKeyAvail=TRUE; l->fLicVerified=FALSE; return S_OK;} STDMETHODIMP RequestLicKey(DWORD,BSTR*){return E_NOTIMPL;} STDMETHODIMP CreateInstanceLic(IUnknown*,IUnknown*,REFIID i,BSTR key,void**o){ L("createlic %s '%ls' len %u",K[k].name,key?key:L"(null)",key?SysStringLen(key):0); auto*c=new Ctl(k); c->AddRef(); HRESULT h=c->QueryInterface(i,o); c->Release(); return h;} };
 static void RegAll(){ OleInitialize(0); if(!AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0)||!AfxOleInit()) puts("INIT FAILED"); static Fac f[nK]; for(int i=0;i<nK;i++){ f[i].k=i; DWORD d; CoRegisterClassObject(Cls(i),static_cast<IClassFactory*>(&f[i]),CLSCTX_INPROC_SERVER,REGCLS_MULTIPLEUSE,&d);} }
 static Ctl* Find(const char*n){ for(auto*c:g_ctl) if(c&&!strncmp(c->n,n,strlen(n))) return c; return nullptr; }
-#define DLGCTL(k,id,st,x,y,cx,cy) Item{ClsName(k),L"",WS_CHILD|WS_VISIBLE|(st),x,y,cx,cy,id}
+#define DLGCTL(k,id,st,x,y,cx,cy) Item{ClsName(k),L"",(DWORD)(WS_CHILD|WS_VISIBLE|(st)),(int)(x),(int)(y),(int)(cx),(int)(cy),(DWORD)(id)}
 #define END TerminateProcess(GetCurrentProcess(),0)

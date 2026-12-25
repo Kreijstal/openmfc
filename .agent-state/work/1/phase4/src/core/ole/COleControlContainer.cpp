@@ -282,48 +282,40 @@ extern "C" void MS_ABI impl__CreateOleFont_COleControlContainer__QEAAXPEAVCFont_
         pThis->m_pOleFont = nullptr;
 }
 
-// Dialog templates include ordinary windows and hosted controls in tab order.
-// Keep sites alive while replacing the window records, including repeated IDs.
+namespace {
+
+// The next child with this ID, or the first one if there is none after previous.
+// Several children can have the same ID, usually 0xFFFF.
+HWND FindChild(HWND parent, HWND previous, UINT id) {
+    for (HWND child = previous; child && (child = ::GetWindow(child, GW_HWNDNEXT)) != nullptr;)
+        if (static_cast<UINT>(::GetDlgCtrlID(child)) == id) return child;
+    return ::GetDlgItem(parent, static_cast<int>(id));
+}
+
+}  // namespace
+
+// The sites are in the list already, in the order of the template. Windows of
+// the template are added between them.
+// Symbol: ?FillListSitesOrWnds@COleControlContainer@@UEAAHPEAU_AFX_OCC_DIALOG_INFO@@@Z
 extern "C" int MS_ABI impl__FillListSitesOrWnds_COleControlContainer__UEAAHPEAU_AFX_OCC_DIALOG_INFO___Z(
     COleControlContainer* self, _AFX_OCC_DIALOG_INFO* info) {
-    if (!self || !info || (info->m_cItems && !info->m_pItemInfo)) return FALSE;
+    if (!info || !self->m_pWnd) return FALSE;
+    const HWND parent = self->m_pWnd->m_hWnd;
     auto& entries = self->m_listSitesOrWnds;
-    std::vector<COleControlSiteOrWnd*> sites;
-    while (!entries.IsEmpty()) {
-        auto* entry = static_cast<COleControlSiteOrWnd*>(entries.RemoveHead());
-        if (entry && entry->m_pSite) sites.push_back(entry);
-        else delete entry;
-    }
-    HWND parent = self->m_pWnd ? self->m_pWnd->m_hWnd : nullptr;
-    std::vector<HWND> children;
-    if (parent) {
-        for (HWND child = ::GetWindow(parent, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
-            if (!self->m_siteMap.GetValueAt(child)) children.push_back(child);
-        }
-    }
+    auto next = entries.GetHeadPosition();
+    HWND previous = nullptr;
     for (UINT i = 0; i < info->m_cItems; ++i) {
         const auto& item = info->m_pItemInfo[i];
-        COleControlSiteOrWnd* match = nullptr;
-        for (auto& site : sites) {
-            if (site && static_cast<UINT>(site->m_pSite->GetDlgCtrlID()) == item.nId) {
-                match = site;
-                site = nullptr;
-                break;
-            }
+        const auto* entry = next != nullptr ? static_cast<COleControlSiteOrWnd*>(entries.GetAt(next)) : nullptr;
+        if (entry && entry->m_pSite && entry->m_pSite->m_nID == item.nId) {
+            if (entry->m_pSite->m_hWnd) previous = entry->m_pSite->m_hWnd;
+            entries.GetNext(next);
+            continue;
         }
-        if (!match) {
-            for (auto& child : children) {
-                if (child && static_cast<UINT>(::GetDlgCtrlID(child)) == item.nId) {
-                    match = new COleControlSiteOrWnd{child, nullptr, item.bAutoRadioButton};
-                    child = nullptr;
-                    break;
-                }
-            }
-        }
-        if (match) entries.AddTail(match);
-    }
-    for (auto* site : sites) {
-        if (site) entries.AddTail(site);
+        const HWND window = FindChild(parent, previous, item.nId);
+        if (!window || self->m_siteMap.GetValueAt(window)) continue;   // the window of a control has an entry
+        entries.InsertBefore(next, new COleControlSiteOrWnd{window, nullptr, item.bAutoRadioButton});
+        previous = window;
     }
     return TRUE;
 }

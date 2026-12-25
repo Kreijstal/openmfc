@@ -1,0 +1,23 @@
+#include "fobj.h"
+struct It:COleClientItem{ It(COleDocument*d):COleClientItem(d){} int cv=1; void set(FObj*o,OLE_OBJTYPE t,ItemState s=loadedState){m_lpObject=o;m_nItemType=t;m_nItemState=s;m_lpViewObject=o;o->r+=2;} void un(){m_lpObject=0;m_lpViewObject=0;m_nItemState=emptyState;}
+ void OnChange(OLE_NOTIFICATION c,DWORD p){P("  [OnChange %d %lu]\n",c,p);} BOOL ReportError(SCODE s)const{P("  [ReportError %lx]\n",s);return TRUE;} BOOL ConvertTo(REFCLSID c){P("  [ConvertTo %lx]\n",c.Data1);if(cv==2)AfxThrowOleException(E_ABORT);return cv;} void SetDrawAspect(DVASPECT a){P("  [SetDrawAspect %d]\n",a);COleClientItem::SetDrawAspect(a);} };
+struct D:COleDocument{ };
+struct Dl:COlePropertiesDialog{ int as=-1; Dl(COleClientItem*i,UINT a=10,UINT b=500,CWnd*w=0):COlePropertiesDialog(i,a,b,w){} BOOL OnApplyScale(COleClientItem*i,int s,BOOL r){P("  [OnApplyScale %d %d item %d]\n",s,r,i!=0);if(as>=0)return as;return COlePropertiesDialog::OnApplyScale(i,s,r);} BOOL OnInitDialog(){P("  [OnInitDialog]\n");return COlePropertiesDialog::OnInitDialog();} HWND ow(){return m_pParentWnd?m_pParentWnd->m_hWnd:0;} };
+Dl*g; void dump(Dl&d){ auto&o=d.m_op; P(" op cb %lu fl %lx obj %lu page %u objinfo %d link %d ps %d gp %d vp %d lp %d lkinfo\n",o.cbStruct,o.dwFlags,o.dwObject,(int)0,o.lpObjInfo==(void*)&d.m_xOleUIObjInfo,o.lpLinkInfo==(void*)&d.m_xLinkInfo,o.lpPS==&d.m_psh,o.lpGP==&d.m_gp,o.lpVP==&d.m_vp,o.lpLP==&d.m_lp);
+ P(" gp cb %lu fl %lx hook %d cust %lld r %lu %lu %lu %lu %lu op %d\n",d.m_gp.cbStruct,d.m_gp.dwFlags,d.m_gp.lpfnHook!=0,(long long)d.m_gp.lCustData,d.m_gp.dwReserved1[0],d.m_gp.dwReserved1[1],d.m_gp.dwReserved2[0],d.m_gp.dwReserved2[1],d.m_gp.dwReserved2[2],d.m_gp.lpOP==&o);
+ P(" vp cb %lu fl %lx hook %d cust %lld min %d max %d op %d\n",d.m_vp.cbStruct,d.m_vp.dwFlags,d.m_vp.lpfnHook!=0,(long long)d.m_vp.lCustData,d.m_vp.nScaleMin,d.m_vp.nScaleMax,d.m_vp.lpOP==&o); P(" lp cb %lu fl %lx hook %d cust %lld op %d same hook %d\n",d.m_lp.cbStruct,d.m_lp.dwFlags,d.m_lp.lpfnHook!=0,(long long)d.m_lp.lCustData,d.m_lp.lpOP==&o,(void*)d.m_lp.lpfnHook==(void*)d.m_gp.lpfnHook);
+ auto&p=d.m_psh; P(" psh size %lu fl %lx par %d inst %d cap %d n %u start %u ppsp %d cb %d icon %d\n",p.dwSize,p.dwFlags,p.hwndParent?p.hwndParent==d.ow()?1:2:0,p.hInstance!=0,p.pszCaption!=0,p.nPages,p.nStartPage,p.ppsp!=0,p.pfnCallback!=0,p.hIcon!=0); P(" doc %d link doc %d item %d sel %d ul %d ue %d pos %d\n",d.m_pDoc!=0,d.m_xLinkInfo.m_pDocument!=0,d.m_xLinkInfo.m_pItem!=0,d.m_xLinkInfo.m_pSelectedItem!=0,d.m_xLinkInfo.m_bUpdateLinks,d.m_xLinkInfo.m_bUpdateEmbeddings,d.m_xLinkInfo.m_pos!=0); }
+UINT g_ret; int g_mode; HWND g_w1,g_w2;
+INT_PTR CALLBACK dp(HWND h,UINT m,WPARAM w,LPARAM l){ return 0; }
+HWND mkd(HWND p){ struct{DLGTEMPLATE t; WORD a[4];}x={}; x.t.style=WS_POPUP|WS_CAPTION; x.t.cx=50;x.t.cy=50; return CreateDialogIndirect(GetModuleHandle(0),&x.t,p,dp); }
+struct TS:CNoTrackObject{}; 
+UINT __stdcall hk(void*p){ OLEUIOBJECTPROPS*o=(OLEUIOBJECTPROPS*)p; HWND own=o->lpPS->hwndParent; 
+ P("  HOOK mode %d hwnd %d own enabled %d\n",g_mode,g->m_hWnd!=0,own?IsWindowEnabled(own):-1);
+ if(g_mode&1){ g_w1=mkd(own); P("  after create attached %d\n",g->m_hWnd==g_w1); }
+ if(g_mode&2){ if(!g_w1)g_w1=mkd(own); LPFNOLEUIHOOK h=o->lpGP->lpfnHook; P("  init"); UINT r=h(g_w1,WM_INITDIALOG,5,(LPARAM)o->lpGP); P(" -> %u attached %d\n",r,g->m_hWnd==g_w1); for(UINT m:{(UINT)WM_COMMAND,(UINT)WM_NOTIFY,(UINT)WM_SIZE,(UINT)WM_USER+5,RegisterWindowMessage(SZOLEUI_MSG_HELP),RegisterWindowMessage(SZOLEUI_MSG_ENDDIALOG),(UINT)WM_DESTROY}){ r=h(g_w1,m,1,0); P("   msg %x -> %u\n",m>=0xc000?0xc000:m,r);} g_w2=mkd(own); r=h(g_w2,WM_INITDIALOG,0,0); P("  second page %u attached %d\n",r,g->m_hWnd==g_w2); r=h(0,WM_INITDIALOG,0,0); P("  null %u\n",r); }
+ if(g_mode&4){ if(g_w1)DestroyWindow(g_w1); P("  destroyed hwnd %d\n",g->m_hWnd!=0);} return 1; }
+void* set(){ typedef void(__stdcall*S)(void*); ((S)GetProcAddress(LoadLibraryW(L"oledlg.dll"),"SetHook"))((void*)hk); return 0; }
+int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); CWinApp app; app.m_pszAppName=_tcsdup(L"App"); AfxOleInit(); set(); 
+ CFrameWnd*w=new CFrameWnd; w->Create(0,L"w"); app.m_pMainWnd=w; w->ShowWindow(SW_SHOWNA); D doc; FObj o; o.log=false; It it(&doc); it.set(&o,OT_EMBEDDED);
+ for(int m:{0,1,2,3,5,6,7}){ g_mode=m; g_w1=g_w2=0; Dl d(&it,10,500,w); g=&d; P("mode %d -> %d",m,0); P("\n"); int r=(int)d.DoModal(); P(" result %d hwnd %d par %d enabled %d alive %d perm %d\n",r,d.m_hWnd!=0,d.m_psh.hwndParent==w->m_hWnd,w->IsWindowEnabled(),IsWindow(g_w1),CWnd::FromHandlePermanent(g_w1)!=0); if(g_w1)DestroyWindow(g_w1); if(g_w2)DestroyWindow(g_w2); }
+ it.un(); P("done\n"); TerminateProcess(GetCurrentProcess(),0); }
