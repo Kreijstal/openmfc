@@ -153,3 +153,5 @@ CWinApp.cpp ShowAppMessageBox: without a main window the box has no owner; Micro
 Property page: Apply in a real OleCreatePropertyFrame untested (Wine never enables it); test_ole_dispatch*.cpp are not run by any script
 CFontHolder::InitializeFont: the font must report what the system chose; COleFrameHook has DECLARE_DYNAMIC in afxole.h, Microsoft reports CCmdTarget; closing a main frame with an in-place item posts WM_QUIT (cause unknown)
 Address/offset comments left: CArchivePropExchange.cpp, CPropExchange.cpp, CBlobProperty.cpp, COleDocObjectItem.cpp
+!! USER VISIBLE CWinApp::GetPrinterDeviceDefaults returns TRUE but never loads the default printer: CView::DoPreparePrinting/IPrint fail with E_UNEXPECTED (batch with CWinApp.cpp)
+COleDocIPFrameWnd: deactivation must not call the container's RemoveMenus; COleServerItem::GetObjectDescriptorData asks the client site for its moniker; COleServerItem::IsConnected reads m_retailTail.m_clientSite (overlaps m_strHostObj); COleServerDoc IOleObject::GetMoniker/SetMoniker must not switch the module state

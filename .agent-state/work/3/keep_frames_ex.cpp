@@ -203,8 +203,6 @@ void CheckKeys() {
     key.wParam = VK_F9;
     CHECK(!frame.PreTranslateMessage(&key) && frame.commands == 1);
     CHECK(frame.DestroyWindow());
-    ::DestroyAcceleratorTable(frame.m_hAccelTable);
-    frame.m_hAccelTable = nullptr;
 }
 
 CMFCToolBar* FullScreenBar(CDockingManager& manager) {
@@ -343,8 +341,14 @@ public:
         ShowWindow(SW_SHOW);
     }
     void PostNcDestroy() override {}
+    afx_msg void OnPlainCommand() { ++commands; }
     CMenu bar, windows;
+    int commands = 0;
+    DECLARE_MESSAGE_MAP()
 };
+BEGIN_MESSAGE_MAP(MainFrame, CMDIFrameWndEx)
+    ON_COMMAND(plainCommand, &MainFrame::OnPlainCommand)
+END_MESSAGE_MAP()
 
 class Document : public CMDIChildWndEx {
 public:
@@ -421,6 +425,21 @@ void CheckTabs() {
     first.SetWindowText(L"Renamed");
     CString label;
     CHECK(tabs.GetTabLabel(tabs.GetTabFromHwnd(first), label) && label == L"Renamed");
+
+    // The keys of Windows for documents, and the accelerators of the main frame.
+    BYTE keys[256]{};
+    ::GetKeyboardState(keys);
+    keys[VK_CONTROL] = 0x80;
+    ::SetKeyboardState(keys);
+    MSG key{first.m_hWnd, WM_KEYDOWN, VK_F6, 1};
+    const BOOL handled = AfxPreTranslateMessage(&key);
+    keys[VK_CONTROL] = 0;
+    ::SetKeyboardState(keys);
+    CHECK(handled && frame.MDIGetActive() == &second && tabs.GetTabWnd(tabs.GetActiveTab()) == &second);
+    ACCEL plain[] = {{FVIRTKEY, VK_F8, plainCommand}};
+    frame.m_hAccelTable = ::CreateAcceleratorTableW(plain, 1);
+    key = {second.m_hWnd, WM_KEYDOWN, VK_F8, 1};
+    CHECK(AfxPreTranslateMessage(&key) && frame.commands == 1);
     CHECK(first.DestroyWindow() && tabs.GetTabsNum() == 1);
     CHECK(second.DestroyWindow() && frame.DestroyWindow());
 }

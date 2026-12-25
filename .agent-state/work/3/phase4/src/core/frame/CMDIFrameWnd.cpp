@@ -222,9 +222,24 @@ extern "C" int MS_ABI impl__PreCreateWindow_CMDIFrameWnd__UEAAHAEAUtagCREATESTRU
     }
     return TRUE;
 }
+extern "C" void MS_ABI impl__AfxCancelModes__YAXPEAUHWND_____Z(HWND);
 // Symbol: ?PreTranslateMessage@CMDIFrameWnd@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___Z(CMDIFrameWnd* pThis, MSG* pMsg) {
-    return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
+    if (!pMsg) AfxThrowInvalidArgException();
+    const UINT id = pMsg->message;
+    if (id == WM_LBUTTONDOWN || id == WM_NCLBUTTONDOWN) impl__AfxCancelModes__YAXPEAUHWND_____Z(pMsg->hwnd);
+    if (pThis->CWnd::PreTranslateMessage(pMsg)) return TRUE;
+    COleFrameHook* hook = nullptr;
+    std::memcpy(&hook, pThis->m_retailMiddle.m_pNotifyHook, sizeof hook);
+    if (hook && hook->OnPreTranslateMessage(pMsg)) return TRUE;
+
+    // The active child comes before the frame, and the keys of Windows for
+    // child windows (Ctrl+F4, Ctrl+F6) come last.
+    if (CWnd* child = pThis->MDIGetActive(nullptr); child && child->PreTranslateMessage(pMsg)) return TRUE;
+    if (id < WM_KEYFIRST || id > WM_KEYLAST) return FALSE;
+    if (pThis->m_hAccelTable && ::TranslateAcceleratorW(pThis->m_hWnd, pThis->m_hAccelTable, pMsg)) return TRUE;
+    return (id == WM_KEYDOWN || id == WM_SYSKEYDOWN) && pThis->m_hWndMDIClient &&
+           ::TranslateMDISysAccel(pThis->m_hWndMDIClient, pMsg);
 }
 // Symbol: ?SetMenuBarState@CMDIFrameWnd@@UEAAHK@Z
 extern "C" int MS_ABI impl__SetMenuBarState_CMDIFrameWnd__UEAAHK_Z(CMDIFrameWnd* pThis, DWORD dwState) {
