@@ -857,15 +857,16 @@ void ResetState(COleControl* control) {
     StateReady(control);
 }
 // Loads the state with a function that may throw. A control that cannot be
-// loaded gets its default state.
+// loaded gets its default state, but one that reads a property bag keeps what
+// it has read.
 template<class Function>
-HRESULT LoadWith(COleControl* control, Function load) {
+HRESULT LoadWith(COleControl* control, Function load, bool resetOnError = true) {
     HRESULT result = S_OK;
     try {
         load();
     } catch (CException* error) {
         error->Delete();
-        control->OnResetState();
+        if (resetOnError) control->OnResetState();
         result = E_FAIL;
     }
     StateReady(control);
@@ -4581,7 +4582,7 @@ extern "C" long MS_ABI impl__Load_XPersistPropertyBag_COleControl__UEAAJPEAUIPro
     return LoadWith(control, [=] {
         BagExchange exchange(bag, log, TRUE, FALSE);
         control->DoPropExchange(&exchange);
-    });
+    }, false);
 }
 
 // Symbol: ?Load@XPersistStorage@COleControl@@UEAAJPEAUIStorage@@@Z
@@ -4786,14 +4787,16 @@ extern "C" long MS_ABI impl__Save_XPersistPropertyBag_COleControl__UEAAJPEAUIPro
     COleControl* control = CONTROL_OF(iface, m_xPersistPropertyBag);
     ModuleScope scope(control);
     if (!bag) return E_INVALIDARG;
+    HRESULT result = S_OK;
     try {
         BagExchange exchange(bag, nullptr, FALSE, saveAll);
         control->DoPropExchange(&exchange);
     } catch (CException* error) {
-        return ErrorOf(error);
+        error->Delete();
+        result = E_FAIL;
     }
-    if (clearDirty) control->m_bModified = FALSE;
-    return S_OK;
+    if (clearDirty) control->m_bModified = FALSE;   // also after an error
+    return result;
 }
 
 // Symbol: ?Save@XPersistStorage@COleControl@@UEAAJPEAUIStorage@@H@Z
