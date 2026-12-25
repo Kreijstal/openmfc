@@ -57,7 +57,7 @@ struct Bag : IPropertyBag {
         if (i == values.end()) return E_INVALIDARG;
         if (coerce && v->vt != VT_EMPTY) { CComVariant t; VARTYPE w = v->vt; HRESULT h = VariantChangeType(&t, &i->second, 0, w); if (FAILED(h)) return h; VariantInit(v); return t.Detach(v) == S_OK ? result : E_FAIL; }
         VariantInit(v);
-        VariantCopy(v, &i->second);
+        { VARIANT z; memset(&z, 0, sizeof z); VariantCopy(&z, &i->second); *v = z; }
         return result;
     }
     STDMETHODIMP Write(LPCOLESTR n, VARIANT* v) {

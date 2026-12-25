@@ -32,6 +32,7 @@ using std::min;
 #include <vector>
 
 // CWnd, CFrameWnd and the MDI classes
+extern "C" void MS_ABI impl__SetActiveTab_CMDIClientAreaWnd__QEAAXPEAUHWND_____Z(void*, HWND);
 extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
 extern "C" const wchar_t* MS_ABI impl__AfxRegisterWndClass__YAPEB_WIPEAUHICON____PEAUHBRUSH____0_Z(UINT, HCURSOR, HBRUSH, HICON);
 extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
@@ -581,6 +582,8 @@ extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWndEx__IEAAXHPEAVCWnd__0_Z(
     if (!pThis) return;
     pThis->m_bActivating = bActivate;
     impl__OnMDIActivate_CMDIChildWnd__IEAAXHPEAVCWnd__0_Z(pThis, bActivate, pActivateWnd, pDeactivateWnd);
+    if (bActivate && pThis->m_pMDIFrame)
+        impl__SetActiveTab_CMDIClientAreaWnd__QEAAXPEAUHWND_____Z(openmfc::detail::mdi::ExistingClientArea(pThis->m_pMDIFrame), pThis->m_hWnd);
     if (bActivate && pThis->m_bTabRegistered) impl__SetTaskbarTabActive_CMDIChildWndEx__QEAAXXZ(pThis);
     if (!impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(pThis))
         pThis->SetTaskbarThumbnailClipRect(CRect(0, 0, 0, 0));

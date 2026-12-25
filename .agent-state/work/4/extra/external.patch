@@ -1,3 +1,356 @@
+--- base/include/openmfc/afxdisp.h	2026-12-25 00:48:28.043951176 +0000
++++ src/include/openmfc/afxdisp.h	2026-12-25 01:30:52.585473374 +0000
+@@ -152,208 +152,7 @@
+     }
+ 
+     void InvokeHelperV(DISPID dwDispID, WORD wFlags, VARTYPE vtRet, void* pvRet,
+-                       const unsigned char* pbParamInfo, va_list args) {
+-        if (!m_lpDispatch) {
+-            AfxThrowOleException(E_POINTER);
+-        }
+-
+-        int cParams = CountParams(pbParamInfo);
+-        std::vector<VARIANTARG> params;
+-        params.reserve(cParams);
+-
+-        // Build parameters in reverse order for IDispatch::Invoke.
+-        for (int i = 0; i < cParams; ++i) {
+-            VARTYPE vt = static_cast<VARTYPE>(pbParamInfo[i]);
+-            VARIANTARG var = MakeVariant(vt, &args);
+-            params.push_back(var);
+-        }
+-
+-        std::vector<VARIANTARG> reversed;
+-        reversed.reserve(cParams);
+-        for (int i = cParams - 1; i >= 0; --i) {
+-            reversed.push_back(params[static_cast<size_t>(i)]);
+-            if (i == 0) {
+-                break;
+-            }
+-        }
+-
+-        DISPPARAMS dispParams = {};
+-        dispParams.cArgs = cParams;
+-        dispParams.rgvarg = cParams ? reversed.data() : nullptr;
+-
+-        DISPID dispidNamed = DISPID_PROPERTYPUT;
+-        if (wFlags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) {
+-            dispParams.cNamedArgs = 1;
+-            dispParams.rgdispidNamedArgs = &dispidNamed;
+-        }
+-
+-        VARIANT result;
+-        VariantInit(&result);
+-
+-        EXCEPINFO excep = {};
+-        UINT argErr = 0;
+-        HRESULT hr = m_lpDispatch->Invoke(dwDispID, IID_NULL, LOCALE_USER_DEFAULT, wFlags,
+-                                          &dispParams, &result, &excep, &argErr);
+-
+-        // Clean up argument variants.
+-        for (int i = 0; i < cParams; ++i) {
+-            VariantClear(&params[static_cast<size_t>(i)]);
+-        }
+-
+-        if (FAILED(hr)) {
+-            if (hr == DISP_E_EXCEPTION) {
+-                std::wstring desc;
+-                if (excep.bstrDescription) {
+-                    desc.assign(excep.bstrDescription, SysStringLen(excep.bstrDescription));
+-                    SysFreeString(excep.bstrDescription);
+-                    excep.bstrDescription = nullptr;
+-                }
+-                if (excep.bstrSource) {
+-                    SysFreeString(excep.bstrSource);
+-                    excep.bstrSource = nullptr;
+-                }
+-                if (excep.bstrHelpFile) {
+-                    SysFreeString(excep.bstrHelpFile);
+-                    excep.bstrHelpFile = nullptr;
+-                }
+-                const wchar_t* descPtr = desc.empty() ? L"" : desc.c_str();
+-                AfxThrowOleDispatchException(excep.wCode, descPtr, excep.dwHelpContext);
+-            }
+-            AfxThrowOleException(hr);
+-        }
+-
+-        if (vtRet != VT_EMPTY && pvRet) {
+-            CopyResult(vtRet, pvRet, &result);
+-        }
+-        if (vtRet != VT_BSTR && vtRet != VT_DISPATCH && vtRet != VT_UNKNOWN &&
+-            vtRet != VT_BYREF) {
+-            VariantClear(&result);
+-        } else {
+-            VariantInit(&result);
+-        }
+-    }
+-
+-private:
+-    static int CountParams(const unsigned char* pbParamInfo) {
+-        if (!pbParamInfo) {
+-            return 0;
+-        }
+-        int count = 0;
+-        while (pbParamInfo[count] != 0) {
+-            ++count;
+-        }
+-        return count;
+-    }
+-
+-    static VARIANTARG MakeVariant(VARTYPE vt, va_list* args) {
+-        VARIANTARG var;
+-        VariantInit(&var);
+-
+-        switch (vt) {
+-            case VT_I2:
+-                var.vt = VT_I2;
+-                var.iVal = static_cast<SHORT>(va_arg(*args, int));
+-                break;
+-            case VT_I4:
+-                var.vt = VT_I4;
+-                var.lVal = va_arg(*args, long);
+-                break;
+-            case VT_R4:
+-                var.vt = VT_R4;
+-                var.fltVal = static_cast<float>(va_arg(*args, double));
+-                break;
+-            case VT_R8:
+-                var.vt = VT_R8;
+-                var.dblVal = va_arg(*args, double);
+-                break;
+-            case VT_BOOL:
+-                var.vt = VT_BOOL;
+-                var.boolVal = va_arg(*args, int) ? VARIANT_TRUE : VARIANT_FALSE;
+-                break;
+-            case VT_BSTR: {
+-                var.vt = VT_BSTR;
+-                const wchar_t* text = va_arg(*args, const wchar_t*);
+-                var.bstrVal = SysAllocString(text ? text : L"");
+-                break;
+-            }
+-            case VT_DISPATCH:
+-                var.vt = VT_DISPATCH;
+-                var.pdispVal = va_arg(*args, LPDISPATCH);
+-                break;
+-            case VT_UNKNOWN:
+-                var.vt = VT_UNKNOWN;
+-                var.punkVal = va_arg(*args, LPUNKNOWN);
+-                break;
+-            case VT_VARIANT: {
+-                VARIANT* src = va_arg(*args, VARIANT*);
+-                if (src) {
+-                    VariantCopy(&var, src);
+-                }
+-                break;
+-            }
+-            case VT_UI1:
+-                var.vt = VT_UI1;
+-                var.bVal = static_cast<BYTE>(va_arg(*args, int));
+-                break;
+-            case VT_UI2:
+-                var.vt = VT_UI2;
+-                var.uiVal = static_cast<USHORT>(va_arg(*args, int));
+-                break;
+-            case VT_UI4:
+-                var.vt = VT_UI4;
+-                var.ulVal = va_arg(*args, unsigned long);
+-                break;
+-            default:
+-                var.vt = VT_EMPTY;
+-                AfxThrowOleException(DISP_E_TYPEMISMATCH);
+-                break;
+-        }
+-
+-        return var;
+-    }
+-
+-    static void CopyResult(VARTYPE vt, void* pvRet, const VARIANT* result) {
+-        switch (vt) {
+-            case VT_I2:
+-                *static_cast<short*>(pvRet) = result->iVal;
+-                break;
+-            case VT_I4:
+-                *static_cast<long*>(pvRet) = result->lVal;
+-                break;
+-            case VT_R4:
+-                *static_cast<float*>(pvRet) = result->fltVal;
+-                break;
+-            case VT_R8:
+-                *static_cast<double*>(pvRet) = result->dblVal;
+-                break;
+-            case VT_BOOL:
+-                *static_cast<BOOL*>(pvRet) = (result->boolVal == VARIANT_TRUE);
+-                break;
+-            case VT_BSTR:
+-                *static_cast<BSTR*>(pvRet) = result->bstrVal;
+-                break;
+-            case VT_DISPATCH:
+-                *static_cast<LPDISPATCH*>(pvRet) = result->pdispVal;
+-                break;
+-            case VT_UNKNOWN:
+-                *static_cast<LPUNKNOWN*>(pvRet) = result->punkVal;
+-                break;
+-            case VT_VARIANT:
+-                VariantCopy(static_cast<VARIANT*>(pvRet), const_cast<VARIANT*>(result));
+-                break;
+-            case VT_UI1:
+-                *static_cast<BYTE*>(pvRet) = result->bVal;
+-                break;
+-            case VT_UI2:
+-                *static_cast<USHORT*>(pvRet) = result->uiVal;
+-                break;
+-            case VT_UI4:
+-                *static_cast<ULONG*>(pvRet) = result->ulVal;
+-                break;
+-            default:
+-                break;
+-        }
+-    }
++                       const unsigned char* pbParamInfo, va_list args);
+ 
+     LPDISPATCH m_lpDispatch;
+     BOOL m_bAutoRelease;
+--- base/include/openmfc/afxole.h	2026-12-25 00:48:28.116563943 +0000
++++ src/include/openmfc/afxole.h	2026-12-25 01:19:57.758166730 +0000
+@@ -1163,39 +1163,23 @@
+ //=============================================================================
+ // COlePropertyPage - OLE Property Page
+ //=============================================================================
++struct AFX_PPFIELDSTATUS {
++    UINT nID;
++    BOOL bDirty;
++};
++
+ class COlePropertyPage : public CDialog {
+     DECLARE_DYNAMIC(COlePropertyPage)
+ public:
+-    COlePropertyPage();
+-    COlePropertyPage(UINT nIDTemplate, UINT nIDCaption = 0);
++    COlePropertyPage(UINT nIDTemplate, UINT nIDCaption);
+     virtual ~COlePropertyPage();
+ 
+     void SetPageName(const wchar_t* pszName);
+     void SetHelpInfo(const wchar_t* lpszDocString, const wchar_t* lpszHelpFile = nullptr, DWORD dwHelpContext = 0);
+-
+-    // IPropertyPage helpers
+-    BOOL OnApply();
+-
+-    BOOL IsModified() const { return m_bModified; }
+-    void SetModified(BOOL bModified = TRUE) { m_bModified = bModified; }
+     void SetModifiedFlag(BOOL bModified = TRUE);
+ 
+-    IPropertyPageSite* GetPageSite() const { return m_pPageSite; }
+-
+-public:
+-    IPropertyPageSite* m_pPageSite;
+-    BOOL m_bModified;
+-    wchar_t* m_pszPageName;
+-    wchar_t* m_pszHelpFile;
+-    DWORD m_dwHelpContext;
+-    wchar_t* m_pszDocString;
+-
+-protected:
+-    char _olepropertypage_padding[160];
+-
+-public:
+     // Virtual functions in the order of the public headers.
+-    virtual BOOL OnSetPageSite();
++    virtual void OnSetPageSite();
+     virtual void OnObjectsChanged();
+     virtual BOOL OnHelp(LPCTSTR);
+     virtual BOOL OnEditProperty(DISPID dispid);
+@@ -1206,7 +1190,58 @@
+     BOOL PreTranslateMessage(MSG*) override;
+     LRESULT WindowProc(UINT, WPARAM, LPARAM) override;
+     BOOL OnInitDialog() override;
++
++    struct XPropertyPage : IPropertyPage2 {
++        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
++        ULONG STDMETHODCALLTYPE AddRef() override;
++        ULONG STDMETHODCALLTYPE Release() override;
++        HRESULT STDMETHODCALLTYPE SetPageSite(IPropertyPageSite*) override;
++        HRESULT STDMETHODCALLTYPE Activate(HWND, LPCRECT, BOOL) override;
++        HRESULT STDMETHODCALLTYPE Deactivate() override;
++        HRESULT STDMETHODCALLTYPE GetPageInfo(PROPPAGEINFO*) override;
++        HRESULT STDMETHODCALLTYPE SetObjects(ULONG, IUnknown**) override;
++        HRESULT STDMETHODCALLTYPE Show(UINT) override;
++        HRESULT STDMETHODCALLTYPE Move(LPCRECT) override;
++        HRESULT STDMETHODCALLTYPE IsPageDirty() override;
++        HRESULT STDMETHODCALLTYPE Apply() override;
++        HRESULT STDMETHODCALLTYPE Help(LPCOLESTR) override;
++        HRESULT STDMETHODCALLTYPE TranslateAccelerator(MSG*) override;
++        HRESULT STDMETHODCALLTYPE EditProperty(DISPID) override;
++    };
++    struct XPropNotifySink : IPropertyNotifySink {
++        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
++        ULONG STDMETHODCALLTYPE AddRef() override;
++        ULONG STDMETHODCALLTYPE Release() override;
++        HRESULT STDMETHODCALLTYPE OnChanged(DISPID) override;
++        HRESULT STDMETHODCALLTYPE OnRequestEdit(DISPID) override;
++    };
++
++    // Properties that DDP_PostProcessing sets when all controls have been read. The only data member
++    // that programs can use.
++    CPtrArray m_arrayDDP;
++
++    BOOL m_bDirty = FALSE;
++    UINT m_idDlg;
++    UINT m_idCaption;
++    CString m_strPageName;
++    SIZE m_sizePage{};
++    CString m_strDocString;
++    CString m_strHelpFile;
++    DWORD m_dwHelpContext = 0;
++    IPropertyPageSite* m_pPageSite = nullptr;
++    IDispatch** m_ppDisp = nullptr;             // the objects with the properties
++    DWORD* m_pAdvisors = nullptr;               // and the connections that report their changes
++    BOOL m_bPropsChanged = FALSE;               // a property changed, but the page still shows the old value
++    ULONG m_nObjects = 0;
++    BOOL m_bInitializing = TRUE;                // changes of controls are not the user's
++    int m_nControls = 0;
++    AFX_PPFIELDSTATUS* m_pStatus = nullptr;     // which controls the user has changed
++    CDWordArray m_IDArray;                      // controls that do not modify the page
++    HGLOBAL m_hDialog = nullptr;
++    XPropertyPage m_xPropertyPage;
++    XPropNotifySink m_xPropNotifySink;
+ };
++static_assert(offsetof(COlePropertyPage, m_arrayDDP) == sizeof(CDialog) && sizeof(COlePropertyPage) == 512, "the layout of afxctl.h");
+ 
+ //=============================================================================
+ // COleDocument - OLE Container Document
+Binary files base/phase4/scripts/__pycache__/build_msvc.cpython-313.pyc and src/phase4/scripts/__pycache__/build_msvc.cpython-313.pyc differ
+--- base/phase4/src/core/dialog/CDialog.cpp	2026-12-25 00:48:28.649175298 +0000
++++ src/phase4/src/core/dialog/CDialog.cpp	2026-12-25 01:35:55.196461021 +0000
+@@ -22,9 +22,19 @@
+ 
+ namespace {
+ 
++// The template is in memory from GlobalAlloc or a resource from LoadResource. Unlocked memory stays
++// where it is, Windows moves it only when its size changes.
++const DLGTEMPLATE* TemplateIn(HGLOBAL data) {
++    if (const void* memory = ::GlobalLock(data)) {
++        ::GlobalUnlock(data);
++        return static_cast<const DLGTEMPLATE*>(memory);
++    }
++    return static_cast<const DLGTEMPLATE*>(::LockResource(data));
++}
++
+ const DLGTEMPLATE* IndirectTemplateOf(CDialog* dialog) {
+     return dialog->m_hDialogTemplate
+-        ? static_cast<const DLGTEMPLATE*>(::LockResource(dialog->m_hDialogTemplate))
++        ? TemplateIn(dialog->m_hDialogTemplate)
+         : dialog->m_lpDialogTemplate;
+ }
+ 
+@@ -115,7 +125,7 @@
+ // Symbol: ?CreateIndirect@CDialog@@IEAAHPEAXPEAVCWnd@@PEAUHINSTANCE__@@@Z
+ extern "C" BOOL MS_ABI impl__CreateIndirect_CDialog__IEAAHPEAXPEAVCWnd__PEAUHINSTANCE_____Z(CDialog* self,HGLOBAL data,CWnd* parent,HINSTANCE module) {
+     self->m_lpDialogInit=nullptr;
+-    return CreateIndirectWindow(self,static_cast<const DLGTEMPLATE*>(::LockResource(data)),parent,module);
++    return CreateIndirectWindow(self,TemplateIn(data),parent,module);
+ }
+ // Symbol: ?CreateIndirect@CDialog@@IEAAHPEBUDLGTEMPLATE@@PEAVCWnd@@PEAXPEAUHINSTANCE__@@@Z
+ extern "C" BOOL MS_ABI impl__CreateIndirect_CDialog__IEAAHPEBUDLGTEMPLATE__PEAVCWnd__PEAXPEAUHINSTANCE_____Z(CDialog* self,const DLGTEMPLATE* data,CWnd* parent,void* init,HINSTANCE module) {
 --- base/phase4/src/core/gdi/CBrush.cpp	2026-12-25 00:48:29.122748074 +0000
 +++ src/phase4/src/core/gdi/CBrush.cpp	2026-12-25 01:04:18.555561789 +0000
 @@ -10,14 +10,15 @@
@@ -554,6 +907,285 @@
      delete pDC;
      return site->ReleaseDC(dc);
  }
+--- base/phase4/src/core/ole/COleControlSite.cpp	2026-12-25 00:48:29.655878982 +0000
++++ src/phase4/src/core/ole/COleControlSite.cpp	2026-12-25 01:30:52.584952287 +0000
+@@ -2,6 +2,7 @@
+ 
+ #define OPENMFC_APPCORE_IMPL
+ 
++#include "detail/DispatchInvoke.h"
+ #include "detail/OlecoreSupport.h"
+ #include "detail/CControlCreationInfoSupport.h"
+ #include "detail/OleSiteParts.h"
+@@ -138,148 +139,6 @@
+ 
+ // ---- Properties and methods of the control ----
+ 
+-// The arguments of one IDispatch::Invoke, last one first. Strings are copies,
+-// objects and variants stay property of the caller.
+-class DispatchArguments {
+-public:
+-    DispatchArguments(const BYTE* types, va_list list) {
+-        for (; types && *types; ++types) {
+-            values_.push_back(Read(*types, list));
+-            if (*types == VT_BSTR) strings_.push_back(values_.back().bstrVal);
+-        }
+-        std::reverse(values_.begin(), values_.end());
+-    }
+-    ~DispatchArguments() {
+-        for (BSTR text : strings_) ::SysFreeString(text);
+-    }
+-    DispatchArguments(const DispatchArguments&) = delete;
+-    DispatchArguments& operator=(const DispatchArguments&) = delete;
+-
+-    VARIANTARG* Data() { return values_.empty() ? nullptr : values_.data(); }
+-    UINT Count() const { return static_cast<UINT>(values_.size()); }
+-
+-private:
+-    static VARIANTARG Read(BYTE type, va_list& list) {
+-        VARIANTARG value;
+-        ::VariantInit(&value);
+-        value.vt = type;
+-        if (type & ByReference) {
+-            value.vt = static_cast<VARTYPE>((type & ~ByReference) | VT_BYREF);
+-            value.byref = va_arg(list, void*);
+-            return value;
+-        }
+-        switch (type) {
+-        case VT_BOOL:
+-            value.boolVal = va_arg(list, BOOL) ? VARIANT_TRUE : VARIANT_FALSE;
+-            break;
+-        case VT_I1: case VT_UI1:
+-            value.bVal = static_cast<BYTE>(va_arg(list, int));
+-            break;
+-        case VT_I2: case VT_UI2:
+-            value.iVal = static_cast<SHORT>(va_arg(list, int));
+-            break;
+-        case VT_I4: case VT_UI4: case VT_INT: case VT_UINT: case VT_ERROR:
+-            value.lVal = va_arg(list, long);
+-            break;
+-        case VT_R4:
+-            value.fltVal = static_cast<float>(va_arg(list, double));
+-            break;
+-        case VT_R8: case VT_DATE:
+-            value.dblVal = va_arg(list, double);
+-            break;
+-        case VT_CY:
+-            value.cyVal = *va_arg(list, CY*);
+-            break;
+-        case VT_BSTR: {
+-            const wchar_t* text = va_arg(list, const wchar_t*);
+-            value.bstrVal = ::SysAllocString(text);
+-            if (text && !value.bstrVal) AfxThrowMemoryException();
+-            break;
+-        }
+-        case VT_VARIANT:
+-            value = *va_arg(list, VARIANT*);
+-            break;
+-        default:
+-            value.llVal = va_arg(list, LONGLONG);
+-            break;
+-        }
+-        return value;
+-    }
+-
+-    std::vector<VARIANTARG> values_;
+-    std::vector<BSTR> strings_;
+-};
+-
+-struct ResultVariant : VARIANT {
+-    ResultVariant() { ::VariantInit(this); }
+-    ~ResultVariant() { ::VariantClear(this); }
+-    ResultVariant(const ResultVariant&) = delete;
+-    ResultVariant& operator=(const ResultVariant&) = delete;
+-};
+-
+-CString TakeString(BSTR text) {
+-    CString copy(text ? text : L"");
+-    ::SysFreeString(text);
+-    return copy;
+-}
+-
+-[[noreturn]] void ThrowDispatchError(HRESULT hr, EXCEPINFO& info) {
+-    if (hr == DISP_E_EXCEPTION && info.pfnDeferredFillIn) info.pfnDeferredFillIn(&info);
+-    const CString source = TakeString(info.bstrSource);
+-    const CString description = TakeString(info.bstrDescription);
+-    const CString helpFile = TakeString(info.bstrHelpFile);
+-    if (hr == DISP_E_EXCEPTION) {
+-        auto* error = new COleDispatchException(description, info.dwHelpContext, info.wCode);
+-        error->m_strSource = source;
+-        error->m_strHelpFile = helpFile;
+-        error->m_scError = info.scode;
+-        error->m_dwHelpContext = info.dwHelpContext;   // the constructor adds a base to it
+-        throw error;
+-    }
+-    AfxThrowOleException(hr);
+-    throw;   // not reached
+-}
+-
+-// Writes a result as the C++ type that belongs to the requested variant type.
+-void StoreResult(VARIANT& value, VARTYPE type, void* target) {
+-    if (type == VT_VARIANT) {
+-        *static_cast<VARIANT*>(target) = value;
+-        ::VariantInit(&value);
+-        return;
+-    }
+-    if (value.vt != type) {
+-        HRESULT hr = ::VariantChangeType(&value, &value, 0, type);
+-        if (FAILED(hr)) AfxThrowOleException(hr);
+-    }
+-    switch (type) {
+-    case VT_BOOL:
+-        *static_cast<BOOL*>(target) = value.boolVal != VARIANT_FALSE;
+-        break;
+-    case VT_I1: case VT_UI1:
+-        *static_cast<BYTE*>(target) = value.bVal;
+-        break;
+-    case VT_I2: case VT_UI2:
+-        *static_cast<SHORT*>(target) = value.iVal;
+-        break;
+-    case VT_I4: case VT_UI4: case VT_INT: case VT_UINT: case VT_ERROR:
+-        *static_cast<LONG*>(target) = value.lVal;
+-        break;
+-    case VT_R4:
+-        *static_cast<float*>(target) = value.fltVal;
+-        break;
+-    case VT_BSTR:
+-        *static_cast<CString*>(target) = value.bstrVal ? value.bstrVal : L"";
+-        break;
+-    case VT_DISPATCH: case VT_UNKNOWN:
+-        *static_cast<IUnknown**>(target) = value.punkVal;
+-        ::VariantInit(&value);
+-        break;
+-    default:   // the other types are eight bytes long
+-        *static_cast<LONGLONG*>(target) = value.llVal;
+-        break;
+-    }
+-}
+-
+ // Calls that ask the control for something it need not support.
+ template<class Call> BOOL Succeeds(Call call) {
+     try {
+@@ -595,21 +454,7 @@
+                                     void* value, const BYTE* info, va_list args) {
+     if (!m_lpDispatch && m_pObject) m_pObject->QueryInterface(IID_PPV_ARGS(&m_lpDispatch));
+     if (!m_lpDispatch) return;   // a control without properties ignores them
+-
+-    DispatchArguments arguments(info, args);
+-    DISPPARAMS params{arguments.Data(), nullptr, arguments.Count(), 0};
+-    DISPID put = DISPID_PROPERTYPUT;
+-    if (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) {
+-        params.rgdispidNamedArgs = &put;
+-        params.cNamedArgs = 1;
+-    }
+-    ResultVariant result;
+-    EXCEPINFO error{};
+-    UINT badArgument = 0;
+-    HRESULT hr = m_lpDispatch->Invoke(id, IID_NULL, 0, flags, &params,
+-                                      type == VT_EMPTY ? nullptr : &result, &error, &badArgument);
+-    if (FAILED(hr)) ThrowDispatchError(hr, error);
+-    if (type != VT_EMPTY && value) StoreResult(result, type, value);
++    openmfc::detail::InvokeDispatch(m_lpDispatch, id, flags, type, value, info, args);
+ }
+ BOOL COleControlSite::GetAmbientProperty(DISPID dwDispid, VARTYPE vtProp, void* pvProp) {
+     if (!pvProp) {
+--- base/phase4/src/core/runtime/DdxExchange.cpp	2026-12-25 00:48:30.164499546 +0000
++++ src/phase4/src/core/runtime/DdxExchange.cpp	2026-12-25 01:26:41.892416036 +0000
+@@ -16,7 +16,9 @@
+ #include <cwchar>
+ #include <ctime>
+ #include <cwctype>
++#include <memory>
+ #include <type_traits>
++#include <vector>
+ 
+ #ifdef __GNUC__
+   #define MS_ABI __attribute__((ms_abi))
+@@ -44,6 +46,8 @@
+ 
+ // core/ole/COlePropertyPage.cpp
+ int MS_ABI impl__SetPropCheck_COlePropertyPage__QEAAHPEB_WH_Z(COlePropertyPage*, const wchar_t*, int);
++int MS_ABI impl__GetControlStatus_COlePropertyPage__QEAAHI_Z(COlePropertyPage*, unsigned int);
++int MS_ABI impl__MessageBoxW_COlePropertyPage__QEAAHPEB_W0I_Z(COlePropertyPage*, const wchar_t*, const wchar_t*, unsigned int);
+ int MS_ABI impl__GetPropCheck_COlePropertyPage__QEAAHPEB_WPEAH_Z(COlePropertyPage*, const wchar_t*, int*);
+ int MS_ABI impl__SetPropRadio_COlePropertyPage__QEAAHPEB_WH_Z(COlePropertyPage*, const wchar_t*, int);
+ int MS_ABI impl__GetPropRadio_COlePropertyPage__QEAAHPEB_WPEAH_Z(COlePropertyPage*, const wchar_t*, int*);
+@@ -498,18 +502,14 @@
+     return *static_cast<COlePropertyPage*>(Exchange(exchange).m_pDlgWnd);
+ }
+ 
+-// The first member of a property page.
+-CPtrArray& PendingProperties(void* exchange) {
+-    return *reinterpret_cast<CPtrArray*>(static_cast<CDialog*>(&Page(exchange)) + 1);
+-}
+-
+ // The value of the control reaches the variable only after this call, so the
+-// property is set at the end.
++// property is set at the end, if the user has changed the control.
+ template<class Value>
+ void SetPropertyLater(void* target, int id, Value& value, const wchar_t* name,
+                       void (MS_ABI* finish)(void*, int, void*, const wchar_t*)) {
++    if (!impl__GetControlStatus_COlePropertyPage__QEAAHI_Z(&Page(target), id)) return;
+     void* memory = ::operator new(sizeof(PropertyExchange));
+-    PendingProperties(target).Add(impl___0AFX_DDPDATA__QEAA_PEAXHH0IPEB_W_Z(
++    Page(target).m_arrayDDP.Add(impl___0AFX_DDPDATA__QEAA_PEAXHH0IPEB_W_Z(
+         memory, reinterpret_cast<void*>(finish), id, 0, &value, sizeof(value), name));
+ }
+ 
+@@ -577,19 +577,26 @@
+ }
+ // Symbol: ?DDP_PostProcessing@@YAXPEAVCDataExchange@@@Z
+ extern "C" void MS_ABI impl__DDP_PostProcessing__YAXPEAVCDataExchange___Z(void* pDX) {
+-    auto& pending = PendingProperties(pDX);
+-    if (!Exchange(pDX).m_bSaveAndValidate) return;
+-    for (INT_PTR i = 0; i < pending.GetSize(); ++i) {
+-        auto* property = static_cast<PropertyExchange*>(pending[i]);
++    auto& exchange = Exchange(pDX);
++    if (!exchange.m_bSaveAndValidate) return;
++    // The page may get other objects or go into another exchange while an object works.
++    std::vector<std::unique_ptr<PropertyExchange>> pending;
++    auto& waiting = Page(pDX).m_arrayDDP;
++    for (INT_PTR i = 0; i < waiting.GetSize(); ++i) pending.emplace_back(static_cast<PropertyExchange*>(waiting[i]));
++    waiting.RemoveAll();
++    for (const auto& property : pending) {
+         try {
+-            Exchange(pDX).PrepareCtrl(property->id);
++            exchange.PrepareCtrl(property->id);
+             property->finish(pDX, property->id, property->value, property->name);
+-        } catch (CException* error) {
++        } catch (COleDispatchException* error) {
++            // The object explains why it does not accept the value, and the user can correct it.
++            impl__MessageBoxW_COlePropertyPage__QEAAHPEB_W0I_Z(&Page(pDX), error->m_strDescription.GetString(), nullptr, MB_ICONEXCLAMATION);
++            error->Delete();
++            exchange.Fail();
++        } catch (COleException* error) {
+             error->Delete();           // the other properties are still set
+         }
+-        delete property;
+     }
+-    pending.RemoveAll();
+ }
+ // Symbol: ?DDP_Radio@@YAXPEAVCDataExchange@@HAEAHPEB_W@Z
+ extern "C" void MS_ABI impl__DDP_Radio__YAXPEAVCDataExchange__HAEAHPEB_W_Z(void* pDX, int nIDC, int* pv, const wchar_t* name) {
+--- base/phase4/src/core/window/CWndDataExchange.cpp	2026-12-25 00:48:30.424607265 +0000
++++ src/phase4/src/core/window/CWndDataExchange.cpp	2026-12-25 01:26:41.896377927 +0000
+@@ -6,7 +6,6 @@
+ #else
+ #define MS_ABI
+ #endif
+-extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT,UINT,UINT);
+ namespace {
+ struct NotificationLockout {
+     _AFX_THREAD_STATE* state;
+@@ -24,7 +23,7 @@
+     } catch(CUserException* error) {
+         error->Delete();return FALSE;
+     } catch(CException* error) {
+-        impl__AfxMessageBox__YAHIII_Z(0xf108,MB_ICONSTOP,0);
++        error->ReportError(MB_ICONEXCLAMATION,0xf108);  // AFX_IDP_INTERNAL_FAILURE
+         error->Delete();return FALSE;
+     }
+ }
 --- base/phase4/src/detail/CbarcoreSupport.cpp	2026-12-25 00:48:30.624367366 +0000
 +++ src/phase4/src/detail/CbarcoreSupport.cpp	2026-12-25 01:00:43.001259532 +0000
 @@ -124,7 +124,6 @@
@@ -576,6 +1208,232 @@
  
  namespace openmfc { namespace detail { namespace cbarcore {
  inline void NormalizeRange(int nMin, int nMax, int& outMin, int& outMax) {
+--- base/phase4/src/detail/DispatchInvoke.cpp	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/detail/DispatchInvoke.cpp	2026-12-25 01:33:36.880077602 +0000
+@@ -0,0 +1,181 @@
++#define OPENMFC_APPCORE_IMPL
++#include "detail/DispatchInvoke.h"
++#include <algorithm>
++#include <vector>
++
++namespace {
++constexpr BYTE kByReference = 0x40;     // VT_MFCBYREF
++
++// The arguments of one IDispatch::Invoke, last one first. Strings are copies,
++// objects and variants stay property of the caller.
++class DispatchArguments {
++public:
++    DispatchArguments(const BYTE* types, va_list list) {
++        for (; types && *types; ++types) {
++            values_.push_back(Read(*types, list));
++            if (*types == VT_BSTR) strings_.push_back(values_.back().bstrVal);
++            if (*types == (VT_BOOL | kByReference) && values_.back().byref) {
++                // The program has a BOOL, the object expects a VARIANT_BOOL.
++                BOOL* const flag = static_cast<BOOL*>(values_.back().byref);
++                *values_.back().pboolVal = *flag ? VARIANT_TRUE : VARIANT_FALSE;
++                flags_.push_back(flag);
++            }
++        }
++        std::reverse(values_.begin(), values_.end());
++    }
++    ~DispatchArguments() {
++        for (BSTR text : strings_) ::SysFreeString(text);
++        for (BOOL* flag : flags_) *flag = *reinterpret_cast<VARIANT_BOOL*>(flag) != VARIANT_FALSE;
++    }
++    DispatchArguments(const DispatchArguments&) = delete;
++    DispatchArguments& operator=(const DispatchArguments&) = delete;
++
++    VARIANTARG* Data() { return values_.empty() ? nullptr : values_.data(); }
++    UINT Count() const { return static_cast<UINT>(values_.size()); }
++
++private:
++    static VARIANTARG Read(BYTE type, va_list& list) {
++        VARIANTARG value;
++        ::VariantInit(&value);
++        value.vt = type;
++        if (type & kByReference) {
++            value.vt = static_cast<VARTYPE>((type & ~kByReference) | VT_BYREF);
++            value.byref = va_arg(list, void*);
++            return value;
++        }
++        switch (type) {
++        case VT_BOOL:
++            value.boolVal = va_arg(list, BOOL) ? VARIANT_TRUE : VARIANT_FALSE;
++            break;
++        case VT_I1: case VT_UI1:
++            value.bVal = static_cast<BYTE>(va_arg(list, int));
++            break;
++        case VT_I2: case VT_UI2:
++            value.iVal = static_cast<SHORT>(va_arg(list, int));
++            break;
++        case VT_I4: case VT_UI4: case VT_INT: case VT_UINT: case VT_ERROR:
++            value.lVal = va_arg(list, long);
++            break;
++        case VT_R4:
++            value.fltVal = static_cast<float>(va_arg(list, double));
++            break;
++        case VT_R8: case VT_DATE:
++            value.dblVal = va_arg(list, double);
++            break;
++        case VT_CY:
++            value.cyVal = *va_arg(list, CY*);
++            break;
++        case VT_BSTR: {
++            const wchar_t* text = va_arg(list, const wchar_t*);
++            value.bstrVal = ::SysAllocString(text);
++            if (text && !value.bstrVal) AfxThrowMemoryException();
++            break;
++        }
++        case VT_VARIANT:
++            value = *va_arg(list, VARIANT*);
++            break;
++        default:
++            value.llVal = va_arg(list, LONGLONG);
++            break;
++        }
++        return value;
++    }
++
++    std::vector<VARIANTARG> values_;
++    std::vector<BSTR> strings_;
++    std::vector<BOOL*> flags_;
++};
++
++struct ResultVariant : VARIANT {
++    ResultVariant() { ::VariantInit(this); }
++    ~ResultVariant() { ::VariantClear(this); }
++    ResultVariant(const ResultVariant&) = delete;
++    ResultVariant& operator=(const ResultVariant&) = delete;
++};
++
++CString TakeString(BSTR text) {
++    CString copy(text ? text : L"");
++    ::SysFreeString(text);
++    return copy;
++}
++
++[[noreturn]] void ThrowDispatchError(HRESULT hr, EXCEPINFO& info) {
++    if (hr == DISP_E_EXCEPTION && info.pfnDeferredFillIn) info.pfnDeferredFillIn(&info);
++    const CString source = TakeString(info.bstrSource);
++    const CString description = TakeString(info.bstrDescription);
++    const CString helpFile = TakeString(info.bstrHelpFile);
++    if (hr == DISP_E_EXCEPTION) {
++        auto* error = new COleDispatchException(description, info.dwHelpContext, info.wCode);
++        error->m_strSource = source;
++        error->m_strHelpFile = helpFile;
++        error->m_scError = info.scode;
++        error->m_dwHelpContext = info.dwHelpContext;   // the constructor adds a base to it
++        throw error;
++    }
++    AfxThrowOleException(hr);
++    throw;   // not reached
++}
++
++// Writes a result as the C++ type that belongs to the requested variant type.
++void StoreResult(VARIANT& value, VARTYPE type, void* target) {
++    if (type == VT_VARIANT) {
++        *static_cast<VARIANT*>(target) = value;
++        ::VariantInit(&value);
++        return;
++    }
++    if (value.vt != type) {
++        HRESULT hr = ::VariantChangeType(&value, &value, 0, type);
++        if (FAILED(hr)) AfxThrowOleException(hr);
++    }
++    switch (type) {
++    case VT_BOOL:
++        *static_cast<BOOL*>(target) = value.boolVal != VARIANT_FALSE;
++        break;
++    case VT_I1: case VT_UI1:
++        *static_cast<BYTE*>(target) = value.bVal;
++        break;
++    case VT_I2: case VT_UI2:
++        *static_cast<SHORT*>(target) = value.iVal;
++        break;
++    case VT_I4: case VT_UI4: case VT_INT: case VT_UINT: case VT_ERROR:
++        *static_cast<LONG*>(target) = value.lVal;
++        break;
++    case VT_R4:
++        *static_cast<float*>(target) = value.fltVal;
++        break;
++    case VT_BSTR:
++        *static_cast<CString*>(target) = value.bstrVal ? value.bstrVal : L"";
++        break;
++    case VT_DISPATCH: case VT_UNKNOWN:
++        *static_cast<IUnknown**>(target) = value.punkVal;
++        ::VariantInit(&value);
++        break;
++    default:   // the other types are eight bytes long
++        *static_cast<LONGLONG*>(target) = value.llVal;
++        break;
++    }
++}
++}
++
++void openmfc::detail::InvokeDispatch(IDispatch* object, DISPID id, WORD flags, VARTYPE type, void* value,
++                                     const BYTE* types, va_list list) {
++    DispatchArguments arguments(types, list);
++    DISPPARAMS params{arguments.Data(), nullptr, arguments.Count(), 0};
++    DISPID put = DISPID_PROPERTYPUT;
++    if (flags & (DISPATCH_PROPERTYPUT | DISPATCH_PROPERTYPUTREF)) {
++        params.rgdispidNamedArgs = &put;
++        params.cNamedArgs = 1;
++    }
++    ResultVariant result;
++    EXCEPINFO error{};
++    UINT badArgument = 0;
++    HRESULT hr = object->Invoke(id, IID_NULL, 0, flags, &params,
++                                      type == VT_EMPTY ? nullptr : &result, &error, &badArgument);
++    if (FAILED(hr)) ThrowDispatchError(hr, error);
++    if (type != VT_EMPTY && value) StoreResult(result, type, value);
++}
++
++void COleDispatchDriver::InvokeHelperV(DISPID id, WORD flags, VARTYPE type, void* result, const BYTE* types, va_list list) {
++    // A driver without an object ignores calls.
++    if (m_lpDispatch) openmfc::detail::InvokeDispatch(m_lpDispatch, id, flags, type, result, types, list);
++}
+--- base/phase4/src/detail/DispatchInvoke.h	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/detail/DispatchInvoke.h	2026-12-25 01:30:52.585108979 +0000
+@@ -0,0 +1,11 @@
++#pragma once
++// IDispatch::Invoke with C++ arguments, for COleDispatchDriver and the controls in a container.
++#include "openmfc/afxdisp.h"
++
++namespace openmfc::detail {
++// The bytes of types are the variant types of the arguments (VTS_ macros of afxdisp.h). The result is
++// converted to the type and stored as the C++ type that belongs to it, a string as CString. Throws
++// COleException or COleDispatchException.
++void InvokeDispatch(IDispatch* object, DISPID id, WORD flags, VARTYPE type, void* value,
++                    const BYTE* types, va_list list);
++}
+--- base/phase4/src/detail/InterfaceMapsSupport.cpp	2026-12-25 00:48:30.810319784 +0000
++++ src/phase4/src/detail/InterfaceMapsSupport.cpp	2026-12-25 01:17:57.976066287 +0000
+@@ -146,7 +146,12 @@
+ const AFX_INTERFACEMAP* AFXAPI gib_COleObjectFactory() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
+ const AFX_INTERFACEMAP g_imap_COleObjectFactory = { gib_COleObjectFactory, g_ifaceEnd };
+ const AFX_INTERFACEMAP* AFXAPI gib_COlePropertyPage() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
+-const AFX_INTERFACEMAP g_imap_COlePropertyPage = { gib_COlePropertyPage, g_ifaceEnd };
++static const AFX_INTERFACEMAP_ENTRY propertyPageInterfaces[] = {
++    { &IID_IPropertyPage, offsetof(COlePropertyPage, m_xPropertyPage) },
++    { &IID_IPropertyPage2, offsetof(COlePropertyPage, m_xPropertyPage) },
++    { nullptr, static_cast<size_t>(-1) }
++};
++const AFX_INTERFACEMAP g_imap_COlePropertyPage = { gib_COlePropertyPage, propertyPageInterfaces };
+ const AFX_INTERFACEMAP* AFXAPI gib_COleServerDoc() { return impl__GetThisInterfaceMap_COleLinkingDoc__KAPEBUAFX_INTERFACEMAP__XZ(); }
+ namespace {
+ constexpr auto serverObject = offsetof(COleServerDoc, m_retailTail) +
+--- base/phase4/src/detail/OlecoreSupport.cpp	2026-12-25 00:48:30.954481158 +0000
++++ src/phase4/src/detail/OlecoreSupport.cpp	2026-12-25 01:32:51.283485615 +0000
+@@ -1072,7 +1072,8 @@
+     BYTE params[2] = { static_cast<BYTE>(vtProp), 0 };
+     va_list args;
+     va_start(args, vtProp);
+-    pThis->InvokeHelperV(dwDispID, DISPATCH_PROPERTYPUT, VT_EMPTY, nullptr, params, args);
++    const WORD put = vtProp == VT_DISPATCH ? DISPATCH_PROPERTYPUTREF : DISPATCH_PROPERTYPUT;
++    pThis->InvokeHelperV(dwDispID, put, VT_EMPTY, nullptr, params, args);
+     va_end(args);
+ }
+ extern "C" void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(
 --- base/phase4/src/detail/WindowlessDC.h	1970-01-01 00:00:00.000000000 +0000
 +++ src/phase4/src/detail/WindowlessDC.h	2026-12-25 01:01:25.996744874 +0000
 @@ -0,0 +1,28 @@
@@ -607,3 +1465,5 @@
 +    POINT siteOrigin_{};
 +};
 +}
+Binary files base/tests/__pycache__/check_vtable_layout.cpython-313.pyc and src/tests/__pycache__/check_vtable_layout.cpython-313.pyc differ
+Binary files base/tools/__pycache__/gen_weak_stubs.cpython-313.pyc and src/tools/__pycache__/gen_weak_stubs.cpython-313.pyc differ

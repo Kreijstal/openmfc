@@ -28,6 +28,7 @@ void MS_ABI impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(const vo
 void MS_ABI impl__CleanupObjectArray_COlePropertyPage__IEAAXXZ(COlePropertyPage* pThis);
 int MS_ABI impl__EnumChildProc_COlePropertyPage__KAHPEAUHWND_____J_Z(HWND hWnd, __int64 lParam);
 int MS_ABI impl__EnumControls_COlePropertyPage__KAHPEAUHWND_____J_Z(HWND hWnd, __int64 lParam);
+int MS_ABI impl__GetControlStatus_COlePropertyPage__QEAAHI_Z(COlePropertyPage* pThis, unsigned int nID);
 int MS_ABI impl__SetControlStatus_COlePropertyPage__QEAAHIH_Z(COlePropertyPage* pThis, unsigned int nID, int bDirty);
 }
 
@@ -61,21 +62,21 @@ bool IsControl(HWND control, const wchar_t* type) {
     return !_wcsicmp(name, type);
 }
 
-// What a notification of a control tells the frame, or 0 if it does not change a value.
-DWORD ChangeOfValue(HWND control, UINT code) {
+// What a notification of a control means for the frame: the user types, has chosen a value, or leaves
+// a control with typed text. Returns 0 for all others.
+DWORD StatusOfNotification(HWND control, UINT code) {
     constexpr DWORD kChosen = PROPPAGESTATUS_DIRTY | PROPPAGESTATUS_VALIDATE;
-    switch (code) {
-    case EN_CHANGE:
-        return IsControl(control, L"Edit") ? PROPPAGESTATUS_DIRTY : 0;
-    case BN_CLICKED:
-        return IsControl(control, L"Button") ? kChosen : 0;
-    case BN_DOUBLECLICKED:
-        static_assert(BN_DOUBLECLICKED == CBN_EDITCHANGE);
-        if (IsControl(control, L"Button")) return kChosen;
-        return IsControl(control, L"ComboBox") || IsControl(control, L"ComboBoxEx32") ? kChosen : 0;
-    case CBN_SELCHANGE:
-        static_assert(CBN_SELCHANGE == LBN_SELCHANGE);
-        return IsControl(control, L"ListBox") || IsControl(control, L"ComboBox") || IsControl(control, L"ComboBoxEx32") ? kChosen : 0;
+    if (IsControl(control, L"Edit")) {
+        if (code == EN_CHANGE) return PROPPAGESTATUS_DIRTY;
+        if (code == EN_KILLFOCUS) return PROPPAGESTATUS_VALIDATE;
+    } else if (IsControl(control, L"ComboBox") || IsControl(control, L"ComboBoxEx32")) {
+        if (code == CBN_EDITCHANGE) return PROPPAGESTATUS_DIRTY;
+        if (code == CBN_KILLFOCUS) return PROPPAGESTATUS_VALIDATE;
+        if (code == CBN_SELCHANGE) return kChosen;
+    } else if (IsControl(control, L"ListBox")) {
+        if (code == LBN_SELCHANGE) return kChosen;
+    } else if (IsControl(control, L"Button")) {
+        if (code == BN_CLICKED || code == BN_DOUBLECLICKED) return kChosen;
     }
     return 0;
 }
@@ -448,15 +449,15 @@ extern "C" int MS_ABI impl__OnCommand_COlePropertyPage__MEAAH_K_J_Z(
     COlePropertyPage* pThis, unsigned __int64 wParam, __int64 lParam) {
     const auto control = reinterpret_cast<HWND>(lParam);
     const UINT id = LOWORD(wParam);
-    const DWORD change = control && pThis->m_nObjects && !pThis->m_bInitializing ? ChangeOfValue(control, HIWORD(wParam)) : 0;
-    if (change) {
-        bool ignored = false;
-        for (INT_PTR i = 0; i < pThis->m_IDArray.GetSize(); ++i) ignored |= pThis->m_IDArray[i] == id;
-        if (!ignored) {
-            impl__SetControlStatus_COlePropertyPage__QEAAHIH_Z(pThis, ControlWithValue(control, id), TRUE);
-            pThis->m_bDirty = TRUE;
-            if (pThis->m_pPageSite) pThis->m_pPageSite->OnStatusChange(change);
-        }
+    const DWORD status = control && pThis->m_nObjects && !pThis->m_bInitializing ? StatusOfNotification(control, HIWORD(wParam)) : 0;
+    bool ignored = false;
+    for (INT_PTR i = 0; i < pThis->m_IDArray.GetSize(); ++i) ignored |= pThis->m_IDArray[i] == id;
+    if (status & PROPPAGESTATUS_DIRTY && !ignored) {
+        impl__SetControlStatus_COlePropertyPage__QEAAHIH_Z(pThis, ControlWithValue(control, id), TRUE);
+        pThis->m_bDirty = TRUE;
+        if (pThis->m_pPageSite) pThis->m_pPageSite->OnStatusChange(status);
+    } else if (status && !ignored && pThis->m_bDirty && impl__GetControlStatus_COlePropertyPage__QEAAHI_Z(pThis, id)) {
+        if (pThis->m_pPageSite) pThis->m_pPageSite->OnStatusChange(status);
     }
     return pThis->CWnd::OnCommand(wParam, lParam);
 }
@@ -615,6 +616,7 @@ HRESULT COlePropertyPage::XPropertyPage::SetObjects(ULONG count, IUnknown** obje
     }
     page->OnObjectsChanged();
     if (count && page->m_hWnd) {
+        ClearStatus(page);
         page->UpdateData(FALSE);
         page->SetModifiedFlag(FALSE);
     }
