@@ -1,5 +1,0 @@
-#include "fx.h"
-struct Frame : CFrameWndEx { void PostNcDestroy() override {} };
-int main() { Start(L"Z7Test"); for (int mode = 0; mode < 8; ++mode) { Frame f; f.Create(nullptr, L"F", WS_OVERLAPPEDWINDOW, CRect(50, 60, 450, 360)); f.EnableDocking(CBRS_ALIGN_ANY); f.ShowWindow(SW_SHOW);
-  CMFCMenuBar mb; mb.Create(&f, AFX_DEFAULT_TOOLBAR_STYLE, AFX_IDW_MENUBAR); if (mode & 1) { CMenu m; m.CreateMenu(); m.AppendMenuW(0, 5, L"File"); mb.CreateFromMenu(m, TRUE); } if (mode & 2) mb.EnableDocking(CBRS_ALIGN_ANY); if (mode & 4) f.AddPane(&mb); P("before canfloat %d %d cbs %x style %x ", mb.CanFloat(), ((CBasePane*)&mb)->CanFloat(), mb.GetControlBarStyle(), mb.GetPaneStyle()); f.DockPane(&mb); P("then %d ", mb.CanFloat()); f.RecalcLayout(TRUE); PumpAll();
-  P("mode %d managed %d float %d docked %d n %d canfloat %d align %x row %d %s", mode, f.GetPane(AFX_IDW_MENUBAR) == &mb, mb.IsFloating(), mb.IsDocked(), mb.GetCount(), mb.CanFloat(), mb.GetEnabledAlignment(), mb.GetDockSiteRow() != nullptr, ::GetParent(mb) == f.m_hWnd ? "frame" : "site"); R("", PB(mb)); R(" area", f.GetDockingManager()->GetClientAreaBounds()); f.DestroyWindow(); } End(); }

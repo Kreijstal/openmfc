@@ -97,7 +97,12 @@ void DeleteContainerFrame(COleCntrFrameWnd* frame) {
 struct InPlaceFrameHandlers {
     using Frame = COleIPFrameWnd;
 
-    static int OnCreate(Frame* frame, CREATESTRUCTW* creation) { return frame->OnCreate(creation); }
+    static int OnCreate(Frame* frame, CREATESTRUCTW* creation) {
+        if (frame->OnCreate(creation) == -1) return -1;   // that of CFrameWnd
+        // The object looks the same as when it is not active.
+        CWnd::ModifyStyleEx(frame->m_hWnd, WS_EX_CLIENTEDGE, 0, 0);
+        return 0;
+    }
     static CDocument* Document(Frame* frame) { return static_cast<CDocument*>(frame->GetActiveDocument()); }
 
     static void Clear(Frame* frame) {

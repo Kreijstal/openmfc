@@ -207,7 +207,7 @@ BEGIN
     16105 "Close"
     16106 "Default Menu"
     16107 "The menu that is shown while no document is open."
-    16108 "No shortcut menu is selected."
+    16108 "(No shortcut menu)"
     16109 "Delete the toolbar '%Ts'?"
     16110 "All Commands"
     16111 "All your changes will be lost! Do you really want to reset the toolbar '%Ts'?"
