@@ -1827,7 +1827,7 @@ public:
     ~COleDocObjectItem() override;
 
     // Borrowed until the current view is replaced or released.
-    IOleDocumentView* GetActiveView() const { return m_pActiveView; }
+    IOleDocumentView* GetActiveView() const;
     void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE) override;
     void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) override;
     void OnRemoveMenus(CMenu* shared) override;

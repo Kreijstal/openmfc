@@ -299,6 +299,7 @@ int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0));
     application.SetRegistryKey(L"OpenMFC document opening test");
+    CHECK(application.InitApplication());
     CHECK(AfxOleInit() && SUCCEEDED(::CoInitialize(nullptr)));
     {
         TestFolder folder;

@@ -204,8 +204,10 @@ void CMFCWindowsManagerDialog::OnSave() {
 void CMFCWindowsManagerDialog::OnClose() {
     const WaitCursor wait;
     const auto selected = Windows();
-    for (auto window = selected.rbegin(); window != selected.rend(); ++window)
-        if (::IsWindow(*window)) ::SendMessageW(*window, WM_CLOSE, 0, 0);
+    for (auto window = selected.rbegin(); window != selected.rend(); ++window) {
+        ::SendMessageW(*window, WM_CLOSE, 0, 0);
+        if (::IsWindow(*window)) break;   // the user wants to keep it
+    }
     Refresh();
 }
 

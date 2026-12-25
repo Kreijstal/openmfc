@@ -627,7 +627,7 @@ STYLE PAGE_STYLE
 CAPTION "Tools"
 FONT 8, "MS Shell Dlg"
 BEGIN
-    CONTROL "&Menu contents:", 16921, "STATIC", 0x50030000L, 8, 8, 244, 104
+    CONTROL "Menu contents:", 16921, "STATIC", 0x50030000L, 8, 8, 244, 104
     LTEXT "C&ommand:", -1,                8, 122,  62,  9
     EDITTEXT 16922,                      72, 119, 162, 13, OFF | 0x80    // ES_AUTOHSCROLL
     PUSHBUTTON "...", 16923,            238, 119,  14, 13, OFF
@@ -683,8 +683,8 @@ BEGIN
     PUSHBUTTON "R&eset", 16623,          16, 111,  56, 14, TAB | OFF
     LTEXT "Select a shortcut menu, change it in the window that opens, and close that window.",
                              16519,     122,  82, 122, 44
-    LTEXT "Menu &animations:", 16543,     8, 142,  62,  9
-    CONTROL "", 16625, "COMBOBOX", COMBO_STYLE,       72, 140,  80, 80
+    LTEXT "Menu &animations:", 16543,     8, 142,  72,  9
+    CONTROL "", 16625, "COMBOBOX", COMBO_STYLE,       82, 140,  76, 80
     AUTOCHECKBOX "Menu sha&dows", 16626, 164, 141, 88, 10
 END
 
@@ -723,19 +723,19 @@ BEGIN
 END
 
 // Keyboard map, IDD_AFXBARRES_KEYMAP
-16982 DIALOG 0, 0, 340, 210
+16982 DIALOG 0, 0, 390, 210
 STYLE SIZABLE_STYLE
 CAPTION "Keyboard Map"
 FONT 8, "MS Shell Dlg"
 BEGIN
-    CONTROL "", 16990, PICTURE_BUTTON,    8,   6,  18, 16
-    CONTROL "", 16991, PICTURE_BUTTON,   29,   6,  18, 16
-    LTEXT "&Category:", -1,              56,  10,  36,  9
-    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,       94,   8,  74, 120
-    LTEXT "Show &accelerators for:", 16996, 176, 10,  80,  9
-    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,      258,   8,  74, 120
-    CONTROL "", 16526, ICON_FIELD | 0x40000000L, 310, 24,  20, 20
-    CONTROL "", 16992, "SysListView32", 0x50010001L,   8,  28, 324, 174, 0x200    // LVS_REPORT
+    CONTROL "&Print", 16990, PICTURE_BUTTON,    8,   7,  30, 16
+    CONTROL "C&opy", 16991, PICTURE_BUTTON,    42,   7,  30, 16
+    LTEXT "&Category:", -1,              84,  10,  36,  9
+    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,      122,   8,  74, 120
+    LTEXT "Show &accelerators for:", 16996, 204, 10,  78,  9
+    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,      284,   8,  74, 120
+    CONTROL "", 16526, ICON_FIELD,      362,   4,  20, 20
+    CONTROL "", 16992, "SysListView32", 0x50010001L,   8,  28, 374, 174, 0x200    // LVS_REPORT
 END
 
 // Windows, IDD_AFXBARRES_WINDOWS_DLG

@@ -1,6 +1,6 @@
 --- base/phase4/src/core/app/CDocManager.cpp	2026-12-25 03:01:38.322995605 +0000
-+++ src/phase4/src/core/app/CDocManager.cpp	2026-12-25 03:40:18.070015060 +0000
-@@ -1,135 +1,226 @@
++++ src/phase4/src/core/app/CDocManager.cpp	2026-12-25 06:34:41.214026263 +0000
+@@ -1,135 +1,232 @@
 -// CDocManager — OpenMFC implementation.
 -// Sources: appcore.cpp
 -
@@ -202,7 +202,13 @@
 +CRuntimeClass* CDocManager::GetRuntimeClass() const { return &g_classCDocManager; }
 +
 +void CDocManager::AddDocTemplate(CDocTemplate* type) {
-+    if (!type) return;
++    if (!type) {
++        // The application is initialized: from now on, types are created for it.
++        g_staticDocTemplates.collecting = false;
++        for (auto* early : std::exchange(g_staticDocTemplates.types, {})) CDocManager::AddDocTemplate(early);
++        return;
++    }
++    g_staticDocTemplates.Remove(type);
 +    type->LoadTemplate();
 +    m_templateList.AddTail(type);
 +}
@@ -314,11 +320,11 @@
 +    if (open) {
 +        Activate(*open);
 +        return open;
-+    }
+     }
 +    if (!type) {
 +        impl__AfxMessageBox__YAHIII_Z(OpenFailedText, MB_OK, UINT(-1));
 +        return nullptr;
-     }
++    }
 +    return type->OpenDocumentFile(full, addToMRU, TRUE);
  }
 -// Symbol: ?DoPromptFileName@CDocManager@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z
@@ -337,7 +343,7 @@
      std::wstring filter;
      CString firstExtension;
      const auto add = [&filter](const wchar_t* name, const wchar_t* pattern) {
-@@ -152,12 +243,12 @@
+@@ -152,12 +249,12 @@
          if (!pattern.empty()) add(name, pattern.c_str());
      }
      CString allFiles, title;
@@ -354,7 +360,7 @@
      name.resize((std::max)(name.size() + 1, static_cast<size_t>(MAX_PATH)));
      auto& options = dialog.GetOFN();
      options.lpstrFilter = filter.c_str();
-@@ -167,31 +258,115 @@
+@@ -167,31 +264,115 @@
      options.nMaxFile = static_cast<DWORD>(name.size());
      if (!firstExtension.IsEmpty()) options.lpstrDefExt = firstExtension;
      if (dialog.DoModal() != IDOK) return FALSE;
@@ -509,8 +515,12 @@
  }
  
 --- base/phase4/src/core/doc/CDocTemplate.cpp	2026-12-25 03:01:38.861071272 +0000
-+++ src/phase4/src/core/doc/CDocTemplate.cpp	2026-12-25 03:41:42.632634343 +0000
-@@ -7,9 +7,14 @@
++++ src/phase4/src/core/doc/CDocTemplate.cpp	2026-12-25 06:34:41.215752552 +0000
+@@ -4,12 +4,18 @@
+ #define OPENMFC_APPCORE_IMPL
+ 
+ #include "detail/DocviewSupport.h"
++#include "detail/DocManager.h"
  #include "detail/MDIClientSupport.h"
  #include "detail/WindowCreationSupport.h"
  #include "detail/VirtualCall.h"
@@ -525,7 +535,7 @@
  
  // Symbol: ??0CDocTemplate@@IEAA@IPEAUCRuntimeClass@@00@Z
  extern "C" void* MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
-@@ -115,14 +120,13 @@
+@@ -115,14 +121,13 @@
  extern "C" int MS_ABI impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(
      const CDocTemplate* pThis, CString* rString, int nID)
  {
@@ -542,18 +552,22 @@
  }
  // Symbol: ?GetRuntimeClass@CDocTemplate@@UEBAPEAUCRuntimeClass@@XZ
  extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocTemplate__UEBAPEAUCRuntimeClass__XZ(const CDocTemplate*) { return &CDocTemplate::classCDocTemplate; }
-@@ -226,9 +230,7 @@
- 
+@@ -227,10 +232,13 @@
  CDocTemplate::CDocTemplate(unsigned int id, CRuntimeClass* docClass,
                             CRuntimeClass* frameClass, CRuntimeClass* viewClass)
--    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {
+     : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {
 -    if (id) m_strDocStrings.LoadString(id);
--}
-+    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {}
++    if (!g_staticDocTemplates.collecting) return;
++    m_bAutoDelete = FALSE;
++    g_staticDocTemplates.types.push_back(this);
+ }
  CDocTemplate::CDocTemplate() = default;
  CDocTemplate::~CDocTemplate() {
++    g_staticDocTemplates.Remove(this);
      auto entry = g_templateExtraStates.find(this);
-@@ -266,11 +268,29 @@
+     if (entry == g_templateExtraStates.end()) return;
+     auto& documents = entry->second.baseDocuments;
+@@ -266,11 +274,29 @@
  
      return TRUE;
  }
@@ -586,7 +600,7 @@
  void* CDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(this); }
  CDocument* CDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(this, rPos); }
  
-@@ -280,8 +300,42 @@
+@@ -280,8 +306,42 @@
      impl__CloseAllDocuments_CDocTemplate__UEAAXH_Z(this, endSession);
  }
  CDocument* CDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
@@ -830,11 +844,13 @@
  
  
 --- base/phase4/src/detail/DocManager.h	1970-01-01 00:00:00.000000000 +0000
-+++ src/phase4/src/detail/DocManager.h	2026-12-25 03:40:18.069609673 +0000
-@@ -0,0 +1,37 @@
++++ src/phase4/src/detail/DocManager.h	2026-12-25 06:34:41.213608938 +0000
+@@ -0,0 +1,48 @@
 +#pragma once
 +// CDocManager of afxwin.h: the document types of the program. Programs derive from it.
 +#include "openmfc/afxwin.h"
++#include <algorithm>
++#include <vector>
 +
 +class CDocManager : public CObject {
 +public:
@@ -867,6 +883,15 @@
 +
 +    CPtrList m_templateList;
 +};
++
++// Document types that a program defines as global objects. They exist before the
++// application starts, and it takes them over without deleting them.
++struct StaticDocTemplates {
++    bool collecting = true;
++    std::vector<CDocTemplate*> types;
++    void Remove(CDocTemplate* type) { types.erase(std::remove(types.begin(), types.end(), type), types.end()); }
++};
++inline StaticDocTemplates g_staticDocTemplates;
 +
 +inline CDocManager* DocManager(const CWinApp* app) { return app ? static_cast<CDocManager*>(app->m_pDocManager) : nullptr; }
 --- base/phase4/src/detail/MouseManager.h	1970-01-01 00:00:00.000000000 +0000
