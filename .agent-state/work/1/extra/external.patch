@@ -114,3 +114,73 @@
      }
  }
  
+--- a/phase4/src/core/frame/CMDIClientAreaWnd.cpp
++++ b/phase4/src/core/frame/CMDIClientAreaWnd.cpp
+@@ -72,13 +72,6 @@
+     static CMFCTabCtrl*& RelatedGroup(CMDIChildWndEx& child) { return Of(child).relatedGroup; }
+ };
+ 
+-// The popup that lists the open documents is the first reserved member of the frame.
+-struct FrameAccess : CMDIFrameWndEx {
+-    static HMENU& WindowMenu(CMDIFrameWndEx& frame) {
+-        return *reinterpret_cast<HMENU*>(frame.*(&FrameAccess::_mdiframewndex_padding));
+-    }
+-};
+-
+ // The documents belong to the client area, so the control neither sizes, hides
+ // nor destroys them.
+ struct DocumentTabs : CMFCTabCtrl {
+@@ -1241,17 +1234,6 @@
+     return 0;
+ }
+ 
+-void* openmfc::detail::mdi::CreateClientArea() {
+-    void* storage = ::operator new(sizeof(ClientArea));
+-    return impl___0CMDIClientAreaWnd__QEAA_XZ(storage);
+-}
+-
+-void openmfc::detail::mdi::DeleteClientArea(void* area) {
+-    if (!area) return;
+-    impl___1CMDIClientAreaWnd__UEAA_XZ(area);
+-    ::operator delete(area);
+-}
+-
+ bool openmfc::detail::mdi::AttachClientArea(void* area, HWND window) {
+     if (!area) return false;
+     auto& client = ClientArea::Of(area);
+@@ -1323,6 +1305,8 @@
+     void* pThis, RECT* bounds, unsigned int adjustType) {
+     if (!pThis || !bounds) return;
+     auto& client = ClientArea::Of(pThis);
++    // The program gets the previous place on the screen and the new one in the frame.
++    if (auto* frame = client.FrameEx()) frame->OnSizeMDIClient(WindowBounds(client.m_hWnd), CRect(*bounds));
+     if (client.m_bIsMDITabbedGroup) {
+         client.LayOutGroups(*bounds);
+     } else if (client.m_bTabIsEnabled && client.m_wndTab.GetSafeHwnd()) {
+@@ -1605,7 +1589,7 @@
+     auto* frame = client.FrameEx();
+     if (!frame) return result;
+     if (auto* bar = FrameBar<CMFCMenuBar>(frame->m_hWnd, client.m_hWnd))
+-        FrameAccess::WindowMenu(*frame) = reinterpret_cast<HMENU>(frame->GetWindowMenuPopup(bar->m_hDefaultMenu));
++        frame->m_hmenuWindow = reinterpret_cast<HMENU>(frame->GetWindowMenuPopup(bar->m_hDefaultMenu));
+     if (auto* ribbon = FrameBar<CMFCRibbonBar>(frame->m_hWnd, client.m_hWnd))
+         impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, client.ActiveDocument());
+     return result;
+--- a/phase4/src/detail/MDIClientSupport.h
++++ b/phase4/src/detail/MDIClientSupport.h
+@@ -4,7 +4,6 @@
+ 
+ namespace openmfc::detail::mdi {
+ CMDIFrameWnd*& DocumentFrameOverride();
+-void* CreateClientArea();
+ void* ExistingClientArea(const CMDIFrameWndEx* frame);
+ HWND TaskbarWindow(const CMDIChildWndEx* child);
+ bool CanShowOnTaskbar(CMDIChildWndEx* child);
+@@ -24,7 +23,6 @@
+     alignas(void*) unsigned char storage[0xf0]{};
+ };
+ 
+-void DeleteClientArea(void* area);
+ bool AttachClientArea(void* area, HWND window);
+ int TabMode(void* area);
+ CMFCTabCtrl& Tabs(void* area);

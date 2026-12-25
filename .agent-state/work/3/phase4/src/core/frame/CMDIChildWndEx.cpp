@@ -1009,7 +1009,7 @@ extern "C" void MS_ABI impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(
     if (!impl__IsTaskbarTabsSupportEnabled_CMDIChildWndEx__QEAAHXZ(child) || child->m_bTabRegistered) return;
     auto* frame = TaskbarFrame(child);
     auto* shell = GetShellTaskbar();
-    if (!frame || !shell) return;
+    if (!frame) return;
     auto& tab = child->m_tabProxyWnd;
     if (!tab.m_hWnd) {
         constexpr int offScreen = -32000;
@@ -1019,13 +1019,14 @@ extern "C" void MS_ABI impl__RegisterTaskbarTab_CMDIChildWndEx__UEAAXPEAV1__Z(
                 WS_POPUP | WS_OVERLAPPEDWINDOW, offScreen, offScreen, 10, 10, nullptr, nullptr)) return;
     }
     tab.SetRelatedMDIChildFrame(child);
-    child->m_bTabRegistered = SUCCEEDED(shell->RegisterTab(tab.m_hWnd, frame->m_hWnd));
+    // Without a taskbar the proxy window works all the same.
+    child->m_bTabRegistered = !shell || SUCCEEDED(shell->RegisterTab(tab.m_hWnd, frame->m_hWnd));
 
     // Without a neighbour that is already on the taskbar the tab is given up again.
-    if (!before)
+    if (shell && !before)
         before = static_cast<CMDIChildWndEx*>(impl__FindNextRegisteredWithTaskbarMDIChild_CMDIClientAreaWnd__QEAAPEAVCMDIChildWndEx__PEAV2__Z(
             openmfc::detail::mdi::ExistingClientArea(frame), child));
-    if (!child->m_bTabRegistered || !before || FAILED(shell->SetTabOrder(tab.m_hWnd, TaskbarWindow(before)))) {
+    if (!child->m_bTabRegistered || (shell && (!before || FAILED(shell->SetTabOrder(tab.m_hWnd, TaskbarWindow(before)))))) {
         impl__UnregisterTaskbarTab_CMDIChildWndEx__QEAAXH_Z(child, TRUE);
         return;
     }

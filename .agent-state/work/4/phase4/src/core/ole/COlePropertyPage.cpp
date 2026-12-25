@@ -490,7 +490,9 @@ extern "C" int MS_ABI impl__PreTranslateMessage_COlePropertyPage__MEAAHPEAUtagMS
     COlePropertyPage* pThis, MSG* pMsg) {
     // OK and Cancel are buttons of the frame.
     if (pMsg->message == WM_KEYDOWN && (pMsg->wParam == VK_RETURN || pMsg->wParam == VK_ESCAPE)) return FALSE;
-    return pThis->CDialog::PreTranslateMessage(pMsg);
+    if (pThis->CDialog::PreTranslateMessage(pMsg)) return TRUE;
+    // ALT and a letter while the frame has the focus: the character that follows may belong to a control here.
+    return pMsg->message == WM_SYSKEYDOWN && ::TranslateMessage(pMsg);
 }
 
 // Symbol: ?SetControlStatus@COlePropertyPage@@QEAAHIH@Z

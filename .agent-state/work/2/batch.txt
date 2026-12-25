@@ -1,8 +1,2 @@
-phase4/src/core/frame/CMiniFrameWnd.cpp
-phase4/src/core/frame/CMDIChildWnd.cpp
-phase4/src/core/frame/CControlFrameWnd.cpp
-phase4/src/core/frame/CMDIFrameWnd.cpp
-phase4/src/core/frame/CFrameWnd.cpp
-phase4/src/core/frame/CMDITabInfo.cpp
-phase4/src/core/frame/Thunks.cpp
-phase4/src/core/frame/CFrameWndTracking.cpp
+phase4/src/core/ole/COleFrameHook.cpp
+phase4/src/core/ole/CPropbagPropExchange.cpp

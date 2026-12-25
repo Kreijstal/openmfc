@@ -1,6 +1,0 @@
-#include "mdi.h"
-App app; struct F:L<CFrameWnd>{ using CFrameWnd::m_bHelpMode; using CFrameWnd::OnCommand; LRESULT ret=1; LRESULT DefWindowProc(UINT m,WPARAM w,LPARAM l)override{ if(m==WM_SYSCOMMAND){P("def"); return 0;} return L<CFrameWnd>::DefWindowProc(m,w,l);} LRESULT WindowProc(UINT m,WPARAM w,LPARAM l)override{ if(m==WM_COMMANDHELP){P("help %llx %llx",(long long)w,(long long)l); return ret;} return L<CFrameWnd>::WindowProc(m,w,l);} BOOL OnCmdMsg(UINT id,int c,void*e,AFX_CMDHANDLERINFO*h)override{ P("cmdmsg %x %d",id,c); return CFrameWnd::OnCmdMsg(id,c,e,h);} };
-int main(){ INIT(); F f; f.nm="f"; f.Create(0,L"f",WS_OVERLAPPEDWINDOW,CRect(0,0,200,200)); f.quiet=false; CWnd b; b.Create(L"BUTTON",L"",WS_CHILD,CRect(0,0,5,5),&f,9);
- for(int m=0;m<4;m++) for(LRESULT r:{(LRESULT)0,(LRESULT)1}) for(UINT id:{0u,1u,9u,0xe140u,0xe142u,0xe143u,0xe144u,0xe145u,0xe146u,0xe147u,0xe148u,0xf012u,0xf123u,0xff00u,0xef00u}) for(int hi:{0,1,3}) for(int lp=0;lp<2;lp++){ f.m_bHelpMode=m; f.ret=r; P("## mode %d ret %lld id %x hi %d l %d",m,(long long)r,id,hi,lp); BOOL z=f.OnCommand(MAKEWPARAM(id,hi),lp?(LPARAM)b.m_hWnd:0); P("=%d",z);} 
- for(int md:{1,2,3}) for(UINT c=0xf000;c<0xf200;c+=0x10){ f.m_bHelpMode=md; P("## sys %x",c); if(c==SC_MOVE||c==SC_SIZE||1){ f.ret=1; f.SendMessage(WM_SYSCOMMAND,c|2,c==SC_KEYMENU||c==SC_MOUSEMENU?0:0); } }
- DONE(); }

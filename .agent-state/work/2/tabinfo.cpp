@@ -1,8 +1,0 @@
-#include "plog2.h"
-#include <afxcontrolbars.h>
-struct WA:CWinAppEx{} app;
-void D(const char*n,const CMDITabInfo&i){ P("%s loc %d style %d icons %d close %d tip %d auto %d doc %d swap %d flat %d actclose %d border %d reuse %d",n,i.m_tabLocation,i.m_style,i.m_bTabIcons,i.m_bTabCloseButton,i.m_bTabCustomTooltips,i.m_bAutoColor,i.m_bDocumentMenu,i.m_bEnableTabSwap,i.m_bFlatFrame,i.m_bActiveTabCloseButton,i.m_nTabBorderSize,i.m_bReuseRemovedTabGroups); }
-int main(){ INIT(); CMDITabInfo d; D("new",d); for(int k=0;k<3;k++){ CMDITabInfo i; int v=k==0?11:k==1?-5:0; if(k<2){ i.m_tabLocation=(CMFCTabCtrl::Location)(v+0); i.m_style=(CMFCTabCtrl::Style)(v+1); i.m_bTabIcons=v+2;i.m_bTabCloseButton=v+3;i.m_bTabCustomTooltips=v+4;i.m_bAutoColor=v+5;i.m_bDocumentMenu=v+6;i.m_bEnableTabSwap=v+7;i.m_bFlatFrame=v+8;i.m_bActiveTabCloseButton=v+9;i.m_nTabBorderSize=v+10;i.m_bReuseRemovedTabGroups=v+11; }
-  CMemFile f; { CArchive a(&f,CArchive::store); i.Serialize(a); } std::string s; char b[9]; ULONGLONG n=f.GetLength(); f.SeekToBegin(); for(ULONGLONG q=0;q<n;q+=4){int x=0; f.Read(&x,4); sprintf(b,"%x ",x); s+=b;} P("%llu bytes %s",n,s.c_str()); f.SeekToBegin(); CMDITabInfo j; memset((void*)&j,0x77,sizeof j); { CArchive a(&f,CArchive::load); j.Serialize(a); } D("read",j); }
- for(ULONGLONG len:{4ull,24ull,40ull,44ull,46ull}){ CMDITabInfo i; CMemFile f; { CArchive a(&f,CArchive::store); i.Serialize(a);} if(len>f.GetLength()) continue; f.SetLength(len); f.SeekToBegin(); CMDITabInfo j; memset((void*)&j,0x77,sizeof j); try{ CArchive a(&f,CArchive::load); a.m_bForceFlat; j.Serialize(a); P("len %llu ok",len);}catch(CException*e){ P("len %llu throws %s",len,e->GetRuntimeClass()->m_lpszClassName); e->Delete(); } D("part",j); }
- DONE(); }
