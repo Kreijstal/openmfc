@@ -136,15 +136,3 @@ diff -urN -x __pycache__ -x CDocObjectServer.cpp -x CArchivePropExchange.cpp bas
  BOOL COleServerItem::OnRenderGlobalData(FORMATETC*, HGLOBAL*) { return FALSE; }
  BOOL COleServerItem::OnRenderFileData(FORMATETC*, CFile*) { return FALSE; }
  BOOL COleServerItem::OnSetData(FORMATETC*, STGMEDIUM*, BOOL) { return FALSE; }
-diff -urN -x __pycache__ -x CDocObjectServer.cpp -x CArchivePropExchange.cpp base/phase4/src/core/ole/CPropsetPropExchange.cpp src/phase4/src/core/ole/CPropsetPropExchange.cpp
---- base/phase4/src/core/ole/CPropsetPropExchange.cpp	2026-12-25 01:53:52.635011482 +0000
-+++ src/phase4/src/core/ole/CPropsetPropExchange.cpp	2026-12-25 02:10:37.208705617 +0000
-@@ -524,7 +524,7 @@
-         }
-     }
-     if (font) {
--        impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&holder, font.get());
-+        impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&holder, font.release());  // takes the reference
-         return TRUE;
-     }
-     const FONTDESC standard = DefaultFont();

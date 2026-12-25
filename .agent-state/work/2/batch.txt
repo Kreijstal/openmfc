@@ -1,2 +1,12 @@
-phase4/src/core/ole/COleFrameHook.cpp
-phase4/src/core/ole/CPropbagPropExchange.cpp
+phase4/src/core/app/CSettingsStoreSP.cpp
+phase4/src/core/app/ThreadQuit.cpp
+phase4/src/core/app/Globals.cpp
+phase4/src/core/app/CWinApp.cpp
+phase4/src/core/app/Thunks.cpp
+phase4/src/core/collections/CMapPtrToPtrStorage.cpp
+phase4/src/core/collections/CFixedAlloc.cpp
+phase4/src/core/controls/Thunks.cpp
+phase4/src/featurepack/customize/CMFCWindowsManagerDialog.cpp
+phase4/src/featurepack/customize/CMouseManager.cpp
+phase4/src/featurepack/customize/CMFCMousePropertyPage.cpp
+phase4/src/featurepack/customize/CMFCToolBarsMenuPropertyPage.cpp
