@@ -72,13 +72,6 @@ struct ChildAccess : CMDIChildWndEx {
     static CMFCTabCtrl*& RelatedGroup(CMDIChildWndEx& child) { return Of(child).relatedGroup; }
 };
 
-// The popup that lists the open documents is the first reserved member of the frame.
-struct FrameAccess : CMDIFrameWndEx {
-    static HMENU& WindowMenu(CMDIFrameWndEx& frame) {
-        return *reinterpret_cast<HMENU*>(frame.*(&FrameAccess::_mdiframewndex_padding));
-    }
-};
-
 // The documents belong to the client area, so the control neither sizes, hides
 // nor destroys them.
 struct DocumentTabs : CMFCTabCtrl {
@@ -1241,17 +1234,6 @@ extern "C" __int64 MS_ABI impl__OnUpdateTabs_CMDIClientAreaWnd__IEAA_J_K_J_Z(voi
     return 0;
 }
 
-void* openmfc::detail::mdi::CreateClientArea() {
-    void* storage = ::operator new(sizeof(ClientArea));
-    return impl___0CMDIClientAreaWnd__QEAA_XZ(storage);
-}
-
-void openmfc::detail::mdi::DeleteClientArea(void* area) {
-    if (!area) return;
-    impl___1CMDIClientAreaWnd__UEAA_XZ(area);
-    ::operator delete(area);
-}
-
 bool openmfc::detail::mdi::AttachClientArea(void* area, HWND window) {
     if (!area) return false;
     auto& client = ClientArea::Of(area);
@@ -1323,6 +1305,8 @@ extern "C" void MS_ABI impl__CalcWindowRect_CMDIClientAreaWnd__MEAAXPEAUtagRECT_
     void* pThis, RECT* bounds, unsigned int adjustType) {
     if (!pThis || !bounds) return;
     auto& client = ClientArea::Of(pThis);
+    // The program gets the previous place on the screen and the new one in the frame.
+    if (auto* frame = client.FrameEx()) frame->OnSizeMDIClient(WindowBounds(client.m_hWnd), CRect(*bounds));
     if (client.m_bIsMDITabbedGroup) {
         client.LayOutGroups(*bounds);
     } else if (client.m_bTabIsEnabled && client.m_wndTab.GetSafeHwnd()) {
@@ -1605,7 +1589,7 @@ extern "C" HMENU MS_ABI impl__OnMDIRefreshMenu_CMDIClientAreaWnd__IEAAPEAUHMENU_
     auto* frame = client.FrameEx();
     if (!frame) return result;
     if (auto* bar = FrameBar<CMFCMenuBar>(frame->m_hWnd, client.m_hWnd))
-        FrameAccess::WindowMenu(*frame) = reinterpret_cast<HMENU>(frame->GetWindowMenuPopup(bar->m_hDefaultMenu));
+        frame->m_hmenuWindow = reinterpret_cast<HMENU>(frame->GetWindowMenuPopup(bar->m_hDefaultMenu));
     if (auto* ribbon = FrameBar<CMFCRibbonBar>(frame->m_hWnd, client.m_hWnd))
         impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, client.ActiveDocument());
     return result;

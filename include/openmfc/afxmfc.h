@@ -4347,7 +4347,6 @@ public:
     void OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState) override;
 
     CMFCVisualManager* GetVisualManager() const;
-    int CreateClient(void* create, CMenu* windowMenu) override;
     BOOL OnCreateClient(CREATESTRUCTW* create, CCreateContext* context) override;
     void EnableMDITabs(BOOL enable = TRUE, BOOL icons = TRUE,
         CMFCBaseTabCtrl::Location location = CMFCBaseTabCtrl::LOCATION_BOTTOM, BOOL closeButton = FALSE,
@@ -4364,9 +4363,26 @@ public:
     // Command UI update handlers
     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
 
-protected:
-    CMFCVisualManager* m_pVisualManager;
-    char _mdiframewndex_padding[128];
+    // The members of the public class. Its inline functions read them, and so
+    // do classes of a program that derive from it.
+    CString m_strWindowsDlgMenuText;
+    HMENU m_hmenuWindow = nullptr;
+    UINT m_uiWindowsDlgMenuId = 0;
+    BOOL m_bIsTlbCustMode = FALSE;
+    BOOL m_bContextHelp = FALSE;
+    BOOL m_bDoSubclass = TRUE;
+    BOOL m_bShowWindowsDlgAlways = FALSE;
+    BOOL m_bShowWindowsDlgHelpButton = FALSE;
+    BOOL m_bCanConvertControlBarToMDIChild = FALSE;
+    BOOL m_bWasMaximized = FALSE;
+    BOOL m_bIsMinimized = FALSE;
+    BOOL m_bClosing = FALSE;
+    int m_nFrameID = 0;
+    CFrameWnd* m_pPrintPreviewFrame = nullptr;
+    CDockingManager m_dockManager;
+    BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
+    alignas(8) BYTE m_frameImpl[0x190]{};       // CFrameImpl m_Impl
+    alignas(8) BYTE m_wndClientArea[0x3ff0]{};  // CMDIClientAreaWnd
 
 public:
     // Virtual functions in the order of the public headers.

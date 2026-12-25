@@ -12,7 +12,6 @@
 
 extern "C" {
 void PrintSetup();
-void impl__CreateDocumentWindow_CMDIFrameWndEx__UEAAPEAVCMDIChildWndEx__PEB_WPEAVCObject___Z();
 void impl__HandleInitDialog_CBasePane__IEAA_J_K_J_Z();
 void impl__HandleInitDialog_CPaneDialog__QEAA_J_K_J_Z();
 void impl__OShowTooltipsWithKeys_CMFCToolBarsOptionsPropertyPage__IEAAXXZ();
@@ -342,6 +341,7 @@ void impl__OnPaneCheck_CMDIFrameWndEx__IEAAHI_Z();
 void impl__OnPaste_CMFCMaskedEdit__IEAAXXZ();
 void impl__OnPop_CMFCToolTipCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z();
 void impl__OnPostPreviewFrame_CFrameWndEx__QEAA_J_K_J_Z();
+void impl__OnPostPreviewFrame_CMDIFrameWndEx__IEAA_J_K_J_Z();
 void impl__OnPostRecalcLayout_CMFCRibbonBar__IEAA_J_K_J_Z();
 void impl__OnPowerBroadcast_CFrameWndEx__QEAAII_J_Z();
 void impl__OnPowerBroadcast_CMDIFrameWndEx__IEAAII_J_Z();
@@ -707,7 +707,7 @@ extern const Entry CMDIFrameWndEx[] = {
     {WM_COMMAND, 0, 0xe130, 0xe130, AfxSigCmd_v, impl__OnWindowNew_CMDIFrameWndEx__IEAAXXZ},
     {0xc000, 0, 0, 0, &impl__AFX_WM_TOOLBARMENU__3IA, impl__OnToolbarContextMenu_CMDIFrameWndEx__IEAA_J_K_J_Z},
     {0xc000, 0, 0, 0, &impl__AFX_WM_CHANGEVISUALMANAGER__3IA, impl__OnChangeVisualManager_CMDIFrameWndEx__IEAA_J_K_J_Z},
-    {0xc000, 0, 0, 0, &impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, impl__CreateDocumentWindow_CMDIFrameWndEx__UEAAPEAVCMDIChildWndEx__PEB_WPEAVCObject___Z},
+    {0xc000, 0, 0, 0, &impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, impl__OnPostPreviewFrame_CMDIFrameWndEx__IEAA_J_K_J_Z},
     {0xc000, 0, 0, 0, &impl__AFX_WM_CREATETOOLBAR__3IA, impl__OnToolbarCreateNew_CMDIFrameWndEx__IEAA_J_K_J_Z},
     {0xc000, 0, 0, 0, &impl__AFX_WM_DELETETOOLBAR__3IA, impl__OnToolbarDelete_CMDIFrameWndEx__IEAA_J_K_J_Z},
     {0xc000, 0, 0, 0, &impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA, impl__OnAfterTaskbarActivate_CMDIFrameWndEx__IEAA_J_K_J_Z},
