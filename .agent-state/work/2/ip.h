@@ -23,8 +23,9 @@ class COleFrameHook : public CCmdTarget { public:
     void* pad[40];
 };
 struct Srv;
+inline LRESULT paletteResult = 5;
 inline LRESULT CALLBACK SrvProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    switch (m) { case WM_INITMENU: Log("wnd.InitMenu(%d)", w != 0); return 0; case WM_INITMENUPOPUP: Log("wnd.InitMenuPopup(%d,%x,%x)", w != 0, LOWORD(l), HIWORD(l)); return 0; case WM_MENUSELECT: Log("wnd.MenuSelect(%x,%x,%d)", LOWORD(w), HIWORD(w), l != 0); return 0; case WM_PALETTECHANGED: Log("wnd.PaletteChanged(%d)", w != 0); return 0; case WM_QUERYNEWPALETTE: Log("wnd.QueryNewPalette"); return 5; case WM_COMMAND: Log("wnd.Command(%x,%x)", LOWORD(w), HIWORD(w)); return 0; case WM_SETFOCUS: Log("wnd.SetFocus"); break; case WM_KILLFOCUS: Log("wnd.KillFocus"); break; case WM_ENTERIDLE: Log("wnd.EnterIdle"); break; }
+    switch (m) { case WM_INITMENU: Log("wnd.InitMenu(%d)", w != 0); return 0; case WM_INITMENUPOPUP: Log("wnd.InitMenuPopup(%d,%x,%x)", w != 0, LOWORD(l), HIWORD(l)); return 0; case WM_MENUSELECT: Log("wnd.MenuSelect(%x,%x,%d)", LOWORD(w), HIWORD(w), l != 0); return 0; case WM_PALETTECHANGED: Log("wnd.PaletteChanged(%d)", w != 0); return 0; case WM_QUERYNEWPALETTE: Log("wnd.QueryNewPalette"); return paletteResult; case WM_COMMAND: Log("wnd.Command(%x,%x)", LOWORD(w), HIWORD(w)); return 0; case WM_SETFOCUS: Log("wnd.SetFocus"); break; case WM_KILLFOCUS: Log("wnd.KillFocus"); break; case WM_ENTERIDLE: Log("wnd.EnterIdle"); break; }
     return DefWindowProcW(h, m, w, l); }
 inline HWND MakeServerWindow(HWND parent, const RECT& r) { static ATOM a = [] { WNDCLASSW c{}; c.lpfnWndProc = SrvProc; c.lpszClassName = L"SrvWnd"; c.hInstance = GetModuleHandle(0); return RegisterClassW(&c); }(); return CreateWindowW(L"SrvWnd", L"srv", WS_CHILD, r.left, r.top, r.right - r.left, r.bottom - r.top, parent, 0, GetModuleHandle(0), 0); }
 // The embedded object. Everything the frame tells it is logged.
@@ -63,7 +64,7 @@ struct Srv : IOleObject, IOleInPlaceObject, IOleInPlaceActiveObject, IPersistSto
         if (!active) { HRESULT h = ip->CanInPlaceActivate(); if (h != S_OK) { L(Fmt("CanInPlace %08lx", h)); return E_FAIL; } ip->OnInPlaceActivate(); active = true; }
         if (!withUI) return S_OK;
         if (ui) return S_OK;
-        HWND parent = 0; ip->GetWindow(&parent); ip->OnUIActivate(); ui = true;
+        HWND parent = 0; ip->GetWindow(&parent); if (!wnd) { RECT q{10, 10, 110, 60}; wnd = MakeServerWindow(parent, q); } ip->OnUIActivate(); ui = true;
         info.cb = sizeof info; frame.Release(); doc.Release(); HRESULT h = ip->GetWindowContext(&frame, &doc, &pos, &clip, &info); L(Fmt("context %08lx frame%d doc%d info mdi%d hwnd%d accel%d n%d", h, frame != 0, doc != 0, info.fMDIApp, info.hwndFrame != 0, info.haccel != 0, info.cAccelEntries));
         if (FAILED(h) || !frame) return E_FAIL;
         if (!wnd) wnd = MakeServerWindow(parent, pos);
@@ -76,32 +77,54 @@ struct Srv : IOleObject, IOleInPlaceObject, IOleInPlaceActiveObject, IPersistSto
         return S_OK;
     }
 };
+extern const AFX_OLECMDMAP* MapFor(const char*, const AFX_OLECMDMAP* (PASCAL*)());
+inline std::function<int(UINT, int, void*, AFX_CMDHANDLERINFO*)> viewCmd;
 inline CFrameWnd* mainFrame; inline CFrameWnd* docFrame; 
 inline const char* Who(CWnd* w) { return !w ? "null" : w == mainFrame ? "main" : w == docFrame ? "doc" : "other"; }
 inline std::string MenuText(HMENU m) { if (!m) return "none"; std::string s; int n = GetMenuItemCount(m); for (int i = 0; i < n; ++i) { wchar_t t[64] = L""; GetMenuStringW(m, i, t, 64, MF_BYPOSITION); s += (i ? "," : "") + Narrow(t); } return s; }
-struct Item : COleClientItem {
-    bool verbose = true;
-    Item(COleDocument* d) : COleClientItem(d) {}
+#ifndef ITEMBASE
+#define ITEMBASE COleClientItem
+#endif
+struct Item : ITEMBASE {
+#ifdef DOCITEM
+    BOOL& InHelp() { return m_bInHelpMenu; }
+#endif
+    bool verbose = true; int barsResult = -1;
+    Item(COleDocument* d) : ITEMBASE(d) {}
     void OnGetItemPosition(CRect& r) override { r.SetRect(10, 10, 110, 60); }
-    void OnChange(OLE_NOTIFICATION c, DWORD p) override { if (verbose) Log("item.OnChange(%d,%lu)", c, p); COleClientItem::OnChange(c, p); }
-    void OnInsertMenus(CMenu* m, LPOLEMENUGROUPWIDTHS w) override { Log("item.InsertMenus(%d)", m && m->m_hMenu != 0); COleClientItem::OnInsertMenus(m, w); }
-    void OnSetMenu(CMenu* m, HOLEMENU d, HWND h) override { Log("item.SetMenu(%s,%d,%d)", m ? m->m_hMenu ? "menu" : "nullhandle" : "null", d != 0, h != 0); COleClientItem::OnSetMenu(m, d, h); }
-    void OnRemoveMenus(CMenu* m) override { Log("item.RemoveMenus(%s)", m ? MenuText(m->m_hMenu).c_str() : "null"); COleClientItem::OnRemoveMenus(m); }
-    BOOL OnUpdateFrameTitle() override { Log("item.Title"); return titleMode < 0 ? COleClientItem::OnUpdateFrameTitle() : titleMode; } int titleMode = -1;
-    BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { BOOL r = COleClientItem::OnShowControlBars(f, b); Log("item.ShowBars(%s,%d)=%d", Who(f), b, r); return r; }
-    void OnActivate() override { Log("item.OnActivate"); COleClientItem::OnActivate(); } void OnActivateUI() override { Log("item.OnActivateUI"); COleClientItem::OnActivateUI(); }
-    void OnDeactivateUI(BOOL b) override { Log("item.OnDeactivateUI(%d)", b); COleClientItem::OnDeactivateUI(b); Log("ui done"); } void OnDeactivate() override { Log("item.OnDeactivate"); COleClientItem::OnDeactivate(); }
-    BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { BOOL r = COleClientItem::OnGetWindowContext(a, b, i); Log("item.Context(%s,%s)", a ? Who(*a) : "-", b ? Who(*b) : "-"); return r; }
+    void OnChange(OLE_NOTIFICATION c, DWORD p) override { if (verbose) Log("item.OnChange(%d,%lu)", c, p); ITEMBASE::OnChange(c, p); }
+    void OnInsertMenus(CMenu* m, LPOLEMENUGROUPWIDTHS w) override { Log("item.InsertMenus(%d)", m && m->m_hMenu != 0); ITEMBASE::OnInsertMenus(m, w); }
+    void OnSetMenu(CMenu* m, HOLEMENU d, HWND h) override { Log("item.SetMenu(%s,%d,%d)", m ? m->m_hMenu ? "menu" : "nullhandle" : "null", d != 0, h != 0); ITEMBASE::OnSetMenu(m, d, h); }
+    void OnRemoveMenus(CMenu* m) override { Log("item.RemoveMenus(%s)", m ? MenuText(m->m_hMenu).c_str() : "null"); ITEMBASE::OnRemoveMenus(m); }
+    BOOL OnUpdateFrameTitle() override { Log("item.Title"); return titleMode < 0 ? ITEMBASE::OnUpdateFrameTitle() : titleMode; } int titleMode = -1;
+    BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { BOOL r = barsResult >= 0 ? barsResult : ITEMBASE::OnShowControlBars(f, b); Log("item.ShowBars(%s,%d)=%d", Who(f), b, r); return r; }
+    void OnActivate() override { Log("item.OnActivate"); ITEMBASE::OnActivate(); } void OnActivateUI() override { Log("item.OnActivateUI"); ITEMBASE::OnActivateUI(); }
+    void OnDeactivateUI(BOOL b) override { Log("item.OnDeactivateUI(%d)", b); ITEMBASE::OnDeactivateUI(b); Log("ui done"); } void OnDeactivate() override { Log("item.OnDeactivate"); ITEMBASE::OnDeactivate(); }
+    BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { BOOL r = ITEMBASE::OnGetWindowContext(a, b, i); Log("item.Context(%s,%s)", a ? Who(*a) : "-", b ? Who(*b) : "-"); return r; }
     void OnGetClipRect(CRect& r) override { r.SetRect(0, 0, 200, 100); }
-    BOOL OnChangeItemPosition(const CRect& r) override { Log("item.Pos" + R(r)); return COleClientItem::OnChangeItemPosition(r); }
+    BOOL OnChangeItemPosition(const CRect& r) override { Log("item.Pos" + R(r)); return ITEMBASE::OnChangeItemPosition(r); }
     void Log(const std::string& s) { ::Log("%s", s.c_str()); } template<class... A> void Log(const char* f, A... a) { ::Log(f, a...); }
 };
-struct Doc : COleDocument { DECLARE_DYNCREATE(Doc) Doc() { m_bAutoDelete = FALSE; } BOOL SaveModified() override { return TRUE; } BOOL CanCloseFrame(CFrameWnd*) override { return TRUE; } COleClientItem* OnFindEmbeddedItem(LPCTSTR) { return 0; } };
+struct Doc : COleDocument { DECLARE_DYNCREATE(Doc)
+#ifdef OLEMAPS
+  const AFX_OLECMDMAP* GetCommandMap() const override { return MapFor("docu", nullptr); }
+  BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id > 400 && id < 420) Log("docu.cmd(%u,%x)", id, c); return COleDocument::OnCmdMsg(id, c, e, i); }
+#endif
+  Doc() { m_bAutoDelete = FALSE; } BOOL SaveModified() override { return TRUE; } BOOL CanCloseFrame(CFrameWnd*) override { return TRUE; } COleClientItem* OnFindEmbeddedItem(LPCTSTR) { return 0; } };
 IMPLEMENT_DYNCREATE(Doc, COleDocument)
-struct View : CView { DECLARE_DYNCREATE(View) void OnDraw(CDC*) override {} };
+struct View : CView { DECLARE_DYNCREATE(View)
+#ifdef OLEMAPS
+  const AFX_OLECMDMAP* GetCommandMap() const override { return MapFor("view", nullptr); }
+  BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id > 400 && id < 420) { Log("view.cmd(%u,%x)", id, c); if (viewCmd) { int r = viewCmd(id, c, e, i); if (r >= 0) return r; } } return CView::OnCmdMsg(id, c, e, i); }
+#endif
+  void OnDraw(CDC*) override {} };
 IMPLEMENT_DYNCREATE(View, CView)
 inline bool logFrames = true;
 template<class Base> struct FrameT : Base {
+#ifdef OLEMAPS
+  const AFX_OLECMDMAP* GetCommandMap() const override { return MapFor(who, nullptr); }
+#endif
+ 
     HMENU menu = 0; const char* who = "main"; CToolBar bar; CStatusBar status; bool bars = false; int negotiate = -1; bool destroyed = false;
     BOOL PreCreateWindow(CREATESTRUCT& cs) override { if (menu) cs.hMenu = menu; return Base::PreCreateWindow(cs); }
     void OnUpdateFrameMenu(HMENU h) override { if (logFrames) Log("%s.UpdateMenu(%s)", who, h ? MenuText(h).c_str() : "null"); if constexpr (std::is_base_of_v<CMDIChildWnd, Base>) this->CFrameWnd::OnUpdateFrameMenu(h); else Base::OnUpdateFrameMenu(h); }
@@ -112,12 +135,17 @@ template<class Base> struct FrameT : Base {
     void ActivateFrame(int n) override { if (logFrames) Log("%s.ActivateFrame(%d)", who, n); Base::ActivateFrame(n); } void ExitHelpMode() override { Log("%s.ExitHelp", who); Base::ExitHelpMode(); }
     void PostNcDestroy() override { destroyed = true; } void DelayUpdateFrameMenu(HMENU h) override { if (logFrames) Log("%s.DelayMenu(%d)", who, h != 0); Base::DelayUpdateFrameMenu(h); }
     BOOL OnCommand(WPARAM w, LPARAM l) override { BOOL r = Base::OnCommand(w, l); Log("%s.Command(%d,%x)=%d", who, LOWORD(w), HIWORD(w), r); return r; } bool logPre = false; BOOL PreTranslateMessage(MSG* m) override { if (logPre) Log("%s.Pre", who); BOOL r = Base::PreTranslateMessage(m); if (logPre) Log("=%d", r); return r; } HACCEL GetDefaultAccelerator() override { HACCEL h = Base::GetDefaultAccelerator(); if (logPre) Log("%s.DefAccel(%d)", who, h != 0); return h; }
-    CWnd* GetMessageBar() override { if (logFrames) Log("%s.MessageBar", who); return Base::GetMessageBar(); }
-    BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id == 0xE1FF) Log("%s.cmd %x %d", who, id, c); return Base::OnCmdMsg(id, c, e, i); }
+    CWnd* messageBar = 0; CWnd* GetMessageBar() override { if (logFrames) Log("%s.MessageBar", who); return messageBar ? messageBar : Base::GetMessageBar(); }
+    BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id > 400 && id < 420) Log("%s.cmd(%u,%x)", who, id, c); return Base::OnCmdMsg(id, c, e, i); }
     void Members() { printf("%s: m_hMenuDefault%d help%d border%s hook%d accel%d enabled%d\n", who, this->m_hMenuDefault == menu, this->m_bHelpMode, R(this->m_rectBorder).c_str(), this->m_pNotifyHook != 0, this->m_hAccelTable != 0, ::IsWindowEnabled(this->m_hWnd)); }
 };
 inline HMENU MakeMenu(std::vector<const wchar_t*> names, int base) { HMENU m = CreateMenu(); for (auto n : names) { HMENU p = CreatePopupMenu(); AppendMenuW(p, MF_STRING, base++, L"item"); AppendMenuW(m, MF_POPUP, (UINT_PTR)p, n); } return m; }
-struct App : CWinAppEx { BOOL InitInstance() override { SetRegistryKey(L"OpenMFCtest"); return TRUE; } DECLARE_MESSAGE_MAP() }; inline App app;
+struct App : CWinAppEx {
+#ifdef OLEMAPS
+  const AFX_OLECMDMAP* GetCommandMap() const override { return MapFor("app", nullptr); }
+  BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id > 400 && id < 420) Log("app.cmd(%u,%x)", id, c); return CWinAppEx::OnCmdMsg(id, c, e, i); }
+#endif
+  BOOL InitInstance() override { SetRegistryKey(L"OpenMFCtest"); return TRUE; } DECLARE_MESSAGE_MAP() }; inline App app;
 BEGIN_MESSAGE_MAP(App, CWinAppEx)
 ON_COMMAND(ID_CONTEXT_HELP, &App::OnContextHelp)
 ON_COMMAND(ID_HELP, &App::OnHelp)

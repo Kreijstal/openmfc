@@ -14,9 +14,7 @@ int main() {
     a.RegisterTaskbarTab(&a); P("proxy %d\n", a.m_tabProxyWnd.m_hWnd != 0);
     typedef void (*Fn)(void*, WPARAM, LPARAM); auto live = (Fn)::GetProcAddress(d, (LPCSTR)11006); auto thumb = (Fn)::GetProcAddress(d, (LPCSTR)11008);
     P("exports %d %d\n", live != 0, thumb != 0);
-    P("via proxy\n"); a.m_tabProxyWnd.SendMessage(0x323, 0, MAKELONG(60, 100)); a.m_tabProxyWnd.SendMessage(0x326);
-    struct G : CMDIChildWndEx { using CMDIChildWndEx::GetTaskbarPreviewWnd; }; CWnd* w = (a.*(&G::GetTaskbarPreviewWnd))(); P("preview wnd %s\n", w == &a ? "child" : w ? "other" : "null"); { CWnd v; v.Create(L"STATIC", L"v", WS_CHILD | WS_VISIBLE, CRect(0, 0, 50, 40), &a, AFX_IDW_PANE_FIRST); w = (a.*(&G::GetTaskbarPreviewWnd))(); P("preview wnd %s\n", w == &a ? "child" : w == &v ? "pane" : w ? "other" : "null"); a.m_tabProxyWnd.SendMessage(0x323, 0, MAKELONG(60, 100)); a.m_tabProxyWnd.SendMessage(0x326); v.DestroyWindow(); }
+    struct G : CMDIChildWndEx { using CMDIChildWndEx::GetTaskbarPreviewWnd; }; CWnd* w = (a.*(&G::GetTaskbarPreviewWnd))(); P("preview wnd %s\n", w == &a ? "child" : w ? "other" : "null"); { CWnd v; v.Create(L"STATIC", L"v", WS_CHILD | WS_VISIBLE, CRect(0, 0, 50, 40), &a, AFX_IDW_PANE_FIRST); w = (a.*(&G::GetTaskbarPreviewWnd))(); P("preview wnd %s\n", w == &a ? "child" : w == &v ? "pane" : w ? "other" : "null"); a.m_tabProxyWnd.SendMessage(0x323, 0, MAKELONG(60, 100)); a.m_tabProxyWnd.SendMessage(0x326); a.SetFocus(); P("child calls\n");for (LPARAM l : {(LPARAM)0, (LPARAM)MAKELONG(60, 100), (LPARAM)MAKELONG(200, 0)}) { P("live %llx\n", (ULONGLONG)l); if (live) live(&a, 0, l); P("thumb\n"); if (thumb) thumb(&a, 0, l); } v.DestroyWindow(); }
     fflush(stdout);
-    for (LPARAM l : {(LPARAM)0, (LPARAM)MAKELONG(60, 100), (LPARAM)MAKELONG(200, 0)}) { P("live %llx\n", (ULONGLONG)l); if (live) live(&a, 0, l); P("thumb\n"); if (thumb) thumb(&a, 0, l); }
     a.DestroyWindow(); f.DestroyWindow(); End();
 }

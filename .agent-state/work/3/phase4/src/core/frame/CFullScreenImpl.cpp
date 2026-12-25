@@ -225,7 +225,8 @@ extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXPEAVCFrameWnd_
     SetRedraw(window, false);
     ::GetWindowRect(window, self->m_rectFramePrev);
     self->m_strRegSection = app->GetRegistryBase();
-    HiddenBars hidden{self, app->SaveState(self->m_strRegSection, self->m_pImpl) != FALSE, {}};
+    const bool hasRegistry = app->m_pszRegistryKey && app->m_pszProfileName;
+    HiddenBars hidden{self, hasRegistry && app->SaveState(self->m_strRegSection, self->m_pImpl), {}};
     for (HWND pane : Panes(*frame, !self->m_bShowMenu))
         hidden.panes.push_back({pane, IsShown(PaneOf(pane)), PaneOf(pane)->IsDocked() != FALSE});
     Hidden().push_back(std::move(hidden));

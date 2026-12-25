@@ -1,7 +1,7 @@
 From 3cb497ab03929f56674d0319280240f3f08299d4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 01:53:34 +0000
-Subject: [PATCH] Rewrite the main MDI window of the feature pack
+Subject: [PATCH 1/2] Rewrite the main MDI window of the feature pack
 
 CMDIFrameWndEx has its public members inside the object, so that the inline
 functions of the header work: GetMDITabs no longer crashes a program and

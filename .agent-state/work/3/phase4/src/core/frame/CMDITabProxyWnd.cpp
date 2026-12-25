@@ -75,6 +75,12 @@ SIZE ClientSize(const CWnd* window) {
     return {client.right, client.bottom};
 }
 
+// A document without a view shows itself.
+CWnd* PreviewWindow(CMDIChildWndEx& document) {
+    auto* window = document.GetTaskbarPreviewWnd();
+    return window ? window : &document;
+}
+
 CMDIFrameWndEx* MainFrame(const CMDIChildWndEx* document) {
     auto* frame = document ? impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(document) : nullptr;
     return frame && frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)) ? static_cast<CMDIFrameWndEx*>(frame) : nullptr;
@@ -100,7 +106,7 @@ BOOL CMDITabProxyWnd::IsMDIChildActive() const {
 // A picture of the document that fits into the given size and keeps its proportions.
 HBITMAP CMDITabProxyWnd::GetClientBitmap(int width, int height, BOOL thumbnail) {
     if (!m_pRelatedMDIChildFrame || width <= 0 || height <= 0) return nullptr;
-    auto* window = m_pRelatedMDIChildFrame->GetTaskbarPreviewWnd();
+    auto* window = PreviewWindow(*m_pRelatedMDIChildFrame);
     const SIZE full = ClientSize(window);
     if (full.cx <= 0 || full.cy <= 0) return nullptr;
 
@@ -149,7 +155,7 @@ BOOL CMDITabProxyWnd::OnSendIconicLivePreviewBitmap() {
     if (!m_pRelatedMDIChildFrame) return FALSE;
     CPoint position(0, 0);
     Bitmap picture(m_pRelatedMDIChildFrame->OnGetIconicLivePreviewBitmap(IsMDIChildActive(), position));
-    const auto* window = picture ? nullptr : m_pRelatedMDIChildFrame->GetTaskbarPreviewWnd();
+    const auto* window = picture ? nullptr : PreviewWindow(*m_pRelatedMDIChildFrame);
     const SIZE size = ClientSize(window);
     if (window) {
         if (const auto* frame = MainFrame(m_pRelatedMDIChildFrame))

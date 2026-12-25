@@ -261,12 +261,11 @@ extern "C" int MS_ABI impl__InsertPane_CFrameWndEx__QEAAHPEAVCBasePane__0H_Z(
 extern "C" int MS_ABI impl__AddPane_CFrameWndEx__QEAAHPEAVCBasePane__H_Z(
     CFrameWndEx* pThis, CBasePane* pBar, int bSelect) {
     if (!pThis || !pBar) return FALSE;
-    if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ())) {
-        openmfc_CFrameImpl_SetRibbonBar(&pThis->m_Impl, static_cast<CMFCRibbonBar*>(pBar));
-    }
-    if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ())) {
+    // A ribbon status bar is a ribbon bar as well.
+    if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ()))
         openmfc_CFrameImpl_SetRibbonStatusBar(&pThis->m_Impl, pBar);
-    }
+    else if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ()))
+        openmfc_CFrameImpl_SetRibbonBar(&pThis->m_Impl, static_cast<CMFCRibbonBar*>(pBar));
     return impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
         pThis->GetDockingManager(), pBar, bSelect, FALSE, FALSE);
 }
@@ -760,6 +759,7 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWndEx__UEAAHPEAUtagMSG___Z
 // Symbol: ?RecalcLayout@CFrameWndEx@@UEAAXH@Z
 extern "C" void MS_ABI impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(CFrameWndEx* pThis, int bNotify) {
     if (!pThis || !pThis->m_hWnd) return;
+    pThis->GetInPlaceActiveItem();    // a program that overrides it expects the call with each layout
     pThis->CFrameWnd::RecalcLayout(bNotify);
     pThis->m_dockManager.RecalcLayout(bNotify);
     pThis->AdjustClientArea();

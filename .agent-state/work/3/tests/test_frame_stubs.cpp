@@ -318,7 +318,7 @@ void checkTaskbar(void* app, void* frame, void* child, HWND window) {
     CHECK(invalidate(child));
     clip(child, TRUE);
     load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicLivePreviewBitmap@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, 0);
-    load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicThumbnail@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, 0);
+    load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicThumbnail@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, MAKELPARAM(60, 100));
     CHECK(paints == 2);
     unreg(child, TRUE);
     CHECK(!IsWindow(proxy) && !registered(child) && !invalidate(child) && count(frame) == 0);
