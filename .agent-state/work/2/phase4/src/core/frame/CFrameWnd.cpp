@@ -35,6 +35,8 @@ extern "C" void MS_ABI impl__HideApplication_CWinApp__QEAAXXZ(CWinApp*);
 extern "C" void MS_ABI impl__AfxPostQuitMessage__YAXH_Z(int);
 extern "C" void MS_ABI impl__CloseAllDocuments_CWinApp__QEAAXH_Z(CWinApp*, int);
 
+extern "C" ITaskbarList3* MS_ABI impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskbarList3__XZ(CWinApp*);
+
 namespace {
 using namespace openmfc::detail::frame;
 
@@ -68,6 +70,7 @@ using openmfc::detail::frame::ControlBars;
 extern "C" void impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z();
 extern "C" void impl__OnPopMessageString_CFrameWnd__IEAA_J_K_J_Z();
 extern "C" void impl__OnHelpPromptAddr_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_CFrameWnd__IEAAXXZ(CFrameWnd*);
 extern "C" void impl__OnEnterIdle_CFrameWnd__IEAAXIPEAVCWnd___Z();
 extern "C" void impl__OnHScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z();
 extern "C" void impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z();
@@ -98,22 +101,22 @@ extern "C" void impl__OnDDEInitiate_CFrameWnd__IEAAXPEAVCWnd__II_Z();
 extern "C" void impl__OnDDEExecute_CFrameWnd__IEAAXPEAVCWnd__PEAX_Z();
 extern "C" void impl__OnDDETerminate_CFrameWnd__IEAAXPEAVCWnd___Z();
 OPENMFC_BEGIN_MESSAGE_MAP(CFrameWnd, CWnd)
-    ON_WM_SIZE()
-    ON_WM_CLOSE()
     OPENMFC_MAP_ENTRY(WM_INITMENU, 0, 0, 0, AfxSig_v_M_v, &ThisClass::OnInitMenu)
     OPENMFC_MAP_ENTRY(WM_INITMENUPOPUP, 0, 0, 0, AfxSig_v_M_ub, &ThisClass::OnInitMenuPopup)
     OPENMFC_MAP_ENTRY(WM_MENUSELECT, 0, 0, 0, AfxSig_v_uu_M, &ThisClass::OnMenuSelect)
-    ON_MESSAGE(0x0363, &ThisClass::OnIdleUpdateCmdUIMessage)
-    ON_MESSAGE(0x0362, &ThisClass::OnSetMessageString)
     OPENMFC_EXPORTED_HANDLER(WM_MENUCHAR, 0, 0, 0, AfxSig_l_uu_M, impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z)
     OPENMFC_EXPORTED_HANDLER(0x375, 0, 0, 0, AfxSig_l_w_l, impl__OnPopMessageString_CFrameWnd__IEAA_J_K_J_Z)
+    ON_MESSAGE(0x362, &ThisClass::OnSetMessageString)
     OPENMFC_EXPORTED_HANDLER(0x376, 0, 0, 0, AfxSig_l_w_l, impl__OnHelpPromptAddr_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x363, 0, 0, 0, AfxSig_v_v_v, impl__OnIdleUpdateCmdUI_CFrameWnd__IEAAXXZ)
     OPENMFC_EXPORTED_HANDLER(WM_ENTERIDLE, 0, 0, 0, AfxSig_v_u_W, impl__OnEnterIdle_CFrameWnd__IEAAXIPEAVCWnd___Z)
     OPENMFC_EXPORTED_HANDLER(WM_HSCROLL, 0, 0, 0, AfxSig_SCROLL, impl__OnHScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z)
     OPENMFC_EXPORTED_HANDLER(WM_VSCROLL, 0, 0, 0, AfxSig_SCROLL, impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z)
     OPENMFC_EXPORTED_HANDLER(WM_SETFOCUS, 0, 0, 0, AfxSig_v_W_v, impl__OnSetFocus_CFrameWnd__IEAAXPEAVCWnd___Z)
     OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnCreate_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z)
     OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CFrameWnd__IEAAXXZ)
+    ON_WM_CLOSE()
+    ON_WM_SIZE()
     OPENMFC_EXPORTED_HANDLER(WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CFrameWnd__IEAAHPEAVCDC___Z)
     OPENMFC_EXPORTED_HANDLER(WM_ACTIVATE, 0, 0, 0, AfxSig_ACTIVATE, impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z)
     OPENMFC_EXPORTED_HANDLER(WM_NCACTIVATE, 0, 0, 0, AfxSig_b_b_v, impl__OnNcActivate_CFrameWnd__IEAAHH_Z)
@@ -166,7 +169,7 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFrameWnd__UEBAPEAUCRunti
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CFrameWnd__KAPEBUAFX_MSGMAP__XZ() {
     return CFrameWnd::GetThisMessageMap();
 }
-// Native command routing lives in core/runtime/CommandRouting.cpp.
+// Command routing lives in core/runtime/CommandRouting.cpp.
 // Symbol: ?OnCommand@CFrameWnd@@MEAAH_K_J@Z
 // CFrameWnd::OnCommand
 extern "C" int MS_ABI impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(CFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
@@ -566,9 +569,7 @@ void CFrameWnd::OnClose() {
             impl__AfxPostQuitMessage__YAXH_Z(0);
             return;
         }
-        document = GetActiveDocument();
-    }
-    if (document && document->m_bAutoDelete) {
+    } else if (document && document->m_bAutoDelete) {
         if (!HasOtherFrame(document, this)) {
             document->OnCloseDocument();
             return;
@@ -727,6 +728,11 @@ void CFrameWnd::OnEnable(int bEnable) {
     if (bEnable && (m_nFlags & stayActive)) SendMessage(WM_NCACTIVATE, TRUE);
     NotifyFloatingWindows(bEnable ? floatEnable : floatDisable);
 }
+// Whether the restart manager ends the program, for example to replace its files.
+static bool IsRestart() {
+    const MSG* message = CWnd::GetCurrentMessage();
+    return message && (message->lParam & ENDSESSION_CLOSEAPP);
+}
 void CFrameWnd::OnEndSession(int bEnding) {
     auto* app = AfxGetApp();
     if (!bEnding || !app || app->m_pMainWnd != this) return;
@@ -784,6 +790,8 @@ void CFrameWnd::OnIdleUpdateCmdUI() {
     if (m_nIDTracking != m_nIDLastMessage) ::SendMessageW(m_hWnd, 0x0362, m_nIDTracking, 0);
     flags = 0;
 }
+
+// In the form of ON_MESSAGE, for COleIPFrameWnd.
 LRESULT CFrameWnd::OnIdleUpdateCmdUIMessage(WPARAM, LPARAM) {
     OnIdleUpdateCmdUI();
     return 0;
@@ -854,11 +862,6 @@ void CFrameWnd::OnPaletteChanged(CWnd* pFocusWnd) {
 __int64 CFrameWnd::OnPopMessageString(unsigned __int64 wParam, __int64 lParam) {
     if (m_nFlags & ignorePopMessage) return 0;
     return SendMessage(messageSetMessageString, wParam, lParam);
-}
-// Whether the restart manager ends the program, for example to replace its files.
-static bool IsRestart() {
-    const MSG* message = CWnd::GetCurrentMessage();
-    return message && message->lParam == ENDSESSION_CLOSEAPP;
 }
 int CFrameWnd::OnQueryEndSession() {
     auto* app = AfxGetApp();
@@ -1125,99 +1128,32 @@ void CFrameWnd::SetMessageText(unsigned int nStringID) { SendMessage(messageSetM
 void CFrameWnd::SetMessageText(const wchar_t* lpszText) {
     SendMessage(messageSetMessageString, 0, reinterpret_cast<LPARAM>(lpszText));
 }
-void CFrameWnd::SetProgressBarPosition(int nPos) {
-    if (!m_hWnd) {
-        return;
-    }
-
-    auto& state = GetFrameRuntimeState(this);
-    int minPos = state.progressMin;
-    int maxPos = state.progressMax;
-    if (maxPos < minPos) {
-        int tmp = minPos;
-        minPos = maxPos;
-        maxPos = tmp;
-    }
-    if (nPos < minPos) {
-        nPos = minPos;
-    } else if (nPos > maxPos) {
-        nPos = maxPos;
-    }
-    state.progressPos = nPos;
-
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return;
-    }
-    ULONGLONG total = (maxPos > minPos) ? static_cast<ULONGLONG>(maxPos - minPos) : 1;
-    ULONGLONG completed = static_cast<ULONGLONG>(nPos - minPos);
-    taskbar->SetProgressValue(m_hWnd, completed, total);
-    taskbar->Release();
+// The button of the program in the taskbar.
+static ITaskbarList3& Taskbar() {
+    auto* app = AfxGetApp();
+    auto* taskbar = app ? impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskbarList3__XZ(app) : nullptr;
+    if (!taskbar) AfxThrowInvalidArgException();   // the application does not use it
+    return *taskbar;
 }
 void CFrameWnd::SetProgressBarRange(int nLower, int nUpper) {
-    auto& state = GetFrameRuntimeState(this);
-    if (nLower <= nUpper) {
-        state.progressMin = nLower;
-        state.progressMax = nUpper;
-    } else {
-        state.progressMin = nUpper;
-        state.progressMax = nLower;
-    }
-
-    if (!m_hWnd) {
-        return;
-    }
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return;
-    }
-    ULONGLONG total = (state.progressMax > state.progressMin)
-        ? static_cast<ULONGLONG>(state.progressMax - state.progressMin)
-        : 1ULL;
-    taskbar->SetProgressValue(m_hWnd,
-                              static_cast<ULONGLONG>(state.progressPos - state.progressMin),
-                              total);
-    taskbar->Release();
+    m_retailTail.m_nProgressBarRangeMin = nLower;
+    m_retailTail.m_nProgressBarRangeMax = nUpper;
 }
-void CFrameWnd::SetProgressBarState(TBPFLAG tbpFlags) {
-    if (!m_hWnd) {
-        return;
-    }
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return;
-    }
-    taskbar->SetProgressState(m_hWnd, tbpFlags);
-    taskbar->Release();
+void CFrameWnd::SetProgressBarPosition(int nPos) {
+    const int low = m_retailTail.m_nProgressBarRangeMin, high = m_retailTail.m_nProgressBarRangeMax;
+    Taskbar().SetProgressValue(m_hWnd, static_cast<LONGLONG>(nPos) - low, static_cast<LONGLONG>(high) - low);
 }
-int CFrameWnd::SetTaskbarOverlayIcon(unsigned int nTaskbarButtonCreatedMsg, const wchar_t* lpszDescription) {
-    if (!m_hWnd) {
-        return FALSE;
-    }
-    if (nTaskbarButtonCreatedMsg) {
-        UINT taskbarMsg = ::RegisterWindowMessageW(L"TaskbarButtonCreated");
-        if (nTaskbarButtonCreatedMsg != taskbarMsg) {
-            return TRUE;
-        }
-    }
+void CFrameWnd::SetProgressBarState(TBPFLAG tbpFlags) { Taskbar().SetProgressState(m_hWnd, tbpFlags); }
 
-    HICON hIcon = reinterpret_cast<HICON>(::SendMessageW(m_hWnd, WM_GETICON, ICON_SMALL, 0));
-    if (!hIcon) {
-        hIcon = reinterpret_cast<HICON>(::GetClassLongPtrW(m_hWnd, GCLP_HICON));
-    }
-    return SetTaskbarOverlayIcon(hIcon, lpszDescription);
+int CFrameWnd::SetTaskbarOverlayIcon(unsigned int nIDResource, const wchar_t* lpszDescription) {
+    const wchar_t* name = MAKEINTRESOURCEW(nIDResource);
+    const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_GROUP_ICON);
+    const auto icon = static_cast<HICON>(::LoadImageW(module, name, IMAGE_ICON,
+        ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+    return icon && SetTaskbarOverlayIcon(icon, lpszDescription);
 }
 int CFrameWnd::SetTaskbarOverlayIcon(HICON hIcon, const wchar_t* lpszDescription) {
-    if (!m_hWnd) {
-        return FALSE;
-    }
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return FALSE;
-    }
-    HRESULT hr = taskbar->SetOverlayIcon(m_hWnd, hIcon, lpszDescription);
-    taskbar->Release();
-    return SUCCEEDED(hr) ? TRUE : FALSE;
+    return SUCCEEDED(Taskbar().SetOverlayIcon(m_hWnd, hIcon, lpszDescription));
 }
 // Hides the visible windows that belong to the frame, and shows them again.
 void CFrameWnd::ShowOwnedWindows(int bShow) {

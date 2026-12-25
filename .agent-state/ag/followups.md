@@ -146,3 +146,4 @@ CView::OnActivateFrame is not called when a frame is activated; frame title upda
 View batch untested: printing to a file, OLE in-place preview, rich edit pagination on real Windows, preview toolbar at high DPI; onAfterOpenDocument in DocviewSupport.cpp/CSingleDocTemplate.cpp
 CFrameWnd::m_bFrameOwnsView is unused now; m_retailTail and +0x comments left in include/openmfc, CMFCToolBar.cpp, CHtmlEditCtrl.cpp
 Classic docking batch untested: several monitors, high DPI, right-to-left frames, REBARBANDINFO size with common controls 6.10, icon size clipping in CDockState
+MDI groups batch: after closing an inactive document the active one differs in one case; icons off/on changes the colour of the first image; taskbar tab functions and detached tabs untested; OnUpdateTabs not mapped (message unknown); CMDIChildWndEx::PreCreateWindow must remove the caption in groups

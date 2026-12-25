@@ -1,6 +1,3 @@
-phase4/src/core/controlbar/CDockContext.cpp
-phase4/src/core/controlbar/CReBar.cpp
-phase4/src/core/controlbar/CDockState.cpp
-phase4/src/core/controlbar/COleResizeBar.cpp
-phase4/src/core/controlbar/CDockContextLifetime.cpp
-phase4/src/core/controlbar/Thunks.cpp
+phase4/src/core/frame/CMDIChildWndEx.cpp
+phase4/src/core/frame/CMDITabProxyWnd.cpp
+phase4/src/core/frame/CFrameWndEx.cpp

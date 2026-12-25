@@ -1,9 +1,0 @@
-#include "docklog.h"
-#include <afxadv.h>
-int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); 
- Frame f; F=&f; lg=false; f.Create(0,L"f",WS_OVERLAPPEDWINDOW,CRect(100,100,700,500)); FH=f; app.m_pMainWnd=&f; f.EnableDocking(CBRS_ALIGN_ANY); f.ShowWindow(SW_SHOW);
- DWORD ts[]={0,CBRS_SIZE_DYNAMIC,CBRS_SIZE_FIXED,CBRS_FLOAT_MULTI,CBRS_FLOAT_MULTI|CBRS_SIZE_DYNAMIC};
- for(DWORD x:{0L,CBRS_SIZE_DYNAMIC})for(DWORD y:{0L,CBRS_SIZE_DYNAMIC,CBRS_FLOAT_MULTI|CBRS_SIZE_DYNAMIC}){ Bar a,b; Make(a,f,401,CBRS_TOP|x); a.EnableDocking(CBRS_ALIGN_ANY|(x&CBRS_FLOAT_MULTI)); Make(b,f,402,CBRS_TOP|y); b.EnableDocking(CBRS_ALIGN_ANY|(y&CBRS_FLOAT_MULTI)); f.DockControlBar(&b); f.FloatControlBar(&a,CPoint(300,300)); CDockBar*d=a.m_pDockBar; CFrameWnd*m=a.GetParentFrame(); printf("%lx+%lx: %lx %lx",x,y,d->m_dwStyle,m->GetStyle()); f.DockControlBar(&b,d); printf(" dock %lx %lx",d->m_dwStyle,m->GetStyle()); f.DockControlBar(&b); f.ReDockControlBar(&b,d); printf(" redock %lx %lx",d->m_dwStyle,m->GetStyle());
-   f.DockControlBar(&b); CMiniDockFrameWnd*n=f.CreateFloatingFrame(CBRS_ALIGN_TOP); printf(" | new %lx %lx",n->m_wndDockBar.m_dwStyle,n->GetStyle()); CControlBarInfo i; i.m_bVisible=TRUE; i.m_arrBarID.Add(0); i.m_arrBarID.Add(402); i.m_arrBarID.Add(0); n->m_wndDockBar.SetBarInfo(&i,&f); printf(" set %lx %lx",n->m_wndDockBar.m_dwStyle,n->GetStyle()); i.m_arrBarID.InsertAt(1,401); n->m_wndDockBar.SetBarInfo(&i,&f); printf(" both %lx %lx\n",n->m_wndDockBar.m_dwStyle,n->GetStyle()); }
- { Bar a; Make(a,f,401,CBRS_TOP|CBRS_SIZE_DYNAMIC); a.EnableDocking(CBRS_ALIGN_ANY|CBRS_FLOAT_MULTI); CDockBar*t=(CDockBar*)f.GetControlBar(AFX_IDW_DOCKBAR_LEFT); CControlBarInfo i; i.m_arrBarID.Add(0); i.m_arrBarID.Add(401); i.m_arrBarID.Add(0); t->SetBarInfo(&i,&f); printf("left %lx frame %lx\n",t->m_dwStyle,f.GetStyle()); }
- TerminateProcess(GetCurrentProcess(),0); }

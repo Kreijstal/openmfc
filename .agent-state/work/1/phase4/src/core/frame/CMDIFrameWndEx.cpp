@@ -5,6 +5,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/FrameImplSupport.h"
+#include "detail/FrameLifetimeSupport.h"
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MDIClientSupport.h"
@@ -16,6 +17,8 @@
 
 #include <cstddef>
 #include <cstring>
+#include <mutex>
+#include <optional>
 #include <vector>
 
 // ---- exports of other files ------------------------------------------------
@@ -115,6 +118,9 @@ extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUC
 extern "C" int impl__m_bCustomizeMode_CMFCToolBar__1HA;
 extern "C" void MS_ABI impl__AddCommandUsage_CMFCToolBar__SAXI_Z(UINT);
 extern "C" void MS_ABI impl__SetHelpMode_CMFCToolBar__SAXH_Z(int);
+extern "C" void MS_ABI impl__SetMaximizeMode_CMFCMenuBar__QEAAXHPEAVCWnd__H_Z(CMFCMenuBar*, int, CWnd*, int);
+extern "C" void MS_ABI impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(CMFCRibbonBar*, int, CWnd*);
+extern "C" void MS_ABI impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(CMFCRibbonBar*, CWnd*);
 extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 extern "C" int MS_ABI impl__InvokeTool_CUserToolsManager__QEAAHI_Z(void*, UINT);
 extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
@@ -293,9 +299,11 @@ extern "C" void MS_ABI impl__AddDockSite_CMDIFrameWndEx__QEAAXXZ(CMDIFrameWndEx*
 extern "C" int MS_ABI impl__AddPane_CMDIFrameWndEx__QEAAHPEAVCBasePane__H_Z(
     CMDIFrameWndEx* pThis, CBasePane* pBar, int bSelect) {
     if (!pThis || !pBar) return FALSE;
-    if (auto* ribbon = As<CMFCRibbonBar>(pBar)) openmfc_CFrameImpl_SetRibbonBar(pThis->m_frameImpl, ribbon);
+    // A ribbon status bar is also a kind of ribbon.
     if (pBar->IsKindOf(impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ()))
         openmfc_CFrameImpl_SetRibbonStatusBar(pThis->m_frameImpl, pBar);
+    else if (auto* ribbon = As<CMFCRibbonBar>(pBar))
+        openmfc_CFrameImpl_SetRibbonBar(pThis->m_frameImpl, ribbon);
     return impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(&pThis->m_dockManager, pBar, bSelect, FALSE, FALSE);
 }
 // Symbol: ?InsertPane@CMDIFrameWndEx@@QEAAHPEAVCBasePane@@0H@Z
@@ -349,7 +357,10 @@ extern "C" void MS_ABI impl__ShowPane_CMDIFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
 }
 // Symbol: ?OnShowPanes@CMDIFrameWndEx@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnShowPanes_CMDIFrameWndEx__UEAAHH_Z(CMDIFrameWndEx* pThis, int bShow) {
-    return pThis && pThis->m_dockManager.ShowPanes(bShow);
+    if (!pThis) return FALSE;
+    const BOOL changed = pThis->m_dockManager.ShowPanes(bShow);
+    pThis->AdjustDockingLayout(nullptr);
+    return changed;
 }
 // Symbol: ?OnMoveMiniFrame@CMDIFrameWndEx@@UEAAHPEAVCWnd@@@Z
 extern "C" int MS_ABI impl__OnMoveMiniFrame_CMDIFrameWndEx__UEAAHPEAVCWnd___Z(
@@ -436,6 +447,7 @@ CMDIChildWndEx* CMDIFrameWndEx::ControlBarToTabbedDocument(CDockablePane* pane) 
         return document;
     const CString title = TextOf(pane->m_hWnd);
     auto* document = new CMDIChildWndEx;    // deletes itself with its window
+    frameimpl::Title(document) = title;      // for the captions of a window without CDocument
     if (!document->Create(nullptr, title, WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW | FWS_ADDTOTITLE | FWS_PREFIXTITLE,
             *static_cast<LPCRECT>(CFrameWnd::rectDefault), this)) return nullptr;
     document->AddTabbedPane(pane);
@@ -448,8 +460,23 @@ extern "C" CMDIChildWndEx* MS_ABI impl__ControlBarToTabbedDocument_CMDIFrameWndE
     return pThis ? pThis->CMDIFrameWndEx::ControlBarToTabbedDocument(pBar) : nullptr;
 }
 
+namespace {
+// The size that a docked pane had before it became a document.
+std::optional<CSize> DockedSize(const CDockablePane& pane) {
+    std::lock_guard<std::mutex> lock(g_paneCoreStateMutex_Mfccore);
+    const auto state = g_paneCoreState_Mfccore.find(&pane);
+    if (state == g_paneCoreState_Mfccore.end() || !state->second.floatRestore) return std::nullopt;
+    return CRect(state->second.floatRestore->bounds).Size();
+}
+}
+
 BOOL CMDIFrameWndEx::TabbedDocumentToControlBar(CMDIChildWndEx* document) {
-    if (!document || !document->RestoreTabbedPane(TRUE)) return FALSE;
+    auto* pane = document ? document->GetTabbedPane() : nullptr;
+    if (!pane) return FALSE;
+    const auto size = DockedSize(*pane);
+    if (!document->RestoreTabbedPane(TRUE)) return FALSE;
+    if (size) ::SetWindowPos(pane->m_hWnd, nullptr, 0, 0, size->cx, size->cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    pane->ShowPane(TRUE, FALSE, FALSE);
     document->DestroyWindow();
     return TRUE;
 }
@@ -607,6 +634,16 @@ bool HasMoreWindowsItem(HMENU menu) {
     return ::GetMenuState(menu, moreWindowsCommand, MF_BYCOMMAND) != UINT(-1);
 }
 
+bool HasVisibleRibbon(const CMDIFrameWndEx& frame) {
+    const auto* ribbon = frameimpl::GetRibbon(frame.m_frameImpl);
+    return ribbon && (ribbon->GetStyle() & WS_VISIBLE);
+}
+
+bool IsEditingInPlace(CMDIFrameWndEx& frame) {
+    auto* item = frame.GetInPlaceActiveItem();
+    return item && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(item);
+}
+
 // The item is added to the menu with the commands for windows, always or when that menu
 // cannot list all documents.
 void AddWindowsDialogItem(CMDIFrameWndEx& frame, CMFCPopupMenu& popup) {
@@ -655,7 +692,9 @@ BOOL CMDIFrameWndEx::OnShowCustomizePane(CMFCPopupMenu* menu, UINT toolbar) {
 
 // Symbol: ?OnSetMenu@CMDIFrameWndEx@@MEAAHPEAUHMENU__@@@Z
 extern "C" int MS_ABI impl__OnSetMenu_CMDIFrameWndEx__MEAAHPEAUHMENU_____Z(CMDIFrameWndEx* pThis, HMENU hMenu) {
-    return pThis && frameimpl::SetMenu(pThis->m_frameImpl, hMenu, true);
+    // The menu of an object that is edited in place belongs to the frame window itself.
+    if (!pThis || IsEditingInPlace(*pThis)) return FALSE;
+    return frameimpl::SetMenu(pThis->m_frameImpl, hMenu, true) || HasVisibleRibbon(*pThis);
 }
 // Symbol: ?OnUpdateFrameMenu@CMDIFrameWndEx@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWndEx__UEAAXPEAUHMENU_____Z(CMDIFrameWndEx* pThis, HMENU hMenuAlt) {
@@ -664,6 +703,18 @@ extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWndEx__UEAAXPEAUHMENU___
 
 void CMDIFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) {
     impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(this, hMenuAlt);
+    if (frameimpl::HasVisibleMenuBar(m_frameImpl) || HasVisibleRibbon(*this))
+        SetMenu(IsEditingInPlace(*this) ? CMenu::FromHandle(hMenuAlt) : nullptr);
+
+    // The menu bar and the ribbon show the buttons of a maximized document.
+    BOOL maximized = FALSE;
+    CWnd* document = MDIGetActive(&maximized);
+    if (auto* bar = frameimpl::GetMenuBar(m_frameImpl))
+        impl__SetMaximizeMode_CMFCMenuBar__QEAAXHPEAVCWnd__H_Z(bar, maximized, document, TRUE);
+    if (auto* ribbon = frameimpl::GetRibbon(m_frameImpl)) {
+        impl__SetActiveMDIChild_CMFCRibbonBar__QEAAXPEAVCWnd___Z(ribbon, document);
+        impl__SetMaximizeMode_CMFCRibbonBar__QEAAXHPEAVCWnd___Z(ribbon, maximized, document);
+    }
 }
 
 // Symbol: ?GetWindowMenuPopup@CMDIFrameWndEx@@MEAAPEAUHMENU__@@PEAU2@@Z
@@ -681,16 +732,20 @@ extern "C" __int64 MS_ABI impl__OnMenuChar_CMDIFrameWndEx__IEAA_JIIPEAVCMenu___Z
     if (impl__OnMenuChar_CFrameImpl__IEAAHI_Z(pThis->m_frameImpl, nChar)) return MAKELRESULT(0, MNC_EXECUTE);
     return impl__OnMenuChar_CMDIFrameWnd__IEAA_JIIPEAVCMenu___Z(pThis, nChar, nFlags, pMenu);
 }
+// The empty space behind the documents offers the menu of the panes.
 // Symbol: ?OnContextMenu@CMDIFrameWndEx@@IEAAXPEAVCWnd@@VCPoint@@@Z
 extern "C" void MS_ABI impl__OnContextMenu_CMDIFrameWndEx__IEAAXPEAVCWnd__VCPoint___Z(
-    CMDIFrameWndEx* pThis, CWnd*, unsigned long long) {
-    if (pThis) impl__Default_CWnd__IEAA_JXZ(pThis);
+    CMDIFrameWndEx* pThis, CWnd* pWnd, unsigned long long point) {
+    if (!pThis) return;
+    if (pWnd && pWnd->m_hWnd && pWnd->m_hWnd == pThis->m_hWndMDIClient)
+        impl__OnPaneContextMenu_CDockingManager__QEAAXVCPoint___Z(&pThis->m_dockManager, PointFrom(point));
+    else
+        impl__Default_CWnd__IEAA_JXZ(pThis);
 }
+// TRUE lets the toolbar go on and show the menu of the panes.
 // Symbol: ?OnToolbarContextMenu@CMDIFrameWndEx@@IEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnToolbarContextMenu_CMDIFrameWndEx__IEAA_J_K_J_Z(
-    CMDIFrameWndEx* pThis, unsigned __int64, __int64 lParam) {
-    if (pThis) impl__OnPaneContextMenu_CDockingManager__QEAAXVCPoint___Z(
-        &pThis->m_dockManager, CPoint(static_cast<short>(LOWORD(lParam)), static_cast<short>(HIWORD(lParam))));
+    CMDIFrameWndEx*, unsigned __int64, __int64) {
     return TRUE;
 }
 // Symbol: ?OnToolbarCreateNew@CMDIFrameWndEx@@IEAA_J_K_J@Z
@@ -794,9 +849,16 @@ extern "C" void MS_ABI impl__OnSetPreviewMode_CMDIFrameWndEx__UEAAXHPEAUCPrintPr
 }
 
 void CMDIFrameWndEx::OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState) {
+    mdi::SetTabsVisible(m_wndClientArea, !bPreview);
     impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPrintPreviewState___Z(&m_dockManager, bPreview, pState);
+    // The docking manager takes care of the bars, the state keeps those of the caller.
+    const DWORD bars = pState ? pState->dwStates : 0;
     CFrameWnd::OnSetPreviewMode(bPreview, pState);
+    if (pState) pState->dwStates = bars;
+    AdjustDockingLayout(nullptr);
     RecalcLayout(TRUE);
+    const auto* ribbon = frameimpl::GetRibbon(m_frameImpl);
+    if (ribbon && ribbon->m_bReplaceFrameCaption) ::PostMessageW(m_hWnd, impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, bPreview, 0);
 }
 
 // Symbol: ?OnPostPreviewFrame@CMDIFrameWndEx@@IEAA_J_K_J@Z

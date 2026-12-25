@@ -1,0 +1,4 @@
+#include "mdi.h"
+struct Bar : CMFCRibbonBar { Bar() : CMFCRibbonBar(TRUE) {} using CMFCRibbonBar::m_bMaximizeMode; void PostNcDestroy() override {} void RecalcLayout() override { L("ribbon RecalcLayout"); CMFCRibbonBar::RecalcLayout(); } };
+int main() { Start(); Frame f; Bar b; app.m_pMainWnd = &f; f.logMessages = false; g_log = false; f.LoadFrame(IDR); b.Create(&f); f.ShowWindow(SW_SHOW); Child c; c.Open(f, L"one"); Pump(); g_log = true;
+ L("%d", b.m_bMaximizeMode); b.SetMaximizeMode(TRUE, &c); L("%d", b.m_bMaximizeMode); b.SetActiveMDIChild(&c); L("%d", b.m_bMaximizeMode); b.SetMaximizeMode(FALSE, &c); L("%d", b.m_bMaximizeMode); b.SetMaximizeMode(FALSE, nullptr); L("%d", b.m_bMaximizeMode); f.MDIMaximize(&c); Pump(); L("%d", b.m_bMaximizeMode); b.SetActiveMDIChild(&c); L("%d", b.m_bMaximizeMode); b.SetMaximizeMode(TRUE, &c); L("%d", b.m_bMaximizeMode); b.SetActiveMDIChild(nullptr); L("%d", b.m_bMaximizeMode); g_log = false; Done(); }
