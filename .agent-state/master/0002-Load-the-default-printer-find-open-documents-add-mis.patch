@@ -1,7 +1,7 @@
 From fb065207e8aadac55c10f36bda8b90023641daa6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 07:05:25 +0000
-Subject: [PATCH 2/2] Load the default printer, find open documents, add
+Subject: [PATCH 2/3] Load the default printer, find open documents, add
  missing dialogs
 
 - CWinApp loads the default printer, so that printing and print preview work

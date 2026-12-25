@@ -22,7 +22,7 @@ extern "C" unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTar
 using POSITION = void*;
 
 // As declared in the public header afxdisp.h.
-class CConnectionPoint : public CCmdTarget {
+class AFX_NOVTABLE CConnectionPoint : public CCmdTarget {
 public:
     CConnectionPoint() = default;
     ~CConnectionPoint() override;
@@ -34,7 +34,7 @@ public:
     int GetConnectionCount();
 
     virtual IConnectionPointContainer* GetContainer();
-    virtual REFIID GetIID() = 0;
+    virtual REFIID GetIID() { return IID_NULL; }     // the program always replaces it
     virtual void OnAdvise(BOOL) {}
     virtual int GetMaxConnections() { return -1; }
     virtual HRESULT QuerySinkInterface(IUnknown* sink, void** result) { return sink->QueryInterface(GetIID(), result); }
@@ -73,12 +73,6 @@ namespace {
 // position of its own, because an array may come into being on the way.
 const POSITION kFirstConnection = reinterpret_cast<POSITION>(static_cast<INT_PTR>(-1));
 constexpr DWORD kFirstCookie = 1;
-
-// The program always derives from the class; its constructor needs a complete
-// one for the time until the constructor of the derived class runs.
-class PlainConnectionPoint final : public CConnectionPoint {
-    REFIID GetIID() override { return IID_NULL; }
-};
 
 CConnectionPoint* Self(void* object) { return static_cast<CConnectionPoint*>(object); }
 const CConnectionPoint* Self(const void* object) { return static_cast<const CConnectionPoint*>(object); }
@@ -173,7 +167,7 @@ IUnknown* CConnectionPoint::Remove(DWORD cookie) {
 }
 
 CConnectionPoint& CConnectionPoint::XConnPt::Point() {
-    return *reinterpret_cast<CConnectionPoint*>(reinterpret_cast<BYTE*>(this) - offsetof(PlainConnectionPoint, m_xConnPt));
+    return *reinterpret_cast<CConnectionPoint*>(reinterpret_cast<BYTE*>(this) - offsetof(CConnectionPoint, m_xConnPt));
 }
 
 HRESULT STDMETHODCALLTYPE CConnectionPoint::XConnPt::QueryInterface(REFIID iid, void** result) {
@@ -259,7 +253,9 @@ HRESULT STDMETHODCALLTYPE CConnectionPoint::XConnPt::EnumConnections(IEnumConnec
 
 // Symbol: ??0CConnectionPoint@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CConnectionPoint__QEAA_XZ(void* pThis) {
-    return static_cast<CConnectionPoint*>(new (pThis) PlainConnectionPoint);
+    // Like the class in the public header, this one does not set a virtual
+    // table: the object may already have the one of its own class.
+    return new (pThis) CConnectionPoint;
 }
 
 // Symbol: ??1CConnectionPoint@@UEAA@XZ

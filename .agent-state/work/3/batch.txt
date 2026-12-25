@@ -2,8 +2,5 @@ phase4/src/core/ole/CConnectionPoint.cpp
 phase4/src/core/ole/CMonikerFile.cpp
 phase4/src/core/ole/COlePropertiesDialog.cpp
 phase4/src/core/ole/COleDocObjectItem.cpp
-phase4/src/core/ole/COleDocIPFrameWndEx.cpp
-phase4/src/core/ole/COleCntrFrameWndEx.cpp
 phase4/src/core/ole/CBlobProperty.cpp
 phase4/src/core/ole/CResetPropExchange.cpp
-phase4/src/core/ole/COleIPFrameWndEx.cpp

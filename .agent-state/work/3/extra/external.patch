@@ -1,6 +1,6 @@
---- base/include/openmfc/afxole.h	2026-12-25 03:22:35.980027958 +0000
-+++ src/include/openmfc/afxole.h	2026-12-25 06:40:03.041073782 +0000
-@@ -1823,60 +1823,56 @@
+--- a/include/openmfc/afxole.h	2026-12-25 07:09:57.290324381 +0000
++++ b/include/openmfc/afxole.h	2026-12-25 07:09:57.324879959 +0000
+@@ -1804,60 +1804,56 @@
  class COleDocObjectItem : public COleClientItem {
      DECLARE_DYNAMIC(COleDocObjectItem)
  public:
@@ -73,11 +73,11 @@
 -
 -#pragma pack(push, 4)
 -    struct RetailTailStorage {
--        CMenu* m_pHelpPopupMenu;
--        IOleDocumentView* m_pActiveView;
--        IPrint* m_pIPrint;
--        BOOL m_bInHelpMenu;
--        DWORD m_reserved_10c;
+-        CMenu* m_pHelpPopupMenu;                 // +0xf0; COleDocObjectItem ctor RVA 0x2557b0 (mfc140u)
+-        IOleDocumentView* m_pActiveView;          // +0xf8; ctor RVA 0x2557b0 (mfc140u)
+-        IPrint* m_pIPrint;                       // +0x100; ctor RVA 0x2557b0 (mfc140u)
+-        BOOL m_bInHelpMenu;                      // +0x108; ctor RVA 0x2557b0 (mfc140u)
+-        DWORD m_reserved_10c;                    // +0x10c; gap before interface part, ctor RVA 0x2557b0 (mfc140u)
 -        XOleDocumentSite m_xOleDocumentSite;     // interface part +0x110
 -    };
 -#pragma pack(pop)
@@ -92,7 +92,7 @@
  };
  
  //=============================================================================
-@@ -2468,7 +2464,40 @@
+@@ -2458,7 +2454,40 @@
      explicit COleDialog(CWnd* pParentWnd);
      virtual ~COleDialog();
      int MapResult(UINT nResult);
@@ -134,7 +134,7 @@
  };
  
  //=============================================================================
-@@ -2656,24 +2685,41 @@
+@@ -2646,24 +2675,41 @@
  class COlePropertiesDialog : public COleDialog {
      DECLARE_DYNAMIC(COlePropertiesDialog)
  public:
@@ -272,3 +272,29 @@
      { nullptr, static_cast<size_t>(-1) }
  };
  }
+--- a/phase4/src/core/ole/COleIPFrameWndEx.cpp
++++ b/phase4/src/core/ole/COleIPFrameWndEx.cpp
+@@ -14,6 +14,7 @@
+ #include <new>
+ #include <vector>
+ #include "detail/CbarcoreSupport.h"
++#include "detail/FrameImplSupport.h"
+ #include "detail/ClassTables.h"
+ #include "detail/VirtualCall.h"
+ 
+@@ -83,14 +84,7 @@
+ template <typename Fn> Fn IpfxVSlot(const void* pObject, std::size_t byteOffset) {
+     return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObject))[byteOffset / sizeof(void*)]);
+ }
+-CMFCMenuBar* IpfxMenuBar(void* pThis) {
+-    // CFrameImpl::m_pMenuBar (+0x110 of the impl == frame +0x3a8) lives in
+-    // FrameImplState::menuBar, written by CFrameImpl::SetMenuBar.
+-    using namespace openmfc::detail::cbarcore;
+-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+-    auto it = g_frameImplStates.find(reinterpret_cast<openmfc::detail::cbarcore::CFrameImpl*>(IpfxFrameImpl(pThis)));
+-    return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;
+-}
++CMFCMenuBar* IpfxMenuBar(void* pThis) { return openmfc::detail::frame::GetMenuBar(IpfxFrameImpl(pThis)); }
+ }  // namespace
+ 
+ extern "C" int MS_ABI impl__OnSetMenu_COleIPFrameWndEx__IEAAHPEAUHMENU_____Z(void* pThis, HMENU hMenu);

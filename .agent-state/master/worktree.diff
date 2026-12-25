@@ -1,0 +1,340 @@
+diff --git a/include/openmfc/afxole.h b/include/openmfc/afxole.h
+index ec10fc0e..64a68bd1 100644
+--- a/include/openmfc/afxole.h
++++ b/include/openmfc/afxole.h
+@@ -1804,60 +1804,56 @@ public:
+ class COleDocObjectItem : public COleClientItem {
+     DECLARE_DYNAMIC(COleDocObjectItem)
+ public:
+-    COleDocObjectItem(COleDocument* pContainerDoc = nullptr);
+-    virtual ~COleDocObjectItem();
++    explicit COleDocObjectItem(COleDocument* pContainerDoc = nullptr);
++    ~COleDocObjectItem() override;
+ 
+-    BOOL IsDocObject() const;
+-    BOOL IsActive() const;
+     // Borrowed until the current view is replaced or released.
+     IOleDocumentView* GetActiveView() const;
+     void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE) override;
+-    HRESULT GetDocument(IUnknown** ppDocument);
++    void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) override;
++    void OnRemoveMenus(CMenu* shared) override;
++
++    static HRESULT DoDefaultPrinting(CView* caller, CPrintInfo* info);
++    static BOOL OnPreparePrinting(CView* caller, CPrintInfo* info, BOOL printAll = TRUE);
++    static void OnPrint(CView* caller, CPrintInfo* info, BOOL printAll = TRUE);
++    BOOL GetPageCount(LONG* firstPage, LONG* pages);
++    HRESULT ExecCommand(DWORD command, DWORD options = OLECMDEXECOPT_DONTPROMPTUSER, const GUID* group = nullptr);
++    HRESULT QueryCommand(ULONG command, DWORD* status, OLECMDTEXT* text = nullptr, const GUID* group = nullptr);
++
++    static const AFX_OLECMDMAP* AFXAPI GetThisCommandMap();
++    const AFX_OLECMDMAP* GetCommandMap() const override;
++    int OnCmdMsg(unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) override;
++
+     void ActivateAndShow();
+-    BOOL IsOpen() const;
+-    void OnActivateView();
+-    BOOL OnPreparePrinting(void* pInfo);
+-    void OnBeginPrinting(CDC* pDC, void* pInfo);
+-    void OnPrint(CDC* pDC, void* pInfo);
+-    void OnEndPrinting(CDC* pDC, void* pInfo);
+-    HRESULT ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt = OLECMDEXECOPT_DONTPROMPTUSER,
+-                        const GUID* pguidCmdGroup = nullptr);
++    BOOL SupportsIPrint();
++
++    // The menu "<program> Help" with the help menu of the frame, which the
++    // help menu of the object contains. It is made once.
++    CMenu* m_pHelpPopupMenu = nullptr;
+ 
+ protected:
+-    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+     void OnGetItemPosition(CRect& position) override;
+     virtual CMenu* GetHelpMenu(UINT& position);
+-
+-public:
+-    void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) override;
+-    void OnRemoveMenus(CMenu* shared) override;
++    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+ 
+ private:
+     void ReleaseDocumentView();
++    CMenu* HelpPopup(HMENU frameHelp, const CString& title);
++
++public:         // COleFrameHook and the interface map use them
++    IOleDocumentView* m_pActiveView = nullptr;
++    IPrint* m_pIPrint = nullptr;
++    BOOL m_bInHelpMenu = FALSE;
+ 
+-public:
+     struct XOleDocumentSite : IOleDocumentSite {
+         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
+         ULONG STDMETHODCALLTYPE AddRef() override;
+         ULONG STDMETHODCALLTYPE Release() override;
+         HRESULT STDMETHODCALLTYPE ActivateMe(IOleDocumentView*) override;
+-    };
+-
+-#pragma pack(push, 4)
+-    struct RetailTailStorage {
+-        CMenu* m_pHelpPopupMenu;                 // +0xf0; COleDocObjectItem ctor RVA 0x2557b0 (mfc140u)
+-        IOleDocumentView* m_pActiveView;          // +0xf8; ctor RVA 0x2557b0 (mfc140u)
+-        IPrint* m_pIPrint;                       // +0x100; ctor RVA 0x2557b0 (mfc140u)
+-        BOOL m_bInHelpMenu;                      // +0x108; ctor RVA 0x2557b0 (mfc140u)
+-        DWORD m_reserved_10c;                    // +0x10c; gap before interface part, ctor RVA 0x2557b0 (mfc140u)
+-        XOleDocumentSite m_xOleDocumentSite;     // interface part +0x110
+-    };
+-#pragma pack(pop)
+-    RetailTailStorage m_retailTail{};
+ 
+-public:
+-    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
+-    const AFX_OLECMDMAP*GetCommandMap() const override;
++    private:
++        COleDocObjectItem& Item();
++    } m_xOleDocumentSite;
+ };
+ 
+ //=============================================================================
+@@ -2458,7 +2454,40 @@ public:
+     explicit COleDialog(CWnd* pParentWnd);
+     virtual ~COleDialog();
+     int MapResult(UINT nResult);
+-    char _olediag_padding[8];
++    UINT GetLastError() const { return m_nLastError; }
++
++protected:
++    UINT m_nLastError = static_cast<UINT>(-1);      // what the OLE dialog function returned
++};
++
++//=============================================================================
++// COleUILinkInfo - gives the OLE dialogs access to the links of a document
++//=============================================================================
++class COleUILinkInfo : public IOleUILinkInfoW {
++public:
++    explicit COleUILinkInfo(COleDocument* document);
++    explicit COleUILinkInfo(COleClientItem* item);
++
++    COleDocument* m_pDocument;
++    COleClientItem* m_pSelectedItem;
++    POSITION m_pos;
++    COleClientItem* m_pItem;
++    BOOL m_bUpdateLinks;
++    BOOL m_bUpdateEmbeddings;
++
++    ULONG STDMETHODCALLTYPE AddRef() override;
++    ULONG STDMETHODCALLTYPE Release() override;
++    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override;
++    DWORD STDMETHODCALLTYPE GetNextLink(DWORD link) override;
++    HRESULT STDMETHODCALLTYPE SetLinkUpdateOptions(DWORD link, DWORD options) override;
++    HRESULT STDMETHODCALLTYPE GetLinkUpdateOptions(DWORD link, DWORD* options) override;
++    HRESULT STDMETHODCALLTYPE SetLinkSource(DWORD link, LPWSTR name, ULONG fileLength, ULONG* eaten, BOOL validate) override;
++    HRESULT STDMETHODCALLTYPE GetLinkSource(DWORD link, LPWSTR* name, ULONG* fileLength, LPWSTR* fullType,
++                                            LPWSTR* shortType, BOOL* available, BOOL* selected) override;
++    HRESULT STDMETHODCALLTYPE OpenLinkSource(DWORD link) override;
++    HRESULT STDMETHODCALLTYPE UpdateLink(DWORD link, BOOL errorMessage, BOOL reserved) override;
++    HRESULT STDMETHODCALLTYPE CancelLink(DWORD link) override;
++    HRESULT STDMETHODCALLTYPE GetLastUpdate(DWORD link, FILETIME* time) override;
+ };
+ 
+ //=============================================================================
+@@ -2646,24 +2675,41 @@ protected:
+ class COlePropertiesDialog : public COleDialog {
+     DECLARE_DYNAMIC(COlePropertiesDialog)
+ public:
++    OLEUIOBJECTPROPSW m_op;
++    OLEUIGNRLPROPSW m_gp;       // the page "General"
++    OLEUIVIEWPROPSW m_vp;       // the page "View"
++    OLEUILINKPROPSW m_lp;       // the page "Link"
++    PROPSHEETHEADERW m_psh;
++
+     COlePropertiesDialog(COleClientItem* pItem, UINT nScaleMin = 10, UINT nScaleMax = 500,
+                          CWnd* pParentWnd = nullptr);
+-    virtual ~COlePropertiesDialog();
++    ~COlePropertiesDialog() override;
+ 
+-    intptr_t DoModal();
+-    OLEUIOBJECTPROPSW* GetOleUIObjectProps() { return &m_op; }
+-
+-public:
+-    OLEUIOBJECTPROPSW m_op;
+-    COleClientItem* m_pItem;
++    INT_PTR DoModal() override;
++    virtual BOOL OnApplyScale(COleClientItem* item, int currentScale, BOOL relativeToOriginal);
++    BOOL OnInitDialog() override;
+ 
+-protected:
+-    char _olepropertiesdialog_padding[328];
++    COleDocument* m_pDoc;
+ 
+-public:
+-    // Virtual functions in the order of the public headers.
+-    virtual BOOL OnApplyScale(COleClientItem *, int, BOOL);
+-    BOOL OnInitDialog() override;
++    // What the pages ask about the object and tell it.
++    struct XOleUIObjInfo : IOleUIObjInfoW {
++        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override;
++        ULONG STDMETHODCALLTYPE AddRef() override;
++        ULONG STDMETHODCALLTYPE Release() override;
++        HRESULT STDMETHODCALLTYPE GetObjectInfo(DWORD object, DWORD* size, LPWSTR* label, LPWSTR* type,
++                                                LPWSTR* shortType, LPWSTR* location) override;
++        HRESULT STDMETHODCALLTYPE GetConvertInfo(DWORD object, CLSID* classId, WORD* format, CLSID* convertDefault,
++                                                 LPCLSID* excluded, UINT* excludedCount) override;
++        HRESULT STDMETHODCALLTYPE ConvertObject(DWORD object, REFCLSID newClass) override;
++        HRESULT STDMETHODCALLTYPE GetViewInfo(DWORD object, HGLOBAL* metafile, DWORD* aspect, int* currentScale) override;
++        HRESULT STDMETHODCALLTYPE SetViewInfo(DWORD object, HGLOBAL metafile, DWORD aspect, int currentScale,
++                                              BOOL relativeToOriginal) override;
++
++    private:
++        COlePropertiesDialog& Dialog();
++        COleClientItem* Item(DWORD object);
++    } m_xOleUIObjInfo;
++    COleUILinkInfo m_xLinkInfo;
+ };
+ 
+ //=============================================================================
+diff --git a/phase4/src/core/ole/CEnumConnections.cpp b/phase4/src/core/ole/CEnumConnections.cpp
+index 7a65daf1..a7b647c0 100644
+--- a/phase4/src/core/ole/CEnumConnections.cpp
++++ b/phase4/src/core/ole/CEnumConnections.cpp
+@@ -41,7 +41,8 @@ struct NativeEnumConnections : CCmdTarget {
+         if(result->pUnk)result->pUnk->AddRef();
+         return TRUE;
+     }
+-    virtual BOOL OnSkip() { if(position>=count)return FALSE;++position;return TRUE; }
++    // Like CEnumArray: whether an item follows the skipped one.
++    virtual BOOL OnSkip() { return position<count && ++position<count; }
+     virtual void OnReset() { position=0; }
+     virtual void* OnClone() {
+         auto* clone=new(std::nothrow)NativeEnumConnections(data,count);
+diff --git a/phase4/src/core/ole/COleDialog.cpp b/phase4/src/core/ole/COleDialog.cpp
+index b983683d..15b60fc2 100644
+--- a/phase4/src/core/ole/COleDialog.cpp
++++ b/phase4/src/core/ole/COleDialog.cpp
+@@ -47,21 +47,15 @@ extern "C" void* MS_ABI impl___0COleDialog__QEAA_PEAVCWnd___Z(void* p, CWnd* pPa
+ }
+ COleDialog::COleDialog(UINT nIDTemplate, CWnd* pParentWnd)
+     : CDialog(nIDTemplate, pParentWnd) {
+-    memset(_olediag_padding, 0, sizeof(_olediag_padding));
+ }
+ COleDialog::COleDialog(CWnd* pParentWnd)
+     : CDialog(static_cast<UINT>(0), pParentWnd) {
+-    memset(_olediag_padding, 0, sizeof(_olediag_padding));
+ }
+ COleDialog::~COleDialog() {
+ }
++// The program reads errors with GetLastError.
+ int COleDialog::MapResult(UINT nResult) {
+-    switch (nResult) {
+-    case OLEUI_OK:
+-        return IDOK;
+-    case OLEUI_CANCEL:
+-        return IDCANCEL;
+-    default:
+-        return static_cast<int>(nResult);
+-    }
++    m_nLastError = nResult;
++    if (nResult == OLEUI_OK) return IDOK;
++    return nResult == OLEUI_CANCEL ? IDCANCEL : -1;
+ }
+diff --git a/phase4/src/core/ole/COleDocIPFrameWndEx.cpp b/phase4/src/core/ole/COleDocIPFrameWndEx.cpp
+index 41634534..3d2151a5 100644
+--- a/phase4/src/core/ole/COleDocIPFrameWndEx.cpp
++++ b/phase4/src/core/ole/COleDocIPFrameWndEx.cpp
+@@ -90,6 +90,7 @@
+ #include <mutex>
+ #include <new>
+ #include "detail/CbarcoreSupport.h"
++#include "detail/FrameImplSupport.h"
+ #include "detail/ClassTables.h"
+ #include "detail/VirtualCall.h"
+ 
+@@ -153,14 +154,7 @@ bool IpfxIsOwnObject(const void* pObject) {
+ template <typename Fn> Fn IpfxVSlot(const void* pObject, std::size_t byteOffset) {
+     return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObject))[byteOffset / sizeof(void*)]);
+ }
+-CMFCMenuBar* IpfxMenuBar(void* pThis) {
+-    // CFrameImpl::m_pMenuBar (+0x110 of the impl == frame +0x3a8) lives in
+-    // FrameImplState::menuBar, written by CFrameImpl::SetMenuBar.
+-    using namespace openmfc::detail::cbarcore;
+-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+-    auto it = g_frameImplStates.find(reinterpret_cast<openmfc::detail::cbarcore::CFrameImpl*>(IpfxFrameImpl(pThis)));
+-    return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;
+-}
++CMFCMenuBar* IpfxMenuBar(void* pThis) { return openmfc::detail::frame::GetMenuBar(IpfxFrameImpl(pThis)); }
+ }  // namespace
+ 
+ namespace {
+diff --git a/phase4/src/core/ole/COleFrameHook.cpp b/phase4/src/core/ole/COleFrameHook.cpp
+index 848f913e..83024325 100644
+--- a/phase4/src/core/ole/COleFrameHook.cpp
++++ b/phase4/src/core/ole/COleFrameHook.cpp
+@@ -332,21 +332,21 @@ BOOL COleFrameHook::OnQueryNewPalette() {
+ }
+ 
+ void COleFrameHook::OnInitMenu(CMenu*) {
+-    if (COleDocObjectItem* item = DocObject(this)) item->m_retailTail.m_bInHelpMenu = FALSE;
++    if (COleDocObjectItem* item = DocObject(this)) item->m_bInHelpMenu = FALSE;
+ }
+ 
+ BOOL COleFrameHook::OnInitMenuPopup(CMenu* menu, int index, BOOL systemMenu) {
+     const COleDocObjectItem* item = DocObject(this);
+-    if (!item || !item->m_retailTail.m_bInHelpMenu || systemMenu || !menu) return FALSE;
++    if (!item || !item->m_bInHelpMenu || systemMenu || !menu) return FALSE;
+     return ForwardFromHelpMenu(this, WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(menu->m_hMenu), MAKELPARAM(index, FALSE));
+ }
+ 
+ BOOL COleFrameHook::OnMenuSelect(UINT entry, UINT flags, HMENU menu) {
+     COleDocObjectItem* item = DocObject(this);
+     if (!item) return FALSE;
+-    BOOL& inHelpMenu = item->m_retailTail.m_bInHelpMenu;
++    BOOL& inHelpMenu = item->m_bInHelpMenu;
+     if (flags & MF_POPUP) {
+-        const CMenu* help = item->m_retailTail.m_pHelpPopupMenu;
++        const CMenu* help = item->m_pHelpPopupMenu;
+         if (menu != (help ? help->m_hMenu : nullptr)) return FALSE;
+         inHelpMenu = entry != 0;
+     }
+diff --git a/phase4/src/core/ole/COleIPFrameWndEx.cpp b/phase4/src/core/ole/COleIPFrameWndEx.cpp
+index 30122adb..914eab23 100644
+--- a/phase4/src/core/ole/COleIPFrameWndEx.cpp
++++ b/phase4/src/core/ole/COleIPFrameWndEx.cpp
+@@ -40,6 +40,7 @@
+ #include <new>
+ #include <vector>
+ #include "detail/CbarcoreSupport.h"
++#include "detail/FrameImplSupport.h"
+ #include "detail/ClassTables.h"
+ #include "detail/VirtualCall.h"
+ 
+@@ -133,14 +134,7 @@ bool IpfxIsOwnObject(const void* pObject) {
+ template <typename Fn> Fn IpfxVSlot(const void* pObject, std::size_t byteOffset) {
+     return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObject))[byteOffset / sizeof(void*)]);
+ }
+-CMFCMenuBar* IpfxMenuBar(void* pThis) {
+-    // CFrameImpl::m_pMenuBar (+0x110 of the impl == frame +0x3a8) lives in
+-    // FrameImplState::menuBar, written by CFrameImpl::SetMenuBar.
+-    using namespace openmfc::detail::cbarcore;
+-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+-    auto it = g_frameImplStates.find(reinterpret_cast<openmfc::detail::cbarcore::CFrameImpl*>(IpfxFrameImpl(pThis)));
+-    return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;
+-}
++CMFCMenuBar* IpfxMenuBar(void* pThis) { return openmfc::detail::frame::GetMenuBar(IpfxFrameImpl(pThis)); }
+ }  // namespace
+ 
+ // Our own HMENU overload, called by the WPARAM/LPARAM handler (0x95260 -> 0x952a0).
+diff --git a/phase4/src/detail/InterfaceMapsSupport.cpp b/phase4/src/detail/InterfaceMapsSupport.cpp
+index f619ce5d..67b290c6 100644
+--- a/phase4/src/detail/InterfaceMapsSupport.cpp
++++ b/phase4/src/detail/InterfaceMapsSupport.cpp
+@@ -102,11 +102,8 @@ const AFX_INTERFACEMAP_ENTRY OleControlSiteInterfaces[] = {
+ const AFX_INTERFACEMAP g_imap_COleControlSite = { gib_COleControlSite, OleControlSiteInterfaces };
+ const AFX_INTERFACEMAP* AFXAPI gib_COleDocObjectItem() { return impl__GetThisInterfaceMap_COleClientItem__KAPEBUAFX_INTERFACEMAP__XZ(); }
+ namespace {
+-constexpr size_t documentSite = offsetof(COleDocObjectItem, m_retailTail) +
+-    offsetof(COleDocObjectItem::RetailTailStorage, m_xOleDocumentSite);
+-static_assert(documentSite == 0x110);
+ const AFX_INTERFACEMAP_ENTRY docObjectInterfaces[] = {
+-    { &IID_IOleDocumentSite, documentSite },
++    { &IID_IOleDocumentSite, offsetof(COleDocObjectItem, m_xOleDocumentSite) },
+     { nullptr, static_cast<size_t>(-1) }
+ };
+ }
