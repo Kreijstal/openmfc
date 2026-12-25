@@ -4,7 +4,6 @@
 
 namespace openmfc::detail::mdi {
 CMDIFrameWnd*& DocumentFrameOverride();
-void* CreateClientArea();
 void* ExistingClientArea(const CMDIFrameWndEx* frame);
 HWND TaskbarWindow(const CMDIChildWndEx* child);
 bool CanShowOnTaskbar(CMDIChildWndEx* child);
@@ -24,7 +23,6 @@ private:
     alignas(void*) unsigned char storage[0xf0]{};
 };
 
-void DeleteClientArea(void* area);
 bool AttachClientArea(void* area, HWND window);
 int TabMode(void* area);
 CMFCTabCtrl& Tabs(void* area);

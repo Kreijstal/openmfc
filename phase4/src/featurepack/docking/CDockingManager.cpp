@@ -1722,7 +1722,9 @@ void ArrangeCaptionStrips(const DockingManagerState& state, RECT& remaining, boo
 RECT DockedFrameBounds(const DockingManagerState& state, const RECT& frameBounds) {
     RECT bounds = frameBounds;
     if (state.fitFrameClient) {
-        state.parentFrame->RepositionBars(0, 0xffff, frameContentId, CWnd::reposQuery, &bounds, &frameBounds);
+        // An MDI frame has no place for classic control bars.
+        if (!state.parentFrame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))
+            state.parentFrame->RepositionBars(0, 0xffff, frameContentId, CWnd::reposQuery, &bounds, &frameBounds);
         const RECT& border = state.parentFrame->m_retailMiddle.m_rectBorder;
         bounds.left += border.left;
         bounds.top += border.top;
@@ -1816,11 +1818,7 @@ void openmfc::detail::mfccore::AdjustDockedFrameClient(const CDockingManager* ma
         !state->parentFrame) return;
     auto* frame = state->parentFrame;
     const HWND host = frame->m_hWnd;
-    HWND content = ::GetDlgItem(host, frameContentId);
-    if (frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) {
-        const HWND mdi = static_cast<CMDIFrameWnd*>(frame)->m_hWndMDIClient;
-        if (::IsWindow(mdi)) content = mdi;
-    }
+    const HWND content = ::GetDlgItem(host, frameContentId);
     if (!content || ::GetParent(content) != host) return;
     RECT bounds = state->clientAreaBounds;
     if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content)))
@@ -1873,7 +1871,11 @@ void CDockingManager::RecalcLayout() {
         state.clientAreaBounds = client;
         LayoutAutoHideSites(*this, state, inner);
         PublishState(this);
-        AdjustDockedFrameClient(this);
+        // An MDI frame places its client window itself, a program can override that.
+        if (state.parentFrame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))
+            static_cast<CMDIFrameWndEx*>(state.parentFrame)->AdjustClientArea();
+        else
+            AdjustDockedFrameClient(this);
     }
 }
 
