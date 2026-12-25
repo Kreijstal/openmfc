@@ -322,6 +322,7 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocum
             return nullptr;
         }
         pDoc->SetPathName(lpszPathName);
+        pDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
     }
 
     pThis->InitialUpdateFrame(pFrame, pDoc, bMakeVisible);

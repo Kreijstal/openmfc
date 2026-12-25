@@ -38,6 +38,7 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAV
                 return nullptr;
             }
             pThis->m_pOnlyDoc->SetPathName(lpszPathName);
+            pThis->m_pOnlyDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
         } else {
             if (!pThis->m_pOnlyDoc->OnNewDocument()) {
                 return nullptr;

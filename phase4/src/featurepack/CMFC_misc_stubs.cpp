@@ -19,6 +19,7 @@
 #include "detail/CWinAppSupport.h"
 #include "detail/RecoveryHandler.h"
 #include "detail/VirtualCall.h"
+#include "detail/PrintPreviewState.h"
 #include "detail/DlgcoreSupport.h"
 #include "detail/OlecoreSupport.h"
 #include "detail/SynccoreSupport.h"
@@ -63,7 +64,7 @@ void MS_ABI impl___1AFX_GLOBAL_DATA__QEAA_XZ(void*);
 int MS_ABI impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
     const DLGTEMPLATE*, CString* face, WORD* size);
 int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
-    CView*, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, void* state);
+    CView*, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, CPrintPreviewState* state);
 CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ();
 CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ();
 void MS_ABI impl__OnPreviewClose_CPreviewView__IEAAXXZ(void*);
@@ -547,17 +548,7 @@ extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC
 extern "C" void MS_ABI impl__AFXPlaySystemSound__YAXH_Z(int p0) {
     ::MessageBeep(static_cast<UINT>(p0));
 }
-// Symbol: ??0CPrintPreviewState@@QEAA@XZ
 namespace {
-struct PrintPreviewState {
-    UINT mainPane;
-    HMENU menu;
-    DWORD visibleBars;
-    CView* activeView;
-    BOOL (CALLBACK* close)(CFrameWnd*);
-    HACCEL accelerators;
-};
-
 // The frame calls this instead of closing while it shows a preview.
 BOOL CALLBACK CloseFramePreview(CFrameWnd* frame) {
     const HWND pane = ::GetDlgItem(frame->m_hWnd, AFX_IDW_PANE_FIRST);
@@ -567,11 +558,13 @@ BOOL CALLBACK CloseFramePreview(CFrameWnd* frame) {
     return FALSE;
 }
 }  // namespace
+CPrintPreviewState::CPrintPreviewState()
+    : nIDMainPane(AFX_IDW_PANE_FIRST), hMenu(nullptr),
+      dwStates(1u << (0xe801 - 0xe800)),   // only the status bar stays: AFX_IDW_STATUS_BAR, AFX_IDW_CONTROLBAR_FIRST
+      pViewActiveOld(nullptr), lpfnCloseProc(&CloseFramePreview), hAccelTable(nullptr) {}
+// Symbol: ??0CPrintPreviewState@@QEAA@XZ
 extern "C" void* MS_ABI impl___0CPrintPreviewState__QEAA_XZ(void* place) {
-    if (!place) return nullptr;
-    constexpr UINT statusBar = 0xe801, firstBar = 0xe800;
-    return ::new (place) PrintPreviewState{
-        AFX_IDW_PANE_FIRST, nullptr, 1u << (statusBar - firstBar), nullptr, &CloseFramePreview, nullptr};
+    return place ? ::new (place) CPrintPreviewState : nullptr;
 }
 // Symbol: ?AFXPrintPreview@@YAXPEAVCView@@@Z
 extern "C" void MS_ABI impl__AFXPrintPreview__YAXPEAVCView___Z(CView* pView) {
@@ -580,13 +573,12 @@ extern "C" void MS_ABI impl__AFXPrintPreview__YAXPEAVCView___Z(CView* pView) {
     constexpr UINT commandFailed = 0xf109;    // AFX_IDP_COMMAND_FAILURE
 
     // The preview view owns the state from here on, unless it cannot start.
-    void* const storage = ::operator new(sizeof(PrintPreviewState));
-    void* const state = impl___0CPrintPreviewState__QEAA_XZ(storage);
+    auto* const state = new CPrintPreviewState;
     if (impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
             pView, previewDialog, pView, impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ(), state))
         return;
     impl__AfxMessageBox__YAHIII_Z(commandFailed, MB_OK, static_cast<UINT>(-1));
-    ::operator delete(storage);
+    delete state;
 }
 // Symbol: ?AFXSoundThreadProc@@YAXPEAX@Z
 extern "C" void MS_ABI impl__AFXSoundThreadProc__YAXPEAX_Z(void* p0) {

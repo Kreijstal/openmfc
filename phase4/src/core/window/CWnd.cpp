@@ -770,16 +770,11 @@ int CWnd::ReflectLastMsg(HWND p0, LONGLONG* p1)
 
 void CWnd::ActivateTopParent()
 {
-    if (!m_hWnd) {
-        return;
-    }
-    CWnd* top=GetTopLevelParent();
-    HWND hTop=top ? top->GetSafeHwnd() : nullptr;
-    if (!hTop) {
-        return;
-    }
-    ::SetActiveWindow(hTop);
-    ::SetForegroundWindow(hTop);
+    if (!m_hWnd) return;
+    // A popup that is active already stays in front of its owner.
+    const HWND active = ::GetForegroundWindow();
+    if (active == m_hWnd || ::IsChild(active, m_hWnd)) return;
+    if (CWnd* top = GetTopLevelParent()) ::SetForegroundWindow(top->m_hWnd);
 }
 void CWnd::AttachControlSite(COleControlSite* site, UINT id)
 {

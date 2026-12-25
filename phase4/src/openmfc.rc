@@ -536,3 +536,56 @@ BEGIN
     0xFEC6 "The search text was not found"
     0xFEC7 "The replacements are too long"
 END
+
+// Bar of the print preview, AFX_IDD_PREVIEW_TOOLBAR. The width of the buttons
+// leaves room for "One Page" and for translations.
+#define CHILD_STYLE  0x40000000L
+#define POPUP_STYLE  0x90C80080L    // WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME
+#define VIRTUAL_KEY  VIRTKEY, NOINVERT
+
+30723 DIALOG 0, 0, 370, 20
+STYLE CHILD_STYLE
+FONT 8, "MS Shell Dlg"
+BEGIN
+    PUSHBUTTON "&Print...",   0xE304,   4, 3, 48, 14
+    PUSHBUTTON "&Next Page",  0xE302,  56, 3, 48, 14
+    PUSHBUTTON "Pre&v Page",  0xE303, 108, 3, 48, 14
+    PUSHBUTTON "",            0xE301, 160, 3, 48, 14
+    PUSHBUTTON "Zoom &In",    0xE305, 212, 3, 48, 14
+    PUSHBUTTON "Zoom &Out",   0xE306, 264, 3, 48, 14
+    PUSHBUTTON "&Close",      0xE300, 316, 3, 48, 14
+END
+
+// Bar of the print preview with a toolbar or the ribbon of the feature pack,
+// IDD_AFXBAR_RES_PRINT_PREVIEW. The toolbar covers it. The preview looks for
+// the button to give it the focus; it is never seen.
+16658 DIALOG 0, 0, 370, 16
+STYLE CHILD_STYLE
+FONT 8, "MS Shell Dlg"
+BEGIN
+    PUSHBUTTON "Print", 0xE304, 0, 0, 48, 14, NOT 0x10000000L    // not WS_VISIBLE
+END
+
+// Keys of the print preview, AFX_IDR_PREVIEW_ACCEL
+30997 ACCELERATORS
+BEGIN
+    0x22, 0xE302, VIRTUAL_KEY       // Page Down
+    0x21, 0xE303, VIRTUAL_KEY       // Page Up
+    0x1B, 0xE300, VIRTUAL_KEY       // Escape
+END
+
+// Progress of a print job, AFX_IDD_PRINTDLG
+30722 DIALOG 0, 0, 200, 92
+STYLE POPUP_STYLE
+CAPTION "Printing"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "Document:",  -1,   8,  8,  44, 9
+    LTEXT "",          201,  56,  8, 136, 9
+    LTEXT "Printer:",   -1,   8, 21,  44, 9
+    LTEXT "",          202,  56, 21, 136, 9
+    LTEXT "Port:",      -1,   8, 34,  44, 9
+    LTEXT "",          203,  56, 34, 136, 9
+    LTEXT "",          204,   8, 50, 184, 9
+    PUSHBUTTON "Cancel", 2,  75, 70,  50, 14
+END

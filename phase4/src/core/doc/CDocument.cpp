@@ -10,6 +10,7 @@
 #include <propsys.h>
 #include <utility>
 #include "detail/MessageMapEntries.h"
+#include "detail/DocumentRecovery.h"
 
 extern "C" ULONG MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
     CCmdTarget* target, const void* id, void** out);
@@ -133,7 +134,7 @@ constexpr UINT kInvalidFormat = 0xf120;
 constexpr UINT kSaveFile = 0xf001, kUntitled = 0xf003, kSaveFileCopy = 0xf004;
 constexpr UINT kIncorrectFileName = 0xf100, kFailedToOpen = 0xf101, kFailedToSave = 0xf102, kAskToSave = 0xf103;
 constexpr int kFilterExtension = 4;   // CDocTemplate::DocStringIndex
-constexpr int kAfterNewDocument = 0, kAfterSaveDocument = 2, kAfterCloseDocument = 3;   // CDocument::DocumentEvent
+constexpr int kAfterNewDocument = 0, kAfterOpenDocument = 1, kAfterSaveDocument = 2, kAfterCloseDocument = 3;   // CDocument::DocumentEvent
 
 class WaitCursor {
 public:
@@ -288,7 +289,7 @@ extern "C" void MS_ABI impl__SetPathName_CDocument__UEAAXPEB_WH_Z(
 }
 // Symbol: ?SaveModified@CDocument@@UEAAHXZ
 extern "C" int MS_ABI impl__SaveModified_CDocument__UEAAHXZ(CDocument* pThis) {
-    if (!pThis || !pThis->IsModified()) return TRUE;
+    if (!pThis || !pThis->IsModified() || openmfc::detail::recovery::IsShutdown()) return TRUE;
     CString name = pThis->m_strPathName.IsEmpty() ? pThis->m_strTitle : DisplayName(pThis->m_strPathName);
     if (name.IsEmpty()) name.LoadString(kUntitled);
     CString question;
@@ -562,13 +563,21 @@ extern "C" int MS_ABI impl__OnCreatePreviewFrame_CDocument__UEAAHXZ(CDocument* p
     return !pThis->m_viewList.IsEmpty();
 }
 // Symbol: ?OnDocumentEvent@CDocument@@UEAAXW4DocumentEvent@1@@Z
-extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(CDocument* pThis, int eventId) { if (pThis) pThis->UpdateAllViews(nullptr, static_cast<LPARAM>(eventId), nullptr); }
+extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(CDocument* pThis, int eventId) {
+    using namespace openmfc::detail;
+    switch (eventId) {
+    case kAfterNewDocument:
+    case kAfterOpenDocument: recovery::DocumentOpened(pThis); break;
+    case kAfterSaveDocument: recovery::DocumentSaved(pThis); break;
+    case kAfterCloseDocument: recovery::DocumentClosed(pThis); break;
+    }
+}
 // Symbol: ?OnFinalRelease@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) {
     if (pThis) pThis->OnCloseDocument();
 }
 // Symbol: ?OnIdle@CDocument@@UEAAXXZ
-extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument*) {}
+extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis) { openmfc::detail::recovery::DocumentIdle(pThis); }
 // Symbol: ?OnRichPreviewUnload@CDocument@@UEAAXXZ
 extern "C" void MS_ABI impl__OnRichPreviewUnload_CDocument__UEAAXXZ(CDocument* doc) {
     if (!doc) return;

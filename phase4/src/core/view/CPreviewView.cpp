@@ -712,21 +712,26 @@ void CPreviewView::OnDraw(void* target) {
 
 // The page description holds one format for a single page and, after a line
 // break, one for a range.
-void CPreviewView::OnDisplayPageNumber(UINT page, UINT displayed) {
-    auto* app = AfxGetApp();
-    CWnd* main = app ? app->m_pMainWnd : nullptr;
-    if (!m_pPreviewInfo || !main || !main->m_hWnd) return;
+CString CPreviewView::PageNumberText(UINT page, UINT displayed) const {
+    CString text;
+    if (!m_pPreviewInfo) return text;
     const wchar_t* format = m_pPreviewInfo->m_strPageDesc.GetString();
     if (displayed != 1) {
         format = std::wcschr(format, L'\n');
-        if (!format) return;
+        if (!format) return text;
         ++format;
     }
     const std::wstring part(format, std::wcscspn(format, L"\n"));
-    if (part.empty()) return;
-    CString text;
-    text.Format(part.c_str(), page, page + displayed - 1);
-    ::SendMessageW(main->m_hWnd, setMessageString, 0, reinterpret_cast<LPARAM>(text.GetString()));
+    if (!part.empty()) text.Format(part.c_str(), page, page + displayed - 1);
+    return text;
+}
+
+void CPreviewView::OnDisplayPageNumber(UINT page, UINT displayed) {
+    auto* app = AfxGetApp();
+    CWnd* main = app ? app->m_pMainWnd : nullptr;
+    if (!main || !main->m_hWnd) return;
+    const CString text = PageNumberText(page, displayed);
+    if (!text.IsEmpty()) ::SendMessageW(main->m_hWnd, setMessageString, 0, reinterpret_cast<LPARAM>(text.GetString()));
 }
 
 void CPreviewView::OnActivateView(BOOL activate, CView*, CView*) {
