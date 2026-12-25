@@ -42,9 +42,9 @@ void Run(int mode, DWORD style) {
     Frame f; theApp.m_pMainWnd = &f; CMenu bar, win; bar.CreateMenu(); win.CreatePopupMenu(); win.AppendMenuW(0, 1, L"a"); bar.AppendMenuW(MF_POPUP, (UINT_PTR)win.Detach(), L"W");
     on = 0; f.CreateEx(0, AfxRegisterWndClass(0), L"Main", WS_OVERLAPPEDWINDOW, 0, 0, 800, 600, nullptr, bar.Detach()); f.ShowWindow(SW_SHOW);
     CMDITabInfo info; info.m_bTabIcons = FALSE; if (mode == 1) f.EnableMDITabs(TRUE, FALSE); if (mode == 2) f.EnableMDITabbedGroups(TRUE, info); PumpAll(); on = 1;
-    Child a, b; a.n = "a"; b.n = "b"; View va, vb; P("== create\n"); a.Create(nullptr, L"Alpha", style, CRect(10, 10, 310, 250), &f); a.Show("a"); va.Make(&a); P("== pump\n"); PumpAll(); a.Show("a");
+    Child a, b; a.n = "a"; b.n = "b"; View va, vb; P("== create\n"); OpenChild(a, L"Alpha", style, CRect(10, 10, 310, 250), f); a.Show("a"); va.Make(&a); P("== pump\n"); PumpAll(); a.Show("a");
     P("== view\n"); a.SetActiveView(&va); a.RecalcLayout(TRUE); R("view", PB(va)); a.Show("a");
-    P("== second\n"); b.Create(nullptr, L"Beta", style, CRect(30, 30, 330, 270), &f); vb.Make(&b); b.SetActiveView(&vb); PumpAll(); a.Show("a"); b.Show("b");
+    P("== second\n"); OpenChild(b, L"Beta", style, CRect(30, 30, 330, 270), f); vb.Make(&b); b.SetActiveView(&vb); PumpAll(); a.Show("a"); b.Show("b");
     P("== activate\n"); f.MDIActivate(&a); a.Show("a"); P("== pump\n"); PumpAll(); a.Show("a");
     P("== size\n"); a.SetWindowPos(nullptr, 0, 0, 280, 200, SWP_NOZORDER | SWP_NOMOVE); a.Show("a"); R("view", PB(va));
     P("== max\n"); a.ShowWindow(SW_MAXIMIZE); a.Show("a"); P("== activate b\n"); f.MDIActivate(&b); b.Show("b"); a.Show("a"); P("== restore\n"); b.ShowWindow(SW_RESTORE); b.Show("b"); a.Show("a");

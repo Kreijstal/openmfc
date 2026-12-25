@@ -28,7 +28,7 @@ void Run(int mode) {
     CMDITabInfo info; info.m_bTabIcons = FALSE;
     if (mode == 1) f.EnableMDITabs(TRUE, FALSE); if (mode == 2) f.EnableMDITabbedGroups(TRUE, info);
     Child a, b, c; View v; if (mode == 3) c.can = FALSE;
-    auto open = [&](Child& x, const wchar_t* t, const char* n) { P("open %s\n", n); x.Create(nullptr, t, WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, CRect(10, 10, 310, 250), &f); names[x] = n; x.Show(); PumpAll(); P(" pumped\n"); x.Show(); };
+    auto open = [&](Child& x, const wchar_t* t, const char* n) { P("open %s\n", n); OpenChild(x, t, WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, CRect(10, 10, 310, 250), f); names[x] = n; x.Show(); PumpAll(); P(" pumped\n"); x.Show(); };
     open(a, L"Alpha", "a"); v.CreateEx(0, AfxRegisterWndClass(0), L"", WS_CHILD | WS_VISIBLE, 0, 0, 200, 150, a, (HMENU)AFX_IDW_PANE_FIRST); names[v] = "view"; a.RecalcLayout(); open(b, L"Beta", "b"); open(c, L"Gamma", "c");
     P("count %d\n", f.GetRegisteredWithTaskBarMDIChildCount());
     P("activate a\n"); f.MDIActivate(&a); PumpAll();

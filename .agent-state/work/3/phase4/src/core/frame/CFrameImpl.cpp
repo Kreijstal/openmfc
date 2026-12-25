@@ -394,7 +394,7 @@ void FrameImpl::ChangeVisualManager() {
         ::SetWindowRgn(window, nullptr, TRUE);
     }
     // The change of the size makes everything in the frame move to its new place.
-    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
     ::SetWindowPos(window, nullptr, 0, 0, size.cx + 1, size.cy + 1, flags);
     ::SetWindowPos(window, nullptr, 0, 0, size.cx, size.cy, flags);
 }

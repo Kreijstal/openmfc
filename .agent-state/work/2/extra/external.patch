@@ -241,3 +241,17 @@
  }
  // Symbol: ?AfxOleRegisterControlClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@PEB_WIIHK1GG@Z
  extern "C" int MS_ABI impl__AfxOleRegisterControlClass__YAHPEAUHINSTANCE____AEBU_GUID__PEB_WIIHK1GG_Z(
+--- a/phase4/src/featurepack/tabs/CMFCTabDropTarget.cpp
++++ b/phase4/src/featurepack/tabs/CMFCTabDropTarget.cpp
+@@ -22,9 +22,8 @@
+ }
+ 
+ BOOL CMFCTabDropTarget::Register(CMFCBaseTabCtrl* tabs) {
+-    if (!COleDropTarget::Register(tabs)) return FALSE;
+-    m_pOwner = tabs;
+-    return TRUE;
++    m_pOwner = tabs;   // also when OLE refuses
++    return COleDropTarget::Register(tabs);
+ }
+ 
+ DROPEFFECT CMFCTabDropTarget::OnDragEnter(CWnd*, COleDataObject* data, DWORD keys, CPoint point) {

@@ -1,0 +1,116 @@
+--- a/include/openmfc/afxmfc.h
++++ b/include/openmfc/afxmfc.h
+@@ -4256,7 +4256,6 @@
+     void OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState) override;
+ 
+     CMFCVisualManager* GetVisualManager() const;
+-    int CreateClient(void* create, CMenu* windowMenu) override;
+     BOOL OnCreateClient(CREATESTRUCTW* create, CCreateContext* context) override;
+     void EnableMDITabs(BOOL enable = TRUE, BOOL icons = TRUE,
+         CMFCBaseTabCtrl::Location location = CMFCBaseTabCtrl::LOCATION_BOTTOM, BOOL closeButton = FALSE,
+@@ -4273,9 +4272,26 @@
+     // Command UI update handlers
+     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
+ 
+-protected:
+-    CMFCVisualManager* m_pVisualManager;
+-    char _mdiframewndex_padding[128];
++    // The members of the public class. Its inline functions read them, and so
++    // do classes of a program that derive from it.
++    CString m_strWindowsDlgMenuText;
++    HMENU m_hmenuWindow = nullptr;
++    UINT m_uiWindowsDlgMenuId = 0;
++    BOOL m_bIsTlbCustMode = FALSE;
++    BOOL m_bContextHelp = FALSE;
++    BOOL m_bDoSubclass = TRUE;
++    BOOL m_bShowWindowsDlgAlways = FALSE;
++    BOOL m_bShowWindowsDlgHelpButton = FALSE;
++    BOOL m_bCanConvertControlBarToMDIChild = FALSE;
++    BOOL m_bWasMaximized = FALSE;
++    BOOL m_bIsMinimized = FALSE;
++    BOOL m_bClosing = FALSE;
++    int m_nFrameID = 0;
++    CFrameWnd* m_pPrintPreviewFrame = nullptr;
++    CDockingManager m_dockManager;
++    BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
++    alignas(8) BYTE m_frameImpl[0x190]{};       // CFrameImpl m_Impl
++    alignas(8) BYTE m_wndClientArea[0x3ff0]{};  // CMDIClientAreaWnd
+ 
+ public:
+     // Virtual functions in the order of the public headers.
+--- a/phase4/src/detail/FrameImplSupport.h
++++ b/phase4/src/detail/FrameImplSupport.h
+@@ -11,7 +11,6 @@
+ CMFCMenuBar* GetMenuBar(const void* impl);
+ UINT GetPaneMenuID(const void* impl);
+ HMENU DefaultMenu(const CMFCMenuBar* bar);
+-BOOL WindowsDialogCommand(CFrameWnd* frame, UINT& id, CString& text);
+ bool IsFullScreen(const void* impl);
+ bool HasVisibleMenuBar(const void* impl);
+ bool HasOwnerDrawnCaption(const void* impl);
+--- a/phase4/src/detail/MessageMapEntries.cpp
++++ b/phase4/src/detail/MessageMapEntries.cpp
+@@ -12,7 +12,6 @@
+ 
+ extern "C" {
+ void PrintSetup();
+-void impl__CreateDocumentWindow_CMDIFrameWndEx__UEAAPEAVCMDIChildWndEx__PEB_WPEAVCObject___Z();
+ void impl__HandleInitDialog_CBasePane__IEAA_J_K_J_Z();
+ void impl__HandleInitDialog_CPaneDialog__QEAA_J_K_J_Z();
+ void impl__OShowTooltipsWithKeys_CMFCToolBarsOptionsPropertyPage__IEAAXXZ();
+@@ -341,6 +340,7 @@
+ void impl__OnPaste_CMFCMaskedEdit__IEAAXXZ();
+ void impl__OnPop_CMFCToolTipCtrl__IEAAXPEAUtagNMHDR__PEA_J_Z();
+ void impl__OnPostPreviewFrame_CFrameWndEx__QEAA_J_K_J_Z();
++void impl__OnPostPreviewFrame_CMDIFrameWndEx__IEAA_J_K_J_Z();
+ void impl__OnPostRecalcLayout_CMFCRibbonBar__IEAA_J_K_J_Z();
+ void impl__OnPowerBroadcast_CFrameWndEx__QEAAII_J_Z();
+ void impl__OnPowerBroadcast_CMDIFrameWndEx__IEAAII_J_Z();
+@@ -706,7 +706,7 @@
+     {WM_COMMAND, 0, 0xe130, 0xe130, AfxSigCmd_v, impl__OnWindowNew_CMDIFrameWndEx__IEAAXXZ},
+     {0xc000, 0, 0, 0, &impl__AFX_WM_TOOLBARMENU__3IA, impl__OnToolbarContextMenu_CMDIFrameWndEx__IEAA_J_K_J_Z},
+     {0xc000, 0, 0, 0, &impl__AFX_WM_CHANGEVISUALMANAGER__3IA, impl__OnChangeVisualManager_CMDIFrameWndEx__IEAA_J_K_J_Z},
+-    {0xc000, 0, 0, 0, &impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, impl__CreateDocumentWindow_CMDIFrameWndEx__UEAAPEAVCMDIChildWndEx__PEB_WPEAVCObject___Z},
++    {0xc000, 0, 0, 0, &impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, impl__OnPostPreviewFrame_CMDIFrameWndEx__IEAA_J_K_J_Z},
+     {0xc000, 0, 0, 0, &impl__AFX_WM_CREATETOOLBAR__3IA, impl__OnToolbarCreateNew_CMDIFrameWndEx__IEAA_J_K_J_Z},
+     {0xc000, 0, 0, 0, &impl__AFX_WM_DELETETOOLBAR__3IA, impl__OnToolbarDelete_CMDIFrameWndEx__IEAA_J_K_J_Z},
+     {0xc000, 0, 0, 0, &impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA, impl__OnAfterTaskbarActivate_CMDIFrameWndEx__IEAA_J_K_J_Z},
+--- a/phase4/src/featurepack/docking/CDockingManager.cpp
++++ b/phase4/src/featurepack/docking/CDockingManager.cpp
+@@ -1722,7 +1722,9 @@
+ RECT DockedFrameBounds(const DockingManagerState& state, const RECT& frameBounds) {
+     RECT bounds = frameBounds;
+     if (state.fitFrameClient) {
+-        state.parentFrame->RepositionBars(0, 0xffff, frameContentId, CWnd::reposQuery, &bounds, &frameBounds);
++        // An MDI frame has no place for classic control bars.
++        if (!state.parentFrame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))
++            state.parentFrame->RepositionBars(0, 0xffff, frameContentId, CWnd::reposQuery, &bounds, &frameBounds);
+         const RECT& border = state.parentFrame->m_retailMiddle.m_rectBorder;
+         bounds.left += border.left;
+         bounds.top += border.top;
+@@ -1816,11 +1818,7 @@
+         !state->parentFrame) return;
+     auto* frame = state->parentFrame;
+     const HWND host = frame->m_hWnd;
+-    HWND content = ::GetDlgItem(host, frameContentId);
+-    if (frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))) {
+-        const HWND mdi = static_cast<CMDIFrameWnd*>(frame)->m_hWndMDIClient;
+-        if (::IsWindow(mdi)) content = mdi;
+-    }
++    const HWND content = ::GetDlgItem(host, frameContentId);
+     if (!content || ::GetParent(content) != host) return;
+     RECT bounds = state->clientAreaBounds;
+     if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content)))
+@@ -1873,7 +1871,11 @@
+         state.clientAreaBounds = client;
+         LayoutAutoHideSites(*this, state, inner);
+         PublishState(this);
+-        AdjustDockedFrameClient(this);
++        // An MDI frame places its client window itself, a program can override that.
++        if (state.parentFrame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx)))
++            static_cast<CMDIFrameWndEx*>(state.parentFrame)->AdjustClientArea();
++        else
++            AdjustDockedFrameClient(this);
+     }
+ }
+ 

@@ -127,8 +127,7 @@ HBITMAP CMDITabProxyWnd::GetClientBitmap(int width, int height, BOOL thumbnail) 
         return scaled.Detach();
     {
         const Canvas from(picture), to(scaled);
-        ::SetStretchBltMode(to, HALFTONE);
-        ::SetBrushOrgEx(to, 0, 0, nullptr);
+        ::SetStretchBltMode(to, COLORONCOLOR);
         ::StretchBlt(to, 0, 0, size.cx, size.cy, from, 0, 0, full.cx, full.cy, SRCCOPY);
     }
     if (!hasAlpha) MakeOpaque(scaledPixels, size);
@@ -164,8 +163,8 @@ BOOL CMDITabProxyWnd::OnSendIconicLivePreviewBitmap() {
     return FALSE;
 }
 
+// The default procedure would move the focus into this invisible window.
 void CMDITabProxyWnd::OnActivate(UINT state, CWnd* other, BOOL minimized) {
-    Default();
     if (m_pRelatedMDIChildFrame) m_pRelatedMDIChildFrame->OnTaskbarTabThumbnailActivate(state, other, minimized);
 }
 

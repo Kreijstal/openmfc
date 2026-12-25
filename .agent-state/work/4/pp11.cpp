@@ -1,0 +1,16 @@
+#include <atlbase.h>
+#include "pp.h"
+static IPropertyNotifySink*ns; static IPropertyPage2*gpp; static Page*gp; static int mode;
+struct O2:Obj{ using Obj::Obj; STDMETHODIMP Invoke(DISPID id,REFIID i,LCID l,WORD f,DISPPARAMS*p,VARIANT*r,EXCEPINFO*e,UINT*a){ bool put=!(f&DISPATCH_PROPERTYGET); HRESULT h=Obj::Invoke(id,i,l,f,p,r,e,a); static int depth; if(mode==5&&put&&id==1){ g_quiet=true; Set(L"Caption",1,L"normalized"); g_quiet=false; ns->OnChanged(1); } if(depth<2&&ns&&((mode==1&&!put)||(mode==2&&put)||(mode==3&&put))){ ++depth; if(mode==3){ L("  >user edit\n"); SetDlgItemTextW(gp->m_hWnd,101,L"during"); L("  <user edit\n"); } else { L("  >OnChanged\n"); ns->OnChanged(id); L("  <OnChanged\n"); } --depth; } return h;} };
+struct P3:Page{ using Page::Page; void DoDataExchange(CDataExchange*p)override{ L("  DoDataExchange save %d\n",p->m_bSaveAndValidate); DDP_Text(p,101,s,L"Caption"); DDX_Text(p,101,s); DDP_Text(p,102,num,L"Number"); DDX_Text(p,102,num); DDP_PostProcessing(p); if(mode==4){ mode=0; L("  >late OnChanged\n"); ns->OnChanged(1); L("  <late\n"); } } };
+int main(){ Init(); AfxSetResourceHandle(ResModule()); HWND parent=CreateWindowW(L"static",L"Frame",WS_OVERLAPPEDWINDOW|WS_VISIBLE,0,0,500,400,0,0,0,0); CRect r(10,20,210,170);
+ g_quiet=true; O2 o(1); o.Set(L"Caption",1,L"hello"); o.Set(L"Number",2,42L); IUnknown*us[]={&o}; Site s; P3 p(200,300); gp=&p; auto*pp=gpp=p.I(); pp->SetPageSite(&s); ns=(IPropertyNotifySink*)&p.m_xPropNotifySink;
+ P(ns->OnChanged(1)); pp->SetObjects(1,us); P(ns->OnChanged(1)); g_quiet=false; P(pp->Activate(parent,r,0)); g_quiet=true;
+ auto edit=[&](const wchar_t*t){ g_quiet=true; SetDlgItemTextW(p,101,t); SetDlgItemTextW(p,102,L"17"); g_quiet=false; };
+ puts("## object changes while the user has edits"); edit(L"mine"); P(ns->OnChanged(1)); P(p.IsModified()); P(p.GetControlStatus(101)); { wchar_t b[20]; GetDlgItemTextW(p,101,b,20); printf("%ls\n",b);} 
+ for(int m:{1,2,3,4}){ printf("######## mode %d\n",m); mode=m; puts("load"); P(p.UpdateData(FALSE)); mode=m; puts("sink"); P(ns->OnChanged(1)); edit(L"x"); mode=m; puts("apply"); P(pp->Apply()); P(p.IsModified()); P(p.GetControlStatus(101)); mode=0; }
+ puts("######## during activate"); g_quiet=true; pp->Deactivate(); g_quiet=false; mode=1; P(pp->Activate(parent,r,0)); P(p.IsModified()); mode=0; 
+ puts("######## flag left over"); mode=1; P(p.UpdateData(FALSE)); mode=0; edit(L"q"); P(pp->Apply()); edit(L"q2"); P(pp->Apply()); mode=1; P(ns->OnChanged(1)); mode=0; edit(L"q3"); P(pp->Apply());
+ puts("######## normalizing object"); edit(L"abc"); mode=5; P(pp->Apply()); P(p.IsModified()); P(p.GetControlStatus(101)); { wchar_t b[20]; GetDlgItemTextW(p,101,b,20); printf("%ls\n",b);} mode=0; P(pp->Apply());
+ puts("######## hidden"); pp->Deactivate(); P(ns->OnChanged(1)); P(pp->Activate(parent,r,0)); P(pp->Apply()); P(p.IsModified()); puts("######## other dialog"); g_quiet=true; pp->Deactivate(); { Tpl t(WS_CHILD,40,30,L"Small"); t.Add(0x81,300,WS_BORDER|WS_TABSTOP,1,1,20,12,L"mem"); t.Add(0x81,101,WS_BORDER|WS_TABSTOP,1,1,20,12,L"mem"); t.Add(0x81,102,WS_BORDER|WS_TABSTOP,1,1,20,12,L"1"); p.SetDialogResource(t.Get()); } P(pp->Activate(parent,r,0)); P(p.GetControlStatus(300)); P(p.GetControlStatus(103)); P(p.SetControlStatus(300,FALSE)); 
+ END; }

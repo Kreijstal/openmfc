@@ -588,6 +588,14 @@ void ClientArea::FitDocuments(CMFCTabCtrl* tabs) {
     constexpr UINT flags = SWP_NOACTIVATE | SWP_NOZORDER;
     for (HWND document : documents) {
         if (!IsDocument(document)) continue;
+        // Windows maximizes a document that is activated while another one is maximized.
+        WINDOWPLACEMENT placement{sizeof placement};
+        if ((::IsZoomed(document) || ::IsIconic(document)) && ::IsWindowVisible(document) && ::GetWindowPlacement(document, &placement)) {
+            placement.showCmd = SW_SHOWNOACTIVATE;
+            placement.rcNormalPosition = {page.left, page.top, page.right, page.bottom};
+            ::SetWindowPlacement(document, &placement);
+        }
+        if (!IsDocument(document)) continue;
         ::SetWindowPos(document, nullptr, page.left, page.top, page.Width(), page.Height(), flags);
         // A page can be smaller than the minimum size of a window.
         const CRect fitted = IsDocument(document) ? WindowBounds(document) : page;

@@ -36,3 +36,9 @@ inline void Start(const wchar_t* key) {
     free((void*)theApp.m_pszProfileName); theApp.m_pszProfileName = _wcsdup(key);
 }
 [[noreturn]] inline void End() { P("end\n"); ::TerminateProcess(::GetCurrentProcess(), 0); ::abort(); }
+// Like CMDIChildWnd::Create of Microsoft's DLL: the window is shown after its creation.
+inline BOOL OpenChild(CMDIChildWndEx& c, const wchar_t* t, DWORD style, const RECT& r, CMDIFrameWndEx& f) {
+    if (!static_cast<CMDIChildWnd&>(c).Create(nullptr, t, style & ~(WS_VISIBLE | WS_MAXIMIZE), r, &f)) return FALSE;
+    if (style & WS_VISIBLE) { c.BringWindowToTop(); c.ShowWindow(style & WS_MAXIMIZE ? SW_SHOWMAXIMIZED : SW_SHOW); }
+    return TRUE;
+}

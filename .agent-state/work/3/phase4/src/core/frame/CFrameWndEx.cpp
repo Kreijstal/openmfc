@@ -209,7 +209,10 @@ extern "C" void MS_ABI impl__OnClosePopupMenu_CFrameWndEx__UEAAXPEAVCMFCPopupMen
 }
 // Symbol: ?OnShowPanes@CFrameWndEx@@UEAAHH@Z
 extern "C" int MS_ABI impl__OnShowPanes_CFrameWndEx__UEAAHH_Z(CFrameWndEx* pThis, int bShow) {
-    return pThis && pThis->m_dockManager.ShowPanes(bShow);
+    if (!pThis) return FALSE;
+    const BOOL result = pThis->m_dockManager.ShowPanes(bShow);
+    pThis->AdjustDockingLayout(nullptr);
+    return result;
 }
 // Symbol: ?OnToolbarCreateNew@CFrameWndEx@@QEAA_J_K_J@Z
 extern "C" __int64 MS_ABI impl__OnToolbarCreateNew_CFrameWndEx__QEAA_J_K_J_Z(
@@ -638,12 +641,12 @@ extern "C" void MS_ABI impl__OnSize_CFrameWndEx__QEAAXIHH_Z(
     }
     pThis->m_bIsMinimized = nType == SIZE_MINIMIZED;
     impl__OnSize_CFrameWnd__IEAAXIHH_Z(pThis, nType, cx, cy);
-    if (pThis->m_bIsMinimized) return;
     // The borders are different in a maximized window.
-    const bool maximized = nType == SIZE_MAXIMIZED;
-    if (maximized || pThis->m_bWasMaximized) pThis->RecalcLayout(TRUE);
+    const bool wasMaximized = pThis->m_bWasMaximized != FALSE;
+    pThis->m_bWasMaximized = nType == SIZE_MAXIMIZED;
+    if (pThis->m_bIsMinimized) return;
+    if (pThis->m_bWasMaximized || wasMaximized) pThis->RecalcLayout(TRUE);
     else pThis->AdjustDockingLayout(nullptr);
-    pThis->m_bWasMaximized = maximized;
 }
 
 // Symbol: ?OnSizing@CFrameWndEx@@QEAAXIPEAUtagRECT@@@Z
@@ -765,7 +768,9 @@ extern "C" void MS_ABI impl__RemovePaneFromDockManager_CFrameWndEx__QEAAXPEAVCBa
 // Symbol: ?ShowPane@CFrameWndEx@@QEAAXPEAVCBasePane@@HHH@Z
 extern "C" void MS_ABI impl__ShowPane_CFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(
     CFrameWndEx* pThis, CBasePane* pBar, int bShow, int bDelay, int bActivate) {
-    if (pBar) pBar->ShowPane(bShow, bDelay, bActivate);
+    if (!pThis || !pBar) return;
+    pBar->ShowPane(bShow, bDelay, bActivate);
+    if (bShow && !bDelay) pThis->RecalcLayout(TRUE);
 }
 
 // Symbol: ?ShowPopupMenu@CFrameWndEx@@IEAAHPEAVCMFCPopupMenu@@@Z

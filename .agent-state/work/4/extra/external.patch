@@ -1,0 +1,609 @@
+--- base/phase4/src/core/gdi/CBrush.cpp	2026-12-25 00:48:29.122748074 +0000
++++ src/phase4/src/core/gdi/CBrush.cpp	2026-12-25 01:04:18.555561789 +0000
+@@ -10,14 +10,15 @@
+ // Symbol: ??0CBrush@@QEAA@K@Z
+ extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_K_Z(CBrush* pThis, unsigned long crColor) {
+     if (!pThis) return nullptr;
+-    pThis->m_hObject = ::CreateSolidBrush(crColor);
++    pThis = new (pThis) CBrush();
++    if (!pThis->Attach(::CreateSolidBrush(crColor))) AfxThrowResourceException();
+     return pThis;
+ }
+ // Symbol: ??0CBrush@@QEAA@HK@Z
+ extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_HK_Z(CBrush* pThis, int nIndex, unsigned long crColor) {
+     if (!pThis) return nullptr;
+     pThis = new(pThis) CBrush();
+-    pThis->m_hObject = ::CreateHatchBrush(nIndex, crColor);
++    if (!pThis->Attach(::CreateHatchBrush(nIndex, crColor))) AfxThrowResourceException();
+     return pThis;
+ }
+ // CBrush constructor with bitmap
+@@ -25,9 +26,8 @@
+ extern "C" CBrush* MS_ABI impl___0CBrush__QEAA_PEAVCBitmap___Z(CBrush* pThis, const CBitmap* pBitmap) {
+     if (!pThis) return nullptr;
+     pThis = new(pThis) CBrush();
+-    pThis->m_hObject = ::CreatePatternBrush(
+-        pBitmap ? static_cast<HBITMAP>(pBitmap->m_hObject) : nullptr
+-    );
++    if (!pThis->Attach(::CreatePatternBrush(pBitmap ? static_cast<HBITMAP>(pBitmap->m_hObject) : nullptr)))
++        AfxThrowResourceException();
+     return pThis;
+ }
+ // CBrush::CreateDIBPatternBrush
+--- base/phase4/src/core/gdi/CDC.cpp	2026-12-25 00:48:29.131107704 +0000
++++ src/phase4/src/core/gdi/CDC.cpp	2026-12-25 00:59:19.249713599 +0000
+@@ -5,22 +5,39 @@
+ 
+ #include "detail/GdicoreSupport.h"
+ #include "detail/ManualSmallStubImplementationsSupport.h"
++#include <cstdlib>
+ #include <new>
+ 
+ // A member function that returns an object by value receives the storage for it
+ // after the object, whereas a plain function would receive it first.
+ 
++namespace {
++// A CDC can have one DC for the output and another one that answers questions about the state, for
++// example with a metafile. State has to change in both; the previous value is the one of the latter.
++template<class Result, class Call>
++Result OnBoth(CDC* dc, Result none, Call call) {
++    Result result = none;
++    if (dc->m_hDC != dc->m_hAttribDC) result = call(dc->m_hDC);
++    if (dc->m_hAttribDC) result = call(dc->m_hAttribDC);
++    return result;
++}
++
++// Lines and curves are drawn on the output only, but both DCs have their end as current position.
++int DrawnTo(CDC* dc, BOOL drawn) {
++    POINT end{};
++    if (drawn && dc->m_hAttribDC && dc->m_hAttribDC != dc->m_hDC && ::GetCurrentPositionEx(dc->m_hDC, &end))
++        ::MoveToEx(dc->m_hAttribDC, end.x, end.y, nullptr);
++    return drawn;
++}
++}
++
+ // CDC default constructor
+ // Native construction and destruction are in CDCMessageSupport.cpp.
+ // CDC::DeleteDC
+ // Symbol: ?DeleteDC@CDC@@QEAAHXZ
+ extern "C" int MS_ABI impl__DeleteDC_CDC__QEAAHXZ(CDC* pThis) {
+     if (!pThis || !pThis->m_hDC) return FALSE;
+-
+-    int result = ::DeleteDC(pThis->m_hDC);
+-    pThis->m_hDC = nullptr;
+-    pThis->m_hAttribDC = nullptr;
+-    return result;
++    return ::DeleteDC(pThis->Detach());
+ }
+ // CDC::SaveDC
+ // Symbol: ?SaveDC@CDC@@QEAAHXZ
+@@ -38,27 +55,22 @@
+ // Symbol: ?MoveTo@CDC@@QEAA?AVCPoint@@HH@Z
+ // Ordinal: 8501
+ extern "C" CPoint* MS_ABI impl__MoveTo_CDC__QEAA_AVCPoint__HH_Z(CDC* pThis, CPoint* storage, int x, int y) {
+-    CPoint pt(0, 0);
+-    if (pThis && pThis->m_hDC) {
+-        POINT oldPt;
+-        ::MoveToEx(pThis->m_hDC, x, y, &oldPt);
+-        pt.x = oldPt.x;
+-        pt.y = oldPt.y;
+-    }
+-    return new (storage) CPoint(pt);
++    POINT previous{};
++    OnBoth<BOOL>(pThis, FALSE, [&](HDC dc) { return ::MoveToEx(dc, x, y, &previous); });
++    return new (storage) CPoint(previous);
+ }
+ // CDC::LineTo
+ // Symbol: ?LineTo@CDC@@QEAAHHH@Z
+ // Ordinal: 8063
+ extern "C" int MS_ABI impl__LineTo_CDC__QEAAHHH_Z(CDC* pThis, int x, int y) {
+-    if (!pThis || !pThis->m_hDC) return FALSE;
++    // A Windows metafile cannot tell its position, but it is known here.
++    if (pThis->m_hAttribDC && pThis->m_hDC != pThis->m_hAttribDC) ::MoveToEx(pThis->m_hAttribDC, x, y, nullptr);
+     return ::LineTo(pThis->m_hDC, x, y);
+ }
+ // CDC::SetBkMode
+ // Symbol: ?SetBkMode@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetBkMode_CDC__QEAAHH_Z(CDC* pThis, int nBkMode) {
+-    if (!pThis || !pThis->m_hDC) return 0;
+-    return ::SetBkMode(pThis->m_hDC, nBkMode);
++    return OnBoth<int>(pThis, 0, [&](HDC dc) { return ::SetBkMode(dc, nBkMode); });
+ }
+ // CDC::PatBlt
+ // Symbol: ?PatBlt@CDC@@QEAAHHHHHK@Z
+@@ -70,46 +82,41 @@
+ // CDC::SelectClipRgn
+ // Symbol: ?SelectClipRgn@CDC@@QEAAHPEAVCRgn@@@Z
+ extern "C" int MS_ABI impl__SelectClipRgn_CDC__QEAAHPEAVCRgn___Z(CDC* pThis, CRgn* pRgn) {
+-    if (!pThis || !pThis->m_hDC) return ERROR;
+     HRGN hRgn = pRgn ? (HRGN)pRgn->GetSafeHandle() : nullptr;
+-    return ::SelectClipRgn(pThis->m_hDC, hRgn);
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::SelectClipRgn(dc, hRgn); });
+ }
+ // CDC::SelectClipRgn (mode)
+ // Symbol: ?SelectClipRgn@CDC@@QEAAHPEAVCRgn@@H@Z
+ extern "C" int MS_ABI impl__SelectClipRgn_CDC__QEAAHPEAVCRgn__H_Z(CDC* pThis, CRgn* pRgn, int nMode) {
+-    if (!pThis || !pThis->m_hDC) return ERROR;
+     HRGN hRgn = pRgn ? (HRGN)pRgn->GetSafeHandle() : nullptr;
+-    return ::ExtSelectClipRgn(pThis->m_hDC, hRgn, nMode);
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::ExtSelectClipRgn(dc, hRgn, nMode); });
+ }
+ // CDC::ExcludeClipRect
+ // Symbol: ?ExcludeClipRect@CDC@@QEAAHHHHH@Z
+ extern "C" int MS_ABI impl__ExcludeClipRect_CDC__QEAAHHHHH_Z(CDC* pThis, int x1, int y1, int x2, int y2) {
+-    if (!pThis || !pThis->m_hDC) return ERROR;
+-    return ::ExcludeClipRect(pThis->m_hDC, x1, y1, x2, y2);
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::ExcludeClipRect(dc, x1, y1, x2, y2); });
+ }
+ // CDC::ExcludeClipRect (RECT)
+ // Symbol: ?ExcludeClipRect@CDC@@QEAAHPEBUtagRECT@@@Z
+ extern "C" int MS_ABI impl__ExcludeClipRect_CDC__QEAAHPEBUtagRECT___Z(CDC* pThis, const RECT* lpRect) {
+-    if (!pThis || !pThis->m_hDC || !lpRect) return ERROR;
+-    return ::ExcludeClipRect(pThis->m_hDC, lpRect->left, lpRect->top, lpRect->right, lpRect->bottom);
++    if (!lpRect) return ERROR;
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::ExcludeClipRect(dc, lpRect->left, lpRect->top, lpRect->right, lpRect->bottom); });
+ }
+ // CDC::IntersectClipRect
+ // Symbol: ?IntersectClipRect@CDC@@QEAAHHHHH@Z
+ extern "C" int MS_ABI impl__IntersectClipRect_CDC__QEAAHHHHH_Z(CDC* pThis, int x1, int y1, int x2, int y2) {
+-    if (!pThis || !pThis->m_hDC) return ERROR;
+-    return ::IntersectClipRect(pThis->m_hDC, x1, y1, x2, y2);
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::IntersectClipRect(dc, x1, y1, x2, y2); });
+ }
+ // CDC::IntersectClipRect (RECT)
+ // Symbol: ?IntersectClipRect@CDC@@QEAAHPEBUtagRECT@@@Z
+ extern "C" int MS_ABI impl__IntersectClipRect_CDC__QEAAHPEBUtagRECT___Z(CDC* pThis, const RECT* lpRect) {
+-    if (!pThis || !pThis->m_hDC || !lpRect) return ERROR;
+-    return ::IntersectClipRect(pThis->m_hDC, lpRect->left, lpRect->top, lpRect->right, lpRect->bottom);
++    if (!lpRect) return ERROR;
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::IntersectClipRect(dc, lpRect->left, lpRect->top, lpRect->right, lpRect->bottom); });
+ }
+ // CDC::OffsetClipRgn
+ // Symbol: ?OffsetClipRgn@CDC@@QEAAHHH@Z
+ extern "C" int MS_ABI impl__OffsetClipRgn_CDC__QEAAHHH_Z(CDC* pThis, int x, int y) {
+-    if (!pThis || !pThis->m_hDC) return ERROR;
+-    return ::OffsetClipRgn(pThis->m_hDC, x, y);
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::OffsetClipRgn(dc, x, y); });
+ }
+ // CDC::OffsetClipRgn (SIZE)
+ // Symbol: ?OffsetClipRgn@CDC@@QEAAHUtagSIZE@@@Z
+@@ -148,73 +155,90 @@
+ extern "C" void MS_ABI impl__DeleteTempMap_CDC__SAXXZ() {
+     DeleteTempDCMap();
+ }
++namespace {
++// Sizes are converted with the extents alone: the origins do not matter and a size has no sign.
++struct Extents {
++    SIZE window{}, viewport{};
++    explicit Extents(HDC dc) {
++        ::GetWindowExtEx(dc, &window);
++        ::GetViewportExtEx(dc, &viewport);
++    }
++};
++
++// Modes with a physical unit have a fixed ratio to HIMETRIC. For the others the logical resolution counts.
++bool HasPhysicalUnit(int mode) { return mode > MM_TEXT && mode < MM_ISOTROPIC; }
++
++// Converts while the DC is in HIMETRIC mode. Returns false for a mode without a physical unit.
++template<class Convert>
++bool InHimetricMode(const CDC* dc, Convert convert) {
++    const int mode = ::GetMapMode(dc->m_hAttribDC);
++    if (!HasPhysicalUnit(mode)) return false;
++    CDC* const changed = const_cast<CDC*>(dc);
++    changed->SetMapMode(MM_HIMETRIC);
++    convert();
++    changed->SetMapMode(mode);
++    return true;
++}
++}
++
+ // CDC::DPtoLP (SIZE)
+ // Symbol: ?DPtoLP@CDC@@QEBAXPEAUtagSIZE@@@Z
+ extern "C" void MS_ABI impl__DPtoLP_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {
+-    if (!pThis || !pThis->m_hDC || !lpSize) return;
+-    POINT pt = {lpSize->cx, lpSize->cy};
+-    ::DPtoLP(pThis->m_hDC, &pt, 1);
+-    lpSize->cx = pt.x;
+-    lpSize->cy = pt.y;
++    if (!lpSize) return;
++    const Extents extents(pThis->m_hAttribDC);
++    lpSize->cx = ::MulDiv(lpSize->cx, std::abs(extents.window.cx), std::abs(extents.viewport.cx));
++    lpSize->cy = ::MulDiv(lpSize->cy, std::abs(extents.window.cy), std::abs(extents.viewport.cy));
+ }
+ // CDC::LPtoDP (SIZE)
+ // Symbol: ?LPtoDP@CDC@@QEBAXPEAUtagSIZE@@@Z
+ extern "C" void MS_ABI impl__LPtoDP_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {
+-    if (!pThis || !pThis->m_hDC || !lpSize) return;
+-    POINT pt = {lpSize->cx, lpSize->cy};
+-    ::LPtoDP(pThis->m_hDC, &pt, 1);
+-    lpSize->cx = pt.x;
+-    lpSize->cy = pt.y;
++    if (!lpSize) return;
++    const Extents extents(pThis->m_hAttribDC);
++    lpSize->cx = ::MulDiv(lpSize->cx, std::abs(extents.viewport.cx), std::abs(extents.window.cx));
++    lpSize->cy = ::MulDiv(lpSize->cy, std::abs(extents.viewport.cy), std::abs(extents.window.cy));
+ }
+ // CDC::SaveDC (virtual override, UEAA)
+ // CDC::ScaleWindowExt (virtual, UEAA)
+ // CDC::SetPolyFillMode
+ // Symbol: ?SetPolyFillMode@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetPolyFillMode_CDC__QEAAHH_Z(CDC* pThis, int nPolyFillMode) {
+-    if (!pThis || !pThis->m_hDC) return 0;
+-    return ::SetPolyFillMode(pThis->m_hDC, nPolyFillMode);
++    return OnBoth<int>(pThis, 0, [&](HDC dc) { return ::SetPolyFillMode(dc, nPolyFillMode); });
+ }
+ // CDC::SetROP2
+ // Symbol: ?SetROP2@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetROP2_CDC__QEAAHH_Z(CDC* pThis, int nDrawMode) {
+-    if (!pThis || !pThis->m_hDC) return 0;
+-    return ::SetROP2(pThis->m_hDC, nDrawMode);
++    return OnBoth<int>(pThis, 0, [&](HDC dc) { return ::SetROP2(dc, nDrawMode); });
+ }
+ // CDC::SetStretchBltMode
+ // Symbol: ?SetStretchBltMode@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetStretchBltMode_CDC__QEAAHH_Z(CDC* pThis, int nStretchMode) {
+-    if (!pThis || !pThis->m_hDC) return 0;
+-    return ::SetStretchBltMode(pThis->m_hDC, nStretchMode);
++    return OnBoth<int>(pThis, 0, [&](HDC dc) { return ::SetStretchBltMode(dc, nStretchMode); });
+ }
+ // CDC::SetTextAlign
+ // Symbol: ?SetTextAlign@CDC@@QEAAII@Z
+ extern "C" unsigned int MS_ABI impl__SetTextAlign_CDC__QEAAII_Z(CDC* pThis, unsigned int nFlags) {
+-    if (!pThis || !pThis->m_hDC) return GDI_ERROR;
+-    return ::SetTextAlign(pThis->m_hDC, nFlags);
++    const UINT previous = OnBoth<UINT>(pThis, GDI_ERROR, [&](HDC dc) { return ::SetTextAlign(dc, nFlags); });
++    return pThis->m_hAttribDC ? previous : GDI_ERROR;
+ }
+ // CDC::SetTextCharacterExtra
+ // Symbol: ?SetTextCharacterExtra@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetTextCharacterExtra_CDC__QEAAHH_Z(CDC* pThis, int nCharExtra) {
+-    if (!pThis || !pThis->m_hDC) return 0x80000000;
+-    return ::SetTextCharacterExtra(pThis->m_hDC, nCharExtra);
++    return OnBoth<int>(pThis, 0x80000000, [&](HDC dc) { return ::SetTextCharacterExtra(dc, nCharExtra); });
+ }
+ // CDC::SetTextJustification
+ // Symbol: ?SetTextJustification@CDC@@QEAAHHH@Z
+ extern "C" int MS_ABI impl__SetTextJustification_CDC__QEAAHHH_Z(CDC* pThis, int nBreakExtra, int nBreakCount) {
+-    if (!pThis || !pThis->m_hDC) return FALSE;
+-    return ::SetTextJustification(pThis->m_hDC, nBreakExtra, nBreakCount);
++    return OnBoth<int>(pThis, FALSE, [&](HDC dc) { return ::SetTextJustification(dc, nBreakExtra, nBreakCount); });
+ }
+ // CDC::SetArcDirection
+ // Symbol: ?SetArcDirection@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetArcDirection_CDC__QEAAHH_Z(CDC* pThis, int nArcDirection) {
+-    if (!pThis || !pThis->m_hDC) return 0;
+-    return ::SetArcDirection(pThis->m_hDC, nArcDirection);
++    return OnBoth<int>(pThis, 0, [&](HDC dc) { return ::SetArcDirection(dc, nArcDirection); });
+ }
+ // CDC::SetGraphicsMode
+ // Symbol: ?SetGraphicsMode@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SetGraphicsMode_CDC__QEAAHH_Z(CDC* pThis, int nGraphicsMode) {
+-    if (!pThis || !pThis->m_hDC) return 0;
+-    return ::SetGraphicsMode(pThis->m_hDC, nGraphicsMode);
++    return OnBoth<int>(pThis, 0, [&](HDC dc) { return ::SetGraphicsMode(dc, nGraphicsMode); });
+ }
+ // CDC::GetLayout
+ // Symbol: ?GetLayout@CDC@@QEBAKXZ
+@@ -232,33 +256,31 @@
+ // Symbol: ?SetColorAdjustment@CDC@@QEAAHPEBUtagCOLORADJUSTMENT@@@Z
+ extern "C" int MS_ABI impl__SetColorAdjustment_CDC__QEAAHPEBUtagCOLORADJUSTMENT___Z(
+     CDC* pThis, const COLORADJUSTMENT* lpColorAdjust) {
+-    if (!pThis || !pThis->m_hDC || !lpColorAdjust) return FALSE;
+-    return ::SetColorAdjustment(pThis->m_hDC, lpColorAdjust);
++    if (!lpColorAdjust) return FALSE;
++    return OnBoth<int>(pThis, FALSE, [&](HDC dc) { return ::SetColorAdjustment(dc, lpColorAdjust); });
+ }
+ // CDC::SetWorldTransform
+ // Symbol: ?SetWorldTransform@CDC@@QEAAHPEBUtagXFORM@@@Z
+ extern "C" int MS_ABI impl__SetWorldTransform_CDC__QEAAHPEBUtagXFORM___Z(CDC* pThis, const XFORM* pXForm) {
+-    if (!pThis || !pThis->m_hDC || !pXForm) return FALSE;
+-    return ::SetWorldTransform(pThis->m_hDC, pXForm);
++    if (!pXForm) return FALSE;
++    return OnBoth<int>(pThis, FALSE, [&](HDC dc) { return ::SetWorldTransform(dc, pXForm); });
+ }
+ // CDC::ModifyWorldTransform
+ // Symbol: ?ModifyWorldTransform@CDC@@QEAAHPEBUtagXFORM@@K@Z
+ extern "C" int MS_ABI impl__ModifyWorldTransform_CDC__QEAAHPEBUtagXFORM__K_Z(
+     CDC* pThis, const XFORM* pXForm, unsigned long iMode) {
+-    if (!pThis || !pThis->m_hDC || !pXForm) return FALSE;
+-    return ::ModifyWorldTransform(pThis->m_hDC, pXForm, iMode);
++    return OnBoth<int>(pThis, FALSE, [&](HDC dc) { return ::ModifyWorldTransform(dc, pXForm, iMode); });
+ }
+ // CDC::SetMapperFlags
+ // Symbol: ?SetMapperFlags@CDC@@QEAAKK@Z
+ extern "C" unsigned long MS_ABI impl__SetMapperFlags_CDC__QEAAKK_Z(CDC* pThis, unsigned long dwFlag) {
+-    if (!pThis || !pThis->m_hDC) return GDI_ERROR;
+-    return ::SetMapperFlags(pThis->m_hDC, dwFlag);
++    return OnBoth<unsigned long>(pThis, GDI_ERROR, [&](HDC dc) { return ::SetMapperFlags(dc, dwFlag); });
+ }
+ // CDC::GetClipBox (virtual, UEBA)
+ // Symbol: ?SelectObject@CDC@@QEAAPEAVCPen@@PEAV2@@Z
+ extern "C" CPen* MS_ABI impl__SelectObject_CDC__QEAAPEAVCPen__PEAV2__Z(CDC* pThis, CPen* pPen) {
+-    if (!pThis || !pThis->m_hDC || !pPen) return nullptr;
+-    HGDIOBJ hOld = ::SelectObject(pThis->m_hDC, pPen->GetSafeHandle());
++    if (!pPen) return nullptr;
++    HGDIOBJ hOld = OnBoth<HGDIOBJ>(pThis, nullptr, [&](HDC dc) { return ::SelectObject(dc, pPen->GetSafeHandle()); });
+     if (!hOld) return nullptr;
+     // Return a temporary wrapper for the old object
+     CGdiObject* pOld = GetTempGdiObject(hOld);
+@@ -267,8 +289,8 @@
+ // CDC::SelectObject(CBrush*)
+ // Symbol: ?SelectObject@CDC@@QEAAPEAVCBrush@@PEAV2@@Z
+ extern "C" CBrush* MS_ABI impl__SelectObject_CDC__QEAAPEAVCBrush__PEAV2__Z(CDC* pThis, CBrush* pBrush) {
+-    if (!pThis || !pThis->m_hDC || !pBrush) return nullptr;
+-    HGDIOBJ hOld = ::SelectObject(pThis->m_hDC, pBrush->GetSafeHandle());
++    if (!pBrush) return nullptr;
++    HGDIOBJ hOld = OnBoth<HGDIOBJ>(pThis, nullptr, [&](HDC dc) { return ::SelectObject(dc, pBrush->GetSafeHandle()); });
+     if (!hOld) return nullptr;
+     CGdiObject* pOld = GetTempGdiObject(hOld);
+     return (CBrush*)pOld;
+@@ -276,9 +298,9 @@
+ // CDC::SelectObject(CFont*) (virtual, UEAA)
+ // Symbol: ?SelectObject@CDC@@QEAAHPEAVCRgn@@@Z
+ extern "C" int MS_ABI impl__SelectObject_CDC__QEAAHPEAVCRgn___Z(CDC* pThis, CRgn* pRgn) {
+-    if (!pThis || !pThis->m_hDC || !pRgn) return ERROR;
++    if (!pRgn) return ERROR;
+     HRGN hRgn = (HRGN)pRgn->GetSafeHandle();
+-    return ::SelectClipRgn(pThis->m_hDC, hRgn);
++    return OnBoth<int>(pThis, ERROR, [&](HDC dc) { return ::SelectClipRgn(dc, hRgn); });
+ }
+ // CDC::SelectPalette
+ // Symbol: ?SelectPalette@CDC@@QEAAPEAVCPalette@@PEAV2@H@Z
+@@ -305,35 +327,41 @@
+ // Symbol: ?SelectClipPath@CDC@@QEAAHH@Z
+ extern "C" int MS_ABI impl__SelectClipPath_CDC__QEAAHH_Z(CDC* pThis, int nMode) {
+     if (!pThis || !pThis->m_hDC) return FALSE;
+-    return ::SelectClipPath(pThis->m_hDC, nMode);
++    if (!::SelectClipPath(pThis->m_hDC, nMode) || !pThis->m_hAttribDC) return FALSE;
++    if (pThis->m_hAttribDC == pThis->m_hDC) return TRUE;
++    // The path exists in the output DC only.
++    const HRGN region = ::CreateRectRgn(0, 0, 0, 0);
++    const BOOL clipped = ::GetClipRgn(pThis->m_hDC, region) > 0 && ::SelectClipRgn(pThis->m_hAttribDC, region) != ERROR;
++    ::DeleteObject(region);
++    return clipped;
+ }
+ // CDC::SetAttribDC (virtual, UEAA)
+ // Symbol: ?ArcTo@CDC@@QEAAHHHHHHHHH@Z
+ extern "C" int MS_ABI impl__ArcTo_CDC__QEAAHHHHHHHHH_Z(
+     CDC* pThis, int x1, int y1, int x2, int y2, int x3, int y3, int x4, int y4) {
+     if (!pThis || !pThis->m_hDC) return FALSE;
+-    return ::ArcTo(pThis->m_hDC, x1, y1, x2, y2, x3, y3, x4, y4);
++    return DrawnTo(pThis, ::ArcTo(pThis->m_hDC, x1, y1, x2, y2, x3, y3, x4, y4));
+ }
+ // CDC::PolylineTo
+ // Symbol: ?PolylineTo@CDC@@QEAAHPEBUtagPOINT@@H@Z
+ extern "C" int MS_ABI impl__PolylineTo_CDC__QEAAHPEBUtagPOINT__H_Z(
+     CDC* pThis, const POINT* lpPoints, int nCount) {
+     if (!pThis || !pThis->m_hDC || !lpPoints) return FALSE;
+-    return ::PolylineTo(pThis->m_hDC, lpPoints, (DWORD)nCount);
++    return DrawnTo(pThis, ::PolylineTo(pThis->m_hDC, lpPoints, (DWORD)nCount));
+ }
+ // CDC::PolyBezierTo
+ // Symbol: ?PolyBezierTo@CDC@@QEAAHPEBUtagPOINT@@H@Z
+ extern "C" int MS_ABI impl__PolyBezierTo_CDC__QEAAHPEBUtagPOINT__H_Z(
+     CDC* pThis, const POINT* lpPoints, int nCount) {
+     if (!pThis || !pThis->m_hDC || !lpPoints) return FALSE;
+-    return ::PolyBezierTo(pThis->m_hDC, lpPoints, (DWORD)nCount);
++    return DrawnTo(pThis, ::PolyBezierTo(pThis->m_hDC, lpPoints, (DWORD)nCount));
+ }
+ // CDC::PolyDraw
+ // Symbol: ?PolyDraw@CDC@@QEAAHPEBUtagPOINT@@PEBEH@Z
+ extern "C" int MS_ABI impl__PolyDraw_CDC__QEAAHPEBUtagPOINT__PEBEH_Z(
+     CDC* pThis, const POINT* lpPoints, const BYTE* lpTypes, int nCount) {
+     if (!pThis || !pThis->m_hDC || !lpPoints) return FALSE;
+-    return ::PolyDraw(pThis->m_hDC, lpPoints, lpTypes, nCount);
++    return DrawnTo(pThis, ::PolyDraw(pThis->m_hDC, lpPoints, lpTypes, nCount));
+ }
+ // CDC::PlayMetaFile
+ // Symbol: ?PlayMetaFile@CDC@@QEAAHPEAUHMETAFILE__@@@Z
+@@ -464,41 +492,28 @@
+ // CDC::DPtoHIMETRIC
+ // Symbol: ?DPtoHIMETRIC@CDC@@QEBAXPEAUtagSIZE@@@Z
+ extern "C" void MS_ABI impl__DPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {
+-    if (!pThis || !pThis->m_hDC || !lpSize) return;
+-    HDC hDC = pThis->m_hDC;
+-    lpSize->cx = MulDiv(lpSize->cx, 2540, ::GetDeviceCaps(hDC, LOGPIXELSX));
+-    lpSize->cy = MulDiv(lpSize->cy, 2540, ::GetDeviceCaps(hDC, LOGPIXELSY));
++    if (!lpSize || InHimetricMode(pThis, [&] { impl__DPtoLP_CDC__QEBAXPEAUtagSIZE___Z(pThis, lpSize); })) return;
++    lpSize->cx = ::MulDiv(lpSize->cx, 2540, ::GetDeviceCaps(pThis->m_hAttribDC, LOGPIXELSX));
++    lpSize->cy = ::MulDiv(lpSize->cy, 2540, ::GetDeviceCaps(pThis->m_hAttribDC, LOGPIXELSY));
+ }
+ // CDC::LPtoHIMETRIC
+ // Symbol: ?LPtoHIMETRIC@CDC@@QEBAXPEAUtagSIZE@@@Z
+ extern "C" void MS_ABI impl__LPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {
+-    if (!pThis || !pThis->m_hDC || !lpSize) return;
+-    // First convert LP to DP, then DP to HIMETRIC
+-    POINT pt = {lpSize->cx, lpSize->cy};
+-    ::LPtoDP(pThis->m_hDC, &pt, 1);
+-    SIZE sz = {pt.x, pt.y};
+-    impl__DPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(pThis, &sz);
+-    lpSize->cx = sz.cx;
+-    lpSize->cy = sz.cy;
++    impl__LPtoDP_CDC__QEBAXPEAUtagSIZE___Z(pThis, lpSize);
++    impl__DPtoHIMETRIC_CDC__QEBAXPEAUtagSIZE___Z(pThis, lpSize);
+ }
+ // CDC::HIMETRICtoDP
+ // Symbol: ?HIMETRICtoDP@CDC@@QEBAXPEAUtagSIZE@@@Z
+ extern "C" void MS_ABI impl__HIMETRICtoDP_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {
+-    if (!pThis || !pThis->m_hDC || !lpSize) return;
+-    HDC hDC = pThis->m_hDC;
+-    lpSize->cx = MulDiv(lpSize->cx, ::GetDeviceCaps(hDC, LOGPIXELSX), 2540);
+-    lpSize->cy = MulDiv(lpSize->cy, ::GetDeviceCaps(hDC, LOGPIXELSY), 2540);
++    if (!lpSize || InHimetricMode(pThis, [&] { impl__LPtoDP_CDC__QEBAXPEAUtagSIZE___Z(pThis, lpSize); })) return;
++    lpSize->cx = ::MulDiv(lpSize->cx, ::GetDeviceCaps(pThis->m_hAttribDC, LOGPIXELSX), 2540);
++    lpSize->cy = ::MulDiv(lpSize->cy, ::GetDeviceCaps(pThis->m_hAttribDC, LOGPIXELSY), 2540);
+ }
+ // CDC::HIMETRICtoLP
+ // Symbol: ?HIMETRICtoLP@CDC@@QEBAXPEAUtagSIZE@@@Z
+ extern "C" void MS_ABI impl__HIMETRICtoLP_CDC__QEBAXPEAUtagSIZE___Z(const CDC* pThis, SIZE* lpSize) {
+-    if (!pThis || !pThis->m_hDC || !lpSize) return;
+-    SIZE sz = *lpSize;
+-    impl__HIMETRICtoDP_CDC__QEBAXPEAUtagSIZE___Z(pThis, &sz);
+-    POINT pt = {sz.cx, sz.cy};
+-    ::DPtoLP(pThis->m_hDC, &pt, 1);
+-    lpSize->cx = pt.x;
+-    lpSize->cy = pt.y;
++    impl__HIMETRICtoDP_CDC__QEBAXPEAUtagSIZE___Z(pThis, lpSize);
++    impl__DPtoLP_CDC__QEBAXPEAUtagSIZE___Z(pThis, lpSize);
+ }
+ // CDC::CreateObject (static) - runtime allocation
+ // Symbol: ?CreateObject@CDC@@SAPEAVCObject@@XZ
+--- base/phase4/src/core/gdi/CPen.cpp	2026-12-25 00:48:29.169544840 +0000
++++ src/phase4/src/core/gdi/CPen.cpp	2026-12-25 01:04:18.555323175 +0000
+@@ -62,31 +62,23 @@
+ // Symbol: ??0CPen@@QEAA@HHK@Z
+ extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHK_Z(CPen* pThis, int nPenStyle, int nWidth, unsigned long crColor) {
+     if (!pThis) return nullptr;
+-    pThis->m_hObject = ::CreatePen(nPenStyle, nWidth, crColor);
+-    return pThis;
++    CPen* pen = new (pThis) CPen();
++    if (!pen->Attach(::CreatePen(nPenStyle, nWidth, crColor))) AfxThrowResourceException();
++    return pen;
+ }
+ // CPen::CPen(int nPenStyle, int nWidth, const LOGBRUSH*, int nStyleCount,
+ //            const DWORD* lpStyle) — the geometric/cosmetic ExtCreatePen form.
+-// Mirrors the existing CPen(int,int,COLORREF) thunk in gdicore.cpp, which stores
+-// the created handle straight into CGdiObject::m_hObject.
+ // Symbol: ??0CPen@@QEAA@HHPEBUtagLOGBRUSH@@HPEBK@Z
+ extern "C" CPen* MS_ABI impl___0CPen__QEAA_HHPEBUtagLOGBRUSH__HPEBK_Z(
+     CPen* pThis, int nPenStyle, int nWidth, const LOGBRUSH* pLogBrush,
+     int nStyleCount, const DWORD* lpStyle)
+ {
+     if (!pThis) return nullptr;
+-    // Placement-new first: this is a constructor thunk, so the CPen/CGdiObject
+-    // subobjects and the vtable pointer must be established before any member
+-    // is written. Storing m_hObject into raw storage (as this did originally)
+-    // left the vptr uninitialized, so the first virtual call on the pen --
+-    // including ~CGdiObject -> DeleteObject -- dispatched through garbage.
+-    CPen* p = new (pThis) CPen();
+-    p->m_hObject = ::ExtCreatePen(static_cast<DWORD>(nPenStyle),
+-                                  static_cast<DWORD>(nWidth),
+-                                  pLogBrush,
+-                                  static_cast<DWORD>(nStyleCount),
+-                                  lpStyle);
+-    return p;
++    CPen* pen = new (pThis) CPen();
++    if (!pen->Attach(::ExtCreatePen(static_cast<DWORD>(nPenStyle), static_cast<DWORD>(nWidth), pLogBrush,
++                                    static_cast<DWORD>(nStyleCount), lpStyle)))
++        AfxThrowResourceException();
++    return pen;
+ }
+ // Symbol: ?GetRuntimeClass@CPen@@UEBAPEAUCRuntimeClass@@XZ
+ extern "C" void* MS_ABI impl__GetRuntimeClass_CPen__UEBAPEAUCRuntimeClass__XZ(
+--- base/phase4/src/core/ole/COleControl.cpp	2026-12-25 00:48:29.592795966 +0000
++++ src/phase4/src/core/ole/COleControl.cpp	2026-12-25 01:00:43.000285618 +0000
+@@ -13,6 +13,7 @@
+ #include "detail/OlecoreSupport.h"
+ #include "detail/ViewMessageMap.h"
+ #include "detail/VirtualCall.h"
++#include "detail/WindowlessDC.h"
+ #include "openmfc/afxwin.h"
+ #include "openmfc/afxdisp.h"
+ #include "openmfc/afxole.h"
+@@ -76,7 +77,6 @@
+ CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
+ int MS_ABI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC*, HDC);
+ HDC MS_ABI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC*);
+-CRuntimeClass* MS_ABI impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ();
+ int MS_ABI impl__Create_CReflectorWnd__QEAAHAEBVCRect__PEAUHWND_____Z(void*, const CRect&, HWND);
+ void MS_ABI impl__SetControl_CReflectorWnd__QEAAXPEAVCOleControl___Z(void*, void*);
+ 
+@@ -536,27 +536,6 @@
+ const AFX_CONNECTIONMAP kConnectionMap = {&BaseConnectionMap, kConnectionEntries};
+ const AFX_EVENTMAP kEventMap = {nullptr, nullptr, nullptr};
+ 
+-// ---- drawing ----
+-// The CWindowlessDC of afxctl.h: a DC lent by the site, with its origin moved
+-// to the client area of the control until it is given back.
+-class ControlDC : public CDC {
+-public:
+-    ControlDC(HDC dc, POINT origin) {
+-        impl__Attach_CDC__QEAAHPEAUHDC_____Z(this, dc);
+-        ::OffsetViewportOrgEx(dc, origin.x, origin.y, &origin_);
+-    }
+-    ~ControlDC() override { if (m_hDC) Return(); }
+-    CRuntimeClass* GetRuntimeClass() const override { return impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ(); }
+-    HDC Return() {
+-        HDC dc = impl__Detach_CDC__QEAAPEAUHDC____XZ(this);
+-        ::SetViewportOrgEx(dc, origin_.x, origin_.y, nullptr);
+-        return dc;
+-    }
+-private:
+-    POINT origin_{};
+-};
+-static_assert(sizeof(ControlDC) == 40, "size of CWindowlessDC");
+-
+ // ---- in-place activation ----
+ void Deactivate(COleControl* control) { InPlaceObjectPart(control)->InPlaceDeactivate(); }
+ 
+@@ -2478,7 +2457,7 @@
+     }
+     HDC dc = nullptr;
+     if (site->GetDC(lprcRect ? static_cast<const RECT*>(rect) : nullptr, dwFlags, &dc) != S_OK || !dc) return nullptr;
+-    return new ControlDC(dc, origin);
++    return new openmfc::detail::WindowlessDC(dc, origin);
+ }
+ 
+ // Symbol: ?GetDispatchIID@COleControl@@MEAAHPEAU_GUID@@@Z
+@@ -3551,7 +3530,7 @@
+ {
+     IOleInPlaceSiteWindowless* site = WindowlessSite(pThis);
+     if (!site) return ::ReleaseDC(pThis->m_hWnd, pDC->m_hDC);
+-    HDC dc = static_cast<ControlDC*>(pDC)->Return();
++    HDC dc = static_cast<openmfc::detail::WindowlessDC*>(pDC)->Detach();
+     delete pDC;
+     return site->ReleaseDC(dc);
+ }
+--- base/phase4/src/detail/CbarcoreSupport.cpp	2026-12-25 00:48:30.624367366 +0000
++++ src/phase4/src/detail/CbarcoreSupport.cpp	2026-12-25 01:00:43.001259532 +0000
+@@ -124,7 +124,6 @@
+ std::mutex g_userToolMutex;
+ std::mutex g_tabbedPaneMutex;
+ std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
+-std::unordered_map<void*, HDC> g_windowlessDCs;
+ void* GetGuidTypeLibCache(const GUID& guid) {
+     wchar_t guidText[64] = {};
+     ::StringFromGUID2(guid, guidText, 64);
+--- base/phase4/src/detail/CbarcoreSupport.h	2026-12-25 00:48:30.627148463 +0000
++++ src/phase4/src/detail/CbarcoreSupport.h	2026-12-25 01:00:43.000933027 +0000
+@@ -174,9 +174,6 @@
+ namespace openmfc { namespace detail { namespace cbarcore {
+ extern std::unordered_map<void*, TabbedPaneState> g_tabbedPanes;
+ } } }
+-namespace openmfc { namespace detail { namespace cbarcore {
+-extern std::unordered_map<void*, HDC> g_windowlessDCs;
+-} } }
+ 
+ namespace openmfc { namespace detail { namespace cbarcore {
+ inline void NormalizeRange(int nMin, int nMax, int& outMin, int& outMax) {
+--- base/phase4/src/detail/WindowlessDC.h	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/detail/WindowlessDC.h	2026-12-25 01:01:25.996744874 +0000
+@@ -0,0 +1,28 @@
++#pragma once
++// The exported class CWindowlessDC, which the public headers do not declare: a DC lent by the site of
++// a windowless control. Its origin is at the control until the DC is given back.
++#include "openmfc/afxwin.h"
++
++extern "C" CRuntimeClass* AFXAPI impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ();
++
++namespace openmfc::detail {
++class WindowlessDC : public CDC {
++public:
++    WindowlessDC(HDC dc, POINT origin) {
++        // Not in the map of handles: the site may have an object for the DC itself.
++        SetOutputDC(dc);
++        SetAttribDC(dc);
++        ::OffsetViewportOrgEx(dc, origin.x, origin.y, &siteOrigin_);
++    }
++    CRuntimeClass* GetRuntimeClass() const override { return impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ(); }
++
++    HDC Detach() {
++        const HDC dc = CDC::Detach();
++        ::SetViewportOrgEx(dc, siteOrigin_.x, siteOrigin_.y, nullptr);
++        return dc;
++    }
++
++private:
++    POINT siteOrigin_{};
++};
++}

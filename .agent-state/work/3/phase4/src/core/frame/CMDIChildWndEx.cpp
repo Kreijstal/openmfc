@@ -397,12 +397,20 @@ extern "C" void MS_ABI impl__OnSize_CMDIChildWndEx__IEAAXIHH_Z(
     if (!pThis) return;
     impl__OnSize_CMDIChildWnd__IEAAXIHH_Z(pThis, nType, cx, cy);
     pThis->m_bIsMinimized = nType == SIZE_MINIMIZED;
-    if (pThis->m_bIsMinimized) return;
     // The borders are different in a maximized window.
-    const bool maximized = nType == SIZE_MAXIMIZED;
-    if (maximized || pThis->m_bWasMaximized) pThis->RecalcLayout(TRUE);
+    const bool wasMaximized = pThis->m_bWasMaximized != FALSE;
+    pThis->m_bWasMaximized = nType == SIZE_MAXIMIZED;
+    if (pThis->m_bIsMinimized) {
+        // Behind tabs, nothing could restore a document without a system menu.
+        const HWND window = pThis->m_hWnd;
+        if (pThis->IsTabbedMDIChild() && !InTabbedGroups(pThis) && !(pThis->GetStyle() & WS_SYSMENU) && ::IsIconic(window)) {
+            ::SendMessageW(::GetParent(window), WM_MDIRESTORE, reinterpret_cast<WPARAM>(window), 0);
+            if (CWnd::FromHandlePermanent(window) == pThis) CoverClientArea(*pThis);
+        }
+        return;
+    }
+    if (pThis->m_bWasMaximized || wasMaximized) pThis->RecalcLayout(TRUE);
     else pThis->AdjustDockingLayout(nullptr);
-    pThis->m_bWasMaximized = maximized;
 }
 
 // Docked panes are laid out again while the proposed size differs from the
@@ -568,7 +576,7 @@ extern "C" void MS_ABI impl__OnMDIActivate_CMDIChildWndEx__IEAAXHPEAVCWnd__0_Z(
     if (!pThis) return;
     pThis->m_bActivating = bActivate;
     impl__OnMDIActivate_CMDIChildWnd__IEAAXHPEAVCWnd__0_Z(pThis, bActivate, pActivateWnd, pDeactivateWnd);
-    if (bActivate) impl__SetTaskbarTabActive_CMDIChildWndEx__QEAAXXZ(pThis);
+    if (bActivate && pThis->m_bTabRegistered) impl__SetTaskbarTabActive_CMDIChildWndEx__QEAAXXZ(pThis);
     if (!impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(pThis))
         pThis->SetTaskbarThumbnailClipRect(CRect(0, 0, 0, 0));
 }
@@ -1159,14 +1167,18 @@ extern "C" void MS_ABI impl__ActivateTopLevelFrame_CMDIChildWndEx__MEAAXXZ(
     CMDIChildWndEx* pThis) {
     auto* frame = pThis ? TaskbarFrame(pThis) : nullptr;
     if (!frame) return;
+    const HWND window = frame->m_hWnd, document = pThis->m_hWnd;
     if (frame->MDIGetActive() != pThis) frame->MDIActivate(pThis);
-    ::PostMessageW(frame->m_hWnd, impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA, ::IsIconic(frame->m_hWnd), reinterpret_cast<LPARAM>(pThis->m_hWnd));
+    const BOOL minimized = ::IsIconic(window);
+    if (minimized) ::ShowWindow(window, SW_RESTORE);
+    else ::SetForegroundWindow(window);
+    ::PostMessageW(window, impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA, minimized, reinterpret_cast<LPARAM>(document));
 }
 
 // Symbol: ?OnPressTaskbarThmbnailCloseButton@CMDIChildWndEx@@UEAAXXZ
 extern "C" void MS_ABI impl__OnPressTaskbarThmbnailCloseButton_CMDIChildWndEx__UEAAXXZ(
     CMDIChildWndEx* pThis) {
-    if (pThis && pThis->m_hWnd) ::SendMessageW(pThis->m_hWnd, WM_CLOSE, 0, 0);
+    if (pThis && pThis->m_hWnd) ::PostMessageW(pThis->m_hWnd, WM_CLOSE, 0, 0);
 }
 
 // Only the window on the taskbar is asked for pictures.

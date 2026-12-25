@@ -15,7 +15,6 @@
 #include "openmfc/afxole.h"
 #include "openmfc/afxwin.h"
 
-#include <cstddef>
 #include <cstring>
 #include <mutex>
 #include <optional>
