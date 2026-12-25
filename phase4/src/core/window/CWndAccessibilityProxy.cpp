@@ -158,10 +158,9 @@ extern "C" long MS_ABI impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z(
     // The marshaled object or client owns the remaining references. The
     // window's borrowed pointer is cleared by AccessibleProxy's destructor.
     proxy->Release();
-    // Successful references are positive pointer-sized LRESULT values. Do
-    // not truncate one to HRESULT before deciding whether it is an error.
-    if (token > 0) return S_OK;
-    return token < 0 ? static_cast<HRESULT>(token) : E_FAIL;
+    // Also an error of LresultFromObject (for example when COM is not
+    // initialized) is the answer to WM_GETOBJECT.
+    return S_OK;
 }
 
 LONGLONG CWnd::OnGetObject(ULONGLONG wParam, LONGLONG objectID) {

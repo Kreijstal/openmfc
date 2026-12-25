@@ -3774,7 +3774,7 @@ extern "C" unsigned long MS_ABI impl__SerializeVersion_COleControl__QEAAKAEAVCAr
 extern "C" CWnd* MS_ABI impl__SetFocus_COleControl__QEAAPEAVCWnd__XZ(COleControl* control)
 {
     IOleInPlaceSiteWindowless* site = WindowlessSite(control);
-    if (!site) return control->m_hWnd ? impl__SetFocus_CWnd__QEAAPEAV1_XZ(control) : nullptr;
+    if (!site) return impl__SetFocus_CWnd__QEAAPEAV1_XZ(control);   // without a window nothing has the focus
     CWnd* previous = impl__GetFocus_COleControl__QEAAPEAVCWnd__XZ(control);
     site->SetFocus(TRUE);
     return previous;

@@ -677,6 +677,9 @@ void SetRestartIdentifier(CDataRecoveryHandler* handler, const CString& identifi
 void SetSaveOnIdle(CDataRecoveryHandler* handler, BOOL value) {
     handler->SetSaveDocumentInfoOnIdle(value);
 }
+void SetShutdownByRestartManager(CDataRecoveryHandler* handler, BOOL value) {
+    handler->SetShutdownByRestartManager(value);
+}
 BOOL SaveDocuments(CDataRecoveryHandler* handler) {
     return handler->SaveOpenDocumentList();
 }

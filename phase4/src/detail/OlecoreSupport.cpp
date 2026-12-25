@@ -52,18 +52,15 @@ MS_ABI void impl__AfxOleTerm(int bJustRevoke) {
     ::OleUninitialize();
 }
 MS_ABI void impl__AfxOleLockApp() {
-    g_nOleLockCount++;
-    CoAddRefServerProcess();
+    ::InterlockedIncrement(&impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_nObjectCount);
 }
 MS_ABI void impl__AfxOleUnlockApp() {
-    if (g_nOleLockCount > 0) {
-        const bool last = --g_nOleLockCount == 0;
-        CoReleaseServerProcess();
-        if (last) impl__AfxOleOnReleaseAllObjects__YAXXZ();
-    }
+    auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    if (module->m_nObjectCount > 0 && ::InterlockedDecrement(&module->m_nObjectCount) == 0)
+        impl__AfxOleOnReleaseAllObjects__YAXXZ();
 }
 MS_ABI int impl__AfxOleCanExitApp() {
-    return (g_nOleLockCount == 0) ? TRUE : FALSE;
+    return impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_nObjectCount == 0;
 }
 MS_ABI int impl__AfxOleGetMessageFilter() {
     return (g_pMessageFilter != nullptr) ? TRUE : FALSE;
@@ -175,7 +172,6 @@ MS_ABI int impl__AfxOleUnregisterTypeLib(REFGUID guid, WORD wVerMajor, WORD wVer
 }
 IMPLEMENT_DYNAMIC(COleDocObjectItem, COleClientItem)
 namespace openmfc { namespace detail { namespace olecore {
-int g_nOleLockCount = 0;
 thread_local COleMessageFilter* g_pMessageFilter = nullptr;
 std::map<CString, CString> g_oleFactoryLicenseKeys;
 BOOL g_userOleControlMode = TRUE;

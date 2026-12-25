@@ -1289,12 +1289,28 @@ long CWnd::GetWindowedChildCount()
     }
     return count;
 }
-int CWnd::HandleFloatingSysCommand(UINT p0, INT_PTR p1)
+// Commands of a floating tool window that are meant for the frame it belongs to.
+int CWnd::HandleFloatingSysCommand(UINT command, INT_PTR lParam)
 {
-    if (!m_hWnd) {
-        return FALSE;
+    const UINT type = command & 0xfff0;
+    CWnd* top = GetTopLevelParent();
+    if (type == SC_NEXTWINDOW || type == SC_PREVWINDOW) {
+        if (LOWORD(lParam) != VK_F6 || !top) return FALSE;
+        ::SetFocus(top->m_hWnd);
+        return TRUE;
     }
-    return static_cast<int>(::SendMessageW(m_hWnd, WM_SYSCOMMAND, p0, p1));
+    if (type != SC_CLOSE && type != SC_KEYMENU) return FALSE;
+    // The key alone does not open the menu of the frame.
+    if (type == SC_KEYMENU && !lParam) return TRUE;
+    if (!top) return FALSE;
+
+    // The frame may destroy any of these windows.
+    const HWND window = m_hWnd, frame = top->m_hWnd, focus = ::GetFocus();
+    ::SetActiveWindow(frame);
+    ::SendMessageW(frame, WM_SYSCOMMAND, command, lParam);
+    if (::IsWindow(window)) ::SetActiveWindow(window);
+    if (::IsWindow(focus)) ::SetFocus(focus);
+    return TRUE;
 }
 int CWnd::InitControlContainer(int fromResource)
 {

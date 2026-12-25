@@ -703,7 +703,7 @@ extern "C" void MS_ABI impl__AfxDeleteObject__YAXPEAPEAX_Z(void** p0) {
 }
 // Symbol: ?AfxDllCanUnloadNow@@YAJXZ
 extern "C" long MS_ABI impl__AfxDllCanUnloadNow__YAJXZ() {
-    return openmfc::detail::olecore::g_nOleLockCount ? S_FALSE : S_OK;
+    return Module().m_nObjectCount ? S_FALSE : S_OK;
 }
 // Symbol: ?AfxDllGetClassObject@@YAJAEBU_GUID@@0PEAPEAX@Z
 extern "C" long MS_ABI impl__AfxDllGetClassObject__YAJAEBU_GUID__0PEAPEAX_Z(const void* /*struct*/* p0, const void* /*struct*/* p1, void** p2) {
@@ -1149,6 +1149,7 @@ extern "C" int MS_ABI impl__AfxOleLockControl__YAHPEB_W_Z(const wchar_t* p0) {
     return SUCCEEDED(impl__AfxGetClassIDFromString__YAJPEB_WPEAU_GUID___Z(p0, reinterpret_cast<void**>(&id))) &&
         impl__AfxOleLockControl__YAHAEBU_GUID___Z(reinterpret_cast<const void**>(&id));
 }
+extern "C" void MS_ABI impl__AfxPostQuitMessage__YAXH_Z(int);
 // Symbol: ?AfxOleOnReleaseAllObjects@@YAXXZ
 extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
     // A server that the user has not taken over ends with its last object.
@@ -1156,7 +1157,11 @@ extern "C" void MS_ABI impl__AfxOleOnReleaseAllObjects__YAXXZ() {
     Module().m_bUserCtrl = TRUE;
     const CWinThread* thread = AfxGetThread();
     CWnd* window = thread ? thread->m_pMainWnd : nullptr;
-    if (window && ::IsWindow(window->m_hWnd)) window->DestroyWindow();
+    if (window) {
+        if (::IsWindow(window->m_hWnd)) window->DestroyWindow();
+    } else if (!Module().m_bDLL) {
+        impl__AfxPostQuitMessage__YAXH_Z(0);
+    }
 }
 // Symbol: ?AfxOleRegisterControlClass@@YAHPEAUHINSTANCE__@@AEBU_GUID@@PEB_WIIHK1GG@Z
 extern "C" int MS_ABI impl__AfxOleRegisterControlClass__YAHPEAUHINSTANCE____AEBU_GUID__PEB_WIIHK1GG_Z(

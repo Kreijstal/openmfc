@@ -1,18 +1,20 @@
 // CFrameWnd — OpenMFC implementation.
-// Sources: frame_font_exports.cpp, wincore.cpp
 
 #define OPENMFC_APPCORE_IMPL
 
-#include "detail/PrintPreviewState.h"
+#include "detail/FrameActivation.h"
 #include "detail/FrameFontExportsSupport.h"
 #include "detail/FrameLifetimeSupport.h"
 #include "detail/MenuTearOffSupport.h"
 #include "detail/ClassicDockingSupport.h"
+#include "detail/PrintPreviewState.h"
+#include "detail/RecoveryHandler.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowCreationSupport.h"
 #include "openmfc/afxole.h"
 #include <cwchar>
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <dde.h>
 #include "detail/MessageMapEntries.h"
@@ -33,11 +35,34 @@ extern "C" void MS_ABI impl__HideApplication_CWinApp__QEAAXXZ(CWinApp*);
 extern "C" void MS_ABI impl__AfxPostQuitMessage__YAXH_Z(int);
 extern "C" void MS_ABI impl__CloseAllDocuments_CWinApp__QEAAXH_Z(CWinApp*, int);
 
+extern "C" ITaskbarList3* MS_ABI impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskbarList3__XZ(CWinApp*);
+
 namespace {
-// Names from the public headers: private messages, FS_* and WF_* flags.
-constexpr UINT messageSetMessageString = 0x362, messageDisableModal = 0x36c, messageFloatStatus = 0x36d;
-constexpr UINT floatActivate = 0x04, floatDeactivate = 0x08, floatEnable = 0x10, floatDisable = 0x20, floatSyncActive = 0x40;
+using namespace openmfc::detail::frame;
+
+// Names from the public headers: private messages and WF_* flags.
+constexpr UINT messageSetMessageString = 0x362, messageDisableModal = 0x36c;
+constexpr UINT messageCommandHelp = 0x365, messageHelpHitTest = 0x366, messageExitHelpMode = 0x367;
+constexpr UINT idIdleMessage = 0xe001, idFirstMdiChild = 0xff00;
+// The texts of the commands of the system menu, and the one of the MDI child windows.
+constexpr UINT idSystemCommands = 0xef00, idMdiChildMessage = 0xef1f;
+constexpr UINT SystemCommandId(UINT command) { return ((command - 0xf000) >> 4) + idSystemCommands; }
+constexpr DWORD menuBarKeepVisible = 0x01, menuBarHidden = 0x02;   // AFX_MBV_ and AFX_MBS_
+constexpr UINT messageKickIdle = 0x36a;
+// The help commands, the text of the help mode and the cursor.
+constexpr UINT idContextHelp = 0xe145, idHelp = 0xe146, idDefaultHelp = 0xe147, idHelpModeMessage = 0xe002, idHelpCursor = 30977;
+constexpr DWORD helpBaseCommand = 0x10000, helpBaseResource = 0x20000, helpBaseNonClient = 0x40000, noHelpContext = DWORD(-1);
+// States of m_bHelpMode.
+constexpr BOOL helpInactive = 0, helpActive = 1, helpEntering = 2;
+constexpr UINT idFirstControlBar = 0xe800, idSavedPane = 0xea21, idPreviewAccelerators = 30997;
+constexpr UINT hiddenForNow = 0x02;   // WF_TEMPHIDE
 constexpr UINT stayDisabled = 0x04, stayActive = 0x20, ignorePopMessage = 0x40, modalDisable = 0x80;
+
+COleFrameHook* InPlaceHook(const CFrameWnd& frame) {
+    COleFrameHook* hook = nullptr;
+    std::memcpy(&hook, frame.m_retailMiddle.m_pNotifyHook, sizeof hook);
+    return hook;
+}
 }
 
 using openmfc::detail::frame::ControlBars;
@@ -45,6 +70,7 @@ using openmfc::detail::frame::ControlBars;
 extern "C" void impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z();
 extern "C" void impl__OnPopMessageString_CFrameWnd__IEAA_J_K_J_Z();
 extern "C" void impl__OnHelpPromptAddr_CFrameWnd__IEAA_J_K_J_Z();
+extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_CFrameWnd__IEAAXXZ(CFrameWnd*);
 extern "C" void impl__OnEnterIdle_CFrameWnd__IEAAXIPEAVCWnd___Z();
 extern "C" void impl__OnHScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z();
 extern "C" void impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z();
@@ -75,22 +101,22 @@ extern "C" void impl__OnDDEInitiate_CFrameWnd__IEAAXPEAVCWnd__II_Z();
 extern "C" void impl__OnDDEExecute_CFrameWnd__IEAAXPEAVCWnd__PEAX_Z();
 extern "C" void impl__OnDDETerminate_CFrameWnd__IEAAXPEAVCWnd___Z();
 OPENMFC_BEGIN_MESSAGE_MAP(CFrameWnd, CWnd)
-    ON_WM_SIZE()
-    ON_WM_CLOSE()
     OPENMFC_MAP_ENTRY(WM_INITMENU, 0, 0, 0, AfxSig_v_M_v, &ThisClass::OnInitMenu)
     OPENMFC_MAP_ENTRY(WM_INITMENUPOPUP, 0, 0, 0, AfxSig_v_M_ub, &ThisClass::OnInitMenuPopup)
     OPENMFC_MAP_ENTRY(WM_MENUSELECT, 0, 0, 0, AfxSig_v_uu_M, &ThisClass::OnMenuSelect)
-    ON_MESSAGE(0x0363, &ThisClass::OnIdleUpdateCmdUIMessage)
-    ON_MESSAGE(0x0362, &ThisClass::OnSetMessageString)
     OPENMFC_EXPORTED_HANDLER(WM_MENUCHAR, 0, 0, 0, AfxSig_l_uu_M, impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z)
     OPENMFC_EXPORTED_HANDLER(0x375, 0, 0, 0, AfxSig_l_w_l, impl__OnPopMessageString_CFrameWnd__IEAA_J_K_J_Z)
+    ON_MESSAGE(0x362, &ThisClass::OnSetMessageString)
     OPENMFC_EXPORTED_HANDLER(0x376, 0, 0, 0, AfxSig_l_w_l, impl__OnHelpPromptAddr_CFrameWnd__IEAA_J_K_J_Z)
+    OPENMFC_EXPORTED_HANDLER(0x363, 0, 0, 0, AfxSig_v_v_v, impl__OnIdleUpdateCmdUI_CFrameWnd__IEAAXXZ)
     OPENMFC_EXPORTED_HANDLER(WM_ENTERIDLE, 0, 0, 0, AfxSig_v_u_W, impl__OnEnterIdle_CFrameWnd__IEAAXIPEAVCWnd___Z)
     OPENMFC_EXPORTED_HANDLER(WM_HSCROLL, 0, 0, 0, AfxSig_SCROLL, impl__OnHScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z)
     OPENMFC_EXPORTED_HANDLER(WM_VSCROLL, 0, 0, 0, AfxSig_SCROLL, impl__OnVScroll_CFrameWnd__IEAAXIIPEAVCScrollBar___Z)
     OPENMFC_EXPORTED_HANDLER(WM_SETFOCUS, 0, 0, 0, AfxSig_v_W_v, impl__OnSetFocus_CFrameWnd__IEAAXPEAVCWnd___Z)
     OPENMFC_EXPORTED_HANDLER(WM_CREATE, 0, 0, 0, AfxSig_i_v_s, impl__OnCreate_CFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z)
     OPENMFC_EXPORTED_HANDLER(WM_DESTROY, 0, 0, 0, AfxSig_v_v_v, impl__OnDestroy_CFrameWnd__IEAAXXZ)
+    ON_WM_CLOSE()
+    ON_WM_SIZE()
     OPENMFC_EXPORTED_HANDLER(WM_ERASEBKGND, 0, 0, 0, AfxSig_b_D_v, impl__OnEraseBkgnd_CFrameWnd__IEAAHPEAVCDC___Z)
     OPENMFC_EXPORTED_HANDLER(WM_ACTIVATE, 0, 0, 0, AfxSig_ACTIVATE, impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z)
     OPENMFC_EXPORTED_HANDLER(WM_NCACTIVATE, 0, 0, 0, AfxSig_b_b_v, impl__OnNcActivate_CFrameWnd__IEAAHH_Z)
@@ -143,15 +169,13 @@ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CFrameWnd__UEBAPEAUCRunti
 extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CFrameWnd__KAPEBUAFX_MSGMAP__XZ() {
     return CFrameWnd::GetThisMessageMap();
 }
-// Native command routing lives in core/runtime/CommandRouting.cpp.
+// Command routing lives in core/runtime/CommandRouting.cpp.
 // Symbol: ?OnCommand@CFrameWnd@@MEAAH_K_J@Z
 // CFrameWnd::OnCommand
 extern "C" int MS_ABI impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(CFrameWnd* pThis, WPARAM wParam, LPARAM lParam) {
     return pThis ? pThis->CFrameWnd::OnCommand(wParam, lParam) : FALSE;
 }
 // Symbol: ?rectDefault@CFrameWnd@@2VCRect@@B
-// Retail data is {CW_USEDEFAULT, CW_USEDEFAULT, 0, 0}; mfc140 RVA 0x3ab470
-// contains bytes 00 00 00 80 00 00 00 80 00 00 00 00 00 00 00 00.
 extern "C" const CRect MS_ABI impl__rectDefault_CFrameWnd__2VCRect__B = {
     static_cast<int>(CW_USEDEFAULT), static_cast<int>(CW_USEDEFAULT), 0, 0};
 // Symbol: ?GetThisClass@CFrameWnd@@SAPEAUCRuntimeClass@@XZ
@@ -265,16 +289,10 @@ void CFrameWnd::ActivateFrame(int nCmdShow) {
         if (!IsWindowVisible()) nCmdShow = SW_SHOWNORMAL;
         else if (::IsIconic(m_hWnd)) nCmdShow = SW_RESTORE;
     }
-    // Showing a window without activating it leaves the order alone.
-    const auto raise = [this, nCmdShow] {
-        if (nCmdShow == SW_SHOWMINIMIZED || nCmdShow == SW_SHOWMINNOACTIVE || nCmdShow == SW_SHOWNA ||
-            nCmdShow == SW_SHOWNOACTIVATE) return;
-        ::BringWindowToTop(::GetLastActivePopup(m_hWnd));
-    };
-    raise();
+    BringToTop(nCmdShow);
     if (nCmdShow != -1) {
-        ::ShowWindow(m_hWnd, nCmdShow);
-        raise();
+        ShowWindow(nCmdShow);
+        BringToTop(nCmdShow);
     }
 }
 int CFrameWnd::OnCreate(CREATESTRUCTW* lpcs) {
@@ -302,23 +320,43 @@ void CFrameWnd::BeginModalState() {
             impl__AfxIsDescendant__YAHPEAUHWND____0_Z(parent->m_hWnd, window) &&
             !::SendMessageW(window, messageDisableModal, 0, 0)) disabled.push_back(window);
     }
-    for (HWND window : disabled) ::EnableWindow(window, FALSE);
     if (disabled.empty()) return;
-    m_retailTail.m_phWndDisable = new HWND[disabled.size() + 1];
-    std::copy(disabled.begin(), disabled.end(), m_retailTail.m_phWndDisable);
-    m_retailTail.m_phWndDisable[disabled.size()] = nullptr;
+    disabled.push_back(nullptr);
+    // The destructor releases the list with free.
+    auto* list = static_cast<HWND*>(std::malloc(disabled.size() * sizeof(HWND)));
+    if (!list) AfxThrowMemoryException();
+    std::copy(disabled.begin(), disabled.end(), list);
+    m_retailTail.m_phWndDisable = list;
+    disabled.pop_back();
+    for (HWND window : disabled) ::EnableWindow(window, FALSE);
 }
 void CFrameWnd::BringToTop(int nCmdShow) {
-    if (!m_hWnd) {
+    switch (nCmdShow) {
+    case SW_HIDE:   // these leave the order of the windows alone
+    case SW_SHOWNOACTIVATE:
+    case SW_SHOWNA:
+    case SW_MINIMIZE:
+    case SW_SHOWMINNOACTIVE:
         return;
+    default:
+        ::BringWindowToTop(::GetLastActivePopup(m_hWnd));
     }
-
-    int showCmd = nCmdShow > 0 ? nCmdShow : SW_SHOW;
-    ::ShowWindow(m_hWnd, showCmd);
-    ::BringWindowToTop(m_hWnd);
 }
+// The cursor of the application for the help mode, or that of Windows.
+static HCURSOR HelpCursor() {
+    static const HCURSOR cursor = [] {
+        const wchar_t* name = MAKEINTRESOURCEW(idHelpCursor);
+        const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_GROUP_CURSOR);
+        const HCURSOR own = ::LoadCursorW(module, name);
+        return own ? own : ::LoadCursorW(nullptr, IDC_HELP);
+    }();
+    return cursor;
+}
+
 int CFrameWnd::CanEnterHelpMode() {
-    return m_hWnd ? TRUE : FALSE;
+    // Only a program that handles the command has help for its windows.
+    AFX_CMDHANDLERINFO info{};
+    return HelpCursor() && OnCmdMsg(idContextHelp, CN_COMMAND, nullptr, &info);
 }
 
 CWnd* CFrameWnd::CreateView(CCreateContext* pContext, unsigned int nID) {
@@ -342,15 +380,17 @@ CWnd* CFrameWnd::CreateView(CCreateContext* pContext, unsigned int nID) {
 
 void CFrameWnd::EndModalState() {
     if (!m_retailTail.m_cModalStack || --m_retailTail.m_cModalStack || !m_retailTail.m_phWndDisable) return;
-    const std::unique_ptr<HWND[]> disabled(std::exchange(m_retailTail.m_phWndDisable, nullptr));
-    for (HWND* window = disabled.get(); *window; ++window)
+    HWND* const disabled = std::exchange(m_retailTail.m_phWndDisable, nullptr);
+    for (HWND* window = disabled; *window; ++window)
         if (::IsWindow(*window)) ::EnableWindow(*window, TRUE);
+    std::free(disabled);
 }
 void CFrameWnd::ExitHelpMode() {
     if (!m_retailMiddle.m_bHelpMode) return;
-    m_retailMiddle.m_bHelpMode = FALSE;
-    if (m_hWnd && ::GetCapture() == m_hWnd) ::ReleaseCapture();
-    ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_ARROW)));
+    m_retailMiddle.m_bHelpMode = helpInactive;
+    if (::GetCapture() == m_hWnd) ::ReleaseCapture();
+    PostMessage(messageExitHelpMode);   // wakes the loop in OnContextHelp
+    PostMessage(messageKickIdle);
 }
 
 
@@ -370,25 +410,16 @@ const wchar_t* CFrameWnd::GetIconWndClass(DWORD dwDefaultStyle, unsigned int nID
 }
 
 CMenu* CFrameWnd::GetMenu() const {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    return CMenu::FromHandle(::GetMenu(m_hWnd));
+    if (!m_hWnd) return nullptr;
+    return CMenu::FromHandle(m_retailTail.m_dwMenuBarState == menuBarHidden ? m_retailTail.m_hMenu : ::GetMenu(m_hWnd));
 }
-int CFrameWnd::GetMenuBarInfo(long id, long lParam, MENUBARINFO* pmbi) const {
-    if (!m_hWnd || !pmbi) {
-        return FALSE;
-    }
-    pmbi->cbSize = sizeof(*pmbi);
-    return ::GetMenuBarInfo(m_hWnd, id, lParam, pmbi) ? TRUE : FALSE;
+int CFrameWnd::GetMenuBarInfo(long id, long item, MENUBARINFO* pmbi) const {
+    return ::GetMenuBarInfo(m_hWnd, id, item, pmbi);
 }
 
 CWnd* CFrameWnd::GetMessageBar() {
-    if (!m_hWnd) {
-        return nullptr;
-    }
-    HWND hWndStatus = ::GetDlgItem(m_hWnd, AFX_IDW_STATUS_BAR);
-    return hWndStatus ? CWnd::FromHandle(hWndStatus) : nullptr;
+    const HWND bar = m_hWnd ? ::GetDlgItem(m_hWnd, AFX_IDW_STATUS_BAR) : nullptr;
+    return bar ? CWnd::FromHandle(bar) : nullptr;
 }
 void CFrameWnd::GetMessageString(unsigned int nID, CString& rMessage) const {
     rMessage.Empty();
@@ -433,32 +464,35 @@ BOOL CFrameWnd::LoadAccelTable(const wchar_t* lpszAccelTable) {
     if (!lpszAccelTable) {
         return FALSE;
     }
-    m_hAccelTable = ::LoadAcceleratorsW(AfxGetResourceHandle(), lpszAccelTable);
+    m_hAccelTable = ::LoadAcceleratorsW(
+        impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(lpszAccelTable, RT_ACCELERATOR), lpszAccelTable);
     return m_hAccelTable != nullptr;
 }
 
 int CFrameWnd::NegotiateBorderSpace(unsigned int nBorderCmd, RECT* lpRectBorder) {
-    // mfc140u 0x2a03a0. The pending border is applied when the frame lays out its pane.
-    if (nBorderCmd == borderGet) {
-        if (!m_hWnd || !lpRectBorder) return FALSE;
+    RECT& border = m_retailMiddle.m_rectBorder;
+    switch (nBorderCmd) {
+    case borderGet:   // the area that the control bars leave
         RepositionBars(0, 0xffff, AFX_IDW_PANE_FIRST, reposQuery, lpRectBorder);
-    } else if (nBorderCmd == borderSet) {
-        const RECT border = lpRectBorder ? *lpRectBorder : RECT{};
-        auto& current = m_retailMiddle.m_rectBorder;
-        if (::EqualRect(&border, &current)) return FALSE;
-        current = border;
+        return TRUE;
+    case borderSet: {
+        const RECT wanted = lpRectBorder ? *lpRectBorder : RECT{};
+        if (::EqualRect(&border, &wanted)) return FALSE;   // no new layout is needed
+        border = wanted;
+        return TRUE;
     }
-    return TRUE;
+    default:   // any request is granted
+        return TRUE;
+    }
 }
-// Tells the frame and the tool windows that it owns about a new state. The
-// frame draws its caption as active for as long as WF_STAYACTIVE is set.
+// Tells the frame and the tool windows that it owns about a new state.
 void CFrameWnd::NotifyFloatingWindows(DWORD flags) {
     CWnd* parent = (GetStyle() & WS_CHILD) ? this : GetTopLevelParent();
     if (!parent) return;
     if (flags & (floatActivate | floatDeactivate)) {
-        if (flags & floatActivate) m_nFlags |= stayActive;
-        else m_nFlags &= ~stayActive;
-        parent->SendMessage(WM_NCACTIVATE, FALSE);
+        // OnNcActivate draws the caption of an active frame as active in any case.
+        const bool activeOwner = parent != this && (flags & (floatActivate | floatDeactivate)) == floatActivate;
+        parent->SendMessage(WM_NCACTIVATE, activeOwner);
     }
     std::vector<HWND> windows;
     for (HWND window = ::GetWindow(::GetDesktopWindow(), GW_CHILD); window; window = ::GetWindow(window, GW_HWNDNEXT))
@@ -466,31 +500,39 @@ void CFrameWnd::NotifyFloatingWindows(DWORD flags) {
     for (HWND window : windows)
         if (::IsWindow(window)) ::SendMessageW(window, messageFloatStatus, flags, 0);
 }
+
+// The active view, which may be in the active child frame.
+static CView* FrameView(CFrameWnd& frame) {
+    if (auto* view = frame.GetActiveView()) return view;
+    auto* child = frame.GetActiveFrame();
+    return child ? child->GetActiveView() : nullptr;
+}
+
 void CFrameWnd::OnActivate(unsigned int nState, CWnd* pWndOther, int bMinimized) {
     Default();
-    auto* view = static_cast<CView*>(GetActiveView());
-    if (!view) {
-        if (auto* frame = GetActiveFrame()) view = static_cast<CView*>(frame->GetActiveView());
-    }
-    // The frame stays active while one of its own tool windows is.
-    CWnd* top = GetTopLevelParent();
+    if (nState == WA_INACTIVE && !(m_retailTail.m_dwMenuBarVisibility & menuBarKeepVisible)) SetMenuBarState(menuBarHidden);
+    CView* view = FrameView(*this);
+    // The frame looks active while one of its own tool windows is.
+    CWnd* top = (GetStyle() & WS_CHILD) ? this : GetTopLevelParent();
     CWnd* active = nState == WA_INACTIVE ? pWndOther : this;
-    const bool stay = top && active && (top == active ||
-        (top == active->GetTopLevelParent() &&
-         (active->m_hWnd == ::GetDesktopWindow() || active->SendMessage(messageFloatStatus, floatSyncActive) != 0)));
+    const bool stay = active && KeepsFrameActive(top, active->m_hWnd);
+    if (top) {
+        if (stay) top->m_nFlags |= stayActive;
+        else top->m_nFlags &= ~stayActive;
+    }
     NotifyFloatingWindows(stay ? floatActivate : floatDeactivate);
-    if (view && nState != WA_INACTIVE && !bMinimized) view->OnActivateView(TRUE, view, view);
+    if (!view) return;
+    if (nState != WA_INACTIVE && !bMinimized) view->OnActivateView(TRUE, view, view);
+    view->OnActivateFrame(nState, this);
 }
 __int64 CFrameWnd::OnActivateTopLevel(unsigned __int64 wParam, __int64 lParam) {
     CWnd::OnActivateTopLevel(wParam, lParam);
     ExitHelpMode();
-    if (AfxGetMainWnd() == this) {
-        auto* view = static_cast<CView*>(GetActiveView());
-        if (!view) {
-            if (auto* frame = GetActiveFrame()) view = static_cast<CView*>(frame->GetActiveView());
-        }
-        if (view) view->OnActivateView(FALSE, view, view);
-    }
+    if (auto* hook = InPlaceHook(*this)) hook->OnActivate(LOWORD(wParam) != WA_INACTIVE);
+    auto* thread = AfxGetThread();
+    if (thread && thread->m_pMainWnd == this)
+        if (CView* view = FrameView(*this)) view->OnActivateView(FALSE, view, view);
+    PostMessage(messageKickIdle);   // the commands of the window may have a new state
     return 0;
 }
 // Shows a hidden control bar and hides a visible one.
@@ -500,15 +542,8 @@ int CFrameWnd::OnBarCheck(unsigned int nID) {
     ShowControlBar(pBar, !pBar->IsVisible(), FALSE);
     return TRUE;
 }
-BOOL CFrameWnd::OnChevronPushed(unsigned int nIndex, NMHDR* pNMHDR, __int64* lResult) {
-    (void)nIndex;
-    (void)pNMHDR;
-    // Base frame has no rebar chevron popup to expand; report "not handled" so
-    // the notification falls through to default processing.
-    if (lResult) {
-        *lResult = 0;
-    }
-    return FALSE;
+BOOL CFrameWnd::OnChevronPushed(unsigned int, NMHDR*, __int64*) {
+    return FALSE;   // only frames with their own toolbars show a menu of the hidden buttons
 }
 namespace {
 // Whether another frame window shows the document.
@@ -525,7 +560,8 @@ bool HasOtherFrame(CDocument* document, const CFrameWnd* frame) {
 void CFrameWnd::OnClose() {
     if (!m_hWnd) return;
     // A print preview closes itself and keeps the frame.
-    if (const auto close = reinterpret_cast<BOOL (CALLBACK*)(CFrameWnd*)>(m_retailTail.m_lpfnCloseProc); close && !close(this)) return;
+    const auto closePreview = reinterpret_cast<BOOL (CALLBACK*)(CFrameWnd*)>(m_retailTail.m_lpfnCloseProc);
+    if (closePreview && !closePreview(this)) return;
     // Only the active document is asked here; it may refuse.
     CDocument* document = GetActiveDocument();
     if (document && !document->CanCloseFrame(this)) return;
@@ -542,9 +578,7 @@ void CFrameWnd::OnClose() {
             impl__AfxPostQuitMessage__YAXH_Z(0);
             return;
         }
-        document = GetActiveDocument();
-    }
-    if (document && document->m_bAutoDelete) {
+    } else if (document && document->m_bAutoDelete) {
         if (!HasOtherFrame(document, this)) {
             document->OnCloseDocument();
             return;
@@ -553,29 +587,71 @@ void CFrameWnd::OnClose() {
     }
     DestroyWindow();
 }
+// Asks for the help of a command; the application may have a general topic.
+static void ShowCommandHelp(CFrameWnd& frame, UINT id) {
+    if (!frame.SendMessage(messageCommandHelp, 0, helpBaseCommand + id)) frame.SendMessage(WM_COMMAND, idDefaultHelp);
+}
 int CFrameWnd::OnCommand(unsigned __int64 wParam, __int64 lParam) {
     const UINT id = LOWORD(wParam);
-    if (m_retailMiddle.m_bHelpMode && !lParam && id &&
-        id != 0xe145 /* ID_CONTEXT_HELP */ && id != 0xe146 /* ID_HELP */ && id != 0xe147 /* ID_DEFAULT_HELP */) {
-        // In help mode a command shows its help instead.
-        if (!SendMessageW(0x0365 /* WM_COMMANDHELP */, 0, 0x10000 + id)) SendMessageW(WM_COMMAND, 0xe147 /* ID_DEFAULT_HELP */, 0);
+    if (m_retailMiddle.m_bHelpMode && !lParam &&
+        id != idContextHelp && id != idHelp && id != idDefaultHelp) {
+        ShowCommandHelp(*this, id);   // instead of the command itself
         return TRUE;
     }
     return CWnd::OnCommand(static_cast<uintptr_t>(wParam), static_cast<intptr_t>(lParam));
 }
-// WM_COMMANDHELP carries a numeric help context in LPARAM (0x29d240).
-// The application slot at 0x320d58 + 0x1a0 is WinHelpInternal.
 extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp*, ULONG_PTR, UINT);
 __int64 CFrameWnd::OnCommandHelp(unsigned __int64, __int64 context) {
     if (!context)
-        context = IsTracking() ? 0x10000u + GetTrackingID() : 0x20000u + m_nIDHelp;
+        context = IsTracking() ? helpBaseCommand + GetTrackingID() : helpBaseResource + m_nIDHelp;
     if (!context) return FALSE;
     if (auto* app = AfxGetApp())
         app->WinHelpInternal(static_cast<ULONG_PTR>(context), HELP_CONTEXT);
     return TRUE;
 }
+// Shift+F1: the user clicks the window or command that needs an explanation.
 void CFrameWnd::OnContextHelp() {
-    OnHelp();
+    BOOL& mode = m_retailMiddle.m_bHelpMode;
+    if (mode == helpActive || !CanEnterHelpMode()) return;
+    if (mode != helpEntering) {
+        // The loop starts with a message of its own, after the menu or the key is done.
+        mode = helpEntering;
+        PostMessage(WM_COMMAND, idContextHelp);
+        return;
+    }
+    mode = helpActive;
+    if (auto* hook = InPlaceHook(*this)) hook->OnContextHelp(TRUE);
+    POINT cursor;
+    if (::GetCursorPos(&cursor)) SetHelpCapture(cursor, nullptr);
+    SendMessage(messageSetMessageString, idHelpModeMessage);
+
+    const HWND window = m_hWnd;
+    CWinThread* thread = AfxGetThread();
+    DWORD context = 0;
+    for (LONG idle = 0; mode;) {
+        MSG message;
+        if (::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE)) {
+            if (message.message == WM_QUIT) break;   // for the loop of the application
+            const bool more = ProcessHelpMsg(message, &context) != 0;
+            if (!::IsWindow(window)) return;
+            if (!more) break;
+            idle = 0;
+        } else if (!thread || !thread->OnIdle(idle++)) {
+            ::WaitMessage();
+            if (!::IsWindow(window)) return;
+        }
+    }
+    mode = helpInactive;
+    ::SetCapture(m_hWnd);   // Windows sends WM_SETCURSOR again
+    ::ReleaseCapture();
+    PostMessage(messageKickIdle);
+    if (auto* hook = InPlaceHook(*this)) hook->OnContextHelp(FALSE);
+    SendMessage(messageSetMessageString, idIdleMessage);
+
+    if (context == noHelpContext) SendMessage(WM_COMMAND, idDefaultHelp);
+    else if (context) {
+        if (auto* app = AfxGetApp()) app->WinHelpInternal(context, HELP_CONTEXT);
+    }
 }
 int CFrameWnd::OnCreateClient(CREATESTRUCTW*, CCreateContext* pContext) {
     return !pContext || !pContext->m_pNewViewClass || CreateView(pContext, AFX_IDW_PANE_FIRST);
@@ -661,9 +737,18 @@ void CFrameWnd::OnEnable(int bEnable) {
     if (bEnable && (m_nFlags & stayActive)) SendMessage(WM_NCACTIVATE, TRUE);
     NotifyFloatingWindows(bEnable ? floatEnable : floatDisable);
 }
+// Whether the restart manager ends the program, for example to replace its files.
+static bool IsRestart() {
+    const MSG* message = CWnd::GetCurrentMessage();
+    return message && (message->lParam & ENDSESSION_CLOSEAPP);
+}
 void CFrameWnd::OnEndSession(int bEnding) {
     auto* app = AfxGetApp();
     if (!bEnding || !app || app->m_pMainWnd != this) return;
+    if (IsRestart()) {
+        if (CDataRecoveryHandler* handler = app->GetDataRecoveryHandler())
+            openmfc::detail::recovery::SetShutdownByRestartManager(handler, TRUE);
+    }
     impl__AfxOleSetUserCtrl__YAXH_Z(TRUE);
     impl__CloseAllDocuments_CWinApp__QEAAXH_Z(app, TRUE);
     if (!impl__AfxOleCanExitApp__YAHXZ()) impl__AfxOleSetUserCtrl__YAXH_Z(FALSE);
@@ -675,16 +760,19 @@ void CFrameWnd::OnEnterIdle(unsigned int nWhy, CWnd* pWho) {
     SetMessageText(m_nIDTracking);
 }
 int CFrameWnd::OnEraseBkgnd(CDC*) { return static_cast<int>(Default()); }
+// F1: the first window from `window` upwards that knows an answer shows it.
+static bool AskForHelp(HWND window) {
+    for (; window; window = ::GetParent(window))
+        if (::SendMessageW(window, messageCommandHelp, 0, 0)) return true;
+    return false;
+}
 void CFrameWnd::OnHelp() {
-    SetMessageText(L"Help requested");
-    if (m_nIDHelp) {
-        CString message;
-        message.Format(L"Help topic id: %u", m_nIDHelp);
-        SetMessageText(message.GetString());
-    }
+    CWnd* top = GetTopLevelParent();
+    if (AskForHelp(::GetFocus()) || (top && AskForHelp(::GetLastActivePopup(top->m_hWnd)))) return;
+    SendMessage(WM_COMMAND, idDefaultHelp);
 }
 __int64 CFrameWnd::OnHelpHitTest(unsigned __int64, __int64) {
-    return m_nIDHelp ? 0x20000 + m_nIDHelp : 0;   // HID_BASE_RESOURCE
+    return m_nIDHelp ? helpBaseResource + m_nIDHelp : 0;
 }
 __int64 CFrameWnd::OnHelpPromptAddr(unsigned __int64, __int64) {
     return reinterpret_cast<__int64>(&m_retailMiddle.m_dwPromptContext);
@@ -711,25 +799,20 @@ void CFrameWnd::OnIdleUpdateCmdUI() {
     if (m_nIDTracking != m_nIDLastMessage) ::SendMessageW(m_hWnd, 0x0362, m_nIDTracking, 0);
     flags = 0;
 }
+
+// In the form of ON_MESSAGE, for COleIPFrameWnd.
 LRESULT CFrameWnd::OnIdleUpdateCmdUIMessage(WPARAM, LPARAM) {
     OnIdleUpdateCmdUI();
     return 0;
 }
 
-namespace {
-COleFrameHook* FrameMenuHook(const CFrameWnd& frame) {
-    COleFrameHook* hook = nullptr;
-    std::memcpy(&hook, frame.m_retailMiddle.m_pNotifyHook, sizeof(hook));
-    return hook;
-}
-}
-
 void CFrameWnd::OnInitMenu(CMenu* pMenu) {
-    if (auto* hook = FrameMenuHook(*this)) hook->OnInitMenu(pMenu);
+    if (auto* hook = InPlaceHook(*this)) hook->OnInitMenu(pMenu);
+    Default();
 }
 void CFrameWnd::OnInitMenuPopup(CMenu* pPopupMenu, unsigned int nIndex, int bSysMenu) {
     if (!pPopupMenu || !pPopupMenu->m_hMenu || bSysMenu) return;
-    if (auto* hook = FrameMenuHook(*this); hook && hook->OnInitMenuPopup(pPopupMenu, nIndex, bSysMenu))
+    if (auto* hook = InPlaceHook(*this); hook && hook->OnInitMenuPopup(pPopupMenu, nIndex, bSysMenu))
         return;
 
     CCmdUI command;
@@ -752,46 +835,57 @@ void CFrameWnd::OnInitMenuPopup(CMenu* pPopupMenu, unsigned int nIndex, int bSys
         index = remaining < count ? (std::max)(0, index + 1 - (count - remaining)) : index + 1;
     }
 }
-// mfc140u 0x2a1010 clears the temporary menu before default handling.
 __int64 CFrameWnd::OnMenuChar(unsigned int, unsigned int, CMenu*) {
-    if (m_retailTail.m_bTempShowMenu) {
-        m_retailTail.m_bTempShowMenu = FALSE;
-        if (!(m_retailTail.m_dwMenuBarVisibility & 1)) SetMenuBarState(2);
-    }
+    // The letter was not one of the menu bar that came up for it.
+    if (std::exchange(m_retailTail.m_bTempShowMenu, FALSE) && !(m_retailTail.m_dwMenuBarVisibility & menuBarKeepVisible))
+        SetMenuBarState(menuBarHidden);
     return Default();
 }
 void CFrameWnd::OnMenuSelect(unsigned int nItemID, unsigned int nFlags, HMENU hSysMenu) {
-    if (!m_hWnd) {
+    if (auto* hook = InPlaceHook(*this); hook && hook->OnMenuSelect(nItemID, nFlags, hSysMenu)) return;
+    if (nFlags == 0xffff) {   // the menu has been closed
+        m_nIDTracking = idIdleMessage;
+        SendMessage(messageSetMessageString, m_nIDTracking);
+        if (CWnd* bar = GetMessageBar()) ::UpdateWindow(bar->m_hWnd);
+        // A menu bar that only shows for the menu hides again, but not under the mouse.
+        if (!(m_retailTail.m_dwMenuBarVisibility & menuBarKeepVisible) && !m_retailTail.m_bMouseHitMenu)
+            SetMenuBarState(menuBarHidden);
         return;
     }
-    if (auto* hook = FrameMenuHook(*this); hook && hook->OnMenuSelect(nItemID, nFlags, hSysMenu))
-        return;
-    if (nItemID == 0 || nItemID == 0xFFFF) {
-        SetMessageText(L"");
-        return;
-    }
-    CString text;
-    GetMessageString(nItemID, text);
-    SetMessageText(text.GetString());
+    m_retailTail.m_bTempShowMenu = FALSE;
+    // OnEnterIdle shows the text when the menu rests.
+    if (!nItemID || (nFlags & (MF_SEPARATOR | MF_POPUP))) m_nIDTracking = 0;
+    else if (nItemID >= 0xf000 && nItemID < 0xf1f0) m_nIDTracking = SystemCommandId(nItemID);
+    else if (nItemID >= idFirstMdiChild) m_nIDTracking = idMdiChildMessage;
+    else m_nIDTracking = nItemID;
 }
 int CFrameWnd::OnNcActivate(int bActive) {
     if (m_nFlags & stayActive) bActive = TRUE;
     if (!IsWindowEnabled()) bActive = FALSE;
     return static_cast<int>(DefWindowProcW(WM_NCACTIVATE, bActive, 0));
 }
-void CFrameWnd::OnPaletteChanged(CWnd*) { Default(); }
+void CFrameWnd::OnPaletteChanged(CWnd* pFocusWnd) {
+    Default();
+    if (auto* hook = InPlaceHook(*this)) hook->OnPaletteChanged(pFocusWnd);
+}
 __int64 CFrameWnd::OnPopMessageString(unsigned __int64 wParam, __int64 lParam) {
     if (m_nFlags & ignorePopMessage) return 0;
     return SendMessage(messageSetMessageString, wParam, lParam);
 }
 int CFrameWnd::OnQueryEndSession() {
     auto* app = AfxGetApp();
-    return !app || app->m_pMainWnd != this || app->SaveAllModified();
+    if (!app || app->m_pMainWnd != this) return TRUE;
+    // The recovery handler keeps the changes, so the user is not asked.
+    return IsRestart() ? app->SupportsRestartManager() : app->SaveAllModified();
 }
-int CFrameWnd::OnQueryNewPalette() { return static_cast<int>(Default()); }
+int CFrameWnd::OnQueryNewPalette() {
+    auto* hook = InPlaceHook(*this);
+    if (hook && hook->OnQueryNewPalette()) return TRUE;
+    return static_cast<int>(Default());
+}
 int CFrameWnd::OnSetCursor(CWnd*, unsigned int, unsigned int) {
     if (m_retailMiddle.m_bHelpMode) {
-        ::SetCursor(::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_HELP)));
+        ::SetCursor(HelpCursor());
         return TRUE;
     }
     return static_cast<int>(Default());
@@ -822,48 +916,43 @@ __int64 CFrameWnd::OnSetMessageString(unsigned __int64 wParam, __int64 lParam) {
     m_nIDLastMessage = id;
     return previous;
 }
-// The first 32 standard control bars change places with those of the other mode.
-// Returns the bits of the bars that were visible.
-static DWORD SwapControlBars(CFrameWnd* frame, DWORD show) {
-    DWORD shown = 0;
+// Print preview replaces the main pane, the menu, the accelerators and the
+// standard control bars. pState keeps what it needs to bring them back.
+void CFrameWnd::OnSetPreviewMode(int bPreview, CPrintPreviewState* pState) {
+    if (!pState) return;
+    // The bars are swapped: the state names those to show and gets the visible ones.
+    const DWORD show = pState->dwStates;
+    pState->dwStates = 0;
     for (UINT i = 0; i < 32; ++i) {
-        CControlBar* bar = frame->GetControlBar(0xe800 + i);   // AFX_IDW_CONTROLBAR_FIRST
+        CControlBar* bar = GetControlBar(idFirstControlBar + i);
         if (!bar) continue;
         const DWORD bit = 1u << i;
-        const BOOL visible = bar->IsVisible(), wanted = (show & bit) != 0;
-        if (visible) shown |= bit;
-        if (!visible != !wanted) frame->ShowControlBar(bar, wanted, TRUE);
+        if (bar->IsVisible()) pState->dwStates |= bit;
+        ShowControlBar(bar, (show & bit) != 0, TRUE);
     }
-    return shown;
-}
-void CFrameWnd::OnSetPreviewMode(int bPreview, CPrintPreviewState* pState) {
-    if (!pState || !m_hWnd) return;
-    constexpr int savedPane = 0xea21;   // AFX_IDW_PANE_SAVE
-    const bool hasMenu = !(GetStyle() & WS_CHILD);   // the menu of a child frame belongs to its parent
+
     if (bPreview) {
-        HWND pane = ::GetDlgItem(m_hWnd, static_cast<int>(pState->nIDMainPane));
-        if (pane) ::ShowWindow(pane, SW_HIDE);
-        m_retailTail.m_lpfnCloseProc = reinterpret_cast<void*>(pState->lpfnCloseProc);
-        pState->hMenu = hasMenu ? ::GetMenu(m_hWnd) : nullptr;
-        if (pState->hMenu) ::SetMenu(m_hWnd, nullptr);
+        if (const HWND pane = ::GetDlgItem(m_hWnd, pState->nIDMainPane)) ::ShowWindow(pane, SW_HIDE);
+        CMenu* menu = GetMenu();
+        pState->hMenu = menu ? menu->m_hMenu : nullptr;
+        SetMenu(nullptr);
         pState->hAccelTable = m_hAccelTable;
-        const LPCWSTR keys = MAKEINTRESOURCEW(30997);   // AFX_IDR_PREVIEW_ACCEL
-        m_hAccelTable = ::LoadAcceleratorsW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(keys, RT_ACCELERATOR), keys);
-        pState->dwStates = SwapControlBars(this, pState->dwStates);
-        // The preview takes the place of the main pane in the layout.
-        if (HWND main = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(main, GWLP_ID, savedPane);
+        LoadAccelTable(MAKEINTRESOURCEW(idPreviewAccelerators));
+        m_retailTail.m_lpfnCloseProc = reinterpret_cast<void*>(pState->lpfnCloseProc);
+        // The preview window takes the place of the main pane.
+        if (const HWND pane = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(pane, GWLP_ID, idSavedPane);
         return;
     }
     m_retailTail.m_lpfnCloseProc = nullptr;
-    if (HWND main = ::GetDlgItem(m_hWnd, savedPane)) {
-        if (HWND preview = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(preview, GWLP_ID, savedPane);
-        ::SetWindowLongPtrW(main, GWLP_ID, AFX_IDW_PANE_FIRST);
-    }
-    if (pState->hMenu) ::SetMenu(m_hWnd, pState->hMenu);
-    pState->dwStates = SwapControlBars(this, pState->dwStates);
-    RecalcLayout();
     m_hAccelTable = pState->hAccelTable;
-    if (HWND pane = ::GetDlgItem(m_hWnd, static_cast<int>(pState->nIDMainPane))) ::ShowWindow(pane, SW_SHOW);
+    SetMenu(CMenu::FromHandle(pState->hMenu));
+    if (const HWND pane = ::GetDlgItem(m_hWnd, idSavedPane)) {
+        // The preview window may still exist; two panes must not have the same ID.
+        if (const HWND preview = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(preview, GWLP_ID, idSavedPane);
+        ::SetWindowLongPtrW(pane, GWLP_ID, AFX_IDW_PANE_FIRST);
+    }
+    RecalcLayout(TRUE);
+    if (const HWND pane = ::GetDlgItem(m_hWnd, pState->nIDMainPane)) ::ShowWindow(pane, SW_SHOW);
 }
 
 void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
@@ -872,7 +961,24 @@ void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
     Default();
     if (nType != SIZE_MINIMIZED) RecalcLayout(TRUE);
 }
-void CFrameWnd::OnSysCommand(unsigned int, __int64) { Default(); }
+void CFrameWnd::OnSysCommand(unsigned int nID, __int64) {
+    if (m_retailMiddle.m_bHelpMode) {
+        switch (nID & 0xfff0) {   // the commands of the system menu
+        case SC_SIZE:
+        case SC_MOVE:
+        case SC_MINIMIZE:
+        case SC_MAXIMIZE:
+        case SC_NEXTWINDOW:
+        case SC_PREVWINDOW:
+        case SC_CLOSE:
+        case SC_RESTORE:
+        case SC_TASKLIST:
+            ShowCommandHelp(*this, SystemCommandId(nID));
+            return;
+        }
+    }
+    Default();
+}
 // The text of a tooltip follows the line break in the string of the command.
 BOOL CFrameWnd::OnToolTipText(unsigned int, NMHDR* pNMHDR, __int64* lResult) {
     auto* wide = reinterpret_cast<TOOLTIPTEXTW*>(pNMHDR);
@@ -910,6 +1016,7 @@ void CFrameWnd::OnUpdateFrameMenu(HMENU hMenuAlt) {
 }
 void CFrameWnd::OnUpdateFrameTitle(int bAddToTitle) {
     if (!(GetStyle() & FWS_ADDTOTITLE)) return;   // the application sets the title itself
+    if (auto* hook = InPlaceHook(*this); hook && hook->OnUpdateFrameTitle()) return;
     CDocument* document = bAddToTitle ? GetActiveDocument() : nullptr;
     UpdateFrameTitleForDocument(document ? document->GetTitle() : nullptr);
 }
@@ -932,156 +1039,150 @@ void CFrameWnd::OnVScroll(unsigned int, unsigned int, CScrollBar*) {
 }
 // Frame windows are created with new and end with their window.
 void CFrameWnd::PostNcDestroy() {
-    if (!m_hWnd) delete this;
+    if (!m_hWnd && this != openmfc::detail::frame::inDestructor) delete this;
 }
+static DWORD HelpContextAt(HWND window, POINT screen, LRESULT hit) {
+    if (hit != HTCLIENT) return static_cast<DWORD>(helpBaseNonClient + hit);
+    // The innermost child window with a topic decides.
+    for (;;) {
+        POINT point = screen;
+        ::ScreenToClient(window, &point);
+        if (const auto context = static_cast<DWORD>(::SendMessageW(window, messageHelpHitTest, 0, MAKELPARAM(point.x, point.y))))
+            return context;
+        if (!(::GetWindowLongW(window, GWL_STYLE) & WS_CHILD)) return noHelpContext;
+        window = ::GetParent(window);
+        if (!window) return noHelpContext;
+    }
+}
+
+// Handles a message that is still in the queue while the help mode is active.
+// Returns 0 at its end, with the topic that the user has chosen.
 int CFrameWnd::ProcessHelpMsg(MSG& msg, DWORD* pContext) {
-    (void)pContext;
-    if (!m_hWnd) {
-        return 0;
-    }
-    if (msg.message == WM_HELP) {
-        OnHelp();
-        return 1;
-    }
-    return 0;
-}
+    const UINT type = msg.message;
+    MSG taken;
+    const auto take = [&taken, type] { return ::PeekMessageW(&taken, nullptr, type, type, PM_REMOVE) != 0; };
 
-
-
-HWND CFrameWnd::SetHelpCapture(POINT pt, int* pHit) {
-    if (!m_hWnd) {
-        if (pHit) {
-            *pHit = HTNOWHERE;
-        }
-        return nullptr;
-    }
-
-    if (pHit) {
-        *pHit = HTCLIENT;
-    }
-    return m_hWnd;
-}
-int CFrameWnd::SetMenu(CMenu* pMenu) {
-    if (!m_hWnd) {
+    if (type == messageExitHelpMode || (type == WM_KEYDOWN && msg.wParam == VK_ESCAPE)) {
+        take();
         return FALSE;
     }
-    HMENU hMenu = pMenu ? pMenu->m_hMenu : nullptr;
-    ::SetMenu(m_hWnd, hMenu);
-    ::DrawMenuBar(m_hWnd);
+    if ((type >= WM_MOUSEFIRST && type <= WM_MOUSELAST) || (type >= WM_NCMOUSEMOVE && type <= WM_NCMBUTTONDBLCLK)) {
+        BOOL own = FALSE;
+        const HWND window = SetHelpCapture(msg.pt, &own);
+        if (!window) {
+            if (m_retailMiddle.m_bHelpMode) take();   // it would come back forever
+            return TRUE;
+        }
+        const LPARAM point = MAKELPARAM(msg.pt.x, msg.pt.y);
+        const bool click = own && type == WM_LBUTTONDOWN;
+        const LRESULT hit = click ? ::SendMessageW(window, WM_NCHITTEST, 0, point) : HTNOWHERE;
+        if (hit == HTMENU) {
+            // The menu opens and gives help for the chosen command. Without the
+            // capture Windows turns the click into one on the menu.
+            ::ReleaseCapture();
+            if (!::PeekMessageW(&taken, nullptr, WM_NCLBUTTONDOWN, WM_NCLBUTTONDOWN, PM_REMOVE)) {
+                take();
+                taken = msg;
+                taken.hwnd = window;
+                taken.message = WM_NCLBUTTONDOWN;
+                taken.wParam = HTMENU;
+                taken.lParam = point;
+            }
+            ::DispatchMessageW(&taken);
+            return TRUE;
+        }
+        take();
+        if (!own) {
+            ::DispatchMessageW(&msg);   // other windows of the application work as usual
+            return TRUE;
+        }
+        if (!click) return TRUE;
+        *pContext = HelpContextAt(window, msg.pt, hit);
+        return FALSE;
+    }
+    // Keys do nothing, apart from those for the menu.
+    if (take() && !(type >= WM_KEYDOWN && type <= WM_DEADCHAR)) ::DispatchMessageW(&taken);
     return TRUE;
+}
+
+
+
+// The window at the point. The mouse belongs to the frame while it is above its
+// own windows; pOwn tells about that.
+HWND CFrameWnd::SetHelpCapture(POINT pt, int* pOwn) {
+    if (!m_retailMiddle.m_bHelpMode) return nullptr;
+    HWND window = ::WindowFromPoint(pt);
+    const HWND desktop = ::GetDesktopWindow();
+    if (!window) window = desktop;
+    const bool foreign = window != desktop && ::GetWindowThreadProcessId(window, nullptr) != ::GetCurrentThreadId();
+    const bool own = !foreign && window != desktop && impl__AfxIsDescendant__YAHPEAUHWND____0_Z(m_hWnd, window);
+    if (pOwn) *pOwn = own;
+    if (own) {
+        // Not while the user works in another frame.
+        if (!impl__AfxIsDescendant__YAHPEAUHWND____0_Z(m_hWnd, ::GetActiveWindow())) return nullptr;
+        if (::GetCapture() != m_hWnd) ::SetCapture(m_hWnd);
+        ::SetCursor(HelpCursor());
+    } else {
+        if (window == desktop) ::SetCursor(::LoadCursorW(nullptr, IDC_ARROW));
+        if (::GetCapture() == m_hWnd) ::ReleaseCapture();
+    }
+    return foreign ? nullptr : window;
+}
+int CFrameWnd::SetMenu(CMenu* pMenu) {
+    const HMENU menu = pMenu ? pMenu->m_hMenu : nullptr;
+    if (m_retailTail.m_dwMenuBarState == menuBarHidden) {
+        m_retailTail.m_hMenu = menu;   // for the time when the menu bar shows
+        return TRUE;
+    }
+    return ::SetMenu(m_hWnd, menu);
 }
 
 void CFrameWnd::SetMessageText(unsigned int nStringID) { SendMessage(messageSetMessageString, nStringID); }
 void CFrameWnd::SetMessageText(const wchar_t* lpszText) {
     SendMessage(messageSetMessageString, 0, reinterpret_cast<LPARAM>(lpszText));
 }
-void CFrameWnd::SetProgressBarPosition(int nPos) {
-    if (!m_hWnd) {
-        return;
-    }
-
-    auto& state = GetFrameRuntimeState(this);
-    int minPos = state.progressMin;
-    int maxPos = state.progressMax;
-    if (maxPos < minPos) {
-        int tmp = minPos;
-        minPos = maxPos;
-        maxPos = tmp;
-    }
-    if (nPos < minPos) {
-        nPos = minPos;
-    } else if (nPos > maxPos) {
-        nPos = maxPos;
-    }
-    state.progressPos = nPos;
-
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return;
-    }
-    ULONGLONG total = (maxPos > minPos) ? static_cast<ULONGLONG>(maxPos - minPos) : 1;
-    ULONGLONG completed = static_cast<ULONGLONG>(nPos - minPos);
-    taskbar->SetProgressValue(m_hWnd, completed, total);
-    taskbar->Release();
+// The button of the program in the taskbar.
+static ITaskbarList3& Taskbar() {
+    auto* app = AfxGetApp();
+    auto* taskbar = app ? impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskbarList3__XZ(app) : nullptr;
+    if (!taskbar) AfxThrowInvalidArgException();   // the application does not use it
+    return *taskbar;
 }
 void CFrameWnd::SetProgressBarRange(int nLower, int nUpper) {
-    auto& state = GetFrameRuntimeState(this);
-    if (nLower <= nUpper) {
-        state.progressMin = nLower;
-        state.progressMax = nUpper;
-    } else {
-        state.progressMin = nUpper;
-        state.progressMax = nLower;
-    }
-
-    if (!m_hWnd) {
-        return;
-    }
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return;
-    }
-    ULONGLONG total = (state.progressMax > state.progressMin)
-        ? static_cast<ULONGLONG>(state.progressMax - state.progressMin)
-        : 1ULL;
-    taskbar->SetProgressValue(m_hWnd,
-                              static_cast<ULONGLONG>(state.progressPos - state.progressMin),
-                              total);
-    taskbar->Release();
+    m_retailTail.m_nProgressBarRangeMin = nLower;
+    m_retailTail.m_nProgressBarRangeMax = nUpper;
 }
-void CFrameWnd::SetProgressBarState(TBPFLAG tbpFlags) {
-    if (!m_hWnd) {
-        return;
-    }
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return;
-    }
-    taskbar->SetProgressState(m_hWnd, tbpFlags);
-    taskbar->Release();
+void CFrameWnd::SetProgressBarPosition(int nPos) {
+    const int low = m_retailTail.m_nProgressBarRangeMin, high = m_retailTail.m_nProgressBarRangeMax;
+    Taskbar().SetProgressValue(m_hWnd, static_cast<LONGLONG>(nPos) - low, static_cast<LONGLONG>(high) - low);
 }
-int CFrameWnd::SetTaskbarOverlayIcon(unsigned int nTaskbarButtonCreatedMsg, const wchar_t* lpszDescription) {
-    if (!m_hWnd) {
-        return FALSE;
-    }
-    if (nTaskbarButtonCreatedMsg) {
-        UINT taskbarMsg = ::RegisterWindowMessageW(L"TaskbarButtonCreated");
-        if (nTaskbarButtonCreatedMsg != taskbarMsg) {
-            return TRUE;
-        }
-    }
+void CFrameWnd::SetProgressBarState(TBPFLAG tbpFlags) { Taskbar().SetProgressState(m_hWnd, tbpFlags); }
 
-    HICON hIcon = reinterpret_cast<HICON>(::SendMessageW(m_hWnd, WM_GETICON, ICON_SMALL, 0));
-    if (!hIcon) {
-        hIcon = reinterpret_cast<HICON>(::GetClassLongPtrW(m_hWnd, GCLP_HICON));
-    }
-    return SetTaskbarOverlayIcon(hIcon, lpszDescription);
+int CFrameWnd::SetTaskbarOverlayIcon(unsigned int nIDResource, const wchar_t* lpszDescription) {
+    const wchar_t* name = MAKEINTRESOURCEW(nIDResource);
+    const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_GROUP_ICON);
+    const auto icon = static_cast<HICON>(::LoadImageW(module, name, IMAGE_ICON,
+        ::GetSystemMetrics(SM_CXSMICON), ::GetSystemMetrics(SM_CYSMICON), LR_SHARED));
+    return icon && SetTaskbarOverlayIcon(icon, lpszDescription);
 }
 int CFrameWnd::SetTaskbarOverlayIcon(HICON hIcon, const wchar_t* lpszDescription) {
-    if (!m_hWnd) {
-        return FALSE;
-    }
-    ITaskbarList3* taskbar = AcquireTaskbarList3ForWindow(m_hWnd);
-    if (!taskbar) {
-        return FALSE;
-    }
-    HRESULT hr = taskbar->SetOverlayIcon(m_hWnd, hIcon, lpszDescription);
-    taskbar->Release();
-    return SUCCEEDED(hr) ? TRUE : FALSE;
+    return SUCCEEDED(Taskbar().SetOverlayIcon(m_hWnd, hIcon, lpszDescription));
 }
+// Hides the visible windows that belong to the frame, and shows them again.
 void CFrameWnd::ShowOwnedWindows(int bShow) {
-    if (!m_hWnd) {
-        return;
-    }
-
-    for (HWND hWndChild = ::GetTopWindow(nullptr); hWndChild; hWndChild = ::GetWindow(hWndChild, GW_HWNDNEXT)) {
-        HWND hOwner = ::GetWindow(hWndChild, GW_OWNER);
-        while (hOwner) {
-            if (hOwner == m_hWnd) {
-                ::ShowWindow(hWndChild, bShow ? SW_SHOW : SW_HIDE);
-                break;
-            }
-            hOwner = ::GetWindow(hOwner, GW_OWNER);
+    std::vector<HWND> windows;
+    for (HWND window = ::GetWindow(::GetDesktopWindow(), GW_CHILD); window; window = ::GetWindow(window, GW_HWNDNEXT))
+        if (window != m_hWnd && impl__AfxIsDescendant__YAHPEAUHWND____0_Z(m_hWnd, window)) windows.push_back(window);
+    for (HWND handle : windows) {
+        auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(handle));
+        if (!window) continue;
+        if (bShow) {
+            if (!(window->m_nFlags & hiddenForNow)) continue;
+            window->m_nFlags &= ~hiddenForNow;
+            ::ShowWindow(handle, SW_SHOWNOACTIVATE);
+        } else if (::IsWindowVisible(handle)) {
+            window->m_nFlags |= hiddenForNow;
+            ::ShowWindow(handle, SW_HIDE);
         }
     }
 }
