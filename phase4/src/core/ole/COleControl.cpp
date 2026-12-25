@@ -605,6 +605,10 @@ void UseArchive(IStream* stream, UINT mode, Function use) {
         use(archive);
         archive.Close();
     } catch (...) {
+        // What the archive read ahead goes back to the stream.
+        if (archive.IsLoading()) {
+            try { archive.Flush(); } catch (CException* error) { error->Delete(); }
+        }
         archive.Abort();
         file.Detach();
         throw;
@@ -3469,14 +3473,14 @@ extern "C" void MS_ABI impl__PreModalDialog_COleControl__QEAAXPEAUHWND_____Z(COl
 extern "C" void* MS_ABI impl__QueryDefHandler_COleControl__IEAAPEAXAEBU_GUID___Z(
     COleControl* pThis, const GUID& iid)
 {
-    // The default handler of OLE is aggregated; it keeps cached presentations.
+    // The data cache of OLE is aggregated; it keeps cached presentations.
     if (!pThis->m_pDefIUnknown) {
         CLSID classId = CLSID_NULL;
         if (FAILED(pThis->GetClassID(&classId))) return nullptr;
-        void* handler = nullptr;
-        if (FAILED(::OleCreateDefaultHandler(classId, impl__GetControllingUnknown_CCmdTarget__QEAAPEAUIUnknown__XZ(pThis), IID_IUnknown, &handler)))
+        void* cache = nullptr;
+        if (FAILED(::CreateDataCache(impl__GetControllingUnknown_CCmdTarget__QEAAPEAUIUnknown__XZ(pThis), classId, IID_IUnknown, &cache)))
             return nullptr;
-        pThis->m_pDefIUnknown = static_cast<IUnknown*>(handler);
+        pThis->m_pDefIUnknown = static_cast<IUnknown*>(cache);
     }
     void* result = nullptr;
     if (FAILED(pThis->m_pDefIUnknown->QueryInterface(iid, &result))) return nullptr;
@@ -4514,8 +4518,9 @@ extern "C" long MS_ABI impl__InitNew_XPersistStorage_COleControl__UEAAJPEAUIStor
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistStorage);
     ModuleScope scope(control);
-    (void)storage;
     ResetState(control);
+    IPersistStorage* handler = storage ? DefaultStorage(control) : nullptr;
+    if (handler) handler->InitNew(storage);
     return S_OK;
 }
 
@@ -4805,14 +4810,15 @@ extern "C" long MS_ABI impl__Save_XPersistStorage_COleControl__UEAAJPEAUIStorage
     COleControl* control = CONTROL_OF(iface, m_xPersistStorage);
     ModuleScope scope(control);
     if (!storage) return E_INVALIDARG;
-    if (sameAsLoad && !control->m_bModified) return S_OK;   // still there
+    IPersistStorage* handler = DefaultStorage(control);
+    if (sameAsLoad && !control->m_bModified && (!handler || handler->IsDirty() != S_OK)) return S_OK;   // still there
     Ref<IStream> stream;
     HRESULT result = storage->CreateStream(kContents, STGM_CREATE | STGM_WRITE | STGM_SHARE_EXCLUSIVE, 0, 0, &stream);
     if (FAILED(result)) return result;
     result = impl__SaveState_COleControl__IEAAJPEAUIStream___Z(control, stream.Get());
     if (FAILED(result)) return result;
     if (sameAsLoad) control->m_bModified = FALSE;
-    if (IPersistStorage* handler = DefaultStorage(control)) handler->Save(storage, sameAsLoad);
+    if (handler) handler->Save(storage, sameAsLoad);
     return S_OK;
 }
 
@@ -4832,6 +4838,7 @@ extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleControl__UEAAJPEA
 {
     COleControl* control = CONTROL_OF(iface, m_xPersistStorage);
     ModuleScope scope(control);
+    if (storage) control->m_bModified = FALSE;
     if (IPersistStorage* handler = DefaultStorage(control)) handler->SaveCompleted(storage);
     return S_OK;
 }

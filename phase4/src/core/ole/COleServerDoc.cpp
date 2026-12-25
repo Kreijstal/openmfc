@@ -722,7 +722,7 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
     CString title;
     if (!InPlaceTitle(this, title)) return E_FAIL;
     HRESULT result = site->OnInPlaceActivate();
-    if (result != S_OK) return FAILED(result) ? result : E_FAIL;
+    if (result != S_OK) return result;
     HWND parent = nullptr;
     site->GetWindow(&parent);
 
@@ -734,9 +734,9 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
             result = frame ? S_OK : E_FAIL;
             if (result == S_OK) {
                 auto& inPlace = Members(frame);
-                RECT position{}, clip{};
                 inPlace.m_frameInfo.cb = sizeof(inPlace.m_frameInfo);
-                result = site->GetWindowContext(&inPlace.m_lpFrame, &inPlace.m_lpDocFrame, &position, &clip,
+                result = site->GetWindowContext(&inPlace.m_lpFrame, &inPlace.m_lpDocFrame,
+                                                &inPlace.m_rectPos, &inPlace.m_rectClip,
                                                 &inPlace.m_frameInfo);
                 if (result == S_OK && !inPlace.m_lpFrame) result = E_FAIL;
             }
@@ -748,7 +748,7 @@ HRESULT COleServerDoc::ActivateInPlace(IOleInPlaceSite* site, bool docObject) {
         }
         if (result != S_OK) {
             CancelActivation(this, site, uiActive);
-            return FAILED(result) ? result : E_FAIL;
+            return result;
         }
     }
     COleIPFrameWnd* frame = members.m_pInPlaceFrame;
@@ -814,6 +814,10 @@ extern "C" void MS_ABI impl__DestroyInPlaceFrame_COleServerDoc__MEAAXPEAVCOleIPF
 
 void COleServerDoc::DestroyInPlaceFrame(COleIPFrameWnd* frame) {
     if (!frame) return;
+    // The container gets the focus back, or the view would take it along to its
+    // hidden frame.
+    HWND const focus = ::GetFocus();
+    if (frame->m_hWnd && (focus == frame->m_hWnd || ::IsChild(frame->m_hWnd, focus))) ::SetFocus(::GetParent(frame->m_hWnd));
     auto& members = Members(this);
     CWnd* parent = std::exchange(members.m_pOrigParent, nullptr);
     CView* view = parent ? FirstView(this) : nullptr;

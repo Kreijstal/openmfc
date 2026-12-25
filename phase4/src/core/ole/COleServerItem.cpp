@@ -171,7 +171,7 @@ void COleServerItem::OnDoVerb(LONG verb) {
     case OLEIVERB_HIDE: OnHide(); break;
     default:
         if (verb < 0) AfxThrowOleException(E_NOTIMPL);
-        OnShow();
+        OnDoVerb(OLEIVERB_PRIMARY);
         AfxThrowOleException(OLEOBJ_S_INVALIDVERB);
     }
 }
@@ -205,7 +205,10 @@ void COleServerItem::OnUpdateItems() {
 // These optional server features are supplied by subclasses. The base item
 // advertises only the metafile format registered during construction.
 BOOL COleServerItem::OnSetColorScheme(const LOGPALETTE*) { return FALSE; }
-BOOL COleServerItem::OnInitFromData(COleDataObject*, BOOL) { return FALSE; }
+BOOL COleServerItem::OnInitFromData(COleDataObject*, BOOL) {
+    AfxThrowOleException(E_NOTIMPL);
+    return FALSE;
+}
 BOOL COleServerItem::OnRenderGlobalData(FORMATETC*, HGLOBAL*) { return FALSE; }
 BOOL COleServerItem::OnRenderFileData(FORMATETC*, CFile*) { return FALSE; }
 BOOL COleServerItem::OnSetData(FORMATETC*, STGMEDIUM*, BOOL) { return FALSE; }
