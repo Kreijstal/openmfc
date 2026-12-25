@@ -1,3 +1,31 @@
+From 5a9c1d622653f6e65b3c9a503cf88043dbf93629 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 03:09:09 +0000
+Subject: [PATCH 2/2] Rewrite document objects and the storage of controls in
+ archives
+
+CDocObjectServer and CArchivePropExchange are new code.
+
+COleControl answers with its data cache, keeps the storage of InitNew, saves
+a changed cache and clears its modified state after SaveCompleted. A document
+object reports the results of its activation, remembers the rectangles of its
+container and gives the focus back.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/ole/CArchivePropExchange.cpp | 1060 +++-------
+ phase4/src/core/ole/CDocObjectServer.cpp     | 1901 +++++-------------
+ phase4/src/core/ole/COleControl.cpp          |   21 +-
+ phase4/src/core/ole/COleServerDoc.cpp        |   12 +-
+ phase4/src/core/ole/COleServerItem.cpp       |    7 +-
+ tests/build_ui_clients.py                    |    6 +-
+ tests/test_active_document.cpp               |  590 ++++++
+ tests/test_archive_exchange.cpp              |  385 ++++
+ 8 files changed, 1837 insertions(+), 2145 deletions(-)
+ create mode 100644 tests/test_active_document.cpp
+ create mode 100644 tests/test_archive_exchange.cpp
+
 diff --git a/phase4/src/core/ole/CArchivePropExchange.cpp b/phase4/src/core/ole/CArchivePropExchange.cpp
 index b12b6073..3cabcfed 100644
 --- a/phase4/src/core/ole/CArchivePropExchange.cpp
@@ -4369,3 +4397,6 @@ index 00000000..48a4e09b
 +    std::printf("archive property exchange: %d checks, %d failures\n", checks, failures);
 +    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
 +}
+-- 
+2.43.0
+

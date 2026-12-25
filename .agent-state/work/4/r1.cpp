@@ -1,13 +1,13 @@
 #include "srv.h"
 #include "ctx.h"
 extern App theApp;
-int Quits() { int n = 0; MSG m; while (PeekMessage(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) ++n; else DispatchMessage(&m); } return n; }
+int Quits() { int n = 0, k = 0; MSG m; while (++k < 60 && PeekMessage(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) ++n; else DispatchMessage(&m); } return n; }
 void Run() {
   auto quiet = [&](auto f) { bool on = g_on; g_on = false; f(); g_on = on; };
   g.activate = g.ui = true;
   for (int mode = 0; mode < 2; ++mode) { printf("== mode %d\n", mode); Ctx c(mode); auto* it = c.it; quiet([&] { it->CreateNewItem(kClass); });
     ACCEL a[2] = {{FVIRTKEY, VK_F9, 5}, {FVIRTKEY, VK_F8, 6}}; c.doc->GetDocTemplate()->m_hAccelInPlace = CreateAcceleratorTable(a, 2);
-    Safe("context", [&] { it->m_pView = c.view; CFrameWnd *f, *d; OLEINPLACEFRAMEINFO i{sizeof i}; L("= %d", it->OnGetWindowContext(&f, &d, &i)); L("accel %d %u mdi %d wnd %d f %d d %d", i.haccel == c.doc->GetDocTemplate()->m_hAccelInPlace, i.cAccelEntries, i.fMDIApp, i.hwndFrame == c.main->m_hWnd, f == c.main, d == c.frame); it->m_pView = nullptr; });
+    Safe("context", [&] { it->m_pView = c.view; CFrameWnd *f = nullptr, *d = nullptr; OLEINPLACEFRAMEINFO i{sizeof i}; L("= %d", it->OnGetWindowContext(&f, &d, &i)); L("accel %d %u mdi %d wnd %d f %d d %d", i.haccel == c.doc->GetDocTemplate()->m_hAccelInPlace, i.cAccelEntries, i.fMDIApp, i.hwndFrame == c.main->m_hWnd, f == c.main, d == c.frame); it->m_pView = nullptr; });
     Safe("ui", [&] { it->DoVerb(0, c.view); }); Safe("border", [&] { if (g_objs.back()->frame) { RECT r{1, 2, 3, 4}; g_objs.back()->frame->SetBorderSpace(&r); } L("%s", R(&c.main->m_rectBorder)); });
     Safe("deactivate ui", [&] { it->DeactivateUI(); L("%s", R(&c.main->m_rectBorder)); });
     Safe("ui again", [&] { it->DoVerb(0, c.view); }); Safe("deactivate", [&] { it->Deactivate(); });

@@ -1,7 +1,7 @@
 #include "srv.h"
 #include "ctx.h"
 extern App theApp;
-int Quits() { int n = 0; MSG m; while (PeekMessage(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) ++n; else DispatchMessage(&m); } return n; }
+int Quits() { int n = 0, k = 0; MSG m; while (++k < 60 && PeekMessage(&m, nullptr, 0, 0, PM_REMOVE)) { if (m.message == WM_QUIT) ++n; else DispatchMessage(&m); } return n; }
 long Locks() { return AfxGetModuleState()->m_nObjectCount; }
 struct ADoc : COleDocument { DECLARE_DYNCREATE(ADoc) ~ADoc() { L("~doc"); } BOOL SaveModified() override { L("doc.SaveModified"); return TRUE; } void PreCloseFrame(CFrameWnd* f) override { L("doc.PreCloseFrame"); In in; COleDocument::PreCloseFrame(f); } void OnCloseDocument() override { L("doc.OnCloseDocument"); In in; COleDocument::OnCloseDocument(); } };
 IMPLEMENT_DYNCREATE(ADoc, COleDocument)
