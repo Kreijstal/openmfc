@@ -321,7 +321,7 @@ extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT id,UINT flags,UINT) { +
 #ifndef OPENMFC_TEST_REAL_NOTSUPPORTED_EXCEPTION
 extern "C" void MS_ABI impl__AfxThrowNotSupportedException__YAXXZ() { throw new TestFrameworkException; }
 #endif
-extern "C" int MS_ABI impl__ReportError_CException__UEAAHII_Z(CException*,UINT,UINT) { UnexpectedCall(__FUNCTION__); }
+extern "C" int MS_ABI impl__ReportError_CException__UEAAHII_Z(CException*,UINT flags,UINT id) { ++g_exchangeMessageBoxes;g_exchangeMessageID=id;g_exchangeMessageFlags=flags;return IDOK; }
 int CException::ReportError(UINT type,UINT message) {return impl__ReportError_CException__UEAAHII_Z(this,type,message);}
 
 // Primitive collection operators are peripheral to DLGINIT storage tests.

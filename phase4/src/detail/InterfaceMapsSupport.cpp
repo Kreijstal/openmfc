@@ -146,7 +146,12 @@ const AFX_INTERFACEMAP g_imap_COleMessageFilter = { gib_COleMessageFilter, g_ifa
 const AFX_INTERFACEMAP* AFXAPI gib_COleObjectFactory() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
 const AFX_INTERFACEMAP g_imap_COleObjectFactory = { gib_COleObjectFactory, g_ifaceEnd };
 const AFX_INTERFACEMAP* AFXAPI gib_COlePropertyPage() { return impl__GetThisInterfaceMap_CCmdTarget__KAPEBUAFX_INTERFACEMAP__XZ(); }
-const AFX_INTERFACEMAP g_imap_COlePropertyPage = { gib_COlePropertyPage, g_ifaceEnd };
+static const AFX_INTERFACEMAP_ENTRY propertyPageInterfaces[] = {
+    { &IID_IPropertyPage, offsetof(COlePropertyPage, m_xPropertyPage) },
+    { &IID_IPropertyPage2, offsetof(COlePropertyPage, m_xPropertyPage) },
+    { nullptr, static_cast<size_t>(-1) }
+};
+const AFX_INTERFACEMAP g_imap_COlePropertyPage = { gib_COlePropertyPage, propertyPageInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleServerDoc() { return impl__GetThisInterfaceMap_COleLinkingDoc__KAPEBUAFX_INTERFACEMAP__XZ(); }
 namespace {
 constexpr auto serverObject = offsetof(COleServerDoc, m_retailTail) +

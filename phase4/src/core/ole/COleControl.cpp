@@ -13,6 +13,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/ViewMessageMap.h"
 #include "detail/VirtualCall.h"
+#include "detail/WindowlessDC.h"
 #include "openmfc/afxwin.h"
 #include "openmfc/afxdisp.h"
 #include "openmfc/afxole.h"
@@ -76,7 +77,6 @@ int MS_ABI impl__DoUpdate_CCmdUI__QEAAHPEAVCCmdTarget__H_Z(CCmdUI*, CCmdTarget*,
 CDC* MS_ABI impl__FromHandle_CDC__SAPEAV1_PEAUHDC_____Z(HDC);
 int MS_ABI impl__Attach_CDC__QEAAHPEAUHDC_____Z(CDC*, HDC);
 HDC MS_ABI impl__Detach_CDC__QEAAPEAUHDC____XZ(CDC*);
-CRuntimeClass* MS_ABI impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ();
 int MS_ABI impl__Create_CReflectorWnd__QEAAHAEBVCRect__PEAUHWND_____Z(void*, const CRect&, HWND);
 void MS_ABI impl__SetControl_CReflectorWnd__QEAAXPEAVCOleControl___Z(void*, void*);
 
@@ -535,27 +535,6 @@ const AFX_CONNECTIONMAP* AFXAPI BaseConnectionMap() {
 }
 const AFX_CONNECTIONMAP kConnectionMap = {&BaseConnectionMap, kConnectionEntries};
 const AFX_EVENTMAP kEventMap = {nullptr, nullptr, nullptr};
-
-// ---- drawing ----
-// The CWindowlessDC of afxctl.h: a DC lent by the site, with its origin moved
-// to the client area of the control until it is given back.
-class ControlDC : public CDC {
-public:
-    ControlDC(HDC dc, POINT origin) {
-        impl__Attach_CDC__QEAAHPEAUHDC_____Z(this, dc);
-        ::OffsetViewportOrgEx(dc, origin.x, origin.y, &origin_);
-    }
-    ~ControlDC() override { if (m_hDC) Return(); }
-    CRuntimeClass* GetRuntimeClass() const override { return impl__GetThisClass_CWindowlessDC__SAPEAUCRuntimeClass__XZ(); }
-    HDC Return() {
-        HDC dc = impl__Detach_CDC__QEAAPEAUHDC____XZ(this);
-        ::SetViewportOrgEx(dc, origin_.x, origin_.y, nullptr);
-        return dc;
-    }
-private:
-    POINT origin_{};
-};
-static_assert(sizeof(ControlDC) == 40, "size of CWindowlessDC");
 
 // ---- in-place activation ----
 void Deactivate(COleControl* control) { InPlaceObjectPart(control)->InPlaceDeactivate(); }
@@ -2478,7 +2457,7 @@ extern "C" CDC* MS_ABI impl__GetDC_COleControl__QEAAPEAVCDC__PEBUtagRECT__K_Z(
     }
     HDC dc = nullptr;
     if (site->GetDC(lprcRect ? static_cast<const RECT*>(rect) : nullptr, dwFlags, &dc) != S_OK || !dc) return nullptr;
-    return new ControlDC(dc, origin);
+    return new openmfc::detail::WindowlessDC(dc, origin);
 }
 
 // Symbol: ?GetDispatchIID@COleControl@@MEAAHPEAU_GUID@@@Z
@@ -3551,7 +3530,7 @@ extern "C" int MS_ABI impl__ReleaseDC_COleControl__QEAAHPEAVCDC___Z(
 {
     IOleInPlaceSiteWindowless* site = WindowlessSite(pThis);
     if (!site) return ::ReleaseDC(pThis->m_hWnd, pDC->m_hDC);
-    HDC dc = static_cast<ControlDC*>(pDC)->Return();
+    HDC dc = static_cast<openmfc::detail::WindowlessDC*>(pDC)->Detach();
     delete pDC;
     return site->ReleaseDC(dc);
 }

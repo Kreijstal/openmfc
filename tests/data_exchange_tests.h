@@ -110,8 +110,8 @@ static void exchange() {
     check(missing && dx->m_idLastControl==202,"missing OLE sites throw before modifying the tracking record");
     window.m_pCtrlCont=nullptr;
     window.mode=2;
-    check(!window.UpdateData(TRUE) && g_exchangeMessageBoxes==boxes+1 && g_exchangeMessageID==0xf108 && g_exchangeMessageFlags==MB_ICONSTOP &&
-        state->m_hLockoutNotifyWindow==sentinel,"framework exceptions show the native initialization error and restore lockout");
+    check(!window.UpdateData(TRUE) && g_exchangeMessageBoxes==boxes+1 && g_exchangeMessageID==0xf108 && g_exchangeMessageFlags==MB_ICONEXCLAMATION &&
+        state->m_hLockoutNotifyWindow==sentinel,"framework exceptions report themselves, with the internal error as the default text, and restore lockout");
     window.mode=3;bool other=false;try {window.UpdateData(TRUE);}catch(int n) {other=n==77;}
     check(other && state->m_hLockoutNotifyWindow==sentinel,"nonframework exceptions propagate with notification state restored");
     window.mode=4;window.nestedWindow=edit;check(window.UpdateData(TRUE) && state->m_hLockoutNotifyWindow==sentinel,"nested exchange restores the caller lockout on completion");
