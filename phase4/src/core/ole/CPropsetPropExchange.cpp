@@ -17,7 +17,7 @@
 #include <new>
 #include <vector>
 
-#include "core/ole/PropExchange.h"
+#include "core/ole/PropExchangeDefaults.h"
 
 // core/ole/CPropertySection.cpp
 extern "C" int   MS_ABI impl__GetID_CPropertySection__QEAAHPEB_WPEAK_Z(void* pThis, const wchar_t* pszName, unsigned long* pdwPropID);
@@ -36,6 +36,8 @@ extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);
 
 namespace {
 
+using namespace openmfc::detail::exchange;
+
 constexpr DWORD kFirstProperty = 256;         // lower numbers have fixed meanings in some sets
 constexpr DWORD kPropertySetBlob = 75;        // type of a blob that is a property set itself
 constexpr DWORD kClassPosition = 8;           // of the class in the header of a property set
@@ -44,22 +46,6 @@ constexpr DWORD kClassPosition = 8;           // of the class in the header of a
 constexpr CLSID kOldFontClass = {0xFB8F0823, 0x0164, 0x101B, {0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13}};
 constexpr CLSID kOldPictureClass = {0xFB8F0824, 0x0164, 0x101B, {0x84, 0xED, 0x08, 0x00, 0x2B, 0x2E, 0xC7, 0x13}};
 constexpr wchar_t kPropertySetFormat[] = L"{FB8F0821-0164-101B-84ED-08002B2EC713}";
-
-struct ReleaseInterface {
-    void operator()(IUnknown* object) const { object->Release(); }
-};
-template<class T> using Pointer = std::unique_ptr<T, ReleaseInterface>;
-
-template<class T> Pointer<T> Query(IUnknown* object) {
-    T* result = nullptr;
-    if (!object || FAILED(object->QueryInterface(__uuidof(T), reinterpret_cast<void**>(&result)))) result = nullptr;
-    return Pointer<T>(result);
-}
-
-struct FreeString {
-    void operator()(OLECHAR* text) const { ::SysFreeString(text); }
-};
-using String = std::unique_ptr<OLECHAR, FreeString>;
 
 void Release(IUnknown*& object) {
     if (IUnknown* old = object) {
@@ -110,44 +96,6 @@ HGLOBAL CreateBlobHandle(const Bytes& bytes) {
 }
 
 // --- Simple values ------------------------------------------------------------
-
-BOOL IsText(VARTYPE type) { return type == VT_BSTR || type == VT_LPSTR; }
-
-std::size_t SizeOf(VARTYPE type) {
-    switch (type) {
-    case VT_UI1: return sizeof(BYTE);
-    case VT_I2: return sizeof(short);
-    case VT_I4: return sizeof(long);
-    case VT_BOOL: return sizeof(BOOL);
-    case VT_R4: return sizeof(float);
-    case VT_R8: return sizeof(double);
-    case VT_CY: return sizeof(CY);
-    default: return 0;
-    }
-}
-
-// PX_String passes a CString as default with VT_BSTR and a literal with VT_LPSTR.
-const wchar_t* DefaultText(VARTYPE type, const void* preset) {
-    return type == VT_BSTR ? static_cast<const CString*>(preset)->GetString() : static_cast<const wchar_t*>(preset);
-}
-
-BOOL CopyDefault(VARTYPE type, void* value, const void* preset) {
-    if (IsText(type)) {
-        *static_cast<CString*>(value) = DefaultText(type, preset);
-        return TRUE;
-    }
-    const std::size_t size = SizeOf(type);
-    std::memcpy(value, preset, size);
-    return size != 0;
-}
-
-// Numbers are compared as they are stored: 0.0 and -0.0 are different.
-BOOL IsDefault(VARTYPE type, const void* value, const void* preset) {
-    if (IsText(type))
-        return std::wcscmp(static_cast<const CString*>(value)->GetString(), DefaultText(type, preset)) == 0;
-    const std::size_t size = type == VT_UI1 ? 0 : SizeOf(type);
-    return size && std::memcmp(value, preset, size) == 0;
-}
 
 // A property found in the section. Its data belongs to the section. One without
 // a value counts as missing.
@@ -290,15 +238,6 @@ BOOL SaveAsStream(IUnknown* object, Bytes& bytes) {
            SUCCEEDED(persist->Save(stream.get(), TRUE)) && ReadAll(stream.get(), bytes);
 }
 
-FONTDESC DefaultFont() {
-    static wchar_t name[] = L"MS Shell Dlg";
-    FONTDESC font = {sizeof(font), name};
-    font.cySize.int64 = 12 * 10000;
-    font.sWeight = FW_NORMAL;
-    font.sCharset = DEFAULT_CHARSET;
-    return font;
-}
-
 HRESULT CreateFontObject(REFIID iid, void** object) {
     return ::OleCreateFontIndirect(nullptr, iid, object);
 }
@@ -368,31 +307,6 @@ Pointer<IFont> LoadFont(IStream* stream) {
     const Pointer<IPersistStream> persist = Query<IPersistStream>(font.get());
     if (!persist || FAILED(persist->Load(stream))) return nullptr;
     return font;
-}
-
-BOOL Matches(IFont* font, const FONTDESC& description) {
-    BOOL flag;
-    short number;
-    CY size;
-    if (FAILED(font->get_Italic(&flag)) || flag != description.fItalic) return FALSE;
-    if (FAILED(font->get_Underline(&flag)) || flag != description.fUnderline) return FALSE;
-    if (FAILED(font->get_Strikethrough(&flag)) || flag != description.fStrikethrough) return FALSE;
-    if (FAILED(font->get_Charset(&number)) || number != description.sCharset) return FALSE;
-    if (FAILED(font->get_Weight(&number)) || number != description.sWeight) return FALSE;
-    if (FAILED(font->get_Size(&size)) || size.int64 != description.cySize.int64) return FALSE;
-    BSTR text = nullptr;
-    if (FAILED(font->get_Name(&text))) return FALSE;
-    const String name(text);
-    return name && description.lpstrName && std::wcscmp(name.get(), description.lpstrName) == 0;
-}
-
-// The font of the container counts before the font of the control.
-BOOL IsDefaultFont(IFont* font, const FONTDESC* description, IFontDisp* ambient) {
-    if (ambient) {
-        const Pointer<IFont> other = Query<IFont>(ambient);
-        return other && other->IsEqual(font) == S_OK;
-    }
-    return Matches(font, description ? *description : DefaultFont());
 }
 
 }  // namespace
@@ -524,7 +438,7 @@ BOOL CPropsetPropExchange::ExchangeFontProp(LPCWSTR name, CFontHolder& holder, c
         }
     }
     if (font) {
-        impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&holder, font.get());
+        impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&holder, font.release());  // the holder takes the reference
         return TRUE;
     }
     const FONTDESC standard = DefaultFont();

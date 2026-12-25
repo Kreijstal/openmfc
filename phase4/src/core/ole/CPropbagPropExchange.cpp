@@ -1,811 +1,349 @@
-// CPropbagPropExchange — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
+// CPropbagPropExchange: exchanges the properties of a control with a property
+// bag, where a container keeps them by name (IPersistPropertyBag of
+// COleControl).
 //
-// MFC's private IPropertyBag-backed CPropExchange (COleControl's IPersistPropertyBag
-// Load/Save).  No header in include/openmfc declares the class (retail keeps it in
-// the private ctlimpl.h), so the layout is pinned in-file below.  Every body in this
-// file was transcribed from the retail export, disassembled from mfc140u.dll itself
-// (disas.py --u); all RVAs below are mfc140u RVAs.
-//
-// ---------------------------------------------------------------------------
-// Retail object layout, pinned by the retail ctor ??0CPropbagPropExchange@@QEAA@...
-// (RVA 0x1e7b40, mfc140u):
-//   movq $0,0xc(%rcx)      -> CPropExchange::m_bAsync (+0xc) and m_dwVersion (+0x10)
-//   lea 0x180324848,%rax ; mov %rax,(%rcx)                       -> vptr
-//   mov 0x50(%rsp),%eax ; mov %eax,0x28(%rcx)  (5th arg)         -> m_bSaveAllProperties
-//   mov %rdx,0x18(%rcx)                        (IPropertyBag*)   -> m_lpPropBag
-//   mov %r8,0x20(%rcx)                         (IErrorLog*)      -> m_lpErrorLog
-//   mov %r9d,0x8(%rcx)                         (4th arg)         -> m_bLoading
-// and by the scalar deleting destructor (vtable slot 5, RVA 0x1e7bb0, unexported),
-// which frees with `mov $0x30,%edx` -> sizeof == 0x30.  The base part (+0x0..+0x17)
-// is the same CPropExchange layout core/ole/CPropExchange.cpp pins.
-// Neither the ctor nor any body in this file touches +0x2c (the 4 bytes between
-// m_bSaveAllProperties and the 0x30 size), so no further member is modelled; in
-// particular nothing here corresponds to an m_bClearMissing.
-//
-// Retail vftable (0x180324848 in mfc140u), read slot by slot with vtdump_u.py:
-//   0 +0x00  ExchangeVersion         0x1efb30  (CPropExchange's, not overridden)
-//   1 +0x08  ExchangeProp            0x1e7c20
-//   2 +0x10  ExchangeBlobProp        0x1e7f10
-//   3 +0x18  ExchangeFontProp        0x1e80d0
-//   4 +0x20  ExchangePersistentProp  0x1e8240
-//   5 +0x28  scalar deleting dtor    0x1e7bb0  (unexported)
-// That slot order is the one the PX_* wrappers in core/ole/CPropExchange.cpp
-// dispatch through.  The ctor/dtor below install kPropbagPropExchangeVtbl, an
-// in-file table of the same six entries.
-//
-// Every virtual call retail makes here goes through __guard_dispatch_icall_fptr
-// (`call *0x1802c7b30(%rip)` in mfc140u -- the CFG dispatch pointer, not an
-// import); the real target is the slot loaded into %rax just before.  IPropertyBag
-// is called at +0x18 (slot 3, Read) and +0x20 (slot 4, Write).
-//
-// Deviation, applied in every Exchange* body: retail copies pszPropName into a
-// CStringW temporary (ctor at RVA 0xdcb0) and passes that buffer to
-// IPropertyBag::Read/Write.  OpenMFC's CString(const wchar_t*) (include/openmfc/
-// afxstr.h) is a plain copy -- it does not implement ATL's implicit string-resource
-// load for an IS_INTRESOURCE pointer -- so the temporary would only duplicate the
-// characters; pszPropName is passed directly instead.
-// ---------------------------------------------------------------------------
+// Simple values are passed as they are. Fonts, pictures and other objects are
+// passed as VT_UNKNOWN, and it is up to the bag to store them. A block of
+// memory travels in an object that implements IPersistStream.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
 #include <ocidl.h>
-#include <olectl.h>
 #include <oleauto.h>
-#include <cerrno>
+#include <olectl.h>
+
 #include <cstring>
-#include <wchar.h>
+#include <memory>
+#include <new>
+#include <utility>
 
-// Thunks defined elsewhere in the tree (each definition checked by grep).
-extern "C" int MS_ABI impl__ExchangeVersion_CPropExchange__UEAAHAEAKKH_Z(          // core/ole/CPropExchange.cpp
-    void* pThis, unsigned long* pdwVersionLoaded, unsigned long dwVersionDefault, int bConvert);
-extern "C" void* MS_ABI impl___0CBlobProperty__QEAA_PEAX_Z(void* pThis, void* pBlob);  // core/ole/CBlobProperty.cpp
-extern "C" void* MS_ABI impl__GetBlob_CBlobProperty__QEAAPEAXXZ(void* pThis);           // core/ole/CBlobProperty.cpp
-extern "C" void MS_ABI impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(void* self, void* font);  // core/ole/CFontHolder.cpp
-extern "C" void MS_ABI impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(  // core/ole/CFontHolder.cpp
+#include "core/ole/PropExchangeDefaults.h"
+
+// core/ole/CBlobProperty.cpp
+extern "C" void* MS_ABI impl___0CBlobProperty__QEAA_PEAX_Z(void* pThis, void* pBlob);
+extern "C" void* MS_ABI impl__GetBlob_CBlobProperty__QEAAPEAXXZ(void* pThis);
+// core/ole/CFontHolder.cpp
+extern "C" void MS_ABI impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(void* self, void* font);
+extern "C" void MS_ABI impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(
     void* self, const void* pFontDesc, void* pFontDispAmbient);
-extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);                  // detail/MemcoreSupport.cpp
-extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                           // detail/MemcoreSupport.cpp
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();              // detail/MfcExceptionsSupport.cpp
-extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();                  // detail/MfcExceptionsSupport.cpp
-extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);             // detail/MfcExceptionsSupport.cpp
-
-// This file's own exports, forward-declared for the in-file vtable.
-extern "C" void MS_ABI impl___1CPropbagPropExchange__UEAA_XZ(void* pThis);
-extern "C" int MS_ABI impl__ExchangeProp_CPropbagPropExchange__UEAAHPEB_WGPEAXPEBX_Z(
-    void* pThis, const wchar_t* pszPropName, unsigned short vtProp, void* pvProp, const void* pvDefault);
-extern "C" int MS_ABI impl__ExchangeBlobProp_CPropbagPropExchange__UEAAHPEB_WPEAPEAXPEAX_Z(
-    void* pThis, const wchar_t* pszPropName, HGLOBAL* phBlob, HGLOBAL hBlobDefault);
-extern "C" int MS_ABI impl__ExchangeFontProp_CPropbagPropExchange__UEAAHPEB_WAEAVCFontHolder__PEBUtagFONTDESC__PEAUIFontDisp___Z(
-    void* pThis, const wchar_t* pszPropName, void* pFontHolder, const FONTDESC* pFontDesc, IFontDisp* pFontDispAmbient);
-extern "C" int MS_ABI impl__ExchangePersistentProp_CPropbagPropExchange__UEAAHPEB_WPEAPEAUIUnknown__AEBU_GUID__PEAU2__Z(
-    void* pThis, const wchar_t* pszPropName, IUnknown** ppUnk, const GUID* piid, IUnknown* pUnkDefault);
+// detail/MemcoreSupport.cpp
+extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(std::size_t size);
+extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);
 
 namespace {
+using namespace openmfc::detail::exchange;
 
-// Retail layout (see the header comment for the evidence).
-struct PB_CPropbagPropExchange {
-    void* const*  vptr;                 // 0x00
-    int           m_bLoading;           // 0x08  (CPropExchange)
-    int           m_bAsync;             // 0x0c  (CPropExchange)
-    unsigned long m_dwVersion;          // 0x10  (CPropExchange)
-    IPropertyBag* m_lpPropBag;          // 0x18
-    IErrorLog*    m_lpErrorLog;         // 0x20
-    int           m_bSaveAllProperties; // 0x28
+struct Variant : VARIANT {
+    explicit Variant(VARTYPE type = VT_EMPTY) : VARIANT{} { vt = type; }
+    ~Variant() { ::VariantClear(this); }
+    Variant(const Variant&) = delete;
+    Variant& operator=(const Variant&) = delete;
 };
-static_assert(offsetof(PB_CPropbagPropExchange, m_bLoading) == 0x08, "CPropExchange::m_bLoading");
-static_assert(offsetof(PB_CPropbagPropExchange, m_bAsync) == 0x0c, "CPropExchange::m_bAsync");
-static_assert(offsetof(PB_CPropbagPropExchange, m_dwVersion) == 0x10, "CPropExchange::m_dwVersion");
-static_assert(offsetof(PB_CPropbagPropExchange, m_lpPropBag) == 0x18, "CPropbagPropExchange::m_lpPropBag");
-static_assert(offsetof(PB_CPropbagPropExchange, m_lpErrorLog) == 0x20, "CPropbagPropExchange::m_lpErrorLog");
-static_assert(offsetof(PB_CPropbagPropExchange, m_bSaveAllProperties) == 0x28, "CPropbagPropExchange::m_bSaveAllProperties");
-static_assert(sizeof(PB_CPropbagPropExchange) == 0x30, "CPropbagPropExchange is 0x30 bytes (sized delete in the deleting dtor)");
 
-inline PB_CPropbagPropExchange* pb(void* pThis) { return static_cast<PB_CPropbagPropExchange*>(pThis); }
-
-// CFontHolder as retail lays it out: afxctl.h's `LPFONT m_pFont` at +0x0.  Retail
-// ExchangeFontProp reads +0x0 directly (`cmpq $0x0,(%rdi)`) and dispatches IFont
-// methods through it.  include/openmfc/afxole.h types the member IFontDisp*, so this
-// view is used instead (same approach as core/ole/CPropExchange.cpp's PX_CFontHolder).
-struct PB_CFontHolder {
-    IFont* m_pFont;                     // 0x00
-};
-static_assert(offsetof(CFontHolder, m_pFont) == 0x00, "CFontHolder::m_pFont");
-
-// IID_IFont, the 16 bytes at 0x1802d9d88 (mfc140u .rdata) that both ExchangeFontProp
-// and the same-font helper load into %rdx for QueryInterface:
-// {BEF6E002-A874-101A-8BBA-00AA00300CAB}.
-const GUID kIID_IFont =
-    { 0xBEF6E002, 0xA874, 0x101A, { 0x8B, 0xBA, 0x00, 0xAA, 0x00, 0x30, 0x0C, 0xAB } };
-
-// The default FONTDESC the same-font helper substitutes for a NULL pFontDesc: the
-// 0x28 bytes at 0x18034b878 (mfc140u .rdata) read as
-//   cbSizeofstruct 0x28, lpstrName -> 0x18034b858 = L"MS Shell Dlg",
-//   cySize 0x1d4c0 (= 12.0 in CY units), sWeight 0x190 (FW_NORMAL),
-//   sCharset 1 (DEFAULT_CHARSET), fItalic/fUnderline/fStrikethrough 0.
-wchar_t kDefaultFontName[] = L"MS Shell Dlg";
-const FONTDESC kFontDescDefault = {
-    sizeof(FONTDESC), kDefaultFontName, { { 120000, 0 } }, FW_NORMAL, DEFAULT_CHARSET, FALSE, FALSE, FALSE
-};
-static_assert(sizeof(FONTDESC) == 0x28, "FONTDESC is 0x28 bytes (cbSizeofstruct in retail)");
-
-// CBlobProperty's Release is vtable slot 2 (core/ole/CBlobProperty.cpp, retail
-// vftable 0x180324880 in mfc140u); retail calls it as `mov 0x10(%rdx),%rax`.
-inline void BlobRelease(void* pBlob) {
-    using ReleaseFn = unsigned long (MS_ABI*)(void*);
-    reinterpret_cast<ReleaseFn>((*static_cast<void* const* const*>(pBlob))[2])(pBlob);
+// PX_Color has its own type for the same number.
+VARTYPE BagType(VARTYPE type) {
+    constexpr VARTYPE color = VT_I4 | 0x8000;  // VT_COLOR of afxdisp.h
+    return type == color ? VARTYPE(VT_I4) : type;
 }
 
-// `new CBlobProperty(hBlob)`, inlined in retail ExchangeBlobProp as
-// `call 0x1800027f0` (??2@YAPEAX_K@Z) with 0x18, then the ctor body stored inline.
-// Deviation: retail's operator new (RVA 0x27f0) loops through the module's new
-// handler and returns NULL only if that handler gives up, after which the retail
-// Read/Write path would fault on the NULL object.  OpenMFC's ??2 is a bare malloc
-// with no new handler, so a NULL is raised as AfxThrowMemoryException instead.
-void* NewBlobProperty(HGLOBAL hBlob) {
-    void* p = impl___2_YAPEAX_K_Z(0x18);
-    if (p == nullptr) {
-        impl__AfxThrowMemoryException__YAXXZ();
-    }
-    return impl___0CBlobProperty__QEAA_PEAX_Z(p, hBlob);
-}
-
-// _AfxRelease, RVA 0x26ccc4 (mfc140u, unexported):
-//   if (*pp != NULL) { (*pp)->Release(); *pp = NULL; }     ; vtable +0x10
-void AfxReleaseUnk(IUnknown** pp) {
-    if (*pp != nullptr) {
-        (*pp)->Release();
-        *pp = nullptr;
-    }
-}
-
-// _AfxGetSizeOfVarType, RVA 0x1f1ac4 (mfc140u, unexported):
-//   VT_I2 2, VT_I4 4, VT_R4 4, VT_R8 8, VT_CY 8, VT_BSTR 8, VT_BOOL 2, else 0.
-// (VT_BOOL yields 2 -- sizeof(VARIANT_BOOL) -- and VT_UI1 is not listed.)
-std::size_t AfxGetSizeOfVarType(unsigned short vt) {
-    switch (vt) {
-    case VT_I2:   return 2;
+BOOL WholeNumber(const VARIANT& stored, LONGLONG& number) {
+    switch (stored.vt) {
+    case VT_EMPTY:
+    case VT_NULL: number = 0; return TRUE;
+    case VT_BOOL: number = stored.boolVal; return TRUE;
+    case VT_I1: number = static_cast<signed char>(stored.cVal); return TRUE;
+    case VT_UI1: number = stored.bVal; return TRUE;
+    case VT_I2: number = stored.iVal; return TRUE;
+    case VT_UI2: number = stored.uiVal; return TRUE;
     case VT_I4:
-    case VT_R4:   return 4;
-    case VT_R8:
-    case VT_CY:
-    case VT_BSTR: return 8;
-    case VT_BOOL: return 2;
-    default:      return 0;
+    case VT_INT:
+    case VT_ERROR: number = stored.lVal; return TRUE;
+    case VT_UI4:
+    case VT_UINT: number = stored.ulVal; return TRUE;
+    case VT_I8:
+    case VT_UI8: number = stored.llVal; return TRUE;
+    default: return FALSE;
     }
 }
 
-// _AfxCopyPropValue, RVA 0x1ef7d8 (mfc140u, unexported):
-//   if (pvSrc != NULL) switch (vt) {
-//     VT_I2: 16-bit copy;  VT_I4/VT_BOOL/VT_R4: 32-bit;  VT_R8/VT_CY: 64-bit;
-//     VT_UI1: byte;
-//     VT_BSTR:  *(CString*)pvDest = *(const CString*)pvSrc;   ; call 0xde30 (CSimpleStringT::operator=)
-//     VT_LPSTR: *(CString*)pvDest = (LPCWSTR)pvSrc;           ; wcslen + SetString (0x2e30)
-//     default:  return FALSE;
-//   }
-//   return pvSrc != NULL;
-int AfxCopyPropValue(unsigned short vt, void* pvDest, const void* pvSrc) {
-    if (pvSrc != nullptr) {
-        switch (vt) {
-        case VT_I2:
-            *static_cast<unsigned short*>(pvDest) = *static_cast<const unsigned short*>(pvSrc);
-            break;
-        case VT_I4:
-        case VT_R4:
-        case VT_BOOL:
-            *static_cast<unsigned int*>(pvDest) = *static_cast<const unsigned int*>(pvSrc);
-            break;
-        case VT_R8:
-        case VT_CY:
-            *static_cast<unsigned long long*>(pvDest) = *static_cast<const unsigned long long*>(pvSrc);
-            break;
-        case VT_UI1:
-            *static_cast<unsigned char*>(pvDest) = *static_cast<const unsigned char*>(pvSrc);
-            break;
-        case VT_BSTR:
-            *static_cast<CString*>(pvDest) = *static_cast<const CString*>(pvSrc);
-            break;
-        case VT_LPSTR:
-            *static_cast<CString*>(pvDest) = static_cast<const wchar_t*>(pvSrc);
-            break;
-        default:
-            return FALSE;
-        }
-    }
-    return pvSrc != nullptr ? TRUE : FALSE;
-}
-
-// _AfxIsSamePropValue, RVA 0x1f1c0c (mfc140u, unexported):
-//   if (pv1 == pv2) return TRUE;
-//   if (pv1 == NULL || pv2 == NULL) return FALSE;
-//   switch (vt) {
-//     VT_I2/VT_I4/VT_R4/VT_R8/VT_CY/VT_BOOL:
-//         return memcmp(pv1, pv2, _AfxGetSizeOfVarType(vt)) == 0;
-//     VT_BSTR:  psz2 = ((CString*)pv2)->m_pszData;
-//               if (psz2 == NULL) AtlThrow(E_FAIL);          ; 0x333c -> AfxThrowOleException
-//               return wcscmp(((CString*)pv1)->m_pszData, psz2) == 0;
-//     VT_LPSTR: return wcscmp(((CString*)pv1)->m_pszData, (LPCWSTR)pv2) == 0;
-//     default:  return FALSE;                                 ; VT_UI1 included
-//   }
-int AfxIsSamePropValue(unsigned short vt, const void* pv1, const void* pv2) {
-    if (pv1 == pv2) {
+BOOL LoadText(const VARIANT& stored, CString& text) {
+    if (stored.vt == VT_BSTR) {
+        text = stored.bstrVal;
         return TRUE;
     }
-    if (pv1 == nullptr || pv2 == nullptr) {
-        return FALSE;
+    if (stored.vt == VT_NULL) {
+        text.Empty();
+        return TRUE;
     }
-    switch (vt) {
-    case VT_I2:
-    case VT_I4:
-    case VT_R4:
-    case VT_R8:
-    case VT_CY:
-    case VT_BOOL:
-        return std::memcmp(pv1, pv2, AfxGetSizeOfVarType(vt)) == 0 ? TRUE : FALSE;
-    case VT_BSTR: {
-        const wchar_t* psz2 = static_cast<const CString*>(pv2)->GetString();
-        if (psz2 == nullptr) {
-            impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
-        }
-        return wcscmp(static_cast<const CString*>(pv1)->GetString(), psz2) == 0 ? TRUE : FALSE;
-    }
-    case VT_LPSTR:
-        return wcscmp(static_cast<const CString*>(pv1)->GetString(),
-                      static_cast<const wchar_t*>(pv2)) == 0 ? TRUE : FALSE;
-    default:
-        return FALSE;
-    }
+    Variant converted;
+    if (FAILED(::VariantChangeType(&converted, &stored, 0, VT_BSTR))) return FALSE;
+    text = converted.bstrVal;
+    return TRUE;
 }
 
-// _AfxInitBlob, RVA 0x1ef6e8 (mfc140u, unexported):
-//   bResult = FALSE;
-//   if (*(DWORD*)pvSrc > 0) {
-//       cb = *(DWORD*)pvSrc + 4;                               ; 64-bit add
-//       *phDst = GlobalAlloc(GMEM_MOVEABLE, cb);
-//       if (*phDst != NULL) {
-//           p = GlobalLock(*phDst);
-//           if (p != NULL) {
-//               Checked::memcpy_s(p, GlobalSize(*phDst), pvSrc, cb);
-//               bResult = TRUE;
-//           }
-//           GlobalUnlock(*phDst);                              ; also when the lock failed
-//       }
-//   }
-//   return bResult;
-// The memcpy_s failure path is inlined: memset(p, 0, size); errno = ERANGE;
-// _invalid_parameter_noinfo(); AfxThrowInvalidArgException().  It is written here
-// as memcpy_s (which does the zeroing, errno and invalid-parameter report itself)
-// followed by the throw on a non-zero return.
-int AfxInitBlob(HGLOBAL* phDst, const void* pvSrc) {
-    int bResult = FALSE;
-    const DWORD cbData = *static_cast<const DWORD*>(pvSrc);
-    if (cbData > 0) {
-        const SIZE_T cb = static_cast<SIZE_T>(cbData) + 4;
-        *phDst = ::GlobalAlloc(GMEM_MOVEABLE, cb);
-        if (*phDst != nullptr) {
-            void* p = ::GlobalLock(*phDst);
-            if (p != nullptr) {
-                if (memcpy_s(p, ::GlobalSize(*phDst), pvSrc, cb) != 0) {
-                    impl__AfxThrowInvalidArgException__YAXXZ();
-                }
-                bResult = TRUE;
-            }
-            ::GlobalUnlock(*phDst);
+// The bag is asked for a type and should deliver it. Microsoft's DLL does not
+// check that and takes the bytes of any other type for the value; here it is
+// converted. A whole number is cut to the size of the property, not rejected.
+BOOL Load(const VARIANT& stored, VARTYPE type, void* value) {
+    if (IsText(type)) return LoadText(stored, *static_cast<CString*>(value));
+
+    LONGLONG number;
+    if (WholeNumber(stored, number)) {
+        switch (type) {
+        case VT_UI1: *static_cast<BYTE*>(value) = static_cast<BYTE>(number); return TRUE;
+        case VT_I2: *static_cast<short*>(value) = static_cast<short>(number); return TRUE;
+        case VT_I4: *static_cast<long*>(value) = static_cast<long>(number); return TRUE;
+        // TRUE of a VARIANT is -1, and so it arrives.
+        case VT_BOOL: *static_cast<BOOL*>(value) = static_cast<VARIANT_BOOL>(number); return TRUE;
+        case VT_R4: *static_cast<float*>(value) = static_cast<float>(number); return TRUE;
+        case VT_R8: *static_cast<double*>(value) = static_cast<double>(number); return TRUE;
         }
     }
-    return bResult;
+
+    const std::size_t size = SizeOf(type);
+    Variant converted;
+    if (stored.vt == VT_NULL && type == VT_CY) converted.vt = VT_CY;
+    else if (!size || FAILED(::VariantChangeType(&converted, &stored, 0, type))) return FALSE;
+    if (type == VT_BOOL) *static_cast<BOOL*>(value) = converted.boolVal;
+    else std::memcpy(value, &converted.cyVal, size);
+    return TRUE;
 }
 
-// _AfxCopyBlob, RVA 0x1ef788 (mfc140u, unexported):
-//   bResult = FALSE;
-//   if ((p = GlobalLock(hSrc)) != NULL) { bResult = _AfxInitBlob(phDst, p); GlobalUnlock(hSrc); }
-//   return bResult;
-int AfxCopyBlob(HGLOBAL* phDst, HGLOBAL hSrc) {
-    int bResult = FALSE;
-    const void* p = ::GlobalLock(hSrc);
-    if (p != nullptr) {
-        bResult = AfxInitBlob(phDst, p);
-        ::GlobalUnlock(hSrc);
+BOOL Store(VARTYPE type, const void* value, VARIANT& result) {
+    if (IsText(type)) {
+        const CString& text = *static_cast<const CString*>(value);
+        result.vt = VT_BSTR;
+        result.bstrVal = ::SysAllocStringLen(text.GetString(), text.GetLength());
+        if (!result.bstrVal) AfxThrowMemoryException();
+        return TRUE;
     }
-    return bResult;
+    const std::size_t size = SizeOf(type);
+    if (!size) return FALSE;
+    result.vt = type;
+    // Only the lower half of a BOOL counts, as in Microsoft's DLL.
+    if (type == VT_BOOL) result.boolVal = static_cast<VARIANT_BOOL>(*static_cast<const BOOL*>(value));
+    else std::memcpy(&result.cyVal, value, size);
+    return TRUE;
 }
 
-// _AfxIsSameFont, RVA 0x1e4748 (mfc140u, unexported):
-//   if (font.m_pFont == NULL) return FALSE;
-//   if (pFontDispAmbient != NULL) {
-//       bSame = FALSE;
-//       if (SUCCEEDED(pFontDispAmbient->QueryInterface(IID_IFont, &pFontAmbient))) {
-//           bSame = pFontAmbient->IsEqual(font.m_pFont) == S_OK;   ; IFont +0xa8
-//           pFontAmbient->Release();
-//       }
-//       return bSame;
-//   }
-//   if (pFontDesc == NULL) pFontDesc = &_afxFontDescDefault;       ; cmovne
-//   then a short-circuit chain, each getter's HRESULT ignored:
-//     get_Italic (+0x48)        == pFontDesc->fItalic        (+0x1c, 32-bit)
-//     get_Underline (+0x58)     == pFontDesc->fUnderline     (+0x20, 32-bit)
-//     get_Strikethrough (+0x68) == pFontDesc->fStrikethrough (+0x24, 32-bit)
-//     get_Charset (+0x88)       == pFontDesc->sCharset       (+0x1a, 16-bit)
-//     get_Weight (+0x78)        == pFontDesc->sWeight        (+0x18, 16-bit)
-//     get_Size (+0x28)          memcmp 8 bytes with pFontDesc->cySize (+0x10)
-//     get_Name (+0x18): CString strName(bstr); CString strDesc(pFontDesc->lpstrName);
-//         strDesc buffer NULL -> AtlThrow(E_FAIL);
-//         bSame = wcscmp(strName, strDesc) == 0; SysFreeString(bstr).
-// Deviation: the getter out-parameters are zero-initialised here; retail leaves them
-// uninitialised, so a failing getter compares (or, for get_Name, frees) stack garbage.
-int AfxIsSameFont(const PB_CFontHolder& font, const FONTDESC* pFontDesc, IFontDisp* pFontDispAmbient) {
-    IFont* pFont = font.m_pFont;
-    if (pFont == nullptr) {
-        return FALSE;
-    }
-    int bSame = FALSE;
-    if (pFontDispAmbient != nullptr) {
-        IFont* pFontAmbient = nullptr;
-        if (SUCCEEDED(pFontDispAmbient->QueryInterface(kIID_IFont, reinterpret_cast<void**>(&pFontAmbient)))) {
-            bSame = (pFontAmbient->IsEqual(font.m_pFont) == S_OK) ? TRUE : FALSE;
-            pFontAmbient->Release();
-        }
-        return bSame;
-    }
-    if (pFontDesc == nullptr) {
-        pFontDesc = &kFontDescDefault;
-    }
-    BOOL bFlag = FALSE;
-    pFont->get_Italic(&bFlag);
-    bSame = (bFlag == pFontDesc->fItalic) ? TRUE : FALSE;
-    if (bSame) {
-        bFlag = FALSE;
-        font.m_pFont->get_Underline(&bFlag);
-        bSame = (bFlag == pFontDesc->fUnderline) ? TRUE : FALSE;
-    }
-    if (bSame) {
-        bFlag = FALSE;
-        font.m_pFont->get_Strikethrough(&bFlag);
-        bSame = (bFlag == pFontDesc->fStrikethrough) ? TRUE : FALSE;
-    }
-    if (bSame) {
-        SHORT sTemp = 0;
-        font.m_pFont->get_Charset(&sTemp);
-        bSame = (sTemp == pFontDesc->sCharset) ? TRUE : FALSE;
-    }
-    if (bSame) {
-        SHORT sTemp = 0;
-        font.m_pFont->get_Weight(&sTemp);
-        bSame = (sTemp == pFontDesc->sWeight) ? TRUE : FALSE;
-    }
-    if (bSame) {
-        CY cyTemp = {};
-        font.m_pFont->get_Size(&cyTemp);
-        bSame = (std::memcmp(&cyTemp, &pFontDesc->cySize, sizeof(CY)) == 0) ? TRUE : FALSE;
-    }
-    if (bSame) {
-        BSTR bstrName = nullptr;
-        font.m_pFont->get_Name(&bstrName);
-        CString strName(bstrName);
-        CString strDescName(pFontDesc->lpstrName);
-        if (strDescName.GetString() == nullptr) {
-            impl__AfxThrowOleException__YAXJ_Z(E_FAIL);
-        }
-        bSame = (wcscmp(strName.GetString(), strDescName.GetString()) == 0) ? TRUE : FALSE;
-        ::SysFreeString(bstrName);
-    }
-    return bSame;
+// The object of a VARIANT, which keeps its reference.
+IUnknown* ObjectIn(const VARIANT& stored) {
+    return stored.vt == VT_UNKNOWN || stored.vt == VT_DISPATCH ? stored.punkVal : nullptr;
 }
 
-// Scalar deleting destructor, vtable slot 5 -- RVA 0x1e7bb0 (mfc140u, unexported):
-//   ~CPropbagPropExchange();  if (flags & 1) sized-delete(this, 0x30);  return this;
-// The sized delete (0x2b77b0) jumps to 0x27c0, the operator delete body; OpenMFC's
-// operator delete is the exported ??3@YAXPEAX@Z thunk (free), which pairs with its
-// malloc-based ??2@YAPEAX_K@Z.
-void* MS_ABI PropbagScalarDeletingDtor(void* pThis, unsigned int flags) {
-    impl___1CPropbagPropExchange__UEAA_XZ(pThis);
-    if (flags & 1) {
-        impl___3_YAXPEAX_Z(pThis);
-    }
-    return pThis;
+BOOL IsSameObject(IUnknown* first, IUnknown* second, REFIID iid) {
+    if (first == second) return TRUE;
+    if (!first || !second) return FALSE;
+    const auto query = [&iid](IUnknown* object) {
+        IUnknown* result = nullptr;
+        if (FAILED(object->QueryInterface(iid, reinterpret_cast<void**>(&result)))) result = nullptr;
+        return Pointer<IUnknown>(result);
+    };
+    const Pointer<IUnknown> one = query(first);
+    return one && one == query(second);
 }
 
-// Vtable in retail slot order (see the header comment).
-void* const kPropbagPropExchangeVtbl[6] = {
-    reinterpret_cast<void*>(&impl__ExchangeVersion_CPropExchange__UEAAHAEAKKH_Z),
-    reinterpret_cast<void*>(&impl__ExchangeProp_CPropbagPropExchange__UEAAHPEB_WGPEAXPEBX_Z),
-    reinterpret_cast<void*>(&impl__ExchangeBlobProp_CPropbagPropExchange__UEAAHPEB_WPEAPEAXPEAX_Z),
-    reinterpret_cast<void*>(&impl__ExchangeFontProp_CPropbagPropExchange__UEAAHPEB_WAEAVCFontHolder__PEBUtagFONTDESC__PEAUIFontDisp___Z),
-    reinterpret_cast<void*>(&impl__ExchangePersistentProp_CPropbagPropExchange__UEAAHPEB_WPEAPEAUIUnknown__AEBU_GUID__PEAU2__Z),
-    reinterpret_cast<void*>(&PropbagScalarDeletingDtor),
+// CBlobProperty as declared in the DLL; only its interface matters here. It
+// does not free its memory.
+class BlobProperty {
+public:
+    explicit BlobProperty(HGLOBAL blob) {
+        void* memory = impl___2_YAPEAX_K_Z(objectSize);
+        object_.reset(static_cast<IUnknown*>(impl___0CBlobProperty__QEAA_PEAX_Z(memory, blob)));
+    }
+    IUnknown* Object() const { return object_.get(); }
+    HGLOBAL Memory() const { return impl__GetBlob_CBlobProperty__QEAAPEAXXZ(object_.get()); }
+
+private:
+    // The table, the reference count and the handle.
+    static constexpr std::size_t objectSize = 3 * sizeof(void*);
+    Pointer<IUnknown> object_;
 };
 
+struct FreeMemory {
+    void operator()(void* memory) const { ::GlobalFree(memory); }
+};
+using Memory = std::unique_ptr<void, FreeMemory>;
+
+// A blob starts with the number of its bytes. Nothing comes back for an empty
+// or damaged one.
+HGLOBAL CopyBlob(HGLOBAL source) {
+    const SIZE_T available = source ? ::GlobalSize(source) : 0;
+    if (available < sizeof(DWORD)) return nullptr;
+    const void* bytes = ::GlobalLock(source);
+    if (!bytes) return nullptr;
+    DWORD count;
+    std::memcpy(&count, bytes, sizeof(count));
+    HGLOBAL result = nullptr;
+    if (count && count <= available - sizeof(count)) {
+        result = ::GlobalAlloc(GMEM_MOVEABLE, sizeof(count) + static_cast<SIZE_T>(count));
+        if (void* target = result ? ::GlobalLock(result) : nullptr) {
+            std::memcpy(target, bytes, sizeof(count) + static_cast<SIZE_T>(count));
+            ::GlobalUnlock(result);
+        }
+    }
+    ::GlobalUnlock(source);
+    return result;
+}
+
+void RequireArguments(const void* name, const void* value) {
+    if (!name || !value) AfxThrowInvalidArgException();
+}
+}  // namespace
+
+class CPropbagPropExchange final : public CPropExchange {
+public:
+    CPropbagPropExchange(IPropertyBag* bag, IErrorLog* log, BOOL loading, BOOL saveAll)
+        : CPropExchange(loading), m_lpPropBag(bag), m_lpErrorLog(log), m_bSaveAllProperties(saveAll) {
+        if (bag) bag->AddRef();
+        if (log) log->AddRef();
+    }
+    ~CPropbagPropExchange() override {
+        if (m_lpPropBag) m_lpPropBag->Release();
+        if (m_lpErrorLog) m_lpErrorLog->Release();
+    }
+    static void operator delete(void* object) { impl___3_YAXPEAX_Z(object); }
+    static void* operator new(std::size_t, void* place) { return place; }
+    static void operator delete(void*, void*) {}
+
+    BOOL ExchangeProp(LPCWSTR name, VARTYPE type, void* value, const void* preset) override;
+    BOOL ExchangeBlobProp(LPCWSTR name, HGLOBAL* blob, HGLOBAL preset) override;
+    BOOL ExchangeFontProp(LPCWSTR name, CFontHolder& holder, const FONTDESC* description, LPFONTDISP ambient) override;
+    BOOL ExchangePersistentProp(LPCWSTR name, LPUNKNOWN* object, REFIID iid, LPUNKNOWN preset) override;
+
+private:
+    BOOL Read(LPCWSTR name, VARIANT& result) {
+        return m_lpPropBag && SUCCEEDED(m_lpPropBag->Read(name, &result, m_lpErrorLog));
+    }
+    BOOL Write(LPCWSTR name, VARIANT& value) {
+        return m_lpPropBag && SUCCEEDED(m_lpPropBag->Write(name, &value));
+    }
+    // The bag gets the object without a reference of its own.
+    BOOL WriteObject(LPCWSTR name, IUnknown* object) {
+        VARIANT value{};
+        value.vt = VT_UNKNOWN;
+        value.punkVal = object;
+        return Write(name, value);
+    }
+
+    IPropertyBag* m_lpPropBag;
+    IErrorLog* m_lpErrorLog;
+    BOOL m_bSaveAllProperties;
+};
+
+BOOL CPropbagPropExchange::ExchangeProp(LPCWSTR name, VARTYPE type, void* value, const void* preset) {
+    RequireArguments(name, value);
+    type = BagType(type);
+
+    if (m_bLoading) {
+        Variant stored(type == VT_LPSTR ? VARTYPE(VT_BSTR) : type);
+        if (Read(name, stored) && Load(stored, type, value)) return TRUE;
+        return preset && CopyDefault(type, value, preset);
+    }
+
+    if (!m_bSaveAllProperties && preset && IsDefault(type, value, preset)) return TRUE;
+    Variant stored;
+    return Store(type, value, stored) && Write(name, stored);
+}
+
+BOOL CPropbagPropExchange::ExchangeBlobProp(LPCWSTR name, HGLOBAL* blob, HGLOBAL preset) {
+    RequireArguments(name, blob);
+    if (!m_bLoading) return WriteObject(name, BlobProperty(*blob).Object());
+
+    // The bag loads its data into the object it gets. The old memory lives on
+    // until the end because it may be the default too.
+    const Memory old(std::exchange(*blob, nullptr));
+    const BlobProperty property(nullptr);
+    Variant stored(VT_UNKNOWN);
+    stored.punkVal = property.Object();
+    stored.punkVal->AddRef();
+    const BOOL found = Read(name, stored);
+    Memory loaded(property.Memory());
+    if (found) {
+        *blob = loaded.release();
+        return TRUE;
+    }
+    *blob = CopyBlob(preset);
+    return *blob != nullptr;
+}
+
+BOOL CPropbagPropExchange::ExchangeFontProp(LPCWSTR name, CFontHolder& holder, const FONTDESC* description,
+                                            LPFONTDISP ambient) {
+    RequireArguments(name, &holder);
+    if (!m_bLoading) {
+        IFont* font = reinterpret_cast<IFont*>(holder.m_pFont);
+        return !font || (!m_bSaveAllProperties && IsDefaultFont(font, description, ambient)) || WriteObject(name, font);
+    }
+
+    Variant stored(VT_UNKNOWN);
+    if (Read(name, stored)) {
+        if (Pointer<IFont> font = Query<IFont>(ObjectIn(stored))) {
+            impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(&holder, font.release());  // the holder takes the reference
+            return TRUE;
+        }
+    }
+    const FONTDESC standard = DefaultFont();
+    impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(
+        &holder, description ? description : &standard, ambient);
+    return FALSE;
+}
+
+BOOL CPropbagPropExchange::ExchangePersistentProp(LPCWSTR name, LPUNKNOWN* object, REFIID iid, LPUNKNOWN preset) {
+    RequireArguments(name, object);
+    if (!m_bLoading) {
+        if (!*object) return TRUE;
+        const BOOL same = IsSameObject(*object, preset, iid);
+        return (same && !m_bSaveAllProperties) || WriteObject(name, *object);
+    }
+
+    if (IUnknown* old = std::exchange(*object, nullptr)) old->Release();
+    const auto take = [&](IUnknown* source) {
+        if (source && SUCCEEDED(source->QueryInterface(iid, reinterpret_cast<void**>(object)))) return TRUE;
+        *object = nullptr;
+        return FALSE;
+    };
+    Variant stored(VT_UNKNOWN);
+    if (Read(name, stored) && take(ObjectIn(stored))) return TRUE;
+    // Without a default no object is a good result.
+    return !preset || take(preset);
+}
+
+namespace {
+CPropbagPropExchange* Self(void* object) { return static_cast<CPropbagPropExchange*>(object); }
 }  // namespace
 
 // Symbol: ??0CPropbagPropExchange@@QEAA@PEAUIPropertyBag@@PEAUIErrorLog@@HH@Z
-// Transcribed from RVA 0x1e7b40 (mfc140u):
-//   m_bAsync = 0; m_dwVersion = 0;                ; movq $0,0xc(%rcx) (inlined base ctor)
-//   vptr = CPropbagPropExchange vftable;
-//   m_bSaveAllProperties = bSaveAllProperties;    ; +0x28 <- 5th arg
-//   m_lpPropBag = pPropBag; m_lpErrorLog = pErrorLog; m_bLoading = bLoading;
-//   if (pPropBag)  pPropBag->AddRef();            ; vtable +0x8
-//   if (pErrorLog) pErrorLog->AddRef();
-//   return this;
-// (The previous parameter list typed the two BOOLs as `short`; the mangled name's
-// `HH` is two ints.)
 extern "C" void* MS_ABI impl___0CPropbagPropExchange__QEAA_PEAUIPropertyBag__PEAUIErrorLog__HH_Z(
     void* pThis, IPropertyBag* pPropBag, IErrorLog* pErrorLog, int bLoading, int bSaveAllProperties) {
-    PB_CPropbagPropExchange* self = pb(pThis);
-    self->m_bAsync = 0;
-    self->m_dwVersion = 0;
-    self->vptr = kPropbagPropExchangeVtbl;
-    self->m_bSaveAllProperties = bSaveAllProperties;
-    self->m_lpPropBag = pPropBag;
-    self->m_lpErrorLog = pErrorLog;
-    self->m_bLoading = bLoading;
-    if (pPropBag != nullptr) {
-        pPropBag->AddRef();
-    }
-    if (pErrorLog != nullptr) {
-        pErrorLog->AddRef();
-    }
-    return pThis;
+    return new (pThis) CPropbagPropExchange(pPropBag, pErrorLog, bLoading, bSaveAllProperties);
 }
 
 // Symbol: ??1CPropbagPropExchange@@UEAA@XZ
-// Transcribed from RVA 0x1e7bf0 (mfc140u):
-//   vptr = CPropbagPropExchange vftable;
-//   _AfxRelease(&m_lpPropBag);                    ; call 0x26ccc4 with this+0x18
-//   _AfxRelease(&m_lpErrorLog);                   ; call 0x26ccc4 with this+0x20
-// The CPropExchange base destructor contributes nothing (inlined away).
 extern "C" void MS_ABI impl___1CPropbagPropExchange__UEAA_XZ(void* pThis) {
-    PB_CPropbagPropExchange* self = pb(pThis);
-    self->vptr = kPropbagPropExchangeVtbl;
-    AfxReleaseUnk(reinterpret_cast<IUnknown**>(&self->m_lpPropBag));
-    AfxReleaseUnk(reinterpret_cast<IUnknown**>(&self->m_lpErrorLog));
+    Self(pThis)->CPropbagPropExchange::~CPropbagPropExchange();
 }
 
 // Symbol: ?ExchangeBlobProp@CPropbagPropExchange@@UEAAHPEB_WPEAPEAXPEAX@Z
-// Transcribed from RVA 0x1e7f10 (mfc140u):
-//   if (m_lpPropBag == NULL) return FALSE;
-//   if (pszPropName == NULL || phBlob == NULL) AfxThrowInvalidArgException();
-//   VARIANT var; memset(&var, 0, 0x18); V_VT(&var) = VT_UNKNOWN;
-//   if (m_bLoading) {
-//       if (*phBlob != NULL) { GlobalFree(*phBlob); *phBlob = NULL; }
-//       CBlobProperty* pBlobProp = new CBlobProperty(NULL);   ; +0x0 vftable 0x180324880,
-//       bSuccess = TRUE;                                      ; +0x8 = 1, +0x10 = NULL
-//       V_UNKNOWN(&var) = pBlobProp;
-//       if (SUCCEEDED(m_lpPropBag->Read(pszPropName, &var, m_lpErrorLog)))
-//           *phBlob = pBlobProp->GetBlob();                   ; mov 0x10(%rbx),%rax
-//       else {
-//           bSuccess = FALSE;
-//           if (hBlobDefault != NULL) bSuccess = _AfxCopyBlob(phBlob, hBlobDefault);
-//       }
-//   } else {
-//       CBlobProperty* pBlobProp = new CBlobProperty(*phBlob);
-//       V_UNKNOWN(&var) = pBlobProp;
-//       bSuccess = SUCCEEDED(m_lpPropBag->Write(pszPropName, &var));
-//   }
-//   pBlobProp->Release();                                     ; vtable +0x10, both paths
-//   return bSuccess;
-// No VariantClear on either path (var only borrows pBlobProp), and the save path
-// has no m_bSaveAllProperties / default comparison.
 extern "C" int MS_ABI impl__ExchangeBlobProp_CPropbagPropExchange__UEAAHPEB_WPEAPEAXPEAX_Z(
     void* pThis, const wchar_t* pszPropName, HGLOBAL* phBlob, HGLOBAL hBlobDefault) {
-    PB_CPropbagPropExchange* self = pb(pThis);
-    if (self->m_lpPropBag == nullptr) {
-        return FALSE;
-    }
-    if (pszPropName == nullptr || phBlob == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    VARIANT var;
-    std::memset(&var, 0, sizeof(var));
-    V_VT(&var) = VT_UNKNOWN;
-
-    int bSuccess;
-    void* pBlobProp;
-    if (self->m_bLoading != 0) {
-        if (*phBlob != nullptr) {
-            ::GlobalFree(*phBlob);
-            *phBlob = nullptr;
-        }
-        pBlobProp = NewBlobProperty(nullptr);
-        bSuccess = TRUE;
-        V_UNKNOWN(&var) = static_cast<IUnknown*>(pBlobProp);
-        if (SUCCEEDED(self->m_lpPropBag->Read(pszPropName, &var, self->m_lpErrorLog))) {
-            *phBlob = static_cast<HGLOBAL>(impl__GetBlob_CBlobProperty__QEAAPEAXXZ(pBlobProp));
-        } else {
-            bSuccess = FALSE;
-            if (hBlobDefault != nullptr) {
-                bSuccess = AfxCopyBlob(phBlob, hBlobDefault);
-            }
-        }
-    } else {
-        pBlobProp = NewBlobProperty(*phBlob);
-        V_UNKNOWN(&var) = static_cast<IUnknown*>(pBlobProp);
-        bSuccess = SUCCEEDED(self->m_lpPropBag->Write(pszPropName, &var)) ? TRUE : FALSE;
-    }
-    BlobRelease(pBlobProp);
-    return bSuccess;
+    return Self(pThis)->CPropbagPropExchange::ExchangeBlobProp(pszPropName, phBlob, hBlobDefault);
 }
 
 // Symbol: ?ExchangeFontProp@CPropbagPropExchange@@UEAAHPEB_WAEAVCFontHolder@@PEBUtagFONTDESC@@PEAUIFontDisp@@@Z
-// Transcribed from RVA 0x1e80d0 (mfc140u):
-//   if (m_lpPropBag == NULL) return FALSE;
-//   if (pszPropName == NULL) AfxThrowInvalidArgException();
-//   VARIANT var; memset(&var, 0, 0x18); V_VT(&var) = VT_UNKNOWN;
-//   if (m_bLoading) {
-//       LPFONT pFont = NULL;
-//       if (SUCCEEDED(m_lpPropBag->Read(pszPropName, &var, m_lpErrorLog)) &&
-//           SUCCEEDED(V_UNKNOWN(&var)->QueryInterface(IID_IFont, (void**)&pFont))) {
-//           bSuccess = TRUE;  font.SetFont(pFont);            ; call 0x1e4b10
-//       } else {
-//           bSuccess = FALSE; font.InitializeFont(pFontDesc, pFontDispAmbient);  ; call 0x1e4680
-//       }
-//       VariantClear(&var);                                   ; OLEAUT32 #9
-//   } else if (font.m_pFont == NULL) {
-//       bSuccess = TRUE;
-//   } else if (_AfxIsSameFont(font, pFontDesc, pFontDispAmbient) && !m_bSaveAllProperties) {
-//       bSuccess = TRUE;                                      ; call 0x1e4748, then +0x28
-//   } else {
-//       V_UNKNOWN(&var) = font.m_pFont;                       ; borrowed: no AddRef, no VariantClear
-//       bSuccess = SUCCEEDED(m_lpPropBag->Write(pszPropName, &var));
-//   }
-//   return bSuccess;
-// Retail does not NULL-check V_UNKNOWN(&var) after a successful Read, and hands the
-// QueryInterface'd reference to SetFont without releasing it; both transcribed as-is.
-// Note (not a deviation of this body): core/ole/CFontHolder.cpp currently keeps the
-// font in a side table -- its exported ctor, SetFont and InitializeFont thunks never
-// write +0x0.  So after a load through this function +0x0 is unchanged, and for a
-// holder built by the exported ctor thunk (which is what MSVC clients call; retail
-// afxctl.h does not define the ctor inline) +0x0 is whatever the storage held, and
-// the save path below will test and dispatch through that value exactly as retail
-// dispatches through its real m_pFont.  Only a holder built by include/openmfc's
-// inline ctor (m_pFont(nullptr)) has a defined +0x0, and it is NULL: the save path
-// then returns TRUE without writing.
 extern "C" int MS_ABI impl__ExchangeFontProp_CPropbagPropExchange__UEAAHPEB_WAEAVCFontHolder__PEBUtagFONTDESC__PEAUIFontDisp___Z(
     void* pThis, const wchar_t* pszPropName, void* pFontHolder, const FONTDESC* pFontDesc, IFontDisp* pFontDispAmbient) {
-    PB_CPropbagPropExchange* self = pb(pThis);
-    if (self->m_lpPropBag == nullptr) {
-        return FALSE;
-    }
-    if (pszPropName == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    VARIANT var;
-    std::memset(&var, 0, sizeof(var));
-    V_VT(&var) = VT_UNKNOWN;
-
-    PB_CFontHolder& font = *static_cast<PB_CFontHolder*>(pFontHolder);
-    int bSuccess;
-    if (self->m_bLoading != 0) {
-        IFont* pFont = nullptr;
-        if (SUCCEEDED(self->m_lpPropBag->Read(pszPropName, &var, self->m_lpErrorLog)) &&
-            SUCCEEDED(V_UNKNOWN(&var)->QueryInterface(kIID_IFont, reinterpret_cast<void**>(&pFont)))) {
-            bSuccess = TRUE;
-            impl__SetFont_CFontHolder__QEAAXPEAUIFont___Z(pFontHolder, pFont);
-        } else {
-            bSuccess = FALSE;
-            impl__InitializeFont_CFontHolder__QEAAXPEBUtagFONTDESC__PEAUIDispatch___Z(
-                pFontHolder, pFontDesc, pFontDispAmbient);
-        }
-        ::VariantClear(&var);
-    } else if (font.m_pFont == nullptr) {
-        bSuccess = TRUE;
-    } else if (AfxIsSameFont(font, pFontDesc, pFontDispAmbient) && self->m_bSaveAllProperties == 0) {
-        bSuccess = TRUE;
-    } else {
-        V_UNKNOWN(&var) = font.m_pFont;
-        bSuccess = SUCCEEDED(self->m_lpPropBag->Write(pszPropName, &var)) ? TRUE : FALSE;
-    }
-    return bSuccess;
+    return Self(pThis)->CPropbagPropExchange::ExchangeFontProp(
+        pszPropName, *static_cast<CFontHolder*>(pFontHolder), pFontDesc, pFontDispAmbient);
 }
 
 // Symbol: ?ExchangePersistentProp@CPropbagPropExchange@@UEAAHPEB_WPEAPEAUIUnknown@@AEBU_GUID@@PEAU2@@Z
-// Transcribed from RVA 0x1e8240 (mfc140u):
-//   if (m_lpPropBag == NULL) return FALSE;
-//   if (pszPropName == NULL || ppUnk == NULL) AfxThrowInvalidArgException();
-//   VARIANT var; memset(&var, 0, 0x18); V_VT(&var) = VT_UNKNOWN;
-//   if (m_bLoading) {
-//       _AfxRelease(ppUnk); *ppUnk = NULL;                    ; call 0x26ccc4
-//       if (SUCCEEDED(m_lpPropBag->Read(pszPropName, &var, m_lpErrorLog)) &&
-//           SUCCEEDED(V_UNKNOWN(&var)->QueryInterface(iid, (void**)ppUnk)))
-//           bSuccess = TRUE;
-//       else if (pUnkDefault != NULL)
-//           bSuccess = SUCCEEDED(pUnkDefault->QueryInterface(iid, (void**)ppUnk));
-//       else
-//           bSuccess = TRUE;                                  ; retail: mov $0x1,%ebx
-//       VariantClear(&var);
-//   } else if (*ppUnk == NULL) {
-//       bSuccess = TRUE;
-//   } else {
-//       // same-object test, inlined: pointer equality, else (pUnkDefault != NULL and)
-//       // both QueryInterface(iid) succeed and return the same pointer; each
-//       // interface obtained is Released.
-//       if (bSame && !m_bSaveAllProperties) bSuccess = TRUE;
-//       else {
-//           V_UNKNOWN(&var) = *ppUnk;                         ; borrowed: no AddRef, no VariantClear
-//           bSuccess = SUCCEEDED(m_lpPropBag->Write(pszPropName, &var));
-//       }
-//   }
-//   return bSuccess;
 extern "C" int MS_ABI impl__ExchangePersistentProp_CPropbagPropExchange__UEAAHPEB_WPEAPEAUIUnknown__AEBU_GUID__PEAU2__Z(
     void* pThis, const wchar_t* pszPropName, IUnknown** ppUnk, const GUID* piid, IUnknown* pUnkDefault) {
-    PB_CPropbagPropExchange* self = pb(pThis);
-    if (self->m_lpPropBag == nullptr) {
-        return FALSE;
-    }
-    if (pszPropName == nullptr || ppUnk == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    VARIANT var;
-    std::memset(&var, 0, sizeof(var));
-    V_VT(&var) = VT_UNKNOWN;
-
-    int bSuccess;
-    if (self->m_bLoading != 0) {
-        AfxReleaseUnk(ppUnk);
-        *ppUnk = nullptr;
-        if (SUCCEEDED(self->m_lpPropBag->Read(pszPropName, &var, self->m_lpErrorLog)) &&
-            SUCCEEDED(V_UNKNOWN(&var)->QueryInterface(*piid, reinterpret_cast<void**>(ppUnk)))) {
-            bSuccess = TRUE;
-        } else if (pUnkDefault != nullptr) {
-            bSuccess = SUCCEEDED(pUnkDefault->QueryInterface(*piid, reinterpret_cast<void**>(ppUnk))) ? TRUE : FALSE;
-        } else {
-            bSuccess = TRUE;
-        }
-        ::VariantClear(&var);
-        return bSuccess;
-    }
-
-    IUnknown* pUnk = *ppUnk;
-    if (pUnk == nullptr) {
-        return TRUE;
-    }
-    int bSame;
-    if (pUnk == pUnkDefault) {
-        bSame = TRUE;
-    } else if (pUnkDefault == nullptr) {
-        bSame = FALSE;
-    } else {
-        // Retail order: QI *ppUnk into a local (0x38(%rbp)); only on success QI
-        // pUnkDefault (-0x30(%rbp)); on that success compare, then Release the
-        // default's interface; then Release the first one.
-        IUnknown* pUnk1 = nullptr;
-        IUnknown* pUnk2 = nullptr;
-        bSame = FALSE;
-        if (SUCCEEDED(pUnk->QueryInterface(*piid, reinterpret_cast<void**>(&pUnk1)))) {
-            if (SUCCEEDED(pUnkDefault->QueryInterface(*piid, reinterpret_cast<void**>(&pUnk2)))) {
-                bSame = (pUnk1 == pUnk2) ? TRUE : FALSE;
-                pUnk2->Release();
-            }
-            pUnk1->Release();
-        }
-    }
-    if (bSame && self->m_bSaveAllProperties == 0) {
-        bSuccess = TRUE;
-    } else {
-        V_UNKNOWN(&var) = pUnk;
-        bSuccess = SUCCEEDED(self->m_lpPropBag->Write(pszPropName, &var)) ? TRUE : FALSE;
-    }
-    return bSuccess;
+    return Self(pThis)->CPropbagPropExchange::ExchangePersistentProp(pszPropName, ppUnk, *piid, pUnkDefault);
 }
 
 // Symbol: ?ExchangeProp@CPropbagPropExchange@@UEAAHPEB_WGPEAXPEBX@Z
-// Transcribed from RVA 0x1e7c20 (mfc140u):
-//   if (m_lpPropBag == NULL) return FALSE;
-//   if (pszPropName == NULL || pvProp == NULL) AfxThrowInvalidArgException();
-//   bSuccess = TRUE;
-//   VARIANT var; memset(&var, 0, 0x18); V_VT(&var) = vtProp;
-//   if (vtProp == VT_LPSTR) V_VT(&var) = VT_BSTR;
-//   if (m_bLoading) {
-//       if (FAILED(m_lpPropBag->Read(pszPropName, &var, m_lpErrorLog)))
-//           return _AfxCopyPropValue(vtProp, pvProp, pvDefault); ; call 0x1ef7d8, no VariantClear
-//       switch (vtProp) {                                     ; the union is read per vtProp,
-//         VT_UI1: byte;  VT_I2: 16-bit;  VT_I4: 32-bit;       ; V_VT(&var) is not re-checked
-//         VT_BOOL: *(BOOL*)pvProp = (BOOL)V_BOOL(&var);       ; movswl (sign-extends)
-//         VT_R4: memcpy 4;  VT_R8: memcpy 8;  VT_CY: 64-bit;
-//         VT_BSTR, VT_LPSTR: *(CString*)pvProp = V_BSTR(&var); ; wcslen (NULL -> 0) + SetString
-//         default: bSuccess = FALSE;
-//       }
-//   } else if (m_bSaveAllProperties || !_AfxIsSamePropValue(vtProp, pvProp, pvDefault)) {
-//       switch (vtProp) {                                     ; call 0x1f1c0c above
-//         VT_UI1: byte;  VT_I2: 16-bit;  VT_I4: 32-bit;
-//         VT_BOOL: V_BOOL(&var) = (VARIANT_BOOL)*(BOOL*)pvProp;   ; movzwl: low 16 bits
-//         VT_R4: memcpy 4;  VT_R8: memcpy 8;  VT_CY: 64-bit;
-//         VT_BSTR, VT_LPSTR: V_BSTR(&var) = SysAllocStringLen(str, str.GetLength());
-//                            NULL -> AtlThrow(E_OUTOFMEMORY)  ; OLEAUT32 #4; 0x3160
-//         default: return FALSE;                              ; no VariantClear
-//       }
-//       bSuccess = SUCCEEDED(m_lpPropBag->Write(pszPropName, &var));
-//   }
-//   VariantClear(&var);                                       ; OLEAUT32 #9
-//   return bSuccess;
 extern "C" int MS_ABI impl__ExchangeProp_CPropbagPropExchange__UEAAHPEB_WGPEAXPEBX_Z(
     void* pThis, const wchar_t* pszPropName, unsigned short vtProp, void* pvProp, const void* pvDefault) {
-    PB_CPropbagPropExchange* self = pb(pThis);
-    if (self->m_lpPropBag == nullptr) {
-        return FALSE;
-    }
-    if (pszPropName == nullptr || pvProp == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    int bSuccess = TRUE;
-    VARIANT var;
-    std::memset(&var, 0, sizeof(var));
-    V_VT(&var) = vtProp;
-    if (vtProp == VT_LPSTR) {
-        V_VT(&var) = VT_BSTR;
-    }
-
-    if (self->m_bLoading != 0) {
-        if (FAILED(self->m_lpPropBag->Read(pszPropName, &var, self->m_lpErrorLog))) {
-            return AfxCopyPropValue(vtProp, pvProp, pvDefault);
-        }
-        switch (vtProp) {
-        case VT_UI1:
-            *static_cast<BYTE*>(pvProp) = V_UI1(&var);
-            break;
-        case VT_I2:
-            *static_cast<short*>(pvProp) = V_I2(&var);
-            break;
-        case VT_I4:
-            *static_cast<long*>(pvProp) = V_I4(&var);
-            break;
-        case VT_BOOL:
-            *static_cast<BOOL*>(pvProp) = static_cast<BOOL>(V_BOOL(&var));
-            break;
-        case VT_LPSTR:
-        case VT_BSTR:
-            *static_cast<CString*>(pvProp) = static_cast<const wchar_t*>(V_BSTR(&var));
-            break;
-        case VT_CY:
-            *static_cast<CY*>(pvProp) = V_CY(&var);
-            break;
-        case VT_R4:
-            std::memcpy(pvProp, &V_R4(&var), sizeof(float));
-            break;
-        case VT_R8:
-            std::memcpy(pvProp, &V_R8(&var), sizeof(double));
-            break;
-        default:
-            bSuccess = FALSE;
-            break;
-        }
-    } else if (self->m_bSaveAllProperties != 0 || !AfxIsSamePropValue(vtProp, pvProp, pvDefault)) {
-        switch (vtProp) {
-        case VT_UI1:
-            V_UI1(&var) = *static_cast<const BYTE*>(pvProp);
-            break;
-        case VT_I2:
-            V_I2(&var) = *static_cast<const short*>(pvProp);
-            break;
-        case VT_I4:
-            V_I4(&var) = *static_cast<const long*>(pvProp);
-            break;
-        case VT_BOOL:
-            V_BOOL(&var) = static_cast<VARIANT_BOOL>(*static_cast<const BOOL*>(pvProp));
-            break;
-        case VT_LPSTR:
-        case VT_BSTR: {
-            const CString* pstr = static_cast<const CString*>(pvProp);
-            V_BSTR(&var) = ::SysAllocStringLen(pstr->GetString(), static_cast<UINT>(pstr->GetLength()));
-            if (V_BSTR(&var) == nullptr) {
-                impl__AfxThrowMemoryException__YAXXZ();
-            }
-            break;
-        }
-        case VT_CY:
-            V_CY(&var) = *static_cast<const CY*>(pvProp);
-            break;
-        case VT_R4:
-            std::memcpy(&V_R4(&var), pvProp, sizeof(float));
-            break;
-        case VT_R8:
-            std::memcpy(&V_R8(&var), pvProp, sizeof(double));
-            break;
-        default:
-            return FALSE;
-        }
-        bSuccess = SUCCEEDED(self->m_lpPropBag->Write(pszPropName, &var)) ? TRUE : FALSE;
-    }
-
-    ::VariantClear(&var);
-    return bSuccess;
+    return Self(pThis)->CPropbagPropExchange::ExchangeProp(pszPropName, vtProp, pvProp, pvDefault);
 }

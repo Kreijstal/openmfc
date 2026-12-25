@@ -313,10 +313,21 @@ extern "C" int MS_ABI impl__PreCreateWindow_CMDIChildWnd__UEAAHAEAUtagCREATESTRU
     CMDIChildWnd* pThis, CREATESTRUCTW& cs) {
     return impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(pThis, cs);
 }
+extern "C" void MS_ABI impl__AfxCancelModes__YAXPEAUHWND_____Z(HWND);
 // Symbol: ?PreTranslateMessage@CMDIChildWnd@@UEAAHPEAUtagMSG@@@Z
 extern "C" int MS_ABI impl__PreTranslateMessage_CMDIChildWnd__UEAAHPEAUtagMSG___Z(
     CMDIChildWnd* pThis, MSG* pMsg) {
-    return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
+    if (!pMsg) AfxThrowInvalidArgException();
+    const UINT id = pMsg->message;
+    if (id == WM_LBUTTONDOWN || id == WM_NCLBUTTONDOWN) impl__AfxCancelModes__YAXPEAUHWND_____Z(pMsg->hwnd);
+    if (pThis->CWnd::PreTranslateMessage(pMsg)) return TRUE;
+    COleFrameHook* hook = InPlaceHook(*pThis);
+    if (hook && hook->OnPreTranslateMessage(pMsg)) return TRUE;
+    if (id < WM_KEYFIRST || id > WM_KEYLAST) return FALSE;
+    // The commands go to the frame, which has the menu.
+    const HACCEL accelerators = pThis->GetDefaultAccelerator();
+    const CMDIFrameWnd* frame = accelerators ? pThis->GetMDIFrame() : nullptr;
+    return frame && ::TranslateAcceleratorW(frame->m_hWnd, accelerators, pMsg);
 }
 // Symbol: ?SetHandles@CMDIChildWnd@@QEAAXPEAUHMENU__@@PEAUHACCEL__@@@Z
 extern "C" void MS_ABI impl__SetHandles_CMDIChildWnd__QEAAXPEAUHMENU____PEAUHACCEL_____Z(
