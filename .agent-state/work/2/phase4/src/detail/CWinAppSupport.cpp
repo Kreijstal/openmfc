@@ -1,0 +1,205 @@
+#include "CWinAppSupport.h"
+#include "openmfc/afxstat_.h"
+
+IMPLEMENT_DYNAMIC(CCmdTarget, CObject)
+IMPLEMENT_DYNAMIC(CWinThread, CCmdTarget)
+IMPLEMENT_DYNAMIC(CWinApp, CWinThread)
+namespace openmfc { namespace detail { namespace cwinapp {
+CRuntimeClass* const g_coreRuntimeClasses[] = {
+    &CObject::classCObject,
+    &CException::classCException,
+    &CMemoryException::classCMemoryException,
+    &CFileException::classCFileException,
+    &CArchiveException::classCArchiveException,
+    &CCmdTarget::classCCmdTarget,
+    &CWinThread::classCWinThread,
+    &CWinApp::classCWinApp,
+};
+bool RuntimeClassNameEquals(const char* lhs, const char* rhs) {
+    return lhs && rhs && std::strcmp(lhs, rhs) == 0;
+}
+bool RuntimeClassNameEquals(const char* lhs, const wchar_t* rhs) {
+    if (!lhs || !rhs) return false;
+    while (*lhs && *rhs) {
+        if (static_cast<unsigned char>(*lhs) != static_cast<unsigned int>(*rhs)) return false;
+        ++lhs;
+        ++rhs;
+    }
+    return *lhs == '\0' && *rhs == L'\0';
+}
+CRuntimeClass* FindRuntimeClassByName(const char* name) {
+    if (!name || !*name) return nullptr;
+    for (CRuntimeClass* seed : g_coreRuntimeClasses) {
+        for (CRuntimeClass* pClass = seed; pClass; pClass = pClass->m_pNextClass) {
+            if (RuntimeClassNameEquals(pClass->m_lpszClassName, name)) return pClass;
+        }
+    }
+    return nullptr;
+}
+CRuntimeClass* FindRuntimeClassByName(const wchar_t* name) {
+    if (!name || !*name) return nullptr;
+    for (CRuntimeClass* seed : g_coreRuntimeClasses) {
+        for (CRuntimeClass* pClass = seed; pClass; pClass = pClass->m_pNextClass) {
+            if (RuntimeClassNameEquals(pClass->m_lpszClassName, name)) return pClass;
+        }
+    }
+    return nullptr;
+}
+thread_local ThreadBookkeeping g_threadBookkeeping;
+extern "C" HINSTANCE MS_ABI impl__AfxGetInstanceHandleHelper__YAPEAUHINSTANCE____XZ() {
+    return AfxGetInstanceHandleHelper();
+}
+extern "C" int MS_ABI impl__AfxWinInit__YAHPEAUHINSTANCE____0PEA_WH_Z(
+    HINSTANCE hInstance,
+    HINSTANCE hPrevInstance,
+    wchar_t* lpCmdLine,
+    int nCmdShow)
+{
+    return AfxWinInit(hInstance, hPrevInstance, lpCmdLine, nCmdShow);
+}
+// Symbol: ?AfxGetMainWnd@@YAPEAVCWnd@@XZ
+extern "C" CWnd* MS_ABI impl__AfxGetMainWnd__YAPEAVCWnd__XZ() {
+    return AfxGetMainWnd();
+}
+std::unordered_map<const CDocManager*, DocManagerState> g_docManagerStates;
+static CRuntimeClass* AFXAPI _openmfc_gb_g_classCDocManager() { return &CObject::classCObject; }
+CRuntimeClass g_classCDocManager = {
+    "CDocManager",
+    64,
+    0xFFFF,
+    nullptr,
+    &_openmfc_gb_g_classCDocManager,
+    nullptr,
+    nullptr
+};
+std::wstring WideValue(const wchar_t* value) {
+    return value ? value : L"";
+}
+std::wstring LowerWide(std::wstring value) {
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+    return value;
+}
+std::wstring GetAppRegistryRoot(CWinApp* app) {
+    if (app && app->m_pszRegistryKey && *app->m_pszRegistryKey)
+        return std::wstring(L"Software\\") + app->m_pszRegistryKey;
+    if (app && app->m_pszAppName && *app->m_pszAppName) return std::wstring(L"Software\\") + app->m_pszAppName;
+    return L"Software\\OpenMFC";
+}
+std::wstring GetAppName(CWinApp* app) {
+    if (app && app->m_pszAppName && *app->m_pszAppName) return app->m_pszAppName;
+    if (app && app->m_pszExeName && *app->m_pszExeName) return app->m_pszExeName;
+    return L"OpenMFC";
+}
+bool ReadDwordRegistryValue(HKEY root, const wchar_t* subKey, const wchar_t* valueName, unsigned long* value) {
+    if (!subKey || !valueName || !value) return false;
+    HKEY key = nullptr;
+    if (::RegOpenKeyExW(root, subKey, 0, KEY_READ, &key) != ERROR_SUCCESS) {
+        return false;
+    }
+    DWORD type = 0;
+    DWORD bytes = static_cast<DWORD>(sizeof(*value));
+    DWORD raw = 0;
+    const LONG status = ::RegQueryValueExW(key, valueName, nullptr, &type, reinterpret_cast<LPBYTE>(&raw), &bytes);
+    ::RegCloseKey(key);
+    if (status != ERROR_SUCCESS || type != REG_DWORD || bytes != sizeof(*value)) return false;
+    *value = raw;
+    return true;
+}
+bool ReadPolicyValueFromRegistry(const std::wstring& appName, unsigned long policy, int* value) {
+    if (!value) return false;
+    *value = 0;
+    unsigned long raw = 0;
+    std::wstring valueName = std::to_wstring(policy);
+    std::wstring policyName = L"Policy" + valueName;
+    const wchar_t* keys[][2] = {
+        {L"Software\\OpenMFC\\Policies", valueName.c_str()},
+        {L"Software\\OpenMFC\\Policies", policyName.c_str()}
+    };
+
+    for (auto* const* pair : keys) {
+        if (!pair[0]) continue;
+        if (ReadDwordRegistryValue(HKEY_CURRENT_USER, pair[0], pair[1], &raw) ||
+            ReadDwordRegistryValue(HKEY_LOCAL_MACHINE, pair[0], pair[1], &raw)) {
+            *value = static_cast<int>(raw);
+            return true;
+        }
+    }
+
+    if (!appName.empty()) {
+        const std::wstring appSpecific = std::wstring(L"Software\\OpenMFC\\Policies\\") + appName;
+        if (ReadDwordRegistryValue(HKEY_CURRENT_USER, appSpecific.c_str(), valueName.c_str(), &raw) ||
+            ReadDwordRegistryValue(HKEY_LOCAL_MACHINE, appSpecific.c_str(), valueName.c_str(), &raw) ||
+            ReadDwordRegistryValue(HKEY_CURRENT_USER, appSpecific.c_str(), policyName.c_str(), &raw) ||
+            ReadDwordRegistryValue(HKEY_LOCAL_MACHINE, appSpecific.c_str(), policyName.c_str(), &raw)) {
+            *value = static_cast<int>(raw);
+            return true;
+        }
+    }
+
+    return false;
+}
+HWND GetAppMainHwnd(CWinApp* app) {
+    return app && app->m_pMainWnd ? app->m_pMainWnd->GetSafeHwnd() : nullptr;
+}
+int CountTemplateDocuments(CDocTemplate* tpl) {
+    if (!tpl) return 0;
+    int count = 0;
+    void* pos = tpl->GetFirstDocPosition();
+    while (pos) {
+        CDocument* doc = tpl->GetNextDoc(pos);
+        if (doc) ++count;
+    }
+    return count;
+}
+const wchar_t* FindFileNamePart(const wchar_t* path) {
+    if (path == nullptr) return L"";
+    const wchar_t* name = path;
+    for (const wchar_t* p = path; *p != L'\0'; ++p) {
+        if (*p == L'\\' || *p == L'/') {
+            name = p + 1;
+        }
+    }
+    return name;
+}
+std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine) {
+    std::vector<std::wstring> tokens;
+    if (cmdLine == nullptr) return tokens;
+
+    const wchar_t* p = cmdLine;
+    while (*p != L'\0') {
+        while (*p == L' ' || *p == L'\t') ++p;
+        if (*p == L'\0') break;
+
+        std::wstring token;
+        bool inQuotes = false;
+        while (*p != L'\0') {
+            if (*p == L'"') {
+                inQuotes = !inQuotes;
+                ++p;
+                continue;
+            }
+            if (!inQuotes && (*p == L' ' || *p == L'\t')) break;
+            token.push_back(*p++);
+        }
+        tokens.push_back(std::move(token));
+        while (*p == L' ' || *p == L'\t') ++p;
+    }
+    return tokens;
+}
+HCURSOR GetWaitCursorHandle() {
+    static HCURSOR s_wait = ::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_WAIT));
+    return s_wait;
+}
+HCURSOR GetArrowCursorHandle() {
+    static HCURSOR s_arrow = ::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_ARROW));
+    return s_arrow;
+}
+const AFX_MSGMAP_ENTRY g_emptyAppMessageEntries[] = {
+    {0, 0, 0, 0, AfxSig_end, (AFX_PMSG)0}
+};
+const AFX_MSGMAP g_emptyAppMessageMap = {
+    nullptr,
+    g_emptyAppMessageEntries
+};
+} } }  // namespace openmfc::detail::cwinapp

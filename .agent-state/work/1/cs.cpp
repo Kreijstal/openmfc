@@ -1,0 +1,7 @@
+#include "occ.h"
+CWinApp app; struct Fr:CWnd{using CWnd::m_pCtrlCont;};
+int main(){ setvbuf(stdout,nullptr,_IONBF,0); RegAll(); COccManager m; AfxEnableControlContainer(&m); Fr f; f.CreateEx(0,AfxRegisterWndClass(0),L"x",WS_OVERLAPPEDWINDOW,0,0,300,300,0,0); f.m_pCtrlCont=m.CreateContainer(&f); auto*q=m.CreateSite(f.m_pCtrlCont); printf("site %d\n",q!=0); auto*z=m.CreateContainer(nullptr); printf("%d\n",z!=0); __try{ auto*y=m.CreateSite(nullptr); printf("null cont %d\n",y!=0);}__except(1){puts("crash");} g_quiet=true;
+ struct Ovr:COleControlSite{ BOOL en; Ovr(COleControlContainer*c):COleControlSite(c){} BOOL IsWindowEnabled()const override{ printf("[ask]"); return en;} DWORD GetStyle()const override{ printf("[style]"); return COleControlSite::GetStyle(); } };
+ for(int k:{2,13}) for(int e=0;e<4;e++){ CWnd w; w.CreateControl(Cls(k),nullptr,WS_CHILD|WS_VISIBLE,CRect(0,0,9,9),&f,5); if(w.m_hWnd&&(e&1)) ::EnableWindow(w.m_hWnd,FALSE); if(e&2) w.EnableWindow(FALSE); COleControlSiteOrWnd s(w.GetControlSite()); printf("%s hwnd-disabled %d prop-disabled %d: %d %d | %d\n",K[k].name,e&1,(e&2)/2,COccManager::IsLabelControl(&w),COccManager::IsLabelControl(&s),w.IsWindowEnabled()); s.m_pSite=nullptr; w.DestroyWindow(); }
+ { CWnd w,ch; w.CreateControl(Cls(2),nullptr,WS_CHILD|WS_VISIBLE,CRect(0,0,9,9),&f,5); COleControlSiteOrWnd s(w.m_hWnd,FALSE); s.m_pSite=w.GetControlSite(); printf("both %d\n",COccManager::IsLabelControl(&s)); ::EnableWindow(w.m_hWnd,FALSE); printf("both dis %d\n",COccManager::IsLabelControl(&s)); s.m_pSite=nullptr; w.DestroyWindow(); }
+ END; }

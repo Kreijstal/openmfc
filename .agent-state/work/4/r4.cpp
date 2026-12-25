@@ -1,0 +1,7 @@
+#include "srv.h"
+#include "ctx.h"
+void Run() { auto quiet = [&](auto f) { bool on = g_on; g_on = false; f(); g_on = on; };
+  for (int mode = 0; mode < 2; ++mode) for (int state : {3, 4}) for (int foc : {0, 1}) for (int pv = 1; pv < 2; ++pv) { Ctx c(mode); auto* it = c.it; auto* v = c.view; auto* other = new CWnd; other->CreateEx(0, L"STATIC", L"x", WS_OVERLAPPEDWINDOW | WS_VISIBLE, CRect(0, 0, 50, 50), nullptr, 0); auto* v2 = new View; quiet([&] { CCreateContext cc{}; cc.m_pCurrentDoc = c.doc; v2->Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE, CRect(0, 0, 30, 20), c.frame, 0xE901, &cc); it->CreateNewItem(kClass); if (state > 2) { g.activate = true; g.ui = state == 4; it->DoVerb(0, v); g.activate = g.ui = false; } else it->m_nItemState = (COleClientItem::ItemState)state; it->m_pView = pv ? v : nullptr; });
+    if (foc == 0) v->SetFocus(); if (foc == 1) other->SetFocus(); if (foc == 2) v2->SetFocus(); if (foc == 3) c.main->SetFocus(); printf("== mode %d state %d focus %d view %d\n", mode, state, foc, pv); Safe("show", [&] { it->OnShowItem(); L("view %d", it->m_pView == v ? 1 : it->m_pView == v2 ? 2 : it->m_pView ? 3 : 0); HWND f = GetFocus(); L("focus %d", f == v->m_hWnd ? 1 : f == other->m_hWnd ? 2 : f == v2->m_hWnd ? 3 : f == c.main->m_hWnd ? 4 : f == c.frame->m_hWnd ? 5 : 0); });
+    quiet([&] { it->m_nItemState = COleClientItem::emptyState; c.main->m_pNotifyHook = c.frame->m_pNotifyHook = nullptr; c.main->ShowWindow(SW_HIDE); other->DestroyWindow(); }); } }
+MAIN

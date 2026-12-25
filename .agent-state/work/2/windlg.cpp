@@ -1,0 +1,40 @@
+#include <afxwin.h>
+#include <afxcontrolbars.h>
+#include <afxwindowsmanagerdialog.h>
+#include <cstdio>
+#include <initializer_list>
+#include "res.h"
+static LONG CALLBACK Veh(EXCEPTION_POINTERS*p){ if(p->ExceptionRecord->ExceptionCode==0xc0000005) printf("AV "); return EXCEPTION_CONTINUE_SEARCH; }
+struct App: CWinAppEx{} app; static bool logging; static int step;
+struct Doc:CDocument{ DECLARE_DYNCREATE(Doc) BOOL DoFileSave() override{ printf("save(%ls) ",(LPCWSTR)GetTitle()); return !savefail; } BOOL SaveModified() override{ printf("savemod(%ls) ",(LPCWSTR)GetTitle()); return !refuse; } BOOL refuse=0,savefail=0; }; IMPLEMENT_DYNCREATE(Doc,CDocument)
+struct Vw:CView{ DECLARE_DYNCREATE(Vw) void OnDraw(CDC*)override{} }; IMPLEMENT_DYNCREATE(Vw,CView)
+struct Ch:CMDIChildWndEx{ DECLARE_DYNCREATE(Ch) LRESULT WindowProc(UINT m,WPARAM w,LPARAM l) override{ if(logging&&(m==WM_CLOSE||m==WM_SYSCOMMAND||m==WM_MDIACTIVATE)){ CString t; GetWindowText(t); printf("<%ls %x %d> ",(LPCWSTR)t.Left(3),m,m==WM_MDIACTIVATE?(HWND)l==m_hWnd:(int)w); } return CMDIChildWndEx::WindowProc(m,w,l); } }; IMPLEMENT_DYNCREATE(Ch,CMDIChildWndEx)
+struct Plain:CMDIChildWnd{ void PostNcDestroy() override{ delete this;} };
+struct Md:CMDIFrameWndEx{ void PostNcDestroy() override{} LRESULT WindowProc(UINT m,WPARAM w,LPARAM l) override{ if(logging&&m==AFX_WM_WINDOW_HELP) printf("{help %d %d} ",(int)w,l!=0); return CMDIFrameWndEx::WindowProc(m,w,l); } };
+static WNDPROC old; static LRESULT CALLBACK Cl(HWND h,UINT m,WPARAM w,LPARAM l){ if(logging&&(m>=WM_MDICREATE&&m<=WM_MDIREFRESHMENU&&m!=WM_MDIGETACTIVE||m==WM_SETREDRAW)) printf("(client %x %d) ",m,m==WM_MDICASCADE||m==WM_MDITILE||m==WM_SETREDRAW?(int)w:w!=0); return CallWindowProc(old,h,m,w,l); }
+struct Dg:CMFCWindowsManagerDialog{ using CMFCWindowsManagerDialog::CMFCWindowsManagerDialog; using CMFCWindowsManagerDialog::m_pMDIFrame; using CMFCWindowsManagerDialog::m_bHelpButton; using CMFCWindowsManagerDialog::m_bMDIActions; using CMFCWindowsManagerDialog::m_lstCloseDisabled; using CMFCWindowsManagerDialog::m_lstSaveDisabled; using CMFCWindowsManagerDialog::MDIMessage; using CMFCWindowsManagerDialog::FillWindowList; using CMFCWindowsManagerDialog::SelActive; using CMFCWindowsManagerDialog::OnHelpInfo; using CMFCWindowsManagerDialog::UpdateButtons; using CMFCWindowsManagerDialog::OnActivate;
+ int ended=0; void OnCancel() override{ printf("OnCancel "); CDialog::OnCancel(); } void OnOK() override{ printf("OnOK "); CDialog::OnOK(); }
+ void St(const char*n){ logging=false; printf("\n %s: [",n); for(int i=0;i<m_wndList.GetCount();++i){ CString s; m_wndList.GetText(i,s); HWND h=(HWND)m_wndList.GetItemData(i); printf("%s'%ls'%s%s ",m_wndList.GetSel(i)>0?"*":"",(LPCWSTR)s,::IsWindow(h)?"":" GONE",::IsIconic(h)?"(min)": ::IsZoomed(h)?"(max)":""); } printf("] en "); for(int id:{IDC_AFXBARRES_ACTIVATE,(int)IDOK,IDC_AFXBARRES_SAVE,IDC_AFXBARRES_CLOSE,IDC_AFXBARRES_CASCADE,IDC_AFXBARRES_TILEHORZ,IDC_AFXBARRES_TILEVERT,IDC_AFXBARRES_MINIMIZE,ID_HELP}){ CWnd*w=GetDlgItem(id); printf("%d",w?w->IsWindowEnabled():9);} CWnd*h=GetDlgItem(ID_HELP); printf(" help %d focus %d close %d save %d act %d caret %d ctxstyle %d",h&&(h->GetStyle()&WS_VISIBLE)!=0,::GetDlgCtrlID(::GetFocus()),(int)m_lstCloseDisabled.GetCount(),(int)m_lstSaveDisabled.GetCount(),m_bMDIActions,m_wndList.GetCaretIndex(),(GetExStyle()&WS_EX_CONTEXTHELP)!=0); logging=true; }
+ void Click(int id){ SendMessage(WM_COMMAND,id,(LPARAM)::GetDlgItem(m_hWnd,id)); }
+ void Sel(std::initializer_list<int> l){ m_wndList.SetSel(-1,FALSE); for(int i:l) m_wndList.SetSel(i); SendMessage(WM_COMMAND,MAKEWPARAM(IDC_AFXBARRES_LIST,LBN_SELCHANGE),(LPARAM)m_wndList.m_hWnd); }
+ BOOL OnInitDialog() override; LRESULT WindowProc(UINT m,WPARAM w,LPARAM l) override; };
+Md f; CMultiDocTemplate*t; static HWND Child(LPCWSTR n){ for(HWND c=GetWindow(f.m_hWndMDIClient,GW_CHILD);c;c=GetWindow(c,GW_HWNDNEXT)){ wchar_t b[50]; GetWindowText(c,b,50); if(!wcscmp(b,n)) return c; } return 0; }
+static void Kids(){ logging=false; printf("\n   kids:"); for(LPCWSTR n:{L"Aaa",L"Bbb",L"Ccc",L"Ddd",L"plain"}){ HWND c=Child(n); if(!c) continue; RECT r; GetWindowRect(c,&r); MapWindowPoints(0,f.m_hWndMDIClient,(POINT*)&r,2); printf(" %ls %s%ld,%ld %ldx%ld",n,IsIconic(c)?"min ":IsZoomed(c)?"max ":"",IsIconic(c)?0:r.left,IsIconic(c)?0:r.top,r.right-r.left,r.bottom-r.top); } CWnd*a=f.MDIGetActive(); CString s; if(a) a->GetWindowText(s); printf(" active %ls",(LPCWSTR)s); logging=true; }
+BOOL Dg::OnInitDialog(){ logging=true; printf("%s ","init:"); BOOL b=CMFCWindowsManagerDialog::OnInitDialog(); printf("returns %d ",b); PostMessage(WM_APP+9); return b; }
+LRESULT Dg::WindowProc(UINT m,WPARAM w,LPARAM l){ if(m!=WM_APP+9){ return CMFCWindowsManagerDialog::WindowProc(m,w,l);} St("start"); 
+ if(step==0){ Sel({}); St("sel none"); Sel({0}); St("sel 0"); Sel({1,2}); St("sel 1,2"); Sel({4}); St("sel plain"); Sel({3}); St("sel 3 nodocclose"); Sel({0,3}); St("sel 0,3");
+  Click(IDC_AFXBARRES_SAVE); St("saved"); Click(IDC_AFXBARRES_CASCADE); St("cascade"); Kids(); Sel({0,1}); Click(IDC_AFXBARRES_TILEHORZ); St("tileh"); Kids(); Sel({1,2}); Click(IDC_AFXBARRES_TILEVERT); St("tilev"); Kids(); Sel({2}); Click(IDC_AFXBARRES_MINIMIZE); St("min 2"); Kids(); Sel({0,1,2}); Click(IDC_AFXBARRES_MINIMIZE); St("min 012"); Kids(); Sel({0,1}); Click(IDC_AFXBARRES_CASCADE); St("cascade min"); Kids(); Sel({0}); Click(IDC_AFXBARRES_CASCADE); St("cascade one"); Kids();
+  Click(ID_HELP); St("help"); HELPINFO hi={sizeof hi}; hi.hItemHandle=GetDlgItem(IDC_AFXBARRES_SAVE)->m_hWnd; printf("%d ",OnHelpInfo(&hi)); St("helpinfo"); SelActive(); St("selactive"); FillWindowList(); St("fill"); UpdateButtons(); St("upd"); MDIMessage(WM_MDICASCADE,0); St("mdimsg"); Kids(); Sel({2}); Click(IDC_AFXBARRES_ACTIVATE); }
+ if(step==1){ if(app.m_lpCmdLine&&0) Sel({0,2}); else Sel({0}); SendMessage(WM_COMMAND,MAKEWPARAM(IDC_AFXBARRES_LIST,LBN_DBLCLK),(LPARAM)m_wndList.m_hWnd); printf("dbl %d %d ",m_hWnd!=0,m_nModalResult); }
+ if(step==2){ Sel({0}); Click(IDC_AFXBARRES_CLOSE); St("closed 0"); ((Doc*)((CFrameWnd*)CWnd::FromHandle((HWND)m_wndList.GetItemData(0)))->GetActiveDocument())->refuse=1; Sel({0,1}); Click(IDC_AFXBARRES_CLOSE); St("closed 0(refuse),1"); Click(IDOK); }
+ if(step==3){ ((Doc*)((CFrameWnd*)CWnd::FromHandle((HWND)m_wndList.GetItemData(0)))->GetActiveDocument())->refuse=0; Sel({0,1,2,3,4}); Click(IDC_AFXBARRES_CLOSE); if(::IsWindow(m_hWnd)&&m_nModalResult<0) St("all"); Sel({0}); Click(IDC_AFXBARRES_CLOSE); St("rest"); Click(IDOK); }
+ if(step==4){ Click(IDC_AFXBARRES_ACTIVATE); St("empty activate"); Click(IDC_AFXBARRES_CLOSE);Click(IDC_AFXBARRES_SAVE);Click(IDC_AFXBARRES_CASCADE);Click(IDC_AFXBARRES_MINIMIZE); St("empty"); Click(IDOK); }
+ return 0; }
+int main(){ setvbuf(stdout,0,_IONBF,0); AddVectoredExceptionHandler(1,Veh); AfxOleInit(); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); struct A:CWinAppEx{using CWinAppEx::SetRegistryKey;}; ((A&)app).SetRegistryKey(L"MenuProbe"); TestResources r;
+ f.m_hMenuDefault=::LoadMenu(r.module,MAKEINTRESOURCE(100)); f.Create(0,L"m",WS_OVERLAPPEDWINDOW,CRect(0,0,700,500)); app.m_pMainWnd=&f; f.ShowWindow(SW_SHOW); old=(WNDPROC)SetWindowLongPtr(f.m_hWndMDIClient,GWLP_WNDPROC,(LONG_PTR)Cl);
+ t=new CMultiDocTemplate(101,RUNTIME_CLASS(Doc),RUNTIME_CLASS(Ch),RUNTIME_CLASS(Vw)); app.AddDocTemplate(t);
+ for(LPCWSTR n:{L"Bbb",L"Ddd",L"Aaa",L"Ccc"}){ CDocument*d=t->OpenDocumentFile(0); d->SetTitle(n); POSITION p=d->GetFirstViewPosition(); CFrameWnd*fr=d->GetNextView(p)->GetParentFrame(); fr->SetWindowText(n); if(!wcscmp(n,L"Ddd")) ::EnableMenuItem(::GetSystemMenu(fr->m_hWnd,FALSE),SC_CLOSE,MF_BYCOMMAND|MF_GRAYED); }
+ (new Plain)->Create(0,L"plain",WS_CHILD|WS_VISIBLE|WS_OVERLAPPEDWINDOW,CMDIChildWnd::rectDefault,&f);
+ ::SendMessage(f.m_hWndMDIClient,WM_MDIACTIVATE,(WPARAM)Child(L"Aaa"),0);
+ for(step=0;step<5;++step){ printf("== step %d ",step); Dg d(&f,step==0); printf("ctor frame %d help %d act %d ",d.m_pMDIFrame==&f,d.m_bHelpButton,d.m_bMDIActions); INT_PTR rc=d.DoModal(); logging=false; printf("-> %d",(int)rc); Kids(); logging=false; puts(""); }
+ TerminateProcess(GetCurrentProcess(),0); }

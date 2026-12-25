@@ -1,0 +1,23 @@
+#include "mk.h"
+#include <afxctl.h>
+struct __declspec(dllimport) CBlobProperty : IPersistStream { CBlobProperty(HGLOBAL h); HGLOBAL GetBlob(); 
+ virtual long __stdcall QueryInterface(REFIID,void**); virtual ULONG __stdcall AddRef(); virtual ULONG __stdcall Release(); virtual long __stdcall GetClassID(CLSID*); virtual long __stdcall IsDirty(); virtual long __stdcall Load(IStream*); virtual long __stdcall Save(IStream*,BOOL); virtual long __stdcall GetSizeMax(ULARGE_INTEGER*); char room[64]; };
+void hx(HGLOBAL h){ if(!h){P("null\n");return;} BYTE*p=(BYTE*)GlobalLock(h); SIZE_T n=GlobalSize(h); P("%d fl %x:",(int)n,GlobalFlags(h)&~0xff); for(SIZE_T i=0;i<n&&i<24;i++)P(" %02x",p[i]); P("\n"); GlobalUnlock(h); }
+HGLOBAL mk(DWORD c,int extra,UINT fl=GMEM_MOVEABLE){ HGLOBAL h=GlobalAlloc(fl,4+extra); BYTE*p=(BYTE*)GlobalLock(h); *(DWORD*)p=c; for(int i=0;i<extra;i++)p[4+i]=i+1; GlobalUnlock(h); return h; }
+int main(){ setvbuf(stdout,0,_IONBF,0); AfxWinInit(GetModuleHandle(0),0,GetCommandLine(),0); AfxOleInit();
+ { CBlobProperty*b=new CBlobProperty(0); IPersistStream*p=b; P("blob %d ref %lu\n",b->GetBlob()!=0,(p->AddRef(),p->Release())); CLSID c; P("cls %lx",p->GetClassID(&c)); OLECHAR s[40]; StringFromGUID2(c,s,40); P(" %ls dirty %lx\n",s,p->IsDirty()); 
+  IID const*ids[]={&IID_IUnknown,&IID_IPersist,&IID_IPersistStream,&IID_IPersistStreamInit,&IID_IDispatch}; for(auto i:ids){ void*v=(void*)5; HRESULT h=p->QueryInterface(*i,&v); P("QI %s %lx %d",nm(*i),h,v==(void*)5?5:v==(void*)p); if(!h)P(" rel %lu",p->Release()); P("\n"); }
+  ULARGE_INTEGER z; z.QuadPart=77; P("max %lx",p->GetSizeMax(&z)); P(" %llu\n",z.QuadPart); LS st; P("save %lx\n",p->Save(&st,1)); P("get %d\n",b->GetBlob()!=0); P("rel %lu\n",p->Release()); 
+  HGLOBAL h; GetHGlobalFromStream(st.s,&h); STATSTG t; st.s->Stat(&t,1); P("stream %llu\n",t.cbSize.QuadPart); }
+ struct{DWORD c;int e;}cs[]={{5,5},{0,0},{3,10},{4,0}};
+ for(auto&k:cs){ HGLOBAL h=mk(k.c,k.e); P("=== count %lu extra %d ",k.c,k.e); hx(h); CBlobProperty*b=new CBlobProperty(h); IPersistStream*p=b; HGLOBAL g=b->GetBlob(); P("same %d ",g==h); hx(g); P("again same %d\n",b->GetBlob()==g); 
+  ULARGE_INTEGER z; z.QuadPart=77; P("max %lx",p->GetSizeMax(&z)); P(" %llu\n",z.QuadPart); if(k.e>=(int)k.c){ LS st; st.log=false; P("save %lx\n",p->Save(&st,0)); st.s->Seek({},0,0); BYTE q[64]={}; ULONG n; st.s->Read(q,64,&n); P("wrote %lu:",n); for(ULONG i=0;i<n;i++)P(" %02x",q[i]); P("\n"); 
+   st.s->Seek({},0,0); P("load %lx\n",p->Load(&st)); HGLOBAL g2=b->GetBlob(); P("old alive %d same %d ",GlobalFlags(g)!=GMEM_INVALID_HANDLE,g2==g); hx(g2); }
+  P("dirty %lx",p->IsDirty()); P(" rel %lu\n",p->Release()); P("orig flags %x\n",GlobalFlags(h)); }
+ { HGLOBAL h=mk(5,5); CBlobProperty*b=new CBlobProperty(h); IPersistStream*p=b; LS st; st.log=false; P("load empty %lx ",p->Load(&st)); hx(b->GetBlob()); DWORD n=10; st.s->Write(&n,4,0); st.s->Write("abc",3,0); st.s->Seek({},0,0); P("load short %lx ",p->Load(&st)); hx(b->GetBlob()); st.s->Seek({},0,0); st.s->Write("a",1,0); st.s->SetSize({2}); st.s->Seek({},0,0); P("load 2 bytes %lx ",p->Load(&st)); hx(b->GetBlob()); st.hread=STG_E_READFAULT; P("load err %lx ",p->Load(&st)); hx(b->GetBlob()); 
+   st.hread=0; n=0; st.s->SetSize({}); st.s->Write(&n,4,0); st.s->Seek({},0,0); P("load 0 %lx ",p->Load(&st)); hx(b->GetBlob());
+   n=0x7ffffff0; st.s->Seek({},0,0);st.s->Write(&n,4,0); st.s->Seek({},0,0); P("load big %lx ",p->Load(&st)); { HGLOBAL g=b->GetBlob(); P("%d\n",g?(int)(GlobalSize(g)>>20):-1);} 
+   n=0xffffffff; st.s->Seek({},0,0);st.s->Write(&n,4,0); st.s->Seek({},0,0); P("load huge %lx ",p->Load(&st)); { HGLOBAL g=b->GetBlob(); P("%d\n",g?(int)(GlobalSize(g)>>20):-1);} }
+ { LS st; st.log=false; DWORD n=3; st.s->Write(&n,4,0); st.s->Write("abc",3,0); for(int k=0;k<3;k++){ CBlobProperty*b=new CBlobProperty(k==2?mk(1,1):0); IPersistStream*p=b; st.s->Seek({},0,0); P("load %lx\n",p->Load(&st)); HGLOBAL g=k==0?0:b->GetBlob(); P("rel %lu",p->Release()); if(g)P(" flags %x",GlobalFlags(g)); P("\n"); } HGLOBAL h=mk(1,1); { CBlobProperty*b=new CBlobProperty(h); IPersistStream*p=b; p->Release(); P("untouched ctor blob flags %x\n",GlobalFlags(h)); } CBlobProperty*b=new CBlobProperty(h); IPersistStream*p=b; b->GetBlob(); p->Release(); P("after get %x\n",GlobalFlags(h));
+   struct W:LS{ STDMETHODIMP Write(const void*,ULONG n,ULONG*g){P("W %lu\n",n);if(g)*g=n/2;return S_OK;} } w; b=new CBlobProperty(h); p=b; P("short write %lx\n",p->Save(&w,1)); struct W2:LS{ STDMETHODIMP Write(const void*,ULONG n,ULONG*g){return STG_E_MEDIUMFULL;} } w2; P("err write %lx\n",p->Save(&w2,1)); }
+ P("done\n"); TerminateProcess(GetCurrentProcess(),0); }

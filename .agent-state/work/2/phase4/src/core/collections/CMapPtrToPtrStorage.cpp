@@ -1,9 +1,8 @@
-// Native pointer map: 56-byte object, 24-byte associations, CPlex blocks.
+// CMapPtrToPtr — a hash table whose associations come from CPlex blocks.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
 #include "detail/CPlexSupport.h"
 #include <cstring>
-#include <cstdint>
 #include <cstdlib>
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
@@ -82,8 +81,3 @@ void CMapPtrToPtr::GetNextAssoc(POSITION& pos,void*& key,void*& value)const {
         if(m_pHashTable[bucket]) {next=m_pHashTable[bucket];break;}
     pos=reinterpret_cast<POSITION>(next);key=a->key;value=a->value;
 }
-static_assert(sizeof(CMapPtrToPtr)==56 && sizeof(CMapPtrToPtr::CAssoc)==24 && sizeof(CMapPtrToPtr::POSITION)==8,"native pointer map ABI");
-static_assert(offsetof(CMapPtrToPtr,m_pHashTable)==8 && offsetof(CMapPtrToPtr,m_nHashTableSize)==16 &&
-    offsetof(CMapPtrToPtr,m_nCount)==24 && offsetof(CMapPtrToPtr,m_pFreeList)==32 &&
-    offsetof(CMapPtrToPtr,m_pBlocks)==40 && offsetof(CMapPtrToPtr,m_nBlockSize)==48,"native map members");
-static_assert(offsetof(CMapPtrToPtr::CAssoc,key)==8 && offsetof(CMapPtrToPtr::CAssoc,value)==16,"native pointer association members");

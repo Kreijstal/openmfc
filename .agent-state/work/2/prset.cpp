@@ -1,0 +1,4 @@
+#include <afxwin.h>
+#include <cstdio>
+#include "printer.h"
+int main(){ setvbuf(stdout,0,_IONBF,0); wchar_t b[200]; DWORD n=200; printf("default %d\n",GetDefaultPrinterW(b,&n)); DWORD c,k; EnumPrintersW(PRINTER_ENUM_LOCAL,0,4,0,0,&c,&k); printf("need %d\n",(int)c); printf("install %d %d\n",Install(L"Probe A"),Install(L"Probe B")); printf("set %d\n",SetDefaultPrinterW(L"Probe A")); n=200; printf("default %d %ls\n",GetDefaultPrinterW(b,&n),b); HDC dc=CreateDCW(0,L"Probe A",0,0); printf("dc %d res %d\n",dc!=0,GetDeviceCaps(dc,LOGPIXELSX)); wchar_t w[300]; GetProfileStringW(L"windows",L"device",L"-",w,300); printf("ini %ls\n",w); Remove(L"Probe A"); Remove(L"Probe B"); n=200; printf("after %d\n",GetDefaultPrinterW(b,&n)); GetProfileStringW(L"windows",L"device",L"-",w,300); printf("ini %ls\n",w); TerminateProcess(GetCurrentProcess(),0); }

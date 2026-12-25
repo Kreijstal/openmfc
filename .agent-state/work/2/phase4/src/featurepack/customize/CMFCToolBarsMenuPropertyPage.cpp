@@ -84,6 +84,7 @@ public:
     void OnSelchangeContextMenuList();
     void OnSelchangeMenuList();
 
+    void ShowSelectedMenu();
     void FillMenuList();
     void FillContextMenuList();
     void FillAnimationList();
@@ -251,7 +252,8 @@ extern "C" void MS_ABI impl___1CMFCToolBarsMenuPropertyPage__UEAA_XZ(void* pThis
 // Symbol: ?CloseContextMenu@CMFCToolBarsMenuPropertyPage@@QEAAXPEAVCMFCPopupMenu@@@Z
 extern "C" void MS_ABI impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(void* pThis, void* pMenu) {
     auto* page = D(pThis);
-    if (!page || !pMenu || pMenu != page->m_pContextMenu) ThrowInvalidArg();
+    if (!page || !page->m_pContextMenu) return;
+    if (pMenu != page->m_pContextMenu) ThrowInvalidArg();
     impl__SaveMenu_CMFCToolBarsMenuPropertyPage__IEAAXXZ(page);
     page->m_pContextMenu = nullptr;
     page->m_uiContextMenuResId = 0;
@@ -429,10 +431,10 @@ extern "C" void MS_ABI impl__OnSelchangeContextMenuList_CMFCToolBarsMenuProperty
 
     page->m_uiContextMenuResId = 0;
     if (auto* previous = page->m_pContextMenu) {
-        // The old popup calls CloseContextMenu, which selects the first entry.
-        const int selection = page->m_wndContextMenus.GetCurSel();
+        impl__SaveMenu_CMFCToolBarsMenuPropertyPage__IEAAXXZ(page);
+        // Keep the new selection when the old popup calls CloseContextMenu.
+        page->m_pContextMenu = nullptr;
         ::SendMessageW(previous->GetSafeHwnd(), WM_CLOSE, 0, 0);
-        page->m_wndContextMenus.SetCurSel(selection);
     }
     if (::SendMessageW(page->m_wndContextMenus.GetSafeHwnd(), CB_GETCURSEL, 0, 0) <= 0) return;
     impl__UpdateData_CWnd__QEAAHH_Z(page, TRUE);
@@ -562,6 +564,11 @@ BOOL CMFCToolBarsMenuPropertyPage::OnInitDialog() {
         m_strMenuDescr = ResourceText(NoMenuBarText);
     }
     FillContextMenuList();
+    if (!m_pMenuBar) {
+        SetDlgItemText(MenuDescription, m_strMenuDescr.GetString());
+        m_wndMenuShadows.SetCheck(m_bMenuShadows ? BST_CHECKED : BST_UNCHECKED);
+        return TRUE;
+    }
     FillAnimationList();
 
     const UINT flags = OpenMfcCustomizeFlags(GetParent());
@@ -571,19 +578,20 @@ BOOL CMFCToolBarsMenuPropertyPage::OnInitDialog() {
     }
     if (!(flags & kCustomizeMenuShadows)) m_wndMenuShadows.ShowWindow(SW_HIDE);
 
-    // Both combo boxes have their selection already; reading them back would lose the animation.
     ::SendMessageW(m_wndMenuAnimations.GetSafeHwnd(), CB_SETCURSEL, m_iMenuAnimationType, 0);
     m_wndMenuShadows.SetCheck(m_bMenuShadows ? BST_CHECKED : BST_UNCHECKED);
-    if (m_pMenuBar) OnSelchangeMenuList();
-    else SetDlgItemText(MenuDescription, m_strMenuDescr.GetString());
+    ShowSelectedMenu();
     return TRUE;
 }
 void CMFCToolBarsMenuPropertyPage::OnDestroy() {
     impl__OnDestroy_CMFCToolBarsMenuPropertyPage__IEAAXXZ(this);
 }
 void CMFCToolBarsMenuPropertyPage::OnSelchangeMenuList() {
-    if (!m_pMenuBar) return;
     UpdateData(TRUE);
+    if (m_pMenuBar) ShowSelectedMenu();
+}
+
+void CMFCToolBarsMenuPropertyPage::ShowSelectedMenu() {
     // The changes of the user are kept with the menu that the bar shows.
     if (m_hmenuSelected) {
         openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(m_pMenuBar, -1);
@@ -602,8 +610,9 @@ void CMFCToolBarsMenuPropertyPage::OnSelchangeMenuList() {
         m_hmenuSelected = type ? TemplateMenuShared(type) : m_pMenuBar->m_hDefaultMenu;
         m_wndIcon.SetIcon(DocumentIcon(type));
         openmfc::detail::frame::SetMenuBarContents(m_pMenuBar, m_hmenuSelected, FALSE, FALSE);
+        m_wndMenuesList.GetLBText(index, m_strMenuName);
     }
-    UpdateData(FALSE);
+    SetDlgItemText(MenuDescription, m_strMenuDescr.GetString());
 }
 void CMFCToolBarsMenuPropertyPage::OnSelchangeContextMenuList() {
     impl__OnSelchangeContextMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(this);

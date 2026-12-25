@@ -1,0 +1,1290 @@
+--- base/phase4/src/core/app/CDocManager.cpp	2026-12-25 03:01:38.322995605 +0000
++++ src/phase4/src/core/app/CDocManager.cpp	2026-12-25 03:40:18.070015060 +0000
+@@ -1,135 +1,226 @@
+-// CDocManager — OpenMFC implementation.
+-// Sources: appcore.cpp
+-
++// CDocManager — the document types of a program: new documents, files and DDE commands.
+ #define OPENMFC_APPCORE_IMPL
+-
+ #include "detail/CWinAppSupport.h"
+-#include "detail/ClassTables.h"
++#include "detail/CommandLineInfo.h"
++#include "detail/DocManager.h"
+ 
+-// Symbol: ??0CDocManager@@QEAA@XZ
+-extern "C" void* MS_ABI impl___0CDocManager__QEAA_XZ(void* pThis) {
+-    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CDocManager);
+-    if (pThis) g_docManagerStates[reinterpret_cast<CDocManager*>(pThis)] = DocManagerState{};
+-    return pThis;
+-}
+-// Symbol: ??1CDocManager@@UEAA@XZ
+-extern "C" void MS_ABI impl___1CDocManager__UEAA_XZ(CDocManager* pThis) {
+-    if (pThis) g_docManagerStates.erase(pThis);
+-}
+-// Symbol: ?AddDocTemplate@CDocManager@@UEAAXPEAVCDocTemplate@@@Z
+-extern "C" void MS_ABI impl__AddDocTemplate_CDocManager__UEAAXPEAVCDocTemplate___Z(CDocManager* pThis, CDocTemplate* pTemplate) {
+-    if (!pThis || !pTemplate) return;
+-    auto& templates = g_docManagerStates[pThis].templates;
+-    if (std::find(templates.begin(), templates.end(), pTemplate) == templates.end()) {
+-        pTemplate->LoadTemplate();
+-        templates.push_back(pTemplate);
++extern "C" BOOL impl__AfxFullPath__YAHPEA_WPEB_W_Z(wchar_t* output, const wchar_t* input);
++extern "C" int MS_ABI impl__AfxResolveShortcut__YAHPEAVCWnd__PEB_WPEA_WH_Z(CWnd* window, const wchar_t* link, wchar_t* path, int count);
++extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT text, UINT type, UINT help);
++
++namespace {
++enum : UINT {   // afxres.h
++    PrintDirectCommand = 0xE108,        // ID_FILE_PRINT_DIRECT
++    OpenFileTitle = 0xF000,             // AFX_IDS_OPENFILE
++    AllFilesFilter = 0xF002,            // AFX_IDS_ALLFILTER
++    OpenFailedText = 0xF101,            // AFX_IDP_FAILED_TO_OPEN_DOC
++    CreateFailedText = 0xF104,          // AFX_IDP_FAILED_TO_CREATE_DOC
++    NewTypeDialog = 30721,              // AFX_IDD_NEWTYPEDLG
++};
++constexpr int TypeList = 100;           // AFX_IDC_LISTBOX
++constexpr int kFileNewName = 2, kFilterName = 3, kFilterExtension = 4;   // CDocTemplate::DocStringIndex
++enum { NoAttempt, AlreadyOpen = 5 };    // CDocTemplate::Confidence
++
++// "New": the choice among several document types.
++class NewDocumentDialog : public CDialog {
++public:
++    explicit NewDocumentDialog(const CPtrList& types) : CDialog(static_cast<UINT>(NewTypeDialog)), types_(types) {}
++    CDocTemplate* chosen = nullptr;
++
++protected:
++    BOOL OnInitDialog() override {
++        CDialog::OnInitDialog();
++        CListBox& list = List();
++        for (auto position = types_.GetHeadPosition(); position.pNode;) {
++            auto* type = static_cast<CDocTemplate*>(types_.GetNext(position));
++            CString name;
++            if (!type->GetDocString(name, kFileNewName) || name.IsEmpty()) continue;
++            const int index = list.AddString(name.GetString());
++            if (index < 0) break;
++            list.SetItemData(index, reinterpret_cast<uintptr_t>(type));
++        }
++        if (!list.GetCount()) EndDialog(-1);   // no type has a name for the list
++        else list.SetCurSel(0);
++        return TRUE;
+     }
+-}
+-// Symbol: ?GetBestTemplate@CDocManager@@UEAAPEAVCDocTemplate@@PEB_W@Z
+-extern "C" CDocTemplate* MS_ABI impl__GetBestTemplate_CDocManager__UEAAPEAVCDocTemplate__PEB_W_Z(
+-    CDocManager* pThis, const wchar_t* pathName) {
+-    (void)pathName;
+-    if (!pThis) return nullptr;
+-    auto& templates = g_docManagerStates[pThis].templates;
+-    return templates.empty() ? nullptr : templates.front();
+-}
+-// Symbol: ?GetFirstDocTemplatePosition@CDocManager@@UEBAPEAU__POSITION@@XZ
+-extern "C" void* MS_ABI impl__GetFirstDocTemplatePosition_CDocManager__UEBAPEAU__POSITION__XZ(const CDocManager* pThis) {
+-    if (!pThis) return nullptr;
+-    const auto& templates = g_docManagerStates[pThis].templates;
+-    return templates.empty() ? nullptr : reinterpret_cast<void*>(static_cast<uintptr_t>(1));
+-}
+-// Symbol: ?GetNextDocTemplate@CDocManager@@UEBAPEAVCDocTemplate@@AEAPEAU__POSITION@@@Z
+-extern "C" CDocTemplate* MS_ABI impl__GetNextDocTemplate_CDocManager__UEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
+-    const CDocManager* pThis, void** pos) {
+-    if (!pThis || !pos || !*pos) return nullptr;
+-    const auto& templates = g_docManagerStates[pThis].templates;
+-    const uintptr_t index = reinterpret_cast<uintptr_t>(*pos) - 1;
+-    if (index >= templates.size()) {
+-        *pos = nullptr;
+-        return nullptr;
++    BOOL OnCommand(WPARAM command, LPARAM control) override {
++        if (LOWORD(command) == TypeList && HIWORD(command) == LBN_DBLCLK) {
++            OnOK();
++            return TRUE;
++        }
++        return CDialog::OnCommand(command, control);
+     }
+-    *pos = (index + 1 < templates.size()) ? reinterpret_cast<void*>(index + 2) : nullptr;
+-    return templates[index];
+-}
+-// Symbol: ?GetOpenDocumentCount@CDocManager@@UEAAHXZ
+-extern "C" int MS_ABI impl__GetOpenDocumentCount_CDocManager__UEAAHXZ(CDocManager* pThis) {
+-    if (!pThis) return 0;
+-    int total = 0;
+-    for (CDocTemplate* tpl : g_docManagerStates[pThis].templates) {
+-        total += CountTemplateDocuments(tpl);
++    void OnOK() override {
++        const int index = List().GetCurSel();
++        if (index >= 0) chosen = reinterpret_cast<CDocTemplate*>(List().GetItemData(index));
++        CDialog::OnOK();
+     }
+-    return total;
++
++private:
++    CListBox& List() { return *static_cast<CListBox*>(GetDlgItem(TypeList)); }
++    const CPtrList& types_;
++};
++
++// Brings the window of an open document to the front.
++void Activate(CDocument& document) {
++    void* position = document.GetFirstViewPosition();
++    CView* view = position ? document.GetNextView(position) : nullptr;
++    CFrameWnd* frame = view ? view->GetParentFrame() : nullptr;
++    if (!frame) return;
++    frame->ActivateFrame();
++    CWnd* main = AfxGetMainWnd();
++    if (main && main != frame && main->IsKindOf(RUNTIME_CLASS(CFrameWnd))) static_cast<CFrameWnd*>(main)->ActivateFrame();
+ }
+-// Symbol: ?GetDocumentCount@CDocManager@@IEAAHXZ
+-extern "C" int MS_ABI impl__GetDocumentCount_CDocManager__IEAAHXZ(CDocManager* pThis) {
+-    if (!pThis) return 0;
+-    int total = 0;
+-    for (CDocTemplate* tpl : g_docManagerStates[pThis].templates) {
+-        total += CountTemplateDocuments(tpl);
++
++// The commands that the Explorer sends, like [printto("file","printer","driver","port")].
++struct ShellCommand {
++    enum Kind { None, Open, Print, PrintTo } kind = None;
++    CString arguments[4];
++
++    explicit ShellCommand(LPCWSTR text) {
++        constexpr struct { LPCWSTR prefix; Kind kind; int count; } commands[] = {
++            {L"[open(\"", Open, 1}, {L"[print(\"", Print, 1}, {L"[printto(\"", PrintTo, 4}};
++        for (const auto& command : commands) {
++            const auto length = std::wcslen(command.prefix);
++            if (std::wcsncmp(text, command.prefix, length)) continue;
++            text += length;
++            for (int i = 0; i < command.count; ++i) {
++                constexpr LPCWSTR separator = L"\",\"";
++                const bool last = i + 1 == command.count;
++                const wchar_t* end = std::wcsstr(text, last ? L"\"" : separator);
++                if (!end) return;
++                arguments[i] = CString(text, static_cast<int>(end - text));
++                text = end + (last ? 1 : std::wcslen(separator));
++            }
++            kind = command.kind;
++            return;
++        }
+     }
+-    return total;
+-}
+-// Symbol: ?GetRuntimeClass@CDocManager@@UEBAPEAUCRuntimeClass@@XZ
+-extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocManager__UEBAPEAUCRuntimeClass__XZ(const CDocManager* pThis) {
+-    (void)pThis;
+-    return &g_classCDocManager;
++};
++
++// A program that was started for DDE shows its window with the first document.
++void ShowForUser(CWinApp& app) {
++    if (!app.m_pMainWnd) return;
++    int show = SW_SHOW;
++    if (!ActiveCommand(&app) && app.m_pCmdInfo) show = static_cast<int>(reinterpret_cast<INT_PTR>(std::exchange(app.m_pCmdInfo, nullptr)));
++    if (show == -1 || show == SW_SHOWNORMAL || show == SW_SHOW) show = ::IsIconic(app.m_pMainWnd->GetSafeHwnd()) ? SW_RESTORE : SW_SHOW;
++    app.m_pMainWnd->ShowWindow(show);
++    if (show != SW_MINIMIZE) ::SetForegroundWindow(app.m_pMainWnd->GetSafeHwnd());
+ }
+-// Symbol: ?GetThisClass@CDocManager@@SAPEAUCRuntimeClass@@XZ
+-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocManager__SAPEAUCRuntimeClass__XZ() {
+-    return &g_classCDocManager;
+ }
+-// Symbol: ?OpenDocumentFile@CDocManager@@UEAAPEAVCDocument@@PEB_W@Z
+-extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocManager__UEAAPEAVCDocument__PEB_W_Z(
+-    CDocManager* pThis, const wchar_t* pathName) {
+-    if (!pThis) return nullptr;
+-    return OpenWithTemplates(g_docManagerStates[pThis].templates, pathName, TRUE);
++
++CDocManager::~CDocManager() {
++    while (!m_templateList.IsEmpty()) {
++        auto* type = static_cast<CDocTemplate*>(m_templateList.RemoveHead());
++        if (type->m_bAutoDelete) delete type;
++    }
+ }
+-// Symbol: ?OpenDocumentFile@CDocManager@@UEAAPEAVCDocument@@PEB_WH@Z
+-extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocManager__UEAAPEAVCDocument__PEB_WH_Z(
+-    CDocManager* pThis, const wchar_t* pathName, int bMakeVisible) {
+-    if (!pThis) return nullptr;
+-    return OpenWithTemplates(g_docManagerStates[pThis].templates, pathName, bMakeVisible);
++CRuntimeClass* CDocManager::GetRuntimeClass() const { return &g_classCDocManager; }
++
++void CDocManager::AddDocTemplate(CDocTemplate* type) {
++    if (!type) return;
++    type->LoadTemplate();
++    m_templateList.AddTail(type);
++}
++void* CDocManager::GetFirstDocTemplatePosition() const { return m_templateList.GetHeadPosition().pNode; }
++CDocTemplate* CDocManager::GetNextDocTemplate(void*& position) const {
++    CPtrList::POSITION current;
++    current.pNode = static_cast<decltype(current.pNode)>(position);
++    auto* type = static_cast<CDocTemplate*>(m_templateList.GetNext(current));
++    position = current.pNode;
++    return type;
+ }
+-// Symbol: ?OnFileNew@CDocManager@@UEAAXXZ
+-extern "C" void MS_ABI impl__OnFileNew_CDocManager__UEAAXXZ(CDocManager* pThis) {
+-    if (!pThis) return;
+-    (void)OpenWithTemplates(g_docManagerStates[pThis].templates, nullptr, TRUE);
++
++BOOL CDocManager::SaveAllModified() {
++    BOOL saved = TRUE;
++    ForEachTemplate([&saved](CDocTemplate& type) { saved = saved && type.SaveAllModified(); });
++    return saved;
++}
++void CDocManager::CloseAllDocuments(BOOL endSession) {
++    ForEachTemplate([endSession](CDocTemplate& type) { type.CloseAllDocuments(endSession); });
++}
++int CDocManager::GetOpenDocumentCount() {
++    int count = 0;
++    ForEachTemplate([&count](CDocTemplate& type) { count += CountTemplateDocuments(&type); });
++    return count;
+ }
+-// Symbol: ?OnFileOpen@CDocManager@@UEAAXXZ
+-extern "C" void MS_ABI impl__OnFileOpen_CDocManager__UEAAXXZ(CDocManager* pThis) {
+-    if (!pThis) return;
+-    CFileDialog dlg(
+-        TRUE, nullptr, nullptr, OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST, nullptr, nullptr);
+-    if (dlg.DoModal() != IDOK) {
++
++void CDocManager::OnFileNew() {
++    if (m_templateList.IsEmpty()) {
++        impl__AfxMessageBox__YAHIII_Z(CreateFailedText, MB_OK, UINT(-1));
+         return;
+     }
+-    (void)OpenWithTemplates(g_docManagerStates[pThis].templates, static_cast<const wchar_t*>(dlg.GetPathName()), TRUE);
++    auto* type = static_cast<CDocTemplate*>(m_templateList.GetHead());
++    if (m_templateList.GetCount() > 1) {
++        NewDocumentDialog dialog(m_templateList);
++        if (dialog.DoModal() != IDOK || !dialog.chosen) return;
++        type = dialog.chosen;
++    }
++    type->OpenDocumentFile(nullptr);
+ }
+-// Symbol: ?SaveAllModified@CDocManager@@UEAAHXZ
+-extern "C" int MS_ABI impl__SaveAllModified_CDocManager__UEAAHXZ(CDocManager* pThis) {
+-    if (!pThis) return TRUE;
+-    for (CDocTemplate* tpl : g_docManagerStates[pThis].templates) {
+-        if (!tpl->SaveAllModified()) return FALSE;
++
++void CDocManager::OnFileOpen() {
++    CString path;
++    if (DoPromptFileName(path, OpenFileTitle, OFN_HIDEREADONLY | OFN_FILEMUSTEXIST, TRUE, nullptr))
++        AfxGetApp()->OpenDocumentFile(path.GetString());
++}
++
++// The type that fits best, or the type of the document if the file is already open.
++CDocTemplate* CDocManager::FindTemplate(LPCWSTR path, CDocument*& open) {
++    CDocTemplate* best = nullptr;
++    int confidence = NoAttempt;
++    open = nullptr;
++    for (void* position = CDocManager::GetFirstDocTemplatePosition(); position;) {
++        auto* type = CDocManager::GetNextDocTemplate(position);
++        CDocument* document = nullptr;
++        const int match = type->MatchDocType(path, document);
++        if (match > confidence) {
++            confidence = match;
++            best = type;
++        }
++        if (match == AlreadyOpen) {
++            open = document;
++            break;
++        }
+     }
+-    return TRUE;
++    return best;
+ }
+-// Symbol: ?CloseAllDocuments@CDocManager@@UEAAXH@Z
+-extern "C" void MS_ABI impl__CloseAllDocuments_CDocManager__UEAAXH_Z(CDocManager* pThis, int bEndSession) {
+-    if (!pThis) return;
+-    for (CDocTemplate* tpl : g_docManagerStates[pThis].templates) {
+-        tpl->CloseAllDocuments(bEndSession);
++CDocTemplate* CDocManager::GetBestTemplate(LPCWSTR path) {
++    if (!path) AfxThrowInvalidArgException();
++    CDocument* open = nullptr;
++    return FindTemplate(path, open);
++}
++
++CDocument* CDocManager::OpenDocumentFile(LPCWSTR path) { return OpenDocumentFile(path, TRUE); }
++
++CDocument* CDocManager::OpenDocumentFile(LPCWSTR path, BOOL addToMRU) {
++    if (!path) AfxThrowInvalidArgException();
++    CString name(path);
++    if (!name.IsEmpty() && name[0] == L'"') name = name.Mid(1);
++    if (!name.IsEmpty() && name[name.GetLength() - 1] == L'"') name = name.Left(name.GetLength() - 1);
++    // One file has one spelling, so that the types find documents that are open already.
++    wchar_t full[MAX_PATH], target[MAX_PATH];
++    if (name.IsEmpty() || name.GetLength() >= MAX_PATH || !impl__AfxFullPath__YAHPEA_WPEB_W_Z(full, name.GetString())) return nullptr;
++    if (impl__AfxResolveShortcut__YAHPEAVCWnd__PEB_WPEA_WH_Z(AfxGetMainWnd(), full, target, MAX_PATH)) ::lstrcpynW(full, target, MAX_PATH);
++
++    CDocument* open = nullptr;
++    auto* type = FindTemplate(full, open);
++    if (open) {
++        Activate(*open);
++        return open;
++    }
++    if (!type) {
++        impl__AfxMessageBox__YAHIII_Z(OpenFailedText, MB_OK, UINT(-1));
++        return nullptr;
+     }
++    return type->OpenDocumentFile(full, addToMRU, TRUE);
+ }
+-// Symbol: ?DoPromptFileName@CDocManager@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z
+-extern "C" int MS_ABI impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
+-    CDocManager* pThis, CString* fileName, unsigned int idTitle, unsigned long flags, int bOpenFileDialog, CDocTemplate* pTemplate) {
+-    if (!fileName) return FALSE;
++
++BOOL CDocManager::DoPromptFileName(CString& path, UINT titleId, DWORD flags, BOOL open, CDocTemplate* single) {
+     // The types of documents that the list offers, and all files at the end.
+     std::vector<CDocTemplate*> types;
+-    if (pTemplate) types.push_back(pTemplate);
+-    else if (pThis) types = g_docManagerStates[pThis].templates;
+-    constexpr int kFilterName = 3, kFilterExtension = 4;   // CDocTemplate::DocStringIndex
++    if (single) types.push_back(single);
++    else ForEachTemplate([&types](CDocTemplate& type) { types.push_back(&type); });
+     std::wstring filter;
+     CString firstExtension;
+     const auto add = [&filter](const wchar_t* name, const wchar_t* pattern) {
+@@ -152,12 +243,12 @@
+         if (!pattern.empty()) add(name, pattern.c_str());
+     }
+     CString allFiles, title;
+-    allFiles.LoadString(0xf002);   // AFX_IDS_ALLFILTER
++    allFiles.LoadString(AllFilesFilter);
+     add(allFiles, L"*.*");
+-    title.LoadString(idTitle);
++    title.LoadString(titleId);
+ 
+-    CFileDialog dialog(bOpenFileDialog, nullptr, nullptr, flags, nullptr, nullptr);
+-    std::wstring name(static_cast<const wchar_t*>(*fileName));
++    CFileDialog dialog(open, nullptr, nullptr, flags, nullptr, nullptr);
++    std::wstring name(static_cast<const wchar_t*>(path));
+     name.resize((std::max)(name.size() + 1, static_cast<size_t>(MAX_PATH)));
+     auto& options = dialog.GetOFN();
+     options.lpstrFilter = filter.c_str();
+@@ -167,31 +258,115 @@
+     options.nMaxFile = static_cast<DWORD>(name.size());
+     if (!firstExtension.IsEmpty()) options.lpstrDefExt = firstExtension;
+     if (dialog.DoModal() != IDOK) return FALSE;
+-    *fileName = name.c_str();
++    path = name.c_str();
++    return TRUE;
++}
++
++BOOL CDocManager::OnDDECommand(LPWSTR text) {
++    auto* app = AfxGetApp();
++    if (!text || !app) return FALSE;
++    const ShellCommand command(text);
++    const wchar_t* file = command.arguments[0].GetString();
++    if (command.kind == ShellCommand::None) return FALSE;
++    if (command.kind == ShellCommand::Open) {
++        ShowForUser(*app);
++        app->OpenDocumentFile(file);
++        return TRUE;
++    }
++
++    const int openBefore = CDocManager::GetOpenDocumentCount();
++    auto* document = app->OpenDocumentFile(file, FALSE);
++    if (!document || !app->m_pMainWnd) return TRUE;
++    CCommandLineInfo info;
++    info.m_strFileName = file;
++    info.m_nShellCommand = CCommandLineInfo::FilePrint;
++    if (command.kind == ShellCommand::PrintTo) {
++        info.m_nShellCommand = CCommandLineInfo::FilePrintTo;
++        info.m_strPrinterName = command.arguments[1];
++        info.m_strDriverName = command.arguments[2];
++        info.m_strPortName = command.arguments[3];
++    }
++    auto* previous = std::exchange(app->m_pCmdInfo, &info);
++    ::SendMessageW(app->m_pMainWnd->GetSafeHwnd(), WM_COMMAND, PrintDirectCommand, 0);
++    app->m_pCmdInfo = previous;
++    // The document was opened for printing only.
++    if (CDocManager::GetOpenDocumentCount() > openBefore) document->OnCloseDocument();
+     return TRUE;
+ }
++
++void CDocManager::RegisterShellFileTypes(BOOL) { g_docManagerStates[this].shellFileTypesRegistered = true; }
++void CDocManager::UnregisterShellFileTypes() { g_docManagerStates.erase(this); }
++
++namespace {
++CDocManager& Manager(CDocManager* manager) {
++    if (!manager) AfxThrowInvalidArgException();
++    return *manager;
++}
++const CDocManager& Manager(const CDocManager* manager) { return Manager(const_cast<CDocManager*>(manager)); }
++}
++
++// Symbol: ??0CDocManager@@QEAA@XZ
++extern "C" void* MS_ABI impl___0CDocManager__QEAA_XZ(void* pThis) { return pThis ? ::new (pThis) CDocManager : nullptr; }
++// Symbol: ??1CDocManager@@UEAA@XZ
++extern "C" void MS_ABI impl___1CDocManager__UEAA_XZ(CDocManager* pThis) {
++    if (pThis) pThis->CDocManager::~CDocManager();
++}
++// Symbol: ?AddDocTemplate@CDocManager@@UEAAXPEAVCDocTemplate@@@Z
++extern "C" void MS_ABI impl__AddDocTemplate_CDocManager__UEAAXPEAVCDocTemplate___Z(CDocManager* pThis, CDocTemplate* pTemplate) {
++    Manager(pThis).CDocManager::AddDocTemplate(pTemplate);
++}
++// Symbol: ?GetBestTemplate@CDocManager@@UEAAPEAVCDocTemplate@@PEB_W@Z
++extern "C" CDocTemplate* MS_ABI impl__GetBestTemplate_CDocManager__UEAAPEAVCDocTemplate__PEB_W_Z(CDocManager* pThis, const wchar_t* pathName) {
++    return Manager(pThis).CDocManager::GetBestTemplate(pathName);
++}
++// Symbol: ?GetFirstDocTemplatePosition@CDocManager@@UEBAPEAU__POSITION@@XZ
++extern "C" void* MS_ABI impl__GetFirstDocTemplatePosition_CDocManager__UEBAPEAU__POSITION__XZ(const CDocManager* pThis) {
++    return Manager(pThis).CDocManager::GetFirstDocTemplatePosition();
++}
++// Symbol: ?GetNextDocTemplate@CDocManager@@UEBAPEAVCDocTemplate@@AEAPEAU__POSITION@@@Z
++extern "C" CDocTemplate* MS_ABI impl__GetNextDocTemplate_CDocManager__UEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(const CDocManager* pThis, void** pos) {
++    if (!pos || !*pos) AfxThrowInvalidArgException();
++    return Manager(pThis).CDocManager::GetNextDocTemplate(*pos);
++}
++// Symbol: ?GetOpenDocumentCount@CDocManager@@UEAAHXZ
++extern "C" int MS_ABI impl__GetOpenDocumentCount_CDocManager__UEAAHXZ(CDocManager* pThis) { return Manager(pThis).CDocManager::GetOpenDocumentCount(); }
++// Symbol: ?GetDocumentCount@CDocManager@@IEAAHXZ
++extern "C" int MS_ABI impl__GetDocumentCount_CDocManager__IEAAHXZ(CDocManager* pThis) { return Manager(pThis).CDocManager::GetOpenDocumentCount(); }
++// Symbol: ?GetRuntimeClass@CDocManager@@UEBAPEAUCRuntimeClass@@XZ
++extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocManager__UEBAPEAUCRuntimeClass__XZ(const CDocManager*) { return &g_classCDocManager; }
++// Symbol: ?GetThisClass@CDocManager@@SAPEAUCRuntimeClass@@XZ
++extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocManager__SAPEAUCRuntimeClass__XZ() { return &g_classCDocManager; }
++// Symbol: ?OpenDocumentFile@CDocManager@@UEAAPEAVCDocument@@PEB_W@Z
++extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocManager__UEAAPEAVCDocument__PEB_W_Z(CDocManager* pThis, const wchar_t* pathName) {
++    return Manager(pThis).CDocManager::OpenDocumentFile(pathName);
++}
++// Symbol: ?OpenDocumentFile@CDocManager@@UEAAPEAVCDocument@@PEB_WH@Z
++extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocManager__UEAAPEAVCDocument__PEB_WH_Z(CDocManager* pThis, const wchar_t* pathName, int bAddToMRU) {
++    return Manager(pThis).CDocManager::OpenDocumentFile(pathName, bAddToMRU);
++}
++// Symbol: ?OnFileNew@CDocManager@@UEAAXXZ
++extern "C" void MS_ABI impl__OnFileNew_CDocManager__UEAAXXZ(CDocManager* pThis) { Manager(pThis).CDocManager::OnFileNew(); }
++// Symbol: ?OnFileOpen@CDocManager@@UEAAXXZ
++extern "C" void MS_ABI impl__OnFileOpen_CDocManager__UEAAXXZ(CDocManager* pThis) { Manager(pThis).CDocManager::OnFileOpen(); }
++// Symbol: ?SaveAllModified@CDocManager@@UEAAHXZ
++extern "C" int MS_ABI impl__SaveAllModified_CDocManager__UEAAHXZ(CDocManager* pThis) { return Manager(pThis).CDocManager::SaveAllModified(); }
++// Symbol: ?CloseAllDocuments@CDocManager@@UEAAXH@Z
++extern "C" void MS_ABI impl__CloseAllDocuments_CDocManager__UEAAXH_Z(CDocManager* pThis, int bEndSession) {
++    Manager(pThis).CDocManager::CloseAllDocuments(bEndSession);
++}
++// Symbol: ?DoPromptFileName@CDocManager@@UEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z
++extern "C" int MS_ABI impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
++    CDocManager* pThis, CString* fileName, unsigned int idTitle, unsigned long flags, int bOpenFileDialog, CDocTemplate* pTemplate) {
++    if (!fileName) AfxThrowInvalidArgException();
++    return Manager(pThis).CDocManager::DoPromptFileName(*fileName, idTitle, flags, bOpenFileDialog, pTemplate);
++}
+ // Symbol: ?OnDDECommand@CDocManager@@UEAAHPEA_W@Z
+ extern "C" int MS_ABI impl__OnDDECommand_CDocManager__UEAAHPEA_W_Z(CDocManager* pThis, wchar_t* command) {
+-    if (!pThis || !command || !command[0]) return FALSE;
+-    const wchar_t* path = command;
+-    std::vector<std::wstring> tokens = TokenizeCommandLine(command);
+-    if (!tokens.empty()) {
+-        if (_wcsicmp(tokens[0].c_str(), L"open") == 0 && tokens.size() >= 2) {
+-            path = tokens[1].c_str();
+-        } else {
+-            path = tokens[0].c_str();
+-        }
+-    }
+-    return OpenWithTemplates(g_docManagerStates[pThis].templates, path, TRUE) ? TRUE : FALSE;
++    return Manager(pThis).CDocManager::OnDDECommand(command);
+ }
+ // Symbol: ?RegisterShellFileTypes@CDocManager@@UEAAXH@Z
+ extern "C" void MS_ABI impl__RegisterShellFileTypes_CDocManager__UEAAXH_Z(CDocManager* pThis, int bCompat) {
+-    if (!pThis) return;
+-    g_docManagerStates[pThis].shellFileTypesRegistered = true;
+-    (void)bCompat;
++    Manager(pThis).CDocManager::RegisterShellFileTypes(bCompat);
+ }
+ // Symbol: ?UnregisterShellFileTypes@CDocManager@@QEAAXXZ
+-extern "C" void MS_ABI impl__UnregisterShellFileTypes_CDocManager__QEAAXXZ(CDocManager* pThis) {
+-    if (!pThis) return;
+-    g_docManagerStates[pThis].shellFileTypesRegistered = false;
+-}
++extern "C" void MS_ABI impl__UnregisterShellFileTypes_CDocManager__QEAAXXZ(CDocManager* pThis) { Manager(pThis).UnregisterShellFileTypes(); }
+--- base/phase4/src/core/app/CSettingsStore.cpp	2026-12-25 03:01:38.335413194 +0000
++++ src/phase4/src/core/app/CSettingsStore.cpp	2026-12-25 03:10:07.984914417 +0000
+@@ -109,12 +109,13 @@
+     *bytes = nullptr;
+     *count = 0;
+     DWORD type = 0, size = 0;
+-    if (!name || !m_hKey || ::RegQueryValueExW(m_hKey, name, nullptr, &type, nullptr, &size) != ERROR_SUCCESS ||
+-        type != REG_BINARY) return FALSE;
++    if (!name || !m_hKey || ::RegQueryValueExW(m_hKey, name, nullptr, &type, nullptr, &size) != ERROR_SUCCESS)
++        return FALSE;
++    *count = size;
++    if (type != REG_BINARY || !size) return FALSE;
+     auto buffer = std::make_unique<BYTE[]>(size);
+     if (!Load(name, type, buffer.get(), size)) return FALSE;
+     *bytes = buffer.release();
+-    *count = size;
+     return TRUE;
+ }
+ 
+--- base/phase4/src/core/doc/CDocTemplate.cpp	2026-12-25 03:01:38.861071272 +0000
++++ src/phase4/src/core/doc/CDocTemplate.cpp	2026-12-25 03:41:42.632634343 +0000
+@@ -7,9 +7,14 @@
+ #include "detail/MDIClientSupport.h"
+ #include "detail/WindowCreationSupport.h"
+ #include "detail/VirtualCall.h"
++#include <shlwapi.h>
+ 
+ // Implementations this unit calls that are defined with their own class.
++extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t* first, const wchar_t* second);
++extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);
++extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);
+ extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis);
++extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
+ 
+ // Symbol: ??0CDocTemplate@@IEAA@IPEAUCRuntimeClass@@00@Z
+ extern "C" void* MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
+@@ -115,14 +120,13 @@
+ extern "C" int MS_ABI impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(
+     const CDocTemplate* pThis, CString* rString, int nID)
+ {
+-    return impl__GetDocString_CDocTemplate__UEBAHAEAVCString__H_Z(pThis, rString, nID);
++    return pThis && rString ? pThis->CDocTemplate::GetDocString(*rString, nID) : FALSE;
+ }
+ // Symbol: ?MatchDocType@CDocTemplate@@UEAA?AW4Confidence@1@PEB_WAEAPEAVCDocument@@@Z
+ extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAA_AW4Confidence_1_PEB_WAEAPEAVCDocument___Z(
+     CDocTemplate* pThis, const wchar_t* lpszPathName, CDocument*& rpDocMatch)
+ {
+-    return impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocument___Z(
+-        pThis, lpszPathName, rpDocMatch);
++    return pThis ? pThis->CDocTemplate::MatchDocType(lpszPathName, rpDocMatch) : 0;
+ }
+ // Symbol: ?GetRuntimeClass@CDocTemplate@@UEBAPEAUCRuntimeClass@@XZ
+ extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocTemplate__UEBAPEAUCRuntimeClass__XZ(const CDocTemplate*) { return &CDocTemplate::classCDocTemplate; }
+@@ -226,9 +230,7 @@
+ 
+ CDocTemplate::CDocTemplate(unsigned int id, CRuntimeClass* docClass,
+                            CRuntimeClass* frameClass, CRuntimeClass* viewClass)
+-    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {
+-    if (id) m_strDocStrings.LoadString(id);
+-}
++    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {}
+ CDocTemplate::CDocTemplate() = default;
+ CDocTemplate::~CDocTemplate() {
+     auto entry = g_templateExtraStates.find(this);
+@@ -266,11 +268,29 @@
+ 
+     return TRUE;
+ }
+-CDocument* CDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
++CDocument* CDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL visible) { return OpenDocumentFile(path, TRUE, visible); }
+ void CDocTemplate::InitialUpdateFrame(CFrameWnd* pFrame, CDocument* pDoc, int bMakeVisible) { impl__InitialUpdateFrame_CDocTemplate__UEAAXPEAVCFrameWnd__PEAVCDocument__H_Z(this, pFrame, pDoc, bMakeVisible); }
+ void CDocTemplate::SetDefaultTitle(CDocument* pDoc) { impl__SetDefaultTitle_CDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+-int CDocTemplate::GetDocString(CString& rString, int nID) const { return impl__GetDocString_CDocTemplate__UEBAHAEAVCString__H_Z(this, &rString, nID); }
+-int CDocTemplate::MatchDocType(const wchar_t* lpszPathName, CDocument*& rpDocMatch) { return impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocument___Z(this, lpszPathName, rpDocMatch); }
++// LoadTemplate read the texts; a derived class can have set others.
++int CDocTemplate::GetDocString(CString& rString, int nID) const {
++    return impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
++        rString, m_strDocStrings.GetString(), nID, L'\n');
++}
++int CDocTemplate::MatchDocType(LPCWSTR path, CDocument*& match) {
++    enum { YesAttemptForeign = 3, YesAttemptNative, YesAlreadyOpen };   // Confidence
++    match = nullptr;
++    if (!path) return YesAttemptForeign;
++    for (void* position = GetFirstDocPosition(); position;) {
++        CDocument* document = GetNextDoc(position);
++        if (!document || !impl__AfxComparePath__YAHPEB_W0_Z(document->GetPathName(), path)) continue;
++        match = document;
++        return YesAlreadyOpen;
++    }
++    CString extension;
++    if (GetDocString(extension, kFilterExt) && !extension.IsEmpty() &&
++        !::lstrcmpiW(::PathFindExtensionW(path), extension.GetString())) return YesAttemptNative;
++    return YesAttemptForeign;
++}
+ void* CDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(this); }
+ CDocument* CDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(this, rPos); }
+ 
+@@ -280,8 +300,42 @@
+     impl__CloseAllDocuments_CDocTemplate__UEAAXH_Z(this, endSession);
+ }
+ CDocument* CDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
+-    auto* document = OpenDocumentFile(path, visible);
+-    if (document && path && *path) document->SetPathName(path, addToMRU);
++    CDocument* document = CreateNewDocument();
++    if (!document) return nullptr;
++
++    // Destroying a frame that could not be created must not delete the document.
++    const BOOL autoDelete = std::exchange(document->m_bAutoDelete, FALSE);
++    CFrameWnd* frame = CreateNewFrame(document, nullptr);
++    document->m_bAutoDelete = autoDelete;
++    if (!frame) {
++        delete document;
++        return nullptr;
++    }
++
++    // The first frame of a single document application is its main window.
++    if (auto* app = AfxGetApp(); app && !app->m_pMainWnd && IsKindOf(RUNTIME_CLASS(CSingleDocTemplate)))
++        app->m_pMainWnd = frame;
++
++    // Closing the frame of a document that did not open deletes the document.
++    if (!path) {
++        SetDefaultTitle(document);
++        if (!visible) document->m_bEmbedded = TRUE;
++        if (!document->OnNewDocument()) {
++            frame->DestroyWindow();
++            return nullptr;
++        }
++    } else {
++        impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(this);
++        const BOOL opened = document->OnOpenDocument(path);
++        impl__EndWaitCursor_CCmdTarget__QEAAXXZ(this);
++        if (!opened) {
++            frame->DestroyWindow();
++            return nullptr;
++        }
++        document->SetPathName(path, addToMRU);
++        document->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
++    }
++    InitialUpdateFrame(frame, document, visible);
+     return document;
+ }
+ void CDocTemplate::OnIdle() { impl__OnIdle_CDocTemplate__UEAAXXZ(this); }
+--- base/phase4/src/core/doc/CMultiDocTemplate.cpp	2026-12-25 03:01:38.882446347 +0000
++++ src/phase4/src/core/doc/CMultiDocTemplate.cpp	2026-12-25 03:41:03.973302379 +0000
+@@ -38,22 +38,17 @@
+ extern "C" void MS_ABI impl___1CMultiDocTemplate__UEAA_XZ(CMultiDocTemplate* pThis) {
+     if (pThis) pThis->CMultiDocTemplate::~CMultiDocTemplate();
+ }
+-// OpenDocumentFile (CMultiDocTemplate override)
+ // Symbol: ?OpenDocumentFile@CMultiDocTemplate@@UEAAPEAVCDocument@@PEB_WH@Z
+ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
+     CMultiDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
+ {
+-    // MDI always creates a new document
+-    return impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
+-        pThis, lpszPathName, bMakeVisible);
++    return pThis ? pThis->CMultiDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible) : nullptr;
+ }
+ // Symbol: ?OpenDocumentFile@CMultiDocTemplate@@UEAAPEAVCDocument@@PEB_WHH@Z
+ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WHH_Z(
+-    CMultiDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible, int bAddToMRU)
++    CMultiDocTemplate* pThis, const wchar_t* lpszPathName, int bAddToMRU, int bMakeVisible)
+ {
+-    (void)bAddToMRU;
+-    return impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
+-        pThis, lpszPathName, bMakeVisible);
++    return pThis ? pThis->CMultiDocTemplate::OpenDocumentFile(lpszPathName, bAddToMRU, bMakeVisible) : nullptr;
+ }
+ // Symbol: ?AddDocument@CMultiDocTemplate@@UEAAXPEAVCDocument@@@Z
+ extern "C" void MS_ABI impl__AddDocument_CMultiDocTemplate__UEAAXPEAVCDocument___Z(
+@@ -120,7 +115,7 @@
+     if (m_hMenuShared) ::DestroyMenu(m_hMenuShared);
+     if (m_hAccelTable) ::DestroyAcceleratorTable(m_hAccelTable);
+ }
+-CDocument* CMultiDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
++CDocument* CMultiDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL visible) { return OpenDocumentFile(path, TRUE, visible); }
+ void CMultiDocTemplate::AddDocument(CDocument* pDoc) { impl__AddDocument_CMultiDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+ void CMultiDocTemplate::RemoveDocument(CDocument* pDoc) { impl__RemoveDocument_CMultiDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+ void* CMultiDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CMultiDocTemplate__UEBAPEAU__POSITION__XZ(this); }
+--- base/phase4/src/core/doc/CSingleDocTemplate.cpp	2026-12-25 03:01:38.888832010 +0000
++++ src/phase4/src/core/doc/CSingleDocTemplate.cpp	2026-12-25 03:42:51.928710919 +0000
+@@ -19,52 +19,17 @@
+ extern "C" void MS_ABI impl___1CSingleDocTemplate__UEAA_XZ(CSingleDocTemplate* pThis) {
+     if (pThis) pThis->CSingleDocTemplate::~CSingleDocTemplate();
+ }
+-// OpenDocumentFile (CSingleDocTemplate override)
+ // Symbol: ?OpenDocumentFile@CSingleDocTemplate@@UEAAPEAVCDocument@@PEB_WH@Z
+ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
+     CSingleDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
+ {
+-    if (!pThis) return nullptr;
+-
+-    // In SDI, we reuse the existing document
+-    if (pThis->m_pOnlyDoc) {
+-        if (!pThis->m_pOnlyDoc->SaveModified()) {
+-            return nullptr;
+-        }
+-        pThis->m_pOnlyDoc->DeleteContents();
+-
+-        if (lpszPathName) {
+-            if (!pThis->m_pOnlyDoc->OnOpenDocument(lpszPathName)) {
+-                return nullptr;
+-            }
+-            pThis->m_pOnlyDoc->SetPathName(lpszPathName);
+-            pThis->m_pOnlyDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
+-        } else {
+-            if (!pThis->m_pOnlyDoc->OnNewDocument()) {
+-                return nullptr;
+-            }
+-            pThis->SetDefaultTitle(pThis->m_pOnlyDoc);
+-        }
+-
+-        if (!pThis->m_pOnlyDoc->GetFirstViewPosition()) {
+-            CFrameWnd* pFrame = pThis->CreateNewFrame(pThis->m_pOnlyDoc, nullptr);
+-            if (pFrame) {
+-                pThis->InitialUpdateFrame(pFrame, pThis->m_pOnlyDoc, bMakeVisible);
+-            }
+-        }
+-
+-        return pThis->m_pOnlyDoc;
+-    }
+-
+-    return pThis->CDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible);
++    return pThis ? pThis->CSingleDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible) : nullptr;
+ }
+ // Symbol: ?OpenDocumentFile@CSingleDocTemplate@@UEAAPEAVCDocument@@PEB_WHH@Z
+ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WHH_Z(
+-    CSingleDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible, int bAddToMRU)
++    CSingleDocTemplate* pThis, const wchar_t* lpszPathName, int bAddToMRU, int bMakeVisible)
+ {
+-    (void)bAddToMRU;
+-    return impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
+-        pThis, lpszPathName, bMakeVisible);
++    return pThis ? pThis->CSingleDocTemplate::OpenDocumentFile(lpszPathName, bAddToMRU, bMakeVisible) : nullptr;
+ }
+ // AddDocument (CSingleDocTemplate override)
+ // Symbol: ?AddDocument@CSingleDocTemplate@@UEAAXPEAVCDocument@@@Z
+@@ -116,7 +81,7 @@
+ CSingleDocTemplate::~CSingleDocTemplate() {
+     if (m_pOnlyDoc) m_pOnlyDoc->m_pDocTemplate = nullptr;
+ }
+-CDocument* CSingleDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
++CDocument* CSingleDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL visible) { return OpenDocumentFile(path, TRUE, visible); }
+ void CSingleDocTemplate::AddDocument(CDocument* pDoc) { impl__AddDocument_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+ void CSingleDocTemplate::RemoveDocument(CDocument* pDoc) { impl__RemoveDocument_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+ void* CSingleDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CSingleDocTemplate__UEBAPEAU__POSITION__XZ(this); }
+@@ -124,5 +89,39 @@
+ void CSingleDocTemplate::SetDefaultTitle(CDocument* pDoc) { impl__SetDefaultTitle_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
+ 
+ CDocument* CSingleDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
+-    return CDocTemplate::OpenDocumentFile(path, addToMRU, visible);
++    CDocument* document = m_pOnlyDoc;
++    if (!document) return CDocTemplate::OpenDocumentFile(path, addToMRU, visible);
++
++    // The program has one document, which shows the new contents in its frame.
++    if (!document->SaveModified()) return nullptr;
++    void* position = document->GetFirstViewPosition();
++    CView* view = position ? document->GetNextView(position) : nullptr;
++    CFrameWnd* frame = view ? view->GetParentFrame() : static_cast<CFrameWnd*>(AfxGetMainWnd());
++
++    if (!path) {
++        SetDefaultTitle(document);
++        if (!visible) document->m_bEmbedded = TRUE;
++        if (!document->OnNewDocument()) return nullptr;
++    } else {
++        const BOOL wasModified = document->IsModified();
++        document->SetModifiedFlag(FALSE);
++        CWinApp* app = AfxGetApp();
++        if (app) app->DoWaitCursor(1);
++        const BOOL opened = document->OnOpenDocument(path);
++        if (app) app->DoWaitCursor(-1);
++        if (!opened) {
++            if (document->IsModified()) {
++                // Some of the contents are gone, so the user goes on with an empty document.
++                SetDefaultTitle(document);
++                document->OnNewDocument();
++            } else {
++                document->SetModifiedFlag(wasModified);
++            }
++            return nullptr;
++        }
++        document->SetPathName(path, addToMRU);
++        document->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
++    }
++    if (frame) InitialUpdateFrame(frame, document, visible);
++    return document;
+ }
+--- base/phase4/src/detail/CWinAppSupport.cpp	2026-12-25 03:01:40.704873604 +0000
++++ src/phase4/src/detail/CWinAppSupport.cpp	2026-12-25 03:43:55.429185597 +0000
+@@ -187,14 +187,6 @@
+     }
+     return tokens;
+ }
+-CDocument* OpenWithTemplates(const std::vector<CDocTemplate*>& templates, const wchar_t* path, int makeVisible) {
+-    for (CDocTemplate* tpl : templates) {
+-        if (tpl == nullptr) continue;
+-        CDocument* doc = tpl->OpenDocumentFile(path, makeVisible);
+-        if (doc != nullptr) return doc;
+-    }
+-    return nullptr;
+-}
+ HCURSOR GetWaitCursorHandle() {
+     static HCURSOR s_wait = ::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_WAIT));
+     return s_wait;
+--- base/phase4/src/detail/CWinAppSupport.h	2026-12-25 03:01:40.707361630 +0000
++++ src/phase4/src/detail/CWinAppSupport.h	2026-12-25 03:43:55.429023799 +0000
+@@ -318,23 +318,18 @@
+ 
+ namespace openmfc { namespace detail { namespace cwinapp {
+ struct DocManagerState {
+-    std::vector<CDocTemplate*> templates;
+     bool shellFileTypesRegistered = false;
+ };
+ } } }
+ 
+ namespace openmfc { namespace detail { namespace cwinapp {
+ struct AppRuntimeState {
+-    std::vector<CDocTemplate*> templates;
+     std::unordered_map<std::wstring, unsigned int> profileInts;
+     std::unordered_map<std::wstring, std::wstring> profileStrings;
+     std::unordered_map<std::wstring, std::vector<unsigned char>> profileBinary;
+     std::wstring appId;
+     bool shellOpenEnabled = false;
+     bool d2dEnabled = false;
+-    HGLOBAL printerDevMode = nullptr;
+-    HGLOBAL printerDevNames = nullptr;
+-    int selectedPrinter = 0;
+ };
+ } } }
+ 
+@@ -403,9 +398,6 @@
+ std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine);
+ } } }
+ 
+-namespace openmfc { namespace detail { namespace cwinapp {
+-CDocument* OpenWithTemplates(const std::vector<CDocTemplate*>& templates, const wchar_t* path, int makeVisible);
+-} } }
+ 
+ 
+ 
+--- base/phase4/src/detail/DocManager.h	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/detail/DocManager.h	2026-12-25 03:40:18.069609673 +0000
+@@ -0,0 +1,37 @@
++#pragma once
++// CDocManager of afxwin.h: the document types of the program. Programs derive from it.
++#include "openmfc/afxwin.h"
++
++class CDocManager : public CObject {
++public:
++    CDocManager() = default;
++    ~CDocManager() override;
++    CRuntimeClass* GetRuntimeClass() const override;
++
++    virtual void AddDocTemplate(CDocTemplate* type);
++    virtual void* GetFirstDocTemplatePosition() const;
++    virtual CDocTemplate* GetNextDocTemplate(void*& position) const;
++    virtual void RegisterShellFileTypes(BOOL compatibility);
++    void UnregisterShellFileTypes();
++    virtual CDocument* OpenDocumentFile(LPCWSTR path);
++    virtual CDocument* OpenDocumentFile(LPCWSTR path, BOOL addToMRU);
++    virtual BOOL SaveAllModified();
++    virtual void CloseAllDocuments(BOOL endSession);
++    virtual int GetOpenDocumentCount();
++    virtual CDocTemplate* GetBestTemplate(LPCWSTR path);
++    virtual BOOL DoPromptFileName(CString& path, UINT title, DWORD flags, BOOL open, CDocTemplate* type);
++    virtual BOOL OnDDECommand(LPWSTR command);
++    virtual void OnFileNew();
++    virtual void OnFileOpen();
++
++private:
++    template<class Visitor>
++    void ForEachTemplate(Visitor visit) const {
++        for (void* position = CDocManager::GetFirstDocTemplatePosition(); position;) visit(*CDocManager::GetNextDocTemplate(position));
++    }
++    CDocTemplate* FindTemplate(LPCWSTR path, CDocument*& open);
++
++    CPtrList m_templateList;
++};
++
++inline CDocManager* DocManager(const CWinApp* app) { return app ? static_cast<CDocManager*>(app->m_pDocManager) : nullptr; }
+--- base/phase4/src/detail/MouseManager.h	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/detail/MouseManager.h	2026-12-25 03:09:17.019843997 +0000
+@@ -0,0 +1,31 @@
++#pragma once
++// CMouseManager of afxmousemanager.h: the views of the program and the command
++// of a double click in each of them.
++#include "openmfc/afxwin.h"
++#include "detail/NativeMap.h"
++
++class CMouseManager : public CObject {
++public:
++    CMouseManager();
++    ~CMouseManager() override;
++    CRuntimeClass* GetRuntimeClass() const override;
++    void Serialize(CArchive& ar) override;
++
++    BOOL AddView(int iViewId, UINT uiViewNameResId, UINT uiIconId = 0);
++    BOOL AddView(int iId, LPCWSTR lpszViewName, UINT uiIconId = 0);
++    UINT GetViewDblClickCommand(int iId) const;
++    BOOL LoadState(LPCWSTR lpszProfileName = nullptr);
++    BOOL SaveState(LPCWSTR lpszProfileName = nullptr);
++    void GetViewNames(CStringList& listOfNames) const;
++    int GetViewIdByName(LPCWSTR lpszName) const;
++    UINT GetViewIconId(int iViewId) const;
++    void SetCommandForDblClk(int iViewId, UINT uiCmd);
++
++private:
++    openmfc::detail::NativeMap<CString, LPCWSTR, int> m_ViewsNames;
++    openmfc::detail::NativeMap<int, int, UINT> m_ViewsToCommands;
++    openmfc::detail::NativeMap<int, int, UINT> m_ViewsToIcons;
++};
++
++// The only manager of the program, or null.
++CMouseManager* AfxMouseManager();
+--- base/phase4/src/detail/NativeMap.h	1970-01-01 00:00:00.000000000 +0000
++++ src/phase4/src/detail/NativeMap.h	2026-12-25 03:09:26.235502538 +0000
+@@ -0,0 +1,127 @@
++#pragma once
++// The CMap template of afxtempl.h, for members of exported classes. A program
++// that derives from such a class works on the same objects with its own copy of
++// the template, so the members and associations have the order of that header.
++#include "openmfc/afx.h"
++#include "detail/CPlexSupport.h"
++#include <cstdlib>
++#include <cstring>
++#include <new>
++
++extern "C" CPlex* MS_ABI impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(CPlex**, unsigned __int64, unsigned __int64);
++extern "C" void MS_ABI impl__FreeDataChain_CPlex__QEAAXXZ(CPlex*);
++extern "C" unsigned int MS_ABI impl____HashKey_PEB_W__YAIPEB_W_Z(const wchar_t*);
++
++namespace openmfc::detail {
++
++inline UINT HashMapKey(int key) {
++    const auto parts = std::ldiv(key, 127773);
++    const long hash = 16807 * parts.rem - 2836 * parts.quot;
++    return static_cast<UINT>(hash < 0 ? hash + 2147483647 : hash);
++}
++inline UINT HashMapKey(LPCWSTR key) { return impl____HashKey_PEB_W__YAIPEB_W_Z(key); }
++inline bool SameMapKey(int stored, int key) { return stored == key; }
++inline bool SameMapKey(const CString& stored, LPCWSTR key) { return std::wcscmp(stored.GetString(), key) == 0; }
++
++template<class Key, class KeyArgument, class Value>
++class NativeMap : public CObject {
++public:
++    struct Association {
++        Key key;
++        Value value;
++        Association* pNext;
++        UINT nHashValue;
++    };
++
++    NativeMap() = default;
++    ~NativeMap() override { RemoveAll(); }
++    NativeMap(const NativeMap&) = delete;
++    NativeMap& operator=(const NativeMap&) = delete;
++
++    INT_PTR GetCount() const { return m_nCount; }
++
++    const Association* Find(KeyArgument key) const {
++        if (!m_pHashTable) return nullptr;
++        const UINT hash = HashMapKey(key);
++        for (auto* item = m_pHashTable[hash % m_nHashTableSize]; item; item = item->pNext)
++            if (item->nHashValue == hash && SameMapKey(item->key, key)) return item;
++        return nullptr;
++    }
++
++    void SetAt(KeyArgument key, const Value& value) {
++        if (auto* item = const_cast<Association*>(Find(key))) {
++            item->value = value;
++            return;
++        }
++        if (!m_pHashTable) m_pHashTable = new Association*[m_nHashTableSize]{};
++        if (!m_pFreeList) AddBlock();
++        auto* item = m_pFreeList;
++        auto* rest = item->pNext;
++        const UINT hash = HashMapKey(key);
++        auto*& bucket = m_pHashTable[hash % m_nHashTableSize];
++        ::new (static_cast<void*>(item)) Association{Key(key), value, bucket, hash};
++        m_pFreeList = rest;
++        bucket = item;
++        ++m_nCount;
++    }
++
++    BOOL RemoveKey(KeyArgument key) {
++        if (!m_pHashTable) return FALSE;
++        const UINT hash = HashMapKey(key);
++        for (auto** link = &m_pHashTable[hash % m_nHashTableSize]; *link; link = &(*link)->pNext) {
++            auto* item = *link;
++            if (item->nHashValue != hash || !SameMapKey(item->key, key)) continue;
++            *link = item->pNext;
++            item->~Association();
++            item->pNext = m_pFreeList;
++            m_pFreeList = item;
++            if (!--m_nCount) RemoveAll();
++            return TRUE;
++        }
++        return FALSE;
++    }
++
++    void RemoveAll() {
++        if (m_pHashTable) {
++            for (UINT i = 0; i < m_nHashTableSize; ++i)
++                for (auto* item = m_pHashTable[i]; item;) {
++                    auto* next = item->pNext;
++                    item->~Association();
++                    item = next;
++                }
++            delete[] m_pHashTable;
++            m_pHashTable = nullptr;
++        }
++        m_nCount = 0;
++        m_pFreeList = nullptr;
++        if (m_pBlocks) impl__FreeDataChain_CPlex__QEAAXXZ(m_pBlocks);
++        m_pBlocks = nullptr;
++    }
++
++    // In the order of GetNextAssoc. The function must not change the map.
++    template<class Function>
++    void ForEach(Function&& function) const {
++        if (!m_pHashTable) return;
++        for (UINT i = 0; i < m_nHashTableSize; ++i)
++            for (const auto* item = m_pHashTable[i]; item; item = item->pNext) function(item->key, item->value);
++    }
++
++private:
++    void AddBlock() {
++        auto* block = impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(&m_pBlocks, m_nBlockSize, sizeof(Association));
++        auto* items = static_cast<Association*>(block->data());
++        for (INT_PTR i = m_nBlockSize - 1; i >= 0; --i) {
++            items[i].pNext = m_pFreeList;
++            m_pFreeList = &items[i];
++        }
++    }
++
++    Association** m_pHashTable = nullptr;
++    UINT m_nHashTableSize = 17;
++    INT_PTR m_nCount = 0;
++    Association* m_pFreeList = nullptr;
++    CPlex* m_pBlocks = nullptr;
++    INT_PTR m_nBlockSize = 10;
++};
++
++}
+--- base/phase4/src/featurepack/customize/CMFCToolBarsCustomizeDialog.cpp	2026-12-25 03:01:42.710224753 +0000
++++ src/phase4/src/featurepack/customize/CMFCToolBarsCustomizeDialog.cpp	2026-12-25 03:22:42.458030452 +0000
+@@ -864,3 +864,7 @@
+     return sheet && sheet->IsKindOf(impl__GetThisClass_CMFCToolBarsCustomizeDialog__SAPEAUCRuntimeClass__XZ()) &&
+         (Self(sheet)->m_uiFlags & FlagTextLabels) != 0;
+ }
++UINT OpenMfcCustomizeFlags(CWnd* sheet) {
++    return sheet && sheet->IsKindOf(impl__GetThisClass_CMFCToolBarsCustomizeDialog__SAPEAUCRuntimeClass__XZ())
++        ? Self(sheet)->m_uiFlags : 0;
++}
+--- base/phase4/src/openmfc.rc	2026-12-25 03:01:21.000000000 +0000
++++ src/phase4/src/openmfc.rc	2026-12-25 03:23:54.108818817 +0000
+@@ -207,7 +207,7 @@
+     16105 "Close"
+     16106 "Default Menu"
+     16107 "The menu that is shown while no document is open."
+-    16108 "No shortcut menu is selected."
++    16108 "(No shortcut menu)"
+     16109 "Delete the toolbar '%Ts'?"
+     16110 "All Commands"
+     16111 "All your changes will be lost! Do you really want to reset the toolbar '%Ts'?"
+@@ -589,3 +589,233 @@
+     LTEXT "",          204,   8, 50, 184, 9
+     PUSHBUTTON "Cancel", 2,  75, 70,  50, 14
+ END
++
++// ---------------------------------------------------------------------------
++// Dialogs of the feature pack, under the public identifiers of
++// afxribbonres.h. A program replaces one by defining the same dialog.
++#define PAGE_STYLE     0x40C00000L    // WS_CHILD | WS_CAPTION
++#define DIALOG_STYLE   0x80C800C0L    // WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_SETFONT
++#define SIZABLE_STYLE  0x80CC0040L    // WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_SETFONT
++#define TAB            0x00010000L    // WS_TABSTOP
++#define GROUP_TAB      0x00030000L    // WS_GROUP | WS_TABSTOP
++#define OFF            0x08000000L    // WS_DISABLED
++#define SCROLL         0x00200000L    // WS_VSCROLL
++#define SUNKEN         0x00020000L    // WS_EX_STATICEDGE
++#define PICTURE_BUTTON "BUTTON", 0x5001000BL    // BS_OWNERDRAW, drawn by CMFCButton
++#define LINE           "STATIC", 0x50000010L    // SS_ETCHEDHORZ
++#define ICON_FIELD     "STATIC", 0x50000003L    // SS_ICON
++#define LIST_STYLE     0x50210101L    // WS_VSCROLL, WS_TABSTOP, LBS_NOTIFY, LBS_NOINTEGRALHEIGHT
++#define COMBO_STYLE    0x50210003L    // CBS_DROPDOWNLIST with WS_VSCROLL and WS_TABSTOP
++
++// Commands, IDD_AFXBARRES_PROPPAGE1. Commands are dragged from the right list.
++16104 DIALOG 0, 0, 260, 182
++STYLE PAGE_STYLE
++CAPTION "Commands"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "&Categories:", -1,             8,   8,  90,  9
++    CONTROL "", 16601, "LISTBOX", LIST_STYLE,          8,  19,  90, 112, 0x200
++    LTEXT "Co&mmands:", -1,             106,   8, 146,  9
++    CONTROL "", 16602, "LISTBOX", LIST_STYLE | 0x60, 106,  19, 146, 112, 0x200    // LBS_OWNERDRAWVARIABLE | LBS_HASSTRINGS
++    LTEXT "Description:", -1,             8, 139, 244,  9
++    LTEXT "", 16603,                      8, 150, 244, 26
++END
++
++// Tools, IDD_AFXBARRES_PROPPAGE7. The page replaces the first control by a list.
++16928 DIALOG 0, 0, 260, 182
++STYLE PAGE_STYLE
++CAPTION "Tools"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    CONTROL "&Menu contents:", 16921, "STATIC", 0x50030000L, 8, 8, 244, 104
++    LTEXT "C&ommand:", -1,                8, 122,  62,  9
++    EDITTEXT 16922,                      72, 119, 162, 13, OFF | 0x80    // ES_AUTOHSCROLL
++    PUSHBUTTON "...", 16923,            238, 119,  14, 13, OFF
++    LTEXT "&Arguments:", -1,              8, 140,  62,  9
++    EDITTEXT 16924,                      72, 137, 162, 13, OFF | 0x80
++    CONTROL "", 16989, PICTURE_BUTTON | OFF, 238, 137, 14, 13
++    LTEXT "&Initial directory:", -1,      8, 158,  62,  9
++    EDITTEXT 16925,                      72, 155, 162, 13, OFF | 0x80
++    CONTROL "", 16997, PICTURE_BUTTON | OFF, 238, 155, 14, 13
++END
++
++// Keyboard, IDD_AFXBARRES_PROPPAGE5
++16136 DIALOG 0, 0, 260, 182
++STYLE PAGE_STYLE
++CAPTION "Keyboard"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "C&ategory:", -1,               8,   8, 118,  9
++    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,        8,  18, 118, 120
++    LTEXT "Co&mmands:", -1,               8,  38, 118,  9
++    CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x2,    8,  48, 118,  82, 0x200    // LBS_SORT
++    LTEXT "Description:", -1,             8, 136, 118,  9
++    LTEXT "", 16514,                      8, 147, 118, 28
++    LTEXT "&Set accelerator for:", -1,  134,   8, 118,  9
++    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,      134,  18, 118, 120
++    LTEXT "C&urrent keys:", -1,         134,  38, 118,  9
++    CONTROL "", 16643, "LISTBOX", LIST_STYLE | 0x2,  134,  48, 118,  36, 0x200
++    LTEXT "Press &new shortcut key:", -1, 134, 90, 118, 9
++    EDITTEXT 16644,                     134, 100, 118, 13, 0x80
++    LTEXT "Assigned to:", 16528,        134, 118, 118,  9, NOT 0x10000000L    // not WS_VISIBLE
++    LTEXT "", 16527,                    134, 128,  96, 18
++    CONTROL "", 16526, ICON_FIELD,      232, 118,  20, 20
++    PUSHBUTTON "Assi&gn", 16645,        134, 146,  56, 14, TAB | OFF
++    PUSHBUTTON "&Remove", 16646,        196, 146,  56, 14, TAB | OFF
++    PUSHBUTTON "Rese&t All...", 16647,  134, 163, 118, 14
++END
++
++// Menu, IDD_AFXBARRES_PROPPAGE3
++16134 DIALOG 0, 0, 260, 182
++STYLE PAGE_STYLE
++CAPTION "Menu"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    GROUPBOX "Menus of the application", -1,  8,   4, 244,  62
++    LTEXT "&Show menus for:", -1,        16,  16,  96,  9
++    CONTROL "", 16621, "COMBOBOX", COMBO_STYLE,       16,  26,  96, 120
++    PUSHBUTTON "&Reset", 16624,          16,  45,  56, 14
++    CONTROL "", 16507, ICON_FIELD,      122,  24,  20, 20
++    LTEXT "", 16506,                    150,  16,  94, 44
++    GROUPBOX "Shortcut menus", 16520,     8,  70, 244,  62
++    LTEXT "Select &shortcut menu:", 16508, 16, 82, 96,  9, OFF
++    CONTROL "", 16622, "COMBOBOX", COMBO_STYLE | OFF | 0x100, 16, 92, 96, 120    // CBS_SORT
++    PUSHBUTTON "R&eset", 16623,          16, 111,  56, 14, TAB | OFF
++    LTEXT "Select a shortcut menu, change it in the window that opens, and close that window.",
++                             16519,     122,  82, 122, 44
++    LTEXT "Menu &animations:", 16543,     8, 142,  62,  9
++    CONTROL "", 16625, "COMBOBOX", COMBO_STYLE,       72, 140,  80, 80
++    AUTOCHECKBOX "Menu sha&dows", 16626, 164, 141, 88, 10
++END
++
++// Mouse, IDD_AFXBARRES_PROPPAGE4
++16135 DIALOG 0, 0, 260, 182
++STYLE PAGE_STYLE
++CAPTION "Mouse"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "Select a &view:", -1,          8,   8,  90,  9
++    // LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER | LVS_NOSORTHEADER
++    CONTROL "", 16631, "SysListView32", 0x5001C00DL,   8,  19,  90, 155, 0x200
++    GROUPBOX "Double click", -1,        106,   4, 146, 170
++    CONTROL "&Nothing happens", 16632, "BUTTON", 0x50030009L, 114, 17, 130, 10    // BS_AUTORADIOBUTTON
++    CONTROL "&Use double click for this command:", 16633, "BUTTON", 0x50000009L, 114, 30, 130, 10
++    CONTROL "", 16634, "LISTBOX", LIST_STYLE | OFF | 0x2, 114,  44, 130,  96, 0x200
++    LTEXT "", 16514,                    114, 145, 130, 24, OFF, SUNKEN
++END
++
++// Options, IDD_AFXBARRES_PROPPAGE6. The page shows the lower part for menus.
++16137 DIALOG 0, 0, 260, 182
++STYLE PAGE_STYLE
++CAPTION "Options"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "Toolbars", -1,                 8,   8,  40,  9
++    CONTROL "", -1, LINE,                50,  12, 202,  1
++    AUTOCHECKBOX "Show Screen&Tips on toolbars", 16651,        16, 24, 236, 10
++    AUTOCHECKBOX "Show shortcut &keys in ScreenTips", 16652,   28, 38, 224, 10
++    AUTOCHECKBOX "&Large icons", 16653,                        16, 52, 236, 10, NOT 0x10000000L | TAB | OFF
++    LTEXT "Personalized menus", 16538,                          8, 74,  72, 9, NOT 0x10000000L | OFF
++    CONTROL "", 16539, "STATIC", 0x48000010L,                  82, 78, 170, 1
++    AUTOCHECKBOX "Me&nus show recently used commands first", 16655, 16, 90, 236, 10, NOT 0x10000000L | TAB | OFF
++    AUTOCHECKBOX "Show f&ull menus after a short delay", 16656, 28, 104, 224, 10, NOT 0x10000000L | TAB | OFF
++    PUSHBUTTON "&Reset my usage data", 16657,                  16, 120, 100, 14, NOT 0x10000000L | TAB | OFF
++END
++
++// Keyboard map, IDD_AFXBARRES_KEYMAP
++16982 DIALOG 0, 0, 340, 210
++STYLE SIZABLE_STYLE
++CAPTION "Keyboard Map"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    CONTROL "", 16990, PICTURE_BUTTON,    8,   6,  18, 16
++    CONTROL "", 16991, PICTURE_BUTTON,   29,   6,  18, 16
++    LTEXT "&Category:", -1,              56,  10,  36,  9
++    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,       94,   8,  74, 120
++    LTEXT "Show &accelerators for:", 16996, 176, 10,  80,  9
++    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,      258,   8,  74, 120
++    CONTROL "", 16526, ICON_FIELD | 0x40000000L, 310, 24,  20, 20
++    CONTROL "", 16992, "SysListView32", 0x50010001L,   8,  28, 324, 174, 0x200    // LVS_REPORT
++END
++
++// Windows, IDD_AFXBARRES_WINDOWS_DLG
++16927 DIALOG 0, 0, 270, 190
++STYLE DIALOG_STYLE
++CAPTION "Windows"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "&Select window:", -1,          8,   8, 176,  9
++    // LBS_EXTENDEDSEL, LBS_USETABSTOPS, LBS_HASSTRINGS, LBS_OWNERDRAWFIXED and LBS_SORT
++    CONTROL "", 16923, "LISTBOX", LIST_STYLE | 0x8D2,  8,  19, 176, 163, 0x200
++    DEFPUSHBUTTON "&Activate", 16920,   192,  19,  70, 14, TAB
++    PUSHBUTTON "OK", 1,                 192,  36,  70, 14
++    PUSHBUTTON "&Save", 16921,          192,  56,  70, 14
++    PUSHBUTTON "&Close Window(s)", 16922, 192, 73, 70, 14
++    PUSHBUTTON "Casca&de", 16926,       192,  93,  70, 14
++    PUSHBUTTON "Tile &Horizontally", 16924, 192, 110, 70, 14
++    PUSHBUTTON "Tile &Vertically", 16928, 192, 127, 70, 14
++    PUSHBUTTON "&Minimize", 16925,      192, 144,  70, 14
++    PUSHBUTTON "Help", 0xE146,          192, 168,  70, 14
++END
++
++// Quick access toolbar, IDD_AFXBARRES_PROPPAGE8
++17074 DIALOG 0, 0, 320, 200
++STYLE PAGE_STYLE
++CAPTION "Customize"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "C&hoose commands from:", -1,   8,   8, 118,  9
++    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,        8,  18, 118, 140
++    LTEXT "&Commands:", -1,               8,  37, 118,  9
++    // LBS_OWNERDRAWVARIABLE and LBS_HASSTRINGS; the left list is sorted
++    CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x62,   8,  47, 118, 110, 0x200
++    PUSHBUTTON "&Add >>", 17075,        132,  78,  50, 14
++    PUSHBUTTON "<< &Remove", 16646,     132,  96,  50, 14, TAB | OFF
++    CONTROL "", 17077, "LISTBOX", LIST_STYLE | 0x60, 188,  18, 104, 121, 0x200
++    PUSHBUTTON "R&eset", 16613,         188, 143,  50, 14
++    CONTROL "", 17025, PICTURE_BUTTON | OFF, 296, 62, 16, 16
++    CONTROL "", 17026, PICTURE_BUTTON | OFF, 296, 82, 16, 16
++    AUTOCHECKBOX "&Show the Quick Access Toolbar below the Ribbon", 17078, 8, 163, 304, 10
++    LTEXT "Keyboard shortcuts:", -1,      8, 182,  76,  9
++    PUSHBUTTON "Cus&tomize...", 17079,   88, 179,  60, 14
++END
++
++// Keyboard shortcuts of the ribbon, IDD_AFXBARRES_RIBBON_KEYBOARD_DLG
++17076 DIALOG 0, 0, 290, 210
++STYLE DIALOG_STYLE
++CAPTION "Customize Keyboard"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "&Categories:", -1,             8,   8, 130,  9
++    CONTROL "", 16601, "LISTBOX", LIST_STYLE,          8,  18, 130,  66, 0x200
++    LTEXT "C&ommands:", -1,             152,   8, 130,  9
++    CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x2,  152,  18, 130,  66, 0x200
++    LTEXT "C&urrent keys:", -1,           8,  90, 130,  9
++    CONTROL "", 16643, "LISTBOX", LIST_STYLE | 0x2,    8, 100, 130,  40, 0x200
++    LTEXT "Press &new shortcut key:", -1, 152, 90, 130,  9
++    EDITTEXT 16644,                     152, 100, 130, 13, 0x80
++    LTEXT "Assigned to:", 16528,        152, 118,  46,  9, NOT 0x10000000L
++    LTEXT "", 16527,                    200, 118,  82, 22
++    LTEXT "&Set accelerator for:", -1,    8, 148,  80,  9
++    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,       92, 146, 160, 120
++    LTEXT "Description:", -1,             8, 166,  46,  9
++    LTEXT "", 16514,                     56, 166, 226, 18
++    DEFPUSHBUTTON "&Assign", 16645,       8, 189,  52, 14, TAB | OFF
++    PUSHBUTTON "&Remove", 16646,         64, 189,  52, 14, TAB | OFF
++    PUSHBUTTON "Re&set All...", 16647,  120, 189,  60, 14
++    PUSHBUTTON "Close", 2,              230, 189,  52, 14
++    CONTROL "", 16526, ICON_FIELD,      260, 143,  20, 20
++END
++
++// Choice of a document type, AFX_IDD_NEWTYPEDLG
++30721 DIALOG 0, 0, 180, 104
++STYLE DIALOG_STYLE
++CAPTION "New"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "&New", -1,                     8,   6, 104,  9
++    LISTBOX 100,                          8,  17, 104, 79, TAB | SCROLL
++    DEFPUSHBUTTON "OK", 1,              122,  17,  50, 14, TAB
++    PUSHBUTTON "Cancel", 2,             122,  35,  50, 14
++    PUSHBUTTON "&Help", 0xE146,         122,  60,  50, 14, NOT 0x10000000L | TAB
++END

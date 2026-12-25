@@ -7,17 +7,32 @@ extern "C" int impl__AfxOleGetUserCtrl__YAHXZ();
 #include "detail/CWinAppSupport.h"
 #include "detail/AppProfile.h"
 #include "detail/CommandLineInfo.h"
+#include "detail/DocManager.h"
 #include "detail/RecentFileList.h"
 #include "detail/RecoveryHandler.h"
-#include "detail/SdkVirtual.h"
 #include "openmfc/afxstat_.h"
 #include "detail/RegcoreSupport.h"
 #include <cstdlib>
 #include <memory>
+#include <utility>
+#include <commdlg.h>
+#include <winspool.h>
+#pragma comment(lib, "winspool.lib")
 #include "detail/MessageMapEntries.h"
 
 namespace recovery = openmfc::detail::recovery;
-using openmfc::detail::sdk::Callback;
+
+namespace {
+enum : UINT {   // afxres.h
+    ApplicationTitle = 0xE000,       // AFX_IDS_APP_TITLE
+    ApplicationID = 0xE006,          // AFX_IDS_APP_ID
+    FileNewCommand = 0xE100,         // ID_FILE_NEW
+    PrintDirectCommand = 0xE108,     // ID_FILE_PRINT_DIRECT
+    UnregisteredText = 0xF10B,       // AFX_IDP_UNREG_DONE
+    UnregisterFailedText = 0xF10C,   // AFX_IDP_UNREG_FAILURE
+};
+constexpr DWORD NoRecentDocumentsPolicy = 32;   // _AFX_SYSPOLICY_NORECENTDOCHISTORY
+}
 
 extern "C" DWORD MS_ABI impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z(void*);
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJPEB_WKP6AKPEAX_Z1KK_Z(
@@ -31,6 +46,9 @@ extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT, UINT, UINT);
 extern "C" int MS_ABI impl__RestartInstance_CWinApp__UEAAHXZ(CWinApp*);
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z(CWinApp*, LPCWSTR);
 extern "C" void MS_ABI impl__OnFileNew_CWinApp__IEAAXXZ(CWinApp*);
+extern "C" void MS_ABI impl__AfxGlobalFree__YAXPEAX_Z(HGLOBAL);
+extern "C" void MS_ABI impl__UpdatePrinterSelection_CWinApp__IEAAXH_Z(CWinApp*, int);
+extern "C" void MS_ABI impl__SelectPrinter_CWinApp__QEAAXPEAX0H_Z(CWinApp*, void*, void*, int);
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
     CWinApp*, BOOL, const CString*);
 
@@ -84,28 +102,22 @@ extern "C" int MS_ABI impl__ProcessShellCommand_CWinApp__QEAAHAEAVCCommandLineIn
     if (!pThis || !pInfo) return FALSE;
     switch (pInfo->m_nShellCommand) {
     case CCommandLineInfo::RestartByRestartManager: {
-        const auto recover = Callback(pThis, 0x1c8,
-            +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 2; });
-        const auto registration = Callback(pThis, 0x1b0,
-            impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z);
-        registration(pThis, recover(pThis), &pInfo->m_strRestartIdentifier);
-        if (Callback(pThis, 0x218, impl__RestartInstance_CWinApp__UEAAHXZ)(pThis)) return TRUE;
+        pThis->RegisterWithRestartManager(pThis->SupportsApplicationRecovery(), pInfo->m_strRestartIdentifier);
+        if (pThis->RestartInstance()) return TRUE;
         [[fallthrough]];
     }
     case CCommandLineInfo::FileNew:
-        if (!pThis->OnCmdMsg(0xe100, 0, nullptr, nullptr)) impl__OnFileNew_CWinApp__IEAAXXZ(pThis);
+        if (!pThis->OnCmdMsg(FileNewCommand, 0, nullptr, nullptr)) impl__OnFileNew_CWinApp__IEAAXXZ(pThis);
         return pThis->m_pMainWnd != nullptr;
     case CCommandLineInfo::FileOpen:
-        return Callback(pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z)(
-            pThis, pInfo->m_strFileName) != nullptr;
+        return pThis->OpenDocumentFile(pInfo->m_strFileName.GetString()) != nullptr;
     case CCommandLineInfo::FilePrint:
     case CCommandLineInfo::FilePrintTo:
         pThis->m_nCmdShow = SW_HIDE;
-        if (Callback(pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z)(
-                pThis, pInfo->m_strFileName)) {
+        if (pThis->OpenDocumentFile(pInfo->m_strFileName.GetString())) {
             if (!pThis->m_pMainWnd) AfxThrowInvalidArgException();
             pThis->m_pCmdInfo = pInfo;
-            ::SendMessageW(pThis->m_pMainWnd->GetSafeHwnd(), WM_COMMAND, 0xe108, 0);
+            ::SendMessageW(pThis->m_pMainWnd->GetSafeHwnd(), WM_COMMAND, PrintDirectCommand, 0);
             pThis->m_pCmdInfo = nullptr;
         }
         return FALSE;
@@ -116,10 +128,10 @@ extern "C" int MS_ABI impl__ProcessShellCommand_CWinApp__QEAAHAEAVCCommandLineIn
     case CCommandLineInfo::AppRegister:
     case CCommandLineInfo::AppUnregister:
         if (pInfo->m_nShellCommand == CCommandLineInfo::AppRegister) {
-            Callback(pThis, 0x140, impl__Register_CWinApp__UEAAHXZ)(pThis);
+            pThis->Register();
         } else {
-            const BOOL ok = Callback(pThis, 0x148, impl__Unregister_CWinApp__UEAAHXZ)(pThis);
-            if (!pInfo->m_bRunEmbedded) impl__AfxMessageBox__YAHIII_Z(ok ? 0xf10b : 0xf10c, MB_OK, UINT(-1));
+            const BOOL ok = pThis->Unregister();
+            if (!pInfo->m_bRunEmbedded) impl__AfxMessageBox__YAHIII_Z(ok ? UnregisteredText : UnregisterFailedText, MB_OK, UINT(-1));
         }
         if (!pThis->m_pCmdInfo) {
             pThis->m_pCmdInfo = new CCommandLineInfo;
@@ -133,14 +145,13 @@ extern "C" int MS_ABI impl__ProcessShellCommand_CWinApp__QEAAHAEAVCCommandLineIn
 // Symbol: ?LoadStdProfileSettings@CWinApp@@IEAAXI@Z
 extern "C" void MS_ABI impl__LoadStdProfileSettings_CWinApp__IEAAXI_Z(CWinApp* pThis, unsigned int nMaxMRU) {
     if (!pThis) return;
-    if (nMaxMRU && !(pThis->m_dwPolicies & 0x20)) {
+    if (nMaxMRU && !(pThis->m_dwPolicies & NoRecentDocumentsPolicy)) {
         auto* list = new CRecentFileList(0, L"Recent File List", L"File%d", nMaxMRU, 30);
         delete pThis->m_pRecentFileList;
         pThis->m_pRecentFileList = list;
         list->ReadList();
     }
-    const auto read = openmfc::detail::sdk::Callback(pThis, 0x108, impl__GetProfileIntW_CWinApp__UEAAIPEB_W0H_Z);
-    pThis->m_nNumPreviewPages = read(pThis, L"Settings", L"PreviewPages", 0);
+    pThis->m_nNumPreviewPages = pThis->GetProfileIntW(L"Settings", L"PreviewPages", 0);
 }
 // Symbol: ?AddToRecentFileList@CWinApp@@UEAAXPEB_W@Z
 extern "C" void MS_ABI impl__AddToRecentFileList_CWinApp__UEAAXPEB_W_Z(CWinApp* pThis, const wchar_t* pathName) {
@@ -155,17 +166,18 @@ extern "C" long MS_ABI impl__DelRegTree_CWinApp__QEAAJPEAUHKEY____AEBV__CStringT
     if (!hParentKey || !keyName) return ERROR_INVALID_PARAMETER;
     return ::RegDeleteTreeW(hParentKey, static_cast<const wchar_t*>(*keyName));
 }
-extern "C" int MS_ABI impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
-    CDocManager*, CString*, unsigned int, unsigned long, int, CDocTemplate*);
+namespace {
+CDocManager& Documents(CWinApp* app) {
+    auto* manager = DocManager(app);
+    if (!manager) AfxThrowInvalidArgException();
+    return *manager;
+}
+}
 // Symbol: ?DoPromptFileName@CWinApp@@QEAAHAEAV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@IKHPEAVCDocTemplate@@@Z
 extern "C" int MS_ABI impl__DoPromptFileName_CWinApp__QEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z(
     CWinApp* pThis, CString* fileName, unsigned int idTitle, unsigned long flags, int bOpenFileDialog, CDocTemplate* pTemplate) {
-    if (!pThis || !fileName) return FALSE;
-    auto* manager = static_cast<CDocManager*>(pThis->m_pDocManager);
-    constexpr unsigned kPromptOffset = 15 * sizeof(void*);
-    const auto prompt = manager ? openmfc::detail::sdk::Callback(manager, kPromptOffset, &impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z)
-                                : &impl__DoPromptFileName_CDocManager__UEAAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IKHPEAVCDocTemplate___Z;
-    return prompt(manager, fileName, idTitle, flags, bOpenFileDialog, pTemplate);
+    if (!fileName) AfxThrowInvalidArgException();
+    return Documents(pThis).DoPromptFileName(*fileName, idTitle, flags, bOpenFileDialog, pTemplate);
 }
 // Symbol: ?RegisterWithRestartManager@CWinApp@@UEAAJHAEBV?$CStringT@_WV?$StrTraitMFC_DLL@_WV?$ChTraitsCRT@_W@ATL@@@@@ATL@@@Z
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(
@@ -190,81 +202,56 @@ extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJHAEBV__CSt
     APPLICATION_RECOVERY_CALLBACK callback = nullptr;
     if (bRegisterRecoveryCallback) {
         callback = impl__AfxApplicationRecoveryWrapper__YAKPEAX_Z;
-        interval = Callback(pThis, 0x200, +[](CWinApp*) -> DWORD { return RECOVERY_DEFAULT_PING_INTERVAL; })(pThis);
-        context = Callback(pThis, 0x1f8, +[](CWinApp*) -> void* { return nullptr; })(pThis);
+        interval = pThis->GetApplicationRecoveryPingInterval();
+        context = pThis->GetApplicationRecoveryParameter();
     }
-    const DWORD flags = Callback(pThis, 0x1f0, +[](CWinApp*) -> DWORD { return 0; })(pThis);
-    const auto registration = Callback(pThis, 0x1a8,
-        impl__RegisterWithRestartManager_CWinApp__UEAAJPEB_WKP6AKPEAX_Z1KK_Z);
-    return registration(pThis, command.c_str(), flags, callback, context, interval, 0);
+    return pThis->RegisterWithRestartManager(command.c_str(), pThis->GetApplicationRestartFlags(), callback, context, interval, 0);
 }
 // Symbol: ?AddDocTemplate@CWinApp@@UEAAXPEAVCDocTemplate@@@Z
 extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__UEAAXPEAVCDocTemplate___Z(CWinApp* pThis, CDocTemplate* pTemplate) {
-    if (!pThis || !pTemplate) return;
-    auto& templates = g_appRuntimeStates[pThis].templates;
-    if (std::find(templates.begin(), templates.end(), pTemplate) == templates.end()) {
-        pTemplate->LoadTemplate();
-        templates.push_back(pTemplate);
-    }
+    if (!pThis) return;
+    if (!pThis->m_pDocManager) pThis->m_pDocManager = new CDocManager;
+    Documents(pThis).AddDocTemplate(pTemplate);
 }
 // Symbol: ?GetFirstDocTemplatePosition@CWinApp@@QEBAPEAU__POSITION@@XZ
 extern "C" void* MS_ABI impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(const CWinApp* pThis) {
-    if (!pThis) return nullptr;
-    const auto& templates = g_appRuntimeStates[pThis].templates;
-    return templates.empty() ? nullptr : reinterpret_cast<void*>(static_cast<uintptr_t>(1));
+    const auto* manager = DocManager(pThis);
+    return manager ? manager->GetFirstDocTemplatePosition() : nullptr;
 }
 // Symbol: ?GetNextDocTemplate@CWinApp@@QEBAPEAVCDocTemplate@@AEAPEAU__POSITION@@@Z
 extern "C" CDocTemplate* MS_ABI impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
     const CWinApp* pThis, void** pos) {
-    if (!pThis || !pos || !*pos) return nullptr;
-    const auto& templates = g_appRuntimeStates[pThis].templates;
-    const uintptr_t index = reinterpret_cast<uintptr_t>(*pos) - 1;
-    if (index >= templates.size()) {
-        *pos = nullptr;
-        return nullptr;
-    }
-    *pos = (index + 1 < templates.size()) ? reinterpret_cast<void*>(index + 2) : nullptr;
-    return templates[index];
+    if (!pos || !*pos) AfxThrowInvalidArgException();
+    return Documents(const_cast<CWinApp*>(pThis)).GetNextDocTemplate(*pos);
 }
 // Symbol: ?GetOpenDocumentCount@CWinApp@@QEAAHXZ
 extern "C" int MS_ABI impl__GetOpenDocumentCount_CWinApp__QEAAHXZ(CWinApp* pThis) {
-    if (!pThis) return 0;
-    int total = 0;
-    for (CDocTemplate* tpl : g_appRuntimeStates[pThis].templates) {
-        total += CountTemplateDocuments(tpl);
-    }
-    return total;
+    return Documents(pThis).GetOpenDocumentCount();
 }
 // Symbol: ?OpenDocumentFile@CWinApp@@UEAAPEAVCDocument@@PEB_W@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z(CWinApp* pThis, const wchar_t* pathName) {
-    if (!pThis) return nullptr;
-    return OpenWithTemplates(g_appRuntimeStates[pThis].templates, pathName, TRUE);
+    return Documents(pThis).OpenDocumentFile(pathName);
 }
 // Symbol: ?OpenDocumentFile@CWinApp@@UEAAPEAVCDocument@@PEB_WH@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_WH_Z(
-    CWinApp* pThis, const wchar_t* pathName, int bMakeVisible) {
-    if (!pThis) return nullptr;
-    return OpenWithTemplates(g_appRuntimeStates[pThis].templates, pathName, bMakeVisible);
+    CWinApp* pThis, const wchar_t* pathName, int bAddToMRU) {
+    return Documents(pThis).OpenDocumentFile(pathName, bAddToMRU);
 }
 // Symbol: ?OnFileNew@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileNew_CWinApp__IEAAXXZ(CWinApp* pThis) {
-    if (!pThis) return;
-    (void)OpenWithTemplates(g_appRuntimeStates[pThis].templates, nullptr, TRUE);
+    if (auto* manager = DocManager(pThis)) manager->OnFileNew();
 }
 // Symbol: ?OnFileOpen@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFileOpen_CWinApp__IEAAXXZ(CWinApp* pThis) {
-    if (!pThis || !pThis->m_lpCmdLine || pThis->m_lpCmdLine[0] == L'\0') return;
-    (void)OpenWithTemplates(g_appRuntimeStates[pThis].templates, pThis->m_lpCmdLine, TRUE);
+    Documents(pThis).OnFileOpen();
 }
 // Symbol: ?OnOpenRecentFile@CWinApp@@IEAAHI@Z
 extern "C" int MS_ABI impl__OnOpenRecentFile_CWinApp__IEAAHI_Z(CWinApp* pThis, unsigned int index) {
     const UINT item = index - kDefaultRecentFileMenuFirstId;
     auto* list = pThis ? pThis->m_pRecentFileList : nullptr;
     if (!list || item >= static_cast<UINT>(list->m_nSize)) AfxThrowInvalidArgException();
-    const auto open = openmfc::detail::sdk::Callback(
-        pThis, 0x158, impl__OpenDocumentFile_CWinApp__UEAAPEAVCDocument__PEB_W_Z);
     CString path = list->m_arrNames[item];
-    if (!open(pThis, path.GetString())) list->Remove(item);
+    if (!pThis->OpenDocumentFile(path.GetString())) list->Remove(item);
     return TRUE;
 }
 // Symbol: ?OnUpdateRecentFileMenu@CWinApp@@IEAAXPEAVCCmdUI@@@Z
@@ -297,44 +284,79 @@ extern "C" void MS_ABI impl__AddDocTemplate_CWinApp__QEAAXPEAVCDocTemplate___Z(C
 }
 // Symbol: ?CloseAllDocuments@CWinApp@@QEAAXH@Z
 extern "C" void MS_ABI impl__CloseAllDocuments_CWinApp__QEAAXH_Z(CWinApp* pThis, int endSession) {
-    if (!pThis) return;
-    for (CDocTemplate* tpl : g_appRuntimeStates[pThis].templates) tpl->CloseAllDocuments(endSession);
+    if (auto* manager = DocManager(pThis)) manager->CloseAllDocuments(endSession);
 }
 // Symbol: ?SaveAllModified@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__SaveAllModified_CWinApp__UEAAHXZ(CWinApp* pThis) {
-    if (!pThis) return FALSE;
-    for (CDocTemplate* tpl : g_appRuntimeStates[pThis].templates) {
-        if (!tpl->SaveAllModified()) return FALSE;
-    }
-    return TRUE;
+    auto* manager = DocManager(pThis);
+    return !manager || manager->SaveAllModified();
 }
-// Symbol: ?GetOpenDocumentCount@CWinApp@@QEAAHXZ
-extern "C" int MS_ABI impl__GetOpenDocumentCount_CWinApp__QEAAHXZ(CWinApp* pThis);
+namespace {
+// The global memory blocks of the print dialogs, locked while an object of this class lives.
+template<class Data>
+class LockedPrinterData {
+public:
+    explicit LockedPrinterData(HGLOBAL handle) : handle_(handle), data_(handle ? static_cast<Data*>(::GlobalLock(handle)) : nullptr) {}
+    ~LockedPrinterData() { if (data_) ::GlobalUnlock(handle_); }
+    LockedPrinterData(const LockedPrinterData&) = delete;
+    LockedPrinterData& operator=(const LockedPrinterData&) = delete;
+    explicit operator bool() const { return data_ != nullptr; }
+    Data* get() const { return data_; }
+    Data* operator->() const { return data_; }
+
+private:
+    HGLOBAL handle_;
+    Data* data_;
+};
+struct PrinterNames : LockedPrinterData<DEVNAMES> {
+    using LockedPrinterData::LockedPrinterData;
+    LPCWSTR Driver() const { return At(get()->wDriverOffset); }
+    LPCWSTR Device() const { return At(get()->wDeviceOffset); }
+    LPCWSTR Port() const { return At(get()->wOutputOffset); }
+
+private:
+    LPCWSTR At(WORD offset) const { return reinterpret_cast<LPCWSTR>(get()) + offset; }
+};
+
+void FreePrinterData(HGLOBAL handle) {
+    if (handle) impl__AfxGlobalFree__YAXPEAX_Z(handle);
+}
+
+bool SamePrinter(HGLOBAL first, HGLOBAL second) {
+    const PrinterNames a(first), b(second);
+    return a && b && !std::wcscmp(a.Driver(), b.Driver()) && !std::wcscmp(a.Device(), b.Device()) && !std::wcscmp(a.Port(), b.Port());
+}
+}
+
 // Symbol: ?CreatePrinterDC@CWinApp@@QEAAHAEAVCDC@@@Z
 extern "C" int MS_ABI impl__CreatePrinterDC_CWinApp__QEAAHAEAVCDC___Z(CWinApp* pThis, CDC* dc) {
     if (!pThis || !dc) return FALSE;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    HDC hdc = ::CreateDCW(L"WINSPOOL", nullptr, nullptr, nullptr);
-    if (!hdc) return FALSE;
-    dc->m_hDC = hdc;
-    dc->m_hAttribDC = hdc;
-    (void)state;
-    return TRUE;
+    const PrinterNames names(pThis->m_hDevNames);
+    if (!names) return FALSE;
+    const LockedPrinterData<DEVMODEW> mode(pThis->m_hDevMode);
+    HDC handle = ::CreateDCW(names.Driver(), names.Device(), names.Port(), mode.get());
+    if (!handle) return FALSE;
+    return dc->Attach(handle);
 }
 // Symbol: ?DevModeChange@CWinApp@@QEAAXPEA_W@Z
 extern "C" void MS_ABI impl__DevModeChange_CWinApp__QEAAXPEA_W_Z(CWinApp* pThis, wchar_t* lpDeviceName) {
-    if (!pThis) return;
-    if (!lpDeviceName || *lpDeviceName == L'\0') return;
-    auto& state = g_appRuntimeStates[pThis];
-    state.selectedPrinter = 0;
-    if (state.printerDevMode) {
-        ::GlobalFree(state.printerDevMode);
-        state.printerDevMode = nullptr;
+    if (!pThis || !lpDeviceName || !*lpDeviceName) return;
+    const PrinterNames names(pThis->m_hDevNames);
+    if (!names || std::wcscmp(names.Device(), lpDeviceName)) return;
+
+    // The settings of the selected printer have changed.
+    HANDLE printer = nullptr;
+    if (!::OpenPrinterW(lpDeviceName, &printer, nullptr)) return;
+    HGLOBAL settings = nullptr;
+    const LONG size = ::DocumentPropertiesW(nullptr, printer, lpDeviceName, nullptr, nullptr, 0);
+    if (size > 0) settings = ::GlobalAlloc(GHND, size);
+    if (settings) {
+        const LockedPrinterData<DEVMODEW> mode(settings);
+        if (mode && ::DocumentPropertiesW(nullptr, printer, lpDeviceName, mode.get(), nullptr, DM_OUT_BUFFER) == IDOK)
+            FreePrinterData(std::exchange(pThis->m_hDevMode, std::exchange(settings, nullptr)));
     }
-    if (state.printerDevNames) {
-        ::GlobalFree(state.printerDevNames);
-        state.printerDevNames = nullptr;
-    }
+    FreePrinterData(settings);
+    ::ClosePrinter(printer);
 }
 // Symbol: ?ShowAppMessageBox@CWinApp@@SAHPEAV1@PEB_WII@Z
 extern "C" int MS_ABI impl__ShowAppMessageBox_CWinApp__SAHPEAV1_PEB_WII_Z(
@@ -347,8 +369,16 @@ extern "C" int MS_ABI impl__DoMessageBox_CWinApp__UEAAHPEB_WII_Z(
     return impl__ShowAppMessageBox_CWinApp__SAHPEAV1_PEB_WII_Z(pThis, prompt, type, idPrompt);
 }
 // Symbol: ?DoPrintDialog@CWinApp@@QEAA_JPEAVCPrintDialog@@@Z
-extern "C" intptr_t MS_ABI impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog___Z(CWinApp*, CPrintDialog* dialog) {
-    return dialog ? dialog->DoModal() : IDCANCEL;
+extern "C" intptr_t MS_ABI impl__DoPrintDialog_CWinApp__QEAA_JPEAVCPrintDialog___Z(CWinApp* pThis, CPrintDialog* dialog) {
+    if (!pThis || !dialog) return IDCANCEL;
+    impl__UpdatePrinterSelection_CWinApp__IEAAXH_Z(pThis, FALSE);
+    dialog->m_pd.hDevMode = pThis->m_hDevMode;
+    dialog->m_pd.hDevNames = pThis->m_hDevNames;
+    const auto result = dialog->DoModal();
+    // The dialog can replace the blocks even when the user cancels it.
+    pThis->m_hDevMode = dialog->m_pd.hDevMode;
+    pThis->m_hDevNames = dialog->m_pd.hDevNames;
+    return result;
 }
 // Symbol: ?DoWaitCursor@CWinApp@@UEAAXH@Z
 extern "C" void MS_ABI impl__DoWaitCursor_CWinApp__UEAAXH_Z(CWinApp*, int code) {
@@ -385,17 +415,12 @@ extern "C" CDataRecoveryHandler* MS_ABI impl__GetDataRecoveryHandler_CWinApp__UE
     if (!pThis) return nullptr;
     // The restart policy is sampled once, including a disabled policy.
     if (pThis->m_pDataRecoveryHandler) return pThis->m_pDataRecoveryHandler;
-    const auto supportsRestart = Callback(pThis, 0x1c0,
-        +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 1; });
-    const auto supportsRecovery = Callback(pThis, 0x1c8,
-        +[](CWinApp* app) -> BOOL { return app->m_dwRestartManagerSupportFlags & 2; });
-    if (!supportsRestart(pThis) && !supportsRecovery(pThis)) return nullptr;
+    if (!pThis->SupportsRestartManager() && !pThis->SupportsApplicationRecovery()) return nullptr;
     pThis->m_pDataRecoveryHandler = recovery::Create(pThis->m_dwRestartManagerSupportFlags, pThis->m_nAutosaveInterval);
     return pThis->m_pDataRecoveryHandler;
 }
 CDataRecoveryHandler* recovery::Current(CWinApp* app) {
-    return app ? Callback(app, 0x208, impl__GetDataRecoveryHandler_CWinApp__UEAAPEAVCDataRecoveryHandler__XZ)(app)
-               : nullptr;
+    return app ? app->GetDataRecoveryHandler() : nullptr;
 }
 
 namespace {
@@ -425,9 +450,10 @@ extern "C" ITaskbarList3* MS_ABI impl__GetITaskbarList3_CWinApp__QEAAPEAUITaskba
 // Symbol: ?GetPrinterDeviceDefaults@CWinApp@@QEAAHPEAUtagPDW@@@Z
 extern "C" int MS_ABI impl__GetPrinterDeviceDefaults_CWinApp__QEAAHPEAUtagPDW___Z(CWinApp* pThis, PRINTDLGW* pd) {
     if (!pThis || !pd) return FALSE;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    pd->hDevMode = state.printerDevMode;
-    pd->hDevNames = state.printerDevNames;
+    impl__UpdatePrinterSelection_CWinApp__IEAAXH_Z(pThis, FALSE);
+    if (!pThis->m_hDevNames) return FALSE;
+    pd->hDevNames = pThis->m_hDevNames;
+    pd->hDevMode = pThis->m_hDevMode;
     return TRUE;
 }
 // Symbol: ?GetSysPolicyValue@CWinApp@@QEAAHKPEAH@Z
@@ -512,10 +538,8 @@ extern "C" void MS_ABI impl__OnContextHelp_CWinApp__IEAAXXZ(CWinApp* pThis) {
 }
 // Symbol: ?OnDDECommand@CWinApp@@UEAAHPEA_W@Z
 extern "C" int MS_ABI impl__OnDDECommand_CWinApp__UEAAHPEA_W_Z(CWinApp* pThis, wchar_t* command) {
-    if (!pThis || !command) return FALSE;
-    auto& state = g_appRuntimeStates[pThis];
-    if (!state.shellOpenEnabled) return FALSE;
-    return command[0] != L'\0' ? TRUE : FALSE;
+    auto* manager = DocManager(pThis);
+    return manager && manager->OnDDECommand(command);
 }
 // Symbol: ?OnFilePrintSetup@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__OnFilePrintSetup_CWinApp__IEAAXXZ(CWinApp* pThis) {
@@ -569,8 +593,8 @@ extern "C" int MS_ABI impl__Register_CWinApp__UEAAHXZ(CWinApp*) {
     return TRUE;
 }
 // Symbol: ?RegisterShellFileTypes@CWinApp@@IEAAXH@Z
-extern "C" void MS_ABI impl__RegisterShellFileTypes_CWinApp__IEAAXH_Z(CWinApp* pThis, int) {
-    if (pThis) g_appRuntimeStates[pThis].shellOpenEnabled = true;
+extern "C" void MS_ABI impl__RegisterShellFileTypes_CWinApp__IEAAXH_Z(CWinApp* pThis, int bCompat) {
+    Documents(pThis).RegisterShellFileTypes(bCompat);
 }
 // Symbol: ?RegisterWithRestartManager@CWinApp@@UEAAJPEB_WKP6AKPEAX@Z1KK@Z
 extern "C" long MS_ABI impl__RegisterWithRestartManager_CWinApp__UEAAJPEB_WKP6AKPEAX_Z1KK_Z(
@@ -613,16 +637,19 @@ extern "C" void MS_ABI impl__SaveStdProfileSettings_CWinApp__IEAAXXZ(CWinApp* pT
     if (!pThis) return;
     if (pThis->m_pRecentFileList) pThis->m_pRecentFileList->WriteList();
     if (pThis->m_nNumPreviewPages) {
-        const auto write = openmfc::detail::sdk::Callback(pThis, 0x110, impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z);
-        write(pThis, L"Settings", L"PreviewPages", pThis->m_nNumPreviewPages);
+        pThis->WriteProfileInt(L"Settings", L"PreviewPages", pThis->m_nNumPreviewPages);
     }
 }
 // Symbol: ?SelectPrinter@CWinApp@@QEAAXPEAX0H@Z
-extern "C" void MS_ABI impl__SelectPrinter_CWinApp__QEAAXPEAX0H_Z(CWinApp* pThis, void* devNames, void* devMode, int) {
+extern "C" void MS_ABI impl__SelectPrinter_CWinApp__QEAAXPEAX0H_Z(CWinApp* pThis, void* devNames, void* devMode, int freeOld) {
     if (!pThis) return;
-    AppRuntimeState& state = g_appRuntimeStates[pThis];
-    state.printerDevNames = static_cast<HGLOBAL>(devNames);
-    state.printerDevMode = static_cast<HGLOBAL>(devMode);
+    const auto select = [freeOld](HGLOBAL& current, HGLOBAL chosen) {
+        if (current == chosen) return;
+        if (freeOld) FreePrinterData(current);
+        current = chosen;
+    };
+    select(pThis->m_hDevNames, devNames);
+    select(pThis->m_hDevMode, devMode);
 }
 extern "C" const wchar_t* OpenMfcCurrentAppID() {
     auto* app = AfxGetApp();
@@ -666,12 +693,12 @@ extern "C" void MS_ABI impl__SetCurrentHandles_CWinApp__QEAAXXZ(CWinApp* pThis) 
 
     wchar_t text[256];
     if (!pThis->m_pszAppName) {
-        const auto* name = impl__AfxLoadString__YAHIPEA_WI_Z(0xe000, text, 256) ? text : pThis->m_pszExeName;
+        const auto* name = impl__AfxLoadString__YAHIPEA_WI_Z(ApplicationTitle, text, 256) ? text : pThis->m_pszExeName;
         pThis->m_pszAppName = DuplicateAppName(name);
     }
     if (!pThis->m_pszAppID) {
         auto& id = g_appRuntimeStates[pThis].appId;
-        if (impl__AfxLoadString__YAHIPEA_WI_Z(0xe006, text, 256)) id = text;
+        if (impl__AfxLoadString__YAHIPEA_WI_Z(ApplicationID, text, 256)) id = text;
         pThis->m_pszAppID = id.c_str();
     }
     module->m_lpszCurrentAppName = pThis->m_pszAppName;
@@ -709,40 +736,33 @@ extern "C" void MS_ABI impl__SetRegistryKey_CWinApp__IEAAXI_Z(CWinApp* pThis, un
 // Symbol: ?Unregister@CWinApp@@UEAAHXZ
 extern "C" int MS_ABI impl__Unregister_CWinApp__UEAAHXZ(CWinApp* pThis) {
     if (!pThis) return FALSE;
-    auto& state = g_appRuntimeStates[pThis];
-    state.shellOpenEnabled = false;
-    state.selectedPrinter = 0;
-    if (state.printerDevMode) {
-        ::GlobalFree(state.printerDevMode);
-        state.printerDevMode = nullptr;
-    }
-    if (state.printerDevNames) {
-        ::GlobalFree(state.printerDevNames);
-        state.printerDevNames = nullptr;
-    }
     impl__UnregisterShellFileTypes_CWinApp__IEAAXXZ(pThis);
     impl__ReleaseTaskBarRefs_CWinApp__QEAAXXZ(pThis);
     return TRUE;
 }
 // Symbol: ?UnregisterShellFileTypes@CWinApp@@IEAAXXZ
 extern "C" void MS_ABI impl__UnregisterShellFileTypes_CWinApp__IEAAXXZ(CWinApp* pThis) {
-    if (pThis) g_appRuntimeStates[pThis].shellOpenEnabled = false;
+    if (auto* manager = DocManager(pThis)) manager->UnregisterShellFileTypes();
 }
 // Symbol: ?UpdatePrinterSelection@CWinApp@@IEAAXH@Z
-extern "C" void MS_ABI impl__UpdatePrinterSelection_CWinApp__IEAAXH_Z(CWinApp* pThis, int nMode) {
+extern "C" void MS_ABI impl__UpdatePrinterSelection_CWinApp__IEAAXH_Z(CWinApp* pThis, int bForceDefaults) {
     if (!pThis) return;
-    auto& state = g_appRuntimeStates[pThis];
-    state.selectedPrinter = nMode;
-    if (nMode == 0) {
-        if (state.printerDevMode) {
-            ::GlobalFree(state.printerDevMode);
-            state.printerDevMode = nullptr;
-        }
-        if (state.printerDevNames) {
-            ::GlobalFree(state.printerDevNames);
-            state.printerDevNames = nullptr;
-        }
+    if (!bForceDefaults && pThis->m_hDevNames) {
+        // A printer that the user chose stays selected; the default printer is followed.
+        const PrinterNames names(pThis->m_hDevNames);
+        if (!names || !(names->wDefault & DN_DEFAULTPRN)) return;
     }
+    PRINTDLGW defaults{};
+    defaults.lStructSize = sizeof(defaults);
+    defaults.Flags = PD_RETURNDEFAULT;
+    const bool found = ::PrintDlgW(&defaults) && defaults.hDevNames;
+    if (!bForceDefaults && pThis->m_hDevNames && (!found || SamePrinter(pThis->m_hDevNames, defaults.hDevNames))) {
+        // The current settings can have been changed for the program.
+        FreePrinterData(defaults.hDevNames);
+        FreePrinterData(defaults.hDevMode);
+        return;
+    }
+    impl__SelectPrinter_CWinApp__QEAAXPEAX0H_Z(pThis, defaults.hDevNames, defaults.hDevMode, TRUE);
 }
 // Symbol: ?WinHelpInternal@CWinApp@@UEAAX_KI@Z
 extern "C" void MS_ABI impl__WinHelpInternal_CWinApp__UEAAX_KI_Z(CWinApp* pThis, unsigned long long data, unsigned int command) {
