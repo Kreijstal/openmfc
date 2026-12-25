@@ -35,6 +35,7 @@ extern "C" void* impl___0CDockContext__QEAA_PEAVCControlBar___Z(void* pThis, CCo
 // Symbol: ??1CDockContext@@UEAA@XZ
 extern "C" void impl___1CDockContext__UEAA_XZ(void* pThis) {
     auto& context = *static_cast<DockContext*>(pThis);
+    openmfc::detail::dock::ContextIsGoing(context);
     // The dock bar must not keep a pointer to a bar that goes away.
     CControlBar* bar = context.m_pBar;
     if (bar && bar->m_pDockBar && impl__FindBar_CDockBar__QEAAHPEAVCControlBar__H_Z(bar->m_pDockBar, bar, -1) > 0)

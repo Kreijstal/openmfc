@@ -529,7 +529,7 @@ void ClientArea::MoveToNewGroup(CMFCTabCtrl* from, CMFCTabCtrl* after, CRect scr
     if (!group) return;
     ::SetWindowPos(after->GetSafeHwnd(), nullptr, rest.left, rest.top, rest.Width(), rest.Height(),
         SWP_NOACTIVATE | SWP_NOZORDER);
-    if (!besides) {
+    if (!m_mdiTabParams.m_bTabIcons) {    // groups with icons keep the exact halves
         CRect client = WindowBounds(m_hWnd);
         client.OffsetRect(-client.left, -client.top);
         LayOutGroups(client);
@@ -882,6 +882,8 @@ void ClientArea::ShowNewGroup(const CRect& screen) {
 }
 
 // The tabs of a group, and its page, on the screen.
+CRect PageOf(const CMFCTabCtrl& tabs) { return ToScreen(tabs.m_hWnd, TabAccess::Of(tabs).Strip().page); }
+
 CRect TabStrip(const CMFCTabCtrl& tabs) {
     CRect strip;
     tabs.GetTabsRect(strip);
@@ -915,13 +917,13 @@ LRESULT ClientArea::DragTab(CPoint point) {
         const int fromBottom = bounds.bottom - point.y;
         const bool atRight = m_groupAlignment != stacked && fromRight <= m_nNewGroupMargin;
         const bool atBottom = m_groupAlignment != sideBySide && fromBottom <= m_nNewGroupMargin;
-        if (target != source && ::PtInRect(TabStrip(*target), point)) {
-            outline = ToScreen(target->m_hWnd, TabAccess::Of(*target).Strip().page);
-        } else if ((target != source || source->GetTabsNum() > 1) && (atRight || atBottom)) {
+        if ((target != source || source->GetTabsNum() > 1) && (atRight || atBottom)) {
             m_bNewVericalGroup = atRight && (!atBottom || fromRight < fromBottom);
             outline = bounds;
             if (m_bNewVericalGroup) outline.left = outline.right - bounds.Width() / 2;
             else outline.top = outline.bottom - bounds.Height() / 2;
+        } else if (target != source && ::PtInRect(TabStrip(*target), point)) {
+            outline = PageOf(*target);
         }
     }
     ShowNewGroup(outline);
@@ -938,7 +940,7 @@ void ClientArea::DropTab(CPoint point) {
     point = ToScreen(source->m_hWnd, point);
     auto* target = GroupAt(point);
     if (!outline.IsRectEmpty() && target) {
-        if (target != source && ::PtInRect(TabStrip(*target), point)) MoveDocument(source, target, -1);
+        if (::EqualRect(outline, PageOf(*target))) MoveDocument(source, target, -1);
         else MoveToNewGroup(source, target, outline, besides);
         return;
     }
@@ -946,8 +948,10 @@ void ClientArea::DropTab(CPoint point) {
     GetClientRect(client);
     if (!::PtInRect(ToScreen(m_hWnd, client), point)) return;
     auto* frame = FrameEx();
-    // The half without the frame's menu is one pixel smaller.
-    if (frame && !frame->OnShowMDITabContextMenu(point, AllowedItems(), TRUE)) NewGroup(true, 1);
+    const HWND window = target ? target->m_hWnd : nullptr;
+    if (!frame || frame->OnShowMDITabContextMenu(point, AllowedItems(), TRUE) || !HasGroup(source)) return;
+    if (target && target != source && HasGroup(target) && target->m_hWnd == window) MoveDocument(source, target, -1);
+    else if (source->GetTabsNum() > 1) NewGroup(true, 1);    // this half is one pixel smaller
 }
 
 // ---------------------------------------------------------------------------

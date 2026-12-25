@@ -221,11 +221,15 @@ extern "C" int MS_ABI impl__PreTranslateMessage_CMDIFrameWnd__UEAAHPEAUtagMSG___
 }
 // Symbol: ?SetMenuBarState@CMDIFrameWnd@@UEAAHK@Z
 extern "C" int MS_ABI impl__SetMenuBarState_CMDIFrameWnd__UEAAHK_Z(CMDIFrameWnd* pThis, DWORD dwState) {
-    return pThis ? pThis->CFrameWnd::SetMenuBarState(dwState) : FALSE;
+    if (!dwState) AfxThrowInvalidArgException();
+    // 1 and 2 are AFX_MBS_VISIBLE and AFX_MBS_HIDDEN.
+    return dwState <= 2 && pThis->CFrameWnd::SetMenuBarState(dwState);
 }
 // Symbol: ?SetMenuBarVisibility@CMDIFrameWnd@@UEAAXK@Z
 extern "C" void MS_ABI impl__SetMenuBarVisibility_CMDIFrameWnd__UEAAXK_Z(CMDIFrameWnd* pThis, DWORD dwStyle) {
-    if (pThis) pThis->CFrameWnd::SetMenuBarVisibility(dwStyle);
+    // The client window changes the menu of the frame, so it cannot come and go.
+    if (dwStyle != 1 /* AFX_MBV_KEEPVISIBLE */) AfxThrowInvalidArgException();
+    pThis->CFrameWnd::SetMenuBarVisibility(dwStyle);
 }
 CMDIFrameWnd::CMDIFrameWnd() : m_hWndMDIClient(nullptr) {
 }

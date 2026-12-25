@@ -44,3 +44,4 @@ Finish with a short report: what is done, bugs of the old behaviour that you fou
 - Wine swallows access violations inside window procedures; real Windows ends the program. A keep test must run without any line "CRASH" with both DLLs. Destroy windows explicitly before their C++ objects die.
 
 - Keep tests must not read members that Microsoft leaves uninitialised, and must compile with Microsoft's own compiler (a lambda must capture everything it uses).
+- A document or window that MFC deletes itself (CDocument with its last view: m_bAutoDelete = FALSE; frames, views, popup menus: PostNcDestroy) must not be on the stack of a test: Windows ends with heap corruption, Wine shows nothing.

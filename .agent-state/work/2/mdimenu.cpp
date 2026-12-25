@@ -1,0 +1,5 @@
+#include "mdi.h"
+App app; template<class T> void go(const char*n,T&f){ P("=== %s",n); for(int k=0;k<2;k++) for(DWORD v:{0u,1u,2u,3u,4u,6u,7u}) { const char*ex="ok"; BOOL r=-1; try{ if(k) r=f.SetMenuBarState(v); else f.SetMenuBarVisibility(v);}catch(CException*e){ex=e->GetRuntimeClass()->m_lpszClassName; e->Delete();} P("%s %lu: %s r %d vis %lx state %lx menu %d",k?"state":"vis",v,ex,r,f.GetMenuBarVisibility(),f.GetMenuBarState(),::GetMenu(f)!=0);} }
+struct M:L<CMDIFrameWnd>{ using CMDIFrameWnd::m_dwMenuBarVisibility; using CMDIFrameWnd::m_dwMenuBarState; using CMDIFrameWnd::m_nIdleFlags; };
+int main(){ INIT(); L<CFrameWnd> f; f.Create(0,L"f",WS_OVERLAPPEDWINDOW); f.SetMenu(CMenu::FromHandle(MkMenu(true))); go("frame",f); Fr m; m.logv=false; m.mm=MkMenu(true); m.Create(0,L"f",WS_OVERLAPPEDWINDOW); go("mdi",m); m.nm="mdi"; m.quiet=false; m.DelayUpdateFrameMenu(MkMenu(0)); P("idle %x",m.m_nIdleFlags); m.OnUpdateFrameMenu(0); 
+ m.quiet=false; m.SendMessage(WM_IDLEUPDATECMDUI,1,0); P("idle after %x",m.m_nIdleFlags); f.DestroyWindow(); DONE(); }

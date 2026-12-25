@@ -2039,6 +2039,7 @@ inline int AFXAPI AfxWinInit(HINSTANCE hInstance, HINSTANCE, LPWSTR lpCmdLine, i
     auto* module=reinterpret_cast<BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ());
     *reinterpret_cast<HINSTANCE*>(module+0x10)=hInstance;
     *reinterpret_cast<HINSTANCE*>(module+0x18)=hInstance;
+    module[0x28]=FALSE;   // m_bDLL: this module is a program
     CWinApp* pApp = AfxGetApp();
     if (pApp != nullptr) {
         pApp->m_hInstance = hInstance;

@@ -181,7 +181,10 @@ void Begin(DockContext& context) {
     const HWND desktop = ::GetDesktopWindow();
     const DWORD flags = DCX_WINDOW | DCX_CACHE | (::LockWindowUpdate(desktop) ? DCX_LOCKWINDOWUPDATE : 0);
     std::unique_ptr<CDC> dc(new CDC);
-    if (!dc->Attach(::GetDCEx(desktop, nullptr, flags))) AfxThrowResourceException();
+    if (!dc->Attach(::GetDCEx(desktop, nullptr, flags))) {
+        ::LockWindowUpdate(nullptr);
+        AfxThrowResourceException();
+    }
     context.m_pDC = dc.release();
 }
 
@@ -296,10 +299,14 @@ Outcome HandleMessage(DockContext& context, const MSG& message) {
     }
 }
 
+// The context this thread is waiting in. Null when a message has destroyed it.
+thread_local DockContext* tracked = nullptr;
+
 BOOL TrackMouse(DockContext& context) {
     if (::GetCapture()) return FALSE;
     const HWND window = context.m_pBar->m_hWnd;
     ::SetCapture(window);
+    tracked = &context;
     Outcome outcome = Outcome::pending;
     while (outcome == Outcome::pending && ::GetCapture() == window) {
         MSG message;
@@ -309,7 +316,9 @@ BOOL TrackMouse(DockContext& context) {
             break;
         }
         outcome = HandleMessage(context, message);
+        if (!tracked) return TRUE;    // There is nothing left to cancel.
     }
+    tracked = nullptr;
     if (outcome == Outcome::dropped) return TRUE;
     Cancel(context);
     return FALSE;
@@ -320,6 +329,11 @@ void Track(DockContext& context) {
     if (!TrackMouse(context) && context.m_pDC) Cancel(context);
 }
 }  // namespace
+
+void openmfc::detail::dock::ContextIsGoing(DockContext& context) {
+    if (tracked == &context) tracked = nullptr;
+    if (context.m_pDC) Cancel(context);
+}
 
 // Symbol: ?CanDock@CDockContext@@QEAAKXZ
 extern "C" unsigned long impl__CanDock_CDockContext__QEAAKXZ(void* pThis) {
