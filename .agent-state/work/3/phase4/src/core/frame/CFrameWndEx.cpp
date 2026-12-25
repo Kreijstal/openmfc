@@ -154,6 +154,7 @@ extern "C" void MS_ABI impl__RestorePosition_CFrameImpl__IEAAXAEAUtagCREATESTRUC
 extern "C" void MS_ABI impl__OnActivateApp_CFrameImpl__IEAAXH_Z(void* pThis, int bActive);
 extern "C" void MS_ABI impl__DeactivateMenu_CFrameImpl__IEAAXXZ(void* pThis);
 extern "C" int MS_ABI impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(void* pThis, int nKey, int* pnAccelIndex);
+extern "C" int MS_ABI impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(MSG* lpMsg);
 extern "C" void MS_ABI impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(void* pFrame);
 extern "C" void MS_ABI impl__RemoveFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(void* pFrame);
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis);
@@ -744,7 +745,15 @@ extern "C" int MS_ABI impl__PreCreateWindow_CFrameWndEx__MEAAHAEAUtagCREATESTRUC
 extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWndEx__UEAAHPEAUtagMSG___Z(
     CFrameWndEx* pThis, MSG* pMsg) {
     if (!pThis) return FALSE;
-    if (pMsg && openmfc::detail::frame::HandleFrameInput(&pThis->m_Impl, *pMsg)) return TRUE;
+    if (pMsg && pMsg->message == WM_KEYDOWN) {
+        // The help key works in menus and controls, too.
+        BOOL accelerators = TRUE;
+        if (!impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(pMsg) &&
+            impl__ProcessKeyboard_CFrameImpl__IEAAHHPEAH_Z(&pThis->m_Impl, static_cast<int>(pMsg->wParam), &accelerators)) return TRUE;
+        if (!accelerators) return FALSE;
+    } else if (pMsg && openmfc::detail::frame::HandleFrameInput(&pThis->m_Impl, *pMsg)) {
+        return TRUE;
+    }
     return impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(pThis, pMsg);
 }
 

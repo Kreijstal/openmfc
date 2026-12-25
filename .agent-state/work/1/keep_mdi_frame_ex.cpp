@@ -61,7 +61,7 @@ struct Child : CMDIChildWndEx {
 
 struct Frame : CMDIFrameWndEx {
     CMenu bar, windows;
-    int layouts = 0, dockings = 0, sizes = 0, popups = 0, commands = 0;
+    int layouts = 0, dockings = 0, sizes = 0, popups = 0, commands = 0, items = 0;
     bool deep = true;       // whether RecalcLayout reaches the base class
     CRect place;            // of the client window, from OnSizeMDIClient
     BOOL allowPopup = TRUE;
@@ -120,6 +120,10 @@ struct Frame : CMDIFrameWndEx {
     void RecalcLayout(BOOL notify) override {
         ++layouts;
         if (deep) CMDIFrameWndEx::RecalcLayout(notify);
+    }
+    COleClientItem* GetInPlaceActiveItem() override {
+        ++items;
+        return nullptr;
     }
     void AdjustDockingLayout(HDWP positions) override {
         ++dockings;
@@ -247,7 +251,9 @@ void CheckTabs() {
     for (auto& child : children) CHECK(child.Open(frame, L"Document"));
     Pump();
     frame.m_wndClientArea.UpdateTabs();
+    frame.items = 0;
     frame.RecalcLayout(TRUE);
+    CHECK(frame.items == 1);    // each layout asks for an object that is edited in place
     CMFCTabCtrl& tabs = frame.GetMDITabs();
     CHECK(tabs.IsWindowVisible() && tabs.GetTabsNum() == 3);
     CHECK(frame.Client().top > 0);      // below the tabs

@@ -396,6 +396,7 @@ extern "C" void MS_ABI impl__RecalcLayout_CMDIFrameWndEx__UEAAXH_Z(CMDIFrameWndE
     // The panes that are moved ask for the layout again.
     if (!pThis || pThis->m_retailTail.m_bInRecalcLayout) return;
     pThis->m_retailTail.m_bInRecalcLayout = TRUE;
+    pThis->GetInPlaceActiveItem();    // a program that overrides it expects the call with each layout
     if (bNotify && InPlaceHook(*pThis)) impl__ActiveItemRecalcLayout_CMDIFrameWndEx__QEAAXXZ(pThis);
     else pThis->m_dockManager.RecalcLayout(bNotify);
     pThis->m_retailTail.m_bInRecalcLayout = FALSE;

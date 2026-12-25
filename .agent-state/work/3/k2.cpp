@@ -1,5 +1,6 @@
 #include "fx.h"
 #include "hook.h"
+using PK = BOOL (*)(CFrameImpl*, int, BOOL*);
 // PreTranslateMessage: keys and accelerators with the focus in different windows
 static int depth = 0; 
 struct Combo : CMFCToolBarComboBoxButton {};
@@ -17,7 +18,8 @@ struct Frame : CFrameWndEx {
 Frame* g; 
 void Key(HWND h, UINT m, WPARAM w, LPARAM l = 1) { MSG x{}; x.hwnd = h; x.message = m; x.wParam = w; x.lParam = l; P("  msg %x %x\n", m, (int)w); BOOL r = g->PreTranslateMessage(&x); P("  = %d\n", r); PumpAll(); }
 void All(const char* t, HWND h) {
-    P("%s\n", t); if (h) ::SetFocus(h); P(" focus ok %d\n", ::GetFocus() == h);
+    P("%s\n", t); if (h) ::SetFocus(h);
+    { struct X : CFrameImpl { using CFrameImpl::ProcessKeyboard; }; struct I : Frame { using CFrameWndEx::m_Impl; }; BOOL a = 7; BOOL r = ((g->*(&I::m_Impl)).*(&X::ProcessKeyboard))('A', &a); P(" ProcessKeyboard %d accel %d\n", r, a); } P(" focus ok %d\n", ::GetFocus() == h);
     Key(h, WM_KEYDOWN, 'A'); Key(h, WM_KEYDOWN, VK_F5); Key(h, WM_KEYDOWN, VK_F1); Key(h, WM_KEYDOWN, VK_ESCAPE); Key(h, WM_KEYDOWN, VK_TAB); Key(h, WM_KEYDOWN, VK_DELETE); Key(h, WM_KEYUP, VK_F5); Key(h, WM_CHAR, 'a'); Key(h, WM_SYSKEYDOWN, 'Q', 0x20000001); Key(h, WM_SYSKEYDOWN, VK_F5, 0x20000001); Key(h, WM_SYSCHAR, 'q', 0x20000001);
 }
 int main() {

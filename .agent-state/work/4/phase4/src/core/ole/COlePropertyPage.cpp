@@ -13,13 +13,15 @@
 #include <utility>
 
 extern "C" {
-HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t* lpszName, const wchar_t* lpszType);
 int MS_ABI impl__AfxConnectionAdvise__YAHPEAUIUnknown__AEBU_GUID__0HPEAK_Z(IUnknown* pUnkSrc, const GUID* iid, IUnknown* pUnkSink, int bRefCount, unsigned long* pdwCookie);
 int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(IUnknown* pUnkSrc, const GUID* iid, IUnknown* pUnkSink, int bRefCount, unsigned long dwCookie);
 unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);
 void MS_ABI impl__GetProperty_COleDispatchDriver__QEBAXJGPEAX_Z(const COleDispatchDriver* pThis, long dwDispID, unsigned short vtProp, void* pvProp);
 void MS_ABI impl__SetProperty_COleDispatchDriver__QEAAXJGZZ(COleDispatchDriver* pThis, long dwDispID, unsigned short vtProp, ...);
 void* MS_ABI impl___0CDialogTemplate__QEAA_PEAX_Z(void* pThis, void* hTemplate);
+void* MS_ABI impl___0CDialogTemplate__QEAA_PEBUDLGTEMPLATE___Z(void* pThis, const DLGTEMPLATE* pTemplate);
+int MS_ABI impl__Load_CDialogTemplate__QEAAHPEB_W_Z(void* pThis, const wchar_t* lpDialogTemplateID);
+void* MS_ABI impl__Detach_CDialogTemplate__QEAAPEAXXZ(void* pThis);
 void MS_ABI impl___1CDialogTemplate__QEAA_XZ(void* pThis);
 void MS_ABI impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(const void* pThis, SIZE* pSize);
 
@@ -27,7 +29,6 @@ void MS_ABI impl__CleanupObjectArray_COlePropertyPage__IEAAXXZ(COlePropertyPage*
 int MS_ABI impl__EnumChildProc_COlePropertyPage__KAHPEAUHWND_____J_Z(HWND hWnd, __int64 lParam);
 int MS_ABI impl__EnumControls_COlePropertyPage__KAHPEAUHWND_____J_Z(HWND hWnd, __int64 lParam);
 int MS_ABI impl__SetControlStatus_COlePropertyPage__QEAAHIH_Z(COlePropertyPage* pThis, unsigned int nID, int bDirty);
-void MS_ABI impl__SetDialogResource_COlePropertyPage__QEAAXPEAX_Z(COlePropertyPage* pThis, void* hDialog);
 }
 
 using openmfc::detail::CmdTargetModuleScope;
@@ -87,6 +88,27 @@ UINT ControlWithValue(HWND control, UINT id) {
     while (control && !(::GetWindowLongW(control, GWL_STYLE) & WS_GROUP)) control = ::GetWindow(control, GW_HWNDPREV);
     return control ? static_cast<UINT>(::GetDlgCtrlID(control)) : id;
 }
+
+// ---- dialog template ----
+// The class CDialogTemplate of afxpriv.h.
+class DialogTemplate {
+public:
+    explicit DialogTemplate(HGLOBAL handle) { impl___0CDialogTemplate__QEAA_PEAX_Z(this, handle); }
+    explicit DialogTemplate(const DLGTEMPLATE* resource) { impl___0CDialogTemplate__QEAA_PEBUDLGTEMPLATE___Z(this, resource); }
+    ~DialogTemplate() { impl___1CDialogTemplate__QEAA_XZ(this); }
+    DialogTemplate(const DialogTemplate&) = delete;
+    DialogTemplate& operator=(const DialogTemplate&) = delete;
+    SIZE Size() const {
+        SIZE pixels{};
+        impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(this, &pixels);
+        return pixels;
+    }
+
+private:
+    HGLOBAL handle_;
+    DWORD size_;
+    BOOL systemFont_;
+};
 
 // ---- properties ----
 // Calls work(property, id, index) for every object that has the property.
@@ -152,9 +174,10 @@ LPOLESTR CopyForCaller(const CString& text) {
     return static_cast<LPOLESTR>(copy);
 }
 
-// The control where TAB starts, or ends after the last one.
-HWND FirstTabStop(COlePropertyPage* page, bool backwards) {
-    return ::GetNextDlgTabItem(page->m_hWnd, nullptr, backwards);
+// The control that TAB, or SHIFT+TAB, reaches first when it comes into the page.
+HWND EntryControl(COlePropertyPage* page, bool backwards) {
+    const HWND first = ::GetNextDlgTabItem(page->m_hWnd, nullptr, FALSE);
+    return first && backwards ? ::GetNextDlgTabItem(page->m_hWnd, first, TRUE) : first;
 }
 
 } // namespace
@@ -182,12 +205,10 @@ void COlePropertyPage::SetHelpInfo(const wchar_t* lpszDocString, const wchar_t* 
 void COlePropertyPage::OnSetPageSite() {
     if (!m_strPageName.LoadString(m_idCaption) && !m_strPageName.LoadString(0xFE01)) m_strPageName.Empty();  // AFX_IDS_PROPPAGE_UNKNOWN
 
-    const wchar_t* name = MAKEINTRESOURCEW(m_idDlg);
-    const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_DIALOG);
-    const HRSRC resource = ::FindResourceW(module, name, RT_DIALOG);
-    const HGLOBAL dialog = resource ? ::LoadResource(module, resource) : nullptr;
-    if (!dialog) AfxThrowMemoryException();
-    impl__SetDialogResource_COlePropertyPage__QEAAXPEAX_Z(this, dialog);
+    DialogTemplate dialog(static_cast<HGLOBAL>(nullptr));
+    if (!impl__Load_CDialogTemplate__QEAAHPEB_W_Z(&dialog, MAKEINTRESOURCEW(m_idDlg))) AfxThrowMemoryException();
+    m_sizePage = dialog.Size();
+    m_hDialog = nullptr;        // Activate creates the dialog of the resource again
 }
 void COlePropertyPage::OnObjectsChanged() {
 }
@@ -206,7 +227,7 @@ extern "C" void MS_ABI impl__CleanupObjectArray_COlePropertyPage__IEAAXXZ(
     IDispatch** objects = std::exchange(pThis->m_ppDisp, nullptr);
     DWORD* connections = std::exchange(pThis->m_pAdvisors, nullptr);
     for (ULONG i = 0; objects && i < pThis->m_nObjects; ++i) {
-        impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(
+        if (connections[i]) impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(
             objects[i], &IID_IPropertyNotifySink, &pThis->m_xPropNotifySink, FALSE, connections[i]);
         objects[i]->Release();
     }
@@ -427,7 +448,7 @@ extern "C" int MS_ABI impl__OnCommand_COlePropertyPage__MEAAH_K_J_Z(
     COlePropertyPage* pThis, unsigned __int64 wParam, __int64 lParam) {
     const auto control = reinterpret_cast<HWND>(lParam);
     const UINT id = LOWORD(wParam);
-    const DWORD change = control && !pThis->m_bInitializing ? ChangeOfValue(control, HIWORD(wParam)) : 0;
+    const DWORD change = control && pThis->m_nObjects && !pThis->m_bInitializing ? ChangeOfValue(control, HIWORD(wParam)) : 0;
     if (change) {
         bool ignored = false;
         for (INT_PTR i = 0; i < pThis->m_IDArray.GetSize(); ++i) ignored |= pThis->m_IDArray[i] == id;
@@ -486,10 +507,14 @@ extern "C" void MS_ABI impl__SetDialogResource_COlePropertyPage__QEAAXPEAX_Z(
     COlePropertyPage* pThis, void* hDialog) {
     pThis->m_hDialog = hDialog;
     if (!hDialog) return;
-    struct { HGLOBAL copy; DWORD size; BOOL systemFont; } storage;      // the CDialogTemplate of afxpriv.h
-    impl___0CDialogTemplate__QEAA_PEAX_Z(&storage, hDialog);
-    impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(&storage, &pThis->m_sizePage);
-    impl___1CDialogTemplate__QEAA_XZ(&storage);
+    if (::GlobalLock(hDialog)) {
+        ::GlobalUnlock(hDialog);
+    } else if (const auto* resource = static_cast<const DLGTEMPLATE*>(::LockResource(hDialog))) {
+        // From LoadResource. CreateIndirect needs a memory handle.
+        DialogTemplate copy(resource);
+        pThis->m_hDialog = impl__Detach_CDialogTemplate__QEAAPEAXXZ(&copy);
+    }
+    pThis->m_sizePage = DialogTemplate(pThis->m_hDialog).Size();
 }
 
 // Symbol: ?WindowProc@COlePropertyPage@@MEAA_JI_K_J@Z
@@ -637,12 +662,12 @@ HRESULT COlePropertyPage::XPropertyPage::TranslateAccelerator(MSG* message) {
     if (page->m_hWnd && message->message == WM_KEYDOWN && message->wParam == VK_TAB && ::GetKeyState(VK_CONTROL) >= 0) {
         // TAB goes through the controls of the page and of the frame.
         const bool backwards = ::GetKeyState(VK_SHIFT) < 0;
-        const HWND focus = ::GetFocus(), first = FirstTabStop(page, backwards);
+        const HWND focus = ::GetFocus(), entry = EntryControl(page, backwards);
         if (!focus || !::IsChild(page->m_hWnd, focus)) {
-            ::SetFocus(first);
+            page->SendMessage(WM_NEXTDLGCTL, reinterpret_cast<WPARAM>(entry), TRUE);
             return S_OK;
         }
-        if (::GetNextDlgTabItem(page->m_hWnd, focus, backwards) == first && page->m_pPageSite &&
+        if (::GetNextDlgTabItem(page->m_hWnd, focus, backwards) == entry && page->m_pPageSite &&
             page->m_pPageSite->TranslateAccelerator(message) == S_OK)
             return S_OK;
     }

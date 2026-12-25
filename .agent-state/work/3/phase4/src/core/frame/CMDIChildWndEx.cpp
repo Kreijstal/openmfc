@@ -1142,7 +1142,9 @@ extern "C" int MS_ABI impl__SetTaskbarThumbnailClipRect_CMDIChildWndEx__MEAAHVCR
 // Symbol: ?GetTaskbarPreviewWnd@CMDIChildWndEx@@UEAAPEAVCWnd@@XZ
 extern "C" CWnd* MS_ABI impl__GetTaskbarPreviewWnd_CMDIChildWndEx__UEAAPEAVCWnd__XZ(
     CMDIChildWndEx* pThis) {
-    return pThis && pThis->m_hWnd ? pThis->GetDlgItem(AFX_IDW_PANE_FIRST) : nullptr;
+    if (!pThis || !pThis->m_hWnd) return nullptr;
+    if (auto* pane = pThis->GetTabbedPane()) return pane;
+    return pThis->GetDlgItem(AFX_IDW_PANE_FIRST);
 }
 
 // Symbol: ?OnTaskbarTabThumbnailStretch@CMDIChildWndEx@@UEAAHPEAUHBITMAP__@@AEBVCRect@@01@Z

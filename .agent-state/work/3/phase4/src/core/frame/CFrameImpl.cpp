@@ -570,11 +570,14 @@ void Close(const CMFCPopupMenu* popup) {
     ::SendMessageW(popup->m_hWnd, WM_CLOSE, 0, 0);
 }
 
-// Keys typed into a control on a toolbar belong to the control.
+// Keys typed into the control of a toolbar button belong to the control.
 bool ToolBarControlHasFocus() {
     const HWND focus = ::GetFocus();
-    for (HWND parent = focus ? ::GetParent(focus) : nullptr; parent; parent = ::GetParent(parent))
-        if (PermanentWindow<CMFCToolBar>(parent)) return true;
+    for (HWND parent = focus ? ::GetParent(focus) : nullptr; parent; parent = ::GetParent(parent)) {
+        auto* bar = PermanentWindow<CMFCToolBar>(parent);
+        for (int i = 0; bar && i < bar->GetCount(); ++i)
+            if (const auto* button = bar->GetButton(i); button && button->HasFocus()) return true;
+    }
     return false;
 }
 

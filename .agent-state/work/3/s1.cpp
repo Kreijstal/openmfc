@@ -14,7 +14,7 @@ struct Frame : CFrameWndEx {
     }
 };
 int main() {
-    Start(L"S1Test");
+    Start(L"S1Test"); ::RegDeleteTreeW(HKEY_CURRENT_USER, L"Software\\S1Test");
     for (int mode = 0; mode < 4; ++mode) {
         P("--- mode %d\n", mode);
         Frame f; Bar a, b; CMFCMenuBar mb; CDockablePane pane; 

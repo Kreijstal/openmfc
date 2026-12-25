@@ -2493,11 +2493,13 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
     for (auto& item : restored.floating) {
         // From here on the frame goes away with its window. SetDockState destroys it when its pane is gone.
         auto* frame = item.release();
+        const HWND window = frame->m_hWnd;
         frame->AutoDestroyWithWindow();
         if (frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
             openmfc::detail::Virtual<121>(impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
         else
             openmfc::detail::Virtual<121>(impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
+        if (CWnd::FromHandlePermanent(window)) impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(&manager, frame);
     }
     std::unordered_set<HWND> reservedEdges;
     for (auto* pane : state.panes) {
@@ -2546,6 +2548,19 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
                 if (divider) ::ShowWindow(divider->m_hWnd, SW_SHOWNOACTIVATE);
             }
         }
+    }
+    // The saved places leave room for the auto-hide buttons, which were not there when the edges were measured.
+    RECT inner = frameBounds;
+    TakeAutoHideSites(state, inner);
+    for (const auto& [side, strip] : {std::pair<DWORD, LONG>{CBRS_ALIGN_LEFT, inner.left - frameBounds.left},
+                                      {CBRS_ALIGN_TOP, inner.top - frameBounds.top},
+                                      {CBRS_ALIGN_RIGHT, frameBounds.right - inner.right},
+                                      {CBRS_ALIGN_BOTTOM, frameBounds.bottom - inner.bottom}}) {
+        const auto first = std::find_if(state.edgePanes.begin(), state.edgePanes.end(), [side = side](const auto& edge) {
+            auto* divider = static_cast<CPaneDivider*>(CWnd::FromHandlePermanent(edge.divider));
+            return divider && divider->GetPaneAlignment() == side;
+        });
+        if (first != state.edgePanes.end() && first->thickness > strip) first->thickness -= strip;
     }
     for (auto* pane : state.panes) {
         if (!pane || !pane->m_hWnd || state.floatingPanes.count(pane) ||
