@@ -10,8 +10,6 @@
 #include "detail/CEnumConnectionsSupport.h"
 #include "detail/OleExceptionTranslationSupport.h"
 
-#include "openmfc/afxole.h"
-
 #include <ocidl.h>
 #include <olectl.h>
 
@@ -20,6 +18,8 @@
 
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();          // detail/MfcExceptionsSupport.cpp
 extern "C" unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);   // core/runtime/CCmdTarget.cpp
+
+using POSITION = void*;
 
 // As declared in the public header afxdisp.h.
 class CConnectionPoint : public CCmdTarget {

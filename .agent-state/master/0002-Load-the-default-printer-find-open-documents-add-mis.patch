@@ -1,3 +1,60 @@
+From fb065207e8aadac55c10f36bda8b90023641daa6 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 07:05:25 +0000
+Subject: [PATCH 2/2] Load the default printer, find open documents, add
+ missing dialogs
+
+- CWinApp loads the default printer, so that printing and print preview work
+  in programs that do not choose a printer themselves.
+- Opening a file that is open activates its window. File > Open asks for a
+  file again and File > New offers the document types. A failed open keeps
+  the document of an SDI program.
+- The library has the templates of the Windows dialog, the customize pages,
+  the keyboard map and the choice of a document type; these dialogs work.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/app/CDocManager.cpp           |  443 +++++--
+ phase4/src/core/app/CSettingsStore.cpp        |    7 +-
+ phase4/src/core/app/CSettingsStoreSP.cpp      |   81 +-
+ phase4/src/core/app/CWinApp.cpp               |  323 ++---
+ phase4/src/core/app/Globals.cpp               |    2 -
+ phase4/src/core/app/ThreadQuit.cpp            |   11 +-
+ phase4/src/core/app/Thunks.cpp                | 1095 +---------------
+ phase4/src/core/collections/CFixedAlloc.cpp   |   42 +-
+ .../core/collections/CMapPtrToPtrStorage.cpp  |   19 +-
+ phase4/src/core/controls/Thunks.cpp           | 1095 +---------------
+ phase4/src/core/doc/CDocTemplate.cpp          |   78 +-
+ phase4/src/core/doc/CMultiDocTemplate.cpp     |   13 +-
+ phase4/src/core/doc/CSingleDocTemplate.cpp    |   79 +-
+ phase4/src/detail/CWinAppSupport.cpp          |    8 -
+ phase4/src/detail/CWinAppSupport.h            |    8 -
+ phase4/src/detail/DocManager.h                |   48 +
+ phase4/src/detail/MouseManager.h              |   31 +
+ phase4/src/detail/NativeMap.h                 |  127 ++
+ .../customize/CMFCMousePropertyPage.cpp       |  849 +++---------
+ .../customize/CMFCToolBarsCustomizeDialog.cpp |    4 +
+ .../CMFCToolBarsMenuPropertyPage.cpp          |  529 ++++----
+ .../customize/CMFCWindowsManagerDialog.cpp    | 1152 ++++-------------
+ .../featurepack/customize/CMouseManager.cpp   |  920 +++----------
+ phase4/src/openmfc.rc                         |  232 +++-
+ tests/build_ui_clients.py                     |    6 +-
+ tests/test_app_services.cpp                   |  141 ++
+ tests/test_customize_pages.cpp                |  258 ++++
+ tests/test_document_opening.cpp               |  312 +++++
+ tests/test_printer_defaults.cpp               |  131 ++
+ tests/test_windows_dialog.cpp                 |  245 ++++
+ 30 files changed, 3034 insertions(+), 5255 deletions(-)
+ create mode 100644 phase4/src/detail/DocManager.h
+ create mode 100644 phase4/src/detail/MouseManager.h
+ create mode 100644 phase4/src/detail/NativeMap.h
+ create mode 100644 tests/test_app_services.cpp
+ create mode 100644 tests/test_customize_pages.cpp
+ create mode 100644 tests/test_document_opening.cpp
+ create mode 100644 tests/test_printer_defaults.cpp
+ create mode 100644 tests/test_windows_dialog.cpp
+
 diff --git a/phase4/src/core/app/CDocManager.cpp b/phase4/src/core/app/CDocManager.cpp
 index 142b69de..3c469eb2 100644
 --- a/phase4/src/core/app/CDocManager.cpp
@@ -9305,3 +9362,6 @@ index 00000000..59e507a1
 +    std::printf("windows dialog: %d checks, %d failures\n", checks, failures);
 +    ::TerminateProcess(::GetCurrentProcess(), failures != 0);
 +}
+-- 
+2.43.0
+
