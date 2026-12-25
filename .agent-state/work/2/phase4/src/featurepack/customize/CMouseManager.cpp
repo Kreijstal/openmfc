@@ -132,13 +132,16 @@ BOOL CMouseManager::LoadState(LPCWSTR profileName) {
         CMemFile file(data.get(), count);
         CArchive ar(&file, CArchive::load);
         Serialize(ar);
-    } catch (CException* error) {
+        return TRUE;
+    } catch (CMemoryException* error) {
         error->Delete();
-        return FALSE;
+    } catch (CArchiveException* error) {
+        error->Delete();
     }
-    return TRUE;
+    return FALSE;
 }
 
+// Other exceptions than a full memory or a bad archive leave these functions.
 BOOL CMouseManager::SaveState(LPCWSTR profileName) {
     RegistryPath path(profileName);
     try {
@@ -153,10 +156,12 @@ BOOL CMouseManager::SaveState(LPCWSTR profileName) {
         StorePointer pointer;
         auto& store = pointer.Create(FALSE);
         return data && store.CreateKey(path) && store.Write(kEntry, data.get(), count);
-    } catch (CException* error) {
+    } catch (CMemoryException* error) {
         error->Delete();
-        return FALSE;
+    } catch (CArchiveException* error) {
+        error->Delete();
     }
+    return FALSE;
 }
 
 // Symbol: ??0CMouseManager@@QEAA@XZ

@@ -2266,8 +2266,6 @@ public:
 //=============================================================================
 // COleIPFrameWnd - OLE In-place Frame Window
 //=============================================================================
-extern "C" int __cdecl impl__OnCreate_COleIPFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(COleIPFrameWnd*, CREATESTRUCTW*);
-extern "C" void __cdecl impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ(COleIPFrameWnd*);
 class COleIPFrameWnd : public CFrameWnd {
     DECLARE_DYNCREATE(COleIPFrameWnd)
 public:
@@ -2275,12 +2273,6 @@ public:
     virtual ~COleIPFrameWnd();
     BOOL LoadFrame(UINT resourceId, DWORD style, CWnd* parent, CCreateContext* context) override;
     void RecalcLayout(BOOL notify = TRUE) override;
-    RECT GetInPlacePosition() const;
-    RECT GetInPlaceClipRect() const;
-    HRESULT InstallSharedMenu(IOleInPlaceFrame* container, BOOL docObject);
-    HRESULT SetSharedMenuActive(BOOL active);
-    void SetInPlaceControlBarFrames(COleCntrFrameWnd* main, COleCntrFrameWnd* document,
-                                    IOleInPlaceUIWindow* documentWindow, const OLEINPLACEFRAMEINFO& info);
     void RecalcContainerControlBars(CFrameWnd* frame);
     static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
     const AFX_MSGMAP* GetMessageMap() const override;
@@ -2290,14 +2282,30 @@ public:
     // Command UI update handlers
     void OnUpdateControlBarMenu(CCmdUI* pCmdUI);
 
-    COleResizeBar* m_pResizeBar;
+    BOOL m_bUIActive;                      // the object has the menus and the bars
 
 protected:
-    friend int __cdecl impl__OnCreate_COleIPFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(COleIPFrameWnd*, CREATESTRUCTW*);
-    friend void __cdecl impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ(COleIPFrameWnd*);
-    int OnCreate(CREATESTRUCTW* creation);
-    LRESULT OnInPlaceIdleUpdate(WPARAM, LPARAM);
-    char _oleipframewnd_padding[160];
+    friend struct InPlaceFrameHandlers;
+    friend class COleServerDoc;
+    friend class COleCntrFrameWnd;
+    friend class CDocObjectServer;
+
+    // The document fills these in while the object is active in place.
+    OLEINPLACEFRAMEINFO m_frameInfo;       // the accelerators of the container
+    IOleInPlaceFrame* m_lpFrame;
+    IOleInPlaceUIWindow* m_lpDocFrame;     // null in an SDI container
+    COleCntrFrameWnd* m_pMainFrame;        // for the bars in the windows of the container
+    COleCntrFrameWnd* m_pDocFrame;
+
+    HMENU m_hSharedMenu;                   // the menus of the container and the object
+    OLEMENUGROUPWIDTHS m_menuWidths;
+    HOLEMENU m_hOleMenu;
+    RECT m_rectPos;                        // of the object, in the window of the container
+    RECT m_rectClip;                       // the visible part of that window
+    BOOL m_bInsideRecalc;
+    BOOL m_bPreviewMode;
+    HMENU m_hMenuHelpPopup;                // the help menu of the object inside that of the container
+    HMENU _m_Reserved;
 
 public:
     // Virtual functions in the order of the public headers.
