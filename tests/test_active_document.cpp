@@ -564,8 +564,14 @@ void TestPrinting(Embedding& e) {
     }
 
     // After the dialog the container gets the pages that the user has chosen.
+    // Its own set must have room for them.
+    pages.cPageRange = 0;
     CHECK(e.print->Print(PRINTFLAG_PROMPTUSER | PRINTFLAG_DONTACTUALLYPRINT, &device, &set, nullptr, nullptr, 1, &printed,
                          nullptr) == E_INVALIDARG);
+    pages = {sizeof(PAGESET), FALSE, FALSE, 1, {{2, 3}}};
+    CHECK(e.print->Print(PRINTFLAG_PROMPTUSER | PRINTFLAG_DONTACTUALLYPRINT, &device, &set, nullptr, nullptr, 1, &printed,
+                         nullptr) == S_OK);
+    CHECK(set == &pages && pages.fOddPages && pages.fEvenPages && pages.rgPages[0].nFromPage == 1 && pages.rgPages[0].nToPage == 4);
     set = nullptr;
     CHECK(e.print->Print(PRINTFLAG_PROMPTUSER | PRINTFLAG_DONTACTUALLYPRINT, &device, &set, nullptr, nullptr, 1, &printed,
                          nullptr) == S_OK);

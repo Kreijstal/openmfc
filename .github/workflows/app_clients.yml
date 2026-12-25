@@ -13,10 +13,8 @@ jobs:
       - uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - run: gh run download 51714720429 -n openmfc-dll -D clients
+      - run: gh run download 51462054213 -n openmfc-dll -D clients
       - shell: cmd
         run: |
-          python tests/build_ui_clients.py --build clients --reference --client wfont
-          echo ==== ours
-          python tests/build_ui_clients.py --build clients --client wfont
+          python tests/build_ui_clients.py --build clients --reference --client active_document --client archive_exchange --client property_set_font
           exit /b 0
