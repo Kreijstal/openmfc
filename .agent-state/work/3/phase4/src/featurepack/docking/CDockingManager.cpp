@@ -44,6 +44,7 @@ extern "C" void MS_ABI impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDi
 extern "C" void MS_ABI impl__CalcPaneOffset_CDockingManager__IEAAXPEAVCAutoHideDockSite___Z(
     CDockingManager*, CAutoHideDockSite*);
 
+extern "C" int MS_ABI impl__FindRowIndex_CDockSite__QEAAHPEAVCDockingPanesRow___Z(void*, void*);
 extern "C" void* MS_ABI impl__FindPaneByID_CDockSite__QEAAPEAVCPane__I_Z(void*, unsigned int);
 extern "C" HWND MS_ABI impl__GetSafeHwnd_CWnd__QEBAPEAUHWND____XZ(const CWnd*);
 extern "C" BOOL MS_ABI impl__CheckAlignment_CGlobalUtils__QEBAHVCPoint__PEAVCBasePane__HPEBVCDockingManager__HAEAKKPEBUtagRECT___Z(
@@ -1853,6 +1854,11 @@ void CDockingManager::RecalcLayout() {
         explicit Active(const CDockingManager* manager) { active.push_back(manager); }
         ~Active() { active.pop_back(); }
     } marked(this);
+    // A minimized frame has no room. Its panes keep their sizes until it is restored.
+    if (state.parentFrame && state.parentFrame->m_hWnd && ::IsIconic(state.parentFrame->m_hWnd)) {
+        PublishState(this);
+        return;
+    }
     if (state.inPlaceBounds) {
         LayoutInPlacePanes(this, *state.inPlaceBounds, true);
         return;
@@ -2440,6 +2446,44 @@ bool RestoreDockedPane(CDockingManager& manager, CFrameWnd& owner, CPaneDivider&
     return true;
 }
 
+// The bars of the dock sites have loaded their side, row and place. When these
+// differ from the present ones, all bars are docked again in their order.
+void RestoreSiteBars(CDockingManager& manager, const DockingManagerState& state) {
+    struct Place {
+        CPane* bar;
+        CDockSite* site;
+        int row;
+        RECT bounds;
+    };
+    std::vector<Place> places;
+    bool moved = false;
+    for (auto* pane : state.panes) {
+        auto* bar = DockSiteBar(pane);
+        if (!bar || !bar->m_bIsRestoredFromRegistry || bar->m_bRecentFloatingState || !bar->m_pParentDockBar) continue;
+        const auto& recent = bar->m_recentDockInfo.m_layout;
+        const auto site = std::find_if(state.dockSites.begin(), state.dockSites.end(), [&](const auto& entry) {
+            return !entry.autoHide && entry.alignment == (recent.m_dwRecentAlignmentToFrame & CBRS_ALIGN_ANY);
+        });
+        if (site == state.dockSites.end()) continue;
+        places.push_back({bar, site->site, recent.m_nRecentRowIndex, recent.m_recentSliderInfo.m_rectDockedRect});
+        moved = moved || reinterpret_cast<CDockSite*>(bar->m_pParentDockBar) != site->site ||
+            impl__FindRowIndex_CDockSite__QEAAHPEAVCDockingPanesRow___Z(site->site, bar->m_pDockBarRow) != recent.m_nRecentRowIndex;
+    }
+    if (!moved) return;
+    std::stable_sort(places.begin(), places.end(), [](const Place& left, const Place& right) {
+        return std::tie(left.row, left.bounds.left, left.bounds.top) < std::tie(right.row, right.bounds.left, right.bounds.top);
+    });
+    for (const auto& place : places) place.bar->UndockPane(TRUE);
+    for (const auto& place : places) {
+        auto& recent = place.bar->m_recentDockInfo.m_layout;
+        recent.m_pRecentDockBar = place.site;
+        recent.m_pRecentDockBarRow = nullptr;
+        recent.m_nRecentRowIndex = place.row;
+        recent.m_recentSliderInfo.m_rectDockedRect = place.bounds;
+        place.bar->DockPane(place.site, nullptr, static_cast<AFX_DOCK_METHOD>(2) /* DM_DBL_CLICK */);
+    }
+}
+
 void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restored) {
     auto& state = EnsureDockingState(&manager);
     auto* owner = state.parentFrame;
@@ -2507,6 +2551,7 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
             openmfc::detail::Virtual<121>(impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
         if (CWnd::FromHandlePermanent(window)) impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(&manager, frame);
     }
+    RestoreSiteBars(manager, state);
     std::unordered_set<HWND> reservedEdges;
     for (auto* pane : state.panes) {
         if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CPane))) continue;

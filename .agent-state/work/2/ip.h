@@ -87,7 +87,13 @@ inline std::string MenuText(HMENU m) { if (!m) return "none"; std::string s; int
 #ifndef ITEMBASE
 #define ITEMBASE COleClientItem
 #endif
-inline bool logNotify = false;
+inline bool logNotify = false, pure =
+#ifdef PURE
+ true;
+#else
+ false;
+#endif
+
 struct Item : ITEMBASE {
     void N() { Maybe(); if (logNotify) ::Log("n%d", mainFrame->m_pNotifyHook != 0); }
 #ifdef DOCITEM
@@ -97,11 +103,11 @@ struct Item : ITEMBASE {
     Item(COleDocument* d) : ITEMBASE(d) {}
     void OnGetItemPosition(CRect& r) override { r.SetRect(10, 10, 110, 60); }
     void OnChange(OLE_NOTIFICATION c, DWORD p) override { if (verbose) Log("item.OnChange(%d,%lu)", c, p); ITEMBASE::OnChange(c, p); }
-    void OnInsertMenus(CMenu* m, LPOLEMENUGROUPWIDTHS w) override { Maybe(); Log("item.InsertMenus(%d)", m && m->m_hMenu != 0); ITEMBASE::OnInsertMenus(m, w); }
-    void OnSetMenu(CMenu* m, HOLEMENU d, HWND h) override { N(); Log("item.SetMenu(%s,%d,%d)", m ? m->m_hMenu ? "menu" : "nullhandle" : "null", d != 0, h != 0); ITEMBASE::OnSetMenu(m, d, h); }
-    void OnRemoveMenus(CMenu* m) override { Maybe(); Log("item.RemoveMenus(%s)", m ? MenuText(m->m_hMenu).c_str() : "null"); ITEMBASE::OnRemoveMenus(m); }
-    BOOL OnUpdateFrameTitle() override { Maybe(); Log("item.Title"); return titleMode < 0 ? ITEMBASE::OnUpdateFrameTitle() : titleMode; } int titleMode = -1;
-    BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { N(); BOOL r = barsResult >= 0 ? barsResult : ITEMBASE::OnShowControlBars(f, b); Log("item.ShowBars(%s,%d)=%d", Who(f), b, r); return r; }
+    void OnInsertMenus(CMenu* m, LPOLEMENUGROUPWIDTHS w) override { Maybe(); Log("item.InsertMenus(%d)", m && m->m_hMenu != 0); if (pure) { if (w) memset(w, 0, sizeof *w); return; } ITEMBASE::OnInsertMenus(m, w); }
+    void OnSetMenu(CMenu* m, HOLEMENU d, HWND h) override { N(); Log("item.SetMenu(%s,%d,%d)", m ? m->m_hMenu ? "menu" : "nullhandle" : "null", d != 0, h != 0); if (pure) return; ITEMBASE::OnSetMenu(m, d, h); }
+    void OnRemoveMenus(CMenu* m) override { Maybe(); Log("item.RemoveMenus(%s)", m ? MenuText(m->m_hMenu).c_str() : "null"); if (pure) return; ITEMBASE::OnRemoveMenus(m); }
+    BOOL OnUpdateFrameTitle() override { Maybe(); Log("item.Title"); return titleMode < 0 && pure ? FALSE : titleMode < 0 ? ITEMBASE::OnUpdateFrameTitle() : titleMode; } int titleMode = -1;
+    BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { N(); BOOL r = barsResult >= 0 ? barsResult : pure ? FALSE : ITEMBASE::OnShowControlBars(f, b); Log("item.ShowBars(%s,%d)=%d", Who(f), b, r); return r; }
     void OnActivate() override { Log("item.OnActivate"); ITEMBASE::OnActivate(); } void OnActivateUI() override { Log("item.OnActivateUI"); ITEMBASE::OnActivateUI(); }
     void OnDeactivateUI(BOOL b) override { Log("item.OnDeactivateUI(%d)", b); ITEMBASE::OnDeactivateUI(b); Log("ui done"); } void OnDeactivate() override { Log("item.OnDeactivate"); ITEMBASE::OnDeactivate(); }
     BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { BOOL r = ITEMBASE::OnGetWindowContext(a, b, i); Log("item.Context(%s,%s)", a ? Who(*a) : "-", b ? Who(*b) : "-"); return r; }

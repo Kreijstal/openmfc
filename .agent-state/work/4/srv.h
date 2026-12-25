@@ -35,13 +35,13 @@ struct Reg {
 };
 struct Obj;
 inline std::vector<Obj*> g_objs;
-struct Cfg { bool dirty = false; bool dirtyFail = false; HRESULT save = S_OK, load = S_OK, verb = S_OK, close = S_OK, update = S_OK, uptodate = S_OK, extent = S_OK, uiDeact = S_OK, ipDeact = S_OK, undo = S_OK, initnew = S_OK, advise = S_OK, getext = S_OK, setrects = S_OK; DWORD misc = OLEMISC_INSIDEOUT; bool noInPlace = false, noView2 = false, noView = false, noRun = false, noPersist = false, noLink = true, showOnVerb = false, activate = false, ui = false, notify = true, noData = false, menus = true, savedOnClose = false, noCache = false; };
+struct Cfg { bool dirty = false; bool dirtyFail = false; HRESULT save = S_OK, load = S_OK, verb = S_OK, close = S_OK, update = S_OK, uptodate = S_OK, extent = S_OK, uiDeact = S_OK, ipDeact = S_OK, undo = S_OK, initnew = S_OK, advise = S_OK, getext = S_OK, setrects = S_OK; DWORD misc = OLEMISC_INSIDEOUT; bool lazyClose = false, lazyUI = false, lazyIP = false, logCache = false, noAdv = false; HRESULT cacheRes = S_OK, draw = S_OK; bool noInPlace = false, noView2 = false, noView = false, noRun = false, noPersist = false, noLink = true, showOnVerb = false, activate = false, ui = false, notify = true, noData = false, menus = true, savedOnClose = false, noCache = false; };
 inline Cfg g; inline void (*g_menuHook)(HMENU) = nullptr;
 struct Obj : IOleObject, IDataObject, IPersistStorage, IOleInPlaceObject, IOleInPlaceActiveObject, IRunnableObject, IViewObject2, IOleLink {
     LONG refs = 1; CLSID cls; IUnknown* cache = nullptr; IOleClientSite* site = nullptr; IStorage* stg = nullptr; IAdviseSink* sink = nullptr; IViewObject2* view = nullptr;
     IOleInPlaceFrame* frame = nullptr; IOleInPlaceUIWindow* doc = nullptr; HWND wnd = nullptr; HMENU menu = nullptr; HOLEMENU ole = nullptr; bool ip = false, ui = false, running = false; SIZEL ext{2540, 1270}; DWORD upd = OLEUPDATE_ALWAYS; IMoniker* mk = nullptr;
     int id; static inline int next = 1; CString data = L"data"; bool dirty = false;
-    Obj(REFCLSID c) : cls(c), id(next++) { CreateDataCache(static_cast<IOleObject*>(this), c, IID_IUnknown, (void**)&cache); g_objs.push_back(this); }
+    Obj(REFCLSID c) : cls(c), id(next++) { CreateDataCache(static_cast<IOleObject*>(this), c, IID_IUnknown, (void**)&cache); clog.me = this; g_objs.push_back(this); }
     ~Obj() { L("o%d destroyed", id); if (stg) stg->Release(); if (wnd) DestroyWindow(wnd); refs = 1000; if (cache) cache->Release(); for (auto& o : g_objs) if (o == this) o = nullptr; }
     STDMETHODIMP QueryInterface(REFIID i, void** o) override {
         *o = nullptr;
@@ -54,16 +54,21 @@ struct Obj : IOleObject, IDataObject, IPersistStorage, IOleInPlaceObject, IOleIn
         else if (i == IID_IViewObject2 && !g.noView2 && !g.noView) *o = static_cast<IViewObject2*>(this);
         else if (i == IID_IViewObject && !g.noView) *o = static_cast<IViewObject*>(this);
         else if (i == IID_IOleLink && !g.noLink) *o = static_cast<IOleLink*>(this);
+        else if (i == IID_IOleCache && g.logCache && !g.noCache) *o = &clog;
         else if ((i == IID_IOleCache || i == IID_IOleCache2) && cache && !g.noCache) return cache->QueryInterface(i, o);
         if (*o) { AddRef(); return S_OK; } return E_NOINTERFACE; }
     STDMETHODIMP_(ULONG) AddRef() override { return ++refs; }
     STDMETHODIMP_(ULONG) Release() override { if (refs > 900) return 1; if (--refs == 0) { delete this; return 0; } return refs; }
+    struct CacheLog : IOleCache { Obj* me; STDMETHODIMP QueryInterface(REFIID i, void** o) override { return me->QueryInterface(i, o); } STDMETHODIMP_(ULONG) AddRef() override { return me->AddRef(); } STDMETHODIMP_(ULONG) Release() override { return me->Release(); }
+        STDMETHODIMP Cache(FORMATETC* f, DWORD a, DWORD* c) override { L("o%d Cache cf%d asp%lu idx%ld tymed%lu ptd%d advf%lx con%d", me->id, f->cfFormat, f->dwAspect, f->lindex, f->tymed, !!f->ptd, a, !!c); if (c) *c = 9; return g.cacheRes; }
+        STDMETHODIMP Uncache(DWORD c) override { L("o%d Uncache %lu", me->id, c); return S_OK; } STDMETHODIMP EnumCache(IEnumSTATDATA** e) override { L("o%d EnumCache", me->id); *e = nullptr; return S_OK; } STDMETHODIMP InitCache(IDataObject*) override { return S_OK; }
+        STDMETHODIMP SetData(FORMATETC* f, STGMEDIUM* m, BOOL r) override { L("o%d Cache.SetData cf%d asp%lu tymed%lu/%lu rel%d", me->id, f->cfFormat, f->dwAspect, f->tymed, m->tymed, r); return S_OK; } } clog;
     IViewObject2* V() { if (!view && cache) { cache->QueryInterface(IID_IViewObject2, (void**)&view); if (view) { Release(); } } return view; }
     // IOleObject
     STDMETHODIMP SetClientSite(IOleClientSite* s) override { L("o%d SetClientSite %d", id, !!s); if (s) s->AddRef(); if (site) site->Release(); site = s; return S_OK; }
     STDMETHODIMP GetClientSite(IOleClientSite** s) override { if ((*s = site)) site->AddRef(); return S_OK; }
     STDMETHODIMP SetHostNames(LPCOLESTR a, LPCOLESTR b) override { L("o%d SetHostNames %S %S", id, a ? a : L"null", b ? b : L"null"); return S_OK; }
-    STDMETHODIMP Close(DWORD o) override { L("o%d Close %lu", id, o); In in; if (ip) InPlaceDeactivate(); if (o != OLECLOSE_NOSAVE && g.savedOnClose && site) L("SaveObject -> %x", site->SaveObject()); if (running && site) site->OnShowWindow(FALSE); running = false; if (sink && g.notify) sink->OnClose(); return g.close; }
+    STDMETHODIMP Close(DWORD o) override { L("o%d Close %lu", id, o); In in; if (g.lazyClose) return g.close; if (ip) InPlaceDeactivate(); if (o != OLECLOSE_NOSAVE && g.savedOnClose && site) L("SaveObject -> %x", site->SaveObject()); if (running && site) site->OnShowWindow(FALSE); running = false; if (sink && g.notify) sink->OnClose(); return g.close; }
     STDMETHODIMP SetMoniker(DWORD w, IMoniker*) override { L("o%d SetMoniker %lu", id, w); return S_OK; }
     STDMETHODIMP GetMoniker(DWORD, DWORD, IMoniker** m) override { *m = mk; if (mk) mk->AddRef(); return mk ? S_OK : E_FAIL; }
     STDMETHODIMP InitFromData(IDataObject*, BOOL f, DWORD) override { L("o%d InitFromData %d", id, f); return S_FALSE; }
@@ -120,9 +125,9 @@ struct Obj : IOleObject, IDataObject, IPersistStorage, IOleInPlaceObject, IOleIn
         if (frame && g.menus) { menu = CreateMenu(); OLEMENUGROUPWIDTHS w{}; L("InsertMenus %x", frame->InsertMenus(menu, &w)); L("widths %ld %ld %ld %ld %ld %ld n%d", w.width[0], w.width[1], w.width[2], w.width[3], w.width[4], w.width[5], GetMenuItemCount(menu)); if (g_menuHook) g_menuHook(menu); ole = OleCreateMenuDescriptor(menu, &w); L("SetMenu %x", frame->SetMenu(menu, ole, wnd)); } }
     STDMETHODIMP GetWindow(HWND* h) override { *h = wnd; return wnd ? S_OK : E_FAIL; }
     STDMETHODIMP ContextSensitiveHelp(BOOL b) override { L("o%d CSH %d", id, b); return S_OK; }
-    STDMETHODIMP UIDeactivate() override { L("o%d UIDeactivate", id); if (FAILED(g.uiDeact)) return g.uiDeact; In in; if (!ui) return S_OK; ui = false; if (frame) { if (menu) { L("SetMenu0 %x", frame->SetMenu(nullptr, nullptr, nullptr)); L("RemoveMenus %x", frame->RemoveMenus(menu)); OleDestroyMenuDescriptor(ole); DestroyMenu(menu); menu = nullptr; } L("frame.SetActiveObject0 %x", frame->SetActiveObject(nullptr, nullptr)); } if (doc) L("doc.SetActiveObject0 %x", doc->SetActiveObject(nullptr, nullptr));
+    STDMETHODIMP UIDeactivate() override { L("o%d UIDeactivate", id); if (FAILED(g.uiDeact) || g.lazyUI) return g.uiDeact; In in; if (!ui) return S_OK; ui = false; if (frame) { if (menu) { L("SetMenu0 %x", frame->SetMenu(nullptr, nullptr, nullptr)); L("RemoveMenus %x", frame->RemoveMenus(menu)); OleDestroyMenuDescriptor(ole); DestroyMenu(menu); menu = nullptr; } L("frame.SetActiveObject0 %x", frame->SetActiveObject(nullptr, nullptr)); } if (doc) L("doc.SetActiveObject0 %x", doc->SetActiveObject(nullptr, nullptr));
         IOleInPlaceSite* s; if (site && SUCCEEDED(site->QueryInterface(IID_IOleInPlaceSite, (void**)&s))) { L("OnUIDeactivate"); In in2; L("= %x", s->OnUIDeactivate(FALSE)); s->Release(); } return S_OK; }
-    STDMETHODIMP InPlaceDeactivate() override { L("o%d InPlaceDeactivate", id); if (FAILED(g.ipDeact)) return g.ipDeact; In in; if (!ip) return S_OK; UIDeactivate(); ip = false; if (wnd) { HWND w = wnd; wnd = nullptr; DestroyWindow(w); } if (frame) { frame->Release(); frame = nullptr; } if (doc) { doc->Release(); doc = nullptr; }
+    STDMETHODIMP InPlaceDeactivate() override { L("o%d InPlaceDeactivate", id); if (FAILED(g.ipDeact) || g.lazyIP) return g.ipDeact; In in; if (!ip) return S_OK; UIDeactivate(); ip = false; if (wnd) { HWND w = wnd; wnd = nullptr; DestroyWindow(w); } if (frame) { frame->Release(); frame = nullptr; } if (doc) { doc->Release(); doc = nullptr; }
         IOleInPlaceSite* s; if (site && SUCCEEDED(site->QueryInterface(IID_IOleInPlaceSite, (void**)&s))) { L("OnInPlaceDeactivate"); In in2; L("= %x", s->OnInPlaceDeactivate()); s->Release(); } return S_OK; }
     STDMETHODIMP SetObjectRects(LPCRECT a, LPCRECT b) override { L("o%d SetObjectRects %s %s", id, R(a), R(b)); if (wnd && a) MoveWindow(wnd, a->left, a->top, a->right - a->left, a->bottom - a->top, TRUE); return g.setrects; }
     STDMETHODIMP ReactivateAndUndo() override { L("o%d ReactivateAndUndo", id); return g.undo; }
@@ -138,13 +143,13 @@ struct Obj : IOleObject, IDataObject, IPersistStorage, IOleInPlaceObject, IOleIn
     STDMETHODIMP LockRunning(BOOL a, BOOL b) override { L("o%d LockRunning %d %d", id, a, b); return S_OK; }
     STDMETHODIMP SetContainedObject(BOOL b) override { L("o%d SetContainedObject %d", id, b); return S_OK; }
     // IViewObject2
-    STDMETHODIMP Draw(DWORD a, LONG i, void* p, DVTARGETDEVICE* t, HDC r, HDC d, LPCRECTL b, LPCRECTL w, BOOL(__stdcall* c)(ULONG_PTR), ULONG_PTR k) override { L("o%d Draw asp%lu %ld ptd%d ref%d %s wb%d cont%d", id, a, i, !!t, !!r, R((LPCRECT)b), !!w, !!c); if (b) Rectangle(d, b->left, b->top, b->right, b->bottom); return S_OK; }
+    STDMETHODIMP Draw(DWORD a, LONG i, void* p, DVTARGETDEVICE* t, HDC r, HDC d, LPCRECTL b, LPCRECTL w, BOOL(__stdcall* c)(ULONG_PTR), ULONG_PTR k) override { L("o%d Draw asp%lu %ld ptd%d ref%d %s wb%s cont%d", id, a, i, !!t, !!r, R((LPCRECT)b), R((LPCRECT)w), !!c); if (FAILED(g.draw)) return g.draw; if (b) Rectangle(d, b->left, b->top, b->right, b->bottom); return S_OK; }
     STDMETHODIMP GetColorSet(DWORD, LONG, void*, DVTARGETDEVICE*, HDC, LOGPALETTE**) override { return S_FALSE; }
     STDMETHODIMP Freeze(DWORD, LONG, void*, DWORD*) override { return E_NOTIMPL; }
     STDMETHODIMP Unfreeze(DWORD) override { return E_NOTIMPL; }
     DWORD vAsp = 0, vF = 0; IAdviseSink* vSink = nullptr;
     STDMETHODIMP SetAdvise(DWORD a, DWORD f, IAdviseSink* s) override { L("o%d SetAdvise asp%lu flags%lu sink%d", id, a, f, !!s); if (s) s->AddRef(); if (vSink) vSink->Release(); vSink = s; vAsp = a; vF = f; return S_OK; }
-    STDMETHODIMP GetAdvise(DWORD* a, DWORD* f, IAdviseSink** s) override { L("o%d GetAdvise %d%d%d", id, !!a, !!f, !!s); if (a) *a = vAsp; if (f) *f = vF; if (s) { *s = vSink; if (vSink) vSink->AddRef(); } return S_OK; }
+    STDMETHODIMP GetAdvise(DWORD* a, DWORD* f, IAdviseSink** s) override { L("o%d GetAdvise %d%d%d", id, !!a, !!f, !!s); if (g.noAdv) { if (a) *a = 0; if (f) *f = 0; if (s) *s = nullptr; return S_OK; } if (a) *a = vAsp; if (f) *f = vF; if (s) { *s = vSink; if (vSink) vSink->AddRef(); } return S_OK; }
     STDMETHODIMP GetExtent(DWORD a, LONG i, DVTARGETDEVICE* t, SIZEL* s) override { L("o%d View.GetExtent asp%ld %ld ptd%d", id, (long)a, i, !!t); if (SUCCEEDED(g.getext)) { s->cx = ext.cx + 1; s->cy = ext.cy + 1; } return g.getext; }
     // IOleLink
     STDMETHODIMP SetUpdateOptions(DWORD o) override { L("o%d SetUpdateOptions %lu", id, o); upd = o; return o > 3 ? E_INVALIDARG : S_OK; }
@@ -206,7 +211,7 @@ struct Item : COleClientItem {
     void OnRemoveMenus(CMenu* m) override { LOGV(COleClientItem::OnRemoveMenus(m), "OnRemoveMenus"); }
     BOOL OnUpdateFrameTitle() override { L("item.OnUpdateFrameTitle"); In in; return COleClientItem::OnUpdateFrameTitle(); }
     BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { L("item.OnShowControlBars %d", b); In in; return COleClientItem::OnShowControlBars(f, b); }
-    BOOL msg = false; BOOL ReportError(SCODE s) const override { L("item.ReportError %x", s); return TRUE; }
+    int rep = 1; BOOL ReportError(SCODE s) const override { L("item.ReportError %x", s); if (rep == 2) { In in; BOOL b = COleClientItem::ReportError(s); L("= %d", b); return b; } return rep; }
     BOOL FreezeLink() override { L("item.FreezeLink"); In in; return COleClientItem::FreezeLink(); }
     LPOLECLIENTSITE GetClientSite() override { L("item.GetClientSite"); return COleClientItem::GetClientSite(); }
     BOOL FinishCreate(SCODE s) override { L("item.FinishCreate %x", s); In in; BOOL b = COleClientItem::FinishCreate(s); L("= %d", b); return b; }
@@ -227,7 +232,7 @@ template<class F> void Step(const char* n, F f) {
     printf("--%s\n", n);
     try { f(); } catch (CException* e) { TCHAR t[200]{}; if (e->IsKindOf(RUNTIME_CLASS(COleException))) L("THROW ole %x", ((COleException*)e)->m_sc); else if (e->IsKindOf(RUNTIME_CLASS(CArchiveException))) L("THROW archive %d", ((CArchiveException*)e)->m_cause); else if (e->IsKindOf(RUNTIME_CLASS(CFileException))) L("THROW file %d", ((CFileException*)e)->m_cause); else L("THROW %s", e->GetRuntimeClass()->m_lpszClassName); e->Delete(); g_depth = 0; } catch (...) { L("THROW other"); g_depth = 0; } }
 template<class F> void Safe(const char* n, F f) { __try { Step(n, f); } __except (1) { printf("CRASH\n"); g_depth = 0; } }
-struct App : CWinApp {};
+inline UINT g_box = 0; struct App : CWinApp { int DoMessageBox(LPCTSTR t, UINT type, UINT help) override { g_box = help; L("MSGBOX type%x help%x", type, help); return IDOK; } };
 inline void Start() { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), SW_SHOWNORMAL); printf("ole %d\n", AfxOleInit()); OleInitialize(nullptr); if (auto* f = AfxOleGetMessageFilter()) { f->EnableNotRespondingDialog(FALSE); f->EnableBusyDialog(FALSE); } }
 inline void Stop() { ::TerminateProcess(::GetCurrentProcess(), 0); }
 #define MAIN App theApp; int main() { Start(); { Reg r1(kClass, L"Test Object", L"TestObj.1"), r2(kClass2, L"Other Object", L"OtherObj.1"); Factory f1(kClass), f2(kClass2); Run(); } Stop(); }

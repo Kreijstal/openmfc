@@ -127,36 +127,9 @@ BOOL ForwardFromHelpMenu(const COleFrameHook* hook, UINT message, WPARAM wParam,
 }
 
 // --- OLE commands of a document object ------------------------------------------
-
-bool IsSameGroup(const GUID* first, const GUID* second) {
-    return first && second ? *first == *second : first == second;
-}
-
-// The command id that the OLECMD map of a target or its base classes has for
-// an OLE command, or 0.
-UINT FindCommand(const CCmdTarget* target, const GUID* group, ULONG command) {
-    for (const AFX_OLECMDMAP* map = target->GetCommandMap(); map;
-         map = map->pfnGetBaseMap ? map->pfnGetBaseMap() : nullptr)
-        for (const AFX_OLECMDMAP_ENTRY* entry = map->lpEntries; entry && entry->nID; ++entry)
-            if (entry->cmdID == command && IsSameGroup(entry->pguid, group)) return entry->nID;
-    return 0;
-}
-
-// The commands go to the view that shows the object. The map of its document
-// counts too.
-struct CommandRoute {
-    CView* view;
-    CDocument* document;
-
-    explicit CommandRoute(const COleDocObjectItem* item)
-        : view(item->COleClientItem::m_retailTail.m_pView), document(item->m_pDocument) {}
-
-    UINT Find(const GUID* group, ULONG command) const {
-        UINT id = view ? FindCommand(view, group, command) : 0;
-        if (!id && view && document) id = FindCommand(document, group, command);
-        return id;
-    }
-};
+//
+// They go to the view that shows the object. COleCmdUI finds the command that
+// the OLECMD maps on this route have for an OLE command.
 
 // Microsoft's DLL delivers the end of a text that is too long.
 void ReturnText(const CString& text, OLECMDTEXT& result) {
@@ -172,18 +145,13 @@ void ReturnText(const CString& text, OLECMDTEXT& result) {
 HRESULT QueryCommands(const COleDocObjectItem* item, const GUID* group, ULONG count, OLECMD* commands,
                       OLECMDTEXT* text) {
     if (!commands) return E_POINTER;
-    const CommandRoute route(item);
+    CView* view = item->COleClientItem::m_retailTail.m_pView;
+    if (!view) return E_UNEXPECTED;
     COleCmdUI state(commands, count, group);
     state.m_nCmdTextFlag = text ? text->cmdtextf : OLECMDTEXTF_NONE;
-    for (ULONG i = 0; i < count; ++i) {
-        const UINT id = route.Find(group, commands[i].cmdID);
-        if (!id) {
-            commands[i].cmdf &= ~(OLECMDF_SUPPORTED | OLECMDF_ENABLED);
-            continue;
-        }
-        state.m_nIndex = i;
-        state.m_nID = id;
-        state.DoUpdate(route.view, TRUE);
+    for (state.m_nIndex = 0; state.m_nIndex < count; ++state.m_nIndex) {
+        state.m_nID = commands[state.m_nIndex].cmdID;
+        state.DoUpdate(view, TRUE);
     }
     if (text && text->cmdtextf != OLECMDTEXTF_NONE) ReturnText(state.m_strText, *text);
     return S_OK;
@@ -191,17 +159,15 @@ HRESULT QueryCommands(const COleDocObjectItem* item, const GUID* group, ULONG co
 
 HRESULT ExecuteCommand(const COleDocObjectItem* item, const GUID* group, DWORD command, DWORD options) {
     if (options == OLECMDEXECOPT_SHOWHELP) return OLECMDERR_E_DISABLED;
-    const CommandRoute route(item);
-    const UINT id = route.Find(group, command);
-    if (!id) return OLECMDERR_E_NOTSUPPORTED;
-
+    CView* view = item->COleClientItem::m_retailTail.m_pView;
+    if (!view) return E_UNEXPECTED;
     OLECMD status{command, 0};
     COleCmdUI state(&status, 1, group);
-    state.m_nID = id;
-    state.DoUpdate(route.view, TRUE);
+    state.m_nID = command;
+    state.DoUpdate(view, TRUE);
     if (!(status.cmdf & OLECMDF_SUPPORTED)) return OLECMDERR_E_NOTSUPPORTED;
     if (!(status.cmdf & OLECMDF_ENABLED)) return OLECMDERR_E_DISABLED;
-    return route.view->OnCmdMsg(id, CN_COMMAND, nullptr, nullptr) ? S_OK : E_FAIL;
+    return view->OnCmdMsg(state.m_nID, CN_COMMAND, nullptr, nullptr) ? S_OK : E_FAIL;
 }
 
 // --- Interface parts ------------------------------------------------------------

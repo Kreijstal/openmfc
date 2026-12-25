@@ -24,6 +24,6 @@ int main(int, char**) {
         s.f0 ? s.f0->Members() : s.f1->Members();
         CALL(f->ContextSensitiveHelp(TRUE)); s.f0 ? s.f0->Members() : s.f1->Members(); CALL(f->ContextSensitiveHelp(TRUE)); CALL(f->ContextSensitiveHelp(FALSE)); CALL(f->ContextSensitiveHelp(FALSE)); s.f0 ? s.f0->Members() : s.f1->Members(); if (d) { CALL(d->ContextSensitiveHelp(TRUE)); s.f1->Members(); CALL(d->ContextSensitiveHelp(FALSE)); s.f1->Members(); }
         puts("-- can enter"); printf("%d\n", main->CanEnterHelpMode());
-    }, {0, 1});
+    }, {1});
     Done();
 }
