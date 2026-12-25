@@ -1,7 +1,4 @@
-#include "ip.h"
-#define CALL(x) do { HRESULT h_ = (x); Flush((std::string("  " #x " ") + Fmt("%08lx", h_)).c_str()); } while (0)
-#define VCALL(x) do { x; Flush("  " #x); } while (0)
-#define ICALL(x) do { int h_ = (int)(x); Flush((std::string("  " #x " ") + Fmt("%d", h_)).c_str()); } while (0)
+#include "ipm.h"
 int main(int, char**) {
     Init(); 
     for (int k = 0; k < 2; ++k) {

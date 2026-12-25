@@ -111,13 +111,19 @@ template<class Base> struct FrameT : Base {
     void BeginModalState() override { Log("%s.BeginModal", who); Base::BeginModalState(); } void EndModalState() override { Log("%s.EndModal", who); Base::EndModalState(); }
     void ActivateFrame(int n) override { if (logFrames) Log("%s.ActivateFrame(%d)", who, n); Base::ActivateFrame(n); } void ExitHelpMode() override { Log("%s.ExitHelp", who); Base::ExitHelpMode(); }
     void PostNcDestroy() override { destroyed = true; } void DelayUpdateFrameMenu(HMENU h) override { if (logFrames) Log("%s.DelayMenu(%d)", who, h != 0); Base::DelayUpdateFrameMenu(h); }
+    BOOL OnCommand(WPARAM w, LPARAM l) override { BOOL r = Base::OnCommand(w, l); Log("%s.Command(%d,%x)=%d", who, LOWORD(w), HIWORD(w), r); return r; } bool logPre = false; BOOL PreTranslateMessage(MSG* m) override { if (logPre) Log("%s.Pre", who); BOOL r = Base::PreTranslateMessage(m); if (logPre) Log("=%d", r); return r; } HACCEL GetDefaultAccelerator() override { HACCEL h = Base::GetDefaultAccelerator(); if (logPre) Log("%s.DefAccel(%d)", who, h != 0); return h; }
     CWnd* GetMessageBar() override { if (logFrames) Log("%s.MessageBar", who); return Base::GetMessageBar(); }
     BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id == 0xE1FF) Log("%s.cmd %x %d", who, id, c); return Base::OnCmdMsg(id, c, e, i); }
     void Members() { printf("%s: m_hMenuDefault%d help%d border%s hook%d accel%d enabled%d\n", who, this->m_hMenuDefault == menu, this->m_bHelpMode, R(this->m_rectBorder).c_str(), this->m_pNotifyHook != 0, this->m_hAccelTable != 0, ::IsWindowEnabled(this->m_hWnd)); }
 };
 inline HMENU MakeMenu(std::vector<const wchar_t*> names, int base) { HMENU m = CreateMenu(); for (auto n : names) { HMENU p = CreatePopupMenu(); AppendMenuW(p, MF_STRING, base++, L"item"); AppendMenuW(m, MF_POPUP, (UINT_PTR)p, n); } return m; }
-struct App : CWinAppEx { BOOL InitInstance() override { SetRegistryKey(L"OpenMFCtest"); return TRUE; } }; inline App app;
+struct App : CWinAppEx { BOOL InitInstance() override { SetRegistryKey(L"OpenMFCtest"); return TRUE; } DECLARE_MESSAGE_MAP() }; inline App app;
+BEGIN_MESSAGE_MAP(App, CWinAppEx)
+ON_COMMAND(ID_CONTEXT_HELP, &App::OnContextHelp)
+ON_COMMAND(ID_HELP, &App::OnHelp)
+END_MESSAGE_MAP()
 struct Templ : CSingleDocTemplate { Templ() : CSingleDocTemplate(1, RUNTIME_CLASS(Doc), RUNTIME_CLASS(CFrameWnd), RUNTIME_CLASS(View)) {} };
+inline bool registered = true;
 struct Setup {
     Doc* doc = 0; Templ* templ = 0; View* view = 0; Item* item = 0; Srv srv{"srv"}; int kind;
     FrameT<CFrameWnd>* f0 = 0; FrameT<CMDIFrameWnd>* f1 = 0; FrameT<CFrameWndEx>* f2 = 0; FrameT<CMDIFrameWndEx>* f3 = 0; FrameT<CMDIChildWnd>* c1 = 0; FrameT<CMDIChildWndEx>* c3 = 0;
@@ -128,7 +134,7 @@ struct Setup {
         { HMENU m = CreateMenu(); auto pop = [&](const wchar_t* n, int id) { HMENU p = CreatePopupMenu(); AppendMenuW(p, MF_STRING, id, L"x"); AppendMenuW(m, MF_POPUP, (UINT_PTR)p, n); }; pop(L"CFile", 200); AppendMenuW(m, MF_SEPARATOR, 0, 0); pop(L"CView", 201); AppendMenuW(m, MF_SEPARATOR, 0, 0); pop(L"CWindow", 202); templ->m_hMenuInPlace = m; }
         ACCEL a{FCONTROL | FVIRTKEY, 'Q', 300}; templ->m_hAccelInPlace = CreateAcceleratorTable(&a, 1);
         if (k == 0) Main(f0); if (k == 1) { Main(f1); Child(c1, f1); } if (k == 2) Main(f2); if (k == 3) { Main(f3); Child(c3, f3); }
-        app.m_pMainWnd = mainFrame; if (show) { mainFrame->ShowWindow(SW_SHOW); mainFrame->UpdateWindow(); }
+        app.m_pMainWnd = mainFrame; if (registered) app.AddDocTemplate(templ);  if (show) { mainFrame->ShowWindow(SW_SHOW); mainFrame->UpdateWindow(); }
         POSITION p = doc->GetFirstViewPosition(); view = p ? (View*)doc->GetNextView(p) : 0; printf("setup %d view%d\n", k, view != 0); (docFrame ? docFrame : mainFrame)->SetActiveView(view);
         item = new Item(doc); item->m_lpObject = &srv; srv.AddRef(); srv.SetClientSite(&item->m_xOleClientSite); 
         Pump(); trace.clear(); logFrames = true;

@@ -1110,7 +1110,8 @@ extern "C" int MS_ABI impl__InvalidateIconicBitmaps_CMDIChildWndEx__QEAAHXZ(
     if (pThis->m_bEnableTaskbarThumbnailClip) pThis->SetTaskbarThumbnailClipRect(pThis->GetTaskbarThumbnailClipRect());
     static const HMODULE library = ::LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     const auto invalidate = library ? reinterpret_cast<Invalidate>(::GetProcAddress(library, "DwmInvalidateIconicBitmaps")) : nullptr;
-    return invalidate && SUCCEEDED(invalidate(pThis->m_tabProxyWnd.m_hWnd));
+    if (invalidate) invalidate(pThis->m_tabProxyWnd.m_hWnd);
+    return TRUE;    // whether or not there is a thumbnail to refresh
 }
 
 // Symbol: ?EnableTaskbarThumbnailClipRect@CMDIChildWndEx@@QEAAXH@Z

@@ -12,5 +12,6 @@ int main() {
     for (C* c : {&a, &b}) { P("supported %d registered %d proxy %d count %d inv %d\n", c->IsTaskbarTabsSupportEnabled(), c->IsRegisteredWithTaskbarTabs(), c->m_tabProxyWnd.GetSafeHwnd() != 0, f.GetRegisteredWithTaskBarMDIChildCount(), c->InvalidateIconicBitmaps());
       c->RegisterTaskbarTab(nullptr); P(" after reg %d proxy %d count %d\n", c->IsRegisteredWithTaskbarTabs(), c->m_tabProxyWnd.GetSafeHwnd() != 0, f.GetRegisteredWithTaskBarMDIChildCount());
       c->RegisterTaskbarTab(c == &b ? &a : &b); P(" after reg2 %d proxy %d count %d\n", c->IsRegisteredWithTaskbarTabs(), c->m_tabProxyWnd.GetSafeHwnd() != 0, f.GetRegisteredWithTaskBarMDIChildCount()); }
+    { wchar_t n[80]{}; ::GetClassNameW(a.m_tabProxyWnd, n, 80); std::wstring s(n); P("class %ls find %d\n", s.substr(0, 4).c_str(), ::FindWindowW(n, L"A") == a.m_tabProxyWnd.m_hWnd); R("proxy", WB(a.m_tabProxyWnd)); P("%lx %lx vis %d\n", a.m_tabProxyWnd.GetStyle(), a.m_tabProxyWnd.GetExStyle(), a.m_tabProxyWnd.IsWindowVisible()); }
     a.DestroyWindow(); b.DestroyWindow(); f.DestroyWindow(); End();
 }
