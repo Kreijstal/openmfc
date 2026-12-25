@@ -4839,8 +4839,8 @@ extern "C" long MS_ABI impl__SaveCompleted_XPersistStorage_COleControl__UEAAJPEA
     COleControl* control = CONTROL_OF(iface, m_xPersistStorage);
     ModuleScope scope(control);
     if (storage) control->m_bModified = FALSE;
-    if (IPersistStorage* handler = DefaultStorage(control)) handler->SaveCompleted(storage);
-    return S_OK;
+    IPersistStorage* handler = DefaultStorage(control);
+    return handler ? handler->SaveCompleted(storage) : S_OK;
 }
 
 // Symbol: ?SetAdvise@XViewObject@COleControl@@UEAAJKKPEAUIAdviseSink@@@Z

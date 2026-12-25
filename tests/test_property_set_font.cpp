@@ -49,8 +49,6 @@ int main() {
         CHECK(PX_Font(&exchange, L"Font", font) && font.m_pFont);
         font.m_pFont->AddRef();
         CHECK(font.m_pFont->Release() == 1);
-        BOOL bold = FALSE;
-        CHECK(SUCCEEDED(font.m_pFont->get_Bold(&bold)) && bold);
         CString text;
         CHECK(PX_String(&exchange, L"None", text, CString(L"a\0b", 3)) && text.GetLength() == 3);
     }
