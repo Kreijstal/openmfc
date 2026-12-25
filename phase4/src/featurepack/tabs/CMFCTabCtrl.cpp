@@ -77,6 +77,9 @@ extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const C
 extern "C" UINT impl__AFX_WM_ON_HSCROLL__3IA;
 extern "C" UINT impl__AFX_WM_UPDATETOOLTIPS__3IA;
 extern "C" UINT impl__AFX_WM_GETDRAGBOUNDS__3IA;
+extern "C" UINT impl__AFX_WM_ON_TABGROUPMOUSEMOVE__3IA;
+extern "C" UINT impl__AFX_WM_ON_CANCELTABMOVE__3IA;
+extern "C" UINT impl__AFX_WM_ON_MOVETABCOMPLETE__3IA;
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CWinAppEx__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                     // detail/MemcoreSupport.cpp
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();        // detail/MfcExceptionsSupport.cpp
@@ -554,13 +557,21 @@ void CMFCTabCtrl::CancelTabCloseButton() {
     openmfc::detail::tabs::RepaintNow(control);
 }
 
+static void ForgetDraggedTab();
+
 void CMFCTabCtrl::OnCancelMode() {
     const HWND control = m_hWnd;
     MembersAt<BOOL>(_mfctabctrl_splitter_prefix) = FALSE;
     CancelTabCloseButton();
     if (CWnd::FromHandlePermanent(control) != this) return;
     StopResize(TRUE);
-    if (CWnd::FromHandlePermanent(control) == this) CMFCBaseTabCtrl::OnCancelMode();
+    if (CWnd::FromHandlePermanent(control) != this) return;
+    if (openmfc::detail::Virtual<190>(impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ)(this)) {
+        ForgetDraggedTab();
+        ::SendMessageW(::GetParent(control), impl__AFX_WM_ON_CANCELTABMOVE__3IA, 0, 0);
+        if (CWnd::FromHandlePermanent(control) != this) return;
+    }
+    CMFCBaseTabCtrl::OnCancelMode();
 }
 
 void CMFCTabCtrl::SetResizeMode(ResizeMode mode) {
@@ -621,7 +632,8 @@ void CMFCTabCtrl::OnMouseMove(UINT flags, CPoint point) {
     if (!m_resizing) {
         const HWND control = m_hWnd;
         TrackTabCloseButton(point);
-        if (CWnd::FromHandlePermanent(control) == this) HandleTabMouse(WM_MOUSEMOVE, flags, point);
+        if (CWnd::FromHandlePermanent(control) == this && !TabAccess::Of(*this).DragOutside(flags, point) &&
+            CWnd::FromHandlePermanent(control) == this) HandleTabMouse(WM_MOUSEMOVE, flags, point);
         return;
     }
     if (!::ClientToScreen(m_hWnd, &screen)) return;
@@ -653,6 +665,11 @@ void CMFCTabCtrl::OnLButtonUp(UINT flags, CPoint point) {
     if (!state || state->closePressedTabId == -1) {
         const HWND control = m_hWnd;
         const bool pressed = m_iPressed >= 0;
+        auto& access = TabAccess::Of(*this);
+        if (access.DraggingInGroups() && !::PtInRect(access.Strip().tabs, point)) {
+            access.DropOutside(point);
+            if (CWnd::FromHandlePermanent(control) != this) return;
+        }
         HandleTabMouse(WM_LBUTTONUP, flags, point);
         if (!pressed && CWnd::FromHandlePermanent(control) == this && TabAccess::Of(*this).Overlapping())
             openmfc::detail::tabs::RepaintNow(control);
@@ -1216,6 +1233,47 @@ void TabAccess::ShowPage(int index, bool show) const {
     if (window && (show || m_bHideInactiveWnd)) ::ShowWindow(window, show ? SW_SHOW : SW_HIDE);
 }
 
+// The page of a document tab is an MDI child window, which its client activates.
+void TabAccess::ActivateDocument() {
+    const auto* page = m_bIsMDITab ? GetTabWnd(m_iActiveTab) : nullptr;
+    const HWND document = page ? page->GetSafeHwnd() : nullptr;
+    const HWND client = document ? ::GetParent(document) : nullptr;
+    if (client && reinterpret_cast<HWND>(::SendMessageW(client, WM_MDIGETACTIVE, 0, 0)) != document)
+        ::SendMessageW(client, WM_MDIACTIVATE, reinterpret_cast<WPARAM>(document), 0);
+}
+
+// The control whose dragged document tab is over other parts of the groups.
+static thread_local HWND draggedOutside = nullptr;
+
+bool TabAccess::DraggingInGroups() const {
+    return m_bReadyToDetach && ::GetCapture() == m_hWnd &&
+        openmfc::detail::Virtual<190>(impl__IsMDITabGroup_CMFCTabCtrl__UEBAHXZ)(this);
+}
+
+static void ForgetDraggedTab() { draggedOutside = nullptr; }
+
+// The window of the groups decides about a tab that is not over itself. It
+// leaves moves among the own tabs to this control.
+bool TabAccess::DragOutside(UINT flags, CPoint point) {
+    if (!(flags & MK_LBUTTON) || !DraggingInGroups()) return false;
+    if (draggedOutside != m_hWnd && abs(point.x - m_ptHot.x) < ::GetSystemMetrics(SM_CXDRAG) &&
+        abs(point.y - m_ptHot.y) < ::GetSystemMetrics(SM_CYDRAG)) return false;
+    const HWND control = m_hWnd;
+    const bool taken = ::SendMessageW(::GetParent(control), impl__AFX_WM_ON_TABGROUPMOUSEMOVE__3IA, flags, MAKELPARAM(point.x, point.y)) != 0;
+    if (CWnd::FromHandlePermanent(control) != this) return true;
+    draggedOutside = taken ? control : nullptr;
+    return taken;
+}
+
+void TabAccess::DropOutside(CPoint point) {
+    const HWND control = m_hWnd;
+    draggedOutside = nullptr;
+    m_bReadyToDetach = FALSE;
+    ::ReleaseCapture();
+    if (CWnd::FromHandlePermanent(control) == this)
+        ::SendMessageW(::GetParent(control), impl__AFX_WM_ON_MOVETABCOMPLETE__3IA, reinterpret_cast<WPARAM>(this), MAKELPARAM(point.x, point.y));
+}
+
 void TabAccess::SelectActive(int index) {
     m_iActiveTab = index;
     EnsureTabCtrlState(this).activeTab = index;
@@ -1308,6 +1366,7 @@ BOOL CMFCTabCtrl::ActivateTab(int index) {
     if (GetTabWnd(m_iActiveTab) != GetTabWnd(index)) access.ShowPage(m_iActiveTab, false);
     access.SelectActive(index);
     access.ShowPage(index, true);
+    access.ActivateDocument();
     if (control && CWnd::FromHandlePermanent(control) != this) return FALSE;
     if (moveFocus) if (auto* page = GetTabWnd(index)) ::SetFocus(page->GetSafeHwnd());
 
@@ -1606,7 +1665,10 @@ void CMFCTabCtrl::OnLButtonDown(UINT flags, CPoint point) {
         return;
     }
     if (StartResize(point) || PressTabCloseButton(point)) return;
+    const HWND control = m_hWnd;
     HandleTabMouse(WM_LBUTTONDOWN, flags, point);
+    // A click on the active tab or besides the tabs returns to the document, too.
+    if (m_bIsMDITab && CWnd::FromHandlePermanent(control) == this) ActivateMDITab();
 }
 
 void CMFCTabCtrl::SetTabMaxWidth(int width) {

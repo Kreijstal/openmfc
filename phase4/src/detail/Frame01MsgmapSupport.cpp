@@ -28,6 +28,21 @@ extern "C" int MS_ABI impl__OnEraseBkgnd_CMDIClientAreaWnd__IEAAHPEAVCDC___Z(voi
 extern "C" void MS_ABI impl__OnStyleChanging_CMDIClientAreaWnd__IEAAXHPEAUtagSTYLESTRUCT___Z(void*, int, STYLESTRUCT*);
 extern "C" HMENU MS_ABI impl__OnMDISetMenu_CMDIClientAreaWnd__IEAAPEAUHMENU____PEAU2_0_Z(void*, HMENU, HMENU);
 extern "C" HMENU MS_ABI impl__OnMDIRefreshMenu_CMDIClientAreaWnd__IEAAPEAUHMENU____XZ(void*);
+extern "C" LRESULT OpenMfcMaximizeDocument(void*, WPARAM, LPARAM);    // core/frame/CMDIClientAreaWnd.cpp
+extern "C" void MS_ABI impl__OnMDIDestroy_CMDIClientAreaWnd__IEAAXPEAVCWnd___Z(void*, void*);
+extern "C" void MS_ABI impl__OnMDINext_CMDIClientAreaWnd__IEAAXPEAVCWnd__H_Z(void*, void*, int);
+extern "C" __int64 MS_ABI impl__OnGetDragBounds_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" __int64 MS_ABI impl__OnDragComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" __int64 MS_ABI impl__OnTabGroupMouseMove_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" __int64 MS_ABI impl__OnCancelTabMove_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" __int64 MS_ABI impl__OnMoveTabComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" __int64 MS_ABI impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+extern "C" UINT impl__AFX_WM_GETDRAGBOUNDS__3IA;
+extern "C" UINT impl__AFX_WM_ON_DRAGCOMPLETE__3IA;
+extern "C" UINT impl__AFX_WM_ON_TABGROUPMOUSEMOVE__3IA;
+extern "C" UINT impl__AFX_WM_ON_CANCELTABMOVE__3IA;
+extern "C" UINT impl__AFX_WM_ON_MOVETABCOMPLETE__3IA;
+extern "C" UINT impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA;
 
 extern "C" void MS_ABI impl__OnClose_CControlFrameWnd__IEAAXXZ(void*);
 extern "C" void MS_ABI impl__OnActivate_CControlFrameWnd__IEAAXIPEAVCWnd__H_Z(void*, UINT, void*, int);
@@ -92,12 +107,22 @@ const AFX_MSGMAP_ENTRY mdiChildEntries[] = {
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
 const AFX_MSGMAP_ENTRY clientAreaEntries[] = {
-    // The tab messages and WM_MDIDESTROY / WM_MDINEXT are handled by the
-    // window subclass in core/frame/CMDIClientAreaWnd.cpp.
     EXPORTED_HANDLER(WM_ERASEBKGND, AfxSig_b_D_v, impl__OnEraseBkgnd_CMDIClientAreaWnd__IEAAHPEAVCDC___Z)
     EXPORTED_HANDLER(WM_STYLECHANGING, AfxSig_v_w_l, impl__OnStyleChanging_CMDIClientAreaWnd__IEAAXHPEAUtagSTYLESTRUCT___Z)
     EXPORTED_HANDLER(WM_MDISETMENU, AfxSig_h_h_h, impl__OnMDISetMenu_CMDIClientAreaWnd__IEAAPEAUHMENU____PEAU2_0_Z)
     EXPORTED_HANDLER(WM_MDIREFRESHMENU, AfxSig_h_v_v, impl__OnMDIRefreshMenu_CMDIClientAreaWnd__IEAAPEAUHMENU____XZ)
+    EXPORTED_HANDLER(WM_MDIDESTROY, AfxSig_v_W_v, impl__OnMDIDestroy_CMDIClientAreaWnd__IEAAXPEAVCWnd___Z)
+    EXPORTED_HANDLER(WM_MDINEXT, AfxSig_MDINext, impl__OnMDINext_CMDIClientAreaWnd__IEAAXPEAVCWnd__H_Z)
+    EXPORTED_HANDLER(WM_MDIMAXIMIZE, AfxSig_l_w_l, OpenMfcMaximizeDocument)
+#define REGISTERED_HANDLER(message, handler) \
+    {0xc000, 0, 0, 0, reinterpret_cast<UINT_PTR>(&message), openmfc::detail::docview::ViewHandler(&handler)},
+    REGISTERED_HANDLER(impl__AFX_WM_GETDRAGBOUNDS__3IA, impl__OnGetDragBounds_CMDIClientAreaWnd__IEAA_J_K_J_Z)
+    REGISTERED_HANDLER(impl__AFX_WM_ON_DRAGCOMPLETE__3IA, impl__OnDragComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z)
+    REGISTERED_HANDLER(impl__AFX_WM_ON_TABGROUPMOUSEMOVE__3IA, impl__OnTabGroupMouseMove_CMDIClientAreaWnd__IEAA_J_K_J_Z)
+    REGISTERED_HANDLER(impl__AFX_WM_ON_CANCELTABMOVE__3IA, impl__OnCancelTabMove_CMDIClientAreaWnd__IEAA_J_K_J_Z)
+    REGISTERED_HANDLER(impl__AFX_WM_ON_MOVETABCOMPLETE__3IA, impl__OnMoveTabComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z)
+    REGISTERED_HANDLER(impl__AFX_WM_CHANGE_ACTIVE_TAB__3IA, impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J_Z)
+#undef REGISTERED_HANDLER
     {0, 0, 0, 0, AfxSig_end, nullptr}
 };
 #undef EXPORTED_HANDLER
