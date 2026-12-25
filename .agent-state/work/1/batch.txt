@@ -1,2 +1,4 @@
-phase4/src/core/ole/CDocObjectServer.cpp
-phase4/src/core/ole/CArchivePropExchange.cpp
+phase4/src/core/ole/COccManager.cpp
+phase4/src/core/ole/COleControlContainer.cpp
+phase4/src/core/ole/CPropertySet.cpp
+phase4/src/core/ole/CPropExchange.cpp
