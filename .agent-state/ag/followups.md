@@ -27,7 +27,6 @@
 - CTagManager ParseColor("1,2,3") fails, ParseColorHEX swaps red/blue, ParseSize accepts "1 2" and "5;6" (probe c1 of batch 39 lists all)
 - Saving a live ribbon bar without a window: Microsoft writes an empty CATEGORY_MAIN, ours the categories (probe u2 of batch 39); test_ribbon_xml expects ours: check with Microsoft's DLL
 - Batches with visual managers (Office2003, VS2008, 2007, Windows): unmarked helpers (DM_Blend255, x.c110 ...) are transcribed too: strip them before an agent starts
-- !! USER VISIBLE: openmfc.rc lacks dialog templates of the customize pages (Commands, Options, ...): CMFCToolBarsCustomizeDialog::Create throws CResourceException without the program's own afxribbon.rc. Write own templates
 - CPropertySheet::Create on failure calls PostNcDestroy; Microsoft's does not
 - CMFCToolBarButton::CopyFrom must call the virtual SetImage; IsEditable must check the user tools entry command (then remove the check in CMFCToolBarsCustomizeDialog::AddButton)
 - Submenu items of CMFCToolBarMenuButton get no images; button properties dialog does not send AFX_WM_RESETTOOLBAR; CMFCOutlookBarToolBar not disabled during customization; CMDIFrameWndEx::Create: MDI client not subclassed, no tab control; customize mode causes no RecalcLayout
@@ -143,16 +142,14 @@ CFrameWnd::m_bFrameOwnsView is unused now; m_retailTail and +0x comments left in
 Classic docking batch untested: several monitors, high DPI, right-to-left frames, REBARBANDINFO size with common controls 6.10, icon size clipping in CDockState
 MDI groups batch: after closing an inactive document the active one differs in one case; icons off/on changes the colour of the first image; taskbar tab functions and detached tabs untested; OnUpdateTabs not mapped (message unknown); CMDIChildWndEx::PreCreateWindow must remove the caption in groups
 Frame batch: CMFCBaseTabCtrl registers as drop target on creation (Microsoft not, not even after AddTab: probe tabdrop); COleIPFrameWnd needs CFrameWnd::OnIdleUpdateCmdUIMessage; detail/WincoreSupport GetFrameRuntimeState and AcquireTaskbarList3ForWindow unused; raw offsets in CWndLifetime.cpp, CFrameWndLifetime.cpp; m_retailPrefix/Middle/Tail of CFrameWnd in afxwin.h (48 files) to real members; help mode: blocks after a menu click, no cursor without CanEnterHelpMode
-!! USER VISIBLE Windows dialog of CMDIFrameWndEx: template missing in openmfc.rc, CMFCWindowsManagerDialog unfinished
-!! CWinApp::OpenDocumentFile opens an already open document again; Microsoft activates its window
 COleClientItem::GetInPlaceWindow ignores m_hWndServer; menus say "Control+N" instead of "Ctrl+N"; docked panes show their own context menu instead of the pane list; ribbon and caption heights differ by 3-6 pixels; extra AdjustClientArea calls; first layout during creation gets the full size
 CWinApp.cpp ShowAppMessageBox: without a main window the box has no owner; Microsoft uses the active window
 Property page: Apply in a real OleCreatePropertyFrame untested (Wine never enables it); test_ole_dispatch*.cpp are not run by any script
 CFontHolder::InitializeFont: the font must report what the system chose; COleFrameHook has DECLARE_DYNAMIC in afxole.h, Microsoft reports CCmdTarget; closing a main frame with an in-place item posts WM_QUIT (cause unknown)
 Address/offset comments left: CArchivePropExchange.cpp, CPropExchange.cpp, CBlobProperty.cpp, COleDocObjectItem.cpp
-!! USER VISIBLE CWinApp::GetPrinterDeviceDefaults returns TRUE but never loads the default printer: CView::DoPreparePrinting/IPrint fail with E_UNEXPECTED (batch with CWinApp.cpp)
 COleDocIPFrameWnd: deactivation must not call the container's RemoveMenus; COleServerItem::GetObjectDescriptorData asks the client site for its moniker; COleServerItem::IsConnected reads m_retailTail.m_clientSite (overlaps m_strHostObj); COleServerDoc IOleObject::GetMoniker/SetMoniker must not switch the module state
 CMDIFrameWndEx::OnMenuChar returns 0x20000 (Microsoft 0xffff0002); COleIPFrameWndEx looks for its menu bar in a table that nothing fills (use frame::GetMenuBar); CMFCRibbonBar::m_nSystemButtonsNum stays 3; floating toolbar frames 2 px larger, ribbon 6 px lower; status bar spans the auto-hide buttons; MDI groups area 4 px smaller; parentless popup closes on F5; check on Windows: RegisterTaskbarTab(NULL) without a neighbour
 CPropsetPropExchange/CFontHolder: a font whose stored data cannot be read becomes 12 pt with Microsoft, 8.25 pt with ours (real Windows only: there fonts from property sets always fail to load, with both DLLs)
 !! COleTemplateServer::OnCreateObject does not open the document through the template: CreateInstance of an OLE server fails with E_FAIL, m_pAttachedFactory stays unset (batch 60)
 Help loop of CFrameWnd shows the "Ready" message posted at creation; tests/test_cmirrorfile_logic.cpp and test_csharedfile_logic.cpp include CAsyncMonikerFile.cpp and are not run by any script
+RegisterShellFileTypes writes nothing to the registry; keyboard map: Print/Copy buttons are thin strips (no bitmaps); ribbon customize dialog shows a Help button that Microsoft hides; turning tabbed groups on must restore minimized children
