@@ -102,11 +102,8 @@ const AFX_INTERFACEMAP_ENTRY OleControlSiteInterfaces[] = {
 const AFX_INTERFACEMAP g_imap_COleControlSite = { gib_COleControlSite, OleControlSiteInterfaces };
 const AFX_INTERFACEMAP* AFXAPI gib_COleDocObjectItem() { return impl__GetThisInterfaceMap_COleClientItem__KAPEBUAFX_INTERFACEMAP__XZ(); }
 namespace {
-constexpr size_t documentSite = offsetof(COleDocObjectItem, m_retailTail) +
-    offsetof(COleDocObjectItem::RetailTailStorage, m_xOleDocumentSite);
-static_assert(documentSite == 0x110);
 const AFX_INTERFACEMAP_ENTRY docObjectInterfaces[] = {
-    { &IID_IOleDocumentSite, documentSite },
+    { &IID_IOleDocumentSite, offsetof(COleDocObjectItem, m_xOleDocumentSite) },
     { nullptr, static_cast<size_t>(-1) }
 };
 }

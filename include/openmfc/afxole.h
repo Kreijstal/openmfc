@@ -1804,60 +1804,56 @@ public:
 class COleDocObjectItem : public COleClientItem {
     DECLARE_DYNAMIC(COleDocObjectItem)
 public:
-    COleDocObjectItem(COleDocument* pContainerDoc = nullptr);
-    virtual ~COleDocObjectItem();
+    explicit COleDocObjectItem(COleDocument* pContainerDoc = nullptr);
+    ~COleDocObjectItem() override;
 
-    BOOL IsDocObject() const;
-    BOOL IsActive() const;
     // Borrowed until the current view is replaced or released.
     IOleDocumentView* GetActiveView() const;
     void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE) override;
-    HRESULT GetDocument(IUnknown** ppDocument);
-    void ActivateAndShow();
-    BOOL IsOpen() const;
-    void OnActivateView();
-    BOOL OnPreparePrinting(void* pInfo);
-    void OnBeginPrinting(CDC* pDC, void* pInfo);
-    void OnPrint(CDC* pDC, void* pInfo);
-    void OnEndPrinting(CDC* pDC, void* pInfo);
-    HRESULT ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt = OLECMDEXECOPT_DONTPROMPTUSER,
-                        const GUID* pguidCmdGroup = nullptr);
-
-protected:
-    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
-    void OnGetItemPosition(CRect& position) override;
-    virtual CMenu* GetHelpMenu(UINT& position);
-
-public:
     void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) override;
     void OnRemoveMenus(CMenu* shared) override;
 
+    static HRESULT DoDefaultPrinting(CView* caller, CPrintInfo* info);
+    static BOOL OnPreparePrinting(CView* caller, CPrintInfo* info, BOOL printAll = TRUE);
+    static void OnPrint(CView* caller, CPrintInfo* info, BOOL printAll = TRUE);
+    BOOL GetPageCount(LONG* firstPage, LONG* pages);
+    HRESULT ExecCommand(DWORD command, DWORD options = OLECMDEXECOPT_DONTPROMPTUSER, const GUID* group = nullptr);
+    HRESULT QueryCommand(ULONG command, DWORD* status, OLECMDTEXT* text = nullptr, const GUID* group = nullptr);
+
+    static const AFX_OLECMDMAP* AFXAPI GetThisCommandMap();
+    const AFX_OLECMDMAP* GetCommandMap() const override;
+    int OnCmdMsg(unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) override;
+
+    void ActivateAndShow();
+    BOOL SupportsIPrint();
+
+    // The menu "<program> Help" with the help menu of the frame, which the
+    // help menu of the object contains. It is made once.
+    CMenu* m_pHelpPopupMenu = nullptr;
+
+protected:
+    void OnGetItemPosition(CRect& position) override;
+    virtual CMenu* GetHelpMenu(UINT& position);
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
 private:
     void ReleaseDocumentView();
+    CMenu* HelpPopup(HMENU frameHelp, const CString& title);
 
-public:
+public:         // COleFrameHook and the interface map use them
+    IOleDocumentView* m_pActiveView = nullptr;
+    IPrint* m_pIPrint = nullptr;
+    BOOL m_bInHelpMenu = FALSE;
+
     struct XOleDocumentSite : IOleDocumentSite {
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
         ULONG STDMETHODCALLTYPE AddRef() override;
         ULONG STDMETHODCALLTYPE Release() override;
         HRESULT STDMETHODCALLTYPE ActivateMe(IOleDocumentView*) override;
-    };
 
-#pragma pack(push, 4)
-    struct RetailTailStorage {
-        CMenu* m_pHelpPopupMenu;                 // +0xf0; COleDocObjectItem ctor RVA 0x2557b0 (mfc140u)
-        IOleDocumentView* m_pActiveView;          // +0xf8; ctor RVA 0x2557b0 (mfc140u)
-        IPrint* m_pIPrint;                       // +0x100; ctor RVA 0x2557b0 (mfc140u)
-        BOOL m_bInHelpMenu;                      // +0x108; ctor RVA 0x2557b0 (mfc140u)
-        DWORD m_reserved_10c;                    // +0x10c; gap before interface part, ctor RVA 0x2557b0 (mfc140u)
-        XOleDocumentSite m_xOleDocumentSite;     // interface part +0x110
-    };
-#pragma pack(pop)
-    RetailTailStorage m_retailTail{};
-
-public:
-    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
-    const AFX_OLECMDMAP*GetCommandMap() const override;
+    private:
+        COleDocObjectItem& Item();
+    } m_xOleDocumentSite;
 };
 
 //=============================================================================
@@ -2458,7 +2454,40 @@ public:
     explicit COleDialog(CWnd* pParentWnd);
     virtual ~COleDialog();
     int MapResult(UINT nResult);
-    char _olediag_padding[8];
+    UINT GetLastError() const { return m_nLastError; }
+
+protected:
+    UINT m_nLastError = static_cast<UINT>(-1);      // what the OLE dialog function returned
+};
+
+//=============================================================================
+// COleUILinkInfo - gives the OLE dialogs access to the links of a document
+//=============================================================================
+class COleUILinkInfo : public IOleUILinkInfoW {
+public:
+    explicit COleUILinkInfo(COleDocument* document);
+    explicit COleUILinkInfo(COleClientItem* item);
+
+    COleDocument* m_pDocument;
+    COleClientItem* m_pSelectedItem;
+    POSITION m_pos;
+    COleClientItem* m_pItem;
+    BOOL m_bUpdateLinks;
+    BOOL m_bUpdateEmbeddings;
+
+    ULONG STDMETHODCALLTYPE AddRef() override;
+    ULONG STDMETHODCALLTYPE Release() override;
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override;
+    DWORD STDMETHODCALLTYPE GetNextLink(DWORD link) override;
+    HRESULT STDMETHODCALLTYPE SetLinkUpdateOptions(DWORD link, DWORD options) override;
+    HRESULT STDMETHODCALLTYPE GetLinkUpdateOptions(DWORD link, DWORD* options) override;
+    HRESULT STDMETHODCALLTYPE SetLinkSource(DWORD link, LPWSTR name, ULONG fileLength, ULONG* eaten, BOOL validate) override;
+    HRESULT STDMETHODCALLTYPE GetLinkSource(DWORD link, LPWSTR* name, ULONG* fileLength, LPWSTR* fullType,
+                                            LPWSTR* shortType, BOOL* available, BOOL* selected) override;
+    HRESULT STDMETHODCALLTYPE OpenLinkSource(DWORD link) override;
+    HRESULT STDMETHODCALLTYPE UpdateLink(DWORD link, BOOL errorMessage, BOOL reserved) override;
+    HRESULT STDMETHODCALLTYPE CancelLink(DWORD link) override;
+    HRESULT STDMETHODCALLTYPE GetLastUpdate(DWORD link, FILETIME* time) override;
 };
 
 //=============================================================================
@@ -2646,24 +2675,41 @@ protected:
 class COlePropertiesDialog : public COleDialog {
     DECLARE_DYNAMIC(COlePropertiesDialog)
 public:
+    OLEUIOBJECTPROPSW m_op;
+    OLEUIGNRLPROPSW m_gp;       // the page "General"
+    OLEUIVIEWPROPSW m_vp;       // the page "View"
+    OLEUILINKPROPSW m_lp;       // the page "Link"
+    PROPSHEETHEADERW m_psh;
+
     COlePropertiesDialog(COleClientItem* pItem, UINT nScaleMin = 10, UINT nScaleMax = 500,
                          CWnd* pParentWnd = nullptr);
-    virtual ~COlePropertiesDialog();
+    ~COlePropertiesDialog() override;
 
-    intptr_t DoModal();
-    OLEUIOBJECTPROPSW* GetOleUIObjectProps() { return &m_op; }
-
-public:
-    OLEUIOBJECTPROPSW m_op;
-    COleClientItem* m_pItem;
-
-protected:
-    char _olepropertiesdialog_padding[328];
-
-public:
-    // Virtual functions in the order of the public headers.
-    virtual BOOL OnApplyScale(COleClientItem *, int, BOOL);
+    INT_PTR DoModal() override;
+    virtual BOOL OnApplyScale(COleClientItem* item, int currentScale, BOOL relativeToOriginal);
     BOOL OnInitDialog() override;
+
+    COleDocument* m_pDoc;
+
+    // What the pages ask about the object and tell it.
+    struct XOleUIObjInfo : IOleUIObjInfoW {
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** object) override;
+        ULONG STDMETHODCALLTYPE AddRef() override;
+        ULONG STDMETHODCALLTYPE Release() override;
+        HRESULT STDMETHODCALLTYPE GetObjectInfo(DWORD object, DWORD* size, LPWSTR* label, LPWSTR* type,
+                                                LPWSTR* shortType, LPWSTR* location) override;
+        HRESULT STDMETHODCALLTYPE GetConvertInfo(DWORD object, CLSID* classId, WORD* format, CLSID* convertDefault,
+                                                 LPCLSID* excluded, UINT* excludedCount) override;
+        HRESULT STDMETHODCALLTYPE ConvertObject(DWORD object, REFCLSID newClass) override;
+        HRESULT STDMETHODCALLTYPE GetViewInfo(DWORD object, HGLOBAL* metafile, DWORD* aspect, int* currentScale) override;
+        HRESULT STDMETHODCALLTYPE SetViewInfo(DWORD object, HGLOBAL metafile, DWORD aspect, int currentScale,
+                                              BOOL relativeToOriginal) override;
+
+    private:
+        COlePropertiesDialog& Dialog();
+        COleClientItem* Item(DWORD object);
+    } m_xOleUIObjInfo;
+    COleUILinkInfo m_xLinkInfo;
 };
 
 //=============================================================================

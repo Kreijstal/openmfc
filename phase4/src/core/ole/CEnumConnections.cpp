@@ -41,7 +41,8 @@ struct NativeEnumConnections : CCmdTarget {
         if(result->pUnk)result->pUnk->AddRef();
         return TRUE;
     }
-    virtual BOOL OnSkip() { if(position>=count)return FALSE;++position;return TRUE; }
+    // Like CEnumArray: whether an item follows the skipped one.
+    virtual BOOL OnSkip() { return position<count && ++position<count; }
     virtual void OnReset() { position=0; }
     virtual void* OnClone() {
         auto* clone=new(std::nothrow)NativeEnumConnections(data,count);
