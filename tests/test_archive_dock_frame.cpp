@@ -77,6 +77,7 @@ extern "C" void impl__StartResize_CDockContext__UEAAXHVCPoint___Z(void*, int, lo
 extern "C" int MS_ABI impl__WriteProfileInt_CWinApp__UEAAHPEB_W0H_Z(CWinApp*, const wchar_t*, const wchar_t*, int);
 extern "C" int MS_ABI impl__WriteProfileStringW_CWinApp__UEAAHPEB_W00_Z(CWinApp*, const wchar_t*, const wchar_t*, const wchar_t*);
 extern "C" void impl__ToggleDocking_CDockContext__UEAAXXZ(void*) { std::abort(); }
+void openmfc::detail::dock::ContextIsGoing(DockContext&) {}       // nothing is dragged here
 extern "C" void impl___1CDockContext__UEAA_XZ(void*);
 
 namespace {

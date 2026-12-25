@@ -1109,12 +1109,21 @@ public:
     virtual BOOL Create(CWnd* pParentWnd, DWORD dwStyle = WS_CHILD | WS_VISIBLE, UINT nID = AFX_IDW_RESIZE_BAR);
     void OnUpdateCmdUI(CFrameWnd* target, BOOL disableIfNoHandler) override;
 
-public:
-    COleClientItem* m_pClientItem;
-    int m_nHandleSize;
-
 protected:
-    char _oleresizebar_padding[64];
+    // A CRectTracker; its functions are the exported ones in CRectTracker.cpp.
+    struct Tracker {
+        void* const* table;
+        UINT m_nStyle;
+        RECT m_rect;
+        SIZE m_sizeMin;
+        int m_nHandleSize;
+        BOOL m_bAllowInvert;
+        RECT m_rectLast;
+        SIZE m_sizeLast;
+        BOOL m_bErase;
+        BOOL m_bFinalErase;
+    } m_tracker;
+    friend struct ResizeBarHandlers;
 
 public:
     const AFX_MSGMAP *GetMessageMap() const override;

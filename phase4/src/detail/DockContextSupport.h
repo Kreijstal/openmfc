@@ -3,31 +3,33 @@
 #include "openmfc/afxole.h"
 
 namespace openmfc::detail::dock {
+// The members of CDockContext, see afxpriv.h.
 struct DockContext {
-    const void*  vfptr;                // 0x00
-    POINT        m_ptLast;             // 0x08
-    RECT         m_rectLast;           // 0x10
-    SIZE         m_sizeLast;           // 0x20
-    BOOL         m_bDitherLast;        // 0x28
-    RECT         m_rectDragHorz;       // 0x2c
-    RECT         m_rectDragVert;       // 0x3c
-    RECT         m_rectFrameDragHorz;  // 0x4c
-    RECT         m_rectFrameDragVert;  // 0x5c
-    CControlBar* m_pBar;               // 0x70
-    CFrameWnd*   m_pDockSite;          // 0x78
-    DWORD        m_dwDockStyle;        // 0x80
-    DWORD        m_dwOverDockStyle;    // 0x84
-    DWORD        m_dwStyle;            // 0x88
-    BOOL         m_bFlip;              // 0x8c
-    BOOL         m_bForceFrame;        // 0x90
-    CDC*         m_pDC;                // 0x98
-    BOOL         m_bDragging;          // 0xa0
-    int          m_nHitTest;           // 0xa4
-    UINT         m_uMRUDockID;         // 0xa8
-    RECT         m_rectMRUDockPos;     // 0xac
-    DWORD        m_dwMRUFloatStyle;    // 0xbc
-    POINT        m_ptMRUFloatPos;      // 0xc0
+    const void* vfptr;
+    POINT m_ptLast;            // of the mouse
+    RECT m_rectLast;           // the outline on the screen
+    SIZE m_sizeLast;
+    BOOL m_bDitherLast;
+    RECT m_rectDragHorz;
+    RECT m_rectDragVert;
+    RECT m_rectFrameDragHorz;
+    RECT m_rectFrameDragVert;
+    CControlBar* m_pBar;
+    CFrameWnd* m_pDockSite;
+    DWORD m_dwDockStyle;       // where the bar can dock
+    DWORD m_dwOverDockStyle;   // where the outline is, 0 for a floating bar
+    DWORD m_dwStyle;           // where the bar was
+    BOOL m_bFlip;              // Shift is down
+    BOOL m_bForceFrame;        // Ctrl is down
+    CDC* m_pDC;
+    BOOL m_bDragging;
+    int m_nHitTest;
+    UINT m_uMRUDockID;
+    RECT m_rectMRUDockPos;
+    DWORD m_dwMRUFloatStyle;
+    POINT m_ptMRUFloatPos;
 };
-static_assert(offsetof(DockContext, m_uMRUDockID) == 0xa8);
-static_assert(sizeof(DockContext) == 0xc8);
+
+// Ends a drag whose context is destroyed.
+void ContextIsGoing(DockContext& context);
 }

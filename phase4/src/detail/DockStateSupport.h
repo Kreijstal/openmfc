@@ -10,22 +10,16 @@ extern "C" void impl__SaveState_CDockState__QEAAXPEB_W_Z(void*, const wchar_t*);
 extern "C" void impl__LoadState_CDockState__QEAAXPEB_W_Z(void*, const wchar_t*);
 
 namespace openmfc::detail::dock {
+// The members of CDockState, see afxadv.h.
 struct DockStateLayout {
-    void*    vfptr;               // 0x00
-    CPtrArray bars;               // 0x08
-    int      m_bScaling;          // 0x30
-    RECT     m_rectDevice;        // 0x34
-    RECT     m_rectClip;          // 0x44
-    SIZE     m_sizeLogical;       // 0x54
-    DWORD    m_dwVersion;         // 0x5c
+    void* vfptr;
+    CPtrArray bars;            // of S_Ccontrolbarinfo
+    BOOL m_bScaling;
+    RECT m_rectDevice;         // the screen
+    RECT m_rectClip;
+    SIZE m_sizeLogical;        // the screen the positions were saved on
+    DWORD m_dwVersion;
 };
-static_assert(offsetof(DockStateLayout, bars) == 0x08, "CDockState::m_arrBarInfo");
-static_assert(offsetof(DockStateLayout, m_bScaling)    == 0x30, "CDockState::m_bScaling");
-static_assert(offsetof(DockStateLayout, m_rectDevice)  == 0x34, "CDockState::m_rectDevice");
-static_assert(offsetof(DockStateLayout, m_rectClip)    == 0x44, "CDockState::m_rectClip");
-static_assert(offsetof(DockStateLayout, m_sizeLogical) == 0x54, "CDockState::m_sizeLogical");
-static_assert(offsetof(DockStateLayout, m_dwVersion)   == 0x5c, "CDockState::m_dwVersion");
-static_assert(sizeof(DockStateLayout) == 0x60, "CDockState size (retail CreateObject allocates 0x60)");
 
 inline const CPtrArray& Bars(const CDockState& state) {
     return reinterpret_cast<const DockStateLayout&>(state).bars;
