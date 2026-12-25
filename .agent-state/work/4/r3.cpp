@@ -21,6 +21,6 @@ void Case(int kind, int how, bool keep) {
     HWND w = f->m_hWnd; printf("  locks %ld\n", Locks());
     Guard([&] { if (how == 0) SendMessage(w, WM_CLOSE, 0, 0); if (how == 1) d->OnCloseDocument(); if (how == 2) f->DestroyWindow(); });
     int q = 0; MSG m; while (PeekMessage(&m, nullptr, 0, 0, PM_REMOVE)) if (m.message == WM_QUIT) ++q; else DispatchMessage(&m);
-    printf("  window %d main %d alive %d quit %d locks %ld user %d\n", IsWindow(w), !!app3.m_pMainWnd, Fr::alive, q, Locks(), AfxOleGetUserCtrl()); app3.m_pMainWnd = nullptr; if (keep) AfxOleUnlockApp(); if (how == 2) d->OnCloseDocument();
+    printf("  window %d main %d alive %d quit %d locks %ld user %d\n", IsWindow(w), !!app3.m_pMainWnd, Fr::alive, q, Locks(), AfxOleGetUserCtrl()); app3.m_pMainWnd = nullptr; if (keep) AfxOleUnlockApp(); if (how == 2 && kind < 2) {}
 }
-int main() { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0); AfxOleInit(); for (int keep = 0; keep < 2; ++keep) for (int how = 0; how < 3; ++how) for (int kind = 0; kind < 3; ++kind) Case(kind, how, keep); TerminateProcess(GetCurrentProcess(), 0); }
+int main() { setvbuf(stdout, nullptr, _IONBF, 0); AfxWinInit(GetModuleHandle(nullptr), nullptr, GetCommandLine(), 0); AfxOleInit(); for (int dll = 0; dll < 2; ++dll) for (int keep = 0; keep < 2; ++keep) for (int how = 0; how < 3; ++how) for (int kind = 0; kind < 3; ++kind) { AfxGetModuleState()->m_bDLL = dll; if (kind < 2 || !how) Case(kind, how, keep); } TerminateProcess(GetCurrentProcess(), 0); }

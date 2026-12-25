@@ -806,7 +806,10 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
 // Symbol: ?PreCloseFrame@COleDocument@@UEAAXPEAVCFrameWnd@@@Z
 extern "C" void MS_ABI impl__PreCloseFrame_COleDocument__UEAAXPEAVCFrameWnd___Z(COleDocument* pThis, CFrameWnd* pFrameWnd) {
     COleClientItem* item = pThis ? pThis->GetInPlaceActiveItem(pFrameWnd) : nullptr;
-    if (item) item->Close();
+    if (!item) return;
+    // The document was asked before whether to save.
+    item->Deactivate();
+    item->Close(OLECLOSE_NOSAVE);
 }
 
 // Symbol: ?SaveModified@COleDocument@@UEAAHXZ

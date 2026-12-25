@@ -1,0 +1,7 @@
+--- a/phase4/src/core/ole/COleIPFrameWndEx.cpp
++++ b/phase4/src/core/ole/COleIPFrameWndEx.cpp
+@@ -90,3 +90,3 @@
+     std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
+-    auto it = g_frameImplStates.find(reinterpret_cast<CFrameImpl*>(IpfxFrameImpl(pThis)));
++    auto it = g_frameImplStates.find(reinterpret_cast<openmfc::detail::cbarcore::CFrameImpl*>(IpfxFrameImpl(pThis)));
+     return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;

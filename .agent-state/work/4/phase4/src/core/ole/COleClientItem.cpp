@@ -1441,8 +1441,13 @@ extern "C" void MS_ABI impl__OnDeactivateUI_COleClientItem__UEAAXH_Z(COleClientI
     if (!item->OnGetWindowContext(&mainFrame, &docFrame, nullptr) || !mainFrame) return;
     if (wasActive && mainFrame->GetMenuBarVisibility() == kMenuBarKeepVisible)
         mainFrame->SetMenuBarVisibility(state.m_dwFrameMenuBarVisibility);
-    for (CFrameWnd* frame : {mainFrame, docFrame})
-        if (frame) item->OnShowControlBars(frame, TRUE);
+    // The object gives back its borders, and the bars and the menu of the
+    // container return.
+    mainFrame->NegotiateBorderSpace(CFrameWnd::borderSet, nullptr);
+    if (docFrame) docFrame->NegotiateBorderSpace(CFrameWnd::borderSet, nullptr);
+    item->OnShowControlBars(mainFrame, TRUE);
+    mainFrame->DelayUpdateFrameMenu(nullptr);
+    if (docFrame) item->OnShowControlBars(docFrame, TRUE);
     // The focus was in the window of the object, which is about to go away.
     if (mainFrame->m_hWnd && impl__AfxIsDescendant__YAHPEAUHWND____0_Z(mainFrame->m_hWnd, ::GetFocus()))
         ::SetFocus(mainFrame->m_hWnd);
