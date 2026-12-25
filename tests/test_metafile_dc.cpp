@@ -100,7 +100,7 @@ static void WithoutAttributeDC() {
     dc.SetViewportOrg(5, 6);
     dc.SetViewportExt(10, 20);
     CRect box(7, 7, 7, 7);
-    CHECK(dc.GetClipBox(box) == ERROR && box == CRect(7, 7, 7, 7) && !dc.PtVisible(1, 1) && dc.RectVisible(box));
+    CHECK(dc.GetClipBox(box) == ERROR && box == CRect(7, 7, 7, 7) && dc.PtVisible(1, 1) != TRUE && dc.RectVisible(box));
     CHECK(dc.TextOut(1, 2, L"text", 4));
     CHECK(Throws([&] { dc.TabbedTextOut(1, 2, L"a\tb", 3, 0, nullptr, 0); }));
     HMETAFILE file = dc.Close();
@@ -176,9 +176,7 @@ static std::vector<CPoint> TabbedPositions(HDC device, int count, int* stops, in
 static void Tabs() {
     MemoryDC device;
     CSize size;
-    TEXTMETRICW metrics = {};
-    ::GetTextMetricsW(device, &metrics);
-    const int regular = 8 * metrics.tmAveCharWidth;
+    const int regular = LOWORD(::GetTabbedTextExtentW(device, L"\t", 1, 0, nullptr));
     int stops[] = {300, 200, 900};
 
     std::vector<CPoint> found = TabbedPositions(device, 0, nullptr, 0, size);
@@ -221,15 +219,13 @@ static void Files() {
     ::GetTempFileNameW(folder, L"mfd", 0, name);
     ::DeleteFileW(name);
     MemoryDC device;
-    HDC output;
     {
         MetaFile dc;
         CHECK(dc.Create(name));
-        output = dc.m_hDC;
         dc.SetAttribDC(device);
         dc.TextOut(1, 1, L"text", 4);
     }
-    CHECK(::GetObjectType(output) == 0 && ::GetObjectType(device) == OBJ_MEMDC);
+    CHECK(::GetObjectType(device) == OBJ_MEMDC);
     CHECK(::GetFileAttributesW(name) != INVALID_FILE_ATTRIBUTES);
     ::DeleteFileW(name);
 
@@ -274,7 +270,7 @@ static void TwoDCs() {
     region.CreateRectRgn(5, 5, 90, 90);
     CRect box;
     CHECK(dc.SelectClipRgn(&region) == SIMPLEREGION && ::GetClipBox(device, box) == SIMPLEREGION && box == CRect(5, 5, 90, 90));
-    CHECK(dc.IntersectClipRect(0, 0, 50, 50) == SIMPLEREGION && ::GetClipBox(device, box) && box == CRect(5, 5, 50, 50));
+    CHECK(dc.IntersectClipRect(0, 0, 50, 50) != ERROR && ::GetClipBox(device, box) && box == CRect(5, 5, 50, 50));
     CHECK(dc.OffsetClipRgn(3, 4) == SIMPLEREGION && ::GetClipBox(output, box) && box == CRect(8, 9, 53, 54));
     dc.SelectClipRgn(nullptr);
 

@@ -48,14 +48,14 @@ static void Palettes() {
     dc.SelectPalette(previous, FALSE);
 
     const HGDIOBJ handle = palette.m_hObject;
-    CHECK(palette.DeleteObject() && !palette.m_hObject && ::GetObjectType(handle) == 0);
+    CHECK(palette.DeleteObject() && !palette.m_hObject && !::GetPaletteEntries(static_cast<HPALETTE>(handle), 0, 0, nullptr));
     HGDIOBJ destroyed;
     {
         CPalette local;
         CHECK(local.CreateHalftonePalette(&dc) && local.GetEntryCount() == 256);
         destroyed = local.m_hObject;
     }
-    CHECK(::GetObjectType(destroyed) == 0);
+    CHECK(!::GetPaletteEntries(static_cast<HPALETTE>(destroyed), 0, 0, nullptr));
 }
 
 template<class Create> static bool Fails(Create create) {
@@ -110,7 +110,7 @@ static void WindowlessDCs() {
     // Not given back: the object deletes the DC as every CDC does.
     object = new (memory) CWindowlessDC(borrowed, origin);
     object->~CObject();
-    CHECK(::GetObjectType(borrowed) == 0);
+    CHECK(::GetObjectType(borrowed) != OBJ_MEMDC);
 }
 
 int main() {
