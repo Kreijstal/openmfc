@@ -9,6 +9,7 @@
 #include "detail/ClassicDockingSupport.h"
 #include "detail/PrintPreviewState.h"
 #include "detail/RecoveryHandler.h"
+#include "detail/RegcoreSupport.h"
 #include "detail/WincoreSupport.h"
 #include "detail/WindowCreationSupport.h"
 #include "openmfc/afxole.h"
@@ -575,7 +576,8 @@ void CFrameWnd::OnClose() {
             return;
         }
         if (!app->m_pMainWnd) {   // closing the documents closed this frame
-            impl__AfxPostQuitMessage__YAXH_Z(0);
+            // The thread of a DLL belongs to somebody else.
+            if (!impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bDLL) impl__AfxPostQuitMessage__YAXH_Z(0);
             return;
         }
     } else if (document && document->m_bAutoDelete) {

@@ -4,6 +4,9 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
+#include "detail/OleStorage.h"
+
+extern "C" int __cdecl impl__AfxMessageBox__YAHIII_Z(UINT id, UINT type, UINT help);
 
 // Real parameterized-constructor export thunks for header-defined, publicly
 // constructible MFC classes. Each viewed-as MS_ABI thunk placement-constructs
@@ -54,52 +57,75 @@ COleConvertDialog::COleConvertDialog(COleClientItem* pItem, DWORD dwFlags,
     m_cv.cbStruct = sizeof(OLEUICONVERTW);
     m_cv.hWndOwner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
     m_cv.dwFlags = dwFlags;
-    // Class id: explicit argument wins, else seed from the item.
-    if (pClassID)
-        m_cv.clsid = *pClassID;
-    else if (pItem != nullptr)
+    m_cv.dvAspect = DVASPECT_CONTENT;
+    if (pClassID) m_cv.clsid = *pClassID;
+    if (!pItem) return;
+    if (!pClassID) {
         pItem->GetClassID(&m_cv.clsid);
+        // The storage knows the name of a class that is not registered here.
+        CLIPFORMAT format = 0;
+        if (pItem->m_lpStorage && SUCCEEDED(::ReadFmtUserTypeStg(pItem->m_lpStorage, &format, &m_cv.lpszUserType)))
+            m_cv.wFormat = format;
+        else m_cv.lpszUserType = nullptr;
+    }
+    if (!m_cv.lpszUserType && FAILED(::OleRegGetUserType(m_cv.clsid, USERCLASSTYPE_FULL, &m_cv.lpszUserType)))
+        m_cv.lpszUserType = nullptr;
+    m_cv.dvAspect = pItem->m_nDrawAspect;
+    m_cv.fIsLinkedObject = openmfc::detail::storage::Query<IOleLink>(pItem->m_lpObject) != nullptr;
+    m_cv.hMetaPict = pItem->GetIconicMetafile();
 }
 COleConvertDialog::~COleConvertDialog() {
+    if (m_cv.hMetaPict) {
+        STGMEDIUM icon{};
+        icon.tymed = TYMED_MFPICT;
+        icon.hMetaFilePict = m_cv.hMetaPict;
+        ::ReleaseStgMedium(&icon);
+    }
+    ::CoTaskMemFree(m_cv.lpszUserType);
 }
 intptr_t COleConvertDialog::DoModal() {
     UINT result = OleUIConvertW(&m_cv);
     return (result == OLEUI_OK) ? IDOK : IDCANCEL;
 }
 CLSID COleConvertDialog::GetClassID() const {
-    CLSID clsid = {};
-    return clsid;
+    return m_cv.clsidNew;
 }
 BOOL COleConvertDialog::IsConvertTo() const {
-    return (m_cv.clsidConvertDefault == m_cv.clsidNew);
+    return GetSelectionType() == 1;
 }
 BOOL COleConvertDialog::IsActivateAs() const {
-    return FALSE;
+    return GetSelectionType() == 2;
 }
 CString COleConvertDialog::GetDisplayIcon() const {
     return L"";
 }
 int COleConvertDialog::DoConvert(COleClientItem* pItem) {
-    if (DoModal() != IDOK)
+    // This is for the time after DoModal: it applies what the user has chosen.
+    if (!pItem) return FALSE;
+    BOOL converted = TRUE;
+    if (m_cv.clsidNew != CLSID_NULL) {
+        if (IsConvertTo()) converted = pItem->ConvertTo(m_cv.clsidNew);
+        else if (IsActivateAs()) converted = pItem->ActivateAs(m_cv.lpszUserType, m_cv.clsid, m_cv.clsidNew);
+    }
+    if (!converted) {
+        impl__AfxMessageBox__YAHIII_Z(0xF18B, MB_OK, static_cast<UINT>(-1));   // AFX_IDP_FAILED_TO_CONVERT
         return FALSE;
-    // Apply the chosen conversion/activation to the item.
-    if (pItem != nullptr) {
-        if (IsConvertTo()) {
-            pItem->ConvertTo(GetClassID());
-        } else {
-            CLSID clsidOld;
-            pItem->GetClassID(&clsidOld);
-            pItem->ActivateAs(m_cv.lpszUserType, clsidOld, GetClassID());
-        }
+    }
+    const DWORD aspect = m_cv.dvAspect;
+    if (static_cast<DWORD>(pItem->m_nDrawAspect) != aspect) {
+        pItem->OnChange(OLE_CHANGED_ASPECT, aspect);
+        pItem->SetDrawAspect(static_cast<DVASPECT>(aspect));
+    }
+    if (m_cv.fObjectsIconChanged) {
+        if (m_cv.hMetaPict) pItem->SetIconicMetafile(m_cv.hMetaPict);
+        pItem->OnChange(OLE_CHANGED, aspect);
     }
     return TRUE;
 }
 UINT COleConvertDialog::GetSelectionType() const {
-    if (m_cv.dwFlags & CF_SELECTACTIVATEAS) {
-        return CF_SELECTACTIVATEAS;
-    }
-    if (m_cv.dwFlags & CF_SELECTCONVERTTO) {
-        return CF_SELECTCONVERTTO;
-    }
-    return 0;
+    enum : UINT { noConversion, convertItem, activateAs };
+    if (m_cv.clsid == m_cv.clsidNew) return noConversion;
+    if (m_cv.dwFlags & CF_SELECTCONVERTTO) return convertItem;
+    if (m_cv.dwFlags & CF_SELECTACTIVATEAS) return activateAs;
+    return noConversion;
 }

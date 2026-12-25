@@ -6,6 +6,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/OlePrintDevice.h"
 #include "detail/OleStorage.h"
+#include "detail/RegcoreSupport.h"
 
 #include <mapi.h>
 #include <string>
@@ -20,6 +21,7 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long sc);
 extern "C" void MS_ABI impl__AfxOleSetEditMenu__YAXPEAVCOleClientItem__PEAVCMenu__IIII_Z(
     void* item, void* menu, UINT position, UINT firstVerb, UINT lastVerb, UINT convert);
+extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
 extern "C" int MS_ABI impl__CanPaste_COleClientItem__SAHXZ();
 extern "C" int MS_ABI impl__CanPasteLink_COleClientItem__SAHXZ();
 extern "C" int MS_ABI impl__IsFrameWnd_CWnd__UEBAHXZ(const CWnd* window);
@@ -388,7 +390,8 @@ void COleDocument::OnEditChangeIcon(COleClientItem* pItem) {
     if (!target) return;
 
     COleChangeIconDialog dlg(target);
-    if (dlg.DoChangeIcon(target) == TRUE) {
+    if (dlg.DoModal() == IDOK && dlg.DoChangeIcon(target)) {
+        target->SetDrawAspect(DVASPECT_ICON);
         SetModifiedFlag(TRUE);
     }
 }
@@ -396,30 +399,8 @@ void COleDocument::OnEditConvert(COleClientItem* pItem) {
     COleClientItem* target = pItem ? pItem : GetPrimarySelectedItem(nullptr);
     if (!target) return;
 
-    CLSID oldClass = {};
-    target->GetClassID(&oldClass);
     COleConvertDialog dlg(target);
-    if (dlg.DoModal() != IDOK) return;
-
-    OLEUICONVERTW* cv = dlg.GetOleUIConvert();
-    if (!cv) return;
-
-    CLSID newClass = cv->clsidNew;
-    if (IsEqualGUID(newClass, CLSID_NULL) || IsEqualGUID(oldClass, newClass)) {
-        return;
-    }
-
-    if (dlg.IsConvertTo()) {
-        if (target->ConvertTo(newClass)) {
-            SetModifiedFlag(TRUE);
-            target->SetModifiedFlag(TRUE);
-        }
-    } else {
-        if (target->ActivateAs(cv->lpszUserType, oldClass, newClass)) {
-            SetModifiedFlag(TRUE);
-            target->SetModifiedFlag(TRUE);
-        }
-    }
+    if (dlg.DoModal() == IDOK && dlg.DoConvert(target)) SetModifiedFlag(TRUE);
 }
 void COleDocument::OnEditLinks() {
     COleLinksDialog dlg(this);
@@ -825,7 +806,10 @@ extern "C" int MS_ABI impl__OnSaveDocument_COleDocument__UEAAHPEB_W_Z(COleDocume
 // Symbol: ?PreCloseFrame@COleDocument@@UEAAXPEAVCFrameWnd@@@Z
 extern "C" void MS_ABI impl__PreCloseFrame_COleDocument__UEAAXPEAVCFrameWnd___Z(COleDocument* pThis, CFrameWnd* pFrameWnd) {
     COleClientItem* item = pThis ? pThis->GetInPlaceActiveItem(pFrameWnd) : nullptr;
-    if (item) item->Close();
+    if (!item) return;
+    // The document was asked before whether to save.
+    item->Deactivate();
+    item->Close(OLECLOSE_NOSAVE);
 }
 
 // Symbol: ?SaveModified@COleDocument@@UEAAHXZ
@@ -874,6 +858,12 @@ extern "C" void MS_ABI impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(COleDocumen
     pThis->CDocument::SetPathName(lpszPathName, bAddToMRU);
     // The next save goes to another file if the storage does not have the new name.
     pThis->m_bSameAsLoad = lpszPathName && impl__AfxComparePath__YAHPEB_W0_Z(pThis->m_strStorageName, lpszPathName);
+    // The servers show the name of the document in their windows.
+    const auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    const wchar_t* host = module && module->m_lpszCurrentAppName ? module->m_lpszCurrentAppName : L"";
+    POSITION position = pThis->GetStartPosition();
+    while (COleClientItem* item = pThis->GetNextClientItem(position))
+        if (item->m_lpObject) item->m_lpObject->SetHostNames(host, pThis->m_strTitle);
 }
 
 // Symbol: ?UpdateModifiedFlag@COleDocument@@UEAAXXZ
