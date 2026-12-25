@@ -223,22 +223,22 @@ public:
 
 // ---- message boxes ----
 static CString g_boxTitle, g_boxText;
-static LRESULT CALLBACK AnswerBoxes(int code, WPARAM wParam, LPARAM lParam) {
-    if (code == HCBT_ACTIVATE) {
-        const HWND window = reinterpret_cast<HWND>(wParam);
-        wchar_t type[20] = {};
-        ::GetClassNameW(window, type, 20);
-        if (!wcscmp(type, L"#32770") && ::GetDlgItem(window, 0xFFFF)) {
-            wchar_t text[200] = {};
-            ::GetWindowTextW(window, text, 200);
-            g_boxTitle = text;
-            ::GetDlgItemTextW(window, 0xFFFF, text, 200);
-            g_boxText = text;
-            // A box with a single OK button treats this as its answer.
-            ::PostMessageW(window, WM_COMMAND, ::GetDlgItem(window, IDOK) ? IDOK : IDCANCEL, 0);
-        }
-    }
-    return ::CallNextHookEx(nullptr, code, wParam, lParam);
+// Reads the message box of this thread and presses its button.
+static BOOL CALLBACK AnswerBox(HWND window, LPARAM) {
+    wchar_t text[200] = {};
+    ::GetClassNameW(window, text, 200);
+    if (wcscmp(text, L"#32770") || !::IsWindowVisible(window)) return TRUE;
+    const HWND message = ::GetDlgItem(window, 0xFFFF), button = ::FindWindowExW(window, nullptr, L"Button", nullptr);
+    if (!message || !button) return TRUE;
+    ::GetWindowTextW(window, text, 200);
+    g_boxTitle = text;
+    ::GetWindowTextW(message, text, 200);
+    g_boxText = text;
+    ::SendMessageW(button, BM_CLICK, 0, 0);
+    return FALSE;
+}
+static void CALLBACK AnswerBoxes(HWND, UINT, UINT_PTR, DWORD) {
+    ::EnumThreadWindows(::GetCurrentThreadId(), AnswerBox, 0);
 }
 
 // A page in a frame window with objects that have the four properties.
@@ -547,7 +547,7 @@ int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) && AfxOleInit());
     AfxEnableControlContainer();
-    const HHOOK hook = ::SetWindowsHookExW(WH_CBT, AnswerBoxes, nullptr, ::GetCurrentThreadId());
+    const UINT_PTR timer = ::SetTimer(nullptr, 0, 50, AnswerBoxes);
     Layout();
     LoadEditApply();
     SeveralObjects();
@@ -556,7 +556,7 @@ int main() {
     Information();
     SingleProperties();
     Resources();
-    ::UnhookWindowsHookEx(hook);
+    ::KillTimer(nullptr, timer);
     printf("property page: %d checks, %d failed\n", g_checks, g_failed);
     ::TerminateProcess(::GetCurrentProcess(), g_failed != 0);
 }
