@@ -9,6 +9,7 @@
 #include "detail/CbarcoreSupport.h"
 #include "detail/MfccoreSupport.h"
 #include "detail/MDIClientSupport.h"
+#include "detail/PrintPreviewState.h"
 #include "detail/VirtualCall.h"
 
 #include "openmfc/afxmfc.h"
