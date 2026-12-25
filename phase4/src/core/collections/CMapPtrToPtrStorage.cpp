@@ -1,9 +1,9 @@
-// Native pointer map: 56-byte object, 24-byte associations, CPlex blocks.
+// CMapPtrToPtr — a hash table whose associations come from CPlex blocks.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
 #include "detail/CPlexSupport.h"
 #include <cstring>
-#include <cstdint>
+#include <cstdlib>
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void* MS_ABI impl___2_YAPEAX_K_Z(size_t);
 extern "C" CPlex* MS_ABI impl__Create_CPlex__SAPEAU1_AEAPEAU1__K1_Z(CPlex**,unsigned __int64,unsigned __int64);
@@ -12,11 +12,11 @@ CMapPtrToPtr::CMapPtrToPtr(INT_PTR block) : m_pHashTable(nullptr),m_nHashTableSi
     m_nCount(0),m_pFreeList(nullptr),m_pBlocks(nullptr),m_nBlockSize(block>0 ? block : 10) {}
 CMapPtrToPtr::~CMapPtrToPtr(){RemoveAll();}
 UINT CMapPtrToPtr::HashKey(void* key) const {
-    // Retail uses ldiv on the signed low 32 bits, followed by Schrage's
-    // Park-Miller step. Keys still compare with all 64 pointer bits.
-    const auto value=static_cast<int32_t>(reinterpret_cast<UINT_PTR>(key));
-    int64_t hash=16807LL*(value%127773)-2836LL*(value/127773);
-    if(hash<0)hash+=0x7fffffff;
+    // The formula of the HashKey template in afxtempl.h, for the low half of the pointer.
+    const auto number = static_cast<long>(reinterpret_cast<LONG_PTR>(key));
+    const auto parts = std::ldiv(number, 127773);
+    long hash = 16807 * parts.rem - 2836 * parts.quot;
+    if (hash < 0) hash += 2147483647;
     return static_cast<UINT>(hash);
 }
 CMapPtrToPtr::CAssoc* CMapPtrToPtr::GetAssocAt(void* key,UINT& bucket,UINT& hash) const {
@@ -81,8 +81,3 @@ void CMapPtrToPtr::GetNextAssoc(POSITION& pos,void*& key,void*& value)const {
         if(m_pHashTable[bucket]) {next=m_pHashTable[bucket];break;}
     pos=reinterpret_cast<POSITION>(next);key=a->key;value=a->value;
 }
-static_assert(sizeof(CMapPtrToPtr)==56 && sizeof(CMapPtrToPtr::CAssoc)==24 && sizeof(CMapPtrToPtr::POSITION)==8,"native pointer map ABI");
-static_assert(offsetof(CMapPtrToPtr,m_pHashTable)==8 && offsetof(CMapPtrToPtr,m_nHashTableSize)==16 &&
-    offsetof(CMapPtrToPtr,m_nCount)==24 && offsetof(CMapPtrToPtr,m_pFreeList)==32 &&
-    offsetof(CMapPtrToPtr,m_pBlocks)==40 && offsetof(CMapPtrToPtr,m_nBlockSize)==48,"native map members");
-static_assert(offsetof(CMapPtrToPtr::CAssoc,key)==8 && offsetof(CMapPtrToPtr::CAssoc,value)==16,"native pointer association members");

@@ -207,7 +207,7 @@ BEGIN
     16105 "Close"
     16106 "Default Menu"
     16107 "The menu that is shown while no document is open."
-    16108 "No shortcut menu is selected."
+    16108 "(No shortcut menu)"
     16109 "Delete the toolbar '%Ts'?"
     16110 "All Commands"
     16111 "All your changes will be lost! Do you really want to reset the toolbar '%Ts'?"
@@ -588,4 +588,234 @@ BEGIN
     LTEXT "",          203,  56, 34, 136, 9
     LTEXT "",          204,   8, 50, 184, 9
     PUSHBUTTON "Cancel", 2,  75, 70,  50, 14
+END
+
+// ---------------------------------------------------------------------------
+// Dialogs of the feature pack, under the public identifiers of
+// afxribbonres.h. A program replaces one by defining the same dialog.
+#define PAGE_STYLE     0x40C00000L    // WS_CHILD | WS_CAPTION
+#define DIALOG_STYLE   0x80C800C0L    // WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_SETFONT
+#define SIZABLE_STYLE  0x80CC0040L    // WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | DS_SETFONT
+#define TAB            0x00010000L    // WS_TABSTOP
+#define GROUP_TAB      0x00030000L    // WS_GROUP | WS_TABSTOP
+#define OFF            0x08000000L    // WS_DISABLED
+#define SCROLL         0x00200000L    // WS_VSCROLL
+#define SUNKEN         0x00020000L    // WS_EX_STATICEDGE
+#define PICTURE_BUTTON "BUTTON", 0x5001000BL    // BS_OWNERDRAW, drawn by CMFCButton
+#define LINE           "STATIC", 0x50000010L    // SS_ETCHEDHORZ
+#define ICON_FIELD     "STATIC", 0x50000003L    // SS_ICON
+#define LIST_STYLE     0x50210101L    // WS_VSCROLL, WS_TABSTOP, LBS_NOTIFY, LBS_NOINTEGRALHEIGHT
+#define COMBO_STYLE    0x50210003L    // CBS_DROPDOWNLIST with WS_VSCROLL and WS_TABSTOP
+
+// Commands, IDD_AFXBARRES_PROPPAGE1. Commands are dragged from the right list.
+16104 DIALOG 0, 0, 260, 182
+STYLE PAGE_STYLE
+CAPTION "Commands"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "&Categories:", -1,             8,   8,  90,  9
+    CONTROL "", 16601, "LISTBOX", LIST_STYLE,          8,  19,  90, 112, 0x200
+    LTEXT "Co&mmands:", -1,             106,   8, 146,  9
+    CONTROL "", 16602, "LISTBOX", LIST_STYLE | 0x60, 106,  19, 146, 112, 0x200    // LBS_OWNERDRAWVARIABLE | LBS_HASSTRINGS
+    LTEXT "Description:", -1,             8, 139, 244,  9
+    LTEXT "", 16603,                      8, 150, 244, 26
+END
+
+// Tools, IDD_AFXBARRES_PROPPAGE7. The page replaces the first control by a list.
+16928 DIALOG 0, 0, 260, 182
+STYLE PAGE_STYLE
+CAPTION "Tools"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "Menu contents:", 16921, "STATIC", 0x50030000L, 8, 8, 244, 104
+    LTEXT "C&ommand:", -1,                8, 122,  62,  9
+    EDITTEXT 16922,                      72, 119, 162, 13, OFF | 0x80    // ES_AUTOHSCROLL
+    PUSHBUTTON "...", 16923,            238, 119,  14, 13, OFF
+    LTEXT "&Arguments:", -1,              8, 140,  62,  9
+    EDITTEXT 16924,                      72, 137, 162, 13, OFF | 0x80
+    CONTROL "", 16989, PICTURE_BUTTON | OFF, 238, 137, 14, 13
+    LTEXT "&Initial directory:", -1,      8, 158,  62,  9
+    EDITTEXT 16925,                      72, 155, 162, 13, OFF | 0x80
+    CONTROL "", 16997, PICTURE_BUTTON | OFF, 238, 155, 14, 13
+END
+
+// Keyboard, IDD_AFXBARRES_PROPPAGE5
+16136 DIALOG 0, 0, 260, 182
+STYLE PAGE_STYLE
+CAPTION "Keyboard"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "C&ategory:", -1,               8,   8, 118,  9
+    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,        8,  18, 118, 120
+    LTEXT "Co&mmands:", -1,               8,  38, 118,  9
+    CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x2,    8,  48, 118,  82, 0x200    // LBS_SORT
+    LTEXT "Description:", -1,             8, 136, 118,  9
+    LTEXT "", 16514,                      8, 147, 118, 28
+    LTEXT "&Set accelerator for:", -1,  134,   8, 118,  9
+    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,      134,  18, 118, 120
+    LTEXT "C&urrent keys:", -1,         134,  38, 118,  9
+    CONTROL "", 16643, "LISTBOX", LIST_STYLE | 0x2,  134,  48, 118,  36, 0x200
+    LTEXT "Press &new shortcut key:", -1, 134, 90, 118, 9
+    EDITTEXT 16644,                     134, 100, 118, 13, 0x80
+    LTEXT "Assigned to:", 16528,        134, 118, 118,  9, NOT 0x10000000L    // not WS_VISIBLE
+    LTEXT "", 16527,                    134, 128,  96, 18
+    CONTROL "", 16526, ICON_FIELD,      232, 118,  20, 20
+    PUSHBUTTON "Assi&gn", 16645,        134, 146,  56, 14, TAB | OFF
+    PUSHBUTTON "&Remove", 16646,        196, 146,  56, 14, TAB | OFF
+    PUSHBUTTON "Rese&t All...", 16647,  134, 163, 118, 14
+END
+
+// Menu, IDD_AFXBARRES_PROPPAGE3
+16134 DIALOG 0, 0, 260, 182
+STYLE PAGE_STYLE
+CAPTION "Menu"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    GROUPBOX "Menus of the application", -1,  8,   4, 244,  62
+    LTEXT "&Show menus for:", -1,        16,  16,  96,  9
+    CONTROL "", 16621, "COMBOBOX", COMBO_STYLE,       16,  26,  96, 120
+    PUSHBUTTON "&Reset", 16624,          16,  45,  56, 14
+    CONTROL "", 16507, ICON_FIELD,      122,  24,  20, 20
+    LTEXT "", 16506,                    150,  16,  94, 44
+    GROUPBOX "Shortcut menus", 16520,     8,  70, 244,  62
+    LTEXT "Select &shortcut menu:", 16508, 16, 82, 96,  9, OFF
+    CONTROL "", 16622, "COMBOBOX", COMBO_STYLE | OFF | 0x100, 16, 92, 96, 120    // CBS_SORT
+    PUSHBUTTON "R&eset", 16623,          16, 111,  56, 14, TAB | OFF
+    LTEXT "Select a shortcut menu, change it in the window that opens, and close that window.",
+                             16519,     122,  82, 122, 44
+    LTEXT "Menu &animations:", 16543,     8, 142,  72,  9
+    CONTROL "", 16625, "COMBOBOX", COMBO_STYLE,       82, 140,  76, 80
+    AUTOCHECKBOX "Menu sha&dows", 16626, 164, 141, 88, 10
+END
+
+// Mouse, IDD_AFXBARRES_PROPPAGE4
+16135 DIALOG 0, 0, 260, 182
+STYLE PAGE_STYLE
+CAPTION "Mouse"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "Select a &view:", -1,          8,   8,  90,  9
+    // LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOCOLUMNHEADER | LVS_NOSORTHEADER
+    CONTROL "", 16631, "SysListView32", 0x5001C00DL,   8,  19,  90, 155, 0x200
+    GROUPBOX "Double click", -1,        106,   4, 146, 170
+    CONTROL "&Nothing happens", 16632, "BUTTON", 0x50030009L, 114, 17, 130, 10    // BS_AUTORADIOBUTTON
+    CONTROL "&Use double click for this command:", 16633, "BUTTON", 0x50000009L, 114, 30, 130, 10
+    CONTROL "", 16634, "LISTBOX", LIST_STYLE | OFF | 0x2, 114,  44, 130,  96, 0x200
+    LTEXT "", 16514,                    114, 145, 130, 24, OFF, SUNKEN
+END
+
+// Options, IDD_AFXBARRES_PROPPAGE6. The page shows the lower part for menus.
+16137 DIALOG 0, 0, 260, 182
+STYLE PAGE_STYLE
+CAPTION "Options"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "Toolbars", -1,                 8,   8,  40,  9
+    CONTROL "", -1, LINE,                50,  12, 202,  1
+    AUTOCHECKBOX "Show Screen&Tips on toolbars", 16651,        16, 24, 236, 10
+    AUTOCHECKBOX "Show shortcut &keys in ScreenTips", 16652,   28, 38, 224, 10
+    AUTOCHECKBOX "&Large icons", 16653,                        16, 52, 236, 10, NOT 0x10000000L | TAB | OFF
+    LTEXT "Personalized menus", 16538,                          8, 74,  72, 9, NOT 0x10000000L | OFF
+    CONTROL "", 16539, "STATIC", 0x48000010L,                  82, 78, 170, 1
+    AUTOCHECKBOX "Me&nus show recently used commands first", 16655, 16, 90, 236, 10, NOT 0x10000000L | TAB | OFF
+    AUTOCHECKBOX "Show f&ull menus after a short delay", 16656, 28, 104, 224, 10, NOT 0x10000000L | TAB | OFF
+    PUSHBUTTON "&Reset my usage data", 16657,                  16, 120, 100, 14, NOT 0x10000000L | TAB | OFF
+END
+
+// Keyboard map, IDD_AFXBARRES_KEYMAP
+16982 DIALOG 0, 0, 390, 210
+STYLE SIZABLE_STYLE
+CAPTION "Keyboard Map"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    CONTROL "&Print", 16990, PICTURE_BUTTON,    8,   7,  30, 16
+    CONTROL "C&opy", 16991, PICTURE_BUTTON,    42,   7,  30, 16
+    LTEXT "&Category:", -1,              84,  10,  36,  9
+    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,      122,   8,  74, 120
+    LTEXT "Show &accelerators for:", 16996, 204, 10,  78,  9
+    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,      284,   8,  74, 120
+    CONTROL "", 16526, ICON_FIELD,      362,   4,  20, 20
+    CONTROL "", 16992, "SysListView32", 0x50010001L,   8,  28, 374, 174, 0x200    // LVS_REPORT
+END
+
+// Windows, IDD_AFXBARRES_WINDOWS_DLG
+16927 DIALOG 0, 0, 270, 190
+STYLE DIALOG_STYLE
+CAPTION "Windows"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "&Select window:", -1,          8,   8, 176,  9
+    // LBS_EXTENDEDSEL, LBS_USETABSTOPS, LBS_HASSTRINGS, LBS_OWNERDRAWFIXED and LBS_SORT
+    CONTROL "", 16923, "LISTBOX", LIST_STYLE | 0x8D2,  8,  19, 176, 163, 0x200
+    DEFPUSHBUTTON "&Activate", 16920,   192,  19,  70, 14, TAB
+    PUSHBUTTON "OK", 1,                 192,  36,  70, 14
+    PUSHBUTTON "&Save", 16921,          192,  56,  70, 14
+    PUSHBUTTON "&Close Window(s)", 16922, 192, 73, 70, 14
+    PUSHBUTTON "Casca&de", 16926,       192,  93,  70, 14
+    PUSHBUTTON "Tile &Horizontally", 16924, 192, 110, 70, 14
+    PUSHBUTTON "Tile &Vertically", 16928, 192, 127, 70, 14
+    PUSHBUTTON "&Minimize", 16925,      192, 144,  70, 14
+    PUSHBUTTON "Help", 0xE146,          192, 168,  70, 14
+END
+
+// Quick access toolbar, IDD_AFXBARRES_PROPPAGE8
+17074 DIALOG 0, 0, 320, 200
+STYLE PAGE_STYLE
+CAPTION "Customize"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "C&hoose commands from:", -1,   8,   8, 118,  9
+    CONTROL "", 16601, "COMBOBOX", COMBO_STYLE,        8,  18, 118, 140
+    LTEXT "&Commands:", -1,               8,  37, 118,  9
+    // LBS_OWNERDRAWVARIABLE and LBS_HASSTRINGS; the left list is sorted
+    CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x62,   8,  47, 118, 110, 0x200
+    PUSHBUTTON "&Add >>", 17075,        132,  78,  50, 14
+    PUSHBUTTON "<< &Remove", 16646,     132,  96,  50, 14, TAB | OFF
+    CONTROL "", 17077, "LISTBOX", LIST_STYLE | 0x60, 188,  18,  94, 121, 0x200
+    PUSHBUTTON "R&eset", 16613,         188, 143,  50, 14
+    CONTROL "&Up", 17025, PICTURE_BUTTON | OFF, 285, 60, 28, 16
+    CONTROL "&Down", 17026, PICTURE_BUTTON | OFF, 285, 80, 28, 16
+    AUTOCHECKBOX "&Show the Quick Access Toolbar below the Ribbon", 17078, 8, 163, 304, 10
+    LTEXT "Keyboard shortcuts:", -1,      8, 182,  76,  9
+    PUSHBUTTON "Cus&tomize...", 17079,   88, 179,  60, 14
+END
+
+// Keyboard shortcuts of the ribbon, IDD_AFXBARRES_RIBBON_KEYBOARD_DLG
+17076 DIALOG 0, 0, 290, 210
+STYLE DIALOG_STYLE
+CAPTION "Customize Keyboard"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "&Categories:", -1,             8,   8, 130,  9
+    CONTROL "", 16601, "LISTBOX", LIST_STYLE,          8,  18, 130,  66, 0x200
+    LTEXT "C&ommands:", -1,             152,   8, 130,  9
+    CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x2,  152,  18, 130,  66, 0x200
+    LTEXT "C&urrent keys:", -1,           8,  90, 130,  9
+    CONTROL "", 16643, "LISTBOX", LIST_STYLE | 0x2,    8, 100, 130,  40, 0x200
+    LTEXT "Press &new shortcut key:", -1, 152, 90, 130,  9
+    EDITTEXT 16644,                     152, 100, 130, 13, 0x80
+    LTEXT "Assigned to:", 16528,        152, 118,  46,  9, NOT 0x10000000L
+    LTEXT "", 16527,                    200, 118,  82, 22
+    LTEXT "&Set accelerator for:", -1,    8, 148,  80,  9
+    CONTROL "", 16642, "COMBOBOX", COMBO_STYLE,       92, 146, 160, 120
+    LTEXT "Description:", -1,             8, 166,  46,  9
+    LTEXT "", 16514,                     56, 166, 226, 18
+    DEFPUSHBUTTON "&Assign", 16645,       8, 189,  52, 14, TAB | OFF
+    PUSHBUTTON "&Remove", 16646,         64, 189,  52, 14, TAB | OFF
+    PUSHBUTTON "Re&set All...", 16647,  120, 189,  60, 14
+    PUSHBUTTON "Close", 2,              230, 189,  52, 14
+    CONTROL "", 16526, ICON_FIELD,      260, 143,  20, 20
+END
+
+// Choice of a document type, AFX_IDD_NEWTYPEDLG
+30721 DIALOG 0, 0, 180, 104
+STYLE DIALOG_STYLE
+CAPTION "New"
+FONT 8, "MS Shell Dlg"
+BEGIN
+    LTEXT "&New", -1,                     8,   6, 104,  9
+    LISTBOX 100,                          8,  17, 104, 79, TAB | SCROLL
+    DEFPUSHBUTTON "OK", 1,              122,  17,  50, 14, TAB
+    PUSHBUTTON "Cancel", 2,             122,  35,  50, 14
+    PUSHBUTTON "&Help", 0xE146,         122,  60,  50, 14, NOT 0x10000000L | TAB
 END

@@ -1,256 +1,200 @@
-// CBlobProperty — OpenMFC implementation.
-// Sources: manual_small_stub_implementations.cpp
-//
-// CBlobProperty is MFC's private IPersistStream wrapper around an HGLOBAL blob.
-// In mfc140u its only vftable references outside the ctor are two inlined
-// constructions inside CPropbagPropExchange::ExchangeBlobProp (RVA 0x1e7f10, mfc140u),
-// which hands the object to IPropertyBag::Read/Write. No header in the on-host MSVC
-// tree declares the class and include/openmfc does not either, so the layout is
-// pinned in-file below from the retail mfc140u disassembly:
-//   ctor   ??0CBlobProperty@@QEAA@PEAX@Z   RVA 0x1e7840 (mfc140u):
-//            vfptr = &vftable (0x180324880 in mfc140u); +0x08 = 1; +0x10 = hBlob
-//   Release (vtable slot 2, RVA 0x1e7860 (mfc140u), not exported by this image):
-//            calls the unexported 0x2b77b0 (mfc140u) with edx = 0x18 -- read as a
-//            sized operator delete of 0x18 bytes; it jumps to 0x27c0 (mfc140u), which
-//            tail-jumps through the CRT `free` import. No destructor call.
-// Vtable at 0x180324880 (mfc140u), read slot by slot:
-//   0 QueryInterface 0x1e7890   1 AddRef 0x96a50       2 Release 0x1e7860
-//   3 GetClassID 0x1e7920       4 IsDirty 0x71e0       5 Load 0x1e7950
-//   6 Save 0x1e7a50             7 GetSizeMax 0x1e7ae0            (all RVAs mfc140u)
-// The virtual bodies below are transcribed from those entries; the ctor and GetBlob
-// (RVA 0x96a40, mfc140u) from their own exported entries.
+// CBlobProperty: a blob of a control as an object that a property bag can
+// store with IPersistStream. The memory starts with the number of bytes that
+// follow, and the stream has the same form.
 
 #include "detail/ManualSmallStubImplementationsSupport.h"
 
-#include <cstddef>
+#include <algorithm>
 #include <cstring>
+#include <new>
+#include <vector>
 
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();   // detail/MfcExceptionsSupport.cpp
 extern "C" void MS_ABI impl___3_YAXPEAX_Z(void* ptr);                 // detail/MemcoreSupport.cpp (operator delete)
-
-extern "C" long MS_ABI impl__QueryInterface_CBlobProperty__UEAAJAEBU_GUID__PEAPEAX_Z(void* pThis, const GUID* riid, void** ppvObj);
-extern "C" unsigned long MS_ABI impl__AddRef_CBlobProperty__UEAAKXZ(void* pThis);
-extern "C" unsigned long MS_ABI impl__Release_CBlobProperty__UEAAKXZ(void* pThis);
-extern "C" long MS_ABI impl__GetClassID_CBlobProperty__UEAAJPEAU_GUID___Z(void* pThis, GUID* pClassID);
-extern "C" long MS_ABI impl__IsDirty_CBlobProperty__UEAAJXZ(void* pThis);
-extern "C" long MS_ABI impl__Load_CBlobProperty__UEAAJPEAUIStream___Z(void* pThis, IStream* pStm);
-extern "C" long MS_ABI impl__Save_CBlobProperty__UEAAJPEAUIStream__H_Z(void* pThis, IStream* pStm, int fClearDirty);
-extern "C" long MS_ABI impl__GetSizeMax_CBlobProperty__UEAAJPEAT_ULARGE_INTEGER___Z(void* pThis, ULARGE_INTEGER* pcbSize);
 
 namespace {
 
-// Retail layout (see header comment). sizeof == 0x18 is the size passed to the sized
-// operator delete in Release (RVA 0x1e7860, mfc140u).
-struct S_CBlobProperty {
-    void* const* vfptr;   // +0x00
-    long          m_dwRef; // +0x08  (lock xadd target in AddRef/Release)
-    HGLOBAL       m_hBlob; // +0x10  (GetBlob, Load, Save, GetSizeMax)
+// The class that stored property bags name (GetClassID of Microsoft's DLL
+// returns it).
+constexpr CLSID kBlobClass = {0xF6F07540, 0x42EC, 0x11CE, {0x81, 0x35, 0x00, 0xAA, 0x00, 0x4B, 0xB8, 0x51}};
+
+class LockedBlob {
+public:
+    explicit LockedBlob(HGLOBAL blob)
+        : blob_(blob), size_(blob ? ::GlobalSize(blob) : 0),
+          bytes_(size_ >= sizeof(DWORD) ? static_cast<const BYTE*>(::GlobalLock(blob)) : nullptr) {}
+    ~LockedBlob() { if (bytes_) ::GlobalUnlock(blob_); }
+    LockedBlob(const LockedBlob&) = delete;
+    LockedBlob& operator=(const LockedBlob&) = delete;
+
+    explicit operator bool() const { return bytes_ != nullptr; }
+    const BYTE* Bytes() const { return bytes_; }
+    SIZE_T Size() const { return size_; }
+    DWORD Count() const {
+        DWORD count;
+        std::memcpy(&count, bytes_, sizeof(count));
+        return count;
+    }
+
+private:
+    HGLOBAL blob_;
+    SIZE_T size_;
+    const BYTE* bytes_;
 };
-static_assert(offsetof(S_CBlobProperty, vfptr) == 0x00, "CBlobProperty vfptr");
-static_assert(offsetof(S_CBlobProperty, m_dwRef) == 0x08, "CBlobProperty::m_dwRef");
-static_assert(offsetof(S_CBlobProperty, m_hBlob) == 0x10, "CBlobProperty::m_hBlob");
-static_assert(sizeof(S_CBlobProperty) == 0x18, "CBlobProperty size");
 
-inline S_CBlobProperty* Blob(void* pThis) { return static_cast<S_CBlobProperty*>(pThis); }
+HRESULT ReadExactly(IStream* stream, void* buffer, ULONG count) {
+    ULONG read = 0;
+    const HRESULT result = stream->Read(buffer, count, &read);
+    if (FAILED(result)) return result;
+    return read == count ? S_OK : E_FAIL;
+}
 
-// IPersistStream vtable in retail slot order (0x180324880 in mfc140u).
-void* const kBlobPropertyVtbl[8] = {
-    reinterpret_cast<void*>(&impl__QueryInterface_CBlobProperty__UEAAJAEBU_GUID__PEAPEAX_Z),
-    reinterpret_cast<void*>(&impl__AddRef_CBlobProperty__UEAAKXZ),
-    reinterpret_cast<void*>(&impl__Release_CBlobProperty__UEAAKXZ),
-    reinterpret_cast<void*>(&impl__GetClassID_CBlobProperty__UEAAJPEAU_GUID___Z),
-    reinterpret_cast<void*>(&impl__IsDirty_CBlobProperty__UEAAJXZ),
-    reinterpret_cast<void*>(&impl__Load_CBlobProperty__UEAAJPEAUIStream___Z),
-    reinterpret_cast<void*>(&impl__Save_CBlobProperty__UEAAJPEAUIStream__H_Z),
-    reinterpret_cast<void*>(&impl__GetSizeMax_CBlobProperty__UEAAJPEAT_ULARGE_INTEGER___Z),
+HRESULT WriteExactly(IStream* stream, const void* buffer, ULONG count) {
+    ULONG written = 0;
+    const HRESULT result = stream->Write(buffer, count, &written);
+    if (FAILED(result)) return result;
+    return written == count ? S_OK : E_FAIL;
+}
+
+}  // namespace
+
+class CBlobProperty final : public IPersistStream {
+public:
+    explicit CBlobProperty(HGLOBAL blob) : blob_(blob) {}
+    static void* operator new(std::size_t, void* place) { return place; }
+    static void operator delete(void*, void*) {}
+    static void operator delete(void* object) { impl___3_YAXPEAX_Z(object); }
+
+    // The memory belongs to the caller, also after Load replaced it.
+    HGLOBAL GetBlob() const { return blob_; }
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** result) override {
+        if (!result) return E_POINTER;
+        const bool known = iid == IID_IUnknown || iid == IID_IPersist || iid == IID_IPersistStream;
+        *result = known ? this : nullptr;
+        if (!known) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ::InterlockedIncrement(&references_); }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG left = ::InterlockedDecrement(&references_);
+        if (!left) delete this;
+        return left;
+    }
+
+    HRESULT STDMETHODCALLTYPE GetClassID(CLSID* type) override {
+        if (!type) return E_POINTER;
+        *type = kBlobClass;
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE IsDirty() override { return S_OK; }
+    HRESULT STDMETHODCALLTYPE Load(IStream* stream) override;
+    HRESULT STDMETHODCALLTYPE Save(IStream* stream, BOOL clearDirty) override;
+    HRESULT STDMETHODCALLTYPE GetSizeMax(ULARGE_INTEGER* size) override;
+
+private:
+    LONG references_ = 1;
+    HGLOBAL blob_;
 };
 
-// CLSID returned by GetClassID: the 16 bytes at 0x18034b8c8 (mfc140u), which retail
-// copies with movups/movdqu at RVA 0x1e7920 (mfc140u).
-const GUID kClsidBlobProperty =
-    { 0xf6f07540, 0x42ec, 0x11ce, { 0x81, 0x35, 0x00, 0xaa, 0x00, 0x4b, 0xb8, 0x51 } };
+// The blob changes only when everything was read. The memory grows with the
+// data, because the count of a damaged stream can be anything.
+HRESULT STDMETHODCALLTYPE CBlobProperty::Load(IStream* stream) {
+    if (!stream) return E_POINTER;
+    constexpr DWORD step = 0x10000;
+    DWORD count = 0;
+    HRESULT result = ReadExactly(stream, &count, sizeof(count));
+    if (FAILED(result)) return result;
 
-// IIDs QueryInterface compares against (16-byte memcmp each), read from mfc140u
-// at 0x1802d9a58 / 0x1802d9b08 / 0x1802d9b18.
-const GUID kIID_IUnknown =
-    { 0x00000000, 0x0000, 0x0000, { 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
-const GUID kIID_IPersist =
-    { 0x0000010c, 0x0000, 0x0000, { 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
-const GUID kIID_IPersistStream =
-    { 0x00000109, 0x0000, 0x0000, { 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
+    HGLOBAL loaded = nullptr;
+    try {
+        std::vector<BYTE> bytes(sizeof(count));
+        std::memcpy(bytes.data(), &count, sizeof(count));
+        for (DWORD left = count; left;) {
+            const DWORD part = (std::min)(left, step);
+            const std::size_t end = bytes.size();
+            bytes.resize(end + part);
+            result = ReadExactly(stream, bytes.data() + end, part);
+            if (FAILED(result)) return result;
+            left -= part;
+        }
+        loaded = ::GlobalAlloc(GMEM_MOVEABLE, bytes.size());
+        void* const memory = loaded ? ::GlobalLock(loaded) : nullptr;
+        if (!memory) {
+            if (loaded) ::GlobalFree(loaded);
+            return E_OUTOFMEMORY;
+        }
+        std::memcpy(memory, bytes.data(), bytes.size());
+        ::GlobalUnlock(loaded);
+    } catch (const std::bad_alloc&) {
+        return E_OUTOFMEMORY;
+    }
+    if (blob_) ::GlobalFree(blob_);
+    blob_ = loaded;
+    return S_OK;
+}
 
-} // namespace
+HRESULT STDMETHODCALLTYPE CBlobProperty::Save(IStream* stream, BOOL) {
+    if (!stream) return E_POINTER;
+    const LockedBlob blob(blob_);
+    if (!blob) return E_OUTOFMEMORY;
+    // A count that is too large is written as the memory really is.
+    const DWORD count = static_cast<DWORD>((std::min<SIZE_T>)(blob.Count(), blob.Size() - sizeof(DWORD)));
+    if (count == blob.Count()) return WriteExactly(stream, blob.Bytes(), sizeof(count) + count);
+    const HRESULT result = WriteExactly(stream, &count, sizeof(count));
+    return FAILED(result) ? result : WriteExactly(stream, blob.Bytes() + sizeof(count), count);
+}
+
+HRESULT STDMETHODCALLTYPE CBlobProperty::GetSizeMax(ULARGE_INTEGER* size) {
+    if (!size) return E_POINTER;
+    const LockedBlob blob(blob_);
+    if (!blob) return E_OUTOFMEMORY;
+    size->QuadPart = sizeof(DWORD) + static_cast<ULONGLONG>(blob.Count());
+    return S_OK;
+}
+
+namespace {
+CBlobProperty* Self(void* object) { return static_cast<CBlobProperty*>(object); }
+}  // namespace
 
 // Symbol: ??0CBlobProperty@@QEAA@PEAX@Z
-// Transcribed from RVA 0x1e7840 (mfc140u): install the vftable, m_dwRef = 1,
-// m_hBlob = the argument, return this.
 extern "C" void* MS_ABI impl___0CBlobProperty__QEAA_PEAX_Z(void* pThis, void* pBlob) {
-    S_CBlobProperty* self = Blob(pThis);
-    self->vfptr = kBlobPropertyVtbl;
-    self->m_dwRef = 1;
-    self->m_hBlob = static_cast<HGLOBAL>(pBlob);
-    return pThis;
+    return new (pThis) CBlobProperty(pBlob);
 }
 
 // Symbol: ?AddRef@CBlobProperty@@UEAAKXZ
-// Transcribed from RVA 0x96a50 (mfc140u): lock xadd 1 into +0x08, return the new count.
-extern "C" unsigned long MS_ABI impl__AddRef_CBlobProperty__UEAAKXZ(void* pThis) {
-    return static_cast<unsigned long>(InterlockedIncrement(&Blob(pThis)->m_dwRef));
-}
+extern "C" unsigned long MS_ABI impl__AddRef_CBlobProperty__UEAAKXZ(void* pThis) { return Self(pThis)->AddRef(); }
 
 // Symbol: ?GetBlob@CBlobProperty@@QEAAPEAXXZ
-// Transcribed from RVA 0x96a40 (mfc140u): return the HGLOBAL at +0x10.
-extern "C" void* MS_ABI impl__GetBlob_CBlobProperty__QEAAPEAXXZ(void* pThis) {
-    return Blob(pThis)->m_hBlob;
-}
+extern "C" void* MS_ABI impl__GetBlob_CBlobProperty__QEAAPEAXXZ(void* pThis) { return Self(pThis)->GetBlob(); }
 
 // Symbol: ?GetClassID@CBlobProperty@@UEAAJPEAU_GUID@@@Z
-// Transcribed from RVA 0x1e7920 (mfc140u): a NULL pClassID calls
-// AfxThrowInvalidArgException; otherwise copy the CLSID and return S_OK.
 extern "C" long MS_ABI impl__GetClassID_CBlobProperty__UEAAJPEAU_GUID___Z(void* pThis, GUID* pClassID) {
-    (void)pThis;
-    if (pClassID == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    *pClassID = kClsidBlobProperty;
-    return S_OK;
+    return Self(pThis)->GetClassID(pClassID);
 }
 
 // Symbol: ?GetSizeMax@CBlobProperty@@UEAAJPEAT_ULARGE_INTEGER@@@Z
-// Transcribed from RVA 0x1e7ae0 (mfc140u): NULL pcbSize -> AfxThrowInvalidArgException.
-// GlobalLock(m_hBlob); on NULL return E_OUTOFMEMORY (no unlock). Otherwise
-// HighPart = 0, LowPart = (leading DWORD length) + 4, GlobalUnlock(m_hBlob), S_OK.
 extern "C" long MS_ABI impl__GetSizeMax_CBlobProperty__UEAAJPEAT_ULARGE_INTEGER___Z(void* pThis, ULARGE_INTEGER* pcbSize) {
-    S_CBlobProperty* self = Blob(pThis);
-    if (pcbSize == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    const DWORD* p = static_cast<const DWORD*>(::GlobalLock(self->m_hBlob));
-    if (p == nullptr) {
-        return E_OUTOFMEMORY;
-    }
-    pcbSize->HighPart = 0;
-    pcbSize->LowPart = *p + 4;
-    ::GlobalUnlock(self->m_hBlob);
-    return S_OK;
+    return Self(pThis)->GetSizeMax(pcbSize);
 }
 
 // Symbol: ?IsDirty@CBlobProperty@@UEAAJXZ
-// Vtable slot 4 of 0x180324880 (mfc140u) is RVA 0x71e0 (mfc140u), a COMDAT-folded
-// `xor eax,eax; ret` (the RVA map names it ?AddRef@COleUILinkInfo@@UEAAKXZ; the
-// IsDirty export ordinal, 7875, also resolves to 0x71e0 in mfc140u). So retail
-// IsDirty unconditionally returns S_OK, i.e. the blob always reports itself dirty.
-extern "C" long MS_ABI impl__IsDirty_CBlobProperty__UEAAJXZ(void* pThis) {
-    (void)pThis;
-    return S_OK;
-}
+extern "C" long MS_ABI impl__IsDirty_CBlobProperty__UEAAJXZ(void* pThis) { return Self(pThis)->IsDirty(); }
 
 // Symbol: ?Load@CBlobProperty@@UEAAJPEAUIStream@@@Z
-// Transcribed from RVA 0x1e7950 (mfc140u):
-//   NULL pStm -> AfxThrowInvalidArgException.
-//   hr = pStm->Read(&cb, 4, &cbRead) (vtable +0x18); FAILED -> return hr;
-//   cbRead != 4 -> E_FAIL.
-//   h = GlobalAlloc(GMEM_MOVEABLE, cb + 4) (64-bit add); NULL -> E_OUTOFMEMORY.
-//   p = GlobalLock(h); NULL -> E_FAIL. Retail does NOT free h on this path (a leak);
-//   transcribed as-is.
-//   *(DWORD*)p = cb; hr = pStm->Read(p + 4, cb, &cbRead); GlobalUnlock(h).
-//   FAILED(hr) -> GlobalFree(h), return hr. cbRead != cb -> GlobalFree(h), E_FAIL.
-//   Otherwise GlobalFree(old m_hBlob) (called unconditionally, even if NULL),
-//   m_hBlob = h, return S_OK.
 extern "C" long MS_ABI impl__Load_CBlobProperty__UEAAJPEAUIStream___Z(void* pThis, IStream* pStm) {
-    S_CBlobProperty* self = Blob(pThis);
-    if (pStm == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    ULONG cb = 0;
-    ULONG cbRead = 0;
-    HRESULT hr = pStm->Read(&cb, sizeof(ULONG), &cbRead);
-    if (FAILED(hr)) {
-        return hr;
-    }
-    if (cbRead != sizeof(ULONG)) {
-        return E_FAIL;
-    }
-    HGLOBAL hBlobNew = ::GlobalAlloc(GMEM_MOVEABLE, static_cast<SIZE_T>(cb) + 4);
-    if (hBlobNew == nullptr) {
-        return E_OUTOFMEMORY;
-    }
-    BYTE* p = static_cast<BYTE*>(::GlobalLock(hBlobNew));
-    if (p == nullptr) {
-        return E_FAIL;   // retail leaks hBlobNew here
-    }
-    *reinterpret_cast<ULONG*>(p) = cb;
-    hr = pStm->Read(p + 4, cb, &cbRead);
-    ::GlobalUnlock(hBlobNew);
-    if (SUCCEEDED(hr)) {
-        if (cbRead == cb) {
-            ::GlobalFree(self->m_hBlob);
-            self->m_hBlob = hBlobNew;
-            return S_OK;
-        }
-        hr = E_FAIL;
-    }
-    ::GlobalFree(hBlobNew);
-    return hr;
+    return Self(pThis)->Load(pStm);
 }
 
 // Symbol: ?QueryInterface@CBlobProperty@@UEAAJAEBU_GUID@@PEAPEAX@Z
-// Not in the RVA map; the body is vtable slot 0 of 0x180324880 (mfc140u), entry
-// RVA 0x1e7890 (mfc140u). Transcribed: if riid equals IID_IUnknown, IID_IPersist or
-// IID_IPersistStream (16-byte memcmp each), call AddRef through vtable slot 1, store
-// this in *ppvObj and return S_OK; otherwise *ppvObj = NULL, E_NOINTERFACE. Retail
-// does not NULL-check ppvObj.
 extern "C" long MS_ABI impl__QueryInterface_CBlobProperty__UEAAJAEBU_GUID__PEAPEAX_Z(void* pThis, const GUID* riid, void** ppvObj) {
-    if (std::memcmp(riid, &kIID_IUnknown, sizeof(GUID)) != 0 &&
-        std::memcmp(riid, &kIID_IPersist, sizeof(GUID)) != 0 &&
-        std::memcmp(riid, &kIID_IPersistStream, sizeof(GUID)) != 0) {
-        *ppvObj = nullptr;
-        return E_NOINTERFACE;
-    }
-    using AddRefFn = unsigned long (MS_ABI*)(void*);
-    reinterpret_cast<AddRefFn>(Blob(pThis)->vfptr[1])(pThis);
-    *ppvObj = pThis;
-    return S_OK;
+    return Self(pThis)->QueryInterface(*riid, ppvObj);
 }
 
 // Symbol: ?Release@CBlobProperty@@UEAAKXZ
-// Not in the RVA map; the body is vtable slot 2 of 0x180324880 (mfc140u), entry
-// RVA 0x1e7860 (mfc140u). Transcribed: lock xadd -1 into m_dwRef; if the new count
-// is > 0, return m_dwRef re-read from the object (not the xadd result); otherwise
-// free the object via 0x2b77b0 (mfc140u) with edx = 0x18 (sized delete, ending in CRT
-// free) -- no destructor runs and m_hBlob is NOT freed -- and return 0. OpenMFC's operator delete is the exported
-// ??3@YAXPEAX@Z thunk (free), which pairs with the malloc-based ??2@YAPEAX_K@Z.
-extern "C" unsigned long MS_ABI impl__Release_CBlobProperty__UEAAKXZ(void* pThis) {
-    S_CBlobProperty* self = Blob(pThis);
-    if (InterlockedDecrement(&self->m_dwRef) > 0) {
-        return static_cast<unsigned long>(self->m_dwRef);
-    }
-    impl___3_YAXPEAX_Z(pThis);
-    return 0;
-}
+extern "C" unsigned long MS_ABI impl__Release_CBlobProperty__UEAAKXZ(void* pThis) { return Self(pThis)->Release(); }
 
 // Symbol: ?Save@CBlobProperty@@UEAAJPEAUIStream@@H@Z
-// Not in the RVA map; the body is vtable slot 6 of 0x180324880 (mfc140u), entry
-// RVA 0x1e7a50 (mfc140u). Transcribed: NULL pStm -> AfxThrowInvalidArgException.
-// p = GlobalLock(m_hBlob); NULL -> E_OUTOFMEMORY. cb = *(DWORD*)p + 4;
-// hr = pStm->Write(p, cb, &cbWritten) (vtable +0x20); GlobalUnlock(m_hBlob).
-// FAILED(hr) -> hr; else cbWritten != cb -> E_FAIL, else S_OK. fClearDirty is unused.
 extern "C" long MS_ABI impl__Save_CBlobProperty__UEAAJPEAUIStream__H_Z(void* pThis, IStream* pStm, int fClearDirty) {
-    (void)fClearDirty;
-    S_CBlobProperty* self = Blob(pThis);
-    if (pStm == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-    }
-    const BYTE* p = static_cast<const BYTE*>(::GlobalLock(self->m_hBlob));
-    if (p == nullptr) {
-        return E_OUTOFMEMORY;
-    }
-    const ULONG cb = *reinterpret_cast<const ULONG*>(p) + 4;
-    ULONG cbWritten = 0;
-    const HRESULT hr = pStm->Write(p, cb, &cbWritten);
-    ::GlobalUnlock(self->m_hBlob);
-    if (FAILED(hr)) {
-        return hr;
-    }
-    return (cb != cbWritten) ? E_FAIL : S_OK;
+    return Self(pThis)->Save(pStm, fClearDirty);
 }

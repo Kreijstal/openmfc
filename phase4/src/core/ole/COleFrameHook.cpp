@@ -332,21 +332,21 @@ BOOL COleFrameHook::OnQueryNewPalette() {
 }
 
 void COleFrameHook::OnInitMenu(CMenu*) {
-    if (COleDocObjectItem* item = DocObject(this)) item->m_retailTail.m_bInHelpMenu = FALSE;
+    if (COleDocObjectItem* item = DocObject(this)) item->m_bInHelpMenu = FALSE;
 }
 
 BOOL COleFrameHook::OnInitMenuPopup(CMenu* menu, int index, BOOL systemMenu) {
     const COleDocObjectItem* item = DocObject(this);
-    if (!item || !item->m_retailTail.m_bInHelpMenu || systemMenu || !menu) return FALSE;
+    if (!item || !item->m_bInHelpMenu || systemMenu || !menu) return FALSE;
     return ForwardFromHelpMenu(this, WM_INITMENUPOPUP, reinterpret_cast<WPARAM>(menu->m_hMenu), MAKELPARAM(index, FALSE));
 }
 
 BOOL COleFrameHook::OnMenuSelect(UINT entry, UINT flags, HMENU menu) {
     COleDocObjectItem* item = DocObject(this);
     if (!item) return FALSE;
-    BOOL& inHelpMenu = item->m_retailTail.m_bInHelpMenu;
+    BOOL& inHelpMenu = item->m_bInHelpMenu;
     if (flags & MF_POPUP) {
-        const CMenu* help = item->m_retailTail.m_pHelpPopupMenu;
+        const CMenu* help = item->m_pHelpPopupMenu;
         if (menu != (help ? help->m_hMenu : nullptr)) return FALSE;
         inHelpMenu = entry != 0;
     }

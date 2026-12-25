@@ -47,21 +47,15 @@ extern "C" void* MS_ABI impl___0COleDialog__QEAA_PEAVCWnd___Z(void* p, CWnd* pPa
 }
 COleDialog::COleDialog(UINT nIDTemplate, CWnd* pParentWnd)
     : CDialog(nIDTemplate, pParentWnd) {
-    memset(_olediag_padding, 0, sizeof(_olediag_padding));
 }
 COleDialog::COleDialog(CWnd* pParentWnd)
     : CDialog(static_cast<UINT>(0), pParentWnd) {
-    memset(_olediag_padding, 0, sizeof(_olediag_padding));
 }
 COleDialog::~COleDialog() {
 }
+// The program reads errors with GetLastError.
 int COleDialog::MapResult(UINT nResult) {
-    switch (nResult) {
-    case OLEUI_OK:
-        return IDOK;
-    case OLEUI_CANCEL:
-        return IDCANCEL;
-    default:
-        return static_cast<int>(nResult);
-    }
+    m_nLastError = nResult;
+    if (nResult == OLEUI_OK) return IDOK;
+    return nResult == OLEUI_CANCEL ? IDCANCEL : -1;
 }

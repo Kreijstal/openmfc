@@ -109,12 +109,13 @@ BOOL CSettingsStore::Read(LPCWSTR name, BYTE** bytes, UINT* count) {
     *bytes = nullptr;
     *count = 0;
     DWORD type = 0, size = 0;
-    if (!name || !m_hKey || ::RegQueryValueExW(m_hKey, name, nullptr, &type, nullptr, &size) != ERROR_SUCCESS ||
-        type != REG_BINARY) return FALSE;
+    if (!name || !m_hKey || ::RegQueryValueExW(m_hKey, name, nullptr, &type, nullptr, &size) != ERROR_SUCCESS)
+        return FALSE;
+    *count = size;
+    if (type != REG_BINARY || !size) return FALSE;
     auto buffer = std::make_unique<BYTE[]>(size);
     if (!Load(name, type, buffer.get(), size)) return FALSE;
     *bytes = buffer.release();
-    *count = size;
     return TRUE;
 }
 

@@ -1,787 +1,488 @@
-// COleDocObjectItem — OpenMFC implementation.
-// Sources: ole_olectors_exports.cpp, olecore.cpp
+// COleDocObjectItem: an active document in a container. It fills the whole
+// view, prints itself and takes part in the help menu of the frame.
 
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/OlecoreSupport.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
-#include <new>
-#include <utility>
+#include "detail/OleMenuSupport.h"
+#include "detail/OlePrintDevice.h"
+#include "detail/RegcoreSupport.h"
 
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
-#include "detail/VirtualCall.h"
 
-#ifdef __GNUC__
-  #define MS_ABI __attribute__((ms_abi))
-#else
-  #define MS_ABI
-#endif
+#include <algorithm>
+#include <cstddef>
+#include <memory>
+#include <new>
+#include <utility>
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Symbol: ??0COleDocObjectItem@@QEAA@PEAVCOleDocument@@@Z
-// COleDocObjectItem::COleDocObjectItem(COleDocument* pContainerDoc)
-extern "C" void* MS_ABI impl___0COleDocObjectItem__QEAA_PEAVCOleDocument___Z(
-    void* storage, COleDocument* document) {
-    return new (storage) COleDocObjectItem(document);
-}
-COleDocObjectItem::COleDocObjectItem(COleDocument* document) : COleClientItem(document) {}
-COleDocObjectItem::~COleDocObjectItem() {
-    ReleaseDocumentView();
-}
-BOOL COleDocObjectItem::IsDocObject() const {
-    if (!m_lpObject) return FALSE;
-    IOleDocument* document = nullptr;
-    HRESULT hr = m_lpObject->QueryInterface(IID_IOleDocument, reinterpret_cast<void**>(&document));
-    if (document) document->Release();
-    return SUCCEEDED(hr);
-}
-BOOL COleDocObjectItem::IsActive() const { return AuxiliaryState().inPlaceActive && IsOpen(); }
-IOleDocumentView* COleDocObjectItem::GetActiveView() const {
-    return m_retailTail.m_pActiveView;
-}
-HRESULT COleDocObjectItem::GetDocument(IUnknown** ppDocument) {
-    if (!ppDocument) return E_POINTER;
-    *ppDocument = nullptr;
-    if (!m_lpObject) return OLE_E_NOTRUNNING;
-
-    IOleDocument* document = nullptr;
-    HRESULT hr = m_lpObject->QueryInterface(IID_IOleDocument, reinterpret_cast<void**>(&document));
-    if (SUCCEEDED(hr) && document) {
-        *ppDocument = static_cast<IUnknown*>(document);
-        return S_OK;
-    }
-    return hr;
-}
-void COleDocObjectItem::ActivateAndShow() {
-    auto* view = GetActiveView();
-    if (!view) return;
-    view->AddRef();
-    view->UIActivate(TRUE);
-    if (view == GetActiveView()) {
-        auto* host = COleClientItem::m_retailTail.m_pView;
-        RECT bounds{};
-        if (host && ::GetClientRect(host->GetSafeHwnd(), &bounds)) view->SetRect(&bounds);
-    }
-    if (view == GetActiveView()) view->Show(TRUE);
-    view->Release();
-}
-BOOL COleDocObjectItem::IsOpen() const { return COleClientItem::m_retailTail.m_nItemState == OLE_OPEN; }
-void COleDocObjectItem::OnActivateView() {
-    if (!m_lpObject) return;
-    if (GetActiveView()) ActivateAndShow();
-    else if (FAILED(m_retailTail.m_xOleDocumentSite.ActivateMe(nullptr))) return;
-    if (AuxiliaryState().inPlaceObject) AuxiliaryState().inPlaceActive = TRUE;
-    COleClientItem::m_retailTail.m_nItemState = OLE_OPEN;
-}
-BOOL COleDocObjectItem::OnPreparePrinting(void* pInfo) { (void)pInfo; return TRUE; }
-void COleDocObjectItem::OnBeginPrinting(CDC* pDC, void* pInfo) { (void)pDC; (void)pInfo; }
-void COleDocObjectItem::OnPrint(CDC* pDC, void* pInfo) { (void)pDC; (void)pInfo; }
-void COleDocObjectItem::OnEndPrinting(CDC* pDC, void* pInfo) { (void)pDC; (void)pInfo; }
-HRESULT COleDocObjectItem::ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt, const GUID* pguidCmdGroup) {
-    if (!m_lpObject) return OLE_E_NOTRUNNING;
-
-    IOleCommandTarget* commandTarget = nullptr;
-    HRESULT hr = m_lpObject->QueryInterface(IID_IOleCommandTarget, reinterpret_cast<void**>(&commandTarget));
-    if (FAILED(hr) || !commandTarget) return hr == E_NOINTERFACE ? OLECMDERR_E_NOTSUPPORTED : hr;
-
-    hr = commandTarget->Exec(pguidCmdGroup, nCmdID, nCmdExecOpt, nullptr, nullptr);
-    commandTarget->Release();
-    return hr;
-}
-
-
-//=============================================================================
-// Exported COleDocObjectItem thunks, decoded from the retail export bodies.
-//
-// Image naming: "mfc140u" RVAs come from `disas.py --u`, or, for exports the
-// Unicode symbol map does not list, from the mfc140u export table by ordinal
-// (ordrva.py) and then disassembled there.  Where the ANSI twin mfc140.dll was
-// what was read, its address is labelled "(mfc140)".  The two images have
-// byte-identical function bodies, so control flow and member offsets read
-// from either are the same; only the addresses differ.
-//
-// Retail layout.  The RTTI descriptors in retail (mfc140 .rdata 0x32c5f8 /
-// 0x32c8f0) give sizeof(COleClientItem) == 0xf0 and sizeof(COleDocObjectItem)
-// == 0x118, so COleDocObjectItem's own members occupy +0xf0..+0x118.  From
-// retail afxole.h:799 (declaration order) and the disassembly below:
-//   +0xf0   CMenu*            m_pHelpPopupMenu   OnInsertMenus   (mfc140u 0x255f00)
-//   +0xf8   LPOLEDOCUMENTVIEW m_pActiveView      Release         (mfc140u 0x255c40),
-//                                                 ActivateMe      (mfc140u 0x2559d0)
-//   +0x100  LPPRINT           m_pIPrint          SupportsIPrint  (mfc140u 0x255da0),
-//                                                 GetPageCount    (mfc140u 0x255e20)
-//   +0x108  BOOL              m_bInHelpMenu      (not touched by any body here)
-//   +0x110  XOleDocumentSite  m_xOleDocumentSite METHOD_PROLOGUE `lea -0x110(%rcx)`
-//                                                 in ActivateMe; mfc140u .rdata
-//                                                 0x34dff0 also holds the pair
-//                                                 {&IID_IOleDocumentSite, 0x110}
-//                                                 (interface-map entry shape)
-//
-// OpenMFC constructs the document site and tracks the view and IPrint
-// references in the same 40-byte tail.
-//
-// Base-class members still differ: retail m_lpObject is +0x48, while OpenMFC
-// keeps it at +0x50 and uses +0x48 for m_pContainerDoc. Base fields already
-// declared by OpenMFC are reached BY NAME; newly modeled retail-only tail
-// fields such as m_pView (+0x98) are accessed through RetailTailStorage. Some
-// bodies remain stubs because other dependencies (notably CPrintDialog's
-// PRINTDLG state and the uninstalled nested interface parts) are still absent.
-//=============================================================================
-
-// Sibling / base thunks this section calls.  Signatures match the definitions:
-// core/ole/COleClientItem.cpp, core/ole/Thunks.cpp, core/ole/COleDocument.cpp,
-// core/ole/RuntimeClasses.cpp, core/runtime/CObject.cpp,
-// core/runtime/CCmdTarget.cpp, detail/MfcExceptionsSupport.cpp.
-extern "C" void* MS_ABI impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ(
-    const COleDocument* pThis);
-extern "C" void* MS_ABI impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(
-    const COleDocument* pThis, void** pPos, CRuntimeClass* pClass);
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ();
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ();
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocObjectItem__SAPEAUCRuntimeClass__XZ();
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-    const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" int MS_ABI impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
     CCmdTarget* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
 extern "C" const void* MS_ABI impl__GetThisCommandMap_CCmdTarget__KAPEBUAFX_OLECMDMAP__XZ();
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
-extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(
-    const CWnd* pThis);
-extern "C" CMenu* MS_ABI impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(HMENU hMenu);
-
-// Forward declaration of this file's own SupportsIPrint thunk (defined below),
-// which GetPageCount calls directly, as retail does (`call` to the
-// SupportsIPrint entry, not through the vtable -- it is non-virtual).
-extern "C" int MS_ABI impl__SupportsIPrint_COleDocObjectItem__IEAAHXZ(COleDocObjectItem* pThis);
 
 namespace {
 
-// ---- named retail tail offsets of COleDocObjectItem -------------------------
-static_assert(sizeof(COleDocObjectItem) == 0x118,
-              "COleDocObjectItem must retain its retail size");
-#ifndef __GNUC__
-static_assert(offsetof(COleDocObjectItem, m_retailTail) == 0xf0,
-              "COleDocObjectItem retail tail begins at +0xf0");
-static_assert(offsetof(COleDocObjectItem, m_retailTail) +
-                  offsetof(COleDocObjectItem::RetailTailStorage, m_pHelpPopupMenu) == 0xf0,
-              "COleDocObjectItem help menu at +0xf0");
-static_assert(offsetof(COleDocObjectItem, m_retailTail) +
-                  offsetof(COleDocObjectItem::RetailTailStorage, m_pActiveView) == 0xf8,
-              "COleDocObjectItem active view at +0xf8");
-static_assert(offsetof(COleDocObjectItem, m_retailTail) +
-                  offsetof(COleDocObjectItem::RetailTailStorage, m_pIPrint) == 0x100,
-              "COleDocObjectItem IPrint pointer at +0x100");
-static_assert(offsetof(COleDocObjectItem, m_retailTail) +
-                  offsetof(COleDocObjectItem::RetailTailStorage, m_bInHelpMenu) == 0x108,
-              "COleDocObjectItem help-menu state at +0x108");
-static_assert(offsetof(COleDocObjectItem, m_retailTail) +
-                  offsetof(COleDocObjectItem::RetailTailStorage, m_reserved_10c) == 0x10c,
-              "COleDocObjectItem reserved gap at +0x10c");
-static_assert(offsetof(COleDocObjectItem, m_retailTail) +
-                  offsetof(COleDocObjectItem::RetailTailStorage, m_xOleDocumentSite) == 0x110,
-              "COleDocObjectItem document-site part at +0x110");
-static_assert(offsetof(COleClientItem, m_retailTail) +
-                  offsetof(COleClientItem::RetailTailStorage, m_pView) == 0x98,
-              "COleClientItem retail view at +0x98");
-static_assert(offsetof(CFrameWnd, m_retailPrefix) +
-                  offsetof(CFrameWnd::RetailPrefixStorage, m_hMenuDefault) == 0xf0,
-              "CFrameWnd default menu at +0xf0");
-#endif
+// m_pIPrint of an object that could not be started. It is not asked again.
+IPrint* const kCannotPrint = reinterpret_cast<IPrint*>(static_cast<INT_PTR>(-1));
 
-inline IPrint*& ItemIPrint(COleDocObjectItem* pThis) {
-    return pThis->m_retailTail.m_pIPrint;
-}
-// SupportsIPrint caches (LPPRINT)-1 in m_pIPrint once OleRun has failed, so
-// that later calls answer FALSE without retrying; Release skips that value.
-IPrint* const kIPrintUnsupported = reinterpret_cast<IPrint*>(static_cast<intptr_t>(-1));
-
-// ---- retail CPrintInfo prefix (retail afxext.h:1112) ------------------------
-// OpenMFC declares no CPrintInfo; the object is the caller's.  Only m_bPreview
-// is read here (DoDefaultPrinting, `mov 0xc(%rsi),%eax` in mfc140 0x255710).
-struct S_PrintInfoHead {
-    void* m_pPD;           // +0x00  CPrintDialog*
-    BOOL  m_bDocObject;    // +0x08
-    BOOL  m_bPreview;      // +0x0c
+struct ReleaseInterface {
+    void operator()(IUnknown* object) const { object->Release(); }
 };
-static_assert(offsetof(S_PrintInfoHead, m_bDocObject) == 0x08, "CPrintInfo::m_bDocObject at +0x08");
-static_assert(offsetof(S_PrintInfoHead, m_bPreview) == 0x0c, "CPrintInfo::m_bPreview at +0x0c");
+template<class T> using Pointer = std::unique_ptr<T, ReleaseInterface>;
 
-// ---- IIDs, read out of retail .rdata with rd.py -----------------------------
-// mfc140 0x2d7f00: c9 bc 22 b7 68 4e 1b 10 a2 bc 00 aa 00 40 47 70 (IID_IPrint),
-//   the operand of the `lea` in SupportsIPrint.
-// mfc140 0x2d7f10: cb bc 22 b7 68 4e 1b 10 a2 bc 00 aa 00 40 47 70
-//   (IID_IOleCommandTarget), the operand in QueryCommand / DoDefaultPrinting.
-// Spelled out because this DLL links no uuid library.
-const GUID kIID_IPrint = {
-    0xB722BCC9, 0x4E68, 0x101B, { 0xA2, 0xBC, 0x00, 0xAA, 0x00, 0x40, 0x47, 0x70 } };
-const GUID kIID_IOleCommandTarget = {
-    0xB722BCCB, 0x4E68, 0x101B, { 0xA2, 0xBC, 0x00, 0xAA, 0x00, 0x40, 0x47, 0x70 } };
-
-// Retail's file-local QueryInterface helper (mfc140u 0x26cc90 / mfc140
-// 0x26ba50, no export):
-//     p = NULL; hr = pUnk->QueryInterface(iid, &p); return hr != S_OK ? NULL : p;
-// It does not null-check pUnk; callers here do (see each deviation note).
-template <class I>
-inline I* QueryIface(IUnknown* pUnk, const GUID& iid) {
-    void* p = nullptr;
-    HRESULT hr = pUnk->QueryInterface(iid, &p);
-    return hr != S_OK ? nullptr : static_cast<I*>(p);
+template<class T> HRESULT Query(IUnknown* object, Pointer<T>& result) {
+    T* found = nullptr;
+    const HRESULT status = object ? object->QueryInterface(__uuidof(T), reinterpret_cast<void**>(&found)) : E_NOINTERFACE;
+    result.reset(SUCCEEDED(status) ? found : nullptr);
+    return SUCCEEDED(status) && !found ? E_NOINTERFACE : status;
 }
-// Retail's release-and-clear helper (mfc140u 0x26ccc4 / mfc140 0x26ba84, no
-// export):
-//     if (*pp) { (*pp)->Release(); *pp = NULL; }
-template <class I>
-inline void ReleaseAndClear(I*& p) {
-    if (p != nullptr) {
-        p->Release();
-        p = nullptr;
+
+COleDocument* DocumentOf(CView* view) {
+    CDocument* document = view ? view->GetDocument() : nullptr;
+    return document && document->IsKindOf(RUNTIME_CLASS(COleDocument)) ? static_cast<COleDocument*>(document) : nullptr;
+}
+
+COleDocObjectItem* AsDocObject(COleClientItem* item) {
+    return item && item->IsKindOf(COleDocObjectItem::GetThisClass()) ? static_cast<COleDocObjectItem*>(item) : nullptr;
+}
+
+template<class Action> void ForEachDocObject(COleDocument* document, Action action) {
+    POSITION position = document->GetStartPosition();
+    while (COleClientItem* entry = document->GetNextClientItem(position)) {
+        if (COleDocObjectItem* item = AsDocObject(entry)) action(*item);
     }
 }
 
-// ---- COleDocObjectItem's OLE command map ------------------------------------
-// Local mirror of AFX_OLECMDMAP / AFX_OLECMDMAP_ENTRY (retail afxwin.h, the
-// _AFXDLL form: {pfnGetBaseMap, lpEntries}); CCmdTarget.cpp keeps the same
-// private copy.  Retail's map (mfc140u .rdata 0x32eae0) is
-//     { 0x1de8f0 /*CCmdTarget::GetThisCommandMap, folded with GetCommandMap*/,
-//       0x34dfe0 }
-// and the entry array at 0x34dfe0 starts with sixteen zero bytes, i.e. the
-// {NULL, 0, 0} END_OLECMD_MAP terminator: the map is empty and chains to
-// CCmdTarget.
-struct S_OleCmdMapEntry { const GUID* pguid; ULONG cmdID; UINT nID; };
-struct S_OleCmdMap {
-    const void* (MS_ABI* pfnGetBaseMap)();
-    const S_OleCmdMapEntry* lpEntries;
-};
-static_assert(sizeof(S_OleCmdMapEntry) == 0x10, "AFX_OLECMDMAP_ENTRY is 16 bytes");
-static_assert(sizeof(S_OleCmdMap) == 0x10, "AFX_OLECMDMAP is 16 bytes");
-const S_OleCmdMapEntry kCommandEntries_COleDocObjectItem[] = { { nullptr, 0, 0 } };
-const S_OleCmdMap kCommandMap_COleDocObjectItem = {
-    impl__GetThisCommandMap_CCmdTarget__KAPEBUAFX_OLECMDMAP__XZ,
-    kCommandEntries_COleDocObjectItem
-};
+COleDocObjectItem* ActiveDocObject(COleDocument* document, const CView* view) {
+    COleDocObjectItem* active = nullptr;
+    ForEachDocObject(document, [&](COleDocObjectItem& item) {
+        if (!active && item.COleClientItem::m_retailTail.m_pView == view) active = &item;
+    });
+    return active;
+}
 
-} // namespace
+// The object prints on the device of the dialog, page by page as it likes.
+void Print(COleDocObjectItem& item, const CPrintInfo& info) {
+    if (!item.SupportsIPrint() || !info.m_pPD) return;
+    const PRINTDLGW& dialog = info.m_pPD->m_pd;
+    openmfc::detail::storage::TargetDevice device = openmfc::detail::storage::PrintTarget(&dialog);
+    if (!device) return;
 
-// Symbol: ?OnPreparePrinting@COleDocObjectItem@@SAHPEAVCView@@PEAUCPrintInfo@@H@Z
-// static BOOL COleDocObjectItem::OnPreparePrinting(CView*, CPrintInfo*, BOOL bPrintAll)
-// -- PARTIAL IMPLEMENTATION. Retail function entry RVA 0x256270 (mfc140u;
-// ordinal-resolved) walks the document and updates print-page state; this body
-// implements only its null/non-COleDocument early-out and success return.
-// The corresponding ANSI-twin entry is RVA 0x255330 (mfc140). It walks
-// the caller's COleDocument (pCaller->m_pDocument, +0xe8; returns FALSE when
-// that is NULL or not a COleDocument) with GetStartPosition /
-// GetNextItemOfKind(COleClientItem), and for each item that
-// IsKindOf(COleDocObjectItem):
-//   * when !bPrintAll, skips the item unless its m_pView (item +0x98) is
-//     non-NULL and m_pView->m_hWnd == pCaller->m_hWnd;
-//   * if SupportsIPrint(): calls GetPageCount(NULL, &nPages), adds nPages only
-//     when that returns TRUE, and sets pInfo->m_bDocObject either way;
-//     otherwise counts one page (m_bDocObject untouched);
-//   * when !bPrintAll, stops after that item.
-// If the total is > 0 it adds it to pInfo->m_pPD->m_pd.nMaxPage (or stores it
-// when nMaxPage is 0xffff) and sets m_bDocObject.  Then, if m_bDocObject,
-// m_pd.Flags |= PD_NOSELECTION, and also |= PD_NOPAGENUMS when bPrintAll.
-// Returns TRUE.
-// This body does not implement item enumeration/filtering or page counts.
-// Although the item's m_pView (+0x98) is now modeled, no in-tree path assigns
-// it. It also cannot update nMaxPage/Flags faithfully because OpenMFC lacks the
-// retail CPrintDialog PRINTDLG-backed state (reference slot at +0x130).
-// What IS done is retail's own early-out and its return value: FALSE when the
-// caller has no document or it is not a COleDocument, TRUE otherwise.  The
-// previous placeholder returned FALSE unconditionally, which cancels printing
-// in any view whose OnPreparePrinting returns FALSE when this call does --
-// retail only answers FALSE for a missing or non-OLE document.  For a document with no qualifying COleDocObjectItem (and
-// m_bDocObject FALSE on entry, as CPrintInfo's constructor leaves it) this is
-// exactly retail's result; for one with such items the page-count, the
-// m_bDocObject flag and the m_pd.Flags/nMaxPage updates are all skipped.
-extern "C" int MS_ABI impl__OnPreparePrinting_COleDocObjectItem__SAHPEAVCView__PEAUCPrintInfo__H_Z(
-        CView* pCaller, void* pInfo, int bPrintAll) {
-    (void)pInfo;
-    (void)bPrintAll;
-    // Retail does not null-check pCaller (it loads +0xe8 straight away).
-    CDocument* pDoc = pCaller != nullptr ? pCaller->m_pDocument : nullptr;
-    if (pDoc == nullptr ||
-        !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pDoc, impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ())) {
+    PAGESET pages = {sizeof(pages)};
+    pages.fOddPages = TRUE;
+    pages.fEvenPages = TRUE;
+    pages.cPageRange = 1;
+    pages.rgPages[0].nFromPage = dialog.nFromPage;
+    pages.rgPages[0].nToPage = dialog.nToPage;
+
+    DWORD flags = PRINTFLAG_RECOMPOSETODEVICE;
+    if (dialog.Flags & PD_PRINTTOFILE) flags |= PRINTFLAG_PRINTTOFILE;
+    DVTARGETDEVICE* target = device.get();
+    PAGESET* set = &pages;
+    LONG printed = 0, last = 0;
+    const HRESULT result = item.m_pIPrint->Print(flags, &target, &set, nullptr, nullptr,
+                                                static_cast<LONG>(info.m_nCurPage), &printed, &last);
+    (void)result;       // the caller has no use for it
+}
+
+CString MenuText(HMENU menu, UINT position) {
+    wchar_t text[256] = L"";
+    ::GetMenuStringW(menu, position, text, _countof(text), MF_BYPOSITION);
+    return text;
+}
+
+}  // namespace
+
+COleDocObjectItem::COleDocObjectItem(COleDocument* document) : COleClientItem(document) {}
+
+COleDocObjectItem::~COleDocObjectItem() {
+    ReleaseDocumentView();
+    if (!m_pHelpPopupMenu) return;
+    // The menu in it belongs to the frame.
+    while (::GetMenuItemCount(m_pHelpPopupMenu->m_hMenu) > 0 &&
+           ::RemoveMenu(m_pHelpPopupMenu->m_hMenu, 0, MF_BYPOSITION)) {
+    }
+    delete m_pHelpPopupMenu;
+}
+
+IOleDocumentView* COleDocObjectItem::GetActiveView() const { return m_pActiveView; }
+
+void COleDocObjectItem::ReleaseDocumentView() {
+    if (IOleDocumentView* view = std::exchange(m_pActiveView, nullptr)) view->Release();
+    if (m_pIPrint == kCannotPrint) return;
+    if (IPrint* print = std::exchange(m_pIPrint, nullptr)) print->Release();
+}
+
+void COleDocObjectItem::Release(OLECLOSE closeOption) {
+    ReleaseDocumentView();
+    COleClientItem::Release(closeOption);
+}
+
+void COleDocObjectItem::ActivateAndShow() {
+    IOleDocumentView* const view = m_pActiveView;
+    if (!view) return;
+    view->AddRef();
+    // Another view can become active in each call.
+    view->UIActivate(TRUE);
+    CView* const host = COleClientItem::m_retailTail.m_pView;
+    RECT bounds;
+    if (view == m_pActiveView && host && ::GetClientRect(host->m_hWnd, &bounds)) view->SetRect(&bounds);
+    if (view == m_pActiveView) view->Show(TRUE);
+    view->Release();
+}
+
+void COleDocObjectItem::OnGetItemPosition(CRect& position) {
+    if (const CView* host = COleClientItem::m_retailTail.m_pView) ::GetClientRect(host->m_hWnd, position);
+}
+
+// --- Printing ---------------------------------------------------------------
+
+BOOL COleDocObjectItem::SupportsIPrint() {
+    if (m_pIPrint) return m_pIPrint != kCannotPrint;
+    if (!m_lpObject) return FALSE;
+    if (SUCCEEDED(m_lpObject->QueryInterface(IID_IPrint, reinterpret_cast<void**>(&m_pIPrint))) && m_pIPrint) return TRUE;
+    m_pIPrint = nullptr;
+    // A handler does not know what the running object can do.
+    if (FAILED(::OleRun(m_lpObject))) {
+        m_pIPrint = kCannotPrint;
         return FALSE;
+    }
+    if (FAILED(m_lpObject->QueryInterface(IID_IPrint, reinterpret_cast<void**>(&m_pIPrint)))) m_pIPrint = nullptr;
+    return m_pIPrint != nullptr;
+}
+
+BOOL COleDocObjectItem::GetPageCount(LONG* firstPage, LONG* pages) {
+    if (!SupportsIPrint()) return FALSE;
+    LONG first = 0, count = 0;
+    const HRESULT result = m_pIPrint->GetPageInfo(&first, &count);
+    if (firstPage) *firstPage = first;
+    if (pages) *pages = count;
+    return SUCCEEDED(result);
+}
+
+BOOL COleDocObjectItem::OnPreparePrinting(CView* caller, CPrintInfo* info, BOOL printAll) {
+    COleDocument* const document = DocumentOf(caller);
+    if (!document) return FALSE;
+    if (!info || !info->m_pPD) return FALSE;
+    PRINTDLGW& dialog = info->m_pPD->m_pd;
+    constexpr UINT unlimited = 0xFFFF;
+    UINT pages = dialog.nMaxPage == unlimited ? 0 : dialog.nMaxPage;
+    // The pages of the program come first. An object that does not print by
+    // itself counts as one page, one that does not know its pages as none.
+    const auto count = [&pages](COleDocObjectItem& item) {
+        LONG first = 0, own = 1;
+        const bool known = !item.SupportsIPrint() || item.GetPageCount(&first, &own);
+        if (known) pages += own;
+        return known;
+    };
+
+    if (!printAll) {
+        COleDocObjectItem* const item = ActiveDocObject(document, caller);
+        if (!item) return TRUE;
+        info->m_bDocObject = TRUE;
+        if (count(*item)) info->SetMaxPage((std::min)(pages, unlimited));
+        return TRUE;
+    }
+
+    bool found = false;
+    ForEachDocObject(document, [&](COleDocObjectItem& item) {
+        found = true;
+        count(item);
+    });
+    if (found) {
+        info->m_bDocObject = TRUE;
+        // The objects number their pages themselves.
+        dialog.Flags |= PD_NOPAGENUMS;
+        info->SetMaxPage((std::min)(pages, unlimited));
     }
     return TRUE;
 }
 
+void COleDocObjectItem::OnPrint(CView* caller, CPrintInfo* info, BOOL printAll) {
+    COleDocument* const document = DocumentOf(caller);
+    if (!document || !info) return;
+    if (printAll) {
+        ForEachDocObject(document, [info](COleDocObjectItem& item) { Print(item, *info); });
+    } else if (COleDocObjectItem* item = ActiveDocObject(document, caller)) {
+        Print(*item, *info);
+    }
+}
+
+// The first object prints as if the user had chosen the command in it.
+HRESULT COleDocObjectItem::DoDefaultPrinting(CView* caller, CPrintInfo* info) {
+    if (!info) impl__AfxThrowInvalidArgException__YAXXZ();
+    COleDocument* const document = DocumentOf(caller);
+    if (!document) return E_FAIL;
+    POSITION position = document->GetStartPosition();
+    COleDocObjectItem* item = nullptr;
+    while (COleClientItem* entry = document->GetNextClientItem(position)) {
+        if ((item = AsDocObject(entry)) != nullptr) break;
+    }
+    if (!item) return E_FAIL;
+
+    Pointer<IOleCommandTarget> target;
+    HRESULT result = Query(item->m_lpObject, target);
+    if (FAILED(result)) return result;
+    OLECMD command = {OLECMDID_PRINT, 0};
+    result = target->QueryStatus(nullptr, 1, &command, nullptr);
+    if (FAILED(result)) return result;
+    constexpr DWORD usable = OLECMDF_SUPPORTED | OLECMDF_ENABLED;
+    if ((command.cmdf & usable) != usable) return S_OK;
+    return target->Exec(nullptr, OLECMDID_PRINT, OLECMDEXECOPT_PROMPTUSER, nullptr, nullptr);
+}
+
+// --- Commands ---------------------------------------------------------------
+
+HRESULT COleDocObjectItem::ExecCommand(DWORD command, DWORD options, const GUID* group) {
+    Pointer<IOleCommandTarget> target;
+    if (FAILED(Query(m_lpObject, target))) return E_NOTIMPL;
+    return target->Exec(group, command, options, nullptr, nullptr);
+}
+
+HRESULT COleDocObjectItem::QueryCommand(ULONG command, DWORD* status, OLECMDTEXT* text, const GUID* group) {
+    Pointer<IOleCommandTarget> target;
+    if (FAILED(Query(m_lpObject, target))) return E_NOTIMPL;
+    OLECMD query = {command, 0};
+    const HRESULT result = target->QueryStatus(group, 1, &query, text);
+    if (SUCCEEDED(result) && status) *status = query.cmdf;
+    return result;
+}
+
+const AFX_OLECMDMAP* AFXAPI COleDocObjectItem::GetThisCommandMap() {
+    static const AFX_OLECMDMAP_ENTRY entries[] = {{nullptr, 0, 0}};
+    static const AFX_OLECMDMAP map = {
+        reinterpret_cast<decltype(AFX_OLECMDMAP::pfnGetBaseMap)>(&impl__GetThisCommandMap_CCmdTarget__KAPEBUAFX_OLECMDMAP__XZ),
+        entries};
+    return &map;
+}
+
+const AFX_OLECMDMAP* COleDocObjectItem::GetCommandMap() const { return GetThisCommandMap(); }
+
+int COleDocObjectItem::OnCmdMsg(unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
+    return impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, nID, nCode, pExtra, pHandlerInfo);
+}
+
+// --- Menus --------------------------------------------------------------------
+
+// The last menu of the frame is the help menu, unless the program knows better.
+CMenu* COleDocObjectItem::GetHelpMenu(UINT& position) {
+    const CView* const host = COleClientItem::m_retailTail.m_pView;
+    const CFrameWnd* const frame = host ? host->GetTopLevelFrame() : nullptr;
+    CMenu* const menu = frame ? CMenu::FromHandle(frame->m_retailPrefix.m_hMenuDefault) : nullptr;
+    if (menu) position = ::GetMenuItemCount(menu->m_hMenu) - 1;
+    return menu;
+}
+
+CMenu* COleDocObjectItem::HelpPopup(HMENU frameHelp, const CString& title) {
+    if (m_pHelpPopupMenu && ::IsMenu(m_pHelpPopupMenu->m_hMenu)) return m_pHelpPopupMenu;
+    auto popup = std::make_unique<CMenu>();
+    if (!popup->CreateMenu()) return nullptr;
+    const wchar_t* const program = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_lpszCurrentAppName;
+    CString label(program ? program : L"");
+    if (!label.IsEmpty()) label += L" ";
+    label += title;
+    label.Remove(L'&');
+    if (!::AppendMenuW(popup->m_hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(frameHelp), label.GetString())) return nullptr;
+    if (m_pHelpPopupMenu) {
+        m_pHelpPopupMenu->Detach();         // its menu was destroyed together with a shared menu
+        delete m_pHelpPopupMenu;
+    }
+    return m_pHelpPopupMenu = popup.release();
+}
+
+void COleDocObjectItem::OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) {
+    if (!shared || !widths) return;
+    // The groups of the object are empty if it did not say anything else.
+    for (const int group : {1, 3, 5}) {
+        if (widths->width[group] == -1) widths->width[group] = 0;
+    }
+    // Without own menus the container does not offer its help either.
+    if (openmfc::detail::olecore::GetOleMenuResource(COleClientItem::GetDocument(), false)) {
+        UINT position = 0;
+        const CMenu* const frameMenu = GetHelpMenu(position);
+        const HMENU frameHelp = frameMenu ? ::GetSubMenu(frameMenu->m_hMenu, position) : nullptr;
+        if (frameHelp) {
+            const CString title = MenuText(frameMenu->m_hMenu, position);
+            const CMenu* const popup = HelpPopup(frameHelp, title);
+            if (popup && ::AppendMenuW(shared->m_hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(popup->m_hMenu),
+                                       title.GetString()))
+                widths->width[5] = 1;
+        }
+    }
+    COleClientItem::OnInsertMenus(shared, widths);
+    widths->width[0] = 1;
+}
+
+void COleDocObjectItem::OnRemoveMenus(CMenu* shared) {
+    if (!shared) return;
+    // Destroying the shared menu must not take the help menu of the frame along.
+    if (m_pHelpPopupMenu) {
+        for (int index = ::GetMenuItemCount(shared->m_hMenu); index-- > 0;) {
+            if (::GetSubMenu(shared->m_hMenu, index) == m_pHelpPopupMenu->m_hMenu)
+                ::RemoveMenu(shared->m_hMenu, index, MF_BYPOSITION);
+        }
+    }
+    COleClientItem::OnRemoveMenus(shared);
+}
+
+// --- IOleDocumentSite ---------------------------------------------------------
+
+COleDocObjectItem& COleDocObjectItem::XOleDocumentSite::Item() {
+    return *reinterpret_cast<COleDocObjectItem*>(
+        reinterpret_cast<BYTE*>(this) - offsetof(COleDocObjectItem, m_xOleDocumentSite));
+}
+
+HRESULT STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::QueryInterface(REFIID iid, void** result) {
+    return impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(&Item(), &iid, result);
+}
+ULONG STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::AddRef() {
+    return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(&Item());
+}
+ULONG STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::Release() {
+    return impl__ExternalRelease_CCmdTarget__QEAAKXZ(&Item());
+}
+
+// The object shows a view, either its own or a new one that is made here.
+HRESULT STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::ActivateMe(IOleDocumentView* view) {
+    COleDocObjectItem& item = Item();
+    const openmfc::detail::CmdTargetModuleScope module(item.m_pModuleState);
+    if (item.m_pActiveView && (!view || view == item.m_pActiveView)) {
+        item.ActivateAndShow();
+        return S_OK;
+    }
+    auto* const site = static_cast<IOleInPlaceSite*>(item.GetInterface(&IID_IOleInPlaceSite));
+    if (!site) return E_FAIL;
+
+    Pointer<IOleDocumentView> next;
+    if (view) {
+        const HRESULT result = view->SetInPlaceSite(site);
+        if (FAILED(result)) return result;
+        view->AddRef();
+        next.reset(view);
+    } else {
+        Pointer<IOleDocument> document;
+        if (FAILED(Query(item.m_lpObject, document))) return E_FAIL;
+        IOleDocumentView* created = nullptr;
+        const HRESULT result = document->CreateView(site, nullptr, 0, &created);
+        if (FAILED(result) || !created) return E_OUTOFMEMORY;
+        next.reset(created);
+    }
+
+    if (const Pointer<IOleDocumentView> previous{std::exchange(item.m_pActiveView, next.release())}) {
+        previous->Show(FALSE);
+        previous->UIActivate(FALSE);
+    }
+    item.ActivateAndShow();
+    return S_OK;
+}
+
+// --- Exports ------------------------------------------------------------------
+
+// Symbol: ??0COleDocObjectItem@@QEAA@PEAVCOleDocument@@@Z
+extern "C" void* MS_ABI impl___0COleDocObjectItem__QEAA_PEAVCOleDocument___Z(
+    void* storage, COleDocument* document) {
+    return new (storage) COleDocObjectItem(document);
+}
+
+// Symbol: ?OnPreparePrinting@COleDocObjectItem@@SAHPEAVCView@@PEAUCPrintInfo@@H@Z
+extern "C" int MS_ABI impl__OnPreparePrinting_COleDocObjectItem__SAHPEAVCView__PEAUCPrintInfo__H_Z(
+        CView* pCaller, void* pInfo, int bPrintAll) {
+    return COleDocObjectItem::OnPreparePrinting(pCaller, static_cast<CPrintInfo*>(pInfo), bPrintAll);
+}
 
 // Symbol: ?OnPrint@COleDocObjectItem@@SAXPEAVCView@@PEAUCPrintInfo@@H@Z
-// static void COleDocObjectItem::OnPrint(CView*, CPrintInfo*, BOOL bPrintAll)
-// -- STUB. Retail function entry RVA 0x2563d0 (mfc140u; ordinal-resolved,
-// no direct symbol-map entry) walks
-// the caller's document items with the same COleDocument / COleDocObjectItem
-// checks and the same m_pView filter (when !bPrintAll) as OnPreparePrinting,
-// but, unlike it, does not stop after the first matching item.  For an item
-// that SupportsIPrint() it GlobalLocks m_pd.hDevNames and m_pd.hDevMode, builds
-// a target device from them (helper entry RVA 0x26031c (mfc140u) / 0x25f0f8
-// (mfc140), no export), CoTaskMemAllocs a 0x18-byte PAGESET whose range is
-// m_pd.nFromPage..m_pd.nToPage, and calls m_pIPrint->Print (IPrint vtable byte
-// 0x28) if both locks and allocations succeed. On those failures retail frees
-// any acquired resources and skips printing that item. For any other item it
-// calls ExecCommand(OLECMDID_PRINT = 6, OLECMDEXECOPT_DONTPROMPTUSER = 2, NULL).
-// m_pView is now modeled but is not assigned by any in-tree path. OpenMFC's
-// CPrintDialog stores hDevNames, hDevMode, nFromPage, and nToPage separately,
-// but has no retail PRINTDLG view;
-// in particular DoModal does not preserve the returned PRINTDLG.Flags, which
-// this body reads at +0x28 to derive IPrint flags. Reconstructing m_pd from the
-// available fields would therefore not faithfully reproduce this path.
-// STUB: needs a retail PRINTDLG view (Flags at +0x28) in CPrintDialog (core dialog file, not in this shard).
 extern "C" void MS_ABI impl__OnPrint_COleDocObjectItem__SAXPEAVCView__PEAUCPrintInfo__H_Z(
         CView* pCaller, void* pInfo, int bPrintAll) {
-    (void)pCaller;
-    (void)pInfo;
-    (void)bPrintAll;
+    COleDocObjectItem::OnPrint(pCaller, static_cast<CPrintInfo*>(pInfo), bPrintAll);
 }
 
 // Symbol: ?DoDefaultPrinting@COleDocObjectItem@@SAJPEAVCView@@PEAUCPrintInfo@@@Z
-// static HRESULT COleDocObjectItem::DoDefaultPrinting(CView* pCaller, CPrintInfo* pInfo)
-// -- transcribed from retail mfc140u 0x256650:
-//     if (pCaller == NULL || pInfo == NULL) AfxThrowInvalidArgException();
-//     CDocument* pDoc = pCaller->m_pDocument;                       // +0xe8
-//     if (pDoc == NULL || !pDoc->IsKindOf(RUNTIME_CLASS(COleDocument)))
-//         return E_FAIL;
-//     POSITION pos = pDoc->GetStartPosition();       // COleDocument vtable 0x238
-//                                   // (slot 71; identified in COleServerItem.cpp)
-//     if (pos == NULL) return E_FAIL;
-//     do {
-//         CDocItem* pItem = pDoc->GetNextItemOfKind(pos, RUNTIME_CLASS(COleClientItem));
-//         if (pItem != NULL && pItem->IsKindOf(RUNTIME_CLASS(COleDocObjectItem)))
-//             goto found;
-//     } while (pos != NULL);
-//     return E_FAIL;
-//   found:
-//     if (pItem->m_lpObject == NULL) return E_FAIL;
-//     IOleCommandTarget* pCmd = NULL;
-//     HRESULT hr = pItem->m_lpObject->QueryInterface(IID_IOleCommandTarget, &pCmd);
-//     if (hr != S_OK) return hr;
-//     OLECMD cmd;
-//     cmd.cmdID = pInfo->m_bPreview ? OLECMDID_PRINTPREVIEW /*7*/ : OLECMDID_PRINT /*6*/;
-//     hr = pCmd->QueryStatus(NULL, 1, &cmd, NULL);                // vtable 0x18
-//     if (hr == S_OK && (cmd.cmdf & (OLECMDF_SUPPORTED|OLECMDF_ENABLED)) == 3) {
-//         hr = pCmd->Exec(NULL, cmd.cmdID, OLECMDEXECOPT_PROMPTUSER /*1*/,
-//                         NULL, NULL);                            // vtable 0x20
-//         if (hr == OLECMDERR_E_CANCELED /*0x80040103*/) hr = S_OK;
-//     }
-//     pCmd->Release();
-//     return hr;
-// Note that retail returns S_OK when QueryStatus succeeds but the command is
-// not both supported and enabled -- nothing is printed and no error surfaces.
-// Deviations:
-//  * GetStartPosition is called through the exported thunk rather than
-//    through the COleDocument vtable, so a client override of it is not seen
-//    (OpenMFC's POSITION encoding is private to COleDocument.cpp, and the
-//    thunk and GetNextItemOfKind agree on it).  COleServerItem.cpp and
-//    COleUILinkInfo.cpp iterate documents the same way.
-//  * pItem->m_lpObject is OpenMFC's named member (+0x50), not retail +0x48
-//    (see the layout note at the top of this section).
-//  * cmd.cmdf is zeroed before QueryStatus; retail leaves it uninitialised.
 extern "C" long MS_ABI impl__DoDefaultPrinting_COleDocObjectItem__SAJPEAVCView__PEAUCPrintInfo___Z(
         CView* pCaller, void* pInfo) {
-    if (pCaller == nullptr || pInfo == nullptr) {
-        impl__AfxThrowInvalidArgException__YAXXZ();
-        return E_FAIL;
-    }
-    CDocument* pDoc = pCaller->m_pDocument;
-    if (pDoc == nullptr ||
-        !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-            pDoc, impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ())) {
-        return E_FAIL;
-    }
-    const COleDocument* pOleDoc = static_cast<const COleDocument*>(pDoc);
-
-    COleDocObjectItem* pItem = nullptr;
-    void* pos = openmfc::detail::Virtual<71>(impl__GetStartPosition_COleDocument__UEBAPEAU__POSITION__XZ)(pOleDoc);
-    while (pos != nullptr) {
-        CDocItem* pDocItem = static_cast<CDocItem*>(
-            impl__GetNextItemOfKind_COleDocument__IEBAPEAVCDocItem__AEAPEAU__POSITION__PEAUCRuntimeClass___Z(
-                pOleDoc, &pos, impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ()));
-        if (pDocItem != nullptr &&
-            impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-                pDocItem, impl__GetThisClass_COleDocObjectItem__SAPEAUCRuntimeClass__XZ())) {
-            pItem = static_cast<COleDocObjectItem*>(pDocItem);
-            break;
-        }
-    }
-    if (pItem == nullptr) return E_FAIL;
-
-    if (pItem->m_lpObject == nullptr) return E_FAIL;
-    IOleCommandTarget* pCmdTarget = nullptr;
-    HRESULT hr = pItem->m_lpObject->QueryInterface(kIID_IOleCommandTarget,
-                                                   reinterpret_cast<void**>(&pCmdTarget));
-    if (hr != S_OK) return hr;
-
-    OLECMD cmd;
-    cmd.cmdID = static_cast<const S_PrintInfoHead*>(pInfo)->m_bPreview != 0
-                    ? OLECMDID_PRINTPREVIEW : OLECMDID_PRINT;
-    cmd.cmdf = 0;
-    hr = pCmdTarget->QueryStatus(nullptr, 1, &cmd, nullptr);
-    if (hr == S_OK && (cmd.cmdf & (OLECMDF_SUPPORTED | OLECMDF_ENABLED)) ==
-                          (OLECMDF_SUPPORTED | OLECMDF_ENABLED)) {
-        hr = pCmdTarget->Exec(nullptr, cmd.cmdID, OLECMDEXECOPT_PROMPTUSER, nullptr, nullptr);
-        if (hr == OLECMDERR_E_CANCELED) hr = S_OK;
-    }
-    pCmdTarget->Release();
-    return hr;
+    return COleDocObjectItem::DoDefaultPrinting(pCaller, static_cast<CPrintInfo*>(pInfo));
 }
 
 // Symbol: ?GetCommandMap@COleDocObjectItem@@MEBAPEBUAFX_OLECMDMAP@@XZ
-// const AFX_OLECMDMAP* COleDocObjectItem::GetCommandMap() const -- retail
-// mfc140u 0x2567d0 is `lea 0x18032eae0,%rax ; ret`: it returns the class's own
-// command map (the BEGIN_OLECMD_MAP body `return &theClass::commandMap;`).
-// GetThisCommandMap below has the identical body and is folded onto it.
 extern "C" const void* MS_ABI impl__GetCommandMap_COleDocObjectItem__MEBAPEBUAFX_OLECMDMAP__XZ(
         const COleDocObjectItem* pThis) {
-    (void)pThis;
-    return &kCommandMap_COleDocObjectItem;
+    return pThis->COleDocObjectItem::GetCommandMap();
 }
+
+namespace {
+struct Overridables : COleDocObjectItem {
+    static CMenu* HelpMenu(COleDocObjectItem* item, UINT& position) {
+        return static_cast<Overridables*>(item)->COleDocObjectItem::GetHelpMenu(position);
+    }
+    static void ItemPosition(COleDocObjectItem* item, CRect& position) {
+        static_cast<Overridables*>(item)->COleDocObjectItem::OnGetItemPosition(position);
+    }
+};
+}  // namespace
 
 // Symbol: ?GetHelpMenu@COleDocObjectItem@@MEAAPEAVCMenu@@AEAI@Z
 extern "C" CMenu* MS_ABI impl__GetHelpMenu_COleDocObjectItem__MEAAPEAVCMenu__AEAI_Z(
     COleDocObjectItem* item, UINT* position) {
-    if (!item || !position) return nullptr;
-    CView* view = item->COleClientItem::m_retailTail.m_pView;
-    auto* frame = view ? view->GetTopLevelFrame() : nullptr;
-    if (!frame) return nullptr;
-    HMENU handle = frame->m_retailPrefix.m_hMenuDefault;
-    if (!handle) handle = ::GetMenu(frame->m_hWnd);
-    const int count = ::GetMenuItemCount(handle);
-    if (count <= 0) return nullptr;
-    *position = count - 1;
-    return impl__FromHandle_CMenu__SAPEAV1_PEAUHMENU_____Z(handle);
-}
-
-CMenu* COleDocObjectItem::GetHelpMenu(UINT& position) {
-    return impl__GetHelpMenu_COleDocObjectItem__MEAAPEAVCMenu__AEAI_Z(this, &position);
+    return Overridables::HelpMenu(item, *position);
 }
 
 // Symbol: ?GetPageCount@COleDocObjectItem@@QEAAHPEAJ0@Z
-// BOOL COleDocObjectItem::GetPageCount(LPLONG pnFirstPage, LPLONG pcPages) --
-// transcribed from retail mfc140u 0x255e20:
-//     if (!SupportsIPrint()) return FALSE;
-//     LONG nFirst, nPages;
-//     HRESULT hr = m_pIPrint /*+0x100*/->GetPageInfo(&nFirst, &nPages); // vtable 0x20
-//     if (pnFirstPage != NULL) *pnFirstPage = nFirst;
-//     if (pcPages != NULL) *pcPages = nPages;
-//     return SUCCEEDED(hr);                                   // `setns`
-// The out-parameters are written whatever GetPageInfo returned, as in retail.
-// Deviation: nFirst/nPages start at 0 here; retail leaves them uninitialised,
-// so on a failing GetPageInfo that writes nothing retail stores stack garbage.
 extern "C" int MS_ABI impl__GetPageCount_COleDocObjectItem__QEAAHPEAJ0_Z(
         COleDocObjectItem* pThis, LONG* pnFirstPage, LONG* pcPages) {
-    if (!impl__SupportsIPrint_COleDocObjectItem__IEAAHXZ(pThis)) return FALSE;
-    LONG nFirst = 0;
-    LONG nPages = 0;
-    HRESULT hr = ItemIPrint(pThis)->GetPageInfo(&nFirst, &nPages);
-    if (pnFirstPage != nullptr) *pnFirstPage = nFirst;
-    if (pcPages != nullptr) *pcPages = nPages;
-    return SUCCEEDED(hr) ? TRUE : FALSE;
+    return pThis->GetPageCount(pnFirstPage, pcPages);
 }
 
 // Symbol: ?GetThisCommandMap@COleDocObjectItem@@KAPEBUAFX_OLECMDMAP@@XZ
-// static const AFX_OLECMDMAP* COleDocObjectItem::GetThisCommandMap() --
-// retail (mfc140) 0x255890 is `lea 0x18032c920,%rax ; ret`.  In mfc140u the
-// body is identical-code-folded with GetCommandMap: the export table puts
-// this ordinal (7185) and GetCommandMap's (5063) at the same RVA, 0x2567d0.
-// Returns the same map as GetCommandMap above: empty, with
-// CCmdTarget::GetThisCommandMap as its base.
 extern "C" const void* MS_ABI impl__GetThisCommandMap_COleDocObjectItem__KAPEBUAFX_OLECMDMAP__XZ() {
-    return &kCommandMap_COleDocObjectItem;
+    return COleDocObjectItem::GetThisCommandMap();
 }
 
 // Symbol: ?OnCmdMsg@COleDocObjectItem@@MEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
-// BOOL COleDocObjectItem::OnCmdMsg(UINT nID, int nCode, void* pExtra,
-//                                  AFX_CMDHANDLERINFO* pHandlerInfo)
-// -- retail mfc140u 0x2567e0:
-//     if (m_pView /*+0x98*/ != NULL &&
-//         m_pView->OnCmdMsg(nID, nCode, pExtra, pHandlerInfo))   // vtable 0x28
-//         return TRUE;
-//     return CCmdTarget::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);  // direct call
-// DEVIATION: only the second line is implemented. The item's m_pView is now
-// named in RetailTailStorage, but this body still does not dispatch to it; the
-// first retail branch remains to be implemented.
-// The reinterpret_cast: retail's CDocItem derives CCmdTarget (retail afxole.h:
-// `class CDocItem : public CCmdTarget`), so the CCmdTarget sub-object sits at
-// offset 0 and retail passes `this` unchanged (`mov %rbx,%rcx`).  OpenMFC's
-// CDocItem derives CObject instead, so the C++ conversion does not exist here;
-// the pointer is passed through unchanged, exactly as retail does.
-// Precondition inherited from the callee: the CCmdTarget::OnCmdMsg thunk
-// (core/runtime/CCmdTarget.cpp) reaches GetMessageMap / GetCommandMap through
-// retail vtable slots 12 / 13, so `this` must carry an MSVC-layout vtable --
-// which is the case for the callers of this export (a client class's vtable
-// referencing it).  An object built with OpenMFC's g++ COleDocObjectItem
-// vtable has unrelated virtuals in those slots; do not call this on one.
 extern "C" int MS_ABI impl__OnCmdMsg_COleDocObjectItem__MEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
         COleDocObjectItem* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo) {
-    return impl__OnCmdMsg_CCmdTarget__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-        reinterpret_cast<CCmdTarget*>(pThis), nID, nCode, pExtra, pHandlerInfo);
+    return pThis->COleDocObjectItem::OnCmdMsg(nID, nCode, pExtra, static_cast<AFX_CMDHANDLERINFO*>(pHandlerInfo));
 }
 
 // Symbol: ?OnGetItemPosition@COleDocObjectItem@@MEAAXAEAVCRect@@@Z
-// void COleDocObjectItem::OnGetItemPosition(CRect& rPosition) -- transcribed
-// from the retail function entry RVA 0x246570 (mfc140u). The three
-// instructions load m_pView from item +0x98, load that CView's m_hWnd at
-// +0x40, then tail-jump to USER32!GetClientRect. The ANSI twin's function
-// entry is RVA 0x244b70 (mfc140); iat.py resolves its ANSI import slot
-// 0x1802c5358 to USER32!GetClientRect. The +0x98 overlay is asserted above.
 extern "C" void MS_ABI impl__OnGetItemPosition_COleDocObjectItem__MEAAXAEAVCRect___Z(
         COleDocObjectItem* pThis, CRect* rPosition) {
-    if (!pThis || !rPosition) return;
-    rPosition->SetRectEmpty();
-    CView* pView = static_cast<COleClientItem*>(pThis)->m_retailTail.m_pView;
-    if (pView == nullptr) return;
-    ::GetClientRect(pView->GetSafeHwnd(), static_cast<RECT*>(*rPosition));
-}
-void COleDocObjectItem::OnGetItemPosition(CRect& position) {
-    impl__OnGetItemPosition_COleDocObjectItem__MEAAXAEAVCRect___Z(this, &position);
+    Overridables::ItemPosition(pThis, *rPosition);
 }
 
 // Symbol: ?OnInsertMenus@COleDocObjectItem@@UEAAXPEAVCMenu@@PEAUtagOleMenuGroupWidths@@@Z
 extern "C" void MS_ABI impl__OnInsertMenus_COleDocObjectItem__UEAAXPEAVCMenu__PEAUtagOleMenuGroupWidths___Z(
     COleDocObjectItem* item, CMenu* shared, OLEMENUGROUPWIDTHS* widths) {
-    if (item) item->COleDocObjectItem::OnInsertMenus(shared, widths);
-}
-
-void COleDocObjectItem::OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) {
-    if (!widths) return;
-    widths->width[0] = 1;
-    widths->width[2] = widths->width[4] = 0;
-    for (int group : {1, 3, 5}) {
-        if (widths->width[group] == -1) widths->width[group] = 0;
-    }
-
-    if (shared && shared->m_hMenu) COleClientItem::OnRemoveMenus(shared);
-    auto source = GetOleMenuResource(COleClientItem::GetDocument(), false);
-    if (!source || !shared || !shared->m_hMenu) {
-        widths->width[0] = 0;
-        return;
-    }
-    UINT helpPosition = 0;
-    auto* help = GetHelpMenu(helpPosition);
-
-    auto& menu = GetClientItemState(this, true)->mergedMenus[shared->m_hMenu];
-    menu.source = std::move(source);
-    if (help) {
-        wchar_t title[256]{};
-        HMENU popup = ::GetSubMenu(help->m_hMenu, helpPosition);
-        if (popup && ::GetMenuStringW(help->m_hMenu, helpPosition, title, 256, MF_BYPOSITION)) {
-            if (HMENU wrapper = ::CreateMenu()) {
-                MenuResource helpResource(wrapper, [](HMENU handle) {
-                    while (::GetMenuItemCount(handle) > 0 && ::RemoveMenu(handle, 0, MF_BYPOSITION)) {
-                    }
-                    ::DestroyMenu(handle);
-                });
-                const auto* module = reinterpret_cast<const BYTE*>(impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ());
-                const auto* app = *reinterpret_cast<const wchar_t* const*>(module + 0x20);
-                std::wstring label = app && *app ? std::wstring(app) + L" " : std::wstring{};
-                label += title;
-                label.erase(std::remove(label.begin(), label.end(), L'&'), label.end());
-                if (::AppendMenuW(wrapper, MF_POPUP, reinterpret_cast<UINT_PTR>(popup), label.c_str()) &&
-                    ::AppendMenuW(shared->m_hMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(wrapper), title)) {
-                    menu.help = std::move(helpResource);
-                    widths->width[5] = 1;
-                }
-            }
-        }
-    }
-    impl__AfxMergeMenus__YAPEAUHMENU____PEAU1_0PEAJHH_Z(
-        shared->m_hMenu, menu.source.get(), widths->width, 0, TRUE);
+    item->COleDocObjectItem::OnInsertMenus(shared, widths);
 }
 
 // Symbol: ?OnRemoveMenus@COleDocObjectItem@@UEAAXPEAVCMenu@@@Z
 extern "C" void MS_ABI impl__OnRemoveMenus_COleDocObjectItem__UEAAXPEAVCMenu___Z(
     COleDocObjectItem* item, CMenu* shared) {
-    if (item) item->COleDocObjectItem::OnRemoveMenus(shared);
-}
-
-void COleDocObjectItem::OnRemoveMenus(CMenu* shared) {
-    m_retailTail.m_bInHelpMenu = FALSE;
-    COleClientItem::OnRemoveMenus(shared);
+    item->COleDocObjectItem::OnRemoveMenus(shared);
 }
 
 // Symbol: ?QueryCommand@COleDocObjectItem@@QEAAJKPEAKPEAU_tagOLECMDTEXT@@PEBU_GUID@@@Z
-// HRESULT COleDocObjectItem::QueryCommand(ULONG nCmdID, DWORD* pdwStatus,
-//                                         OLECMDTEXT* pCmdText,
-//                                         const GUID* pguidCmdGroup)
-// -- transcribed from retail mfc140u 0x255d10 (by export ordinal; mfc140
-// 0x254de0):
-//     IOleCommandTarget* p = _AfxQueryInterface(m_lpObject, IID_IOleCommandTarget);
-//     HRESULT hr = E_NOTIMPL;
-//     if (p != NULL) {
-//         OLECMD cmd = { nCmdID, 0 };
-//         hr = p->QueryStatus(pguidCmdGroup, 1, &cmd, pCmdText); // vtable 0x18
-//         if (hr == S_OK) *pdwStatus = cmd.cmdf;
-//     }
-//     _AfxRelease(&p);
-//     return hr;
-// Deviation: a NULL m_lpObject is treated as a failed QueryInterface (E_NOTIMPL);
-// retail's helper dereferences it unchecked.
 extern "C" long MS_ABI impl__QueryCommand_COleDocObjectItem__QEAAJKPEAKPEAU_tagOLECMDTEXT__PEBU_GUID___Z(
         COleDocObjectItem* pThis, ULONG nCmdID, DWORD* pdwStatus, OLECMDTEXT* pCmdText,
         const GUID* pguidCmdGroup) {
-    IOleCommandTarget* pCmdTarget = pThis->m_lpObject != nullptr
-        ? QueryIface<IOleCommandTarget>(pThis->m_lpObject, kIID_IOleCommandTarget)
-        : nullptr;
-    HRESULT hr = E_NOTIMPL;
-    if (pCmdTarget != nullptr) {
-        OLECMD cmd;
-        cmd.cmdID = nCmdID;
-        cmd.cmdf = 0;
-        hr = pCmdTarget->QueryStatus(pguidCmdGroup, 1, &cmd, pCmdText);
-        if (hr == S_OK) *pdwStatus = cmd.cmdf;
-    }
-    ReleaseAndClear(pCmdTarget);
-    return hr;
+    return pThis->QueryCommand(nCmdID, pdwStatus, pCmdText, pguidCmdGroup);
 }
 
 // Symbol: ?Release@COleDocObjectItem@@UEAAXW4tagOLECLOSE@@@Z
-// void COleDocObjectItem::Release(OLECLOSE dwCloseOption) -- transcribed from
-// retail mfc140u 0x255c40 (by export ordinal; mfc140 0x254d10):
-//     _AfxRelease(&m_pActiveView);                       // +0xf8
-//     if (m_pIPrint != (LPPRINT)-1) _AfxRelease(&m_pIPrint);   // +0x100
-//     COleClientItem::Release(dwCloseOption);            // tail jump, direct
-// A cached -1 ("IPrint unsupported") in m_pIPrint is left in place.
-// m_pActiveView / m_pIPrint are the pinned retail offsets (see the layout
-// note at the top of this section); the base Release is OpenMFC's own thunk,
-// whose deviations from retail are documented in COleClientItem.cpp.
 extern "C" void MS_ABI impl__Release_COleDocObjectItem__UEAAXW4tagOLECLOSE___Z(
         COleDocObjectItem* pThis, OLECLOSE dwCloseOption) {
-    if (pThis) pThis->COleDocObjectItem::Release(dwCloseOption);
-}
-void COleDocObjectItem::Release(OLECLOSE closeOption) {
-    ReleaseDocumentView();
-    COleClientItem::Release(closeOption);
-}
-void COleDocObjectItem::ReleaseDocumentView() {
-    if (auto* view = std::exchange(m_retailTail.m_pActiveView, nullptr)) view->Release();
-    if (m_retailTail.m_pIPrint != kIPrintUnsupported) {
-        if (auto* print = std::exchange(m_retailTail.m_pIPrint, nullptr)) print->Release();
-    }
+    pThis->COleDocObjectItem::Release(dwCloseOption);
 }
 
 // Symbol: ?SupportsIPrint@COleDocObjectItem@@IEAAHXZ
-// BOOL COleDocObjectItem::SupportsIPrint() -- transcribed from retail mfc140u
-// 0x255da0 (by export ordinal; mfc140 0x254e70):
-//     if (m_pIPrint /*+0x100*/ == NULL) {
-//         m_pIPrint = _AfxQueryInterface(m_lpObject, IID_IPrint);
-//         if (m_pIPrint == NULL) {
-//             if (FAILED(::OleRun(m_lpObject))) {       // IAT: ole32!OleRun
-//                 m_pIPrint = (LPPRINT)-1;
-//                 return FALSE;
-//             }
-//             m_pIPrint = _AfxQueryInterface(m_lpObject, IID_IPrint);
-//             if (m_pIPrint == NULL) return FALSE;
-//         }
-//     }
-//     return m_pIPrint != (LPPRINT)-1;
-// Deviation: with a NULL m_lpObject this returns FALSE without touching
-// m_pIPrint; retail dereferences m_lpObject unchecked.
 extern "C" int MS_ABI impl__SupportsIPrint_COleDocObjectItem__IEAAHXZ(COleDocObjectItem* pThis) {
-    IPrint*& pIPrint = ItemIPrint(pThis);
-    if (pIPrint == nullptr) {
-        if (pThis->m_lpObject == nullptr) return FALSE;
-        pIPrint = QueryIface<IPrint>(pThis->m_lpObject, kIID_IPrint);
-        if (pIPrint == nullptr) {
-            if (FAILED(::OleRun(pThis->m_lpObject))) {
-                pIPrint = kIPrintUnsupported;
-                return FALSE;
-            }
-            pIPrint = QueryIface<IPrint>(pThis->m_lpObject, kIID_IPrint);
-            if (pIPrint == nullptr) return FALSE;
-        }
-    }
-    return pIPrint != kIPrintUnsupported ? TRUE : FALSE;
+    return pThis->SupportsIPrint();
 }
 
 // Symbol: ?ActivateMe@XOleDocumentSite@COleDocObjectItem@@UEAAJPEAUIOleDocumentView@@@Z
 extern "C" long MS_ABI impl__ActivateMe_XOleDocumentSite_COleDocObjectItem__UEAAJPEAUIOleDocumentView___Z(
     void* part, IOleDocumentView* view) {
-    if (!part) return E_FAIL;
-    auto* site = static_cast<COleDocObjectItem::XOleDocumentSite*>(part);
-    return site->COleDocObjectItem::XOleDocumentSite::ActivateMe(view);
-}
-
-namespace {
-COleDocObjectItem* ItemFromDocumentSite(COleDocObjectItem::XOleDocumentSite* part) {
-    constexpr auto offset = offsetof(COleDocObjectItem, m_retailTail) +
-        offsetof(COleDocObjectItem::RetailTailStorage, m_xOleDocumentSite);
-    return reinterpret_cast<COleDocObjectItem*>(reinterpret_cast<BYTE*>(part) - offset);
-}
-}
-
-HRESULT STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::QueryInterface(REFIID iid, void** result) {
-    return impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
-        ItemFromDocumentSite(this), &iid, result);
-}
-ULONG STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::AddRef() {
-    return impl__ExternalAddRef_CCmdTarget__QEAAKXZ(ItemFromDocumentSite(this));
-}
-ULONG STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::Release() {
-    return impl__ExternalRelease_CCmdTarget__QEAAKXZ(ItemFromDocumentSite(this));
-}
-
-HRESULT STDMETHODCALLTYPE COleDocObjectItem::XOleDocumentSite::ActivateMe(IOleDocumentView* view) {
-    auto* item = ItemFromDocumentSite(this);
-    openmfc::detail::CmdTargetModuleScope module(item->m_pModuleState);
-    if (!item->GetClientSite()) return E_FAIL;
-    auto* inPlace = static_cast<IOleInPlaceSite*>(item->GetInterface(&IID_IOleInPlaceSite));
-    if (!inPlace) return E_FAIL;
-
-    auto& tail = item->m_retailTail;
-    if (tail.m_pActiveView &&
-        (tail.m_pActiveView == view || (!view && item->COleClientItem::m_retailTail.m_pView))) {
-        item->ActivateAndShow();
-        return S_OK;
-    }
-    if (!view) {
-        if (!item->m_lpObject) return E_FAIL;
-        auto* document = QueryIface<IOleDocument>(item->m_lpObject, IID_IOleDocument);
-        if (!document) return E_FAIL;
-        const HRESULT created = document->CreateView(inPlace, nullptr, 0, &view);
-        document->Release();
-        if (FAILED(created) || !view) {
-            if (view) view->Release();
-            return E_OUTOFMEMORY;
-        }
-    } else {
-        const HRESULT attached = view->SetInPlaceSite(inPlace);
-        if (FAILED(attached)) return attached;
-        view->AddRef();
-    }
-
-    if (auto* previous = std::exchange(tail.m_pActiveView, view)) {
-        auto* print = std::exchange(tail.m_pIPrint, nullptr);
-        previous->Show(FALSE);
-        previous->UIActivate(FALSE);
-        previous->Release();
-        if (print && print != kIPrintUnsupported) print->Release();
-    }
-    if (tail.m_pActiveView == view) item->ActivateAndShow();
-    return S_OK;
+    return static_cast<COleDocObjectItem::XOleDocumentSite*>(part)->COleDocObjectItem::XOleDocumentSite::ActivateMe(view);
 }

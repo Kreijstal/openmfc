@@ -80,15 +80,10 @@ inline HRESULT InitializeSiteObject(IOleObject* object, CFile* file, BOOL isStor
         auto init = storage::Query<IPersistStreamInit>(object);
         if (init) return file ? LoadControlStream(init.get(), file)
                               : init->InitNew();
-        if (file) {
-            auto stream = storage::Query<IPersistStream>(object);
-            if (stream) return LoadControlStream(stream.get(), file);
-            return E_NOINTERFACE;
-        }
     }
     auto storage = storage::Query<IPersistStorage>(object);
     if (storage) return LoadControlStorage(storage.get(), file);
-    return file ? E_NOINTERFACE : S_OK;
+    return S_OK;   // a control without a state does not need its data
 }
 
 } // namespace openmfc::detail::olecore

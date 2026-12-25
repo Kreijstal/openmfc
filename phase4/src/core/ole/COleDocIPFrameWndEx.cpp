@@ -90,6 +90,7 @@
 #include <mutex>
 #include <new>
 #include "detail/CbarcoreSupport.h"
+#include "detail/FrameImplSupport.h"
 #include "detail/ClassTables.h"
 #include "detail/VirtualCall.h"
 
@@ -153,14 +154,7 @@ bool IpfxIsOwnObject(const void* pObject) {
 template <typename Fn> Fn IpfxVSlot(const void* pObject, std::size_t byteOffset) {
     return reinterpret_cast<Fn>((*static_cast<void* const* const*>(pObject))[byteOffset / sizeof(void*)]);
 }
-CMFCMenuBar* IpfxMenuBar(void* pThis) {
-    // CFrameImpl::m_pMenuBar (+0x110 of the impl == frame +0x3a8) lives in
-    // FrameImplState::menuBar, written by CFrameImpl::SetMenuBar.
-    using namespace openmfc::detail::cbarcore;
-    std::lock_guard<std::mutex> lock(g_featurePackStateMutex);
-    auto it = g_frameImplStates.find(reinterpret_cast<openmfc::detail::cbarcore::CFrameImpl*>(IpfxFrameImpl(pThis)));
-    return it != g_frameImplStates.end() ? static_cast<CMFCMenuBar*>(it->second.menuBar) : nullptr;
-}
+CMFCMenuBar* IpfxMenuBar(void* pThis) { return openmfc::detail::frame::GetMenuBar(IpfxFrameImpl(pThis)); }
 }  // namespace
 
 namespace {

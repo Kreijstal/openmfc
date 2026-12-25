@@ -1,6 +1,7 @@
 // Base window message dispatch, including Direct2D paint and resize handling.
 #define OPENMFC_APPCORE_IMPL
 #include "openmfc/afxwin.h"
+#include "openmfc/afxole.h"
 #include "openmfc/afxlayout.h"
 #include "detail/WindowMessageSupport.h"
 #include "detail/WindowInputSupport.h"
@@ -12,6 +13,15 @@
 extern "C" int MS_ABI impl__OnCommand_CWnd__MEAAH_K_J_Z(CWnd*, WPARAM, LPARAM);
 extern "C" int MS_ABI impl__OnNotify_CWnd__MEAAH_K_JPEA_J_Z(CWnd*, WPARAM, LPARAM, LRESULT*);
 extern "C" int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(CWnd*, UINT, WPARAM, LPARAM, LRESULT*);
+
+namespace {
+// Keyboard, mouse and input method messages can be for a control without a window.
+bool IsInputMessage(UINT message) {
+    return (message >= WM_KEYFIRST && message <= WM_IME_KEYLAST) ||
+           (message >= WM_MOUSEFIRST && message <= WM_MBUTTONDBLCLK) ||
+           (message >= WM_IME_SETCONTEXT && message <= WM_IME_KEYUP);
+}
+}
 
 // Symbol: ?DefWindowProcW@CWnd@@MEAA_JI_K_J@Z
 extern "C" LRESULT MS_ABI impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
@@ -74,6 +84,12 @@ extern "C" int MS_ABI impl__OnWndMsg_CWnd__MEAAHI_K_JPEA_J_Z(
     }
     if(message==WM_PAINT && pThis->m_pRenderTarget && pThis->DoD2DPaint()) {
         if(pResult)*pResult=TRUE;return TRUE;
+    }
+    LRESULT windowless = 0;
+    if (pThis->m_pCtrlCont && pThis->m_pCtrlCont->m_nWindowlessControls > 0 && IsInputMessage(message) &&
+        pThis->m_pCtrlCont->HandleWindowlessMessage(message, wParam, lParam, &windowless)) {
+        if (pResult) *pResult = windowless;
+        return TRUE;
     }
     if(openmfc::detail::DispatchWindowMessageMap(pThis,message,wParam,lParam,pResult))return TRUE;
     switch (message) {

@@ -65,10 +65,6 @@ intptr_t COleChangeIconDialog::DoModal() {
     return (result == OLEUI_OK) ? IDOK : IDCANCEL;
 }
 int COleChangeIconDialog::DoChangeIcon(COleClientItem* pItem) {
-    if (DoModal() != IDOK)
-        return FALSE;
-    // Apply the chosen icon back to the item.
-    if (pItem != nullptr)
-        pItem->SetIconicMetafile(m_ci.hMetaPict);
-    return TRUE;
+    // This is for the time after DoModal: it applies what the user has chosen.
+    return pItem && pItem->SetIconicMetafile(m_ci.hMetaPict);
 }
