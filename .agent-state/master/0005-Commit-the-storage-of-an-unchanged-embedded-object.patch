@@ -1,0 +1,68 @@
+From 1abe616336245d676855231d0d1302efe68b2472 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 18:23:56 +0000
+Subject: [PATCH 5/5] Commit the storage of an unchanged embedded object
+
+Saving a document skipped the storage of an object that reports no changes.
+What others had written to it, such as the class of the object, was lost and
+the object could not be loaded again.
+
+The reference run repeats customize_pages, which sometimes crashes inside
+Microsoft's DLL.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/ole/COleClientItem.cpp | 7 +++----
+ tests/build_ui_clients.py              | 9 +++++----
+ 2 files changed, 8 insertions(+), 8 deletions(-)
+
+diff --git a/phase4/src/core/ole/COleClientItem.cpp b/phase4/src/core/ole/COleClientItem.cpp
+index 207c5e7f..892cf802 100644
+--- a/phase4/src/core/ole/COleClientItem.cpp
++++ b/phase4/src/core/ole/COleClientItem.cpp
+@@ -1663,10 +1663,9 @@ extern "C" void MS_ABI impl__WriteItemCompound_COleClientItem__QEAAXAEAVCArchive
+     // The document completes the save with CommitItem when its file is complete.
+     pThis->m_bNeedCommit = TRUE;
+     if (document->m_bSameAsLoad) {
+-        if (IsDirty(object.get())) {
+-            CheckOle(object->Save(pThis->m_lpStorage, TRUE));
+-            CheckOle(pThis->m_lpStorage->Commit(STGC_DEFAULT));
+-        }
++        if (IsDirty(object.get())) CheckOle(object->Save(pThis->m_lpStorage, TRUE));
++        // Others may have written to the storage, for example the class of the object.
++        CheckOle(pThis->m_lpStorage->Commit(STGC_DEFAULT));
+         return;
+     }
+     if (auto* pending = std::exchange(pThis->m_lpNewStorage, nullptr)) pending->Release();
+diff --git a/tests/build_ui_clients.py b/tests/build_ui_clients.py
+index d39ea365..991fb795 100644
+--- a/tests/build_ui_clients.py
++++ b/tests/build_ui_clients.py
+@@ -23,10 +23,11 @@ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', '
+                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
+ 
+ # Microsoft's CContextMenuManager::LoadState sometimes reads beyond a button and
+-# crashes, and ole_binding crashes there at random for an unknown reason. The
++# crashes, and ole_binding and customize_pages crash there at random for an
++# unknown reason, the latter inside a window procedure (0xc000041d). The
+ # reference run repeats these clients. Runs with OpenMFC never repeat.
+-UNSTABLE_REFERENCE = ('context_menus', 'ole_binding')
+-ACCESS_VIOLATION = 'exit code 0xc0000005'
++UNSTABLE_REFERENCE = ('context_menus', 'ole_binding', 'customize_pages')
++CRASHES = ('exit code 0xc0000005', 'exit code 0xc000041d')
+ 
+ 
+ def open_windows(process_id):
+@@ -160,7 +161,7 @@ def main():
+         else:
+             reason = run_client([*runner, str(exe)], out, env)
+             for _ in range(3):
+-                if not (args.reference and client in UNSTABLE_REFERENCE and reason == ACCESS_VIOLATION):
++                if not (args.reference and client in UNSTABLE_REFERENCE and reason in CRASHES):
+                     break
+                 print(f'{name}: {reason} in the Microsoft DLL, running it again', flush=True)
+                 reason = run_client([*runner, str(exe)], out, env)
+-- 
+2.43.0
+

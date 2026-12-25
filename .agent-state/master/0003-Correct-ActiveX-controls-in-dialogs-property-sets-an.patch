@@ -1,7 +1,7 @@
 From da9f289812450f330fd8d131f365f33c8934b4cc Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 07:14:18 +0000
-Subject: [PATCH 3/4] Correct ActiveX controls in dialogs, property sets and PX
+Subject: [PATCH 3/5] Correct ActiveX controls in dialogs, property sets and PX
  functions
 
 The keyboard works in dialogs with controls: the default button follows the

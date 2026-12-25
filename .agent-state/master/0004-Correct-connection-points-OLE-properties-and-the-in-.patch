@@ -1,7 +1,7 @@
 From 9ee640a9589d2a667c25e39818d98a5cf1fbcc16 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 25 Dec 2026 07:26:51 +0000
-Subject: [PATCH 4/4] Correct connection points, OLE properties and the
+Subject: [PATCH 4/5] Correct connection points, OLE properties and the
  in-place menu bar
 
 COlePropertiesDialog shows its pages instead of returning at once.
