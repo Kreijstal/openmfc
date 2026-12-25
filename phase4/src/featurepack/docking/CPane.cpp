@@ -395,7 +395,7 @@ void CPane::PostNcDestroy() {
     CBasePane::PostNcDestroy();
 }
 BOOL CPane::CanBeDocked() const { return TRUE; }
-BOOL CPane::CanFloat() const { return TRUE; }
+BOOL CPane::CanFloat() const { return CBasePane::CanFloat(); }
 void CPane::RecalcLayout() {
     if (m_pParentDockBar) impl__UpdateVirtualRect_CPane__QEAAXXZ(this);
     else if (auto* mini = GetParentMiniFrame(FALSE)) mini->OnPaneRecalcLayout();

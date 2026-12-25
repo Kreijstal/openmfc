@@ -44,6 +44,7 @@ extern "C" void MS_ABI impl__AlignAutoHidePane_CDockingManager__QEAAXPEAVCPaneDi
 extern "C" void MS_ABI impl__CalcPaneOffset_CDockingManager__IEAAXPEAVCAutoHideDockSite___Z(
     CDockingManager*, CAutoHideDockSite*);
 
+extern "C" int MS_ABI impl__FindRowIndex_CDockSite__QEAAHPEAVCDockingPanesRow___Z(void*, void*);
 extern "C" void* MS_ABI impl__FindPaneByID_CDockSite__QEAAPEAVCPane__I_Z(void*, unsigned int);
 extern "C" HWND MS_ABI impl__GetSafeHwnd_CWnd__QEBAPEAUHWND____XZ(const CWnd*);
 extern "C" BOOL MS_ABI impl__CheckAlignment_CGlobalUtils__QEBAHVCPoint__PEAVCBasePane__HPEBVCDockingManager__HAEAKKPEBUtagRECT___Z(
@@ -345,9 +346,11 @@ void PublishState(CDockingManager* manager) {
     if (!members) return;
     const auto& state = *FindDockingState(manager);
     members->m_bLockUpdate = state.lockUpdate;
-    members->m_pParentWnd = state.parentFrame;
+    if (state.parentFrame->m_hWnd) members->m_pParentWnd = state.parentFrame;
     members->m_rectClientAreaBounds = state.clientAreaBounds;
-    members->m_rectOuterEdgeBounds = OuterDockingBounds(state);
+    // There are no outer edges before a side is enabled for docking.
+    const bool docking = state.enabledAlignment || state.enabledAutoHideAlignment || !state.panes.empty();
+    members->m_rectOuterEdgeBounds = docking ? OuterDockingBounds(state) : RECT{};
     members->m_rectDockBarBounds = members->m_rectOuterEdgeBounds;
     members->m_rectInPlace = state.inPlaceBounds.value_or(RECT{});
     members->m_dwEnabledDockBars = state.enabledAlignment;
@@ -392,7 +395,10 @@ extern "C" int MS_ABI impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd
 extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
     CDockingManager* pThis, CBasePane* pPane, int tail, int, int) {
     if (!pThis || !pPane) return FALSE;
-    auto& panes = EnsureDockingState(pThis).panes;
+    auto& state = EnsureDockingState(pThis);
+    // Status and caption bars never dock, but their frame lays them out as well.
+    if (!pPane->m_pDockSite) pPane->m_pDockSite = reinterpret_cast<CDockSite*>(state.parentFrame);
+    auto& panes = state.panes;
     if (ContainsPtr(panes, pPane)) return FALSE;
     panes.insert(tail ? panes.end() : panes.begin(), pPane);
     PublishState(pThis);
@@ -1007,6 +1013,7 @@ extern "C" void MS_ABI impl__OnActivateFrame_CDockingManager__UEAAXH_Z(CDockingM
 extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager* manager) {
     if (manager) ExtrasOf(manager).menuShown = false;
 }
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__SetDockingTimer_CPaneFrameWnd__QEAAXI_Z(void*, unsigned int);
 extern "C" void MS_ABI impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(void*);
 // Symbol: ?OnMoveMiniFrame@CDockingManager@@UEAAHPEAVCWnd@@@Z
@@ -1313,6 +1320,8 @@ CDockingManager::CDockingManager(CFrameWnd* pParentFrameWnd)
     memset(_dockingmanager_padding, 0, sizeof(_dockingmanager_padding));
     EnsureDockingState(this).parentFrame = pParentFrameWnd;
 }
+// The public members follow the native ones, so they are set up when their space exists.
+CFrameDockingManager::CFrameDockingManager(CFrameWnd* frame) : CDockingManager(frame) { PublishState(this); }
 CDockingManager::~CDockingManager() {
     if (const DockingManagerState* found = FindDockingState(this)) {
         DockingManagerState& state = const_cast<DockingManagerState&>(*found);
@@ -1400,7 +1409,7 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
     }
     auto& state = EnsureDockingState(this);
     auto* bar = impl__m_bRestoringDockState_CDockingManager__2HA ? nullptr : DockSiteBar(pBar);
-    if (!bar) {
+    if (!bar || !pBar->CanFloat()) {
         RegisterDockedPane(*this, *pBar);
         return;
     }
@@ -1416,6 +1425,7 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
 BOOL CDockingManager::DockPaneLeftOf(CBasePane* pBarToDock, CBasePane* pBar) {
     // Only bars of dock sites have neighbours in a row.
     if (!DockSiteBar(pBarToDock) || !DockSiteBar(pBar)) return FALSE;
+    if (!DockSiteBar(pBar)->m_pDockBarRow) return TRUE;
 
     DockingManagerState& state = EnsureDockingState(this);
     state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pBarToDock), state.panes.end());
@@ -1671,12 +1681,14 @@ void ArrangeDockSites(const DockingManagerState& state, RECT& remaining) {
     }
 }
 
-// Rebars and panes that can neither float nor be resized sit on their side without a divider.
+// Rebars, toolbars that are not in a dock site and panes without a divider sit
+// on their side of the frame, in the order in which they were added.
 bool IsFixedPane(const DockingManagerState& state, CBasePane* pane) {
-    constexpr DWORD canFloat = 1, canResize = 4;
-    return pane && pane->m_hWnd && state.parentFrame && (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) || IsReBar(pane)) &&
-        !(pane->m_dwControlBarStyle & (canFloat | canResize)) && !DockedPaneDivider(pane) &&
-        ::GetParent(pane->m_hWnd) == state.parentFrame->m_hWnd && (pane->m_dwStyle & CBRS_ALIGN_ANY);
+    if (!pane || !pane->m_hWnd || !state.parentFrame || ::GetParent(pane->m_hWnd) != state.parentFrame->m_hWnd ||
+        !(pane->m_dwStyle & CBRS_ALIGN_ANY)) return false;
+    if (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
+        return !DockedPaneDivider(pane) && !static_cast<CDockablePane*>(pane)->IsAutoHideMode();
+    return pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) || IsReBar(pane);
 }
 
 void ArrangeFixedPanes(const DockingManagerState& state, RECT& remaining) {
@@ -1820,9 +1832,12 @@ void openmfc::detail::mfccore::AdjustDockedFrameClient(const CDockingManager* ma
     const HWND host = frame->m_hWnd;
     const HWND content = ::GetDlgItem(host, frameContentId);
     if (!content || ::GetParent(content) != host) return;
+    auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content));
+    // The print preview hides the view and shows its own one in the same place.
+    if (state->printPreviewMode && window &&
+        !window->IsKindOf(impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ())) return;
     RECT bounds = state->clientAreaBounds;
-    if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content)))
-        window->CalcWindowRect(&bounds, 0);
+    if (window) window->CalcWindowRect(&bounds, 0);
     const LONG style = ::GetWindowLongW(content, GWL_STYLE);
     constexpr LONG clipped = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
     if ((style & clipped) != clipped) ::SetWindowLongW(content, GWL_STYLE, style | clipped);
@@ -1839,6 +1854,11 @@ void CDockingManager::RecalcLayout() {
         explicit Active(const CDockingManager* manager) { active.push_back(manager); }
         ~Active() { active.pop_back(); }
     } marked(this);
+    // A minimized frame has no room. Its panes keep their sizes until it is restored.
+    if (state.parentFrame && state.parentFrame->m_hWnd && ::IsIconic(state.parentFrame->m_hWnd)) {
+        PublishState(this);
+        return;
+    }
     if (state.inPlaceBounds) {
         LayoutInPlacePanes(this, *state.inPlaceBounds, true);
         return;
@@ -2155,6 +2175,8 @@ RECT OuterDockingBounds(const DockingManagerState& state) {
         include(edge.divider);
         for (const auto* pane : openmfc::detail::ContainerPanes(divider->m_dividerData.pContainerManager)) include(pane->m_hWnd);
     }
+    for (auto* pane : state.panes)
+        if (IsFixedPane(state, pane)) include(pane->m_hWnd);
     return bounds;
 }
 }
@@ -2424,6 +2446,44 @@ bool RestoreDockedPane(CDockingManager& manager, CFrameWnd& owner, CPaneDivider&
     return true;
 }
 
+// The bars of the dock sites have loaded their side, row and place. When these
+// differ from the present ones, all bars are docked again in their order.
+void RestoreSiteBars(CDockingManager& manager, const DockingManagerState& state) {
+    struct Place {
+        CPane* bar;
+        CDockSite* site;
+        int row;
+        RECT bounds;
+    };
+    std::vector<Place> places;
+    bool moved = false;
+    for (auto* pane : state.panes) {
+        auto* bar = DockSiteBar(pane);
+        if (!bar || !bar->m_bIsRestoredFromRegistry || bar->m_bRecentFloatingState || !bar->m_pParentDockBar) continue;
+        const auto& recent = bar->m_recentDockInfo.m_layout;
+        const auto site = std::find_if(state.dockSites.begin(), state.dockSites.end(), [&](const auto& entry) {
+            return !entry.autoHide && entry.alignment == (recent.m_dwRecentAlignmentToFrame & CBRS_ALIGN_ANY);
+        });
+        if (site == state.dockSites.end()) continue;
+        places.push_back({bar, site->site, recent.m_nRecentRowIndex, recent.m_recentSliderInfo.m_rectDockedRect});
+        moved = moved || reinterpret_cast<CDockSite*>(bar->m_pParentDockBar) != site->site ||
+            impl__FindRowIndex_CDockSite__QEAAHPEAVCDockingPanesRow___Z(site->site, bar->m_pDockBarRow) != recent.m_nRecentRowIndex;
+    }
+    if (!moved) return;
+    std::stable_sort(places.begin(), places.end(), [](const Place& left, const Place& right) {
+        return std::tie(left.row, left.bounds.left, left.bounds.top) < std::tie(right.row, right.bounds.left, right.bounds.top);
+    });
+    for (const auto& place : places) place.bar->UndockPane(TRUE);
+    for (const auto& place : places) {
+        auto& recent = place.bar->m_recentDockInfo.m_layout;
+        recent.m_pRecentDockBar = place.site;
+        recent.m_pRecentDockBarRow = nullptr;
+        recent.m_nRecentRowIndex = place.row;
+        recent.m_recentSliderInfo.m_rectDockedRect = place.bounds;
+        place.bar->DockPane(place.site, nullptr, static_cast<AFX_DOCK_METHOD>(2) /* DM_DBL_CLICK */);
+    }
+}
+
 void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restored) {
     auto& state = EnsureDockingState(&manager);
     auto* owner = state.parentFrame;
@@ -2483,12 +2543,15 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
     for (auto& item : restored.floating) {
         // From here on the frame goes away with its window. SetDockState destroys it when its pane is gone.
         auto* frame = item.release();
+        const HWND window = frame->m_hWnd;
         frame->AutoDestroyWithWindow();
         if (frame->IsKindOf(CMultiPaneFrameWnd::GetThisClass()))
             openmfc::detail::Virtual<121>(impl__SetDockState_CMultiPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
         else
             openmfc::detail::Virtual<121>(impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
+        if (CWnd::FromHandlePermanent(window)) impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(&manager, frame);
     }
+    RestoreSiteBars(manager, state);
     std::unordered_set<HWND> reservedEdges;
     for (auto* pane : state.panes) {
         if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CPane))) continue;
@@ -2536,6 +2599,19 @@ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restore
                 if (divider) ::ShowWindow(divider->m_hWnd, SW_SHOWNOACTIVATE);
             }
         }
+    }
+    // The saved places leave room for the auto-hide buttons, which were not there when the edges were measured.
+    RECT inner = frameBounds;
+    TakeAutoHideSites(state, inner);
+    for (const auto& [side, strip] : {std::pair<DWORD, LONG>{CBRS_ALIGN_LEFT, inner.left - frameBounds.left},
+                                      {CBRS_ALIGN_TOP, inner.top - frameBounds.top},
+                                      {CBRS_ALIGN_RIGHT, frameBounds.right - inner.right},
+                                      {CBRS_ALIGN_BOTTOM, frameBounds.bottom - inner.bottom}}) {
+        const auto first = std::find_if(state.edgePanes.begin(), state.edgePanes.end(), [side = side](const auto& edge) {
+            auto* divider = static_cast<CPaneDivider*>(CWnd::FromHandlePermanent(edge.divider));
+            return divider && divider->GetPaneAlignment() == side;
+        });
+        if (first != state.edgePanes.end() && first->thickness > strip) first->thickness -= strip;
     }
     for (auto* pane : state.panes) {
         if (!pane || !pane->m_hWnd || state.floatingPanes.count(pane) ||

@@ -97,10 +97,13 @@ bool Contains(const PAGESET* pages, UINT page) {
     });
 }
 
-PAGESET* CreatePageSet(WORD first, WORD last) {
-    auto* pages = static_cast<PAGESET*>(::CoTaskMemAlloc(sizeof(PAGESET)));
-    if (pages) *pages = {sizeof(PAGESET), TRUE, TRUE, 1, {{first, last}}};
-    return pages;
+// Writes the pages into the set of the container, if that has room, or into a new one.
+HRESULT ReturnPages(PAGESET*& pages, WORD first, WORD last) {
+    if (pages && !pages->cPageRange) return E_INVALIDARG;
+    if (!pages) pages = static_cast<PAGESET*>(::CoTaskMemAlloc(sizeof(PAGESET)));
+    if (!pages) return E_OUTOFMEMORY;
+    *pages = {sizeof(PAGESET), TRUE, TRUE, 1, {{first, last}}};
+    return S_OK;
 }
 
 // A device context that belongs to somebody else.
@@ -710,9 +713,8 @@ extern "C" long MS_ABI impl__Print_XPrint_CDocObjectServer__UEAAJKPEAPEAUtagDVTA
         // The choice of the user goes back to the container. The old device stays
         // the container's.
         if (grfFlags & PRINTFLAG_USERMAYCHANGEPRINTER) *pptd = openmfc::detail::storage::PrintTarget(&dialog).release();
-        if (*ppPageSet) return E_INVALIDARG;
-        *ppPageSet = CreatePageSet(dialog.nFromPage, dialog.nToPage);
-        if (!*ppPageSet) return E_OUTOFMEMORY;
+        const HRESULT result = ReturnPages(*ppPageSet, dialog.nFromPage, dialog.nToPage);
+        if (FAILED(result)) return result;
         if (!*pptd) return E_UNEXPECTED;
     }
     if (grfFlags & PRINTFLAG_DONTACTUALLYPRINT) return S_OK;
