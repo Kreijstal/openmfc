@@ -7,6 +7,7 @@
 #include "detail/WincoreSupport.h"
 #include "detail/WindowMessageSupport.h"
 #include "detail/MessageMapEntries.h"
+#include "openmfc/afxole.h"
 #include "openmfc/afxpriv.h"
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
 
@@ -178,6 +179,10 @@ extern "C" void MS_ABI impl__OnUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____
 // Symbol: ?OnUpdateFrameTitle@CMDIFrameWnd@@UEAAXH@Z
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CMDIFrameWnd__UEAAXH_Z(CMDIFrameWnd* pThis, int bAddToTitle) {
     if (!(pThis->GetStyle() & FWS_ADDTOTITLE)) return;
+    // An item that is active in place shows its own title.
+    COleFrameHook* hook = nullptr;
+    std::memcpy(&hook, pThis->m_retailMiddle.m_pNotifyHook, sizeof hook);
+    if (hook && hook->OnUpdateFrameTitle()) return;
     // Windows itself adds the title of a maximized child.
     auto* child = bAddToTitle ? static_cast<CMDIChildWnd*>(pThis->MDIGetActive(nullptr)) : nullptr;
     if (child && (child->GetStyle() & WS_MAXIMIZE)) child = nullptr;

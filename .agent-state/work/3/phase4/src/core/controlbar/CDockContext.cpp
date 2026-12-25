@@ -451,8 +451,12 @@ extern "C" void impl__ToggleDocking_CDockContext__UEAAXXZ(void* pThis) {
         return;
     }
 
-    const bool hasFloated = context.m_ptMRUFloatPos.x >= 0;
-    const POINT position = hasFloated ? context.m_ptMRUFloatPos : TopLeft(WindowRect(*bar));
+    POINT position = context.m_ptMRUFloatPos;
+    if (position.x < 0) {
+        // It has not floated yet, so it gets a frame at its place in the dock bar.
+        position = TopLeft(context.m_rectMRUDockPos);
+        if (bar->m_pDockBar) ::ClientToScreen(static_cast<CControlBar*>(bar->m_pDockBar)->m_hWnd, &position);
+    }
     site->FloatControlBar(bar, CPoint(position), context.m_dwMRUFloatStyle);
 }
 

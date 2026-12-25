@@ -1,0 +1,1785 @@
+diff --git a/phase4/src/core/app/CDataRecoveryHandler.cpp b/phase4/src/core/app/CDataRecoveryHandler.cpp
+index f3cb7589..c85432a8 100644
+--- a/phase4/src/core/app/CDataRecoveryHandler.cpp
++++ b/phase4/src/core/app/CDataRecoveryHandler.cpp
+@@ -2,6 +2,7 @@
+ #include "openmfc/afxole.h"
+ #include "detail/CPlexSupport.h"
+ #include "detail/RecoveryHandler.h"
++#include "detail/DocumentRecovery.h"
+ 
+ #include <cstdlib>
+ #include <cwchar>
+@@ -685,4 +686,31 @@ BOOL Restart(CDataRecoveryHandler* handler) {
+     handler->RestoreAutosavedDocuments();
+     return reopened;
+ }
++
++namespace {
++CDataRecoveryHandler* Handler() {
++    CWinApp* app = AfxGetApp();
++    return app ? Current(app) : nullptr;
++}
++}
++void DocumentOpened(CDocument* document) {
++    if (auto* handler = Handler()) handler->CreateDocumentInfo(document);
++}
++void DocumentSaved(CDocument* document) {
++    if (auto* handler = Handler()) handler->UpdateDocumentInfo(document);
++}
++void DocumentClosed(CDocument* document) {
++    // The next start opens the documents again that the restart manager has closed.
++    auto* handler = Handler();
++    if (handler && !handler->GetShutdownByRestartManager()) handler->RemoveDocumentInfo(document);
++}
++void DocumentIdle(CDocument* document) {
++    auto* handler = Handler();
++    if (!handler || !handler->GetSaveDocumentInfoOnIdle()) return;
++    handler->AutosaveDocumentInfo(document, TRUE);
++}
++bool IsShutdown() {
++    auto* handler = Handler();
++    return handler && handler->GetShutdownByRestartManager();
++}
+ }
+diff --git a/phase4/src/core/doc/CDocument.cpp b/phase4/src/core/doc/CDocument.cpp
+index 88695301..93a8c543 100644
+--- a/phase4/src/core/doc/CDocument.cpp
++++ b/phase4/src/core/doc/CDocument.cpp
+@@ -10,6 +10,7 @@
+ #include <propsys.h>
+ #include <utility>
+ #include "detail/MessageMapEntries.h"
++#include "detail/DocumentRecovery.h"
+ 
+ extern "C" ULONG MS_ABI impl__ExternalQueryInterface_CCmdTarget__QEAAKPEBXPEAPEAX_Z(
+     CCmdTarget* target, const void* id, void** out);
+@@ -133,7 +134,7 @@ constexpr UINT kInvalidFormat = 0xf120;
+ constexpr UINT kSaveFile = 0xf001, kUntitled = 0xf003, kSaveFileCopy = 0xf004;
+ constexpr UINT kIncorrectFileName = 0xf100, kFailedToOpen = 0xf101, kFailedToSave = 0xf102, kAskToSave = 0xf103;
+ constexpr int kFilterExtension = 4;   // CDocTemplate::DocStringIndex
+-constexpr int kAfterNewDocument = 0, kAfterSaveDocument = 2, kAfterCloseDocument = 3;   // CDocument::DocumentEvent
++constexpr int kAfterNewDocument = 0, kAfterOpenDocument = 1, kAfterSaveDocument = 2, kAfterCloseDocument = 3;   // CDocument::DocumentEvent
+ 
+ class WaitCursor {
+ public:
+@@ -288,7 +289,7 @@ extern "C" void MS_ABI impl__SetPathName_CDocument__UEAAXPEB_WH_Z(
+ }
+ // Symbol: ?SaveModified@CDocument@@UEAAHXZ
+ extern "C" int MS_ABI impl__SaveModified_CDocument__UEAAHXZ(CDocument* pThis) {
+-    if (!pThis || !pThis->IsModified()) return TRUE;
++    if (!pThis || !pThis->IsModified() || openmfc::detail::recovery::IsShutdown()) return TRUE;
+     CString name = pThis->m_strPathName.IsEmpty() ? pThis->m_strTitle : DisplayName(pThis->m_strPathName);
+     if (name.IsEmpty()) name.LoadString(kUntitled);
+     CString question;
+@@ -562,13 +563,21 @@ extern "C" int MS_ABI impl__OnCreatePreviewFrame_CDocument__UEAAHXZ(CDocument* p
+     return !pThis->m_viewList.IsEmpty();
+ }
+ // Symbol: ?OnDocumentEvent@CDocument@@UEAAXW4DocumentEvent@1@@Z
+-extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(CDocument* pThis, int eventId) { if (pThis) pThis->UpdateAllViews(nullptr, static_cast<LPARAM>(eventId), nullptr); }
++extern "C" void MS_ABI impl__OnDocumentEvent_CDocument__UEAAXW4DocumentEvent_1__Z(CDocument* pThis, int eventId) {
++    using namespace openmfc::detail;
++    switch (eventId) {
++    case kAfterNewDocument:
++    case kAfterOpenDocument: recovery::DocumentOpened(pThis); break;
++    case kAfterSaveDocument: recovery::DocumentSaved(pThis); break;
++    case kAfterCloseDocument: recovery::DocumentClosed(pThis); break;
++    }
++}
+ // Symbol: ?OnFinalRelease@CDocument@@UEAAXXZ
+ extern "C" void MS_ABI impl__OnFinalRelease_CDocument__UEAAXXZ(CDocument* pThis) {
+     if (pThis) pThis->OnCloseDocument();
+ }
+ // Symbol: ?OnIdle@CDocument@@UEAAXXZ
+-extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument*) {}
++extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis) { openmfc::detail::recovery::DocumentIdle(pThis); }
+ // Symbol: ?OnRichPreviewUnload@CDocument@@UEAAXXZ
+ extern "C" void MS_ABI impl__OnRichPreviewUnload_CDocument__UEAAXXZ(CDocument* doc) {
+     if (!doc) return;
+diff --git a/phase4/src/core/doc/CSingleDocTemplate.cpp b/phase4/src/core/doc/CSingleDocTemplate.cpp
+index 029cdf64..e90548ad 100644
+--- a/phase4/src/core/doc/CSingleDocTemplate.cpp
++++ b/phase4/src/core/doc/CSingleDocTemplate.cpp
+@@ -38,6 +38,7 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAV
+                 return nullptr;
+             }
+             pThis->m_pOnlyDoc->SetPathName(lpszPathName);
++            pThis->m_pOnlyDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
+         } else {
+             if (!pThis->m_pOnlyDoc->OnNewDocument()) {
+                 return nullptr;
+diff --git a/phase4/src/core/frame/CFrameWnd.cpp b/phase4/src/core/frame/CFrameWnd.cpp
+index 955bed70..be3550d3 100644
+--- a/phase4/src/core/frame/CFrameWnd.cpp
++++ b/phase4/src/core/frame/CFrameWnd.cpp
+@@ -3,6 +3,7 @@
+ 
+ #define OPENMFC_APPCORE_IMPL
+ 
++#include "detail/PrintPreviewState.h"
+ #include "detail/FrameFontExportsSupport.h"
+ #include "detail/FrameLifetimeSupport.h"
+ #include "detail/MenuTearOffSupport.h"
+@@ -523,6 +524,8 @@ bool HasOtherFrame(CDocument* document, const CFrameWnd* frame) {
+ 
+ void CFrameWnd::OnClose() {
+     if (!m_hWnd) return;
++    // A print preview closes itself and keeps the frame.
++    if (const auto close = reinterpret_cast<BOOL (CALLBACK*)(CFrameWnd*)>(m_retailTail.m_lpfnCloseProc); close && !close(this)) return;
+     // Only the active document is asked here; it may refuse.
+     CDocument* document = GetActiveDocument();
+     if (document && !document->CanCloseFrame(this)) return;
+@@ -819,20 +822,48 @@ __int64 CFrameWnd::OnSetMessageString(unsigned __int64 wParam, __int64 lParam) {
+     m_nIDLastMessage = id;
+     return previous;
+ }
++// The first 32 standard control bars change places with those of the other mode.
++// Returns the bits of the bars that were visible.
++static DWORD SwapControlBars(CFrameWnd* frame, DWORD show) {
++    DWORD shown = 0;
++    for (UINT i = 0; i < 32; ++i) {
++        CControlBar* bar = frame->GetControlBar(0xe800 + i);   // AFX_IDW_CONTROLBAR_FIRST
++        if (!bar) continue;
++        const DWORD bit = 1u << i;
++        const BOOL visible = bar->IsVisible(), wanted = (show & bit) != 0;
++        if (visible) shown |= bit;
++        if (!visible != !wanted) frame->ShowControlBar(bar, wanted, TRUE);
++    }
++    return shown;
++}
+ void CFrameWnd::OnSetPreviewMode(int bPreview, CPrintPreviewState* pState) {
+-    // Entering print preview hides the frame's control bars so the preview view
+-    // owns the client area; leaving it restores them. This is the real,
+-    // observable frame behavior for WM print-preview mode.
+-    (void)pState;
+-    if (!m_hWnd) {
++    if (!pState || !m_hWnd) return;
++    constexpr int savedPane = 0xea21;   // AFX_IDW_PANE_SAVE
++    const bool hasMenu = !(GetStyle() & WS_CHILD);   // the menu of a child frame belongs to its parent
++    if (bPreview) {
++        HWND pane = ::GetDlgItem(m_hWnd, static_cast<int>(pState->nIDMainPane));
++        if (pane) ::ShowWindow(pane, SW_HIDE);
++        m_retailTail.m_lpfnCloseProc = reinterpret_cast<void*>(pState->lpfnCloseProc);
++        pState->hMenu = hasMenu ? ::GetMenu(m_hWnd) : nullptr;
++        if (pState->hMenu) ::SetMenu(m_hWnd, nullptr);
++        pState->hAccelTable = m_hAccelTable;
++        const LPCWSTR keys = MAKEINTRESOURCEW(30997);   // AFX_IDR_PREVIEW_ACCEL
++        m_hAccelTable = ::LoadAcceleratorsW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(keys, RT_ACCELERATOR), keys);
++        pState->dwStates = SwapControlBars(this, pState->dwStates);
++        // The preview takes the place of the main pane in the layout.
++        if (HWND main = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(main, GWLP_ID, savedPane);
+         return;
+     }
+-    for (auto* node = ControlBars(this).m_pNodeHead; node; node = node->pNext) {
+-        auto* pBar = static_cast<CControlBar*>(node->data);
+-        if (pBar) {
+-            ShowControlBar(pBar, bPreview ? FALSE : TRUE, FALSE);
+-        }
++    m_retailTail.m_lpfnCloseProc = nullptr;
++    if (HWND main = ::GetDlgItem(m_hWnd, savedPane)) {
++        if (HWND preview = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(preview, GWLP_ID, savedPane);
++        ::SetWindowLongPtrW(main, GWLP_ID, AFX_IDW_PANE_FIRST);
+     }
++    if (pState->hMenu) ::SetMenu(m_hWnd, pState->hMenu);
++    pState->dwStates = SwapControlBars(this, pState->dwStates);
++    RecalcLayout();
++    m_hAccelTable = pState->hAccelTable;
++    if (HWND pane = ::GetDlgItem(m_hWnd, static_cast<int>(pState->nIDMainPane))) ::ShowWindow(pane, SW_SHOW);
+ }
+ 
+ void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
+diff --git a/phase4/src/core/view/CHtmlEditView.cpp b/phase4/src/core/view/CHtmlEditView.cpp
+index 8422a379..1fb99bb1 100644
+--- a/phase4/src/core/view/CHtmlEditView.cpp
++++ b/phase4/src/core/view/CHtmlEditView.cpp
+@@ -1,41 +1,14 @@
+-// HTML editing uses the hosted browser document and its IOleCommandTarget.
++// CHtmlEditView: a browser whose page can be edited. Commands of the frame are
++// handed to the page through its IOleCommandTarget.
+ #define OPENMFC_APPCORE_IMPL
+ #include "detail/ViewrichSupport.h"
+-#include <mshtml.h>
++#include "detail/OleStorage.h"
+ #include <docobj.h>
+-#include "detail/VirtualCall.h"
+-
+-// Thunks defined elsewhere in the tree (definitions verified by grep).
+-extern "C" int MS_ABI impl__Create_CHtmlView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+-    CHtmlView* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName,
+-    unsigned long dwStyle, const RECT& rect, CWnd* pParentWnd, unsigned int nID,
+-    CCreateContext* pContext);                                                                       // core/view/CHtmlView.cpp
+-extern "C" void MS_ABI impl__Navigate_CHtmlView__QEAAXPEB_WK00PEAXK_Z(
+-    CHtmlView* pThis, const wchar_t* lpszURL, unsigned long dwFlags,
+-    const wchar_t* lpszTargetFrameName, const wchar_t* lpszHeaders,
+-    void* lpvPostData, unsigned long dwPostDataLen);                                                 // core/view/CHtmlView.cpp
+-extern "C" int MS_ABI impl__OnCmdMsg_CView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+-    CView* pThis, unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo);      // core/view/CView.cpp
+-extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                                // core/window/Thunks.cpp
+-extern "C" void MS_ABI impl__AfxThrowMemoryException__YAXXZ();                                      // detail/MfcExceptionsSupport.cpp
+-extern "C" void MS_ABI impl__Enable_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int enable);                    // core/cmdui/CCmdUI.cpp
+-extern "C" void MS_ABI impl__SetCheck_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int nCheck);                  // core/cmdui/CCmdUI.cpp
+-extern "C" void MS_ABI impl__SetRadio_CCmdUI__UEAAXH_Z(CCmdUI* pThis, int bOn);                     // core/cmdui/CCmdUI.cpp
++#include <mshtml.h>
+ 
+-// Siblings defined below and called before their definitions.
+-extern "C" int MS_ABI impl__ExecHandler_CHtmlEditView__UEAAHI_Z(void* pThis, unsigned int nCmdID);
+-extern "C" unsigned int MS_ABI impl__GetDHtmlCommandMapping_CHtmlEditView__UEAAIIAEAHAEAI_Z(
+-    void* pThis, unsigned int nIDWindowsCommand, int* bHasExecFunc, unsigned int* uiElemType);
+-extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDocument2___Z(
+-    const void* pThis, IHTMLDocument2** ppDocument);
+-extern "C" const wchar_t* MS_ABI impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ(void* pThis);
++using openmfc::detail::storage::Owner;
++using openmfc::detail::storage::Query;
+ 
+-// The linker-provided base of this DLL's own image (IsOwnObject).
+-extern "C" int MS_ABI impl__OnCmdMsg_CHtmlEditView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+-    void*, UINT, int, void*, AFX_CMDHANDLERINFO*);
+-extern "C" void MS_ABI impl__OnNavigateComplete2_CHtmlEditView__UEAAXPEB_W_Z(void*, LPCWSTR);
+-extern "C" int MS_ABI impl__Create_CHtmlEditView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+-    void*, LPCWSTR, LPCWSTR, DWORD, const RECT*, CWnd*, UINT, CCreateContext*);
+ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CHtmlEditView__KAPEBUAFX_MSGMAP__XZ();
+ extern CRuntimeClass classCHtmlEditView;
+ 
+@@ -45,142 +18,105 @@ public:
+     const AFX_MSGMAP* GetMessageMap() const override {
+         return impl__GetThisMessageMap_CHtmlEditView__KAPEBUAFX_MSGMAP__XZ();
+     }
+-    BOOL Create(LPCWSTR cls, LPCWSTR title, DWORD style, const RECT& rect, CWnd* parent,
+-                UINT id, CCreateContext* context) override {
+-        return impl__Create_CHtmlEditView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+-            this, cls, title, style, &rect, parent, id, context);
+-    }
+-    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override {
+-        return impl__OnCmdMsg_CHtmlEditView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(this, id, code, extra, info);
+-    }
+-    void OnNavigateComplete2(LPCWSTR url) override {
+-        impl__OnNavigateComplete2_CHtmlEditView__UEAAXPEB_W_Z(this, url);
+-    }
+-    BOOL OnPreparePrinting(void*) override { return TRUE; }
++    BOOL Create(LPCWSTR className, LPCWSTR title, DWORD style, const RECT& rect, CWnd* parent,
++                UINT id, CCreateContext* context) override;
++    BOOL OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) override;
++    void OnNavigateComplete2(LPCWSTR url) override;
++    BOOL OnPreparePrinting(void*) override { return TRUE; }   // the browser prints by itself
+ 
+-public:
+     // Virtual functions in the order of the public headers.
+     virtual LPCTSTR GetStartDocument();
+-    virtual UINT GetDHtmlCommandMapping(UINT, BOOL &, UINT &);
+-    virtual BOOL ExecHandler(UINT);
+-};
+-static_assert(sizeof(CHtmlEditView) == 0x250);
+-
+-extern "C" IMAGE_DOS_HEADER __ImageBase;
+-
+-namespace {
+-
+-static_assert(sizeof(CHtmlView) == 0x250, "retail CreateObject allocates 0x250 == sizeof(CHtmlView)");
+-
++    virtual UINT GetDHtmlCommandMapping(UINT id, BOOL& hasHandler, UINT& elementType);
++    virtual BOOL ExecHandler(UINT id);
+ 
+-// Retail vftable slots (CHtmlEditView vftable RVA 0x333568, mfc140u).
+-constexpr int kSlotGetStartDocument       = 0x4b8 / 8;   // 151
+-constexpr int kSlotGetDHtmlCommandMapping = 0x4c0 / 8;   // 152
+-constexpr int kSlotExecHandler            = 0x4c8 / 8;   // 153
+-// Retail CCmdUI vftable (declaration order in the retail atlmfc afxwin.h:
+-// Enable, SetCheck, SetRadio, SetText; no virtual destructor).
+-constexpr int kSlotCmdUIEnable   = 0;
+-constexpr int kSlotCmdUISetCheck = 1;
+-constexpr int kSlotCmdUISetRadio = 2;
++    Owner<IHTMLDocument2> Page() const;
+ 
+-// afxhtml.h macros AFX_UI_ELEMTYPE_CHECBOX (sic) / AFX_UI_ELEMTYPE_RADIO /
+-// AFX_INVALID_DHTML_CMD_ID (defined in the "CHtmlEditView" section of that header).
+-constexpr unsigned int kElemTypeCheckBox = 0x1;   // `testb $0x1,0x58(%rbp)` on uiElemType
+-constexpr unsigned int kElemTypeRadio    = 0x2;   // `test %r14b(=2),0x58(%rbp)` on uiElemType
+-constexpr unsigned int kInvalidDhtmlCmdId = 0xFFFFFFFFu;
+-
+-constexpr int kCN_UPDATE_COMMAND_UI = -1;
++private:
++    Owner<IOleCommandTarget> CommandTarget() const { return Query<IOleCommandTarget>(Page().get()); }
++    DWORD QueryStatus(UINT command) const;
++};
++static_assert(sizeof(CHtmlEditView) == sizeof(CHtmlView));
+ 
+-// GUIDs the retail bodies reference by address (bytes read from mfc140u .rdata):
+-//   0x18034f0a0 = {332C4425-26CB-11D0-B483-00C04FD90119}  IID_IHTMLDocument2
+-//   0x18034f080 = {B722BCCB-4E68-101B-A2BC-00AA00404770}  IID_IOleCommandTarget
+-//   0x1802d9fd0 = {DE4BA900-59CA-11CF-9592-444553540000}  CGID_MSHTML
+-const GUID kIID_IHTMLDocument2    = { 0x332C4425, 0x26CB, 0x11D0, { 0xB4,0x83,0x00,0xC0,0x4F,0xD9,0x01,0x19 } };
+-const GUID kIID_IOleCommandTarget = { 0xB722BCCB, 0x4E68, 0x101B, { 0xA2,0xBC,0x00,0xAA,0x00,0x40,0x47,0x70 } };
+-const GUID kCGID_MSHTML           = { 0xDE4BA900, 0x59CA, 0x11CF, { 0x95,0x92,0x44,0x45,0x53,0x54,0x00,0x00 } };
++namespace {
++// Values of afxhtml.h.
++constexpr UINT invalidCommand = 0xffffffff;              // AFX_INVALID_DHTML_CMD_ID
++constexpr UINT checkBoxElement = 1, radioElement = 2;    // AFX_UI_ELEMTYPE_CHECBOX, AFX_UI_ELEMTYPE_RADIO
++constexpr int updateCommandUI = -1;                      // CN_UPDATE_COMMAND_UI
+ 
+-bool IsOwnObject(const void* pObject) {
+-    const void* vptr = *reinterpret_cast<const void* const*>(pObject);
+-    const unsigned char* base = reinterpret_cast<const unsigned char*>(&__ImageBase);
+-    const IMAGE_NT_HEADERS* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+-        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+-    const unsigned char* p = static_cast<const unsigned char*>(vptr);
+-    return p >= base && p < base + nt->OptionalHeader.SizeOfImage;
++// The command group of the browser's editor, CGID_MSHTML of mshtmhst.h.
++constexpr GUID editorCommands = {0xde4ba900, 0x59ca, 0x11cf, {0x95, 0x92, 0x44, 0x45, 0x53, 0x54, 0, 0}};
+ }
+ 
+-template <typename Fn>
+-Fn VSlot(const void* pObject, int nSlot) {
+-    void* const* vtbl = *reinterpret_cast<void* const* const*>(pObject);
+-    return reinterpret_cast<Fn>(vtbl[nSlot]);
++Owner<IHTMLDocument2> CHtmlEditView::Page() const {
++    IDispatch* document = nullptr;
++    if (!m_pBrowser || m_pBrowser->get_Document(&document) != S_OK) return nullptr;
++    const Owner<IDispatch> owner(document);
++    IHTMLDocument2* page = nullptr;
++    if (!document || document->QueryInterface(IID_PPV_ARGS(&page)) != S_OK) return nullptr;
++    return Owner<IHTMLDocument2>(page);
+ }
+ 
+-// this->GetStartDocument()  (retail: `call *0x4b8(vtbl)`).
+-const wchar_t* CallGetStartDocument(void* pThis) {
+-    if (IsOwnObject(pThis))
+-        return openmfc::detail::Virtual<151>(impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ)(pThis);
+-    using Fn = const wchar_t* (MS_ABI*)(void*);
+-    return VSlot<Fn>(pThis, kSlotGetStartDocument)(pThis);
++BOOL CHtmlEditView::Create(LPCWSTR className, LPCWSTR title, DWORD style, const RECT& rect, CWnd* parent,
++                           UINT id, CCreateContext* context) {
++    if (!CHtmlView::Create(className, title, style, rect, parent, id, context)) return FALSE;
++    if (LPCWSTR start = GetStartDocument()) Navigate(start);
++    return TRUE;
+ }
+ 
+-// this->GetDHtmlCommandMapping(nID, bHasExecFunc, uiElemType)  (retail: `call *0x4c0(vtbl)`).
+-unsigned int CallGetDHtmlCommandMapping(void* pThis, unsigned int nID, int* bHasExecFunc,
+-                                        unsigned int* uiElemType) {
+-    if (IsOwnObject(pThis))
+-        return openmfc::detail::Virtual<152>(impl__GetDHtmlCommandMapping_CHtmlEditView__UEAAIIAEAHAEAI_Z)(pThis, nID, bHasExecFunc, uiElemType);
+-    using Fn = unsigned int (MS_ABI*)(void*, unsigned int, int*, unsigned int*);
+-    return VSlot<Fn>(pThis, kSlotGetDHtmlCommandMapping)(pThis, nID, bHasExecFunc, uiElemType);
++LPCTSTR CHtmlEditView::GetStartDocument() { return L"about:blank"; }
++
++// The base class knows no commands. A derived view fills in the command map of
++// the BEGIN_DHTMLEDITING_CMDMAP macros.
++UINT CHtmlEditView::GetDHtmlCommandMapping(UINT, BOOL& hasHandler, UINT& elementType) {
++    hasHandler = FALSE;
++    elementType = 0;
++    return invalidCommand;
+ }
+ 
+-// this->ExecHandler(nID)  (retail: `call *0x4c8(vtbl)`).
+-int CallExecHandler(void* pThis, unsigned int nID) {
+-    if (IsOwnObject(pThis))
+-        return openmfc::detail::Virtual<153>(impl__ExecHandler_CHtmlEditView__UEAAHI_Z)(pThis, nID);
+-    using Fn = int (MS_ABI*)(void*, unsigned int);
+-    return VSlot<Fn>(pThis, kSlotExecHandler)(pThis, nID);
++BOOL CHtmlEditView::ExecHandler(UINT) { return FALSE; }
++
++// Without an answer from the page the command counts as disabled.
++DWORD CHtmlEditView::QueryStatus(UINT command) const {
++    const auto target = CommandTarget();
++    OLECMD state{command, 0};
++    return target && target->QueryStatus(&editorCommands, 1, &state, nullptr) == S_OK ? state.cmdf : 0;
+ }
+ 
+-// pCmdUI->Enable / SetCheck / SetRadio (retail: CCmdUI vftable slots 0 / 1 / 2).
+-// A CCmdUI built by a client has retail's vftable and is dispatched through the
+-// slot.  One built by OpenMFC goes through the exported CCmdUI thunks, as the
+-// OnUpdateEdit* handlers in core/view/CHtmlView.cpp do (DEVIATION: OpenMFC's own
+-// CCmdUI class (include/openmfc/afxole.h) declares a virtual destructor first and has no virtual SetRadio,
+-// so retail's slot numbers cannot be used on it).  Caveat: the MsCmdUI objects
+-// core/controlbar/CStatusBar.cpp builds carry an MSVC-shaped vftable that lives
+-// in THIS image (as do those of featurepack/controls/CMFCStatusBar.cpp), so this
+-// test also sends them to the thunks.  CStatusBar::OnUpdateCmdUI passes them to
+-// the frame's OnCmdMsg (MSVC vslot 5) for every pane ID, and in retail's routing
+-// the frame forwards to the active view (whether OpenMFC's CFrameWnd::OnCmdMsg
+-// thunk forwards them today was not verified), so if they reach this body and a
+-// client's DHTMLEDITING_CMDMAP maps a status-bar pane ID, the thunks' Itanium
+-// virtual calls (Enable = Itanium slot 2, SetCheck = slot 3, after the two
+-// destructor slots) land on that 4-entry MSVC table's SetRadio and SetText
+-// entries -- wrong behaviour, and SetCheck would pass an int as a string
+-// pointer.  KNOWN HAZARD, not fixed here: nothing in this file can tell an
+-// in-image MSVC-shaped CCmdUI vftable from an Itanium one.
+-void CmdUICall(CCmdUI* pCmdUI, int nSlot, int nArg) {
+-    if (!IsOwnObject(pCmdUI)) {
+-        using Fn = void (MS_ABI*)(CCmdUI*, int);
+-        VSlot<Fn>(pCmdUI, nSlot)(pCmdUI, nArg);
+-        return;
+-    }
+-    switch (nSlot) {
+-    case kSlotCmdUIEnable:   impl__Enable_CCmdUI__UEAAXH_Z(pCmdUI, nArg); break;
+-    case kSlotCmdUISetCheck: impl__SetCheck_CCmdUI__UEAAXH_Z(pCmdUI, nArg); break;
+-    default:                 impl__SetRadio_CCmdUI__UEAAXH_Z(pCmdUI, nArg); break;
++BOOL CHtmlEditView::OnCmdMsg(UINT id, int code, void* extra, AFX_CMDHANDLERINFO* info) {
++    BOOL hasHandler = FALSE;
++    UINT elementType = 0;
++    const UINT command = GetDHtmlCommandMapping(id, hasHandler, elementType);
++    if (command == invalidCommand) return CHtmlView::OnCmdMsg(id, code, extra, info);
++
++    const DWORD status = QueryStatus(command);
++    if (code == updateCommandUI) {
++        if (auto* ui = static_cast<CCmdUI*>(extra)) {
++            const BOOL on = (status & OLECMDF_LATCHED) != 0;
++            ui->Enable((status & (OLECMDF_ENABLED | OLECMDF_LATCHED)) != 0);
++            if (elementType == checkBoxElement) ui->SetCheck(on);
++            else if (elementType == radioElement) ui->SetRadio(on);
++        }
++    } else if (status & OLECMDF_ENABLED) {
++        if (hasHandler) return ExecHandler(id);
++        if (const auto target = CommandTarget())
++            target->Exec(&editorCommands, command, OLECMDEXECOPT_DODEFAULT, nullptr, nullptr);
+     }
++    return TRUE;
+ }
+ 
+-// The inlined CComQIPtr<IOleCommandTarget> spCmdTarg = spDoc both OnCmdMsg paths
+-// use (afxhtml.h CHtmlEditCtrlBase::QueryStatus / ExecCommand): a failed
+-// QueryInterface (`test %eax,%eax; jns`) leaves the target NULL.
+-IOleCommandTarget* QueryCommandTarget(IHTMLDocument2* pDoc) {
+-    IOleCommandTarget* pTarget = nullptr;
+-    if (FAILED(pDoc->QueryInterface(kIID_IOleCommandTarget, reinterpret_cast<void**>(&pTarget))))
+-        pTarget = nullptr;
+-    return pTarget;
++// Each new page has to be made editable again.
++void CHtmlEditView::OnNavigateComplete2(LPCWSTR) {
++    const auto page = Page();
++    if (!page) return;
++    BSTR on = ::SysAllocString(L"On");
++    if (!on) AfxThrowMemoryException();
++    page->put_designMode(on);
++    ::SysFreeString(on);
+ }
+ 
+-} // namespace
++namespace {
++CHtmlEditView* View(void* object) { return static_cast<CHtmlEditView*>(object); }
++}
+ 
+ // Symbol: ??0CHtmlEditView@@QEAA@XZ
+ extern "C" void* MS_ABI impl___0CHtmlEditView__QEAA_XZ(void* pThis) {
+@@ -188,28 +124,13 @@ extern "C" void* MS_ABI impl___0CHtmlEditView__QEAA_XZ(void* pThis) {
+ }
+ // Symbol: ??1CHtmlEditView@@UEAA@XZ
+ extern "C" void MS_ABI impl___1CHtmlEditView__UEAA_XZ(void* pThis) {
+-    static_cast<CHtmlEditView*>(pThis)->CHtmlEditView::~CHtmlEditView();
++    View(pThis)->CHtmlEditView::~CHtmlEditView();
+ }
+-// Retail Create (RVA 0x27dc20, mfc140u):
+-//     if (!CHtmlView::Create(lpszClassName, lpszWindowName, dwStyle, rect,
+-//                            pParentWnd, nID, pContext))          // direct call 0x27b1a0
+-//         return FALSE;
+-//     LPCTSTR lpszDoc = GetStartDocument();                         // vslot 0x4b8/8 = 151
+-//     if (lpszDoc != NULL)
+-//         Navigate(lpszDoc, 0, NULL, NULL, NULL, 0);                // direct call 0x27c770
+-//     return TRUE;
+ // Symbol: ?Create@CHtmlEditView@@UEAAHPEB_W0KAEBUtagRECT@@PEAVCWnd@@IPEAUCCreateContext@@@Z
+ extern "C" int MS_ABI impl__Create_CHtmlEditView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+     void* pThis, const wchar_t* lpszClassName, const wchar_t* lpszWindowName, unsigned long dwStyle,
+     const RECT* rect, CWnd* pParentWnd, unsigned int nID, CCreateContext* pContext) {
+-    CHtmlView* pView = static_cast<CHtmlView*>(pThis);
+-    if (!impl__Create_CHtmlView__UEAAHPEB_W0KAEBUtagRECT__PEAVCWnd__IPEAUCCreateContext___Z(
+-            pView, lpszClassName, lpszWindowName, dwStyle, *rect, pParentWnd, nID, pContext))
+-        return FALSE;
+-    const wchar_t* lpszDoc = CallGetStartDocument(pThis);
+-    if (lpszDoc != nullptr)
+-        impl__Navigate_CHtmlView__QEAAXPEB_WK00PEAXK_Z(pView, lpszDoc, 0, nullptr, nullptr, nullptr, 0);
+-    return TRUE;
++    return View(pThis)->CHtmlEditView::Create(lpszClassName, lpszWindowName, dwStyle, *rect, pParentWnd, nID, pContext);
+ }
+ 
+ // Symbol: ?CreateObject@CHtmlEditView@@SAPEAVCObject@@XZ
+@@ -217,229 +138,47 @@ extern "C" CObject* MS_ABI impl__CreateObject_CHtmlEditView__SAPEAVCObject__XZ()
+     return new CHtmlEditView();
+ }
+ 
+-// Retail ExecHandler: export ordinal 4436 resolves to RVA 0x71e0 (mfc140u), an
+-// identical-code-folded `xor %eax,%eax; ret` -- the base returns FALSE.  (It is
+-// slot 153 of the CHtmlEditView vftable; a DHTMLEDITING_CMDMAP in a derived
+-// class overrides it.)
+ // Symbol: ?ExecHandler@CHtmlEditView@@UEAAHI@Z
+ extern "C" int MS_ABI impl__ExecHandler_CHtmlEditView__UEAAHI_Z(void* pThis, unsigned int nCmdID) {
+-    (void)pThis;
+-    (void)nCmdID;
+-    return FALSE;
++    return View(pThis)->CHtmlEditView::ExecHandler(nCmdID);
+ }
+ 
+-// Retail GetDHtmlCommandMapping (RVA 0x27e110, mfc140u):
+-//     uiElemType = 0;  bHasExecFunc = FALSE;  return AFX_INVALID_DHTML_CMD_ID (-1);
+ // Symbol: ?GetDHtmlCommandMapping@CHtmlEditView@@UEAAIIAEAHAEAI@Z
+ extern "C" unsigned int MS_ABI impl__GetDHtmlCommandMapping_CHtmlEditView__UEAAIIAEAHAEAI_Z(
+     void* pThis, unsigned int nIDWindowsCommand, int* bHasExecFunc, unsigned int* uiElemType) {
+-    (void)pThis;
+-    (void)nIDWindowsCommand;
+-    *uiElemType = 0;
+-    *bHasExecFunc = FALSE;
+-    return kInvalidDhtmlCmdId;
++    return View(pThis)->CHtmlEditView::GetDHtmlCommandMapping(nIDWindowsCommand, *bHasExecFunc, *uiElemType);
+ }
+ 
+-// Retail GetDHtmlDocument (RVA 0x27dfd0, mfc140u):
+-//     CComPtr<IDispatch> spDisp;
+-//     if (ppDocument == NULL) return FALSE;
+-//     *ppDocument = NULL;
+-//     BOOL bRet = FALSE;
+-//     if (SUCCEEDED(m_pBrowserApp->get_Document(&spDisp)) && spDisp != NULL)   // vslot 0x90/8 = 18
+-//         bRet = spDisp->QueryInterface(IID_IHTMLDocument2, (void**)ppDocument) == S_OK;  // `sete`
+-//     return bRet;                                 // spDisp released on every path that set it
+-// DEVIATION: retail does not null-check m_pBrowserApp (it faults before the
+-// browser exists); this returns FALSE if no browser is hosted.
+ // Symbol: ?GetDHtmlDocument@CHtmlEditView@@QEBAHPEAPEAUIHTMLDocument2@@@Z
+ extern "C" int MS_ABI impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDocument2___Z(
+     const void* pThis, IHTMLDocument2** ppDocument) {
+-    if (ppDocument == nullptr)
+-        return FALSE;
+-    *ppDocument = nullptr;
+-    IWebBrowser2* pBrowser = static_cast<const CHtmlView*>(pThis)->m_pBrowser;
+-    if (pBrowser == nullptr)
+-        return FALSE;
+-    IDispatch* pDisp = nullptr;
+-    int bRet = FALSE;
+-    HRESULT hr = pBrowser->get_Document(&pDisp);
+-    if (SUCCEEDED(hr) && pDisp != nullptr)
+-        bRet = pDisp->QueryInterface(kIID_IHTMLDocument2, reinterpret_cast<void**>(ppDocument)) == S_OK;
+-    if (pDisp != nullptr)
+-        pDisp->Release();
+-    return bRet;
++    if (!ppDocument) return FALSE;
++    *ppDocument = static_cast<const CHtmlEditView*>(pThis)->Page().release();
++    return *ppDocument != nullptr;
+ }
+ 
+-// Retail GetStartDocument: export ordinal 6701 resolves to RVA 0x27db70
+-// (mfc140u), shared by identical-code folding with CHtmlEditCtrl::GetStartDocument:
+-//     lea 0x18034f030 -> L"about:blank";  ret
+ // Symbol: ?GetStartDocument@CHtmlEditView@@UEAAPEB_WXZ
+ extern "C" const wchar_t* MS_ABI impl__GetStartDocument_CHtmlEditView__UEAAPEB_WXZ(void* pThis) {
+-    (void)pThis;
+-    return L"about:blank";
++    return View(pThis)->CHtmlEditView::GetStartDocument();
+ }
+ 
+-// Retail OnCmdMsg (RVA 0x27dcb0, mfc140u):
+-//     if (nCode < CN_UPDATE_COMMAND_UI) goto base;
+-//     BOOL bHasExecFunc = FALSE;  UINT uiElemType = 0;
+-//     UINT dhtmlCmdID = GetDHtmlCommandMapping(nID, bHasExecFunc, uiElemType);  // vslot 152
+-//     if (dhtmlCmdID == AFX_INVALID_DHTML_CMD_ID) goto base;
+-//     // inlined CHtmlEditCtrlBase::QueryStatus(dhtmlCmdID):
+-//     long nStatus = 0;
+-//     CComPtr<IHTMLDocument2> spDoc;  GetDHtmlDocument(&spDoc);                // direct call 0x27dfd0
+-//     if (spDoc) {
+-//         CComQIPtr<IOleCommandTarget> spCmdTarg = spDoc;                       // NULL on failure
+-//         if (spCmdTarg) {
+-//             OLECMD ocmd = { dhtmlCmdID, 0 };
+-//             if (spCmdTarg->QueryStatus(&CGID_MSHTML, 1, &ocmd, NULL) == S_OK)  // vslot 3
+-//                 nStatus = ocmd.cmdf;
+-//         }
+-//     }
+-//     if (nCode == CN_UPDATE_COMMAND_UI) {
+-//         CCmdUI* pCmdUI = (CCmdUI*)pExtra;
+-//         if (pCmdUI == NULL) return FALSE;
+-//         BOOL bLatched = nStatus & OLECMDF_LATCHED;                            // `and $0x4`
+-//         if (bLatched || (nStatus & OLECMDF_ENABLED)) {                        // `test $2`
+-//             pCmdUI->Enable(TRUE);                                             // CCmdUI vslot 0
+-//             if (uiElemType & AFX_UI_ELEMTYPE_CHECBOX) pCmdUI->SetCheck(bLatched ? 1 : 0);   // vslot 1
+-//             else if (uiElemType & AFX_UI_ELEMTYPE_RADIO) pCmdUI->SetRadio(bLatched ? 1 : 0); // vslot 2
+-//         } else {
+-//             pCmdUI->Enable(FALSE);
+-//             if (uiElemType & AFX_UI_ELEMTYPE_CHECBOX) pCmdUI->SetCheck(0);
+-//             else if (uiElemType & AFX_UI_ELEMTYPE_RADIO) pCmdUI->SetRadio(0);
+-//         }
+-//         return TRUE;
+-//     }
+-//     if (!(nStatus & (OLECMDF_ENABLED | OLECMDF_LATCHED))) return TRUE;       // `test $6`
+-//     if (bHasExecFunc) return ExecHandler(nID);                                // vslot 153
+-//     // inlined CHtmlEditCtrlBase::ExecCommand(dhtmlCmdID, OLECMDEXECOPT_DODEFAULT, NULL, NULL):
+-//     HRESULT hr = E_FAIL;  GetDHtmlDocument(&spDoc);
+-//     if (spDoc) {
+-//         QI(IID_IOleCommandTarget);
+-//         hr = spCmdTarg ? spCmdTarg->Exec(&CGID_MSHTML, dhtmlCmdID, 0, NULL, NULL)  // vslot 4
+-//                        : E_NOINTERFACE;
+-//     }
+-//     return hr == S_OK;
+-// base:
+-//     return CView::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);                 // direct call 0x277780
+-// The two virtual calls on `this` and the CCmdUI calls go through
+-// CallGetDHtmlCommandMapping / CallExecHandler / CmdUICall above; see their
+-// comments for how objects whose vptr lies in this image are handled (a
+-// DEVIATION from retail's plain slot dispatch, with a documented hazard).
+ // Symbol: ?OnCmdMsg@CHtmlEditView@@UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO@@@Z
+ extern "C" int MS_ABI impl__OnCmdMsg_CHtmlEditView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+     void* pThis, unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) {
+-    if (nCode < kCN_UPDATE_COMMAND_UI)
+-        return impl__OnCmdMsg_CView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+-            static_cast<CView*>(pThis), nID, nCode, pExtra, pHandlerInfo);
+-
+-    int bHasExecFunc = FALSE;
+-    unsigned int uiElemType = 0;
+-    const unsigned int dhtmlCmdID = CallGetDHtmlCommandMapping(pThis, nID, &bHasExecFunc, &uiElemType);
+-    if (dhtmlCmdID == kInvalidDhtmlCmdId)
+-        return impl__OnCmdMsg_CView__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+-            static_cast<CView*>(pThis), nID, nCode, pExtra, pHandlerInfo);
+-
+-    // QueryStatus(dhtmlCmdID)
+-    DWORD nStatus = 0;
+-    {
+-        IHTMLDocument2* pDoc = nullptr;
+-        impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDocument2___Z(pThis, &pDoc);
+-        if (pDoc != nullptr) {
+-            if (IOleCommandTarget* pTarget = QueryCommandTarget(pDoc)) {
+-                OLECMD ocmd = { dhtmlCmdID, 0 };
+-                if (pTarget->QueryStatus(&kCGID_MSHTML, 1, &ocmd, nullptr) == S_OK)
+-                    nStatus = ocmd.cmdf;
+-                pTarget->Release();
+-            }
+-            pDoc->Release();
+-        }
+-    }
+-
+-    if (nCode == kCN_UPDATE_COMMAND_UI) {
+-        CCmdUI* pCmdUI = static_cast<CCmdUI*>(pExtra);
+-        if (pCmdUI == nullptr)
+-            return FALSE;
+-        const bool bLatched = (nStatus & OLECMDF_LATCHED) != 0;
+-        if (bLatched || (nStatus & OLECMDF_ENABLED) != 0) {
+-            CmdUICall(pCmdUI, kSlotCmdUIEnable, TRUE);
+-            if (uiElemType & kElemTypeCheckBox)
+-                CmdUICall(pCmdUI, kSlotCmdUISetCheck, bLatched ? 1 : 0);
+-            else if (uiElemType & kElemTypeRadio)
+-                CmdUICall(pCmdUI, kSlotCmdUISetRadio, bLatched ? 1 : 0);
+-        } else {
+-            CmdUICall(pCmdUI, kSlotCmdUIEnable, FALSE);
+-            if (uiElemType & kElemTypeCheckBox)
+-                CmdUICall(pCmdUI, kSlotCmdUISetCheck, 0);
+-            else if (uiElemType & kElemTypeRadio)
+-                CmdUICall(pCmdUI, kSlotCmdUISetRadio, 0);
+-        }
+-        return TRUE;
+-    }
+-
+-    if ((nStatus & (OLECMDF_ENABLED | OLECMDF_LATCHED)) == 0)
+-        return TRUE;
+-    if (bHasExecFunc)
+-        return CallExecHandler(pThis, nID);
+-
+-    // ExecCommand(dhtmlCmdID, OLECMDEXECOPT_DODEFAULT, NULL, NULL)
+-    HRESULT hr = E_FAIL;
+-    IHTMLDocument2* pDoc = nullptr;
+-    impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDocument2___Z(pThis, &pDoc);
+-    if (pDoc != nullptr) {
+-        if (IOleCommandTarget* pTarget = QueryCommandTarget(pDoc)) {
+-            hr = pTarget->Exec(&kCGID_MSHTML, dhtmlCmdID, OLECMDEXECOPT_DODEFAULT, nullptr, nullptr);
+-            pTarget->Release();
+-        } else {
+-            hr = E_NOINTERFACE;
+-        }
+-        pDoc->Release();
+-    }
+-    return hr == S_OK;
++    return View(pThis)->CHtmlEditView::OnCmdMsg(nID, nCode, pExtra, pHandlerInfo);
+ }
+ 
+-// Retail OnNavigateComplete2: export ordinal 10541 resolves to RVA 0x27e060
+-// (mfc140u), which is also slot 128 of the CHtmlEditView vftable.  It is the
+-// inlined CHtmlEditCtrlBase::SetDesignMode(TRUE); strURL is not read and the
+-// CHtmlView base is not called:
+-//     CComPtr<IHTMLDocument2> spDoc;  GetDHtmlDocument(&spDoc);     // direct call 0x27dfd0
+-//     if (spDoc) {
+-//         CComBSTR bstr(L"On");         // SysAllocString (OLEAUT32 #2, IAT 0x1802c69c8)
+-//                                       // NULL -> AtlThrow(E_OUTOFMEMORY) -> AfxThrowMemoryException
+-//         spDoc->put_designMode(bstr);  // IHTMLDocument2 vslot 0x98/8 = 19
+-//     }                                 // SysFreeString (OLEAUT32 #6, IAT 0x1802c69d8)
+-// Minor difference: the document is released before the out-of-memory throw
+-// (retail releases it during unwinding).
+ // Symbol: ?OnNavigateComplete2@CHtmlEditView@@UEAAXPEB_W@Z
+ extern "C" void MS_ABI impl__OnNavigateComplete2_CHtmlEditView__UEAAXPEB_W_Z(void* pThis, const wchar_t* strURL) {
+-    (void)strURL;
+-    IHTMLDocument2* pDoc = nullptr;
+-    impl__GetDHtmlDocument_CHtmlEditView__QEBAHPEAPEAUIHTMLDocument2___Z(pThis, &pDoc);
+-    if (pDoc == nullptr)
+-        return;
+-    BSTR bstr = ::SysAllocString(L"On");
+-    if (bstr == nullptr) {
+-        pDoc->Release();
+-        impl__AfxThrowMemoryException__YAXXZ();
+-        return;
+-    }
+-    pDoc->put_designMode(bstr);
+-    ::SysFreeString(bstr);
+-    pDoc->Release();
++    View(pThis)->CHtmlEditView::OnNavigateComplete2(strURL);
+ }
+ 
+-// Retail OnPaint: export ordinal 10731 resolves to RVA 0xda30 (mfc140u), an
+-// identical-code-folded `jmp 0x28ac80` = CWnd::Default().
+ // Symbol: ?OnPaint@CHtmlEditView@@QEAAXXZ
+ extern "C" void MS_ABI impl__OnPaint_CHtmlEditView__QEAAXXZ(void* pThis) {
+-    impl__Default_CWnd__IEAA_JXZ(static_cast<CWnd*>(pThis));
++    View(pThis)->Default();   // the browser window paints the page
+ }
+ 
+-// Retail OnPreparePrinting: export ordinal 10809 resolves to RVA 0x3a60
+-// (mfc140u), an identical-code-folded `mov $0x1,%eax; ret` -- it returns TRUE
+-// without calling DoPreparePrinting.
+ // Symbol: ?OnPreparePrinting@CHtmlEditView@@UEAAHPEAUCPrintInfo@@@Z
+-extern "C" int MS_ABI impl__OnPreparePrinting_CHtmlEditView__UEAAHPEAUCPrintInfo___Z(void* pThis, void* /*CPrintInfo**/ pInfo) {
+-    (void)pThis;
+-    (void)pInfo;
+-    return TRUE;
++extern "C" int MS_ABI impl__OnPreparePrinting_CHtmlEditView__UEAAHPEAUCPrintInfo___Z(void* pThis, void* pInfo) {
++    return View(pThis)->CHtmlEditView::OnPreparePrinting(pInfo);
+ }
+diff --git a/phase4/src/core/view/CPreviewView.cpp b/phase4/src/core/view/CPreviewView.cpp
+index 0d8a27a8..7437bb3b 100644
+--- a/phase4/src/core/view/CPreviewView.cpp
++++ b/phase4/src/core/view/CPreviewView.cpp
+@@ -712,21 +712,26 @@ void CPreviewView::OnDraw(void* target) {
+ 
+ // The page description holds one format for a single page and, after a line
+ // break, one for a range.
+-void CPreviewView::OnDisplayPageNumber(UINT page, UINT displayed) {
+-    auto* app = AfxGetApp();
+-    CWnd* main = app ? app->m_pMainWnd : nullptr;
+-    if (!m_pPreviewInfo || !main || !main->m_hWnd) return;
++CString CPreviewView::PageNumberText(UINT page, UINT displayed) const {
++    CString text;
++    if (!m_pPreviewInfo) return text;
+     const wchar_t* format = m_pPreviewInfo->m_strPageDesc.GetString();
+     if (displayed != 1) {
+         format = std::wcschr(format, L'\n');
+-        if (!format) return;
++        if (!format) return text;
+         ++format;
+     }
+     const std::wstring part(format, std::wcscspn(format, L"\n"));
+-    if (part.empty()) return;
+-    CString text;
+-    text.Format(part.c_str(), page, page + displayed - 1);
+-    ::SendMessageW(main->m_hWnd, setMessageString, 0, reinterpret_cast<LPARAM>(text.GetString()));
++    if (!part.empty()) text.Format(part.c_str(), page, page + displayed - 1);
++    return text;
++}
++
++void CPreviewView::OnDisplayPageNumber(UINT page, UINT displayed) {
++    auto* app = AfxGetApp();
++    CWnd* main = app ? app->m_pMainWnd : nullptr;
++    if (!main || !main->m_hWnd) return;
++    const CString text = PageNumberText(page, displayed);
++    if (!text.IsEmpty()) ::SendMessageW(main->m_hWnd, setMessageString, 0, reinterpret_cast<LPARAM>(text.GetString()));
+ }
+ 
+ void CPreviewView::OnActivateView(BOOL activate, CView*, CView*) {
+diff --git a/phase4/src/core/view/CPreviewViewEx.cpp b/phase4/src/core/view/CPreviewViewEx.cpp
+index 887b4960..4f858d0a 100644
+--- a/phase4/src/core/view/CPreviewViewEx.cpp
++++ b/phase4/src/core/view/CPreviewViewEx.cpp
+@@ -1,127 +1,298 @@
+-// CPreviewViewEx — OpenMFC implementation.
+-// Sources: manual_small_stub_implementations.cpp, viewrich.cpp
+-
++// CPreviewViewEx: the print preview of frames with a ribbon or the toolbars of
++// the feature pack.
+ #define OPENMFC_APPCORE_IMPL
++#include "detail/PreviewViewEx.h"
++#include <algorithm>
++
++extern "C" {
++CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ();
++CRuntimeClass* MS_ABI impl__GetThisClass_CMFCPrintPreviewToolBar__SAPEAUCRuntimeClass__XZ();
++const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CPreviewViewEx__KAPEBUAFX_MSGMAP__XZ();
++const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMFCPrintPreviewToolBar__KAPEBUAFX_MSGMAP__XZ();
++HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(LPCWSTR, LPCWSTR);
++void MS_ABI impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(CMFCToolBar*, SIZE button, SIZE image, int dontScale);
++UINT MS_ABI impl__GetPaneStyle_CMFCStatusBar__QEBAIH_Z(const CMFCStatusBar*, int);
++void MS_ABI impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(CMFCRibbonBar*, int);
++}
+ 
+-#include "detail/ManualSmallStubImplementationsSupport.h"
+-#include "detail/ViewrichSupport.h"
+-#include <cstddef>
+-#include "detail/ClassTables.h"
++// Symbol: ?m_bScaleLargeImages@CPreviewViewEx@@1HA
++extern "C" int MS_ABI impl__m_bScaleLargeImages_CPreviewViewEx__1HA = 1;
+ 
+ namespace {
+-// Observed CPreviewViewEx layout. OpenMFC's runtime-class descriptor records
+-// 5536 bytes (0x15a0); retail accesses place the toolbar at +0x218, its CWnd::m_hWnd
+-// at +0x258, cleanup pointers at +0x1568/+0x1570, and cached dimensions at
+-// +0x1594/+0x1598 (mfc140u destructor RVA 0xc0080; mfc140 ANSI-twin
+-// SetToolbarSize RVA 0xc0d50).
+-struct S_CPreviewViewExObservedLayout {
+-    unsigned char baseThroughField178[0x178];
+-    void* field_178;
+-    unsigned char baseGapToToolbar[0x218 - 0x180];
+-    unsigned char toolbarPrefixToHwnd[0x40];
+-    HWND toolbarHwnd;
+-    unsigned char opaqueThroughCleanup[0x1568 - 0x260];
+-    void* cleanupTarget_1568;
+-    void* cleanupTarget_1570;
+-    unsigned char opaqueToCachedDimensions[0x1594 - 0x1578];
+-    unsigned int cachedDimension_1594;
+-    unsigned int cachedDimension_1598;
+-    unsigned char opaqueTail[0x15a0 - 0x159c];
++// Identifiers of afxres.h and afxribbonres.h.
++constexpr UINT closeCommand = 0xe300, pagesCommand = 0xe301, nextCommand = 0xe302, previousCommand = 0xe303,
++               printCommand = 0xe304, zoomInCommand = 0xe305, zoomOutCommand = 0xe306;   // AFX_ID_PREVIEW_*
++constexpr UINT statusBarID = 0xe801, ribbonID = 0xe806;   // AFX_IDW_STATUS_BAR, AFX_IDW_RIBBON_BAR
++constexpr UINT toolBarResource = 16960;                   // IDR_AFXRES_PRINT_PREVIEW
++constexpr UINT stretchPane = 0x08000000;                  // SBPS_STRETCH
++constexpr DWORD toolBarStyle = WS_CHILD | WS_VISIBLE | CBRS_TOP | CBRS_TOOLTIPS | CBRS_FLYBY;
++
++// The commands in the order of the toolbar. Each has the picture of the same
++// index; the picture for two pages follows them.
++constexpr UINT commands[] = {printCommand, nextCommand, previousCommand, pagesCommand,
++                             zoomInCommand, zoomOutCommand, closeCommand};
++constexpr int commandCount = static_cast<int>(sizeof(commands) / sizeof(*commands));
++constexpr int onePagePicture = 3, twoPagesPicture = commandCount, pictureCount = commandCount + 1;
++constexpr SIZE pictureSize{16, 15}, buttonSize{22, 22};
++
++template<class Window> Window* ChildOf(CWnd* parent, UINT id) {
++    HWND child = parent ? ::GetDlgItem(parent->m_hWnd, static_cast<int>(id)) : nullptr;
++    auto* window = child ? static_cast<CWnd*>(CWnd::FromHandlePermanent(child)) : nullptr;
++    return window && window->IsKindOf(RUNTIME_CLASS(Window)) ? static_cast<Window*>(window) : nullptr;
++}
++
++// Draws the pictures of the toolbar side by side, so that they are sharp at
++// every size. The coordinates are those of a 16x15 picture.
++class PictureStrip {
++public:
++    explicit PictureStrip(SIZE size) : size_(size), dc_(::CreateCompatibleDC(nullptr)) {
++        BITMAPINFO info{};
++        info.bmiHeader = {sizeof(BITMAPINFOHEADER), size.cx * pictureCount, size.cy, 1, 32, BI_RGB};
++        DWORD* pixels = nullptr;
++        bitmap_ = ::CreateDIBSection(dc_, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&pixels), nullptr, 0);
++        if (!bitmap_) return;
++        oldBitmap_ = ::SelectObject(dc_, bitmap_);
++        // GDI draws without the opacity, so unused pixels get a color of their own first.
++        constexpr DWORD unused = 0xff00ff;
++        DWORD* const end = pixels + static_cast<size_t>(size.cx) * pictureCount * size.cy;
++        std::fill(pixels, end, unused);
++        pen_ = ::CreatePen(PS_SOLID, size.cy > pictureSize.cy ? size.cy / pictureSize.cy : 1, RGB(64, 64, 64));
++        oldPen_ = ::SelectObject(dc_, pen_);
++        DrawAll();
++        ::GdiFlush();
++        for (DWORD* pixel = pixels; pixel != end; ++pixel)
++            *pixel = (*pixel & 0xffffff) == unused ? 0 : *pixel | 0xff000000;
++        ::SelectObject(dc_, oldPen_);
++        ::SelectObject(dc_, oldBitmap_);
++    }
++    ~PictureStrip() {
++        if (pen_) ::DeleteObject(pen_);
++        if (bitmap_) ::DeleteObject(bitmap_);
++        ::DeleteDC(dc_);
++    }
++    PictureStrip(const PictureStrip&) = delete;
++    PictureStrip& operator=(const PictureStrip&) = delete;
++    HBITMAP Bitmap() const { return bitmap_; }
++
++private:
++    POINT Place(int x, int y) const {
++        return {picture_ * size_.cx + ::MulDiv(x, size_.cx, pictureSize.cx), ::MulDiv(y, size_.cy, pictureSize.cy)};
++    }
++    void Box(int left, int top, int right, int bottom, COLORREF fill) {
++        const POINT from = Place(left, top), to = Place(right, bottom);
++        HBRUSH brush = ::CreateSolidBrush(fill);
++        HGDIOBJ old = ::SelectObject(dc_, brush);
++        ::Rectangle(dc_, from.x, from.y, to.x, to.y);
++        ::SelectObject(dc_, old);
++        ::DeleteObject(brush);
++    }
++    void Line(int x1, int y1, int x2, int y2) {
++        const POINT from = Place(x1, y1), to = Place(x2, y2);
++        ::MoveToEx(dc_, from.x, from.y, nullptr);
++        ::LineTo(dc_, to.x, to.y);
++    }
++    void Sheet(int left, int right) {
++        Box(left, 1, right, 14, RGB(255, 255, 255));
++        for (int y = 4; y < 12; y += 2) Line(left + 2, y, right - 2, y);
++    }
++    void Arrow(int tip, int back) {
++        const POINT points[] = {Place(tip, 7), Place(back, 3), Place(back, 11)};
++        HBRUSH brush = ::CreateSolidBrush(RGB(0, 102, 204));
++        HGDIOBJ old = ::SelectObject(dc_, brush);
++        ::Polygon(dc_, points, 3);
++        ::SelectObject(dc_, old);
++        ::DeleteObject(brush);
++    }
++    void Magnifier(bool enlarge) {
++        const POINT from = Place(1, 1), to = Place(11, 11);
++        HGDIOBJ old = ::SelectObject(dc_, ::GetStockObject(WHITE_BRUSH));
++        ::Ellipse(dc_, from.x, from.y, to.x, to.y);
++        ::SelectObject(dc_, old);
++        Line(9, 9, 14, 14);
++        Line(10, 9, 15, 14);
++        Line(3, 5, 9, 5);
++        if (enlarge) Line(6, 3, 6, 9);
++    }
++    void DrawAll() {
++        Box(4, 1, 12, 7, RGB(255, 255, 255));   // the printer: paper, case, output
++        Box(1, 6, 15, 12, RGB(192, 192, 192));
++        Box(4, 9, 12, 14, RGB(255, 255, 255));
++        picture_ = 1;
++        Sheet(1, 9);
++        Arrow(15, 11);
++        picture_ = 2;
++        Sheet(7, 15);
++        Arrow(1, 5);
++        picture_ = onePagePicture;
++        Sheet(4, 12);
++        picture_ = 4;
++        Magnifier(true);
++        picture_ = 5;
++        Magnifier(false);
++        picture_ = 6;
++        Line(4, 3, 12, 11);
++        Line(11, 3, 3, 11);
++        picture_ = twoPagesPicture;
++        Sheet(0, 8);
++        Sheet(8, 16);
++    }
++
++    SIZE size_;
++    HDC dc_;
++    HBITMAP bitmap_ = nullptr;
++    HPEN pen_ = nullptr;
++    HGDIOBJ oldBitmap_ = nullptr, oldPen_ = nullptr;
++    int picture_ = 0;
+ };
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, field_178) == 0x178,
+-              "CPreviewViewEx observed pointer field at +0x178");
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, toolbarPrefixToHwnd) == 0x218,
+-              "CPreviewViewEx toolbar subobject at +0x218");
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, toolbarHwnd) == 0x258,
+-              "toolbar CWnd::m_hWnd at +0x258");
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, cleanupTarget_1568) == 0x1568,
+-              "CPreviewViewEx cleanup pointer at +0x1568");
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, cleanupTarget_1570) == 0x1570,
+-              "CPreviewViewEx cleanup pointer at +0x1570");
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, cachedDimension_1594) == 0x1594,
+-              "CPreviewViewEx cached dimension at +0x1594");
+-static_assert(offsetof(S_CPreviewViewExObservedLayout, cachedDimension_1598) == 0x1598,
+-              "CPreviewViewEx cached dimension at +0x1598");
+-static_assert(sizeof(S_CPreviewViewExObservedLayout) == 0x15a0,
+-              "CPreviewViewEx runtime-class size is 5536 bytes");
++
++// The toolbar has pictures of its own, unless the program brings the resource.
++BOOL LoadCommands(CMFCToolBar& toolBar) {
++    const LPCWSTR name = MAKEINTRESOURCEW(toolBarResource), type = MAKEINTRESOURCEW(241);   // RT_TOOLBAR
++    HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, type);
++    if (::FindResourceW(module, name, type)) return toolBar.LoadToolBar(toolBarResource, 0, 0, TRUE);
++
++    toolBar.m_bLocked = TRUE;
++    impl__SetLockedSizes_CMFCToolBar__QEAAXUtagSIZE__0H_Z(&toolBar, buttonSize, pictureSize,
++                                                          !impl__m_bScaleLargeImages_CPreviewViewEx__1HA);
++    const CSize size = toolBar.m_sizeCurImageLocked;
++    const PictureStrip strip(size.cx > 0 && size.cy > 0 ? SIZE{size.cx, size.cy} : pictureSize);
++    toolBar.m_ImagesLocked.SetImageSize(size);
++    if (strip.Bitmap()) toolBar.m_ImagesLocked.AddImage(strip.Bitmap(), TRUE);
++    for (int i = 0; i < commandCount; ++i) {
++        if (toolBar.InsertButton(CMFCToolBarButton(commands[i], i), -1) < 0) return FALSE;
++    }
++    return TRUE;
+ }
+ 
+-// Symbol: ?m_bScaleLargeImages@CPreviewViewEx@@1HA
+-extern "C" int MS_ABI impl__m_bScaleLargeImages_CPreviewViewEx__1HA = 1;
++int IndexOf(const CMFCToolBar& toolBar, UINT command) {
++    for (int i = 0; i < toolBar.GetCount(); ++i)
++        if (toolBar.GetButton(i)->m_nID == command) return i;
++    return -1;
++}
++}
+ 
+-// Reuse CPreviewView helpers for behavior compatibility where layouts align.
+-extern "C" int MS_ABI impl__OnCreate_CPreviewView__IEAAHPEAUtagCREATESTRUCTW___Z(
+-    void* pThis, CREATESTRUCTW* lpCreateStruct);
+-extern "C" CObject* MS_ABI impl__CreateObject_CPreviewView__SAPEAVCObject__XZ();
+-extern "C" void MS_ABI impl__OnDisplayPageNumber_CPreviewView__MEAAXII_Z(
+-    void* pThis, unsigned int nCurrent, unsigned int nLast);
+-extern "C" int MS_ABI impl__OnEraseBkgnd_CPreviewView__IEAAHPEAVCDC___Z(
+-    void* pThis, CDC* pDC);
+-extern "C" void MS_ABI impl__OnSize_CPreviewView__IEAAXIHH_Z(
+-    void* pThis, unsigned int nType, int cx, int cy);
+-
+-extern "C" CPreviewView* MS_ABI impl___0CPreviewView__QEAA_XZ(CPreviewView* self);
+-extern "C" void MS_ABI impl___1CPreviewView__UEAA_XZ(CPreviewView* self);
+-// Symbol: ??0CPreviewViewEx@@IEAA@XZ
+-extern "C" void* MS_ABI impl___0CPreviewViewEx__IEAA_XZ(void* pThis) {
+-    const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CPreviewViewEx);
+-    return pThis ? impl___0CPreviewView__QEAA_XZ(static_cast<CPreviewView*>(pThis)) : nullptr;
++CRuntimeClass* CMFCPrintPreviewToolBar::GetRuntimeClass() const {
++    return impl__GetThisClass_CMFCPrintPreviewToolBar__SAPEAUCRuntimeClass__XZ();
+ }
+-// Symbol: ?OnUpdatePreviewNumPage@CPreviewViewEx@@IEAAXPEAVCCmdUI@@@Z
+-extern "C" void MS_ABI impl__OnUpdatePreviewNumPage_CPreviewViewEx__IEAAXPEAVCCmdUI___Z(void*, CCmdUI* ui) {
+-    if (ui) impl__Enable_CCmdUI__UEAAXH_Z(ui, TRUE);
++const AFX_MSGMAP* CMFCPrintPreviewToolBar::GetMessageMap() const {
++    return impl__GetThisMessageMap_CMFCPrintPreviewToolBar__KAPEBUAFX_MSGMAP__XZ();
+ }
+-// Symbol: ??1CPreviewViewEx@@MEAA@XZ
+-extern "C" void MS_ABI impl___1CPreviewViewEx__MEAA_XZ(void* pThis) {
+-    if (pThis) impl___1CPreviewView__UEAA_XZ(static_cast<CPreviewView*>(pThis));
++CRuntimeClass* CPreviewViewEx::GetRuntimeClass() const { return impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ(); }
++const AFX_MSGMAP* CPreviewViewEx::GetMessageMap() const { return impl__GetThisMessageMap_CPreviewViewEx__KAPEBUAFX_MSGMAP__XZ(); }
++
++CPreviewViewEx::~CPreviewViewEx() {
++    if (m_pWndRibbonBar) impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(m_pWndRibbonBar, FALSE);
+ }
+-// Symbol: ?CreateObject@CPreviewViewEx@@SAPEAVCObject@@XZ
+-extern "C" CObject* MS_ABI impl__CreateObject_CPreviewViewEx__SAPEAVCObject__XZ()
+-{
+-    // The CPreviewViewEx runtime-class descriptor reports 0x15a0 bytes.
+-    void* p = ::operator new(0x15a0, std::nothrow);
+-    if (p) {
+-        impl___0CPreviewViewEx__IEAA_XZ(p);
++
++int CPreviewViewEx::OnCreate(CREATESTRUCTW* create) {
++    if (CPreviewView::OnCreate(create) == -1) return -1;
++    CWnd* frame = GetTopLevelFrame();
++    m_pWndStatusBar = ChildOf<CMFCStatusBar>(frame, statusBarID);
++    m_pWndRibbonBar = ChildOf<CMFCRibbonBar>(frame, ribbonID);
++    if (m_pWndRibbonBar) {
++        impl__SetPrintPreviewMode_CMFCRibbonBar__IEAAXH_Z(m_pWndRibbonBar, TRUE);
++        if (m_pToolBar) {
++            m_pToolBar->m_sizeDefault = CSize(0, 0);
++            ::MoveWindow(m_pToolBar->m_hWnd, 0, 0, 0, 0, FALSE);
++        }
++        return 0;
++    }
++    return !m_pToolBar || CreateToolBar() ? 0 : -1;
++}
++
++BOOL CPreviewViewEx::CreateToolBar() {
++    if (!m_wndToolBar.Create(m_pToolBar, toolBarStyle, AFX_IDW_TOOLBAR) || !LoadCommands(m_wndToolBar)) return FALSE;
++    m_wndToolBar.m_hWndOwner = m_hWnd;
++    m_iPagesBtnIndex = IndexOf(m_wndToolBar, pagesCommand);
++    m_iOnePageImageIndex = onePagePicture;
++    m_iTwoPageImageIndex = twoPagesPicture;
++
++    CString text;
++    if (const int print = IndexOf(m_wndToolBar, printCommand); print >= 0) {
++        if (!text.LoadString(17092)) text = L"Print";   // IDS_AFXBARRES_PRINT
++        m_wndToolBar.GetButton(print)->m_strText = L"&" + text;
++        m_wndToolBar.GetButton(print)->m_bText = TRUE;
++    }
++    if (const int close = IndexOf(m_wndToolBar, closeCommand); close >= 0) {
++        if (!text.LoadString(16105)) text = L"Close";   // IDS_AFXBARRES_CLOSE
++        m_wndToolBar.GetButton(close)->m_strText = L"&" + text;
++        m_wndToolBar.GetButton(close)->m_bText = TRUE;
++        m_wndToolBar.GetButton(close)->m_bImage = FALSE;
++    }
++    SetToolbarSize();
++    return TRUE;
++}
++
++// The toolbar is as wide as the dialog bar, which is as high as the toolbar.
++void CPreviewViewEx::SetToolbarSize() {
++    if (!m_wndToolBar.m_hWnd || !m_pToolBar || !m_pToolBar->m_hWnd) return;
++    RECT bar{};
++    ::GetClientRect(m_pToolBar->m_hWnd, &bar);
++    const CSize size(bar.right, m_wndToolBar.CalcFixedLayout(FALSE, TRUE).cy);
++    if (size.cx == m_recentToolbarSize.cx && size.cy == m_recentToolbarSize.cy) return;
++    m_recentToolbarSize = size;
++    m_pToolBar->m_sizeDefault.cy = size.cy;
++    ::SetWindowPos(m_wndToolBar.m_hWnd, nullptr, 0, 0, size.cx, size.cy, SWP_NOZORDER | SWP_NOACTIVATE);
++    m_wndToolBar.AdjustLocations();
++}
++
++void CPreviewViewEx::OnSize(UINT type, int cx, int cy) {
++    CPreviewView::OnSize(type, cx, cy);
++    SetToolbarSize();
++}
++
++void CPreviewViewEx::OnUpdatePreviewNumPage(CCmdUI* ui) {
++    CPreviewView::OnUpdateNumPageChange(ui);
++    if (!m_wndToolBar.m_hWnd || m_iPagesBtnIndex < 0) return;
++    // The picture shows what the button does.
++    CMFCToolBarButton* button = m_wndToolBar.GetButton(m_iPagesBtnIndex);
++    const int picture = m_nZoomOutPages == 1 ? m_iTwoPageImageIndex : m_iOnePageImageIndex;
++    if (!button || button->GetImage() == picture) return;
++    button->SetImage(picture);
++    ::InvalidateRect(m_wndToolBar.m_hWnd, nullptr, TRUE);
++}
++
++void CPreviewViewEx::OnDisplayPageNumber(UINT page, UINT displayed) {
++    if (!m_pWndStatusBar) {
++        CPreviewView::OnDisplayPageNumber(page, displayed);
++        return;
+     }
+-    return static_cast<CObject*>(p);
++    // Only a pane that takes all of the free space has room for the text.
++    const CString text = PageNumberText(page, displayed);
++    if (!text.IsEmpty() && (impl__GetPaneStyle_CMFCStatusBar__QEBAIH_Z(m_pWndStatusBar, 0) & stretchPane)) m_pWndStatusBar->SetPaneText(0, text.GetString());
++}
++
++namespace {
++CPreviewViewEx* View(void* object) { return static_cast<CPreviewViewEx*>(object); }
+ }
++
++// Symbol: ??0CPreviewViewEx@@IEAA@XZ
++extern "C" void* MS_ABI impl___0CPreviewViewEx__IEAA_XZ(void* pThis) { return ::new (pThis) CPreviewViewEx; }
++// Symbol: ??1CPreviewViewEx@@MEAA@XZ
++extern "C" void MS_ABI impl___1CPreviewViewEx__MEAA_XZ(void* pThis) { View(pThis)->CPreviewViewEx::~CPreviewViewEx(); }
++// Symbol: ?CreateObject@CPreviewViewEx@@SAPEAVCObject@@XZ
++extern "C" CObject* MS_ABI impl__CreateObject_CPreviewViewEx__SAPEAVCObject__XZ() { return new CPreviewViewEx; }
+ // Symbol: ?OnCreate@CPreviewViewEx@@IEAAHPEAUtagCREATESTRUCTW@@@Z
+ extern "C" int MS_ABI impl__OnCreate_CPreviewViewEx__IEAAHPEAUtagCREATESTRUCTW___Z(
+-    void* pThis, CREATESTRUCTW* lpCreateStruct)
+-{
+-    return impl__OnCreate_CPreviewView__IEAAHPEAUtagCREATESTRUCTW___Z(pThis, lpCreateStruct);
++    void* pThis, CREATESTRUCTW* lpCreateStruct) {
++    return View(pThis)->OnCreate(lpCreateStruct);
+ }
+ // Symbol: ?OnDisplayPageNumber@CPreviewViewEx@@MEAAXII@Z
+ extern "C" void MS_ABI impl__OnDisplayPageNumber_CPreviewViewEx__MEAAXII_Z(
+-    void* pThis, unsigned int nCurrent, unsigned int nLast)
+-{
+-    impl__OnDisplayPageNumber_CPreviewView__MEAAXII_Z(pThis, nCurrent, nLast);
++    void* pThis, unsigned int nCurrent, unsigned int nLast) {
++    View(pThis)->CPreviewViewEx::OnDisplayPageNumber(nCurrent, nLast);
+ }
+ // Symbol: ?OnEraseBkgnd@CPreviewViewEx@@IEAAHPEAVCDC@@@Z
+-extern "C" int MS_ABI impl__OnEraseBkgnd_CPreviewViewEx__IEAAHPEAVCDC___Z(
+-    void* pThis, CDC* pDC)
+-{
+-    return impl__OnEraseBkgnd_CPreviewView__IEAAHPEAVCDC___Z(pThis, pDC);
++extern "C" int MS_ABI impl__OnEraseBkgnd_CPreviewViewEx__IEAAHPEAVCDC___Z(void* pThis, CDC* pDC) {
++    return View(pThis)->OnEraseBkgnd(pDC);
+ }
+ // Symbol: ?OnSize@CPreviewViewEx@@IEAAXIHH@Z
+-extern "C" void MS_ABI impl__OnSize_CPreviewViewEx__IEAAXIHH_Z(
+-    void* pThis, unsigned int nType, int cx, int cy)
+-{
+-    impl__OnSize_CPreviewView__IEAAXIHH_Z(pThis, nType, cx, cy);
++extern "C" void MS_ABI impl__OnSize_CPreviewViewEx__IEAAXIHH_Z(void* pThis, unsigned int nType, int cx, int cy) {
++    View(pThis)->OnSize(nType, cx, cy);
+ }
+-// Symbol: ?SetToolbarSize@CPreviewViewEx@@IEAAXXZ
+-extern "C" void MS_ABI impl__SetToolbarSize_CPreviewViewEx__IEAAXXZ(void* pThis) {
+-    // mfc140u has no resolved symbol; the ANSI twin mfc140 entry is RVA 0xc0d50.
+-    // Retail returns when the toolbar HWND at +0x258 is null; otherwise it
+-    // dispatches toolbar slots +0x4d0 (slot 0x9a) and +0x480 (slot 0x90),
+-    // gets the parent frame via AFXGetParentFrame, calls GetClientRect and
+-    // GetWindowRect, converts coordinates with CWnd::ScreenToClient, and calls
+-    // CWnd::SetWindowPos. It updates the value reached through +0x178 at +0x14c;
+-    // when the computed dimensions differ from +0x1594/+0x1598, it stores them,
+-    // dispatches frame slot +0x300 (slot 0x60), and calls UpdateWindow.
+-    // (mfc140u RVA 0xc07c0 has the same body.)
+-    // STUB: the +0x218 toolbar is never constructed by this file's ctor (see the
+-    // destructor), so its vtable slots +0x4d0 / +0x480
+-    // cannot be dispatched.
+-    (void)pThis;
++// Symbol: ?OnUpdatePreviewNumPage@CPreviewViewEx@@IEAAXPEAVCCmdUI@@@Z
++extern "C" void MS_ABI impl__OnUpdatePreviewNumPage_CPreviewViewEx__IEAAXPEAVCCmdUI___Z(void* pThis, CCmdUI* ui) {
++    View(pThis)->OnUpdatePreviewNumPage(ui);
+ }
++// Symbol: ?SetToolbarSize@CPreviewViewEx@@IEAAXXZ
++extern "C" void MS_ABI impl__SetToolbarSize_CPreviewViewEx__IEAAXXZ(void* pThis) { View(pThis)->SetToolbarSize(); }
+diff --git a/phase4/src/core/view/CRichEditView.cpp b/phase4/src/core/view/CRichEditView.cpp
+index e56d4e8a..940eec1c 100644
+--- a/phase4/src/core/view/CRichEditView.cpp
++++ b/phase4/src/core/view/CRichEditView.cpp
+@@ -43,6 +43,8 @@ extern "C" void MS_ABI impl__OnDestroy_CView__IEAAXXZ(CView* pThis);
+ extern "C" unsigned long impl__lMaxSize_CRichEditView__2KA;
+ 
+ // Same-file impl_ helpers.
++extern "C" unsigned long MS_ABI impl__EditStreamCallBack_CRichEditView__SAK_KPEAEJPEAJ_Z(
++    unsigned __int64 dwCookie, unsigned char* pbBuff, long cb, long* pcb);
+ extern "C" void MS_ABI impl__OnCharEffect_CRichEditView__QEAAXKK_Z(
+     CRichEditView* pThis, unsigned long dwMask, unsigned long dwEffect);
+ extern "C" void MS_ABI impl__OnEditFindReplace_CRichEditView__IEAAXH_Z(
+@@ -69,9 +71,6 @@ extern "C" void MS_ABI impl__OnReplaceSel_CRichEditView__MEAAXPEB_WHHH0_Z(
+ extern "C" void MS_ABI impl__OnReplaceAll_CRichEditView__MEAAXPEB_W0HH_Z(
+     CRichEditView* pThis, const wchar_t* lpszFind, const wchar_t* lpszReplace, int bCase, int bWord);
+ 
+-// Cross-file thunks used by the bodies transcribed below (each definition was
+-// located with grep before being declared here; the parameter lists are derived
+-// from the mangled names, not copied from the auto-generated definitions).
+ extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);                     // core/window/Thunks.cpp
+ extern "C" int MS_ABI impl__AfxInitRichEdit5__YAHXZ();                                    // featurepack/CMFC_misc_stubs.cpp
+ extern "C" int MS_ABI impl__PreCreateWindow_CCtrlView__MEAAHAEAUtagCREATESTRUCTW___Z(     // core/view/CCtrlView.cpp
+@@ -101,24 +100,15 @@ extern "C" void MS_ABI impl___1CDialog__UEAA_XZ(CDialog* pThis);
+ 
+ namespace {
+ 
+-// Registered clipboard formats.  Retail reads them from the process-wide
+-// AFX_OLEDATA block (_oleData.cfRichTextFormat / cfRichTextAndObjects, mfc140u
+-// .data 0x3c3360 / 0x3c3364, identified through CanPaste at 0x285370 which tests
+-// CF_TEXT, cfRichTextFormat, cfEmbedSource, cfEmbeddedObject, cfFileName,
+-// cfFileNameW, CF_METAFILEPICT, CF_DIB, CF_BITMAP in the documented MFC order).
+-// Registered formats are process-global by name, so registering them here is
+-// equivalent.
+ inline unsigned short RichTextFormat() {
+-    static unsigned short cf = (unsigned short)::RegisterClipboardFormatW(L"Rich Text Format");       // CF_RTF
+-    return cf;
++    static const auto format = static_cast<unsigned short>(::RegisterClipboardFormatW(L"Rich Text Format")); // CF_RTF
++    return format;
+ }
+ inline unsigned short RichTextAndObjectsFormat() {
+     static unsigned short cf = (unsigned short)::RegisterClipboardFormatW(L"RichEdit Text and Objects"); // CF_RETEXTOBJ
+     return cf;
+ }
+ 
+-// CWaitCursor: retail's `CWaitCursor wait;` is AfxGetApp()->BeginWaitCursor()
+-// (through AfxGetModuleState()->m_pCurrentWinApp) with EndWaitCursor in the dtor.
+ struct WaitCursorScope {
+     CWinApp* pApp;
+     WaitCursorScope() : pApp(impl__AfxGetApp__YAPEAVCWinApp__XZ()) {
+@@ -145,6 +135,13 @@ RichEditFindState& FindState() {
+     return state;
+ }
+ 
++// The edit control must not see an exception, so the callback keeps the cause
++// and CRichEditView::Stream throws it again.
++struct ArchiveStream {
++    CArchive& archive;
++    int cause = CFileException::none;
++};
++
+ inline HWND CtrlHwnd(const CRichEditView* pThis) {
+     return pThis->m_hWnd;
+ }
+@@ -818,39 +815,16 @@ void CRichEditView::Serialize(CArchive& ar) {
+ }
+ void CRichEditView::Stream(CArchive& ar, int bSelection) {
+     auto* doc = static_cast<CRichEditDoc*>(m_pDocument);
+-    int nFormat = !doc || doc->m_bRTF ? SF_RTF : SF_TEXT;
+-    if (bSelection) nFormat |= SFF_SELECTION;
+-
+-    EDITSTREAM es = {};
+-    if (ar.IsStoring()) {
+-        es.pfnCallback = [](DWORD_PTR dwCookie, PBYTE pbBuff, LONG cb, PLONG pcb) -> DWORD {
+-            CArchive* pAr = (CArchive*)dwCookie;
+-            try {
+-                pAr->Write(pbBuff, cb);
+-                *pcb = cb;
+-                return 0;
+-            } catch (...) {
+-                *pcb = 0;
+-                return 1;
+-            }
+-        };
+-        es.dwCookie = (DWORD_PTR)&ar;
+-        GetRichEditCtrl().StreamOut(nFormat, es);
+-    } else {
+-        es.pfnCallback = [](DWORD_PTR dwCookie, PBYTE pbBuff, LONG cb, PLONG pcb) -> DWORD {
+-            CArchive* pAr = (CArchive*)dwCookie;
+-            try {
+-                UINT nRead = pAr->Read(pbBuff, cb);
+-                *pcb = (LONG)nRead;
+-                return 0;
+-            } catch (...) {
+-                *pcb = 0;
+-                return 1;
+-            }
+-        };
+-        es.dwCookie = (DWORD_PTR)&ar;
+-        GetRichEditCtrl().StreamIn(nFormat, es);
+-    }
++    int format = !doc || doc->m_bRTF ? SF_RTF : SF_TEXT;
++    if (bSelection) format |= SFF_SELECTION;
++
++    ArchiveStream cookie{ar};
++    EDITSTREAM stream{};
++    stream.dwCookie = reinterpret_cast<DWORD_PTR>(&cookie);
++    stream.pfnCallback = reinterpret_cast<EDITSTREAMCALLBACK>(&impl__EditStreamCallBack_CRichEditView__SAK_KPEAEJPEAJ_Z);
++    if (ar.IsStoring()) GetRichEditCtrl().StreamOut(format, stream);
++    else GetRichEditCtrl().StreamIn(format, stream);
++    if (cookie.cause != CFileException::none) AfxThrowFileException(cookie.cause);
+ }
+ void CRichEditView::WrapChanged() {
+     if (!m_hWnd) return;
+@@ -1003,30 +977,27 @@ extern "C" void MS_ABI impl__DeleteContents_CRichEditView__UEAAXXZ(CRichEditView
+ // Symbol: ?EditStreamCallBack@CRichEditView@@SAK_KPEAEJPEAJ@Z
+ extern "C" unsigned long MS_ABI impl__EditStreamCallBack_CRichEditView__SAK_KPEAEJPEAJ_Z(
+     unsigned __int64 dwCookie, unsigned char* pbBuff, long cb, long* pcb) {
+-    struct StreamCookie {
+-        CArchive* pArchive;
+-        DWORD dwError;
+-    };
+-    StreamCookie* pCookie = reinterpret_cast<StreamCookie*>(dwCookie);
+-    if (!pCookie || !pCookie->pArchive || !pcb) {
+-        return 1;   // retail has no such guard (it would fault)
+-    }
+-    CArchive* pArchive = pCookie->pArchive;
++    auto& stream = *reinterpret_cast<ArchiveStream*>(dwCookie);
++    *pcb = 0;
+     try {
+-        impl__Flush_CArchive__QEAAXXZ(pArchive);
+-        *pcb = cb;
+-        CFile* pFile = pArchive->GetFile();
+-        if (pArchive->IsLoading()) {
+-            *pcb = (long)OpenMFC_File_Read(pFile, pbBuff, (unsigned int)cb);
++        if (stream.archive.IsStoring()) {
++            stream.archive.Flush();
++            OpenMFC_File_Write(stream.archive.GetFile(), pbBuff, cb);
++            *pcb = cb;
+         } else {
+-            OpenMFC_File_Write(pFile, pbBuff, (unsigned int)cb);
++            // What the archive has read ahead comes before the rest of the file.
++            while (*pcb < cb && !stream.archive.IsBufferEmpty()) stream.archive >> pbBuff[(*pcb)++];
++            if (!*pcb) *pcb = OpenMFC_File_Read(stream.archive.GetFile(), pbBuff, cb);
+         }
+-    } catch (...) {
+-        *pcb = 0;
+-        pCookie->dwError = 1;   // CFileException::genericException
+-        return 1;
+-    }
+-    return 0;
++        return 0;
++    } catch (CFileException* error) {
++        stream.cause = error->m_cause;
++        error->Delete();
++    } catch (CException* error) {
++        stream.cause = CFileException::genericException;
++        error->Delete();
++    }
++    return 1;
+ }
+ 
+ // Symbol: ?FindAndSelect@CRichEditView@@QEAAJKAEAU_findtextexw@@@Z
+diff --git a/phase4/src/core/view/CScrollViewInput.cpp b/phase4/src/core/view/CScrollViewInput.cpp
+index 19616684..f31ecaa7 100644
+--- a/phase4/src/core/view/CScrollViewInput.cpp
++++ b/phase4/src/core/view/CScrollViewInput.cpp
+@@ -1,10 +1,10 @@
+-// Release x64 scroll commands, scrollbar reflection and mouse-wheel handling.
++// CScrollView: scroll commands, messages of the scroll bars and the mouse wheel.
+ #define OPENMFC_APPCORE_IMPL
+ #include "detail/WindowMessageSupport.h"
+ #include <climits>
+ 
+ namespace openmfc { namespace detail {
+-// Native MFC caches these once per DLL, including failed settings queries.
++// The setting is read once, at the first turn of the wheel.
+ BOOL scrollViewWheelSettingsInitialized = FALSE;
+ UINT scrollViewWheelLines = 0;
+ } }
+@@ -122,7 +122,6 @@ BOOL CScrollView::OnMouseWheel(UINT flags, short delta, CPoint point) {
+     return DoMouseWheel(flags, delta, point);
+ }
+ 
+-// Member aggregate returns use RCX=this, RDX=output and return output in RAX.
+ // Symbol: ?GetDeviceScrollPosition@CScrollView@@QEBA?AVCPoint@@XZ
+ extern "C" CPoint* MS_ABI impl__GetDeviceScrollPosition_CScrollView__QEBA_AVCPoint__XZ(const CScrollView* self, CPoint* out) { return new (out) CPoint(self->GetDeviceScrollPosition()); }
+ // Symbol: ?GetWheelScrollDistance@CScrollView@@UEAA?AVCSize@@V2@HH@Z
+diff --git a/phase4/src/core/view/CView.cpp b/phase4/src/core/view/CView.cpp
+index ffb4bfbb..046c0bd4 100644
+--- a/phase4/src/core/view/CView.cpp
++++ b/phase4/src/core/view/CView.cpp
+@@ -100,8 +100,6 @@ extern "C" int MS_ABI impl__DoPreparePrinting_CView__QEAAHPEAUCPrintInfo___Z(
+         info->m_strPageDesc = L"Page %u\nPages %u-%u";
+     return TRUE;
+ }
+-// Symbol: ?DoPrintPreview@CView@@QEAAHIPEAV1@PEAUCRuntimeClass@@PEAUCPrintPreviewState@@@Z
+-extern "C" int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(CView* pThis, unsigned int, CView* previewView, CRuntimeClass*, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_HIDE); if (previewView && previewView->m_hWnd) ::ShowWindow(previewView->m_hWnd, SW_SHOW); return previewView != nullptr; }
+ // The base view has no selection model. A derived view supplies one.
+ // Symbol: ?IsSelected@CView@@UEBAHPEBVCObject@@@Z
+ extern "C" int MS_ABI impl__IsSelected_CView__UEBAHPEBVCObject___Z(
+@@ -157,12 +155,6 @@ extern "C" unsigned long MS_ABI impl__OnDragScroll_CView__UEAAKKVCPoint___Z(
+ extern "C" void MS_ABI impl__OnDraw_CView__MEAAXPEAVCDC___Z(CView*, CDC*) {
+     // The exported base of the pure virtual drawing hook is empty.
+ }
+-// Symbol: ?OnEndPrintPreview@CView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@UtagPOINT@@PEAVCPreviewView@@@Z
+-extern "C" void MS_ABI impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(CView* pThis, CDC*, void*, POINT, void*) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
+-// Symbol: ?OnFilePrint@CView@@IEAAXXZ
+-extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::InvalidateRect(pThis->m_hWnd, nullptr, TRUE); }
+-// Symbol: ?OnFilePrintPreview@CView@@IEAAXXZ
+-extern "C" void MS_ABI impl__OnFilePrintPreview_CView__IEAAXXZ(CView* pThis) { if (pThis && pThis->m_hWnd) ::ShowWindow(pThis->m_hWnd, SW_SHOW); }
+ // Symbol: ?OnMouseActivate@CView@@IEAAHPEAVCWnd@@II@Z
+ extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
+     CView* self, CWnd*, UINT, UINT) {
+@@ -179,8 +171,7 @@ extern "C" int MS_ABI impl__OnMouseActivate_CView__IEAAHPEAVCWnd__II_Z(
+ }
+ // Symbol: ?PostNcDestroy@CView@@MEAAXXZ
+ extern "C" void MS_ABI impl__PostNcDestroy_CView__MEAAXXZ(CView* pThis) {
+-    if (pThis && pThis->m_pDocument) pThis->m_pDocument->RemoveView(pThis);
+-    if (pThis && pThis->m_bFrameOwnsView) delete pThis;
++    delete pThis;   // a view lives as long as its window; the destructor leaves the document
+ }
+ void CView::PostNcDestroy() {
+     impl__PostNcDestroy_CView__MEAAXXZ(this);
+@@ -239,4 +230,3 @@ BOOL CView::IsSelected(const CObject* item) const { return impl__IsSelected_CVie
+ void CView::OnDragLeave() { impl__OnDragLeave_CView__UEAAXXZ(this); }
+ DWORD CView::OnDragScroll(DWORD keys,CPoint point) { return impl__OnDragScroll_CView__UEAAKKVCPoint___Z(this,keys,point); }
+ void CView::OnActivateFrame(UINT state,CFrameWnd* frame) { impl__OnActivateFrame_CView__MEAAXIPEAVCFrameWnd___Z(this,state,frame); }
+-void CView::OnEndPrintPreview(CDC* dc,void* info,POINT point,CPreviewView* preview) { impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(this,dc,info,point,preview); }
+diff --git a/phase4/src/core/view/CViewScrolling.cpp b/phase4/src/core/view/CViewScrolling.cpp
+index 9c2e68a8..021815ff 100644
+--- a/phase4/src/core/view/CViewScrolling.cpp
++++ b/phase4/src/core/view/CViewScrolling.cpp
+@@ -1,4 +1,4 @@
+-// Splitter-owned scrollbar lookup (release x64 CView slot 32).
++// Scroll bars of a view. Views in a splitter window can share its scroll bars.
+ #define OPENMFC_APPCORE_IMPL
+ #include "detail/WindowMessageSupport.h"
+ #include "openmfc/afxole.h"
+@@ -7,18 +7,18 @@ CScrollBar* CView::GetScrollBarCtrl(int axis) const {
+     if (GetStyle() & (axis == SB_HORZ ? WS_HSCROLL : WS_VSCROLL)) return nullptr;
+     CSplitterWnd* splitter = GetParentSplitter(this, TRUE);
+     if (!splitter) return nullptr;
+-    UINT id = static_cast<UINT>(::GetDlgCtrlID(m_hWnd));
+-    if (id - 0xe900u > 0xffu) return nullptr;
+-    UINT scrollId = axis == SB_HORZ ? 0xea00u + (id & 15u) : 0xea10u + ((id - 0xe900u) >> 4);
++    // The identifier of a pane is made of its row and column; there are 16 of each.
++    constexpr UINT firstPane = 0xe900, firstHorizontal = 0xea00, firstVertical = 0xea10;   // AFX_IDW_PANE_FIRST, AFX_IDW_HSCROLL_FIRST, AFX_IDW_VSCROLL_FIRST
++    const UINT pane = static_cast<UINT>(::GetDlgCtrlID(m_hWnd)) - firstPane;
++    if (pane > 0xff) return nullptr;
++    const UINT scrollId = axis == SB_HORZ ? firstHorizontal + pane % 16 : firstVertical + pane / 16;
+     return static_cast<CScrollBar*>(splitter->GetDlgItem(static_cast<int>(scrollId)));
+ }
+ // Symbol: ?GetScrollBarCtrl@CView@@UEBAPEAVCScrollBar@@H@Z
+ extern "C" CScrollBar* MS_ABI impl__GetScrollBarCtrl_CView__UEBAPEAVCScrollBar__H_Z(const CView* self, int axis) { return self->CView::GetScrollBarCtrl(axis); }
+ 
+-// Both defaults share native mfc140u RVA 0x71e0 (xor eax,eax; ret).
+-// The complete SDK-import/EAT index resolves their higher ordinals; the old
+-// pefile-based index stopped before these valid exports.
+-BOOL CView::OnScroll(UINT,UINT,BOOL) {return FALSE;}
++// Only views that scroll override these.
++BOOL CView::OnScroll(UINT,UINT,BOOL) { return FALSE; }
+ BOOL CView::OnScrollBy(CSize,BOOL) {return FALSE;}
+ // Symbol: ?OnScroll@CView@@UEAAHIIH@Z
+ extern "C" BOOL MS_ABI impl__OnScroll_CView__UEAAHIIH_Z(CView*,UINT,UINT,BOOL) {return FALSE;}
+diff --git a/phase4/src/core/view/Thunks.cpp b/phase4/src/core/view/Thunks.cpp
+index 0ca136e5..162c3d3b 100644
+--- a/phase4/src/core/view/Thunks.cpp
++++ b/phase4/src/core/view/Thunks.cpp
+@@ -581,11 +581,6 @@
+ 
+ 
+ 
+-// CMFCBaseTabCtrl::AddTab lived here under 32-bit markers (PAVCWnd/PB_W) that
+-// matched no export, and the resource-id overload was one parameter short of
+-// its retail signature. Both are now in ctrl_mfcbasetabctrl_addtab.cpp with the
+-// correct 64-bit mangling. They are NOT emitted by gen_thunks.py, so keeping
+-// them here would lose them on the next regeneration.
+ 
+ 
+ 
+diff --git a/phase4/src/core/window/CWnd.cpp b/phase4/src/core/window/CWnd.cpp
+index 4bbe77aa..761f22e1 100644
+--- a/phase4/src/core/window/CWnd.cpp
++++ b/phase4/src/core/window/CWnd.cpp
+@@ -770,16 +770,11 @@ int CWnd::ReflectLastMsg(HWND p0, LONGLONG* p1)
+ 
+ void CWnd::ActivateTopParent()
+ {
+-    if (!m_hWnd) {
+-        return;
+-    }
+-    CWnd* top=GetTopLevelParent();
+-    HWND hTop=top ? top->GetSafeHwnd() : nullptr;
+-    if (!hTop) {
+-        return;
+-    }
+-    ::SetActiveWindow(hTop);
+-    ::SetForegroundWindow(hTop);
++    if (!m_hWnd) return;
++    // A popup that is active already stays in front of its owner.
++    const HWND active = ::GetForegroundWindow();
++    if (active == m_hWnd || ::IsChild(active, m_hWnd)) return;
++    if (CWnd* top = GetTopLevelParent()) ::SetForegroundWindow(top->m_hWnd);
+ }
+ void CWnd::AttachControlSite(COleControlSite* site, UINT id)
+ {
+diff --git a/phase4/src/core/window/CWndVirtuals.cpp b/phase4/src/core/window/CWndVirtuals.cpp
+index 834ccc7b..e13fcf13 100644
+--- a/phase4/src/core/window/CWndVirtuals.cpp
++++ b/phase4/src/core/window/CWndVirtuals.cpp
+@@ -1,4 +1,4 @@
+-// C++ virtual entry points in native CWnd slot order; ABI bodies retain ownership.
++// The virtual functions of CWnd. The exported functions hold most of the bodies.
+ #define OPENMFC_APPCORE_IMPL
+ #include "openmfc/afxwin.h"
+ #ifdef __GNUC__
+@@ -126,6 +126,6 @@ HRESULT CWnd::put_accValue(VARIANT child,BSTR value) { return impl__put_accValue
+ HRESULT CWnd::SetProxy(IAccessibleProxy* proxy) { return impl__SetProxy_CWnd__UEAAJPEAUIAccessibleProxy___Z(this,proxy); }
+ HRESULT CWnd::CreateAccessibleProxy(WPARAM wparam,LPARAM lparam,LRESULT* out) { return impl__CreateAccessibleProxy_CWnd__UEAAJ_K_JPEA_J_Z(this,wparam,lparam,out); }
+ BOOL CWnd::PreTranslateMessage(MSG* message) { return impl__PreTranslateMessage_CWnd__UEAAHPEAUtagMSG___Z(this,message); }
+-void CWnd::DoDataExchange(CDataExchange*) {} // Retail folded no-op.
++void CWnd::DoDataExchange(CDataExchange*) {}
+ void CWnd::BeginModalState() { ::EnableWindow(m_hWnd,FALSE); }
+ void CWnd::EndModalState() { ::EnableWindow(m_hWnd,TRUE); }
+diff --git a/phase4/src/core/window/Thunks.cpp b/phase4/src/core/window/Thunks.cpp
+index cfb409d6..d7195342 100644
+--- a/phase4/src/core/window/Thunks.cpp
++++ b/phase4/src/core/window/Thunks.cpp
+@@ -582,11 +582,6 @@
+ 
+ 
+ 
+-// CMFCBaseTabCtrl::AddTab lived here under 32-bit markers (PAVCWnd/PB_W) that
+-// matched no export, and the resource-id overload was one parameter short of
+-// its retail signature. Both are now in ctrl_mfcbasetabctrl_addtab.cpp with the
+-// correct 64-bit mangling. They are NOT emitted by gen_thunks.py, so keeping
+-// them here would lose them on the next regeneration.
+ 
+ 
+ 
+diff --git a/phase4/src/detail/CPreviewViewSupport.h b/phase4/src/detail/CPreviewViewSupport.h
+index e555cd36..770f807a 100644
+--- a/phase4/src/detail/CPreviewViewSupport.h
++++ b/phase4/src/detail/CPreviewViewSupport.h
+@@ -95,6 +95,7 @@ public:
+     void SetScaledSize(UINT page);
+     CSize CalcPageDisplaySize();
+     void ShowPageScrollBar();
++    CString PageNumberText(UINT page, UINT displayed) const;
+     UINT MinPage() const;
+     UINT MaxPage() const;
+ 
+diff --git a/phase4/src/detail/DocviewSupport.cpp b/phase4/src/detail/DocviewSupport.cpp
+index f8be2e2d..cb098725 100644
+--- a/phase4/src/detail/DocviewSupport.cpp
++++ b/phase4/src/detail/DocviewSupport.cpp
+@@ -322,6 +322,7 @@ extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocum
+             return nullptr;
+         }
+         pDoc->SetPathName(lpszPathName);
++        pDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
+     }
+ 
+     pThis->InitialUpdateFrame(pFrame, pDoc, bMakeVisible);
+diff --git a/phase4/src/featurepack/CMFC_misc_stubs.cpp b/phase4/src/featurepack/CMFC_misc_stubs.cpp
+index fbd3e330..9db77118 100644
+--- a/phase4/src/featurepack/CMFC_misc_stubs.cpp
++++ b/phase4/src/featurepack/CMFC_misc_stubs.cpp
+@@ -19,6 +19,7 @@
+ #include "detail/CWinAppSupport.h"
+ #include "detail/RecoveryHandler.h"
+ #include "detail/VirtualCall.h"
++#include "detail/PrintPreviewState.h"
+ #include "detail/DlgcoreSupport.h"
+ #include "detail/OlecoreSupport.h"
+ #include "detail/SynccoreSupport.h"
+@@ -63,7 +64,7 @@ void MS_ABI impl___1AFX_GLOBAL_DATA__QEAA_XZ(void*);
+ int MS_ABI impl__GetFont_CDialogTemplate__SAHPEBUDLGTEMPLATE__AEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__AEAG_Z(
+     const DLGTEMPLATE*, CString* face, WORD* size);
+ int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
+-    CView*, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, void* state);
++    CView*, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, CPrintPreviewState* state);
+ CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ();
+ CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ();
+ void MS_ABI impl__OnPreviewClose_CPreviewView__IEAAXXZ(void*);
+@@ -547,17 +548,7 @@ extern "C" CString* MS_ABI impl__AFXGetRegPath__YA_AV__CStringT__WV__StrTraitMFC
+ extern "C" void MS_ABI impl__AFXPlaySystemSound__YAXH_Z(int p0) {
+     ::MessageBeep(static_cast<UINT>(p0));
+ }
+-// Symbol: ??0CPrintPreviewState@@QEAA@XZ
+ namespace {
+-struct PrintPreviewState {
+-    UINT mainPane;
+-    HMENU menu;
+-    DWORD visibleBars;
+-    CView* activeView;
+-    BOOL (CALLBACK* close)(CFrameWnd*);
+-    HACCEL accelerators;
+-};
+-
+ // The frame calls this instead of closing while it shows a preview.
+ BOOL CALLBACK CloseFramePreview(CFrameWnd* frame) {
+     const HWND pane = ::GetDlgItem(frame->m_hWnd, AFX_IDW_PANE_FIRST);
+@@ -567,11 +558,13 @@ BOOL CALLBACK CloseFramePreview(CFrameWnd* frame) {
+     return FALSE;
+ }
+ }  // namespace
++CPrintPreviewState::CPrintPreviewState()
++    : nIDMainPane(AFX_IDW_PANE_FIRST), hMenu(nullptr),
++      dwStates(1u << (0xe801 - 0xe800)),   // only the status bar stays: AFX_IDW_STATUS_BAR, AFX_IDW_CONTROLBAR_FIRST
++      pViewActiveOld(nullptr), lpfnCloseProc(&CloseFramePreview), hAccelTable(nullptr) {}
++// Symbol: ??0CPrintPreviewState@@QEAA@XZ
+ extern "C" void* MS_ABI impl___0CPrintPreviewState__QEAA_XZ(void* place) {
+-    if (!place) return nullptr;
+-    constexpr UINT statusBar = 0xe801, firstBar = 0xe800;
+-    return ::new (place) PrintPreviewState{
+-        AFX_IDW_PANE_FIRST, nullptr, 1u << (statusBar - firstBar), nullptr, &CloseFramePreview, nullptr};
++    return place ? ::new (place) CPrintPreviewState : nullptr;
+ }
+ // Symbol: ?AFXPrintPreview@@YAXPEAVCView@@@Z
+ extern "C" void MS_ABI impl__AFXPrintPreview__YAXPEAVCView___Z(CView* pView) {
+@@ -580,13 +573,12 @@ extern "C" void MS_ABI impl__AFXPrintPreview__YAXPEAVCView___Z(CView* pView) {
+     constexpr UINT commandFailed = 0xf109;    // AFX_IDP_COMMAND_FAILURE
+ 
+     // The preview view owns the state from here on, unless it cannot start.
+-    void* const storage = ::operator new(sizeof(PrintPreviewState));
+-    void* const state = impl___0CPrintPreviewState__QEAA_XZ(storage);
++    auto* const state = new CPrintPreviewState;
+     if (impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
+             pView, previewDialog, pView, impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ(), state))
+         return;
+     impl__AfxMessageBox__YAHIII_Z(commandFailed, MB_OK, static_cast<UINT>(-1));
+-    ::operator delete(storage);
++    delete state;
+ }
+ // Symbol: ?AFXSoundThreadProc@@YAXPEAX@Z
+ extern "C" void MS_ABI impl__AFXSoundThreadProc__YAXPEAX_Z(void* p0) {
+diff --git a/phase4/src/featurepack/toolbar/CMFCPrintPreviewToolBar.cpp b/phase4/src/featurepack/toolbar/CMFCPrintPreviewToolBar.cpp
+index b4c57479..96c3ba81 100644
+--- a/phase4/src/featurepack/toolbar/CMFCPrintPreviewToolBar.cpp
++++ b/phase4/src/featurepack/toolbar/CMFCPrintPreviewToolBar.cpp
+@@ -1,62 +1,20 @@
+-// CMFCPrintPreviewToolBar — OpenMFC implementation.
+-// Sources: manual_small_stub_implementations.cpp
++// CMFCPrintPreviewToolBar: the toolbar of CPreviewViewEx.
++#define OPENMFC_APPCORE_IMPL
++#include "detail/PreviewViewEx.h"
+ 
+-#include "detail/ManualSmallStubImplementationsSupport.h"
++extern "C" void MS_ABI impl__OnDestroy_CMFCToolBar__IEAAXXZ(CMFCToolBar*);
+ 
+ // Symbol: ?OnContextMenu@CMFCPrintPreviewToolBar@@IEAAXPEAVCWnd@@VCPoint@@@Z
+ extern "C" void MS_ABI impl__OnContextMenu_CMFCPrintPreviewToolBar__IEAAXPEAVCWnd__VCPoint___Z(
+-    void* pThis, void* pWnd, const void* point) {
+-    if (pWnd == nullptr) {
+-        return;
+-    }
+-    const POINT* screenPoint = static_cast<const POINT*>(point);
+-    if (pThis != nullptr) {
+-        auto& state = EnsureCMFCPrintPreviewToolBarState(pThis);
+-        state.m_destroyed = false;
+-        if (screenPoint != nullptr) {
+-            state.m_lastX = screenPoint->x;
+-            state.m_lastY = screenPoint->y;
+-        }
+-    }
+-    if (screenPoint != nullptr) {
+-        CWnd* owner = static_cast<CWnd*>(pWnd);
+-        if (owner != nullptr) {
+-            POINT menuPoint = *screenPoint;
+-            if (owner->GetSafeHwnd()) {
+-                ::ClientToScreen(owner->GetSafeHwnd(), &menuPoint);
+-            }
+-            owner->SendMessageW(WM_CONTEXTMENU, (WPARAM)0, MAKELPARAM(menuPoint.x, menuPoint.y));
+-        }
+-    }
++    CMFCPrintPreviewToolBar*, CWnd*, CPoint) {
++    // The menu of the other toolbars offers to customize them. This one is fixed.
+ }
+ // Symbol: ?OnDestroy@CMFCPrintPreviewToolBar@@IEAAXXZ
+-extern "C" void MS_ABI impl__OnDestroy_CMFCPrintPreviewToolBar__IEAAXXZ(void* pThis) {
+-    if (pThis == nullptr) {
+-        return;
+-    }
+-    ClearCMFCPrintPreviewToolBarState(pThis);
++extern "C" void MS_ABI impl__OnDestroy_CMFCPrintPreviewToolBar__IEAAXXZ(CMFCPrintPreviewToolBar* self) {
++    impl__OnDestroy_CMFCToolBar__IEAAXXZ(self);
+ }
+ // Symbol: ?OnToolHitTest@CMFCPrintPreviewToolBar@@MEBA_JVCPoint@@PEAUtagTOOLINFOW@@@Z
+ extern "C" long long MS_ABI impl__OnToolHitTest_CMFCPrintPreviewToolBar__MEBA_JVCPoint__PEAUtagTOOLINFOW___Z(
+-    const void* pThis, const void* point, void* pInfo) {
+-    if (pThis == nullptr || point == nullptr || pInfo == nullptr) {
+-        return -1;
+-    }
+-
+-    const POINT* cursor = static_cast<const POINT*>(point);
+-    auto& state = EnsureCMFCPrintPreviewToolBarState(const_cast<void*>(pThis));
+-    if (state.m_destroyed) {
+-        return -1;
+-    }
+-    state.m_lastToolHit = 0;
+-    state.m_lastX = cursor->x;
+-    state.m_lastY = cursor->y;
+-
+-    tagTOOLINFOW* info = static_cast<tagTOOLINFOW*>(pInfo);
+-    info->cbSize = sizeof(tagTOOLINFOW);
+-    info->rect.left = cursor->x;
+-    info->rect.top = cursor->y;
+-    info->rect.right = cursor->x;
+-    info->rect.bottom = cursor->y;
+-    return 0;
++    const CMFCPrintPreviewToolBar* self, CPoint point, TOOLINFOW* info) {
++    return self->CMFCPrintPreviewToolBar::OnToolHitTest(point, info);
+ }
+diff --git a/phase4/src/openmfc.rc b/phase4/src/openmfc.rc
+index d048904b..88d1e1bb 100644
+--- a/phase4/src/openmfc.rc
++++ b/phase4/src/openmfc.rc
+@@ -536,3 +536,56 @@ BEGIN
+     0xFEC6 "The search text was not found"
+     0xFEC7 "The replacements are too long"
+ END
++
++// Bar of the print preview, AFX_IDD_PREVIEW_TOOLBAR. The width of the buttons
++// leaves room for "One Page" and for translations.
++#define CHILD_STYLE  0x40000000L
++#define POPUP_STYLE  0x90C80080L    // WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME
++#define VIRTUAL_KEY  VIRTKEY, NOINVERT
++
++30723 DIALOG 0, 0, 370, 20
++STYLE CHILD_STYLE
++FONT 8, "MS Shell Dlg"
++BEGIN
++    PUSHBUTTON "&Print...",   0xE304,   4, 3, 48, 14
++    PUSHBUTTON "&Next Page",  0xE302,  56, 3, 48, 14
++    PUSHBUTTON "Pre&v Page",  0xE303, 108, 3, 48, 14
++    PUSHBUTTON "",            0xE301, 160, 3, 48, 14
++    PUSHBUTTON "Zoom &In",    0xE305, 212, 3, 48, 14
++    PUSHBUTTON "Zoom &Out",   0xE306, 264, 3, 48, 14
++    PUSHBUTTON "&Close",      0xE300, 316, 3, 48, 14
++END
++
++// Bar of the print preview with a toolbar or the ribbon of the feature pack,
++// IDD_AFXBAR_RES_PRINT_PREVIEW. The toolbar covers it. The preview looks for
++// the button to give it the focus; it is never seen.
++16658 DIALOG 0, 0, 370, 16
++STYLE CHILD_STYLE
++FONT 8, "MS Shell Dlg"
++BEGIN
++    PUSHBUTTON "Print", 0xE304, 0, 0, 48, 14, NOT 0x10000000L    // not WS_VISIBLE
++END
++
++// Keys of the print preview, AFX_IDR_PREVIEW_ACCEL
++30997 ACCELERATORS
++BEGIN
++    0x22, 0xE302, VIRTUAL_KEY       // Page Down
++    0x21, 0xE303, VIRTUAL_KEY       // Page Up
++    0x1B, 0xE300, VIRTUAL_KEY       // Escape
++END
++
++// Progress of a print job, AFX_IDD_PRINTDLG
++30722 DIALOG 0, 0, 200, 92
++STYLE POPUP_STYLE
++CAPTION "Printing"
++FONT 8, "MS Shell Dlg"
++BEGIN
++    LTEXT "Document:",  -1,   8,  8,  44, 9
++    LTEXT "",          201,  56,  8, 136, 9
++    LTEXT "Printer:",   -1,   8, 21,  44, 9
++    LTEXT "",          202,  56, 21, 136, 9
++    LTEXT "Port:",      -1,   8, 34,  44, 9
++    LTEXT "",          203,  56, 34, 136, 9
++    LTEXT "",          204,   8, 50, 184, 9
++    PUSHBUTTON "Cancel", 2,  75, 70,  50, 14
++END
+diff --git a/tests/build_ui_clients.py b/tests/build_ui_clients.py
+index a5984f71..609fefd3 100644
+--- a/tests/build_ui_clients.py
++++ b/tests/build_ui_clients.py
+@@ -18,7 +18,7 @@ SDK_CLIENTS = ('common_dialogs', 'app_runtime', 'property_sheets', 'internet_fil
+                'animation', 'rich_edit', 'view_stubs', 'html_editor', 'ole_dialogs', 'ole_storage', 'ole_links', 'ole_server', 'list_positions',
+                'settings_store', 'document_templates', 'document_preview', 'user_tools',
+                'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+-               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'tooltip_rebar', 'menu_images', 'tabbed_pane', 'docking_layout', 'property', 'ole_document', 'document_closing', 'dialogs', 'number_fields', 'office2003_look', 'ole_server_doc', 'pane_dialog', 'docking_windows', 'tab_group', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
++               'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'print_preview', 'rich_edit_stream', 'view_basics', 'html_edit_view', 'document_recovery', 'tooltip_rebar', 'menu_images', 'tabbed_pane', 'docking_layout', 'property', 'ole_document', 'document_closing', 'dialogs', 'number_fields', 'office2003_look', 'ole_server_doc', 'pane_dialog', 'docking_windows', 'tab_group', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d')
+ CLIENTS = SDK_CLIENTS + ('docking_stubs', 'frame_stubs', 'propertygrid_stubs', 'ribbon_stubs', 'ribbon_xml',
+                          'global_ribbon_elements_rtti_logic', 'dhtml_events')
+ 
+@@ -133,13 +133,13 @@ def main():
+                 'frame_menu', 'winapp_ex', 'context_menus', 'document_templates', 'view_stubs',
+                 'settings_store', 'user_tools',
+                 'caption_bar', 'toolbar_state', 'outlook_pane', 'ole_control_state', 'office_visuals',
+-                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'tooltip_rebar', 'menu_images', 'tabbed_pane', 'docking_layout', 'property', 'ole_document', 'document_closing', 'dialogs', 'number_fields', 'office2003_look', 'ole_server_doc', 'pane_dialog', 'docking_windows', 'tab_group', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
++                'preview_view', 'ole_ip_frames', 'mdi_frames', 'plain_objects', 'ribbon_objects', 'message_maps', 'application_basics', 'frame_docking', 'document_saving', 'class_tables', 'overrides', 'window_input', 'core_classes', 'print_preview', 'rich_edit_stream', 'view_basics', 'html_edit_view', 'document_recovery', 'tooltip_rebar', 'menu_images', 'tabbed_pane', 'docking_layout', 'property', 'ole_document', 'document_closing', 'dialogs', 'number_fields', 'office2003_look', 'ole_server_doc', 'pane_dialog', 'docking_windows', 'tab_group', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+             libs.extend(['gdiplus.lib', 'oleacc.lib'])
+         if client in ('featurepack_visual', 'office2003_look'):
+             libs.append('uxtheme.lib')
+         if client == 'sockets':
+             libs.append('ws2_32.lib')
+-        if client in ('internet_files', 'core_classes', 'tooltip_rebar', 'menu_images', 'tabbed_pane', 'docking_layout', 'property', 'ole_document', 'document_closing', 'dialogs', 'number_fields', 'office2003_look', 'ole_server_doc', 'pane_dialog', 'docking_windows', 'tab_group', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
++        if client in ('internet_files', 'core_classes', 'print_preview', 'rich_edit_stream', 'view_basics', 'html_edit_view', 'document_recovery', 'tooltip_rebar', 'menu_images', 'tabbed_pane', 'docking_layout', 'property', 'ole_document', 'document_closing', 'dialogs', 'number_fields', 'office2003_look', 'ole_server_doc', 'pane_dialog', 'docking_windows', 'tab_group', 'status_bar', 'classic_status_bar', 'classic_toolbar', 'toolbar_combo', 'toolbar_control_commands', 'toolbar_edit_box', 'toolbar_date_time', 'pane_divider', 'toolbar_buttons', 'toolbar_images', 'pane_frame', 'toolbar_edits', 'pane_container', 'pane_containers', 'dockable_pane', 'docking_manager', 'multi_pane_frame', 'dock_site', 'popup_menu', 'visual_manager', 'tabs', 'pane_docking', 'outlook_bar', 'property_set_exchange', 'exports', 'runtime_basics', 'property_grid', 'html_hosting', 'app_recovery', 'popup_menu_bar', 'tasks_pane', 'data_exchange', 'dialog_menus', 'dock_bar', 'customize_dialog', 'ribbon_info', 'officexp_look', 'frame_impl', 'toolbar', 'masked_edit', 'drawing_manager', 'base_pane', 'control_site', 'control_bars', 'splitter', 'recordset_exchange', 'direct2d'):
+             libs.append('wininet.lib')
+         if client in SDK_CLIENTS:
+             options.append('/D_AFXDLL')

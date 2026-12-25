@@ -512,7 +512,7 @@ bool ClientArea::MoveDocument(CMFCTabCtrl* from, CMFCTabCtrl* to, int index) {
     to->SetTabIcon(to->GetTabsNum() - 1, IconOf(to, *document));
     ChildAccess::RelatedGroup(*document) = to;
     if (!from->GetTabsNum()) RemoveGroup(from, false);
-    LayOutFrame();
+    if (HasGroup(to)) FitDocuments(to);
     SelectDocument(window);
     UpdateTabs(false);
     Notify(Frame(), impl__AFX_WM_ON_MOVETOTABGROUP__3IA, source, target);
@@ -529,6 +529,11 @@ void ClientArea::MoveToNewGroup(CMFCTabCtrl* from, CMFCTabCtrl* after, CRect scr
     if (!group) return;
     ::SetWindowPos(after->GetSafeHwnd(), nullptr, rest.left, rest.top, rest.Width(), rest.Height(),
         SWP_NOACTIVATE | SWP_NOZORDER);
+    if (!besides) {
+        CRect client = WindowBounds(m_hWnd);
+        client.OffsetRect(-client.left, -client.top);
+        LayOutGroups(client);
+    }
     MoveDocument(from, group, -1);
 }
 
@@ -552,7 +557,8 @@ void ClientArea::MoveToNextGroup(bool next) {
 // ---------------------------------------------------------------------------
 
 // The groups share the space in whole per cent, rounded up, and keep a minimum
-// size. The last one takes the rest.
+// size. The last one takes the rest. Groups before the first one to lay out keep
+// their size.
 void ClientArea::LayOutGroups(const CRect& bounds) {
     const auto groups = Groups();
     if (groups.empty() || m_bDisableUpdateTabs) return;
@@ -701,18 +707,20 @@ void ClientArea::EnableGroups(bool enable, const CMDITabInfo& settings) {
 void ClientArea::UpdateTabs(bool revealActive) {
     if (!m_hWnd || m_bDisableUpdateTabs || (!m_bIsMDITabbedGroup && !m_bTabIsEnabled)) return;
     HWND selected = nullptr;
-    bool layOut = m_bIsMDITabbedGroup != FALSE;
+    const int height = m_wndTab.GetTabsHeight();
     {
         const UpdateLock lock(m_bDisableUpdateTabs);    // activating a document updates the tabs, too
-        if (m_bIsMDITabbedGroup) {
-            selected = UpdateGroups();
-        } else {
-            const int height = m_wndTab.GetTabsHeight();
-            selected = UpdatePlainTabs();
-            layOut = m_wndTab.GetTabsHeight() != height || !m_wndTab.GetTabsNum();
-        }
+        selected = m_bIsMDITabbedGroup ? UpdateGroups() : UpdatePlainTabs();
     }
-    if (layOut) LayOutFrame();
+    if (m_bIsMDITabbedGroup) {
+        for (auto* group : Groups()) {
+            if (!HasGroup(group)) continue;
+            group->RecalcLayout();
+            FitDocuments(group);
+        }
+    } else if (m_wndTab.GetTabsHeight() != height || !m_wndTab.GetTabsNum()) {
+        LayOutFrame();
+    }
     SelectDocument(selected);
     if (!revealActive) return;
     int index = -1;
@@ -1714,5 +1722,8 @@ extern "C" void* MS_ABI impl__TabWndFromPoint_CMDIClientAreaWnd__AEAAPEAVCMFCTab
 
 // Symbol: ?UpdateMDITabbedGroups@CMDIClientAreaWnd@@QEAAXH@Z
 extern "C" void MS_ABI impl__UpdateMDITabbedGroups_CMDIClientAreaWnd__QEAAXH_Z(void* pThis, int visible) {
-    if (pThis && ClientArea::Of(pThis).m_bIsMDITabbedGroup) ClientArea::Of(pThis).UpdateTabs(visible != FALSE);
+    if (pThis && ClientArea::Of(pThis).m_bIsMDITabbedGroup) {
+        ClientArea::Of(pThis).UpdateTabs(visible != FALSE);
+        ClientArea::Of(pThis).LayOutFrame();
+    }
 }

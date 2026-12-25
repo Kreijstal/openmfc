@@ -187,7 +187,9 @@ extern "C" const AFX_MSGMAP* MS_ABI impl__GetThisMessageMap_CMDIChildWnd__KAPEBU
 }
 // Symbol: ?GetTrackingID@CMDIChildWnd@@UEAAIXZ
 extern "C" UINT MS_ABI impl__GetTrackingID_CMDIChildWnd__UEAAIXZ(CMDIChildWnd* pThis) {
-    return pThis && pThis->m_hWnd ? (UINT)::GetWindowLongPtrW(pThis->m_hWnd, GWLP_ID) : 0;
+    // The MDI frame shows the texts of the menu commands.
+    CMDIFrameWnd* frame = pThis->GetMDIFrame();
+    return frame ? frame->GetTrackingID() : 0;
 }
 // Symbol: ?LoadFrame@CMDIChildWnd@@UEAAHIKPEAVCWnd@@PEAUCCreateContext@@@Z
 extern "C" int MS_ABI impl__LoadFrame_CMDIChildWnd__UEAAHIKPEAVCWnd__PEAUCCreateContext___Z(

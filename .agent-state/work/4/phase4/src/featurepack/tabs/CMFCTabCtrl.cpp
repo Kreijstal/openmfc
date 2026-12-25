@@ -1667,8 +1667,8 @@ void CMFCTabCtrl::OnLButtonDown(UINT flags, CPoint point) {
     if (StartResize(point) || PressTabCloseButton(point)) return;
     const HWND control = m_hWnd;
     HandleTabMouse(WM_LBUTTONDOWN, flags, point);
-    // A click on the active tab returns to its document, too.
-    if (m_bIsMDITab && CWnd::FromHandlePermanent(control) == this && ::GetCapture() == control) ActivateMDITab();
+    // A click on the active tab or besides the tabs returns to the document, too.
+    if (m_bIsMDITab && CWnd::FromHandlePermanent(control) == this) ActivateMDITab();
 }
 
 void CMFCTabCtrl::SetTabMaxWidth(int width) {

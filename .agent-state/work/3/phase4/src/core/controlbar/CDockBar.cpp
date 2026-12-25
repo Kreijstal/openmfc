@@ -96,6 +96,7 @@ namespace {
 constexpr long controlBarClass = 2;    // AFX_WNDCONTROLBAR_REG
 constexpr int overlap = 2;             // Neighbours share their borders.
 constexpr int unlimited = 32767;
+constexpr DWORD onlyMoves = 0x0800;    // MFS_MOVEFRAME: the edges of the frame do not resize it.
 constexpr int titleLength = 260;
 
 constexpr DWORD layoutHorizontal = 0x02;
@@ -526,6 +527,12 @@ void CDockBar::SetBarInfo(const S_Ccontrolbarinfo& info, CFrameWnd* frame) {
         RemovePlaceHolder(bar);
         AdoptStyle(bar);
         m_arrBars.InsertAt(i, bar);
+        if (m_bFloating) {
+            m_dwStyle |= bar->m_dwDockStyle & CBRS_FLOAT_MULTI;
+            // The frame was created before its bars were known.
+            CFrameWnd* floating = GetParentFrame();
+            if (floating && (bar->m_dwStyle & CBRS_SIZE_DYNAMIC)) CWnd::ModifyStyle(floating->m_hWnd, onlyMoves, 0, 0);
+        }
         if (i == 1) {
             const int length = ::GetWindowTextLengthW(bar->m_hWnd);
             std::vector<wchar_t> title(length + 1);

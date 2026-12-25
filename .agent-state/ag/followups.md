@@ -46,7 +46,6 @@
 - CMFCCaptionMenuButton::ShowMenu with an OS menu also posts WM_COMMAND (Microsoft does not); menu position differs
 - CMFCVisualManager::OnDrawTask should select its font (then CMFCTasksPane need not)
 - Popup menus as a whole (batch 43 report, archived in done/43): Mfc06MsgmapSupport.cpp popupMenuBarEntries needs create, destroy, nccalcsize, ncpaint, timer, mouse and the two toolbar commands; CMFCToolBar.cpp NeedsCommonControl must drop CMFCPopupMenuBar; CMFCToolBarMenuButton::OnCalculateSize 15 px too narrow and 3 too low, OnClick must call StartPopupMenuTimer, OpenPopupMenu FALSE when open and opens for ID 0/empty submenu; CMFCPopupMenu: not deleted when closed, null menu, submenu closes its parent; CCommandManager helper for GetMenuUserImage
-- !! CDocument never calls the data recovery handler; CFrameWnd ignores it when a session ends; Exact sequences: agent report of batch 61: OnNewDocument->CreateDocumentInfo; OnIdle->GetSaveDocumentInfoOnIdle, AutosaveDocumentInfo(this,TRUE); DoSave to own path->UpdateDocumentInfo; SaveModified asks GetShutdownByRestartManager; OnCloseDocument asks it, RemoveDocumentInfo only if FALSE; WM_QUERYENDSESSION with ENDSESSION_CLOSEAPP: no SaveModified; WM_ENDSESSION: SetShutdownByRestartManager(TRUE); WM_CLOSE: AutosaveAllDocumentInfo, SaveOpenDocumentList
 - then CWinAppEx::GetRegSectionPath without a registry key must throw CInvalidArgException; GetAppRegistryKey returns a usable key without one
 - CSettingsStore::Read binary: report size when type is wrong; SaveTearOffMenus creates ControlBars-TearOff without manager; DockingPaneAndPaneDividers 8 extra bytes; CTaskDialog: expansion button and empty texts missing; AfxOleInit in console probe; OpenMfcCurrentAppID unused
 - CMenuTearOffManager::Initialize: same argument checks as EnableTearOffMenus
@@ -60,7 +59,6 @@
 - CMultiPaneFrameWnd::GetPane must call virtual GetFirstVisiblePane; its client area starts 30 px higher than Microsoft's
 - CMDIChildWndEx: docking manager has no parent frame; CDockingManager lacks the public layout (m_pParentWnd)
 - afxmfc.h: CGlobalUtils::FlipRect parameter is int nDegrees
-- !! USER VISIBLE: print preview does not exist: CView::DoPrintPreview is a stub, openmfc.rc lacks dialog 16658 (IDD_AFXBAR_RES_PRINT_PREVIEW) and AFX_IDD_PREVIEW_TOOLBAR 30723. On failure DoPrintPreview must not free the state (AFXPrintPreview does)
 - core/runtime/Globals.cpp: AfxRegisterClass notes class names only when m_bDLL; AfxRegisterWndClass must note names
 - CMFC_misc_stubs.cpp: AfxUnmergeMenus and the registration tables stayed close to the old code: rewrite by an agent that has not seen them
 - PX_VBXFontConvert: note uninitialised values in Microsoft's
@@ -144,3 +142,6 @@ CMFCToolBar::CalcFixedLayout in vertical rebar gives 25x99 instead of 33x106 for
 CMFCControlBarImpl::DrawNcArea only fills a 12 pixel strip
 Ribbon never marks a button as large for its tooltip image
 core/controlbar/CReBar.cpp: unmarked helpers with offsets and old comments, needs the same cleaning
+CView::OnActivateFrame is not called when a frame is activated; frame title updated earlier than Microsoft's; preview state hMenu null for an MDI child; preview category of the ribbon has no pictures
+View batch untested: printing to a file, OLE in-place preview, rich edit pagination on real Windows, preview toolbar at high DPI; onAfterOpenDocument in DocviewSupport.cpp/CSingleDocTemplate.cpp
+CFrameWnd::m_bFrameOwnsView is unused now; m_retailTail and +0x comments left in include/openmfc, CMFCToolBar.cpp, CHtmlEditCtrl.cpp
