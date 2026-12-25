@@ -57,13 +57,16 @@ unsigned int dispatchEntryCount = static_cast<unsigned int>(-1);     // not coun
 unsigned long dispatchStockProperties = static_cast<unsigned long>(-1);
 const AFX_DISPMAP dispatchMap = {&BaseDispatchMap, dispatchEntries, &dispatchEntryCount, &dispatchStockProperties};
 
+// A control can run code of the program that removes this or other controls.
 template<class Function>
 void ForEachSite(const COleControlContainer* container, Function function) {
     if (!container) return;
-    CPtrList::POSITION position = container->m_listSitesOrWnds.GetHeadPosition();
-    while (position != CPtrList::POSITION(nullptr)) {
-        auto* entry = static_cast<COleControlSiteOrWnd*>(container->m_listSitesOrWnds.GetNext(position));
-        if (entry && entry->m_pSite) function(entry->m_pSite);
+    const auto& list = container->m_listSitesOrWnds;
+    std::vector<void*> entries;
+    for (auto position = list.GetHeadPosition(); position != nullptr;) entries.push_back(list.GetNext(position));
+    for (void* item : entries) {
+        if (!item || list.Find(item) == nullptr) continue;
+        if (auto* site = static_cast<COleControlSiteOrWnd*>(item)->m_pSite) function(site);
     }
 }
 

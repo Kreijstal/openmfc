@@ -1,3 +1,36 @@
+From 2540f08bf41f43f4f62ccee34dbf4db5dc256964 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 06:51:45 +0000
+Subject: [PATCH] Correct embedded OLE objects and in-place frames
+
+COleClientItem merges the menus of the container during in-place activation,
+passes its accelerators, saves only changed objects and closes them in order.
+AfxOleSetEditMenu fills the menu with the verbs of the object.
+
+COleIPFrameWnd, CAsyncMonikerFile and COleConvertDialog are corrected too.
+A main frame posts WM_QUIT only where MFC does.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ include/openmfc/afxole.h                     |   65 +-
+ phase4/src/core/frame/CFrameWnd.cpp          |    4 +-
+ phase4/src/core/ole/CAsyncMonikerFile.cpp    | 1263 ++----
+ phase4/src/core/ole/COleChangeIconDialog.cpp |    8 +-
+ phase4/src/core/ole/COleClientItem.cpp       | 3894 +++++++-----------
+ phase4/src/core/ole/COleConvertDialog.cpp    |   76 +-
+ phase4/src/core/ole/COleDocument.cpp         |   40 +-
+ phase4/src/core/ole/COleIPFrameWnd.cpp       | 1303 ++----
+ phase4/src/detail/OlecoreSupport.cpp         |    7 +-
+ tests/build_ui_clients.py                    |    6 +-
+ tests/test_async_moniker_file.cpp            |  320 ++
+ tests/test_client_item.cpp                   |  389 ++
+ tests/test_in_place_frame.cpp                |  289 ++
+ 13 files changed, 3481 insertions(+), 4183 deletions(-)
+ create mode 100644 tests/test_async_moniker_file.cpp
+ create mode 100644 tests/test_client_item.cpp
+ create mode 100644 tests/test_in_place_frame.cpp
+
 diff --git a/include/openmfc/afxole.h b/include/openmfc/afxole.h
 index 89928d12..ec10fc0e 100644
 --- a/include/openmfc/afxole.h
@@ -7540,3 +7573,1022 @@ index 0bd10e34..0531fb1f 100644
              libs.append('wininet.lib')
          if client in SDK_CLIENTS:
              options.append('/D_AFXDLL')
+diff --git a/tests/test_async_moniker_file.cpp b/tests/test_async_moniker_file.cpp
+new file mode 100644
+index 00000000..d9c3f8b7
+--- /dev/null
++++ b/tests/test_async_moniker_file.cpp
+@@ -0,0 +1,320 @@
++// CAsyncMonikerFile with a bind host and a stream of the test: which events
++// arrive, what the file knows during them, how it ends, and what happens when
++// it is closed or deleted in the middle. At the end a local file is loaded.
++#include <afxwin.h>
++#include <afxole.h>
++#include <afxctl.h>
++#include <urlmon.h>
++#include <cstdarg>
++#include <cstdio>
++#include <cstring>
++#include <string>
++
++namespace {
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++std::string calls;
++void Log(const char* format, ...) {
++    char text[100];
++    va_list arguments;
++    va_start(arguments, format);
++    vsnprintf(text, sizeof(text), format, arguments);
++    va_end(arguments);
++    if (!calls.empty()) calls += ' ';
++    calls += text;
++}
++#define CHECK_LOG(expected) do { std::string log_; log_.swap(calls); if (log_ != (expected)) { \
++    ++failures; std::printf("FAIL line %d: '%s'\n", __LINE__, log_.c_str()); } } while (0)
++
++template<class Interface> struct Object : Interface {
++    LONG references = 1;
++    STDMETHODIMP QueryInterface(REFIID iid, void** object) override {
++        *object = nullptr;
++        if (iid != IID_IUnknown && iid != __uuidof(Interface)) return E_NOINTERFACE;
++        *object = this;
++        AddRef();
++        return S_OK;
++    }
++    STDMETHODIMP_(ULONG) AddRef() override { return ++references; }
++    STDMETHODIMP_(ULONG) Release() override { return --references; }
++};
++
++struct Stream final : Object<IStream> {
++    std::string data;
++    std::size_t position = 0;
++    HRESULT atEnd = E_PENDING;
++    STDMETHODIMP Read(void* buffer, ULONG size, ULONG* read) override {
++        const std::size_t count = size < data.size() - position ? size : data.size() - position;
++        std::memcpy(buffer, data.data() + position, count);
++        position += count;
++        if (read) *read = static_cast<ULONG>(count);
++        return count == size ? S_OK : atEnd;
++    }
++    STDMETHODIMP Write(const void*, ULONG, ULONG*) override { return E_NOTIMPL; }
++    STDMETHODIMP Seek(LARGE_INTEGER, DWORD, ULARGE_INTEGER*) override { return E_NOTIMPL; }
++    STDMETHODIMP SetSize(ULARGE_INTEGER) override { return E_NOTIMPL; }
++    STDMETHODIMP CopyTo(IStream*, ULARGE_INTEGER, ULARGE_INTEGER*, ULARGE_INTEGER*) override { return E_NOTIMPL; }
++    STDMETHODIMP Commit(DWORD) override { return S_OK; }
++    STDMETHODIMP Revert() override { return S_OK; }
++    STDMETHODIMP LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return E_NOTIMPL; }
++    STDMETHODIMP UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD) override { return E_NOTIMPL; }
++    STDMETHODIMP Stat(STATSTG* status, DWORD) override { std::memset(status, 0, sizeof(*status)); return S_OK; }
++    STDMETHODIMP Clone(IStream**) override { return E_NOTIMPL; }
++};
++
++struct Binding final : Object<IBinding> {
++    IBindStatusCallback* callback = nullptr;   // hears of the abort
++    STDMETHODIMP Abort() override {
++        Log("Abort");
++        if (IBindStatusCallback* target = callback) {
++            callback = nullptr;
++            target->OnStopBinding(E_ABORT, nullptr);
++        }
++        return S_OK;
++    }
++    STDMETHODIMP Suspend() override { return E_NOTIMPL; }
++    STDMETHODIMP Resume() override { return E_NOTIMPL; }
++    STDMETHODIMP SetPriority(LONG) override { return E_NOTIMPL; }
++    STDMETHODIMP GetPriority(LONG*) override { return E_NOTIMPL; }
++    STDMETHODIMP GetBindResult(CLSID*, DWORD*, LPOLESTR*, DWORD*) override { return E_NOTIMPL; }
++};
++
++// Binds nothing itself: the test sends the events to the callback.
++struct Host final : Object<IBindHost> {
++    IBindStatusCallback* callback = nullptr;
++    IStream* stream = nullptr;
++    HRESULT result = MK_S_ASYNCHRONOUS;
++    ~Host() { DropCallback(); }
++    void DropCallback() { if (callback) callback->Release(); callback = nullptr; }
++    STDMETHODIMP CreateMoniker(LPOLESTR, IBindCtx*, IMoniker** moniker, DWORD) override {
++        return ::CreateURLMoniker(nullptr, L"file:///c:/openmfc-test", moniker);
++    }
++    STDMETHODIMP MonikerBindToStorage(IMoniker*, IBindCtx*, IBindStatusCallback* target, REFIID iid, void** object) override {
++        CHECK(iid == IID_IStream);
++        DropCallback();
++        callback = target;
++        if (callback) callback->AddRef();
++        *object = nullptr;
++        if (stream && SUCCEEDED(result)) {
++            stream->AddRef();
++            *object = stream;
++        }
++        return result;
++    }
++    STDMETHODIMP MonikerBindToObject(IMoniker*, IBindCtx*, IBindStatusCallback*, REFIID, void**) override { return E_NOTIMPL; }
++};
++
++FORMATETC format = {CF_TEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_ISTREAM};
++HRESULT Send(IBindStatusCallback* callback, DWORD flags, DWORD size, IStream* stream) {
++    STGMEDIUM medium = {};
++    medium.tymed = TYMED_ISTREAM;
++    medium.pstm = stream;
++    return callback->OnDataAvailable(flags, size, &format, &medium);
++}
++
++struct File final : CAsyncMonikerFile {
++    std::string data;
++    int fail = 0;             // 1: a file error, 2: no memory
++    const char* closeIn = "";
++    bool remove = false;      // instead of closing
++
++    void Event(const char* name) {
++        Log("%s", name);
++        if (fail == 1) AfxThrowFileException(CFileException::accessDenied);
++        if (fail == 2) AfxThrowMemoryException();
++        if (std::strcmp(name, closeIn)) return;
++        if (remove) delete this;
++        else Close();
++    }
++    void OnStartBinding() override { CHECK(GetBinding()); Event("Start"); }
++    void OnProgress(ULONG progress, ULONG maximum, ULONG status, LPCTSTR text) override {
++        CHECK(progress == 1 && maximum == 2 && status == 3 && text && !wcscmp(text, L"text"));
++        Event("Progress");
++    }
++    void OnLowResource() override { Event("Low"); }
++    void OnDataAvailable(DWORD size, DWORD flags) override {
++        CHECK(GetFormatEtc() == &format);
++        Log("Data%lu,%lu", size, flags);
++        char buffer[4];
++        for (UINT count; (count = Read(buffer, sizeof(buffer))) != 0;) data.append(buffer, count);
++    }
++    void OnStopBinding(HRESULT result, LPCTSTR error) override {
++        CHECK(m_bStopBindingReceived);
++        Log("Stop%08lx%s", static_cast<ULONG>(result), error ? "text" : "");
++        CAsyncMonikerFile::OnStopBinding(result, error);
++        if (!std::strcmp(closeIn, "Stop")) Close();
++    }
++};
++
++void TestEvents() {
++    Host host;
++    Stream stream;
++    Binding binding;
++    CFileException error;
++    File file;
++    CHECK(!file.GetBinding() && !file.GetFormatEtc() && !file.GetStream());
++    file.Close();
++    CHECK(file.Open(L"test:address", &host, &error) && error.m_cause == CFileException::none);
++    CHECK(file.GetMoniker() && !file.GetStream() && host.callback);
++    IBindStatusCallback* callback = host.callback;
++    if (!callback) return;
++
++    BINDINFO info = {};
++    DWORD flags = 0;
++    LONG priority = 7;
++    CHECK(callback->GetBindInfo(&flags, &info) == E_INVALIDARG);
++    info.cbSize = sizeof(info);
++    CHECK(callback->GetBindInfo(&flags, &info) == S_OK && flags == (BINDF_ASYNCHRONOUS | BINDF_ASYNCSTORAGE));
++    CHECK(callback->GetPriority(&priority) == S_OK && priority == THREAD_PRIORITY_NORMAL);
++    CHECK(callback->GetPriority(nullptr) == E_POINTER && callback->OnStartBinding(0, nullptr) == E_POINTER);
++    CHECK(callback->OnStartBinding(0, &binding) == S_OK && file.GetBinding() == &binding && binding.references == 2);
++    CHECK(callback->OnProgress(1, 2, 3, L"text") == S_OK && callback->OnLowResource(0) == S_OK);
++    CHECK(FAILED(callback->OnObjectAvailable(IID_IUnknown, &binding)));
++    CHECK_LOG("Start Progress Low");
++
++    // The data comes in pieces; its end is not an error before the last one.
++    stream.data = "first part";
++    CHECK(Send(callback, BSCF_FIRSTDATANOTIFICATION, 10, &stream) == S_OK && file.data == "first part");
++    CHECK(file.GetStream() == &stream && !file.GetFormatEtc());
++    stream.data += ", second part";
++    CHECK(Send(callback, BSCF_LASTDATANOTIFICATION, 23, &stream) == S_OK && file.data == "first part, second part");
++    CHECK_LOG("Data10,1 Data23,4");
++    stream.atEnd = E_FAIL;
++    char byte;
++    try {
++        file.Read(&byte, 1);
++        CHECK(!"an error of the stream");
++    } catch (CFileException* problem) {
++        CHECK(problem->m_cause == CFileException::genericException);
++        problem->Delete();
++    }
++
++    CHECK(callback->OnStopBinding(S_OK, L"ready") == S_OK);
++    CHECK_LOG("Stop00000000text");
++    CHECK(callback->OnProgress(1, 2, 3, L"text") == E_FAIL && file.GetStream() == &stream);
++    file.Close();
++    CHECK_LOG("");   // nothing to abort any more
++    CHECK(!file.GetStream() && !file.GetMoniker() && !file.GetBinding());
++    CHECK(stream.references == 1 && binding.references == 1);
++    calls.clear();
++}
++
++void TestErrors() {
++    // Exceptions in an event do not get to the server.
++    for (int fail = 1; fail <= 2; ++fail) {
++        Host host;
++        Binding binding;
++        File file;
++        CHECK(file.Open(L"test:address", &host));
++        file.fail = fail;
++        const HRESULT expected = fail == 1 ? E_UNEXPECTED : E_OUTOFMEMORY;
++        CHECK(host.callback && host.callback->OnStartBinding(0, &binding) == expected);
++        CHECK(host.callback && host.callback->OnLowResource(0) == expected);
++    }
++    // A bind host that fails, and an error object that still has an error.
++    Host host;
++    File file;
++    CFileException error;
++    host.result = STG_E_FILENOTFOUND;
++    CHECK(!file.Open(L"test:address", &host, &error) && error.m_cause == CFileException::fileNotFound);
++    host.result = MK_S_ASYNCHRONOUS;
++    CHECK(!file.Open(L"test:address", &host, &error));
++    CHECK(file.Open(L"test:address", &host, nullptr));
++    // The stream may also be there at once.
++    Stream stream;
++    stream.data = "now";
++    host.stream = &stream;
++    host.result = S_OK;
++    char buffer[3];
++    CHECK(file.Open(L"test:address", &host) && file.Read(buffer, 3) == 3 && !std::memcmp(buffer, "now", 3));
++    file.Close();
++    CHECK(stream.references == 1);
++    calls.clear();
++}
++
++void TestEnd() {
++    // Closing stops the transfer, and the file still hears that.
++    for (const bool answer : {false, true}) {
++        Host host;
++        Binding binding;
++        File file;
++        CHECK(file.Open(L"test:address", &host) && host.callback && host.callback->OnStartBinding(0, &binding) == S_OK);
++        if (answer) binding.callback = host.callback;
++        file.Close();
++        CHECK_LOG(answer ? "Start Abort Stop80004004" : "Start Abort");
++        CHECK(binding.references == 1 && host.callback && host.callback->OnLowResource(0) == E_FAIL);
++    }
++    // Closed or deleted during an event.
++    for (const bool remove : {false, true}) for (const char* event : {"Start", "Progress", "Low"}) {
++        Host host;
++        Binding binding;
++        auto* file = new File;
++        CHECK(file->Open(L"test:address", &host));
++        file->closeIn = event;
++        file->remove = remove;
++        host.callback->OnStartBinding(0, &binding);
++        host.callback->OnProgress(1, 2, 3, L"text");
++        host.callback->OnLowResource(0);
++        CHECK(host.callback->OnLowResource(0) == E_FAIL && binding.references == 1);
++        if (!remove) {
++            CHECK(!file->GetBinding() && !file->GetMoniker());
++            delete file;
++        }
++        calls.clear();
++    }
++    Host host;
++    File file;
++    file.closeIn = "Stop";
++    CHECK(file.Open(L"test:address", &host) && host.callback->OnStopBinding(S_OK, nullptr) == S_OK && !file.GetMoniker());
++    calls.clear();
++}
++
++struct Path final : CDataPathProperty {
++    std::string data;
++    bool stopped = false;
++    void OnDataAvailable(DWORD, DWORD) override {
++        char buffer[1000];
++        for (UINT count; (count = Read(buffer, sizeof(buffer))) != 0;) data.append(buffer, count);
++    }
++    void OnStopBinding(HRESULT result, LPCTSTR error) override {
++        stopped = true;
++        CDataPathProperty::OnStopBinding(result, error);
++    }
++};
++
++void TestLocalFile() {
++    wchar_t folder[MAX_PATH], name[MAX_PATH];
++    ::GetTempPathW(MAX_PATH, folder);
++    CHECK(::GetTempFileNameW(folder, L"omf", 0, name));
++    std::string content;
++    for (int i = 0; i < 200000; ++i) content += static_cast<char>('a' + i % 23);
++    try {
++        CFile file(name, CFile::modeCreate | CFile::modeWrite);
++        file.Write(content.data(), static_cast<UINT>(content.size()));
++    } catch (CException* error) {
++        CHECK(!"the file can be written");
++        error->Delete();
++    }
++    Path path;
++    CHECK(path.Open(CString(L"file:///") + name));
++    for (int i = 0; i < 200 && !path.stopped; ++i) {
++        for (MSG message; ::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE);) ::DispatchMessage(&message);
++        ::Sleep(5);
++    }
++    CHECK(path.stopped && path.data == content);
++    path.Close();
++    ::DeleteFileW(name);
++}
++}  // namespace
++
++int main() {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) && AfxOleInit());
++    TestEvents();
++    TestErrors();
++    TestEnd();
++    TestLocalFile();
++    std::printf(failures ? "asynchronous files: %d failures\n" : "asynchronous files: ok\n", failures);
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_client_item.cpp b/tests/test_client_item.cpp
+new file mode 100644
+index 00000000..2cb3f094
+--- /dev/null
++++ b/tests/test_client_item.cpp
+@@ -0,0 +1,389 @@
++// COleClientItem with its default behaviour: an object that is active in place
++// in an SDI and in an MDI application gets the menus, the accelerators and the
++// borders of the container, and everything is given back afterwards. Also what
++// is saved of an object, and the numbers of the items.
++#include <afxwin.h>
++#include <afxole.h>
++#include <afxpriv.h>
++#include <cstdarg>
++#include <cstdio>
++#include <string>
++#include <type_traits>
++
++namespace {
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++std::string calls;
++void Log(const char* text) {
++    if (!calls.empty()) calls += ' ';
++    calls += text;
++}
++#define CHECK_LOG(expected) do { std::string log_; log_.swap(calls); if (log_ != (expected)) { \
++    ++failures; std::printf("FAIL line %d: '%s'\n", __LINE__, log_.c_str()); } } while (0)
++
++struct Application : CWinApp {} app;
++
++// "Edit|View|-|Object": popups with these names, and separators.
++HMENU MakeMenu(const std::wstring& names) {
++    HMENU menu = ::CreateMenu();
++    for (std::size_t start = 0, end; start <= names.size(); start = end + 1) {
++        end = (names.find(L'|', start) == std::wstring::npos) ? names.size() : names.find(L'|', start);
++        const std::wstring name = names.substr(start, end - start);
++        if (name == L"-") ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
++        else {
++            HMENU popup = ::CreatePopupMenu();
++            ::AppendMenuW(popup, MF_STRING, 100, L"Command");
++            ::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(popup), name.c_str());
++        }
++    }
++    return menu;
++}
++std::wstring Names(HMENU menu) {
++    std::wstring result;
++    for (int i = 0; menu && i < ::GetMenuItemCount(menu); ++i) {
++        wchar_t text[40] = L"";
++        const bool separator = (::GetMenuState(menu, i, MF_BYPOSITION) & (MF_SEPARATOR | MF_POPUP)) == MF_SEPARATOR;
++        ::GetMenuStringW(menu, i, text, 40, MF_BYPOSITION);
++        if (i) result += L'|';
++        result += separator ? L"-" : text;
++    }
++    return result;
++}
++
++// --- The object -------------------------------------------------------------
++
++struct Server final : IOleObject, IPersistStorage, IDataObject, IViewObject2, IOleInPlaceObject, IOleInPlaceActiveObject {
++    LONG references = 1;
++    IOleClientSite* site = nullptr;
++    IOleInPlaceFrame* frame = nullptr;
++    IOleInPlaceUIWindow* document = nullptr;
++    OLEINPLACEFRAMEINFO information = {};
++    OLEMENUGROUPWIDTHS widths = {};
++    RECT position = {}, clip = {};
++    HMENU shared = nullptr, own = nullptr;
++    HOLEMENU descriptor = nullptr;
++    HWND window = nullptr;
++    bool active = false, hasView = true;
++    HRESULT dirty = S_OK;
++    int saves = 0;
++
++    STDMETHODIMP QueryInterface(REFIID iid, void** object) override {
++        if (iid == IID_IUnknown || iid == IID_IOleObject) *object = static_cast<IOleObject*>(this);
++        else if (iid == IID_IPersist || iid == IID_IPersistStorage) *object = static_cast<IPersistStorage*>(this);
++        else if (iid == IID_IDataObject) *object = static_cast<IDataObject*>(this);
++        else if (hasView && (iid == IID_IViewObject || iid == IID_IViewObject2)) *object = static_cast<IViewObject2*>(this);
++        else if (iid == IID_IOleWindow || iid == IID_IOleInPlaceObject) *object = static_cast<IOleInPlaceObject*>(this);
++        else if (iid == IID_IOleInPlaceActiveObject) *object = static_cast<IOleInPlaceActiveObject*>(this);
++        else { *object = nullptr; return E_NOINTERFACE; }
++        AddRef();
++        return S_OK;
++    }
++    STDMETHODIMP_(ULONG) AddRef() override { return ++references; }
++    STDMETHODIMP_(ULONG) Release() override { return --references; }
++
++    void Activate() {
++        IOleInPlaceSite* place = nullptr;
++        if (active || !site || FAILED(site->QueryInterface(IID_IOleInPlaceSite, reinterpret_cast<void**>(&place)))) return;
++        CHECK(place->CanInPlaceActivate() == S_OK);
++        HWND parent = nullptr;
++        CHECK(place->GetWindow(&parent) == S_OK && parent);
++        window = ::CreateWindowW(L"STATIC", L"", WS_CHILD, 0, 0, 50, 50, parent, nullptr, nullptr, nullptr);
++        CHECK(place->OnInPlaceActivate() == S_OK && place->OnUIActivate() == S_OK);
++        information.cb = sizeof(information);
++        CHECK(place->GetWindowContext(&frame, &document, &position, &clip, &information) == S_OK && frame);
++        place->Release();
++        active = true;
++        if (!frame) return;
++        frame->SetActiveObject(this, L"Object");
++        // A server puts its menus into the groups that the container leaves free.
++        shared = ::CreateMenu();
++        widths = {};
++        CHECK(frame->InsertMenus(shared, &widths) == S_OK);
++        CHECK(widths.width[1] == 0 && widths.width[3] == 0 && widths.width[5] == 0);
++        own = MakeMenu(L"Edit|Object");
++        ::InsertMenuW(shared, widths.width[0], MF_BYPOSITION | MF_POPUP,
++                      reinterpret_cast<UINT_PTR>(::GetSubMenu(own, 0)), L"Edit");
++        ::InsertMenuW(shared, widths.width[0] + 1 + widths.width[2], MF_BYPOSITION | MF_POPUP,
++                      reinterpret_cast<UINT_PTR>(::GetSubMenu(own, 1)), L"Object");
++        widths.width[1] = widths.width[3] = 1;
++        descriptor = ::OleCreateMenuDescriptor(shared, &widths);
++        CHECK(descriptor && frame->SetMenu(shared, descriptor, window) == S_OK);
++        const BORDERWIDTHS border = {3, 4, 5, 6};
++        CHECK(frame->SetBorderSpace(&border) == S_OK);
++    }
++    void Deactivate() {
++        if (!active) return;
++        active = false;
++        IOleInPlaceSite* place = nullptr;
++        CHECK(site && SUCCEEDED(site->QueryInterface(IID_IOleInPlaceSite, reinterpret_cast<void**>(&place))));
++        if (frame) {
++            CHECK(frame->SetMenu(nullptr, nullptr, nullptr) == S_OK);
++            ::RemoveMenu(shared, widths.width[0] + 1 + widths.width[2], MF_BYPOSITION);
++            ::RemoveMenu(shared, widths.width[0], MF_BYPOSITION);
++            CHECK(frame->RemoveMenus(shared) == S_OK && ::GetMenuItemCount(shared) == 0);
++            ::OleDestroyMenuDescriptor(descriptor);
++            ::DestroyMenu(shared);
++            ::DestroyMenu(own);
++            frame->SetActiveObject(nullptr, nullptr);
++        }
++        if (place) place->OnUIDeactivate(FALSE);
++        ::DestroyWindow(window);
++        window = nullptr;
++        if (place) {
++            place->OnInPlaceDeactivate();
++            place->Release();
++        }
++        if (frame) frame->Release();
++        if (document) document->Release();
++        frame = nullptr;
++        document = nullptr;
++    }
++
++    STDMETHODIMP DoVerb(LONG, LPMSG, IOleClientSite*, LONG, HWND, LPCRECT) override { Activate(); return S_OK; }
++    STDMETHODIMP Close(DWORD option) override { Log(option == OLECLOSE_NOSAVE ? "Close" : "CloseAndSave"); Deactivate(); return S_OK; }
++    STDMETHODIMP SetClientSite(IOleClientSite* client) override { site = client; return S_OK; }   // a part of the item
++    STDMETHODIMP GetClientSite(IOleClientSite** client) override { *client = site; if (site) site->AddRef(); return S_OK; }
++    STDMETHODIMP SetHostNames(LPCOLESTR, LPCOLESTR) override { return S_OK; }
++    STDMETHODIMP SetMoniker(DWORD, IMoniker*) override { return S_OK; }
++    STDMETHODIMP GetMoniker(DWORD, DWORD, IMoniker**) override { return E_NOTIMPL; }
++    STDMETHODIMP InitFromData(IDataObject*, BOOL, DWORD) override { return E_NOTIMPL; }
++    STDMETHODIMP GetClipboardData(DWORD, IDataObject**) override { return E_NOTIMPL; }
++    STDMETHODIMP EnumVerbs(IEnumOLEVERB**) override { return E_NOTIMPL; }
++    STDMETHODIMP Update() override { return S_OK; }
++    STDMETHODIMP IsUpToDate() override { return S_OK; }
++    STDMETHODIMP GetUserClassID(CLSID* id) override { *id = CLSID_NULL; return S_OK; }
++    STDMETHODIMP GetUserType(DWORD, LPOLESTR*) override { return E_NOTIMPL; }
++    STDMETHODIMP SetExtent(DWORD, SIZEL*) override { return S_OK; }
++    STDMETHODIMP GetExtent(DWORD, SIZEL* size) override { size->cx = size->cy = 1000; return S_OK; }
++    STDMETHODIMP Advise(IAdviseSink*, DWORD* connection) override { *connection = 1; return S_OK; }
++    STDMETHODIMP Unadvise(DWORD) override { return S_OK; }
++    STDMETHODIMP EnumAdvise(IEnumSTATDATA**) override { return E_NOTIMPL; }
++    STDMETHODIMP GetMiscStatus(DWORD, DWORD* status) override { *status = 0; return S_OK; }
++    STDMETHODIMP SetColorScheme(LOGPALETTE*) override { return E_NOTIMPL; }
++
++    STDMETHODIMP GetClassID(CLSID* id) override { *id = CLSID_NULL; return S_OK; }
++    STDMETHODIMP IsDirty() override { return dirty; }
++    STDMETHODIMP InitNew(IStorage*) override { return S_OK; }
++    STDMETHODIMP Load(IStorage*) override { return S_OK; }
++    STDMETHODIMP Save(IStorage*, BOOL) override { ++saves; return S_OK; }
++    STDMETHODIMP SaveCompleted(IStorage*) override { return S_OK; }
++    STDMETHODIMP HandsOffStorage() override { return S_OK; }
++
++    STDMETHODIMP GetData(FORMATETC*, STGMEDIUM*) override { return DV_E_FORMATETC; }
++    STDMETHODIMP GetDataHere(FORMATETC*, STGMEDIUM*) override { return DV_E_FORMATETC; }
++    STDMETHODIMP QueryGetData(FORMATETC*) override { return DV_E_FORMATETC; }
++    STDMETHODIMP GetCanonicalFormatEtc(FORMATETC*, FORMATETC*) override { return E_NOTIMPL; }
++    STDMETHODIMP SetData(FORMATETC*, STGMEDIUM*, BOOL) override { return E_NOTIMPL; }
++    STDMETHODIMP EnumFormatEtc(DWORD, IEnumFORMATETC**) override { return E_NOTIMPL; }
++    STDMETHODIMP DAdvise(FORMATETC*, DWORD, IAdviseSink*, DWORD*) override { return E_NOTIMPL; }
++    STDMETHODIMP DUnadvise(DWORD) override { return E_NOTIMPL; }
++    STDMETHODIMP EnumDAdvise(IEnumSTATDATA**) override { return E_NOTIMPL; }
++
++    STDMETHODIMP Draw(DWORD, LONG, void*, DVTARGETDEVICE*, HDC, HDC, LPCRECTL, LPCRECTL, BOOL(STDMETHODCALLTYPE*)(ULONG_PTR), ULONG_PTR) override { return S_OK; }
++    STDMETHODIMP GetColorSet(DWORD, LONG, void*, DVTARGETDEVICE*, HDC, LOGPALETTE**) override { return E_NOTIMPL; }
++    STDMETHODIMP Freeze(DWORD, LONG, void*, DWORD*) override { return E_NOTIMPL; }
++    STDMETHODIMP Unfreeze(DWORD) override { return E_NOTIMPL; }
++    STDMETHODIMP SetAdvise(DWORD, DWORD, IAdviseSink*) override { return S_OK; }
++    STDMETHODIMP GetAdvise(DWORD*, DWORD*, IAdviseSink** sink) override { if (sink) *sink = nullptr; return S_OK; }
++    STDMETHODIMP GetExtent(DWORD, LONG, DVTARGETDEVICE*, LPSIZEL size) override { size->cx = size->cy = 1000; return S_OK; }
++
++    STDMETHODIMP GetWindow(HWND* result) override { *result = window; return window ? S_OK : E_FAIL; }
++    STDMETHODIMP ContextSensitiveHelp(BOOL) override { return S_OK; }
++    STDMETHODIMP InPlaceDeactivate() override { Log("InPlaceDeactivate"); Deactivate(); return S_OK; }
++    STDMETHODIMP UIDeactivate() override { return S_OK; }
++    STDMETHODIMP SetObjectRects(LPCRECT, LPCRECT) override { return S_OK; }
++    STDMETHODIMP ReactivateAndUndo() override { return E_NOTIMPL; }
++    STDMETHODIMP TranslateAccelerator(LPMSG) override { return S_FALSE; }
++    STDMETHODIMP OnFrameWindowActivate(BOOL) override { return S_OK; }
++    STDMETHODIMP OnDocWindowActivate(BOOL) override { return S_OK; }
++    STDMETHODIMP ResizeBorder(LPCRECT, IOleInPlaceUIWindow*, BOOL) override { return S_OK; }
++    STDMETHODIMP EnableModeless(BOOL) override { return S_OK; }
++};
++}  // namespace
++
++// --- The container ------------------------------------------------------------
++
++struct Item final : COleClientItem {
++    DECLARE_SERIAL(Item)
++    using COleClientItem::m_nItemState;
++    explicit Item(COleDocument* document = nullptr) : COleClientItem(document) {}
++    void OnGetItemPosition(CRect& position) override { position.SetRect(10, 20, 60, 70); }
++    BOOL Insert(Server& server) {
++        m_dwItemNumber = GetNewItemNumber();
++        GetItemStorage();
++        m_lpObject = &server;
++        server.AddRef();
++        server.SetClientSite(GetClientSite());
++        return FinishCreate(S_OK);
++    }
++};
++IMPLEMENT_SERIAL(Item, COleClientItem, 0)
++
++struct Document final : COleDocument {
++    DECLARE_DYNCREATE(Document)
++    using COleDocument::m_dwNextItemNumber;
++    Document() { m_bAutoDelete = FALSE; }
++    ~Document() override = default;
++    BOOL SaveModified() override { return TRUE; }
++};
++IMPLEMENT_DYNCREATE(Document, COleDocument)
++
++struct View final : CView {
++    DECLARE_DYNCREATE(View)
++    void OnDraw(CDC*) override {}
++};
++IMPLEMENT_DYNCREATE(View, CView)
++
++namespace {
++struct Template final : CSingleDocTemplate {
++    Template() : CSingleDocTemplate(1, RUNTIME_CLASS(Document), RUNTIME_CLASS(CFrameWnd), RUNTIME_CLASS(View)) {
++        ACCEL keys[] = {{FVIRTKEY, VK_F8, 100}, {FVIRTKEY, VK_F9, 101}};
++        m_hAccelInPlace = ::CreateAcceleratorTableW(keys, 2);
++        m_hMenuInPlace = MakeMenu(L"File|-|Container|-|Window");
++    }
++};
++
++const wchar_t menuOfMain[] = L"File|Window", menuOfChild[] = L"File|Child|Window";
++
++template<class Base> struct MainFrame final : Base {
++    using CFrameWnd::m_hMenuDefault;
++    BOOL PreCreateWindow(CREATESTRUCT& create) override {
++        if (!create.hMenu) create.hMenu = MakeMenu(menuOfMain);
++        return Base::PreCreateWindow(create);
++    }
++};
++
++void Idle(CFrameWnd* frame) { frame->SendMessage(WM_IDLEUPDATECMDUI, TRUE, 0); }
++
++// child is null in an SDI application.
++void TestActivation(CFrameWnd* main, CFrameWnd* child, Document* document, View* view) {
++    Server server;
++    auto* item = new Item(document);
++    CHECK(item->Insert(server) && item->m_nItemState == COleClientItem::loadedState);
++    CDocTemplate* source = document->GetDocTemplate();
++    const RECT none = {}, border = {3, 4, 5, 6};
++
++    for (int round = 0; round < 2; ++round) {
++        CHECK(item->DoVerb(OLEIVERB_SHOW, view));
++        CHECK(item->m_nItemState == COleClientItem::activeUIState && document->GetInPlaceActiveItem(view) == item);
++        CHECK(item->GetInPlaceWindow() && item->GetInPlaceWindow()->m_hWnd == server.window);
++        CHECK(!server.document == !child);
++        CHECK(server.position.left == 10 && server.position.bottom == 70 && server.clip.right > 0);
++
++        // The accelerators are those that the template has for this time.
++        CHECK(server.information.haccel == source->m_hAccelInPlace && server.information.cAccelEntries == 2);
++        CHECK(!server.information.fMDIApp == !child && server.information.hwndFrame == main->m_hWnd);
++
++        // The menus of both sides alternate, and the frame shows them.
++        CHECK(server.widths.width[0] == 1 && server.widths.width[2] == 1 && server.widths.width[4] == 1);
++        CHECK(Names(server.shared) == L"File|Edit|Container|Object|Window");
++        Idle(main);
++        CHECK(Names(::GetMenu(main->m_hWnd)) == L"File|Edit|Container|Object|Window");
++        CHECK(::EqualRect(main->m_rectBorder, &border));
++        CHECK(view->GetStyle() & WS_CLIPCHILDREN);
++
++        // Everything is given back.
++        calls.clear();
++        if (round) item->Close();
++        else item->Deactivate();
++        CHECK_LOG(round ? "CloseAndSave" : "InPlaceDeactivate");
++        CHECK(!server.active && item->m_nItemState == COleClientItem::loadedState && !item->GetInPlaceWindow());
++        CHECK(!document->GetInPlaceActiveItem(view) && ::EqualRect(main->m_rectBorder, &none));
++        Idle(main);
++        CHECK(Names(::GetMenu(main->m_hWnd)) == (child ? menuOfChild : menuOfMain));
++        CHECK(Names(source->m_hMenuInPlace) == L"File|-|Container|-|Window");
++        CHECK(::GetMenuItemCount(::GetSubMenu(source->m_hMenuInPlace, 2)) == 1);
++    }
++
++    // The document is asked before, so nothing is saved when it closes.
++    CHECK(item->DoVerb(OLEIVERB_SHOW, view) && server.active);
++    calls.clear();
++    document->PreCloseFrame(child ? child : main);
++    CHECK_LOG("InPlaceDeactivate Close");
++    CHECK(!server.active && item->m_nItemState == COleClientItem::loadedState);
++    item->Delete();
++    CHECK(server.references == 1);
++    calls.clear();
++}
++
++template<class Main, class Child> void TestFrames() {
++    auto* files = new Template;
++    app.AddDocTemplate(files);
++    auto* document = new Document;
++    files->AddDocument(document);
++    CCreateContext context;
++    context.m_pCurrentDoc = document;
++    context.m_pNewViewClass = RUNTIME_CLASS(View);
++    auto* main = new MainFrame<Main>;
++    CFrameWnd* child = nullptr;
++    const bool multiple = std::is_base_of_v<CMDIFrameWnd, Main>;
++    CHECK(main->Create(nullptr, L"Main", WS_OVERLAPPEDWINDOW, CRect(0, 0, 500, 400), nullptr, nullptr, 0,
++                       multiple ? nullptr : &context));
++    main->m_hMenuDefault = ::GetMenu(main->m_hWnd);
++    if constexpr (std::is_base_of_v<CMDIFrameWnd, Main>) {
++        auto* window = new Child;
++        window->SetHandles(MakeMenu(menuOfChild), nullptr);
++        CHECK(window->Create(nullptr, L"Child", WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, CRect(0, 0, 300, 200), main, &context));
++        main->MDIActivate(window);
++        child = window;
++    }
++    app.m_pMainWnd = main;
++    POSITION position = document->GetFirstViewPosition();
++    auto* view = static_cast<View*>(document->GetNextView(position));
++    (child ? child : main)->SetActiveView(view);
++    TestActivation(main, child, document, view);
++    app.m_pMainWnd = nullptr;
++    main->DestroyWindow();
++    delete document;
++}
++
++void Store(Document& document, CMemFile& file) {
++    CArchive archive(&file, CArchive::store);
++    archive.m_pDocument = &document;
++    archive.m_bForceFlat = TRUE;
++    document.Serialize(archive);
++}
++
++void TestSaving() {
++    Server server, other;
++    auto* document = new Document;
++    auto* first = new Item(document);
++    auto* second = new Item(document);
++    CHECK(first->Insert(server) && second->Insert(other) && first->m_dwItemNumber == 1 && second->m_dwItemNumber == 2);
++
++    // An object is saved if it says that it has changed; an error is no change.
++    server.saves = other.saves = 0;
++    other.dirty = S_FALSE;
++    CMemFile file;
++    Store(*document, file);
++    CHECK(server.saves == 1 && other.saves == 0);
++    other.dirty = E_FAIL;
++    CMemFile again;
++    Store(*document, again);
++    CHECK(server.saves == 2 && other.saves == 0);
++    CHECK(document->m_dwNextItemNumber == 3);
++
++    first->Delete();
++    second->Delete();
++    CHECK(server.references == 1 && other.references == 1);
++
++    // An object that cannot be drawn is no item.
++    other.hasView = false;
++    auto* bad = new Item(document);
++    CHECK(!bad->Insert(other) && !bad->m_lpObject);
++    bad->Delete();
++    CHECK(other.references == 1);
++    delete document;
++}
++}  // namespace
++
++int main() {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) && AfxOleInit());
++    TestFrames<CFrameWnd, CFrameWnd>();
++    TestFrames<CMDIFrameWnd, CMDIChildWnd>();
++    TestSaving();
++    std::printf(failures ? "client items: %d failures\n" : "client items: ok\n", failures);
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_in_place_frame.cpp b/tests/test_in_place_frame.cpp
+new file mode 100644
+index 00000000..7825e8a6
+--- /dev/null
++++ b/tests/test_in_place_frame.cpp
+@@ -0,0 +1,289 @@
++// COleIPFrameWnd without a running server: the frame of an object that is
++// active in place lies around the object, whatever bars and borders it has,
++// shares its menus with the container and uses the container's status bar and
++// accelerators, and its bars can be in the windows of the container.
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxole.h>
++#include <afxdocob.h>
++#include <afxpriv.h>
++#include <cstdio>
++#include <initializer_list>
++#include <string>
++
++namespace {
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++struct Application : CWinApp {} app;
++
++HMENU MakeMenu(std::initializer_list<const wchar_t*> names) {
++    HMENU menu = ::CreateMenu();
++    for (const wchar_t* name : names) {
++        if (!*name) {
++            ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
++            continue;
++        }
++        HMENU popup = ::CreatePopupMenu();
++        ::AppendMenuW(popup, MF_STRING, 100, L"Command");
++        ::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(popup), name);
++    }
++    return menu;
++}
++std::wstring Names(HMENU menu) {
++    std::wstring result;
++    for (int i = 0; menu && i < ::GetMenuItemCount(menu); ++i) {
++        wchar_t text[40] = L"";
++        ::GetMenuStringW(menu, i, text, 40, MF_BYPOSITION);
++        result += text;
++        result += L'|';
++    }
++    return result;
++}
++
++// The window of a container.
++struct Container final : IOleInPlaceFrame {
++    LONG references = 1;
++    HRESULT insert = S_OK, accelerator = S_FALSE;
++    std::wstring status;
++    int keys = 0, removals = 0;
++    STDMETHODIMP QueryInterface(REFIID, void** object) override { *object = nullptr; return E_NOINTERFACE; }
++    STDMETHODIMP_(ULONG) AddRef() override { return ++references; }
++    STDMETHODIMP_(ULONG) Release() override { return --references; }
++    STDMETHODIMP GetWindow(HWND*) override { return E_FAIL; }
++    STDMETHODIMP ContextSensitiveHelp(BOOL) override { return S_OK; }
++    STDMETHODIMP GetBorder(LPRECT) override { return E_NOTIMPL; }
++    STDMETHODIMP RequestBorderSpace(LPCBORDERWIDTHS) override { return S_OK; }
++    STDMETHODIMP SetBorderSpace(LPCBORDERWIDTHS) override { return S_OK; }
++    STDMETHODIMP SetActiveObject(IOleInPlaceActiveObject*, LPCOLESTR) override { return S_OK; }
++    STDMETHODIMP InsertMenus(HMENU menu, LPOLEMENUGROUPWIDTHS widths) override {
++        if (FAILED(insert)) return insert;
++        ::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(::CreatePopupMenu()), L"File");
++        ::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(::CreatePopupMenu()), L"Window");
++        widths->width[0] = widths->width[4] = 1;
++        return S_OK;
++    }
++    STDMETHODIMP SetMenu(HMENU, HOLEMENU, HWND) override { return S_OK; }
++    STDMETHODIMP RemoveMenus(HMENU menu) override {
++        ++removals;
++        CHECK(Names(menu) == L"File|Window|");   // without the menus of the object
++        while (::DeleteMenu(menu, 0, MF_BYPOSITION)) {}
++        return S_OK;
++    }
++    STDMETHODIMP SetStatusText(LPCOLESTR text) override { status = text ? text : L""; return S_OK; }
++    STDMETHODIMP EnableModeless(BOOL) override { return S_OK; }
++    STDMETHODIMP TranslateAccelerator(LPMSG, WORD) override { ++keys; return accelerator; }
++};
++
++struct ToolBar final : CToolBar {
++    int updates = 0;
++    void OnUpdateCmdUI(CFrameWnd*, BOOL) override { ++updates; }
++};
++}  // namespace
++
++struct View final : CView {
++    DECLARE_DYNCREATE(View)
++    void OnDraw(CDC*) override {}
++};
++IMPLEMENT_DYNCREATE(View, CView)
++
++struct Document final : COleServerDoc {
++    DECLARE_DYNCREATE(Document)
++    int closed = 0;
++    Document() { m_bAutoDelete = FALSE; }
++    ~Document() override = default;
++    COleServerItem* OnGetEmbeddedItem() override { return nullptr; }
++    void OnCloseDocument() override { ++closed; }
++};
++IMPLEMENT_DYNCREATE(Document, COleServerDoc)
++
++namespace {
++struct Frame final : COleIPFrameWnd {
++    using COleIPFrameWnd::m_frameInfo;
++    using COleIPFrameWnd::m_hOleMenu;
++    using COleIPFrameWnd::m_hSharedMenu;
++    using COleIPFrameWnd::m_lpFrame;
++    using COleIPFrameWnd::m_menuWidths;
++    using COleIPFrameWnd::m_pMainFrame;
++    using COleIPFrameWnd::m_rectClip;
++    using COleIPFrameWnd::m_rectPos;
++    using COleIPFrameWnd::BuildSharedMenu;
++    using COleIPFrameWnd::DestroySharedMenu;
++    int layouts = 0;
++    CRect requested;
++    void RecalcLayout(BOOL notify) override { ++layouts; COleIPFrameWnd::RecalcLayout(notify); }
++    void OnRequestPositionChange(LPCRECT position) override { requested = position; }
++    void PostNcDestroy() override {}
++};
++
++struct Place {
++    CWnd* host = new CWnd;
++    CMultiDocTemplate* files;
++    Document* document = new Document;
++    Container container;
++    Frame* frame = new Frame;
++    View* view = nullptr;
++
++    explicit Place(DWORD style) {
++        files = new CMultiDocTemplate(1, RUNTIME_CLASS(Document), RUNTIME_CLASS(CFrameWnd), RUNTIME_CLASS(View));
++        app.AddDocTemplate(files);
++        files->AddDocument(document);
++        CHECK(host->CreateEx(0, AfxRegisterWndClass(0), L"Container", WS_OVERLAPPEDWINDOW, CRect(0, 0, 700, 600), nullptr, 0));
++        CCreateContext context;
++        context.m_pCurrentDoc = document;
++        context.m_pNewViewClass = RUNTIME_CLASS(View);
++        CHECK(frame->LoadFrame(4321, style, host, &context));
++        CHECK(frame->GetDlgCtrlID() == 4321 && !(frame->GetExStyle() & WS_EX_CLIENTEDGE) && frame->layouts == 1);
++        view = static_cast<View*>(frame->GetDescendantWindow(AFX_IDW_PANE_FIRST));
++        CHECK(view);
++        frame->SetActiveView(view);
++    }
++    // In the coordinates of the container.
++    CRect Bounds(CWnd* window, bool client = false) const {
++        CRect rect;
++        if (client) {
++            window->GetClientRect(&rect);
++            window->ClientToScreen(&rect);
++        } else {
++            window->GetWindowRect(&rect);
++        }
++        host->ScreenToClient(&rect);
++        return rect;
++    }
++    void End() {
++        frame->DestroyWindow();
++        CHECK(document->closed == 1 && !document->GetFirstViewPosition());
++        frame->m_lpFrame = nullptr;
++        delete frame;
++        host->DestroyWindow();
++        delete host;
++        delete document;
++    }
++};
++
++void TestLayout() {
++    const CRect position(100, 90, 400, 300), everything(0, 0, 1000, 1000);
++    for (const DWORD style : {DWORD(WS_CHILD), DWORD(WS_CHILD | WS_BORDER)}) {
++        // The view covers the border of the frame, too.
++        CRect visible = position;
++        if (style & WS_BORDER) visible.InflateRect(::GetSystemMetrics(SM_CXBORDER), ::GetSystemMetrics(SM_CYBORDER));
++        Place place(style);
++        Frame* frame = place.frame;
++        // The object fills the client area of the view.
++        frame->RepositionFrame(position, everything);
++        CHECK(place.Bounds(place.view, true) == visible && frame->m_rectPos == position);
++        ToolBar bar;
++        CHECK(bar.CreateEx(frame, TBSTYLE_FLAT, WS_CHILD | WS_VISIBLE | CBRS_ALIGN_TOP));
++        const UINT buttons[] = {100, 101};
++        CHECK(bar.SetButtons(buttons, 2));
++        const CRect before = place.Bounds(frame);
++        frame->RepositionFrame(position, everything);
++        const CRect full = place.Bounds(frame);
++        CHECK(place.Bounds(place.view, true) == visible && full.top < before.top && full.bottom == before.bottom);
++        CHECK(place.Bounds(&bar).bottom <= position.top);
++
++        // The container shows only a part of the frame; the object stays where it is.
++        const CRect clip(150, 120, 300, 250);
++        frame->RepositionFrame(position, clip);
++        CHECK(place.Bounds(frame) == clip && place.Bounds(place.view, true) == visible);
++        const int layouts = frame->layouts;
++        frame->RepositionFrame(nullptr, everything);
++        CHECK(frame->layouts == layouts + 1 && place.Bounds(frame) == full);
++        frame->RepositionFrame(position, CRect(500, 500, 600, 600));
++        CHECK(place.Bounds(frame).IsRectEmpty());
++
++        // The view wants a new layout and hears the position; the user drags the frame.
++        frame->RepositionFrame(position, everything);
++        CRect told;
++        CHECK(frame->SendMessage(WM_RECALCPARENT, 0, reinterpret_cast<LPARAM>(&told)) == TRUE && told == position);
++        CRect dragged = full;
++        dragged.InflateRect(0, 0, 40, 30);
++        place.host->ClientToScreen(&dragged);
++        frame->ScreenToClient(&dragged);
++        frame->SendMessage(WM_SIZECHILD, 0, reinterpret_cast<LPARAM>(&dragged));
++        if (!(style & WS_BORDER)) CHECK(frame->requested.right == position.right + 40 && frame->requested.bottom == position.bottom + 30);
++        bar.DestroyWindow();
++        place.End();
++    }
++}
++
++void TestMenus() {
++    Place place(WS_CHILD);
++    Frame* frame = place.frame;
++    frame->m_lpFrame = &place.container;
++    ::DestroyMenu(place.files->m_hMenuInPlaceServer);
++    const HMENU own = place.files->m_hMenuInPlaceServer = MakeMenu({L"Edit", L"Format", L"", L"Object", L"", L"Help"});
++    CHECK(frame->BuildSharedMenu() && frame->m_hOleMenu);
++    CHECK(Names(frame->m_hSharedMenu) == L"File|Edit|Format|Object|Window|Help|");
++    const LONG expected[] = {1, 2, 0, 1, 1, 1};
++    for (int i = 0; i < 6; ++i) CHECK(frame->m_menuWidths.width[i] == expected[i]);
++    frame->DestroySharedMenu();
++    CHECK(!frame->m_hSharedMenu && !frame->m_hOleMenu && place.container.removals == 1);
++    CHECK(Names(own) == L"Edit|Format||Object||Help|" && ::IsMenu(::GetSubMenu(own, 0)));
++    frame->DestroySharedMenu();
++    CHECK(place.container.removals == 1);
++
++    place.container.insert = E_FAIL;
++    CHECK(!frame->BuildSharedMenu() && !frame->m_hSharedMenu);
++    place.End();
++}
++
++void TestContainerWindows() {
++    Place place(WS_CHILD);
++    Frame* frame = place.frame;
++    frame->m_lpFrame = &place.container;
++
++    // Status text and keys.
++    CHECK(frame->SendMessage(WM_SETMESSAGESTRING, 0, reinterpret_cast<LPARAM>(L"text")) == 0 && place.container.status == L"text");
++    CHECK(frame->SendMessage(WM_SETMESSAGESTRING, 0, 0) == 0 && place.container.status.empty());
++    ACCEL key = {FVIRTKEY, VK_F9, 5};
++    frame->m_frameInfo.haccel = ::CreateAcceleratorTableW(&key, 1);
++    frame->m_frameInfo.cAccelEntries = 1;
++    MSG message = {place.view->m_hWnd, WM_KEYDOWN, VK_F9, 1};
++    CHECK(!frame->PreTranslateMessage(&message) && place.container.keys == 1);
++    place.container.accelerator = S_OK;
++    CHECK(frame->PreTranslateMessage(&message) && place.container.keys == 2);
++    message.message = WM_MOUSEMOVE;
++    CHECK(!frame->PreTranslateMessage(&message) && place.container.keys == 2);
++    ::DestroyAcceleratorTable(frame->m_frameInfo.haccel);
++    frame->m_frameInfo.haccel = nullptr;
++
++    // A bar in the main window of the container. It is updated with the frame
++    // of the object, but not together with the frame's own bars.
++    CWnd window;
++    CHECK(window.CreateEx(0, AfxRegisterWndClass(0), L"Main", WS_OVERLAPPEDWINDOW, CRect(0, 0, 400, 300), nullptr, 0));
++    auto* main = new COleCntrFrameWnd(frame);
++    main->Attach(window.Detach());
++    const HWND handle = main->m_hWnd;
++    frame->m_pMainFrame = main;
++    ToolBar inside, outside;
++    CHECK(inside.CreateEx(frame, TBSTYLE_FLAT, WS_CHILD | WS_VISIBLE | CBRS_TOP, CRect(0, 0, 0, 0), 700));
++    CHECK(outside.CreateEx(main, TBSTYLE_FLAT, WS_CHILD | WS_VISIBLE | CBRS_TOP));
++    frame->SendMessage(WM_IDLEUPDATECMDUI, TRUE, 0);
++    CHECK(outside.updates == 1 && inside.updates == 0);
++
++    // The command that shows and hides it.
++    CHECK(frame->OnCmdMsg(AFX_IDW_TOOLBAR, CN_COMMAND, nullptr, nullptr) && !outside.IsVisible());
++    CHECK(frame->OnCmdMsg(AFX_IDW_TOOLBAR, CN_COMMAND, nullptr, nullptr) && outside.IsVisible());
++    CHECK(!frame->OnCmdMsg(AFX_IDW_STATUS_BAR, CN_COMMAND, nullptr, nullptr));
++
++    inside.DestroyWindow();
++    frame->DestroyWindow();
++    CHECK(!outside.m_hWnd && ::IsWindow(handle));   // the window is the container's
++    frame->m_lpFrame = nullptr;
++    delete frame;
++    CHECK(::IsWindow(handle));
++    ::DestroyWindow(handle);
++    place.host->DestroyWindow();
++}
++}  // namespace
++
++int main() {
++    setvbuf(stdout, nullptr, _IONBF, 0);
++    CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) && AfxOleInit());
++    TestLayout();
++    TestMenus();
++    TestContainerWindows();
++    std::printf(failures ? "in-place frames: %d failures\n" : "in-place frames: ok\n", failures);
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+-- 
+2.43.0
+

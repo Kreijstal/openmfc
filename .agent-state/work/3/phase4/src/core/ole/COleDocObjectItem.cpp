@@ -56,6 +56,14 @@ template<class Action> void ForEachDocObject(COleDocument* document, Action acti
     }
 }
 
+COleDocObjectItem* ActiveDocObject(COleDocument* document, const CView* view) {
+    COleDocObjectItem* active = nullptr;
+    ForEachDocObject(document, [&](COleDocObjectItem& item) {
+        if (!active && item.COleClientItem::m_retailTail.m_pView == view) active = &item;
+    });
+    return active;
+}
+
 // The object prints on the device of the dialog, page by page as it likes.
 void Print(COleDocObjectItem& item, const CPrintInfo& info) {
     if (!item.SupportsIPrint() || !info.m_pPD) return;
@@ -160,28 +168,33 @@ BOOL COleDocObjectItem::OnPreparePrinting(CView* caller, CPrintInfo* info, BOOL 
     if (!document) return FALSE;
     if (!info || !info->m_pPD) return FALSE;
     PRINTDLGW& dialog = info->m_pPD->m_pd;
-    LONG first = 0, count = 0;
+    constexpr UINT unlimited = 0xFFFF;
+    UINT pages = dialog.nMaxPage == unlimited ? 0 : dialog.nMaxPage;
+    // The pages of the program come first. An object that does not print by
+    // itself counts as one page, one that does not know its pages as none.
+    const auto count = [&pages](COleDocObjectItem& item) {
+        LONG first = 0, own = 1;
+        const bool known = !item.SupportsIPrint() || item.GetPageCount(&first, &own);
+        if (known) pages += own;
+        return known;
+    };
 
     if (!printAll) {
-        COleDocObjectItem* const item = AsDocObject(document->GetInPlaceActiveItem(caller));
+        COleDocObjectItem* const item = ActiveDocObject(document, caller);
         if (!item) return TRUE;
         info->m_bDocObject = TRUE;
-        if (!item->SupportsIPrint()) info->SetMaxPage(1);
-        else if (item->GetPageCount(&first, &count)) info->SetMaxPage(count);
+        if (count(*item)) info->SetMaxPage((std::min)(pages, unlimited));
         return TRUE;
     }
 
-    // The pages of the program come first. The objects number their pages
-    // themselves, so a range of pages makes no sense.
-    constexpr UINT unlimited = 0xFFFF;
-    UINT pages = dialog.nMaxPage == 0 || dialog.nMaxPage == unlimited ? 1 : dialog.nMaxPage;
     bool found = false;
     ForEachDocObject(document, [&](COleDocObjectItem& item) {
         found = true;
-        if (item.GetPageCount(&first, &count)) pages += count;
+        count(item);
     });
     if (found) {
         info->m_bDocObject = TRUE;
+        // The objects number their pages themselves.
         dialog.Flags |= PD_NOPAGENUMS;
         info->SetMaxPage((std::min)(pages, unlimited));
     }
@@ -193,7 +206,7 @@ void COleDocObjectItem::OnPrint(CView* caller, CPrintInfo* info, BOOL printAll) 
     if (!document || !info) return;
     if (printAll) {
         ForEachDocObject(document, [info](COleDocObjectItem& item) { Print(item, *info); });
-    } else if (COleDocObjectItem* item = AsDocObject(document->GetInPlaceActiveItem(caller))) {
+    } else if (COleDocObjectItem* item = ActiveDocObject(document, caller)) {
         Print(*item, *info);
     }
 }

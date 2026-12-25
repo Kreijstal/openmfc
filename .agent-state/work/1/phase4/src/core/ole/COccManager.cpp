@@ -503,6 +503,10 @@ private:
         return result;
     }
 
+    bool Exists(const Entry* entry) const {
+        return entry && Alive() && dialog_->FindSiteOrWnd(entry) != nullptr;
+    }
+
     // The control with the focus. For one without a window the dialog has it.
     Entry* EntryAt(HWND focus) const {
         if (!focus) return nullptr;
@@ -657,8 +661,8 @@ private:
         if (code ? focus == old_ && (code & DLGC_DEFPUSHBUTTON) : !wasButton) return;
         if (!code) next = EntryWithID(DefaultID());
         for (const auto* entry : Entries())
-            if (ButtonCode(entry) & DLGC_DEFPUSHBUTTON) SetDefault(entry, FALSE);
-        if (next) SetDefault(next, TRUE);
+            if (Exists(entry) && (ButtonCode(entry) & DLGC_DEFPUSHBUTTON)) SetDefault(entry, FALSE);
+        if (Exists(next)) SetDefault(next, TRUE);
     }
 
     CWnd* dialog_;

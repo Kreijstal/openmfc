@@ -771,10 +771,10 @@ BEGIN
     CONTROL "", 16641, "LISTBOX", LIST_STYLE | 0x62,   8,  47, 118, 110, 0x200
     PUSHBUTTON "&Add >>", 17075,        132,  78,  50, 14
     PUSHBUTTON "<< &Remove", 16646,     132,  96,  50, 14, TAB | OFF
-    CONTROL "", 17077, "LISTBOX", LIST_STYLE | 0x60, 188,  18, 104, 121, 0x200
+    CONTROL "", 17077, "LISTBOX", LIST_STYLE | 0x60, 188,  18,  94, 121, 0x200
     PUSHBUTTON "R&eset", 16613,         188, 143,  50, 14
-    CONTROL "", 17025, PICTURE_BUTTON | OFF, 296, 62, 16, 16
-    CONTROL "", 17026, PICTURE_BUTTON | OFF, 296, 82, 16, 16
+    CONTROL "&Up", 17025, PICTURE_BUTTON | OFF, 285, 60, 28, 16
+    CONTROL "&Down", 17026, PICTURE_BUTTON | OFF, 285, 80, 28, 16
     AUTOCHECKBOX "&Show the Quick Access Toolbar below the Ribbon", 17078, 8, 163, 304, 10
     LTEXT "Keyboard shortcuts:", -1,      8, 182,  76,  9
     PUSHBUTTON "Cus&tomize...", 17079,   88, 179,  60, 14
