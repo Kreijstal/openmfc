@@ -13,7 +13,7 @@
 #include <utility>
 
 extern "C" {
-const MSG* MS_ABI impl__GetCurrentMessage_CWnd__KAPEBUtagMSG__XZ();
+HINSTANCE MS_ABI impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(const wchar_t* lpszName, const wchar_t* lpszType);
 int MS_ABI impl__AfxConnectionAdvise__YAHPEAUIUnknown__AEBU_GUID__0HPEAK_Z(IUnknown* pUnkSrc, const GUID* iid, IUnknown* pUnkSink, int bRefCount, unsigned long* pdwCookie);
 int MS_ABI impl__AfxConnectionUnadvise__YAHPEAUIUnknown__AEBU_GUID__0HK_Z(IUnknown* pUnkSrc, const GUID* iid, IUnknown* pUnkSink, int bRefCount, unsigned long dwCookie);
 unsigned long MS_ABI impl__ExternalAddRef_CCmdTarget__QEAAKXZ(CCmdTarget* pThis);
@@ -183,7 +183,7 @@ void COlePropertyPage::OnSetPageSite() {
     if (!m_strPageName.LoadString(m_idCaption) && !m_strPageName.LoadString(0xFE01)) m_strPageName.Empty();  // AFX_IDS_PROPPAGE_UNKNOWN
 
     const wchar_t* name = MAKEINTRESOURCEW(m_idDlg);
-    const HINSTANCE module = AfxFindResourceHandle(name, RT_DIALOG);
+    const HINSTANCE module = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_DIALOG);
     const HRSRC resource = ::FindResourceW(module, name, RT_DIALOG);
     const HGLOBAL dialog = resource ? ::LoadResource(module, resource) : nullptr;
     if (!dialog) AfxThrowMemoryException();
@@ -486,10 +486,10 @@ extern "C" void MS_ABI impl__SetDialogResource_COlePropertyPage__QEAAXPEAX_Z(
     COlePropertyPage* pThis, void* hDialog) {
     pThis->m_hDialog = hDialog;
     if (!hDialog) return;
-    alignas(void*) BYTE storage[64];        // a CDialogTemplate, which the headers of this library do not declare
-    impl___0CDialogTemplate__QEAA_PEAX_Z(storage, hDialog);
-    impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(storage, &pThis->m_sizePage);
-    impl___1CDialogTemplate__QEAA_XZ(storage);
+    struct { HGLOBAL copy; DWORD size; BOOL systemFont; } storage;      // the CDialogTemplate of afxpriv.h
+    impl___0CDialogTemplate__QEAA_PEAX_Z(&storage, hDialog);
+    impl__GetSizeInPixels_CDialogTemplate__QEBAXPEAUtagSIZE___Z(&storage, &pThis->m_sizePage);
+    impl___1CDialogTemplate__QEAA_XZ(&storage);
 }
 
 // Symbol: ?WindowProc@COlePropertyPage@@MEAA_JI_K_J@Z

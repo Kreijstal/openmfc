@@ -1420,6 +1420,7 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
 BOOL CDockingManager::DockPaneLeftOf(CBasePane* pBarToDock, CBasePane* pBar) {
     // Only bars of dock sites have neighbours in a row.
     if (!DockSiteBar(pBarToDock) || !DockSiteBar(pBar)) return FALSE;
+    if (!DockSiteBar(pBar)->m_pDockBarRow) return TRUE;
 
     DockingManagerState& state = EnsureDockingState(this);
     state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pBarToDock), state.panes.end());
@@ -2162,6 +2163,8 @@ RECT OuterDockingBounds(const DockingManagerState& state) {
         include(edge.divider);
         for (const auto* pane : openmfc::detail::ContainerPanes(divider->m_dividerData.pContainerManager)) include(pane->m_hWnd);
     }
+    for (auto* pane : state.panes)
+        if (IsFixedPane(state, pane)) include(pane->m_hWnd);
     return bounds;
 }
 }

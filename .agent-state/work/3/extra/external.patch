@@ -1,0 +1,791 @@
+--- /dev/null
++++ b/include/openmfc/afxframeimpl.h
+@@ -0,0 +1,67 @@
++// CFullScreenImpl and CFrameImpl: what the extended frame windows have in
++// common. The data members are those of the public headers, because their
++// inline functions work on them.
++#pragma once
++
++#include "openmfc/afxwin.h"
++
++class CDockingManager;
++class CFrameImpl;
++class CMFCMenuBar;
++class CMFCRibbonBar;
++class CMFCToolBar;
++
++class CFullScreenImpl {
++public:
++    explicit CFullScreenImpl(CFrameImpl* owner);
++    virtual ~CFullScreenImpl();
++    CFullScreenImpl(const CFullScreenImpl&) = delete;
++    CFullScreenImpl& operator=(const CFullScreenImpl&) = delete;
++
++    CRect m_rectFullScreenWindow;
++    CMFCToolBar* m_pwndFullScreenBar;
++    BOOL m_bFullScreen;
++    BOOL m_bShowMenu;
++    CRect m_rectFramePrev;
++    CFrameImpl* m_pImpl;
++    UINT m_uiFullScreenID;
++    BOOL m_bTabsArea;
++    CString m_strRegSection;
++};
++
++class CFrameImpl {
++public:
++    explicit CFrameImpl(CFrameWnd* frame);
++    virtual ~CFrameImpl();
++    CFrameImpl(const CFrameImpl&) = delete;
++    CFrameImpl& operator=(const CFrameImpl&) = delete;
++
++    UINT m_uiUserToolbarFirst;
++    UINT m_uiUserToolbarLast;
++    UINT m_nIDDefaultResource;
++    UINT m_nHotSysButton;
++    UINT m_nHitSysButton;
++    UINT m_uiControlbarsMenuEntryID;
++    BOOL m_bCaptured;
++    BOOL m_bIsWindowRgn;
++    BOOL m_bHasBorder;
++    BOOL m_bIsMDIChildFrame;
++    BOOL m_bIsOleInPlaceActive;
++    BOOL m_bHadCaption;
++    BOOL m_bLoadDockState;
++    BOOL m_bViewMenuShowsToolbarsOnly;
++    BOOL m_bWindowPosChanging;
++    HMENU m_hDefaultMenu;
++    CRect m_rectRedraw;
++    CObList m_listUserDefinedToolbars;
++    CObList m_listTearOffToolbars;
++    CObList m_lstCaptionSysButtons;
++    CString m_strControlBarRegEntry;
++    CMFCMenuBar* m_pMenuBar;
++    CFrameWnd* m_pFrame;
++    CDockingManager* m_pDockManager;
++    CFullScreenImpl m_FullScreenMgr;
++    CRuntimeClass* m_pCustomUserToolBarRTC;
++    CMFCRibbonBar* m_pRibbonBar;
++    CWnd* m_pRibbonStatusBar;
++};
+--- a/include/openmfc/afxmfc.h
++++ b/include/openmfc/afxmfc.h
+@@ -8,6 +8,7 @@
+ 
+ #include "afxwin.h"
+ #include "afxole.h"
++#include "afxframeimpl.h"
+ 
+ #include <cstddef>
+ 
+@@ -4164,6 +4165,16 @@
+     void RecalcLayout();
+ };
+ 
++// The manager inside a frame window has the size of the public class. While its
++// frame exists, CDockingManager.cpp keeps the public members up to date there.
++class CFrameDockingManager : public CDockingManager {
++public:
++    explicit CFrameDockingManager(CFrameWnd* frame) : CDockingManager(frame) {}
++
++private:
++    BYTE m_publicMembers[872 - sizeof(CDockingManager)]{};
++};
++
+ //=============================================================================
+ // Frame Window Extensions
+ //=============================================================================
+@@ -4187,16 +4198,13 @@
+     // Command UI update handlers
+     void OnUpdatePaneMenu(CCmdUI* pCmdUI);
+ 
+-    // The SDK exposes these members through inline accessors. Keep their
+-    // offsets stable for both subclasses and construction via CreateObject.
+     BOOL m_bIsTlbCustMode = FALSE;
+     BOOL m_bContextHelp = FALSE;
+     BOOL m_bWasMaximized = FALSE;
+     BOOL m_bIsMinimized = FALSE;
+     HMENU m_hmenuWindow = nullptr;
+-    alignas(8) BYTE m_frameImpl[0x190]{};
+-    CDockingManager m_dockManager;
+-    BYTE m_managerPadding[0x368 - sizeof(CDockingManager)]{};
++    CFrameImpl m_Impl;
++    CFrameDockingManager m_dockManager;
+     CFrameWnd* m_pPrintPreviewFrame = nullptr;
+ 
+ public:
+@@ -4318,6 +4326,29 @@
+     HWND GetWindowMenuPopup(HMENU) override;
+ };
+ 
++// The window that stands for a document on the taskbar.
++class CMDITabProxyWnd : public CWnd {
++public:
++    CMDITabProxyWnd();
++    ~CMDITabProxyWnd() override;
++    static CRuntimeClass* AFXAPI GetThisClass();
++    CRuntimeClass* GetRuntimeClass() const override;
++    const AFX_MSGMAP* GetMessageMap() const override;
++
++    void SetRelatedMDIChildFrame(CMDIChildWndEx* document);
++    HBITMAP GetClientBitmap(int width, int height, BOOL thumbnail);
++    BOOL IsMDIChildActive() const;
++
++    BOOL OnSendIconicThumbnail(int width, int height);
++    BOOL OnSendIconicLivePreviewBitmap();
++    void OnActivate(UINT state, CWnd* other, BOOL minimized);
++    int OnMouseActivate(CWnd* desktop, UINT hitTest, UINT message);
++    void OnSysCommand(UINT command, LPARAM lParam);
++    void OnClose();
++
++    CMDIChildWndEx* m_pRelatedMDIChildFrame = nullptr;
++};
++
+ class CMDIChildWndEx : public CMDIChildWnd {
+     DECLARE_DYNAMIC(CMDIChildWndEx)
+ public:
+@@ -4333,9 +4364,23 @@
+     void OnDestroy();
+     void OnSize(UINT type, int width, int height);
+ 
++    CMFCTabCtrl* m_pRelatedTabGroup = nullptr;
++    BOOL m_bToBeDestroyed = FALSE;
++    BOOL m_bWasMaximized = FALSE;
++    BOOL m_bIsMinimized = FALSE;
++    CRect m_rectOriginal{0, 0, 0, 0};    // the placement before the document covered the client area
++    BOOL m_bActivating = FALSE;
++    BOOL m_bInOnCreate = FALSE;
++    CFrameImpl m_Impl;
++    CFrameDockingManager m_dockManager;
++    CDockablePane* m_pTabbedControlBar = nullptr;
++    CMDIFrameWndEx* m_pMDIFrame = nullptr;
++    CMDITabProxyWnd m_tabProxyWnd;
++    BOOL m_bTabRegistered = FALSE;
++    BOOL m_bEnableTaskbarThumbnailClip = TRUE;
++
+ protected:
+     DECLARE_MESSAGE_MAP()
+-    char _mdichildwndex_padding[64];
+ 
+ public:
+     // Virtual functions in the order of the public headers.
+Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.pyc differ
+--- a/phase4/src/core/frame/CFrameImpl.cpp
++++ b/phase4/src/core/frame/CFrameImpl.cpp
+@@ -4,7 +4,6 @@
+ #define OPENMFC_APPCORE_IMPL
+ 
+ #include "detail/CbarcoreSupport.h"
+-#include "detail/CFullScreenImplSupport.h"
+ #include "detail/CMFCCustomizeButtonSupport.h"
+ #include "detail/CMFCCustomizeMenuButtonSupport.h"
+ #include "detail/ClassTables.h"
+@@ -34,7 +33,6 @@
+ extern "C" CObject* MS_ABI impl__CreateObject_CRuntimeClass__QEAAPEAVCObject__XZ(CRuntimeClass* pThis);
+ extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
+ 
+-extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void*, void*);
+ extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void*, void*);
+ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
+ 
+@@ -84,13 +82,10 @@
+ constexpr UINT hitMaximize = HTHELP + 5;
+ constexpr UINT hitMinimize = HTHELP + 6;
+ 
+-// The data members are those of the public CFrameImpl.
+-class FrameImpl {
++// What the public class can do. The members are in the class itself.
++class FrameImpl : public ::CFrameImpl {
+ public:
+-    explicit FrameImpl(CFrameWnd* frame);
+-    virtual ~FrameImpl();
+-    FrameImpl(const FrameImpl&) = delete;
+-    FrameImpl& operator=(const FrameImpl&) = delete;
++    using ::CFrameImpl::CFrameImpl;
+ 
+     HWND Window() const { return m_pFrame ? m_pFrame->m_hWnd : nullptr; }
+     bool OwnsCaption() const;
+@@ -125,44 +120,8 @@
+ 
+     void SetMenuBar(CMFCMenuBar* bar);
+     void StoreWindowPlacement() const;
+-
+-    UINT m_uiUserToolbarFirst = UINT(-1);
+-    UINT m_uiUserToolbarLast = UINT(-1);
+-    UINT m_nIDDefaultResource = 0;
+-    UINT m_nHotSysButton = 0;
+-    UINT m_nHitSysButton = 0;
+-    UINT m_uiControlbarsMenuEntryID = 0;
+-    BOOL m_bCaptured = FALSE;
+-    BOOL m_bIsWindowRgn = FALSE;
+-    BOOL m_bHasBorder = FALSE;
+-    BOOL m_bIsMDIChildFrame = FALSE;
+-    BOOL m_bIsOleInPlaceActive = FALSE;
+-    BOOL m_bHadCaption = TRUE;
+-    BOOL m_bLoadDockState = TRUE;
+-    BOOL m_bViewMenuShowsToolbarsOnly = FALSE;
+-    BOOL m_bWindowPosChanging = FALSE;
+-    HMENU m_hDefaultMenu = nullptr;
+-    CRect m_rectRedraw{0, 0, 0, 0};
+-    CObList m_listUserDefinedToolbars;
+-    CObList m_listTearOffToolbars;
+-    CObList m_lstCaptionSysButtons;
+-    CString m_strControlBarRegEntry;
+-    CMFCMenuBar* m_pMenuBar = nullptr;
+-    CFrameWnd* m_pFrame;
+-    CDockingManager* m_pDockManager = nullptr;
+-    S_Cfullscreenimpl m_FullScreenMgr{};
+-    CRuntimeClass* m_pCustomUserToolBarRTC = RUNTIME_CLASS(CMFCToolBar);
+-    CMFCRibbonBar* m_pRibbonBar = nullptr;
+-    CWnd* m_pRibbonStatusBar = nullptr;
+ };
+-static_assert(offsetof(FrameImpl, m_uiControlbarsMenuEntryID) == 0x1c);
+-static_assert(offsetof(FrameImpl, m_hDefaultMenu) == 0x48);
+-static_assert(offsetof(FrameImpl, m_listUserDefinedToolbars) == 0x60);
+-static_assert(offsetof(FrameImpl, m_pMenuBar) == 0x110);
+-static_assert(offsetof(FrameImpl, m_pFrame) == 0x118);
+-static_assert(offsetof(FrameImpl, m_FullScreenMgr) == 0x128);
+-static_assert(offsetof(FrameImpl, m_pRibbonBar) == 0x180);
+-static_assert(sizeof(FrameImpl) == 0x190);
++static_assert(sizeof(FrameImpl) == sizeof(::CFrameImpl));
+ 
+ FrameImpl& Impl(void* impl) { return *static_cast<FrameImpl*>(impl); }
+ const FrameImpl& Impl(const void* impl) { return *static_cast<const FrameImpl*>(impl); }
+@@ -231,25 +190,6 @@
+     return object && object->IsKindOf(RUNTIME_CLASS(Class)) ? static_cast<Class*>(object) : nullptr;
+ }
+ 
+-FrameImpl::FrameImpl(CFrameWnd* frame) : m_pFrame(frame) {
+-    m_bIsMDIChildFrame = frame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd));
+-    impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(&m_FullScreenMgr, this);
+-    std::lock_guard<std::mutex> lock(framesMutex);
+-    Instances().push_back(this);
+-}
+-
+-FrameImpl::~FrameImpl() {
+-    for (auto* bar : Elements<CMFCToolBar>(m_listUserDefinedToolbars)) delete bar;
+-    const auto torn = Elements<CBasePane>(m_listTearOffToolbars);
+-    m_listTearOffToolbars.RemoveAll();
+-    for (auto* bar : torn) delete bar;
+-    for (auto* button : Elements<CMFCCaptionButton>(m_lstCaptionSysButtons)) delete button;
+-    impl___1CFullScreenImpl__UEAA_XZ(&m_FullScreenMgr);
+-    std::lock_guard<std::mutex> lock(framesMutex);
+-    auto& instances = Instances();
+-    instances.erase(std::remove(instances.begin(), instances.end(), this), instances.end());
+-}
+-
+ bool FrameImpl::OwnsCaption() const {
+     return !m_bIsOleInPlaceActive && CMFCVisualManager::GetInstance()->IsOwnerDrawCaption();
+ }
+@@ -454,7 +394,7 @@
+         ::SetWindowRgn(window, nullptr, TRUE);
+     }
+     // The change of the size makes everything in the frame move to its new place.
+-    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
++    constexpr UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE;
+     ::SetWindowPos(window, nullptr, 0, 0, size.cx + 1, size.cy + 1, flags);
+     ::SetWindowPos(window, nullptr, 0, 0, size.cx, size.cy, flags);
+ }
+@@ -699,6 +639,28 @@
+ 
+ using namespace openmfc::detail::frameimpl;
+ 
++::CFrameImpl::CFrameImpl(CFrameWnd* frame)
++    : m_uiUserToolbarFirst(UINT(-1)), m_uiUserToolbarLast(UINT(-1)), m_nIDDefaultResource(0), m_nHotSysButton(0),
++      m_nHitSysButton(0), m_uiControlbarsMenuEntryID(0), m_bCaptured(FALSE), m_bIsWindowRgn(FALSE), m_bHasBorder(FALSE),
++      m_bIsMDIChildFrame(frame->IsKindOf(RUNTIME_CLASS(CMDIChildWnd))), m_bIsOleInPlaceActive(FALSE), m_bHadCaption(TRUE),
++      m_bLoadDockState(TRUE), m_bViewMenuShowsToolbarsOnly(FALSE), m_bWindowPosChanging(FALSE), m_hDefaultMenu(nullptr),
++      m_rectRedraw(0, 0, 0, 0), m_pMenuBar(nullptr), m_pFrame(frame), m_pDockManager(nullptr), m_FullScreenMgr(this),
++      m_pCustomUserToolBarRTC(RUNTIME_CLASS(CMFCToolBar)), m_pRibbonBar(nullptr), m_pRibbonStatusBar(nullptr) {
++    std::lock_guard<std::mutex> lock(framesMutex);
++    Instances().push_back(&Impl(this));
++}
++
++::CFrameImpl::~CFrameImpl() {
++    for (auto* bar : Elements<CMFCToolBar>(m_listUserDefinedToolbars)) delete bar;
++    const auto torn = Elements<CBasePane>(m_listTearOffToolbars);
++    m_listTearOffToolbars.RemoveAll();
++    for (auto* bar : torn) delete bar;
++    for (auto* button : Elements<CMFCCaptionButton>(m_lstCaptionSysButtons)) delete button;
++    std::lock_guard<std::mutex> lock(framesMutex);
++    auto& instances = Instances();
++    instances.erase(std::remove(instances.begin(), instances.end(), &Impl(this)), instances.end());
++}
++
+ // ---- quick customization of a toolbar --------------------------------------
+ 
+ using namespace openmfc::detail::cmfccustomizemenubutton;
+@@ -1056,11 +1018,11 @@
+     if (!pFrame) impl__AfxThrowInvalidArgException__YAXXZ();
+     if (!pThis || !pFrame) return pThis;
+     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CFrameImpl);
+-    return ::new (pThis) FrameImpl(pFrame);
++    return ::new (pThis) ::CFrameImpl(pFrame);
+ }
+ // Symbol: ??1CFrameImpl@@UEAA@XZ
+ extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis) {
+-    if (pThis) Impl(pThis).FrameImpl::~FrameImpl();
++    if (pThis) static_cast<::CFrameImpl*>(pThis)->::CFrameImpl::~CFrameImpl();
+ }
+ 
+ // Symbol: ?AddFrame@CFrameImpl@@SAXPEAVCFrameWnd@@@Z
+--- a/phase4/src/core/frame/CFullScreenImpl.cpp
++++ b/phase4/src/core/frame/CFullScreenImpl.cpp
+@@ -5,41 +5,32 @@
+ #include "detail/CFullScreenImplSupport.h"
+ #include "detail/ClassTables.h"
+ 
++CFullScreenImpl::CFullScreenImpl(CFrameImpl* owner)
++    : m_rectFullScreenWindow(0, 0, 0, 0), m_pwndFullScreenBar(nullptr), m_bFullScreen(FALSE), m_bShowMenu(TRUE),
++      m_rectFramePrev(0, 0, 0, 0), m_pImpl(owner), m_uiFullScreenID(UINT(-1)), m_bTabsArea(TRUE) {}
++
++CFullScreenImpl::~CFullScreenImpl() {
++    if (auto* owner = openmfc::detail::frame::GetOwner(m_pImpl)) g_fullScreenState.erase(owner);
++}
++
+ // Symbol: ??0CFullScreenImpl@@QEAA@PEAVCFrameImpl@@@Z
+-extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* pThis, void* pFrameImpl)
+-{
++extern "C" void* MS_ABI impl___0CFullScreenImpl__QEAA_PEAVCFrameImpl___Z(void* pThis, void* pFrameImpl) {
+     const openmfc::detail::tables::InstallOnReturn installTable(pThis, openmfc::detail::tables::of::CFullScreenImpl);
+-    S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
+-    self->vfptr = const_cast<void*>(reinterpret_cast<const void*>(&g_CFullScreenImpl_vtbl[0]));
+-    SetRectEmpty(&self->m_rectFullScreenWindow);
+-    self->m_pwndFullScreenBar = NULL;
+-    self->m_bFullScreen = FALSE;
+-    self->m_bShowMenu = TRUE;          // main menu shown by default
+-    SetRectEmpty(&self->m_rectFramePrev);
+-    self->m_pImpl = pFrameImpl;
+-    self->m_uiFullScreenID = UINT(-1);
+-    self->m_bTabsArea = TRUE;
+-    ::new (&self->m_strRegSection) CString();
+-    return pThis;
++    return ::new (pThis) CFullScreenImpl(static_cast<CFrameImpl*>(pFrameImpl));
+ }
+ // Symbol: ??1CFullScreenImpl@@UEAA@XZ
+-extern "C" void MS_ABI impl___1CFullScreenImpl__UEAA_XZ(void* pThis)
+-{
+-    if (!pThis) return;
+-    auto* state = static_cast<S_Cfullscreenimpl*>(pThis);
+-    if (auto* owner = openmfc::detail::frame::GetOwner(state->m_pImpl))
+-        g_fullScreenState.erase(owner);
+-    reinterpret_cast<CString*>(&state->m_strRegSection)->~CString();
++extern "C" void MS_ABI impl___1CFullScreenImpl__UEAA_XZ(void* pThis) {
++    if (pThis) static_cast<CFullScreenImpl*>(pThis)->CFullScreenImpl::~CFullScreenImpl();
+ }
+ // Symbol: ?OnGetMinMaxInfo@CFullScreenImpl@@QEAAXPEAUtagMINMAXINFO@@@Z
+ extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFullScreenImpl__QEAAXPEAUtagMINMAXINFO___Z(void* pThis, MINMAXINFO* lpMMI)
+ {
+-    S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
++    CFullScreenImpl* self = reinterpret_cast<CFullScreenImpl*>(pThis);
+     if (!lpMMI) return;
+     if (self->m_bFullScreen)
+     {
+-        lpMMI->ptMaxSize.x      = RcW(self->m_rectFullScreenWindow);
+-        lpMMI->ptMaxSize.y      = RcH(self->m_rectFullScreenWindow);
++        lpMMI->ptMaxSize.x      = self->m_rectFullScreenWindow.Width();
++        lpMMI->ptMaxSize.y      = self->m_rectFullScreenWindow.Height();
+         lpMMI->ptMaxTrackSize.x = lpMMI->ptMaxSize.x;
+         lpMMI->ptMaxTrackSize.y = lpMMI->ptMaxSize.y;
+     }
+@@ -59,7 +50,7 @@
+ 
+     if (pThis)
+     {
+-        S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
++        CFullScreenImpl* self = reinterpret_cast<CFullScreenImpl*>(pThis);
+         // Preserve and optionally hide the frame menu.
+         if (self->m_bShowMenu)
+         {
+@@ -85,7 +76,7 @@
+ // Symbol: ?ShowFullScreen@CFullScreenImpl@@QEAAXPEAVCFrameWnd@@@Z
+ extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void* pThis, void* pFrame)
+ {
+-    S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
++    CFullScreenImpl* self = reinterpret_cast<CFullScreenImpl*>(pThis);
+     if (!self || !pFrame || self->m_bFullScreen || self->m_uiFullScreenID == UINT(-1)) return;
+     auto* app = AfxGetApp();
+     if (!app || !app->IsKindOf(RUNTIME_CLASS(CWinAppEx))) return;
+@@ -104,7 +95,7 @@
+     if (!hWnd || !::IsWindow(hWnd)) return;
+ 
+     // Remember the current frame rectangle so RestoreState can undo.
+-    ::GetWindowRect(hWnd, &self->m_rectFramePrev);
++    ::GetWindowRect(hWnd, self->m_rectFramePrev);
+ 
+     // Full-screen area = the monitor the frame currently sits on.
+     HMONITOR hMon = ::MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+@@ -113,7 +104,7 @@
+     if (hMon && ::GetMonitorInfo(hMon, &mi))
+         self->m_rectFullScreenWindow = mi.rcMonitor;
+     else
+-        ::SetRect(&self->m_rectFullScreenWindow, 0, 0,
++        ::SetRect(self->m_rectFullScreenWindow, 0, 0,
+                   ::GetSystemMetrics(SM_CXSCREEN), ::GetSystemMetrics(SM_CYSCREEN));
+ 
+     self->m_bFullScreen = TRUE;
+@@ -121,14 +112,14 @@
+     // Undock/hide panes, then stretch the frame across the whole monitor.
+     impl__UndockAndHidePanes_CFullScreenImpl__IEAAXPEAVCFrameWnd___Z(pThis, pFrame);
+ 
+-    const RECT& r = self->m_rectFullScreenWindow;
+-    ::SetWindowPos(hWnd, HWND_TOP, r.left, r.top, RcW(r), RcH(r),
++    const CRect& r = self->m_rectFullScreenWindow;
++    ::SetWindowPos(hWnd, HWND_TOP, r.left, r.top, r.Width(), r.Height(),
+                    SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
+ }
+ // Symbol: ?RestoreState@CFullScreenImpl@@QEAAXPEAVCFrameWnd@@@Z
+ extern "C" void MS_ABI impl__RestoreState_CFullScreenImpl__QEAAXPEAVCFrameWnd___Z(void* pThis, void* pFrame)
+ {
+-    S_Cfullscreenimpl* self = reinterpret_cast<S_Cfullscreenimpl*>(pThis);
++    CFullScreenImpl* self = reinterpret_cast<CFullScreenImpl*>(pThis);
+     if (!self->m_bFullScreen) return;  // not in full screen
+ 
+     self->m_bFullScreen = FALSE;
+@@ -136,8 +127,8 @@
+     HWND hWnd = FrameHwnd(pFrame);
+     if (!hWnd || !::IsWindow(hWnd)) return;
+ 
+-    const RECT& r = self->m_rectFramePrev;
+-    ::SetWindowPos(hWnd, NULL, r.left, r.top, RcW(r), RcH(r),
++    const CRect& r = self->m_rectFramePrev;
++    ::SetWindowPos(hWnd, NULL, r.left, r.top, r.Width(), r.Height(),
+                    SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+ 
+     auto it = g_fullScreenState.find(pFrame);
+@@ -162,7 +153,7 @@
+ // Symbol: ?ShowFullScreen@CFullScreenImpl@@QEAAXXZ
+ extern "C" void MS_ABI impl__ShowFullScreen_CFullScreenImpl__QEAAXXZ(void* pThis)
+ {
+-    auto* self = static_cast<S_Cfullscreenimpl*>(pThis);
++    auto* self = static_cast<CFullScreenImpl*>(pThis);
+     if (!self) return;
+     auto* pFrame = openmfc::detail::frame::GetOwner(self->m_pImpl);
+     if (!pFrame) return;
+--- a/phase4/src/core/frame/CMDIClientAreaWnd.cpp
++++ b/phase4/src/core/frame/CMDIClientAreaWnd.cpp
+@@ -57,21 +57,6 @@
+     return object && object->IsKindOf(Window::GetThisClass()) ? static_cast<Window*>(object) : nullptr;
+ }
+ 
+-// Members of a document window that its class declaration keeps as reserved
+-// space, in the order of the public header.
+-struct ChildAccess : CMDIChildWndEx {
+-    struct Members {
+-        CMFCTabCtrl* relatedGroup;
+-        BOOL toBeDestroyed, wasMaximized, minimized;
+-        CRect original;     // the placement outside of tab groups
+-    };
+-    static Members& Of(CMDIChildWndEx& child) {
+-        static_assert(sizeof(Members) <= sizeof(_mdichildwndex_padding));
+-        return *reinterpret_cast<Members*>(child.*(&ChildAccess::_mdichildwndex_padding));
+-    }
+-    static CMFCTabCtrl*& RelatedGroup(CMDIChildWndEx& child) { return Of(child).relatedGroup; }
+-};
+-
+ // The popup that lists the open documents is the first reserved member of the frame.
+ struct FrameAccess : CMDIFrameWndEx {
+     static HMENU& WindowMenu(CMDIFrameWndEx& frame) {
+@@ -510,7 +495,7 @@
+     if (!IsDocument(window) || !HasGroup(to)) return true;
+     to->AddTab(document, label.GetString(), UINT(-1), FALSE);
+     to->SetTabIcon(to->GetTabsNum() - 1, IconOf(to, *document));
+-    ChildAccess::RelatedGroup(*document) = to;
++    document->m_pRelatedTabGroup = to;
+     if (!from->GetTabsNum()) RemoveGroup(from, false);
+     if (HasGroup(to)) FitDocuments(to);
+     SelectDocument(window);
+@@ -603,6 +588,14 @@
+     constexpr UINT flags = SWP_NOACTIVATE | SWP_NOZORDER;
+     for (HWND document : documents) {
+         if (!IsDocument(document)) continue;
++        // Windows maximizes a document that is activated while another one is maximized.
++        WINDOWPLACEMENT placement{sizeof placement};
++        if ((::IsZoomed(document) || ::IsIconic(document)) && ::IsWindowVisible(document) && ::GetWindowPlacement(document, &placement)) {
++            placement.showCmd = SW_SHOWNOACTIVATE;
++            placement.rcNormalPosition = {page.left, page.top, page.right, page.bottom};
++            ::SetWindowPlacement(document, &placement);
++        }
++        if (!IsDocument(document)) continue;
+         ::SetWindowPos(document, nullptr, page.left, page.top, page.Width(), page.Height(), flags);
+         // A page can be smaller than the minimum size of a window.
+         const CRect fitted = IsDocument(document) ? WindowBounds(document) : page;
+@@ -656,7 +649,7 @@
+         const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_STYLE);
+         const LONG_PTR wanted = show ? style | styles : style & ~styles;
+         if (style == wanted) continue;
+-        auto& original = ChildAccess::Of(*document).original;
++        auto& original = document->m_rectOriginal;
+         CRect place(0, 0, 0, 0);
+         if (show) {
+             place = original;
+@@ -806,13 +799,13 @@
+         int index = -1;
+         if (auto* group = GroupOf(window, index)) {
+             RefreshTab(group, index, *document);
+-        } else if (!ChildAccess::RelatedGroup(*document) && ::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
++        } else if (!document->m_pRelatedTabGroup && ::IsWindowVisible(window) && document->CanShowOnMDITabs()) {
+             auto* target = ActiveGroup();
+             if (!target) target = FirstGroup();
+             if (!target) target = InsertGroup(nullptr, WindowBounds(m_hWnd), true);
+             if (!target) break;
+             AddDocument(target, *document);
+-            ChildAccess::RelatedGroup(*document) = target;
++            document->m_pRelatedTabGroup = target;
+             if (window == active) selected = window;
+         }
+     }
+@@ -1048,7 +1041,7 @@
+         if (tabs->GetTabFromHwnd(document->m_hWnd) < 0)
+             tabs->AddTab(document, label.GetString(), IconOf(tabs, *document), FALSE);
+         tabs->SetTabBkColor(tabs->GetTabFromHwnd(document->m_hWnd), color);
+-        if (group) ChildAccess::RelatedGroup(*document) = tabs;
++        if (group) document->m_pRelatedTabGroup = tabs;
+         if (index == activeTab) selected = document->m_hWnd;
+     }
+     BOOL autoColor = FALSE, menu = FALSE, swap = TRUE;
+@@ -1210,7 +1203,7 @@
+         for (; index < tabs->GetTabsNum(); ++index) {
+             const auto* page = index < 0 ? nullptr : tabs->GetTabWnd(index);
+             auto* document = page ? Permanent<CMDIChildWndEx>(page->GetSafeHwnd()) : nullptr;
+-            if (document && openmfc::detail::mdi::TaskbarWindow(document)) return document;
++            if (document && (document)->m_tabProxyWnd.m_hWnd) return document;
+         }
+     }
+     return nullptr;
+@@ -1301,7 +1294,7 @@
+                 if (auto* document = Permanent<CMDIChildWndEx>(page->GetSafeHwnd())) documents.push_back(document);
+     CMDIChildWndEx* next = nullptr;
+     for (auto document = documents.rbegin(); document != documents.rend(); ++document) {
+-        if (!openmfc::detail::mdi::TaskbarWindow(*document)) continue;
++        if (!(*document)->m_tabProxyWnd.m_hWnd) continue;
+         impl__SetTaskbarTabOrder_CMDIChildWndEx__QEAAXPEAV1__Z(*document, next);
+         next = *document;
+     }
+--- a/phase4/src/detail/CFullScreenImplSupport.cpp
++++ b/phase4/src/detail/CFullScreenImplSupport.cpp
+@@ -1,10 +1,5 @@
+ #include "CFullScreenImplSupport.h"
+ 
+-static_assert(sizeof(S_Cfullscreenimpl) == 80, "CFullScreenImpl must be 80 bytes");
+-static_assert(offsetof(S_Cfullscreenimpl, m_rectFullScreenWindow) == 8,  "m_rectFullScreenWindow @8");
+-static_assert(offsetof(S_Cfullscreenimpl, m_bFullScreen)          == 32, "m_bFullScreen @32");
+-static_assert(offsetof(S_Cfullscreenimpl, m_pImpl)                == 56, "m_pImpl @56");
+-static_assert(offsetof(S_Cfullscreenimpl, m_strRegSection)        == 72, "m_strRegSection @72");
+ namespace openmfc { namespace detail { namespace cfullscreenimpl {
+ HWND FrameHwnd(void* pFrame)
+ {
+--- a/phase4/src/detail/CFullScreenImplSupport.h
++++ b/phase4/src/detail/CFullScreenImplSupport.h
+@@ -4,21 +4,7 @@
+ // single instance across the classes this unit was split into.
+ namespace openmfc { namespace detail { namespace cfullscreenimpl {} } }
+ using namespace openmfc::detail::cfullscreenimpl;
+-// OpenMFC — CFullScreenImpl real implementation
+-//
+-// Layout (harvested, cl.exe /d1reportSingleClassLayout, size(80)):
+-//   0  {vfptr}
+-//   8  CRect  m_rectFullScreenWindow
+-//  24  CMFCToolBar* m_pwndFullScreenBar
+-//  32  BOOL   m_bFullScreen
+-//  36  BOOL   m_bShowMenu
+-//  40  CRect  m_rectFramePrev
+-//  56  CFrameImpl*  m_pImpl
+-//  64  UINT   m_uiFullScreenID
+-//  68  BOOL   m_bTabsArea
+-//  72  CString m_strRegSection  (single ATL data pointer)
+-//
+-#include <windows.h>
++#include "openmfc/afxframeimpl.h"
+ #include <cstddef>
+ #include <unordered_map>
+ #include <vector>
+@@ -30,24 +16,6 @@
+ #endif
+ 
+ 
+-// Layout-faithful mirror of CFullScreenImpl.
+-namespace openmfc { namespace detail { namespace cfullscreenimpl {
+-struct S_Cfullscreenimpl
+-{
+-    void*    vfptr;                    // 0
+-    RECT     m_rectFullScreenWindow;   // 8
+-    void*    m_pwndFullScreenBar;      // 24
+-    int      m_bFullScreen;            // 32
+-    int      m_bShowMenu;              // 36
+-    RECT     m_rectFramePrev;          // 40
+-    void*    m_pImpl;                  // 56  CFrameImpl*
+-    unsigned m_uiFullScreenID;         // 64
+-    int      m_bTabsArea;              // 68
+-    void*    m_strRegSection;          // 72  CString data ptr
+-};
+-} } }
+-
+-
+ // CWnd::m_hWnd lives at offset 64 for every CWnd-derived object (CFrameWnd).
+ namespace openmfc { namespace detail { namespace cfullscreenimpl {
+ HWND FrameHwnd(void* pFrame);
+--- a/phase4/src/detail/Frame01MsgmapSupport.cpp
++++ b/phase4/src/detail/Frame01MsgmapSupport.cpp
+@@ -37,6 +37,12 @@
+ extern "C" __int64 MS_ABI impl__OnCancelTabMove_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+ extern "C" __int64 MS_ABI impl__OnMoveTabComplete_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
+ extern "C" __int64 MS_ABI impl__OnActiveTabChanged_CMDIClientAreaWnd__IEAA_J_K_J_Z(void*, unsigned __int64, __int64);
++extern "C" int MS_ABI impl__OnSendIconicThumbnail_CMDITabProxyWnd__IEAAHHH_Z(void*, int, int);
++extern "C" int MS_ABI impl__OnSendIconicLivePreviewBitmap_CMDITabProxyWnd__IEAAHXZ(void*);
++extern "C" void MS_ABI impl__OnActivate_CMDITabProxyWnd__IEAAXIPEAVCWnd__H_Z(void*, UINT, CWnd*, int);
++extern "C" int MS_ABI impl__OnMouseActivate_CMDITabProxyWnd__IEAAHPEAVCWnd__II_Z(void*, CWnd*, UINT, UINT);
++extern "C" void MS_ABI impl__OnSysCommand_CMDITabProxyWnd__IEAAXI_J_Z(void*, UINT, __int64);
++extern "C" void MS_ABI impl__OnClose_CMDITabProxyWnd__IEAAXXZ(void*);
+ extern "C" UINT impl__AFX_WM_GETDRAGBOUNDS__3IA;
+ extern "C" UINT impl__AFX_WM_ON_DRAGCOMPLETE__3IA;
+ extern "C" UINT impl__AFX_WM_ON_TABGROUPMOUSEMOVE__3IA;
+@@ -95,7 +101,7 @@
+     EXPORTED_HANDLER(WM_MOUSEMOVE, AfxSig_v_u_p, impl__OnMouseMove_CMDIChildWndEx__IEAAXIVCPoint___Z)
+     EXPORTED_HANDLER(WM_LBUTTONDOWN, AfxSig_v_u_p, impl__OnLButtonDown_CMDIChildWndEx__IEAAXIVCPoint___Z)
+     EXPORTED_HANDLER(WM_ERASEBKGND, AfxSig_b_D_v, impl__OnEraseBkgnd_CMDIChildWndEx__IEAAHPEAVCDC___Z)
+-    EXPORTED_HANDLER(WM_SETTEXT, AfxSig_i_v_s, impl__OnSetText_CMDIChildWndEx__IEAAHPEB_W_Z)
++    EXPORTED_HANDLER(WM_SETTEXT, AfxSig_i_v_S, impl__OnSetText_CMDIChildWndEx__IEAAHPEB_W_Z)
+     EXPORTED_HANDLER(WM_SETICON, AfxSig_h_b_h, impl__OnSetIcon_CMDIChildWndEx__IEAAPEAUHICON____HPEAU2__Z)
+     EXPORTED_HANDLER(0x0363 /* WM_IDLEUPDATECMDUI */, AfxSig_l_w_l, impl__OnIdleUpdateCmdUI_CMDIChildWndEx__IEAA_J_K_J_Z)
+     EXPORTED_HANDLER(WM_STYLECHANGED, AfxSig_v_w_l, impl__OnStyleChanged_CMDIChildWndEx__IEAAXHPEAUtagSTYLESTRUCT___Z)
+@@ -124,10 +130,19 @@
+ #undef REGISTERED_HANDLER
+     {0, 0, 0, 0, AfxSig_end, nullptr}
+ };
++const AFX_MSGMAP_ENTRY tabProxyEntries[] = {
++    EXPORTED_HANDLER(0x0323 /* WM_DWMSENDICONICTHUMBNAIL */, AfxSig_b_v_ii, impl__OnSendIconicThumbnail_CMDITabProxyWnd__IEAAHHH_Z)
++    EXPORTED_HANDLER(0x0326 /* WM_DWMSENDICONICLIVEPREVIEWBITMAP */, AfxSig_b_v_v, impl__OnSendIconicLivePreviewBitmap_CMDITabProxyWnd__IEAAHXZ)
++    EXPORTED_HANDLER(WM_ACTIVATE, AfxSig_ACTIVATE, impl__OnActivate_CMDITabProxyWnd__IEAAXIPEAVCWnd__H_Z)
++    EXPORTED_HANDLER(WM_MOUSEACTIVATE, AfxSig_i_W_uu, impl__OnMouseActivate_CMDITabProxyWnd__IEAAHPEAVCWnd__II_Z)
++    EXPORTED_HANDLER(WM_SYSCOMMAND, AfxSig_v_w_l, impl__OnSysCommand_CMDITabProxyWnd__IEAAXI_J_Z)
++    EXPORTED_HANDLER(WM_CLOSE, AfxSig_v_v_v, impl__OnClose_CMDITabProxyWnd__IEAAXXZ)
++    {0, 0, 0, 0, AfxSig_end, nullptr}
++};
+ #undef EXPORTED_HANDLER
+ }
+ const AFX_MSGMAP classCMDIChildWndEx_msgmap = { gbm_CMDIChildWndEx, mdiChildEntries };
+ const AFX_MSGMAP classCMDIClientAreaWnd_msgmap = { gbm_CMDIClientAreaWnd, clientAreaEntries };
+ const AFX_MSGMAP classCMDIFrameWndEx_msgmap = { gbm_CMDIFrameWndEx, openmfc::message_maps::Entries(openmfc::message_maps::CMDIFrameWndEx) };
+-const AFX_MSGMAP classCMDITabProxyWnd_msgmap = { gbm_CMDITabProxyWnd, g_emptyMsgEntries_Frame01Msgmap };
++const AFX_MSGMAP classCMDITabProxyWnd_msgmap = { gbm_CMDITabProxyWnd, tabProxyEntries };
+ } } }  // namespace openmfc::detail::frame01msgmap
+--- a/phase4/src/detail/MDIClientSupport.h
++++ b/phase4/src/detail/MDIClientSupport.h
+@@ -6,23 +6,6 @@
+ CMDIFrameWnd*& DocumentFrameOverride();
+ void* CreateClientArea();
+ void* ExistingClientArea(const CMDIFrameWndEx* frame);
+-HWND TaskbarWindow(const CMDIChildWndEx* child);
+-bool CanShowOnTaskbar(CMDIChildWndEx* child);
+-void SendChildPreview(HWND window, bool thumbnail);
+-
+-struct TaskbarTab {
+-    TaskbarTab();
+-    ~TaskbarTab();
+-    TaskbarTab(const TaskbarTab&) = delete;
+-    TaskbarTab& operator=(const TaskbarTab&) = delete;
+-    HWND Create(CMDIChildWndEx* child, const wchar_t* text);
+-    HWND Window() const;
+-    void EnableIconicBitmaps();
+-    void Invalidate();
+-private:
+-    // The exported CMDITabProxyWnd constructor needs a CWnd and one pointer.
+-    alignas(void*) unsigned char storage[0xf0]{};
+-};
+ 
+ void DeleteClientArea(void* area);
+ bool AttachClientArea(void* area, HWND window);
+--- a/phase4/src/featurepack/docking/CDockingManager.cpp
++++ b/phase4/src/featurepack/docking/CDockingManager.cpp
+@@ -345,9 +345,11 @@
+     if (!members) return;
+     const auto& state = *FindDockingState(manager);
+     members->m_bLockUpdate = state.lockUpdate;
+-    members->m_pParentWnd = state.parentFrame;
++    if (state.parentFrame->m_hWnd) members->m_pParentWnd = state.parentFrame;
+     members->m_rectClientAreaBounds = state.clientAreaBounds;
+-    members->m_rectOuterEdgeBounds = OuterDockingBounds(state);
++    // There are no outer edges before a side is enabled for docking.
++    const bool docking = state.enabledAlignment || state.enabledAutoHideAlignment || !state.panes.empty();
++    members->m_rectOuterEdgeBounds = docking ? OuterDockingBounds(state) : RECT{};
+     members->m_rectDockBarBounds = members->m_rectOuterEdgeBounds;
+     members->m_rectInPlace = state.inPlaceBounds.value_or(RECT{});
+     members->m_dwEnabledDockBars = state.enabledAlignment;
+@@ -1007,6 +1009,7 @@
+ extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager* manager) {
+     if (manager) ExtrasOf(manager).menuShown = false;
+ }
++extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ();
+ extern "C" void MS_ABI impl__SetDockingTimer_CPaneFrameWnd__QEAAXI_Z(void*, unsigned int);
+ extern "C" void MS_ABI impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(void*);
+ // Symbol: ?OnMoveMiniFrame@CDockingManager@@UEAAHPEAVCWnd@@@Z
+@@ -1312,6 +1315,7 @@
+     : m_pParentWnd(nullptr) {
+     memset(_dockingmanager_padding, 0, sizeof(_dockingmanager_padding));
+     EnsureDockingState(this).parentFrame = pParentFrameWnd;
++    PublishState(this);
+ }
+ CDockingManager::~CDockingManager() {
+     if (const DockingManagerState* found = FindDockingState(this)) {
+@@ -1400,7 +1404,7 @@
+     }
+     auto& state = EnsureDockingState(this);
+     auto* bar = impl__m_bRestoringDockState_CDockingManager__2HA ? nullptr : DockSiteBar(pBar);
+-    if (!bar) {
++    if (!bar || !pBar->CanFloat()) {
+         RegisterDockedPane(*this, *pBar);
+         return;
+     }
+@@ -1416,6 +1420,7 @@
+ BOOL CDockingManager::DockPaneLeftOf(CBasePane* pBarToDock, CBasePane* pBar) {
+     // Only bars of dock sites have neighbours in a row.
+     if (!DockSiteBar(pBarToDock) || !DockSiteBar(pBar)) return FALSE;
++    if (!DockSiteBar(pBar)->m_pDockBarRow) return TRUE;
+ 
+     DockingManagerState& state = EnsureDockingState(this);
+     state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pBarToDock), state.panes.end());
+@@ -1671,12 +1676,14 @@
+     }
+ }
+ 
+-// Rebars and panes that can neither float nor be resized sit on their side without a divider.
++// Rebars, toolbars that are not in a dock site and panes without a divider sit
++// on their side of the frame, in the order in which they were added.
+ bool IsFixedPane(const DockingManagerState& state, CBasePane* pane) {
+-    constexpr DWORD canFloat = 1, canResize = 4;
+-    return pane && pane->m_hWnd && state.parentFrame && (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) || IsReBar(pane)) &&
+-        !(pane->m_dwControlBarStyle & (canFloat | canResize)) && !DockedPaneDivider(pane) &&
+-        ::GetParent(pane->m_hWnd) == state.parentFrame->m_hWnd && (pane->m_dwStyle & CBRS_ALIGN_ANY);
++    if (!pane || !pane->m_hWnd || !state.parentFrame || ::GetParent(pane->m_hWnd) != state.parentFrame->m_hWnd ||
++        !(pane->m_dwStyle & CBRS_ALIGN_ANY)) return false;
++    if (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
++        return !DockedPaneDivider(pane) && !static_cast<CDockablePane*>(pane)->IsAutoHideMode();
++    return pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) || IsReBar(pane);
+ }
+ 
+ void ArrangeFixedPanes(const DockingManagerState& state, RECT& remaining) {
+@@ -1822,9 +1829,12 @@
+         if (::IsWindow(mdi)) content = mdi;
+     }
+     if (!content || ::GetParent(content) != host) return;
++    auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content));
++    // The print preview hides the view and shows its own one in the same place.
++    if (state->printPreviewMode && window && window->IsKindOf(RUNTIME_CLASS(CView)) &&
++        !window->IsKindOf(impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ())) return;
+     RECT bounds = state->clientAreaBounds;
+-    if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content)))
+-        window->CalcWindowRect(&bounds, 0);
++    if (window) window->CalcWindowRect(&bounds, 0);
+     const LONG style = ::GetWindowLongW(content, GWL_STYLE);
+     constexpr LONG clipped = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
+     if ((style & clipped) != clipped) ::SetWindowLongW(content, GWL_STYLE, style | clipped);
+@@ -2153,6 +2163,8 @@
+         include(edge.divider);
+         for (const auto* pane : openmfc::detail::ContainerPanes(divider->m_dividerData.pContainerManager)) include(pane->m_hWnd);
+     }
++    for (auto* pane : state.panes)
++        if (IsFixedPane(state, pane)) include(pane->m_hWnd);
+     return bounds;
+ }
+ }
