@@ -4,10 +4,8 @@
 
 namespace openmfc::detail::mdi {
 CMDIFrameWnd*& DocumentFrameOverride();
-void* CreateClientArea();
 void* ExistingClientArea(const CMDIFrameWndEx* frame);
 
-void DeleteClientArea(void* area);
 bool AttachClientArea(void* area, HWND window);
 int TabMode(void* area);
 CMFCTabCtrl& Tabs(void* area);
