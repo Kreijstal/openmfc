@@ -38,22 +38,17 @@ extern "C" void* MS_ABI impl___0CMultiDocTemplate__QEAA_IPEAUCRuntimeClass__00_Z
 extern "C" void MS_ABI impl___1CMultiDocTemplate__UEAA_XZ(CMultiDocTemplate* pThis) {
     if (pThis) pThis->CMultiDocTemplate::~CMultiDocTemplate();
 }
-// OpenDocumentFile (CMultiDocTemplate override)
 // Symbol: ?OpenDocumentFile@CMultiDocTemplate@@UEAAPEAVCDocument@@PEB_WH@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
     CMultiDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
 {
-    // MDI always creates a new document
-    return impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
-        pThis, lpszPathName, bMakeVisible);
+    return pThis ? pThis->CMultiDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible) : nullptr;
 }
 // Symbol: ?OpenDocumentFile@CMultiDocTemplate@@UEAAPEAVCDocument@@PEB_WHH@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WHH_Z(
-    CMultiDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible, int bAddToMRU)
+    CMultiDocTemplate* pThis, const wchar_t* lpszPathName, int bAddToMRU, int bMakeVisible)
 {
-    (void)bAddToMRU;
-    return impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
-        pThis, lpszPathName, bMakeVisible);
+    return pThis ? pThis->CMultiDocTemplate::OpenDocumentFile(lpszPathName, bAddToMRU, bMakeVisible) : nullptr;
 }
 // Symbol: ?AddDocument@CMultiDocTemplate@@UEAAXPEAVCDocument@@@Z
 extern "C" void MS_ABI impl__AddDocument_CMultiDocTemplate__UEAAXPEAVCDocument___Z(
@@ -120,7 +115,7 @@ CMultiDocTemplate::~CMultiDocTemplate() {
     if (m_hMenuShared) ::DestroyMenu(m_hMenuShared);
     if (m_hAccelTable) ::DestroyAcceleratorTable(m_hAccelTable);
 }
-CDocument* CMultiDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CMultiDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
+CDocument* CMultiDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL visible) { return OpenDocumentFile(path, TRUE, visible); }
 void CMultiDocTemplate::AddDocument(CDocument* pDoc) { impl__AddDocument_CMultiDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 void CMultiDocTemplate::RemoveDocument(CDocument* pDoc) { impl__RemoveDocument_CMultiDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 void* CMultiDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CMultiDocTemplate__UEBAPEAU__POSITION__XZ(this); }

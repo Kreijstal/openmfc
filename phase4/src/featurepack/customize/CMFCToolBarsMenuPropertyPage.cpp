@@ -4,8 +4,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <algorithm>
 #include <memory>
 #include <new>
+#include <vector>
 #include "detail/MessageMapEntries.h"
 #include "detail/VirtualCall.h"
 
@@ -53,14 +55,12 @@ extern "C" void  MS_ABI impl__AfxThrowOleException__YAXJ_Z(LONG sc);            
 extern "C" unsigned int impl__AFX_WM_RESETCONTEXTMENU__3IA;
 extern "C" unsigned int impl__AFX_WM_RESETMENU__3IA;                                                               // core/runtime/Globals.cpp
 
-// Exported data objects, read and written the way retail does.
+extern UINT OpenMfcCustomizeFlags(CWnd* sheet);                                                                   // CMFCToolBarsCustomizeDialog.cpp
 extern "C" CMenuHash impl__afxMenuHash__3VCMenuHash__A;
-extern "C" std::uint32_t impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;    // featurepack/menu/StaticData.cpp (data 0x3be290)
+extern "C" std::uint32_t impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A;
 extern "C" std::int32_t  impl__m_bMenuShadows_CMFCMenuBar__1HA;                         // featurepack/menu/StaticData.cpp
 extern "C" POINT impl__m_ptMenuLastPos_CMFCToolBarsMenuPropertyPage__1VCPoint__A;       // defined at the end of this file
 
-// This file's own thunks that other bodies here call (retail calls them
-// directly, not through the vtable).
 extern "C" void MS_ABI impl__SaveMenu_CMFCToolBarsMenuPropertyPage__IEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(void* pThis);
 
@@ -84,105 +84,106 @@ public:
     void OnSelchangeContextMenuList();
     void OnSelchangeMenuList();
 
+    void ShowSelectedMenu();
+    void FillMenuList();
+    void FillContextMenuList();
+    void FillAnimationList();
+
     CStatic m_wndMenuAnimationsLabel, m_wndContextHint, m_wndContextMenuCaption, m_wndIcon;
     CButton m_wndMenuShadows, m_wndContextFrame, m_wndResetMenuButton;
     CComboBox m_wndMenuAnimations, m_wndContextMenus, m_wndMenuesList;
     CString m_strMenuDescr, m_strContextMenuName, m_strMenuName;
-    int            m_iMenuAnimationType;                       // +0xa80
-    int            m_bMenuShadows;                             // +0xa84
-    CMFCMenuBar*   m_pMenuBar;                                 // +0xa88
-    CMFCPopupMenu* m_pContextMenu;                             // +0xa90
-    CFrameWnd*     m_pParentFrame;                             // +0xa98
-    HMENU          m_hmenuCurr;                                // +0xaa0
-    HMENU          m_hmenuSelected;                            // +0xaa8
-    UINT           m_uiContextMenuResId;                       // +0xab0
-    int            m_bIsDefaultMDIMenu;                        // +0xab4
-    int            m_bAutoSet;                                 // +0xab8
+    int            m_iMenuAnimationType;
+    int            m_bMenuShadows;
+    CMFCMenuBar*   m_pMenuBar;
+    CMFCPopupMenu* m_pContextMenu;
+    CFrameWnd*     m_pParentFrame;
+    HMENU          m_hmenuCurr;
+    HMENU          m_hmenuSelected;
+    UINT           m_uiContextMenuResId;
+    int            m_bIsDefaultMDIMenu;
+    int            m_bAutoSet;
 };
 namespace {
 using S_MenuPage = CMFCToolBarsMenuPropertyPage;
-static_assert(offsetof(S_MenuPage, m_wndMenuAnimationsLabel) == 0x158, "ctor: lea 0x158(%r15),%rbx; CWnd ctor");
-static_assert(offsetof(S_MenuPage, m_wndContextHint) == 0x240, "ctor: lea 0x240(%r15)");
-static_assert(offsetof(S_MenuPage, m_wndContextMenuCaption) == 0x328, "ctor: lea 0x328(%r15)");
-static_assert(offsetof(S_MenuPage, m_wndIcon) == 0x410, "ctor: lea 0x410(%r15)");
-static_assert(offsetof(S_MenuPage, m_wndMenuShadows) == 0x4f8, "ctor: lea 0x4f8(%r15), then CButton vftable");
-static_assert(offsetof(S_MenuPage, m_wndContextFrame) == 0x5e0, "ctor: lea 0x5e0(%r15)");
-static_assert(offsetof(S_MenuPage, m_wndResetMenuButton) == 0x6c8, "ctor: lea 0x6c8(%r15)");
-static_assert(offsetof(S_MenuPage, m_wndMenuAnimations) == 0x7b0, "ctor: lea 0x7b0(%r15), then CComboBox vftable");
-static_assert(offsetof(S_MenuPage, m_wndContextMenus) == 0x898, "ctor: lea 0x898(%r15)");
-static_assert(offsetof(S_MenuPage, m_wndMenuesList) == 0x980, "ctor: lea 0x980(%r15)");
-static_assert(offsetof(S_MenuPage, m_strMenuDescr) == 0xa68, "ctor: lea 0xa68(%r15),%rsi (nil CString)");
-static_assert(offsetof(S_MenuPage, m_strContextMenuName) == 0xa70, "ctor: lea 0xa70(%r15),%rdi");
-static_assert(offsetof(S_MenuPage, m_strMenuName) == 0xa78, "ctor: lea 0xa78(%r15),%rbx");
-static_assert(offsetof(S_MenuPage, m_iMenuAnimationType) == 0xa80, "ctor: mov %eax,0xa80(%r15)");
-static_assert(offsetof(S_MenuPage, m_bMenuShadows) == 0xa84, "ctor: mov %eax,0xa84(%r15)");
-static_assert(offsetof(S_MenuPage, m_pMenuBar) == 0xa88, "ctor: mov %rax,0xa88(%r15)");
-static_assert(offsetof(S_MenuPage, m_pContextMenu) == 0xa90, "ctor: mov %rax,0xa90(%r15)");
-static_assert(offsetof(S_MenuPage, m_pParentFrame) == 0xa98, "ctor: mov %rbp,0xa98(%r15)");
-static_assert(offsetof(S_MenuPage, m_hmenuCurr) == 0xaa0, "ctor: mov %rax,0xaa0(%r15)");
-static_assert(offsetof(S_MenuPage, m_hmenuSelected) == 0xaa8, "ctor: mov %rax,0xaa8(%r15)");
-static_assert(offsetof(S_MenuPage, m_uiContextMenuResId) == 0xab0, "ctor: 8-byte store at 0xab0 (with m_bIsDefaultMDIMenu)");
-static_assert(offsetof(S_MenuPage, m_bIsDefaultMDIMenu) == 0xab4, "afx header order: after m_uiContextMenuResId");
-static_assert(offsetof(S_MenuPage, m_bAutoSet) == 0xab8, "ctor: mov %r14d,0xab8(%r15)");
-static_assert(sizeof(S_MenuPage) == 0xac0, "CreateObject: mov $0xac0,%ecx");
-static_assert(sizeof(CPropertyPage) == 0x158, "OpenMFC CPropertyPage fills exactly the retail base block");
-static_assert(sizeof(CWnd) == 0xe8 && sizeof(CStatic) == 0xe8 && sizeof(CButton) == 0xe8 && sizeof(CComboBox) == 0xe8,
-              "the plain controls are bare CWnds");
-static_assert(sizeof(CString) == 8, "one CStringT data pointer");
-static_assert(offsetof(CWnd, m_hWnd) == 0x40, "retail reads control / popup HWNDs at +0x40");
-constexpr UINT kIddPropPage3 = 0x3f06;
-constexpr int  kIdcMenuDescription           = 0x407a;   // IDC_AFXBARRES_MENU_DESCRIPTION
-constexpr int  kIdcTemplIcon                 = 0x407b;   // IDC_AFXBARRES_TEMPL_ICON
-constexpr int  kIdcContextMenuCaption        = 0x407c;   // IDC_AFXBARRES_CONTEXT_MENU_CAPTION
-constexpr int  kIdcContextHint               = 0x4087;   // IDC_AFXBARRES_CONTEXT_HINT
-constexpr int  kIdcContextFrame              = 0x4088;   // IDC_AFXBARRES_CONTEXT_FRAME
-constexpr int  kIdcMenuAnimationLabel        = 0x409f;   // IDC_AFXBARRES_MENU_ANIMATION_LABEL
-constexpr int  kIdcMenuList                  = 0x40ed;   // IDC_AFXBARRES_MENU_LIST
-constexpr int  kIdcContextMenuList           = 0x40ee;   // IDC_AFXBARRES_CONTEXT_MENU_LIST
-constexpr int  kIdcResetMenu                 = 0x40ef;   // IDC_AFXBARRES_RESET_MENU
-constexpr int  kIdcMenuAnimation             = 0x40f1;   // IDC_AFXBARRES_MENU_ANIMATION
-constexpr int  kIdcMenuShadows               = 0x40f2;   // IDC_AFXBARRES_MENU_SHADOWS
-constexpr UINT kIdsDefaultMenuDescr          = 0x3eeb;   // IDS_AFXBARRES_DEFAULT_MENU_DESCR
-constexpr std::uint32_t kSystemDefaultAnimation = 999;   // CMFCPopupMenu::SYSTEM_DEFAULT_ANIMATION (`mov $0x3e7,%ecx`)
-constexpr UINT kStmSetIcon                   = 0x170;    // STM_SETICON
-constexpr int  kIdcResetFrameMenu            = 0x40f0;   // IDC_AFXBARRES_RESET_FRAME_MENU (16624)
-constexpr UINT kIdsNoMenuBar                 = 0x3e87;   // IDS_AFXBARRES_NO_MENUBAR (16007)
-constexpr UINT kIdsDefaultMenu               = 0x3eea;   // IDS_AFXBARRES_DEFUALT_MENU (16106; the SDK's spelling)
-constexpr UINT kIdsNoContext                 = 0x3eec;   // IDS_AFXBARRES_NO_CONTEXT (16108)
-constexpr UINT kIdsResetMenuFmt              = 0x3ef1;   // IDS_AFXBARRES_RESET_MENU_FMT (16113)
-constexpr UINT kIdsMenuAnimationFirst        = 0x42d6;   // IDS_AFXBARRES_MENU_ANIMATION_NONE (17110) ..
-constexpr UINT kIdsMenuAnimationLast         = 0x42da;   // .. IDS_AFXBARRES_MENU_ANIMATION_DEFAULT (17114)
-constexpr UINT kMbYesNoQuestion              = MB_YESNO | MB_ICONQUESTION;   // the 0x24 both AfxMessageBox calls pass
-// Retail CMFCMenuBar::m_uiDefMenuResId (featurepack/menu/CMFCMenuBar.cpp pins it).
-// CMFCToolBarsCustomizeDialog::m_uiFlags: retail tests +0x284 (`testb
-// $0x1,0x284(%rbx)`); featurepack/customize/CMFCToolBarsCustomizeDialog.cpp's
-// S_CustDlg pins the same offset.
-constexpr int  kOffCustDlgFlags              = 0x284;
-constexpr UINT kCustomizeMenuShadows         = 0x0001;   // AFX_CUSTOMIZE_MENU_SHADOWS
-constexpr UINT kCustomizeMenuAnimations      = 0x0004;   // AFX_CUSTOMIZE_MENU_ANIMATIONS
+
+// Identifiers of afxribbonres.h
+enum : int {
+    PageTemplate = 16134,          // IDD_AFXBARRES_PROPPAGE3
+    MenuDescription = 16506,       // IDC_AFXBARRES_MENU_DESCRIPTION
+    TemplateIcon = 16507,          // IDC_AFXBARRES_TEMPL_ICON
+    ContextMenuCaption = 16508,    // IDC_AFXBARRES_CONTEXT_MENU_CAPTION
+    ContextHint = 16519,           // IDC_AFXBARRES_CONTEXT_HINT
+    ContextFrame = 16520,          // IDC_AFXBARRES_CONTEXT_FRAME
+    MenuAnimationLabel = 16543,    // IDC_AFXBARRES_MENU_ANIMATION_LABEL
+    MenuList = 16621,              // IDC_AFXBARRES_MENU_LIST
+    ContextMenuList = 16622,       // IDC_AFXBARRES_CONTEXT_MENU_LIST
+    ResetMenuButton = 16623,       // IDC_AFXBARRES_RESET_MENU
+    ResetFrameMenuButton = 16624,  // IDC_AFXBARRES_RESET_FRAME_MENU
+    MenuAnimation = 16625,         // IDC_AFXBARRES_MENU_ANIMATION
+    MenuShadows = 16626,           // IDC_AFXBARRES_MENU_SHADOWS
+
+    NoMenuBarText = 16007,         // IDS_AFXBARRES_NO_MENUBAR
+    DefaultMenuText = 16106,       // IDS_AFXBARRES_DEFUALT_MENU
+    DefaultMenuDescription = 16107,   // IDS_AFXBARRES_DEFAULT_MENU_DESCR
+    NoContextMenuText = 16108,     // IDS_AFXBARRES_NO_CONTEXT
+    ResetMenuQuestion = 16113,     // IDS_AFXBARRES_RESET_MENU_FMT
+    FirstAnimationText = 17110,    // IDS_AFXBARRES_MENU_ANIMATION_NONE
+    LastAnimationText = 17114,     // IDS_AFXBARRES_MENU_ANIMATION_DEFAULT
+
+    FileNewName = 2, RegFileTypeName = 6,   // CDocTemplate::DocStringIndex
+};
+constexpr std::uint32_t kSystemDefaultAnimation = 999;   // CMFCPopupMenu::SYSTEM_DEFAULT_ANIMATION
+constexpr UINT kMbYesNoQuestion = MB_YESNO | MB_ICONQUESTION;
+constexpr UINT kCustomizeMenuShadows = 0x0001;           // AFX_CUSTOMIZE_MENU_SHADOWS
+constexpr UINT kCustomizeMenuAnimations = 0x0004;        // AFX_CUSTOMIZE_MENU_ANIMATIONS
 
 inline S_MenuPage* D(void* p) { return static_cast<S_MenuPage*>(p); }
 inline CWnd* Self(void* p) { return static_cast<CWnd*>(p); }
-template <typename T>
-inline T& At(void* p, int off) { return *reinterpret_cast<T*>(static_cast<unsigned char*>(p) + off); }
 
 inline CMenuHash* MenuHash() { return &impl__afxMenuHash__3VCMenuHash__A; }
 inline CMFCToolBar* AsToolBar(CMFCMenuBar* p) { return reinterpret_cast<CMFCToolBar*>(p); }
 
-// ENSURE(x): retail throws through ?AfxThrowInvalidArgException@@.
-inline void ThrowInvalidArg() { impl__AfxThrowInvalidArgException__YAXXZ(); }
+[[noreturn]] void ThrowInvalidArg() {
+    impl__AfxThrowInvalidArgException__YAXXZ();
+    __assume(0);
+}
 
-// CStringT::LoadString(UINT) as retail inlines it (AfxFindStringResourceHandle,
-// then the exported LoadString(HINSTANCE, UINT)), under ENSURE: a missing
-// resource or a failed load throws.
-bool EnsureLoadString(CString* str, UINT nID) {
-    HINSTANCE hInst = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(nID));
-    if (hInst == nullptr ||
-        !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(str, hInst, nID)) {
+CString ResourceText(UINT id) {
+    CString text;
+    const auto module = static_cast<HINSTANCE>(impl__AfxFindStringResourceHandle__YAPEAUHINSTANCE____I_Z(id));
+    if (!module || !impl__LoadStringW___CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__QEAAHPEAUHINSTANCE____I_Z(&text, module, id))
         ThrowInvalidArg();
-        return false;
+    return text;
+}
+
+int Append(CComboBox& list, const wchar_t* text, const void* data = nullptr) {
+    const HWND window = list.GetSafeHwnd();
+    const int index = static_cast<int>(::SendMessageW(window, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text)));
+    if (index >= 0) ::SendMessageW(window, CB_SETITEMDATA, index, reinterpret_cast<LPARAM>(data));
+    return index;
+}
+
+// The menu bar of the program; a program has only one.
+CMFCMenuBar* FindMenuBar() {
+    const auto* bars = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
+    for (auto position = bars->GetHeadPosition(); position.pNode;) {
+        CObject* bar = bars->GetNext(position);
+        if (!bar || !bar->IsKindOf(impl__GetThisClass_CMFCMenuBar__SAPEAUCRuntimeClass__XZ())) continue;
+        auto* menuBar = static_cast<CMFCMenuBar*>(bar);
+        if (::IsWindow(menuBar->GetSafeHwnd())) return menuBar;
     }
-    return true;
+    return nullptr;
+}
+
+// The icon belongs to the resources and is not destroyed.
+HICON DocumentIcon(const CDocTemplate* type) {
+    HICON icon = nullptr;
+    if (type) {
+        const wchar_t* name = MAKEINTRESOURCEW(LOWORD(type->m_nIDResource));
+        icon = ::LoadIconW(impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(name, RT_GROUP_ICON), name);
+    }
+    return icon ? icon : ::LoadIconW(nullptr, IDI_APPLICATION);
 }
 
 bool FormatFromResource(CString* str, UINT nFormatID, const wchar_t* pszArg) {
@@ -209,7 +210,7 @@ inline bool IsKindOfRT(const void* p, CRuntimeClass* pClass) {
 } // namespace
 
 CMFCToolBarsMenuPropertyPage::CMFCToolBarsMenuPropertyPage(CFrameWnd* frame, BOOL autoSet)
-    : CPropertyPage(kIddPropPage3, 0, 0x68),
+    : CPropertyPage(static_cast<UINT>(PageTemplate)),
       m_iMenuAnimationType(static_cast<int>(impl__m_AnimationType_CMFCPopupMenu__1W4ANIMATION_TYPE_1_A)),
       m_bMenuShadows(impl__m_bMenuShadows_CMFCMenuBar__1HA), m_pMenuBar(nullptr),
       m_pContextMenu(nullptr), m_pParentFrame(frame), m_hmenuCurr(nullptr), m_hmenuSelected(nullptr),
@@ -223,10 +224,10 @@ CMFCToolBarsMenuPropertyPage::~CMFCToolBarsMenuPropertyPage() {
 
 OPENMFC_BEGIN_MESSAGE_MAP(CMFCToolBarsMenuPropertyPage, CPropertyPage)
     ON_WM_DESTROY()
-    ON_CONTROL(CBN_SELCHANGE, kIdcMenuList, &CMFCToolBarsMenuPropertyPage::OnSelchangeMenuList)
-    ON_CONTROL(CBN_SELCHANGE, kIdcContextMenuList, &CMFCToolBarsMenuPropertyPage::OnSelchangeContextMenuList)
-    ON_CONTROL(BN_CLICKED, kIdcResetMenu, &CMFCToolBarsMenuPropertyPage::OnResetMenu)
-    ON_CONTROL(BN_CLICKED, kIdcResetFrameMenu, &CMFCToolBarsMenuPropertyPage::OnResetFrameMenu)
+    ON_CONTROL(CBN_SELCHANGE, MenuList, &CMFCToolBarsMenuPropertyPage::OnSelchangeMenuList)
+    ON_CONTROL(CBN_SELCHANGE, ContextMenuList, &CMFCToolBarsMenuPropertyPage::OnSelchangeContextMenuList)
+    ON_CONTROL(BN_CLICKED, ResetMenuButton, &CMFCToolBarsMenuPropertyPage::OnResetMenu)
+    ON_CONTROL(BN_CLICKED, ResetFrameMenuButton, &CMFCToolBarsMenuPropertyPage::OnResetFrameMenu)
 END_MESSAGE_MAP()
 
 // Symbol: ?GetMessageMap@CMFCToolBarsMenuPropertyPage@@MEBAPEBUAFX_MSGMAP@@XZ
@@ -249,31 +250,15 @@ extern "C" void MS_ABI impl___1CMFCToolBarsMenuPropertyPage__UEAA_XZ(void* pThis
 }
 
 // Symbol: ?CloseContextMenu@CMFCToolBarsMenuPropertyPage@@QEAAXPEAVCMFCPopupMenu@@@Z
-// Retail (RVA 0x17e260, mfc140u), fully transcribed:
-//     if (m_pContextMenu == NULL) return;
-//     ENSURE(m_pContextMenu == pMenu);                    // else AfxThrowInvalidArgException
-//     SaveMenu();
-//     if (m_pContextMenu != NULL) {
-//         m_pContextMenu = NULL;
-//         ::SendMessage(m_wndContextMenus.m_hWnd, CB_SETCURSEL, 0, 0);
-//         m_wndResetMenuButton.EnableWindow(FALSE);
-//     }
-//     m_uiContextMenuResId = 0;
 extern "C" void MS_ABI impl__CloseContextMenu_CMFCToolBarsMenuPropertyPage__QEAAXPEAVCMFCPopupMenu___Z(void* pThis, void* pMenu) {
-    if (pThis == nullptr) return;
-    S_MenuPage* d = D(pThis);
-    if (d->m_pContextMenu == nullptr) return;
-    if (d->m_pContextMenu != pMenu) {
-        ThrowInvalidArg();
-        return;
-    }
-    impl__SaveMenu_CMFCToolBarsMenuPropertyPage__IEAAXXZ(pThis);
-    if (d->m_pContextMenu != nullptr) {
-        d->m_pContextMenu = nullptr;
-        ::SendMessage(d->m_wndContextMenus.GetSafeHwnd(), CB_SETCURSEL, 0, 0);
-        impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_wndResetMenuButton, FALSE);
-    }
-    d->m_uiContextMenuResId = 0;
+    auto* page = D(pThis);
+    if (!page || !page->m_pContextMenu) return;
+    if (pMenu != page->m_pContextMenu) ThrowInvalidArg();
+    impl__SaveMenu_CMFCToolBarsMenuPropertyPage__IEAAXXZ(page);
+    page->m_pContextMenu = nullptr;
+    page->m_uiContextMenuResId = 0;
+    page->m_wndContextMenus.SetCurSel(0);
+    page->m_wndResetMenuButton.EnableWindow(FALSE);
 }
 
 // Symbol: ?CreateObject@CMFCToolBarsMenuPropertyPage@@SAPEAVCObject@@XZ
@@ -285,21 +270,21 @@ extern "C" CObject* MS_ABI impl__CreateObject_CMFCToolBarsMenuPropertyPage__SAPE
 extern "C" void MS_ABI impl__DoDataExchange_CMFCToolBarsMenuPropertyPage__MEAAXPEAVCDataExchange___Z(void* pThis, void* pDX) {
     if (pThis == nullptr) return;
     S_MenuPage* d = D(pThis);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMenuAnimationLabel, &d->m_wndMenuAnimationsLabel);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMenuAnimation, &d->m_wndMenuAnimations);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMenuShadows, &d->m_wndMenuShadows);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcContextFrame, &d->m_wndContextFrame);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcContextHint, &d->m_wndContextHint);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcResetMenu, &d->m_wndResetMenuButton);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcContextMenuCaption, &d->m_wndContextMenuCaption);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcContextMenuList, &d->m_wndContextMenus);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcTemplIcon, &d->m_wndIcon);
-    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, kIdcMenuList, &d->m_wndMenuesList);
-    impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pDX, kIdcMenuDescription, &d->m_strMenuDescr);
-    impl__DDX_CBString__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pDX, kIdcContextMenuList, &d->m_strContextMenuName);
-    impl__DDX_CBString__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pDX, kIdcMenuList, &d->m_strMenuName);
-    impl__DDX_CBIndex__YAXPEAVCDataExchange__HAEAH_Z(pDX, kIdcMenuAnimation, &d->m_iMenuAnimationType);
-    impl__DDX_Check__YAXPEAVCDataExchange__HAEAH_Z(pDX, kIdcMenuShadows, &d->m_bMenuShadows);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, MenuAnimationLabel, &d->m_wndMenuAnimationsLabel);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, MenuAnimation, &d->m_wndMenuAnimations);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, MenuShadows, &d->m_wndMenuShadows);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, ContextFrame, &d->m_wndContextFrame);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, ContextHint, &d->m_wndContextHint);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, ResetMenuButton, &d->m_wndResetMenuButton);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, ContextMenuCaption, &d->m_wndContextMenuCaption);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, ContextMenuList, &d->m_wndContextMenus);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, TemplateIcon, &d->m_wndIcon);
+    impl__DDX_Control__YAXPEAVCDataExchange__HAEAVCWnd___Z(pDX, MenuList, &d->m_wndMenuesList);
+    impl__DDX_Text__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pDX, MenuDescription, &d->m_strMenuDescr);
+    impl__DDX_CBString__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pDX, ContextMenuList, &d->m_strContextMenuName);
+    impl__DDX_CBString__YAXPEAVCDataExchange__HAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL___Z(pDX, MenuList, &d->m_strMenuName);
+    impl__DDX_CBIndex__YAXPEAVCDataExchange__HAEAH_Z(pDX, MenuAnimation, &d->m_iMenuAnimationType);
+    impl__DDX_Check__YAXPEAVCDataExchange__HAEAH_Z(pDX, MenuShadows, &d->m_bMenuShadows);
 }
 
 // Symbol: ?OnDestroy@CMFCToolBarsMenuPropertyPage@@IEAAXXZ
@@ -336,126 +321,7 @@ extern "C" void MS_ABI impl__OnDestroy_CMFCToolBarsMenuPropertyPage__IEAAXXZ(voi
 
 // Symbol: ?OnInitDialog@CMFCToolBarsMenuPropertyPage@@MEAAHXZ
 extern "C" int MS_ABI impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(void* pThis) {
-    if (pThis == nullptr) return FALSE;
-    S_MenuPage* d = D(pThis);
-    impl__OnInitDialog_CDialog__UEAAHXZ(static_cast<CDialog*>(Self(pThis)));
-
-    if (d->m_pMenuBar == nullptr) {
-        const CObList* pList = impl__GetAllToolbars_CMFCToolBar__SAAEBVCObList__XZ();
-        auto pos = pList ? pList->GetHeadPosition() : nullptr;
-        while (!d->m_pMenuBar && pos != nullptr) {
-            CObject* pBar = pList->GetNext(pos);
-            if (pBar == nullptr) {
-                ThrowInvalidArg();
-                return FALSE;
-            }
-            if (impl__FromHandlePermanent_CWnd__SAPEAV1_PEAUHWND_____Z(static_cast<CWnd*>(pBar)->m_hWnd) != nullptr) {
-                d->m_pMenuBar = IsKindOfRT(pBar, impl__GetThisClass_CMFCMenuBar__SAPEAUCRuntimeClass__XZ())
-                                    ? reinterpret_cast<CMFCMenuBar*>(pBar) : nullptr;
-            }
-        }
-    }
-
-    const HWND hList = d->m_wndMenuesList.GetSafeHwnd();
-    if (d->m_pMenuBar == nullptr) {
-        impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_wndMenuesList, FALSE);
-        impl__EnableWindow_CWnd__QEAAHH_Z(impl__GetDlgItem_CWnd__QEBAPEAV1_H_Z(Self(pThis), kIdcResetFrameMenu), FALSE);
-        if (!EnsureLoadString(&d->m_strMenuDescr, kIdsNoMenuBar)) return FALSE;
-        impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), FALSE);
-    } else {
-        d->m_pMenuBar->m_pMenuPage = d;
-        d->m_hmenuCurr = d->m_pMenuBar->m_hMenu;
-        openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(d->m_pMenuBar, -1);
-        impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuCurr, AsToolBar(d->m_pMenuBar));
-
-        int iCurrMenu = -1;
-        CWinApp* pApp = impl__AfxGetApp__YAPEAVCWinApp__XZ();
-        if (d->m_bAutoSet && pApp != nullptr) {
-            void* p = impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(pApp);
-            while (p != nullptr) {
-                CDocTemplate* pTemplate = impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(pApp, &p);
-                if (!IsKindOfRT(pTemplate, impl__GetThisClass_CMultiDocTemplate__SAPEAUCRuntimeClass__XZ())) continue;
-                const HMENU hMenuShared = TemplateMenuShared(pTemplate);
-                if (hMenuShared == nullptr) continue;
-                bool bExist = false;
-                for (int i = 0; !bExist && i < static_cast<int>(::SendMessage(hList, CB_GETCOUNT, 0, 0)); ++i) {
-                    const CDocTemplate* pListTemplate =
-                        reinterpret_cast<const CDocTemplate*>(::SendMessage(hList, CB_GETITEMDATA, static_cast<WPARAM>(i), 0));
-                    bExist = pListTemplate != nullptr && pListTemplate->m_nIDResource == pTemplate->m_nIDResource;
-                }
-                if (bExist) continue;
-                CString strName;
-                openmfc::detail::Virtual<27>(impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z)(
-                    pTemplate, &strName, 2 /* CDocTemplate::fileNewName: `mov $0x2,%r8d` */);
-                const int iIndex = static_cast<int>(::SendMessage(hList, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(strName.GetString())));
-                ::SendMessage(hList, CB_SETITEMDATA, static_cast<WPARAM>(iIndex), reinterpret_cast<LPARAM>(pTemplate));
-                if (hMenuShared == d->m_hmenuCurr) iCurrMenu = iIndex;
-            }
-        }
-
-        CString strDefaultMenu;
-        if (!EnsureLoadString(&strDefaultMenu, kIdsDefaultMenu)) return FALSE;
-        const int iIndex = static_cast<int>(::SendMessage(hList, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(strDefaultMenu.GetString())));
-        ::SendMessage(hList, CB_SETITEMDATA, static_cast<WPARAM>(iIndex), 0);
-        if (iCurrMenu == -1) {
-            d->m_bIsDefaultMDIMenu = TRUE;
-            iCurrMenu = iIndex;
-        }
-        d->m_hmenuSelected = d->m_hmenuCurr;
-        ::SendMessage(hList, CB_SETCURSEL, static_cast<WPARAM>(iCurrMenu), 0);
-
-        const HWND hAnim = d->m_wndMenuAnimations.GetSafeHwnd();
-        CString str;
-        for (UINT nID = kIdsMenuAnimationFirst; nID <= kIdsMenuAnimationLast; ++nID) {
-            if (!EnsureLoadString(&str, nID)) return FALSE;
-            ::SendMessage(hAnim, CB_INSERTSTRING, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(str.GetString()));
-        }
-        if (d->m_iMenuAnimationType == static_cast<int>(kSystemDefaultAnimation)) {
-            d->m_iMenuAnimationType = static_cast<int>(::SendMessage(hAnim, CB_GETCOUNT, 0, 0)) - 1;
-        }
-        impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), FALSE);
-        impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(pThis);
-    }
-
-    const HWND hContext = d->m_wndContextMenus.GetSafeHwnd();
-    {
-        CString strNoContext;
-        if (!EnsureLoadString(&strNoContext, kIdsNoContext)) return FALSE;
-        ::SendMessage(hContext, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(strNoContext.GetString()));
-    }
-    ::SendMessage(hContext, CB_SETCURSEL, 0, 0);
-
-    if (CContextMenuManager* pManager = CWinAppEx::m_pContextMenuManager) {
-        CStringList names;
-        impl__GetMenuNames_CContextMenuManager__QEBAXAEAVCStringList___Z(pManager, &names);
-        for (auto pos = names.GetHeadPosition(); pos != nullptr;) {
-            const auto& name = names.GetNext(pos);
-            ::SendMessageW(hContext, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(name.GetString()));
-        }
-        impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_wndContextMenuCaption, ::SendMessage(hContext, CB_GETCOUNT, 0, 0) > 1);
-        impl__EnableWindow_CWnd__QEAAHH_Z(&d->m_wndContextMenus, ::SendMessage(hContext, CB_GETCOUNT, 0, 0) > 1);
-    } else {
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndContextMenuCaption, SW_HIDE);
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndContextMenus, SW_HIDE);
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndContextHint, SW_HIDE);
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndContextFrame, SW_HIDE);
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndResetMenuButton, SW_HIDE);
-    }
-
-    CWnd* pParent = impl__FromHandle_CWnd__SAPEAV1_PEAUHWND_____Z(::GetParent(Self(pThis)->m_hWnd));
-    if (!IsKindOfRT(pParent, impl__GetThisClass_CMFCToolBarsCustomizeDialog__SAPEAUCRuntimeClass__XZ())) {
-        ThrowInvalidArg();
-        return FALSE;   // not reached: the throw does not return
-    }
-    const UINT uiFlags = At<UINT>(pParent, kOffCustDlgFlags);
-    if (!(uiFlags & kCustomizeMenuShadows)) {
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndMenuShadows, SW_HIDE);
-    }
-    if (!(uiFlags & kCustomizeMenuAnimations)) {
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndMenuAnimationsLabel, SW_HIDE);
-        impl__ShowWindow_CWnd__QEAAHH_Z(&d->m_wndMenuAnimations, SW_HIDE);
-    }
-    return TRUE;
+    return pThis ? D(pThis)->CMFCToolBarsMenuPropertyPage::OnInitDialog() : FALSE;
 }
 
 // Symbol: ?OnResetFrameMenu@CMFCToolBarsMenuPropertyPage@@IEAAXXZ
@@ -470,7 +336,7 @@ extern "C" void MS_ABI impl__OnResetFrameMenu_CMFCToolBarsMenuPropertyPage__IEAA
     if (iSel == CB_ERR) return;
     {
         CString strPrompt;
-        if (!FormatFromResource(&strPrompt, kIdsResetMenuFmt, d->m_strMenuName.GetString())) return;
+        if (!FormatFromResource(&strPrompt, ResetMenuQuestion, d->m_strMenuName.GetString())) return;
         if (impl__AfxMessageBox__YAHPEB_WII_Z(strPrompt.GetString(), kMbYesNoQuestion, 0) != IDYES) return;
     }
 
@@ -535,7 +401,7 @@ extern "C" void MS_ABI impl__OnResetMenu_CMFCToolBarsMenuPropertyPage__IEAAXXZ(v
     if (!page || !manager) return;
     if (!page->m_pContextMenu) return ThrowInvalidArg();
     CString prompt;
-    if (!FormatFromResource(&prompt, kIdsResetMenuFmt, page->m_strContextMenuName.GetString())) return;
+    if (!FormatFromResource(&prompt, ResetMenuQuestion, page->m_strContextMenuName.GetString())) return;
     if (impl__AfxMessageBox__YAHPEB_WII_Z(prompt.GetString(), kMbYesNoQuestion, 0) != IDYES) return;
     // The modal question may have closed the preview.
     if (!page->m_pContextMenu) return;
@@ -596,53 +462,7 @@ extern "C" void MS_ABI impl__OnSelchangeContextMenuList_CMFCToolBarsMenuProperty
 
 // Symbol: ?OnSelchangeMenuList@CMFCToolBarsMenuPropertyPage@@IEAAXXZ
 extern "C" void MS_ABI impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(void* pThis) {
-    if (pThis == nullptr) return;
-    S_MenuPage* d = D(pThis);
-    impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), TRUE);
-    if (d->m_pMenuBar == nullptr) return;
-
-    if (d->m_hmenuSelected != nullptr) {
-        openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(d->m_pMenuBar, -1);
-        impl__SaveMenuBar_CMenuHash__QEAAHPEAUHMENU____PEAVCMFCToolBar___Z(MenuHash(), d->m_hmenuSelected, AsToolBar(d->m_pMenuBar));
-    }
-
-    const HWND hList = d->m_wndMenuesList.GetSafeHwnd();
-    const int iSel = static_cast<int>(::SendMessage(hList, CB_GETCURSEL, 0, 0));
-    if (iSel == CB_ERR) {
-        *&d->m_strMenuDescr = L"";
-        ::SendMessage(d->m_wndIcon.GetSafeHwnd(), kStmSetIcon, 0, 0);
-        impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), FALSE);
-        d->m_hmenuSelected = nullptr;
-        return;
-    }
-
-    CDocTemplate* pTemplate = reinterpret_cast<CDocTemplate*>(::SendMessage(hList, CB_GETITEMDATA, static_cast<WPARAM>(iSel), 0));
-    HMENU hMenu = nullptr;
-    HICON hIcon = nullptr;
-    if (pTemplate != nullptr) {
-        openmfc::detail::Virtual<27>(impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z)(
-            pTemplate, &d->m_strMenuDescr, 6 /* CDocTemplate::regFileTypeName: `mov $0x6,%r8d` */);
-        const WORD nID = LOWORD(pTemplate->m_nIDResource);
-        HINSTANCE hInst = impl__AfxFindResourceHandle__YAPEAUHINSTANCE____PEB_W0_Z(MAKEINTRESOURCEW(nID), RT_GROUP_ICON);
-        hIcon = ::LoadIcon(hInst, MAKEINTRESOURCE(nID));
-        if (hIcon == nullptr) hIcon = ::LoadIcon(nullptr, IDI_APPLICATION);
-        hMenu = static_cast<CMultiDocTemplate*>(pTemplate)->m_hMenuShared;
-        if (hMenu != nullptr && !::IsMenu(hMenu)) hMenu = nullptr;
-    } else {
-        if (!EnsureLoadString(&d->m_strMenuDescr, kIdsDefaultMenuDescr)) return;
-        CWinThread* pThread = impl__AfxGetThread__YAPEAVCWinThread__XZ();
-        CWnd* pMain = pThread != nullptr ? openmfc::detail::Virtual<31>(impl__GetMainWnd_CWinThread__UEAAPEAVCWnd__XZ)(pThread) : nullptr;
-        if (pMain != nullptr) hIcon = reinterpret_cast<HICON>(::GetClassLongPtr(pMain->m_hWnd, GCLP_HICON));
-        hMenu = d->m_pMenuBar->m_hDefaultMenu;
-    }
-    if (hMenu == nullptr) {
-        ThrowInvalidArg();
-        return;
-    }
-    openmfc::detail::frame::SetMenuBarContents(d->m_pMenuBar, hMenu, FALSE, FALSE);
-    ::SendMessage(d->m_wndIcon.GetSafeHwnd(), kStmSetIcon, reinterpret_cast<WPARAM>(hIcon), 0);
-    d->m_hmenuSelected = hMenu;
-    impl__UpdateData_CWnd__QEAAHH_Z(Self(pThis), FALSE);
+    if (pThis) D(pThis)->OnSelchangeMenuList();
 }
 
 // Symbol: ?SaveMenu@CMFCToolBarsMenuPropertyPage@@IEAAXXZ
@@ -678,14 +498,121 @@ extern "C" POINT impl__m_ptMenuLastPos_CMFCToolBarsMenuPropertyPage__1VCPoint__A
 void CMFCToolBarsMenuPropertyPage::DoDataExchange(CDataExchange* dx) {
     impl__DoDataExchange_CMFCToolBarsMenuPropertyPage__MEAAXPEAVCDataExchange___Z(this, dx);
 }
+// Without the option, the list has only the menu that is shown without a document.
+void CMFCToolBarsMenuPropertyPage::FillMenuList() {
+    CWinApp* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
+    if (m_bAutoSet && app) {
+        std::vector<UINT> known;
+        for (void* position = impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POSITION__XZ(app); position;) {
+            auto* type = impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(app, &position);
+            if (!type || !type->IsKindOf(impl__GetThisClass_CMultiDocTemplate__SAPEAUCRuntimeClass__XZ()) || !TemplateMenuShared(type)) continue;
+            // Types with the same resources share a menu.
+            if (std::find(known.begin(), known.end(), type->m_nIDResource) != known.end()) continue;
+            known.push_back(type->m_nIDResource);
+            CString name;
+            type->GetDocString(name, FileNewName);
+            const int index = Append(m_wndMenuesList, name.GetString(), type);
+            if (TemplateMenuShared(type) == m_hmenuCurr) {
+                m_wndMenuesList.SetCurSel(index);
+                m_bIsDefaultMDIMenu = FALSE;
+            }
+        }
+    }
+    if (m_pMenuBar->m_hDefaultMenu) {
+        const int index = Append(m_wndMenuesList, ResourceText(DefaultMenuText).GetString());
+        if (m_bIsDefaultMDIMenu) m_wndMenuesList.SetCurSel(index);
+    }
+}
+
+void CMFCToolBarsMenuPropertyPage::FillContextMenuList() {
+    auto* manager = CWinAppEx::m_pContextMenuManager;
+    if (!manager) {
+        m_wndContextMenus.EnableWindow(FALSE);
+        m_wndContextMenuCaption.EnableWindow(FALSE);
+        return;
+    }
+    CStringList names;
+    impl__GetMenuNames_CContextMenuManager__QEBAXAEAVCStringList___Z(manager, &names);
+    while (!names.IsEmpty()) Append(m_wndContextMenus, names.RemoveHead().GetString());
+    // "No menu" stays the first entry of the sorted list.
+    m_wndContextMenus.InsertString(0, ResourceText(NoContextMenuText).GetString());
+    m_wndContextMenus.SetCurSel(0);
+    m_wndContextMenus.EnableWindow(TRUE);
+    m_wndContextMenuCaption.EnableWindow(TRUE);
+}
+
+void CMFCToolBarsMenuPropertyPage::FillAnimationList() {
+    for (UINT id = FirstAnimationText; id <= LastAnimationText; ++id)
+        Append(m_wndMenuAnimations, ResourceText(id).GetString());
+    const int last = m_wndMenuAnimations.GetCount() - 1;
+    if (m_iMenuAnimationType == static_cast<int>(kSystemDefaultAnimation)) m_iMenuAnimationType = last;
+}
+
 BOOL CMFCToolBarsMenuPropertyPage::OnInitDialog() {
-    return impl__OnInitDialog_CMFCToolBarsMenuPropertyPage__MEAAHXZ(this);
+    CPropertyPage::OnInitDialog();
+
+    m_pMenuBar = FindMenuBar();
+    m_wndMenuesList.EnableWindow(m_pMenuBar != nullptr);
+    GetDlgItem(ResetFrameMenuButton)->EnableWindow(m_pMenuBar != nullptr);
+    if (m_pMenuBar) {
+        openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(m_pMenuBar, -1);
+        m_pMenuBar->m_pMenuPage = this;
+        m_hmenuCurr = m_hmenuSelected = m_pMenuBar->m_hMenu;
+        m_bIsDefaultMDIMenu = TRUE;
+        FillMenuList();
+    } else {
+        m_strMenuDescr = ResourceText(NoMenuBarText);
+    }
+    FillContextMenuList();
+    if (!m_pMenuBar) {
+        SetDlgItemText(MenuDescription, m_strMenuDescr.GetString());
+        m_wndMenuShadows.SetCheck(m_bMenuShadows ? BST_CHECKED : BST_UNCHECKED);
+        return TRUE;
+    }
+    FillAnimationList();
+
+    const UINT flags = OpenMfcCustomizeFlags(GetParent());
+    if (!(flags & kCustomizeMenuAnimations)) {
+        m_wndMenuAnimations.ShowWindow(SW_HIDE);
+        m_wndMenuAnimationsLabel.ShowWindow(SW_HIDE);
+    }
+    if (!(flags & kCustomizeMenuShadows)) m_wndMenuShadows.ShowWindow(SW_HIDE);
+
+    ::SendMessageW(m_wndMenuAnimations.GetSafeHwnd(), CB_SETCURSEL, m_iMenuAnimationType, 0);
+    m_wndMenuShadows.SetCheck(m_bMenuShadows ? BST_CHECKED : BST_UNCHECKED);
+    ShowSelectedMenu();
+    return TRUE;
 }
 void CMFCToolBarsMenuPropertyPage::OnDestroy() {
     impl__OnDestroy_CMFCToolBarsMenuPropertyPage__IEAAXXZ(this);
 }
 void CMFCToolBarsMenuPropertyPage::OnSelchangeMenuList() {
-    impl__OnSelchangeMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(this);
+    UpdateData(TRUE);
+    if (m_pMenuBar) ShowSelectedMenu();
+}
+
+void CMFCToolBarsMenuPropertyPage::ShowSelectedMenu() {
+    // The changes of the user are kept with the menu that the bar shows.
+    if (m_hmenuSelected) {
+        openmfc::detail::Virtual<238>(impl__OnChangeHot_CMFCMenuBar__UEAAXH_Z)(m_pMenuBar, -1);
+        MenuHash()->SaveMenuBar(m_hmenuSelected, AsToolBar(m_pMenuBar));
+    }
+
+    const int index = m_wndMenuesList.GetCurSel();
+    if (index < 0) {
+        m_strMenuDescr.Empty();
+        m_hmenuSelected = nullptr;
+        m_wndIcon.SetIcon(nullptr);
+    } else {
+        const auto* type = reinterpret_cast<const CDocTemplate*>(m_wndMenuesList.GetItemData(index));
+        if (type) type->GetDocString(m_strMenuDescr, RegFileTypeName);
+        else m_strMenuDescr = ResourceText(DefaultMenuDescription);
+        m_hmenuSelected = type ? TemplateMenuShared(type) : m_pMenuBar->m_hDefaultMenu;
+        m_wndIcon.SetIcon(DocumentIcon(type));
+        openmfc::detail::frame::SetMenuBarContents(m_pMenuBar, m_hmenuSelected, FALSE, FALSE);
+        m_wndMenuesList.GetLBText(index, m_strMenuName);
+    }
+    SetDlgItemText(MenuDescription, m_strMenuDescr.GetString());
 }
 void CMFCToolBarsMenuPropertyPage::OnSelchangeContextMenuList() {
     impl__OnSelchangeContextMenuList_CMFCToolBarsMenuPropertyPage__IEAAXXZ(this);

@@ -4,12 +4,18 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DocviewSupport.h"
+#include "detail/DocManager.h"
 #include "detail/MDIClientSupport.h"
 #include "detail/WindowCreationSupport.h"
 #include "detail/VirtualCall.h"
+#include <shlwapi.h>
 
 // Implementations this unit calls that are defined with their own class.
+extern "C" int MS_ABI impl__AfxComparePath__YAHPEB_W0_Z(const wchar_t* first, const wchar_t* second);
+extern "C" void MS_ABI impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);
+extern "C" void MS_ABI impl__EndWaitCursor_CCmdTarget__QEAAXXZ(CCmdTarget* pThis);
 extern "C" void MS_ABI impl__OnIdle_CDocument__UEAAXXZ(CDocument* pThis);
+extern "C" int MS_ABI impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(CString&, LPCWSTR, int, wchar_t);
 
 // Symbol: ??0CDocTemplate@@IEAA@IPEAUCRuntimeClass@@00@Z
 extern "C" void* MS_ABI impl___0CDocTemplate__IEAA_IPEAUCRuntimeClass__00_Z(
@@ -115,14 +121,13 @@ extern "C" void MS_ABI impl__InitialUpdateFrame_CDocTemplate__UEAAXPEAVCFrameWnd
 extern "C" int MS_ABI impl__GetDocString_CDocTemplate__UEBAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__W4DocStringIndex_1__Z(
     const CDocTemplate* pThis, CString* rString, int nID)
 {
-    return impl__GetDocString_CDocTemplate__UEBAHAEAVCString__H_Z(pThis, rString, nID);
+    return pThis && rString ? pThis->CDocTemplate::GetDocString(*rString, nID) : FALSE;
 }
 // Symbol: ?MatchDocType@CDocTemplate@@UEAA?AW4Confidence@1@PEB_WAEAPEAVCDocument@@@Z
 extern "C" int MS_ABI impl__MatchDocType_CDocTemplate__UEAA_AW4Confidence_1_PEB_WAEAPEAVCDocument___Z(
     CDocTemplate* pThis, const wchar_t* lpszPathName, CDocument*& rpDocMatch)
 {
-    return impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocument___Z(
-        pThis, lpszPathName, rpDocMatch);
+    return pThis ? pThis->CDocTemplate::MatchDocType(lpszPathName, rpDocMatch) : 0;
 }
 // Symbol: ?GetRuntimeClass@CDocTemplate@@UEBAPEAUCRuntimeClass@@XZ
 extern "C" CRuntimeClass* MS_ABI impl__GetRuntimeClass_CDocTemplate__UEBAPEAUCRuntimeClass__XZ(const CDocTemplate*) { return &CDocTemplate::classCDocTemplate; }
@@ -227,10 +232,13 @@ static_assert(offsetof(CDocTemplate, m_strDocStrings) == 0xe8);
 CDocTemplate::CDocTemplate(unsigned int id, CRuntimeClass* docClass,
                            CRuntimeClass* frameClass, CRuntimeClass* viewClass)
     : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {
-    if (id) m_strDocStrings.LoadString(id);
+    if (!g_staticDocTemplates.collecting) return;
+    m_bAutoDelete = FALSE;
+    g_staticDocTemplates.types.push_back(this);
 }
 CDocTemplate::CDocTemplate() = default;
 CDocTemplate::~CDocTemplate() {
+    g_staticDocTemplates.Remove(this);
     auto entry = g_templateExtraStates.find(this);
     if (entry == g_templateExtraStates.end()) return;
     auto& documents = entry->second.baseDocuments;
@@ -266,11 +274,29 @@ int CDocTemplate::CreateAndReplaceFrame(CFrameWnd* pFrame, CDocument* pDoc) {
 
     return TRUE;
 }
-CDocument* CDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
+CDocument* CDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL visible) { return OpenDocumentFile(path, TRUE, visible); }
 void CDocTemplate::InitialUpdateFrame(CFrameWnd* pFrame, CDocument* pDoc, int bMakeVisible) { impl__InitialUpdateFrame_CDocTemplate__UEAAXPEAVCFrameWnd__PEAVCDocument__H_Z(this, pFrame, pDoc, bMakeVisible); }
 void CDocTemplate::SetDefaultTitle(CDocument* pDoc) { impl__SetDefaultTitle_CDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
-int CDocTemplate::GetDocString(CString& rString, int nID) const { return impl__GetDocString_CDocTemplate__UEBAHAEAVCString__H_Z(this, &rString, nID); }
-int CDocTemplate::MatchDocType(const wchar_t* lpszPathName, CDocument*& rpDocMatch) { return impl__MatchDocType_CDocTemplate__UEAAHPEB_WAEAPEAVCDocument___Z(this, lpszPathName, rpDocMatch); }
+// LoadTemplate read the texts; a derived class can have set others.
+int CDocTemplate::GetDocString(CString& rString, int nID) const {
+    return impl__AfxExtractSubString__YAHAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__PEB_WH_W_Z(
+        rString, m_strDocStrings.GetString(), nID, L'\n');
+}
+int CDocTemplate::MatchDocType(LPCWSTR path, CDocument*& match) {
+    enum { YesAttemptForeign = 3, YesAttemptNative, YesAlreadyOpen };   // Confidence
+    match = nullptr;
+    if (!path) return YesAttemptForeign;
+    for (void* position = GetFirstDocPosition(); position;) {
+        CDocument* document = GetNextDoc(position);
+        if (!document || !impl__AfxComparePath__YAHPEB_W0_Z(document->GetPathName(), path)) continue;
+        match = document;
+        return YesAlreadyOpen;
+    }
+    CString extension;
+    if (GetDocString(extension, kFilterExt) && !extension.IsEmpty() &&
+        !::lstrcmpiW(::PathFindExtensionW(path), extension.GetString())) return YesAttemptNative;
+    return YesAttemptForeign;
+}
 void* CDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CDocTemplate__UEBAPEAXXZ(this); }
 CDocument* CDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetNextDoc_CDocTemplate__UEBAPEAVCDocument__AEAPEAX_Z(this, rPos); }
 
@@ -280,8 +306,42 @@ void CDocTemplate::CloseAllDocuments(BOOL endSession) {
     impl__CloseAllDocuments_CDocTemplate__UEAAXH_Z(this, endSession);
 }
 CDocument* CDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
-    auto* document = OpenDocumentFile(path, visible);
-    if (document && path && *path) document->SetPathName(path, addToMRU);
+    CDocument* document = CreateNewDocument();
+    if (!document) return nullptr;
+
+    // Destroying a frame that could not be created must not delete the document.
+    const BOOL autoDelete = std::exchange(document->m_bAutoDelete, FALSE);
+    CFrameWnd* frame = CreateNewFrame(document, nullptr);
+    document->m_bAutoDelete = autoDelete;
+    if (!frame) {
+        delete document;
+        return nullptr;
+    }
+
+    // The first frame of a single document application is its main window.
+    if (auto* app = AfxGetApp(); app && !app->m_pMainWnd && IsKindOf(RUNTIME_CLASS(CSingleDocTemplate)))
+        app->m_pMainWnd = frame;
+
+    // Closing the frame of a document that did not open deletes the document.
+    if (!path) {
+        SetDefaultTitle(document);
+        if (!visible) document->m_bEmbedded = TRUE;
+        if (!document->OnNewDocument()) {
+            frame->DestroyWindow();
+            return nullptr;
+        }
+    } else {
+        impl__BeginWaitCursor_CCmdTarget__QEAAXXZ(this);
+        const BOOL opened = document->OnOpenDocument(path);
+        impl__EndWaitCursor_CCmdTarget__QEAAXXZ(this);
+        if (!opened) {
+            frame->DestroyWindow();
+            return nullptr;
+        }
+        document->SetPathName(path, addToMRU);
+        document->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
+    }
+    InitialUpdateFrame(frame, document, visible);
     return document;
 }
 void CDocTemplate::OnIdle() { impl__OnIdle_CDocTemplate__UEAAXXZ(this); }

@@ -24,8 +24,6 @@ extern "C" CObject* MS_ABI impl__CreateObject_CSettingsStore__SAPEAVCObject__XZ(
 
 // Symbol: ?AfxGetInstanceHandleHelper@@YAPEAUHINSTANCE__@@XZ
 HINSTANCE AFXAPI AfxGetInstanceHandleHelper() {
-    // Real MFC exposes a helper symbol used by some import libraries.
-    // OpenMFC keeps it aligned with AfxGetInstanceHandle state.
     return AfxGetInstanceHandle();
 }
 extern "C" void MS_ABI impl__SetCurrentHandles_CWinApp__QEAAXXZ(CWinApp*);

@@ -19,52 +19,17 @@ extern "C" void* MS_ABI impl___0CSingleDocTemplate__QEAA_IPEAUCRuntimeClass__00_
 extern "C" void MS_ABI impl___1CSingleDocTemplate__UEAA_XZ(CSingleDocTemplate* pThis) {
     if (pThis) pThis->CSingleDocTemplate::~CSingleDocTemplate();
 }
-// OpenDocumentFile (CSingleDocTemplate override)
 // Symbol: ?OpenDocumentFile@CSingleDocTemplate@@UEAAPEAVCDocument@@PEB_WH@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
     CSingleDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible)
 {
-    if (!pThis) return nullptr;
-
-    // In SDI, we reuse the existing document
-    if (pThis->m_pOnlyDoc) {
-        if (!pThis->m_pOnlyDoc->SaveModified()) {
-            return nullptr;
-        }
-        pThis->m_pOnlyDoc->DeleteContents();
-
-        if (lpszPathName) {
-            if (!pThis->m_pOnlyDoc->OnOpenDocument(lpszPathName)) {
-                return nullptr;
-            }
-            pThis->m_pOnlyDoc->SetPathName(lpszPathName);
-            pThis->m_pOnlyDoc->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
-        } else {
-            if (!pThis->m_pOnlyDoc->OnNewDocument()) {
-                return nullptr;
-            }
-            pThis->SetDefaultTitle(pThis->m_pOnlyDoc);
-        }
-
-        if (!pThis->m_pOnlyDoc->GetFirstViewPosition()) {
-            CFrameWnd* pFrame = pThis->CreateNewFrame(pThis->m_pOnlyDoc, nullptr);
-            if (pFrame) {
-                pThis->InitialUpdateFrame(pFrame, pThis->m_pOnlyDoc, bMakeVisible);
-            }
-        }
-
-        return pThis->m_pOnlyDoc;
-    }
-
-    return pThis->CDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible);
+    return pThis ? pThis->CSingleDocTemplate::OpenDocumentFile(lpszPathName, bMakeVisible) : nullptr;
 }
 // Symbol: ?OpenDocumentFile@CSingleDocTemplate@@UEAAPEAVCDocument@@PEB_WHH@Z
 extern "C" CDocument* MS_ABI impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WHH_Z(
-    CSingleDocTemplate* pThis, const wchar_t* lpszPathName, int bMakeVisible, int bAddToMRU)
+    CSingleDocTemplate* pThis, const wchar_t* lpszPathName, int bAddToMRU, int bMakeVisible)
 {
-    (void)bAddToMRU;
-    return impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(
-        pThis, lpszPathName, bMakeVisible);
+    return pThis ? pThis->CSingleDocTemplate::OpenDocumentFile(lpszPathName, bAddToMRU, bMakeVisible) : nullptr;
 }
 // AddDocument (CSingleDocTemplate override)
 // Symbol: ?AddDocument@CSingleDocTemplate@@UEAAXPEAVCDocument@@@Z
@@ -116,7 +81,7 @@ CSingleDocTemplate::CSingleDocTemplate(UINT id, CRuntimeClass* docClass, CRuntim
 CSingleDocTemplate::~CSingleDocTemplate() {
     if (m_pOnlyDoc) m_pOnlyDoc->m_pDocTemplate = nullptr;
 }
-CDocument* CSingleDocTemplate::OpenDocumentFile(const wchar_t* lpszPathName, int bMakeVisible) { return impl__OpenDocumentFile_CSingleDocTemplate__UEAAPEAVCDocument__PEB_WH_Z(this, lpszPathName, bMakeVisible); }
+CDocument* CSingleDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL visible) { return OpenDocumentFile(path, TRUE, visible); }
 void CSingleDocTemplate::AddDocument(CDocument* pDoc) { impl__AddDocument_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 void CSingleDocTemplate::RemoveDocument(CDocument* pDoc) { impl__RemoveDocument_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 void* CSingleDocTemplate::GetFirstDocPosition() const { return impl__GetFirstDocPosition_CSingleDocTemplate__UEBAPEAU__POSITION__XZ(this); }
@@ -124,5 +89,39 @@ CDocument* CSingleDocTemplate::GetNextDoc(void*& rPos) const { return impl__GetN
 void CSingleDocTemplate::SetDefaultTitle(CDocument* pDoc) { impl__SetDefaultTitle_CSingleDocTemplate__UEAAXPEAVCDocument___Z(this, pDoc); }
 
 CDocument* CSingleDocTemplate::OpenDocumentFile(LPCWSTR path, BOOL addToMRU, BOOL visible) {
-    return CDocTemplate::OpenDocumentFile(path, addToMRU, visible);
+    CDocument* document = m_pOnlyDoc;
+    if (!document) return CDocTemplate::OpenDocumentFile(path, addToMRU, visible);
+
+    // The program has one document, which shows the new contents in its frame.
+    if (!document->SaveModified()) return nullptr;
+    void* position = document->GetFirstViewPosition();
+    CView* view = position ? document->GetNextView(position) : nullptr;
+    CFrameWnd* frame = view ? view->GetParentFrame() : static_cast<CFrameWnd*>(AfxGetMainWnd());
+
+    if (!path) {
+        SetDefaultTitle(document);
+        if (!visible) document->m_bEmbedded = TRUE;
+        if (!document->OnNewDocument()) return nullptr;
+    } else {
+        const BOOL wasModified = document->IsModified();
+        document->SetModifiedFlag(FALSE);
+        CWinApp* app = AfxGetApp();
+        if (app) app->DoWaitCursor(1);
+        const BOOL opened = document->OnOpenDocument(path);
+        if (app) app->DoWaitCursor(-1);
+        if (!opened) {
+            if (document->IsModified()) {
+                // Some of the contents are gone, so the user goes on with an empty document.
+                SetDefaultTitle(document);
+                document->OnNewDocument();
+            } else {
+                document->SetModifiedFlag(wasModified);
+            }
+            return nullptr;
+        }
+        document->SetPathName(path, addToMRU);
+        document->OnDocumentEvent(1);   // CDocument::onAfterOpenDocument
+    }
+    if (frame) InitialUpdateFrame(frame, document, visible);
+    return document;
 }

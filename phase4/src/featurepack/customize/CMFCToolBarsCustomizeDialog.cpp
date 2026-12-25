@@ -864,3 +864,7 @@ BOOL OpenMfcCustomizeTextLabels(CWnd* sheet) {
     return sheet && sheet->IsKindOf(impl__GetThisClass_CMFCToolBarsCustomizeDialog__SAPEAUCRuntimeClass__XZ()) &&
         (Self(sheet)->m_uiFlags & FlagTextLabels) != 0;
 }
+UINT OpenMfcCustomizeFlags(CWnd* sheet) {
+    return sheet && sheet->IsKindOf(impl__GetThisClass_CMFCToolBarsCustomizeDialog__SAPEAUCRuntimeClass__XZ())
+        ? Self(sheet)->m_uiFlags : 0;
+}

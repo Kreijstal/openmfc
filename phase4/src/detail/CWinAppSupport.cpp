@@ -187,14 +187,6 @@ std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine) {
     }
     return tokens;
 }
-CDocument* OpenWithTemplates(const std::vector<CDocTemplate*>& templates, const wchar_t* path, int makeVisible) {
-    for (CDocTemplate* tpl : templates) {
-        if (tpl == nullptr) continue;
-        CDocument* doc = tpl->OpenDocumentFile(path, makeVisible);
-        if (doc != nullptr) return doc;
-    }
-    return nullptr;
-}
 HCURSOR GetWaitCursorHandle() {
     static HCURSOR s_wait = ::LoadCursorW(nullptr, MAKEINTRESOURCEW(IDC_WAIT));
     return s_wait;

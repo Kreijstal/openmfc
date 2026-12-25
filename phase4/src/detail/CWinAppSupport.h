@@ -318,23 +318,18 @@ class CRecentFileList;
 
 namespace openmfc { namespace detail { namespace cwinapp {
 struct DocManagerState {
-    std::vector<CDocTemplate*> templates;
     bool shellFileTypesRegistered = false;
 };
 } } }
 
 namespace openmfc { namespace detail { namespace cwinapp {
 struct AppRuntimeState {
-    std::vector<CDocTemplate*> templates;
     std::unordered_map<std::wstring, unsigned int> profileInts;
     std::unordered_map<std::wstring, std::wstring> profileStrings;
     std::unordered_map<std::wstring, std::vector<unsigned char>> profileBinary;
     std::wstring appId;
     bool shellOpenEnabled = false;
     bool d2dEnabled = false;
-    HGLOBAL printerDevMode = nullptr;
-    HGLOBAL printerDevNames = nullptr;
-    int selectedPrinter = 0;
 };
 } } }
 
@@ -403,9 +398,6 @@ namespace openmfc { namespace detail { namespace cwinapp {
 std::vector<std::wstring> TokenizeCommandLine(const wchar_t* cmdLine);
 } } }
 
-namespace openmfc { namespace detail { namespace cwinapp {
-CDocument* OpenWithTemplates(const std::vector<CDocTemplate*>& templates, const wchar_t* path, int makeVisible);
-} } }
 
 
 
