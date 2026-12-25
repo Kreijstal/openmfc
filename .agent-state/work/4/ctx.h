@@ -6,7 +6,7 @@ inline void DumpMenu(HMENU m, const char* n) { std::string s; for (int i = 0; i 
 struct Ctx {
     Doc* doc; Item* it; Frame* main; Frame* frame; View* view;
     Ctx(int mode, bool compound = false) { bool on = g_on; g_on = false; doc = new Doc(compound); main = new Frame; main->Create(nullptr, L"Main", WS_OVERLAPPEDWINDOW, CRect(0, 0, 500, 400)); CMenu m; m.CreateMenu(); CMenu p; p.CreatePopupMenu(); p.AppendMenu(MF_STRING, 100, L"New"); m.AppendMenu(MF_POPUP, (UINT_PTR)p.Detach(), L"File"); p.CreatePopupMenu(); p.AppendMenu(MF_STRING, 101, L"X"); m.AppendMenu(MF_POPUP, (UINT_PTR)p.Detach(), L"View"); main->SetMenu(&m); m.Detach();
-        frame = main; if (mode) { frame = new ChildFrame; frame->Create(nullptr, L"Child", WS_CHILD | WS_VISIBLE | WS_CAPTION, CRect(10, 10, 400, 300), main); }
+        frame = main; if (mode) { frame = new ChildFrame; frame->name = "child"; frame->Create(nullptr, L"Child", WS_CHILD | WS_VISIBLE | WS_CAPTION, CRect(10, 10, 400, 300), main); }
         view = new View; CCreateContext cc{}; cc.m_pCurrentDoc = doc; view->Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE, CRect(0, 0, 300, 200), frame, AFX_IDW_PANE_FIRST, &cc); frame->SetActiveView(view); main->ShowWindow(SW_SHOWNOACTIVATE); it = new Item(doc); auto* t = new CMultiDocTemplate(0, RUNTIME_CLASS(COleDocument), RUNTIME_CLASS(CFrameWnd), RUNTIME_CLASS(View)); t->m_hMenuInPlace = MakeMenu(L"File|-|View|-|Window"); t->AddDocument(doc); g_on = on; }
     void Title() { CString s; main->GetWindowText(s); L("title %S", s.GetString()); if (frame != main) { frame->GetWindowText(s); L("child %S", s.GetString()); } }
 };

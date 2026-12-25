@@ -27,7 +27,6 @@
   #define MS_ABI
 #endif
 
-extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(COleClientItem* pThis);
 extern "C" BOOL MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(const CObject* pThis, const CRuntimeClass* pClass);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocObjectItem__SAPEAUCRuntimeClass__XZ();
@@ -37,6 +36,7 @@ extern "C" void* MS_ABI impl__GetFirstDocTemplatePosition_CWinApp__QEBAPEAU__POS
 extern "C" CDocTemplate* MS_ABI impl__GetNextDocTemplate_CWinApp__QEBAPEAVCDocTemplate__AEAPEAU__POSITION___Z(
     const CWinApp*, void**);
 extern "C" CFrameWnd* MS_ABI impl__GetTopLevelFrame_CWnd__QEBAPEAVCFrameWnd__XZ(const CWnd* pThis);
+extern "C" BOOL MS_ABI impl__AfxIsDescendant__YAHPEAUHWND____0_Z(HWND parent, HWND child);
 extern "C" int MS_ABI impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(CFrameWnd* pThis);
 
 typedef BOOL(MS_ABI* PFN_HOOKNOTIFY)(COleFrameHook*, BOOL);
@@ -102,9 +102,7 @@ private:
 };
 
 HWND ServerWindow(const COleFrameHook* hook) {
-    CWnd* window = hook->m_pActiveItem
-        ? impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(hook->m_pActiveItem) : nullptr;
-    return window ? window->m_hWnd : nullptr;
+    return hook->m_pActiveItem ? hook->m_pActiveItem->m_retailTail.m_hWndServer : nullptr;
 }
 
 // --- Document objects ---------------------------------------------------------
@@ -195,6 +193,23 @@ HRESULT Guarded(COleFrameHook* hook, Function function) {
     }
 }
 
+// Another accelerator table for a frame. The frame may be destroyed meanwhile.
+class AcceleratorSwap {
+public:
+    AcceleratorSwap(CFrameWnd* frame, HACCEL table)
+        : frame_(frame), window_(frame->m_hWnd), previous_(std::exchange(frame->m_hAccelTable, table)) {}
+    ~AcceleratorSwap() {
+        if (::IsWindow(window_)) frame_->m_hAccelTable = previous_;
+    }
+    AcceleratorSwap(const AcceleratorSwap&) = delete;
+    AcceleratorSwap& operator=(const AcceleratorSwap&) = delete;
+
+private:
+    CFrameWnd* frame_;
+    HWND window_;
+    HACCEL previous_;
+};
+
 // Takes back the borders and the menu that the object had in both frames.
 void RemoveInterface(COleFrameHook* main, COleFrameHook* document) {
     main->m_retailTail.m_xOleInPlaceFrame.SetBorderSpace(nullptr);
@@ -202,7 +217,8 @@ void RemoveInterface(COleFrameHook* main, COleFrameHook* document) {
     main->m_retailTail.m_xOleInPlaceFrame.SetMenu(nullptr, nullptr, nullptr);
 }
 
-// The hooks of the items in all documents that belong to the same frame.
+// The main hooks of the items in all documents that are active in a view of
+// the frame.
 std::vector<HookReference> HooksOfFrame(const CFrameWnd* frame) {
     std::vector<HookReference> result;
     const CWinApp* app = AfxGetApp();
@@ -220,8 +236,9 @@ std::vector<HookReference> HooksOfFrame(const CFrameWnd* frame) {
                 if (!entry || !impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
                                   entry, impl__GetThisClass_COleClientItem__SAPEAUCRuntimeClass__XZ())) continue;
                 const auto& state = static_cast<COleClientItem*>(entry)->m_retailTail;
-                for (COleFrameHook* hook : {state.m_pInPlaceFrame, state.m_pInPlaceDoc})
-                    if (hook && hook->m_pFrameWnd == frame) result.emplace_back(hook);
+                if (state.m_pInPlaceFrame && state.m_pView &&
+                    impl__AfxIsDescendant__YAHPEAUHWND____0_Z(frame->m_hWnd, state.m_pView->m_hWnd))
+                    result.emplace_back(state.m_pInPlaceFrame);
             }
         }
     }
@@ -281,7 +298,8 @@ BOOL COleFrameHook::OnDocActivate(BOOL activate) {
 
     object->OnDocWindowActivate(activate);
     if (!activate && main) RemoveInterface(main.Get(), document.Get());
-    if (main && main->m_pFrameWnd && main->m_pFrameWnd != m_pFrameWnd)
+    // Without its child frame the object is out of the main frame too.
+    if (main && main->m_pFrameWnd && (activate || main->m_pFrameWnd != m_pFrameWnd))
         SetNotifyHook(main->m_pFrameWnd, activate ? main.Get() : nullptr);
     return activate != FALSE;
 }
@@ -558,12 +576,17 @@ HRESULT STDMETHODCALLTYPE COleFrameHook::XOleInPlaceFrame::EnableModeless(BOOL e
     });
 }
 
+// The server asks with a message of its own queue. Then the accelerators count
+// that the container has for the time an object is active.
 HRESULT STDMETHODCALLTYPE COleFrameHook::XOleInPlaceFrame::TranslateAccelerator(LPMSG message, WORD) {
     const HookReference hook(HookOf(this));
     if (!message) return E_POINTER;
     if (!hook->m_pFrameWnd) return E_UNEXPECTED;
     BOOL translated = FALSE;
-    const HRESULT result = Guarded(hook.Get(), [&] { translated = hook->m_pFrameWnd->PreTranslateMessage(message); });
+    const HRESULT result = Guarded(hook.Get(), [&] {
+        const AcceleratorSwap swap(hook->m_pFrameWnd, hook->m_retailTail.m_hAccelTable);
+        translated = hook->m_pFrameWnd->PreTranslateMessage(message);
+    });
     return FAILED(result) ? result : translated ? S_OK : S_FALSE;
 }
 

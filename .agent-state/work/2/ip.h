@@ -99,7 +99,7 @@ struct Item : ITEMBASE {
 #ifdef DOCITEM
     BOOL& InHelp() { return m_bInHelpMenu; }
 #endif
-    bool verbose = true; int barsResult = -1;
+    bool verbose = true; HACCEL contextAccel = 0; int barsResult = -1;
     Item(COleDocument* d) : ITEMBASE(d) {}
     void OnGetItemPosition(CRect& r) override { r.SetRect(10, 10, 110, 60); }
     void OnChange(OLE_NOTIFICATION c, DWORD p) override { if (verbose) Log("item.OnChange(%d,%lu)", c, p); ITEMBASE::OnChange(c, p); }
@@ -110,7 +110,7 @@ struct Item : ITEMBASE {
     BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { N(); BOOL r = barsResult >= 0 ? barsResult : pure ? FALSE : ITEMBASE::OnShowControlBars(f, b); Log("item.ShowBars(%s,%d)=%d", Who(f), b, r); return r; }
     void OnActivate() override { Log("item.OnActivate"); ITEMBASE::OnActivate(); } void OnActivateUI() override { Log("item.OnActivateUI"); ITEMBASE::OnActivateUI(); }
     void OnDeactivateUI(BOOL b) override { Log("item.OnDeactivateUI(%d)", b); ITEMBASE::OnDeactivateUI(b); Log("ui done"); } void OnDeactivate() override { Log("item.OnDeactivate"); ITEMBASE::OnDeactivate(); }
-    BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { BOOL r = ITEMBASE::OnGetWindowContext(a, b, i); Log("item.Context(%s,%s)", a ? Who(*a) : "-", b ? Who(*b) : "-"); return r; }
+    BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { BOOL r = ITEMBASE::OnGetWindowContext(a, b, i); if (i && contextAccel) { i->haccel = contextAccel; i->cAccelEntries = 1; } Log("item.Context(%s,%s)", a ? Who(*a) : "-", b ? Who(*b) : "-"); return r; }
     void OnGetClipRect(CRect& r) override { r.SetRect(0, 0, 200, 100); }
     BOOL OnChangeItemPosition(const CRect& r) override { Log("item.Pos" + R(r)); return ITEMBASE::OnChangeItemPosition(r); }
     void Log(const std::string& s) { ::Log("%s", s.c_str()); } template<class... A> void Log(const char* f, A... a) { ::Log(f, a...); }
@@ -129,7 +129,7 @@ struct View : CView { DECLARE_DYNCREATE(View)
 #endif
   void OnDraw(CDC*) override {} };
 IMPLEMENT_DYNCREATE(View, CView)
-inline bool logFrames = true;
+inline bool logFrames = true, realDelete = false;
 template<class Base> struct FrameT : Base {
 #ifdef OLEMAPS
   const AFX_OLECMDMAP* GetCommandMap() const override { return MapFor(who, nullptr); }
@@ -143,7 +143,7 @@ template<class Base> struct FrameT : Base {
     void OnUpdateFrameTitle(BOOL b) override { if (logFrames) Log("%s.Title(%d)", who, b); Base::OnUpdateFrameTitle(b); }
     void BeginModalState() override { Maybe(); Log("%s.BeginModal", who); Base::BeginModalState(); } void EndModalState() override { Log("%s.EndModal", who); Base::EndModalState(); }
     void ActivateFrame(int n) override { if (logFrames) Log("%s.ActivateFrame(%d)", who, n); Base::ActivateFrame(n); } void ExitHelpMode() override { Maybe(); Log("%s.ExitHelp", who); Base::ExitHelpMode(); }
-    void PostNcDestroy() override { destroyed = true; } void DelayUpdateFrameMenu(HMENU h) override { if (logFrames) Log("%s.DelayMenu(%d)", who, h != 0); Base::DelayUpdateFrameMenu(h); }
+    void PostNcDestroy() override { destroyed = true; if (realDelete) { Log("%s.deleted", who); Base::PostNcDestroy(); } } void DelayUpdateFrameMenu(HMENU h) override { if (logFrames) Log("%s.DelayMenu(%d)", who, h != 0); Base::DelayUpdateFrameMenu(h); }
     BOOL OnCommand(WPARAM w, LPARAM l) override { BOOL r = Base::OnCommand(w, l); Log("%s.Command(%d,%x)=%d", who, LOWORD(w), HIWORD(w), r); return r; } bool logPre = false; BOOL PreTranslateMessage(MSG* m) override { Maybe(); if (logPre) Log("%s.Pre", who); BOOL r = Base::PreTranslateMessage(m); if (logPre) Log("=%d", r); return r; } HACCEL GetDefaultAccelerator() override { HACCEL h = Base::GetDefaultAccelerator(); if (logPre) Log("%s.DefAccel(%d)", who, h != 0); return h; }
     CWnd* messageBar = 0; CWnd* GetMessageBar() override { Maybe(); if (logFrames) Log("%s.MessageBar", who); return messageBar ? messageBar : Base::GetMessageBar(); }
     BOOL OnCmdMsg(UINT id, int c, void* e, AFX_CMDHANDLERINFO* i) override { if (id > 400 && id < 420) Log("%s.cmd(%u,%x)", who, id, c); return Base::OnCmdMsg(id, c, e, i); }

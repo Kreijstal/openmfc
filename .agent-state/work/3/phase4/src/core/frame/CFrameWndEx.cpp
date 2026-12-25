@@ -1,42 +1,33 @@
-// CFrameWndEx — OpenMFC implementation.
-// Sources: cbarcore.cpp, global_core-frames-1_impl.cpp, mfccore.cpp
+// CFrameWndEx: the main window of an application with one document, with
+// docking panes, a menu bar or ribbon, and full screen.
 
 #define OPENMFC_APPCORE_IMPL
 
-#include "detail/CbarcoreSupport.h"
-#include "detail/MfccoreSupport.h"
-
-#include "detail/FrameImplSupport.h"
 #include "detail/CMFCCaptionBarSupport.h"
+#include "detail/CbarcoreSupport.h"
+#include "detail/FrameImplSupport.h"
+#include "detail/MfccoreSupport.h"
+#include "detail/PrintPreviewState.h"
+#include "detail/VirtualCall.h"
 
 #include "openmfc/afxwin.h"
 #include "openmfc/afxole.h"
 #include "openmfc/afxmfc.h"
 
-#include <windows.h>
-#include <cstddef>
-#include <cstdint>
-#include "detail/VirtualCall.h"
+#include <cstring>
 
-// ---- sibling impl_ exports (defined in other phase4/src/*.cpp) ----
-// CDockingManager (mfccore.cpp / thunks.cpp)
-extern "C" void MS_ABI impl__DockPane_CDockingManager__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
-    CDockingManager* pThis, CBasePane* pBar, unsigned int nDockBarID, const RECT* lpRect);
-extern "C" int MS_ABI impl__DockPaneLeftOf_CDockingManager__QEAAHPEAVCPane__0_Z(
-    CDockingManager* pThis, CPane* pBarToDock, CPane* pBar);
-extern "C" int MS_ABI impl__InsertPane_CDockingManager__QEAAHPEAVCBasePane__0H_Z(
-    CDockingManager* pThis, CBasePane* pPane, CBasePane* pTarget, int nInsertAfter);
-extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
-    CDockingManager* pThis, CBasePane* pPane, int bCanFloat, int bSelect, int bSkipLayout);
-extern "C" CBasePane* MS_ABI impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
-    CDockingManager* pThis, unsigned int nID, int bSearchMiniFrames);
-extern "C" void MS_ABI impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEAVCBasePane__HHH0_Z(
-    CDockingManager* pThis, CBasePane* pPane, int bDestroy, int bAdjustLayout,
-    int bAutoHide, CBasePane* pBarReplacement);
-extern "C" void MS_ABI impl__AdjustDockingLayout_CDockingManager__UEAAXPEAX_Z(
-    CDockingManager* pThis, void* pParam);
-extern "C" void MS_ABI impl__FixupVirtualRects_CDockingManager__UEAAXXZ(CDockingManager* pThis);
-// CFrameWnd (frame_font_exports.cpp / thunks.cpp)
+// CWnd
+extern "C" void* MS_ABI impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(
+    COleDocument* pThis, CWnd* pWnd);
+extern "C" void MS_ABI impl__HtmlHelpW_CWnd__UEAAX_KI_Z(
+    CWnd* pThis, unsigned long long data, unsigned int command);
+extern "C" void MS_ABI impl__WinHelpW_CWnd__UEAAX_KI_Z(
+    CWnd* pThis, unsigned long long data, unsigned int command);
+extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
+extern "C" void MS_ABI impl__OnSysColorChange_CWnd__IEAAXXZ(CWnd* pThis);
+extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(void*);
+
+// CFrameWnd
 extern "C" int MS_ABI impl__OnCmdMsg_CFrameWnd__UEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
     CFrameWnd* pThis, UINT nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo);
 extern "C" int MS_ABI impl__OnCommand_CFrameWnd__MEAAH_K_J_Z(
@@ -48,62 +39,23 @@ extern "C" void MS_ABI impl__OnDestroy_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
 extern "C" void MS_ABI impl__OnClose_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
 extern "C" void MS_ABI impl__OnActivate_CFrameWnd__IEAAXIPEAVCWnd__H_Z(
     CFrameWnd* pThis, unsigned int nState, CWnd* pWndOther, int bMinimized);
-extern "C" void* MS_ABI impl__GetActiveFrame_CFrameWnd__UEAAPEAV1_XZ(CFrameWnd* pThis);
-extern "C" int MS_ABI impl__IsKindOf_CObject__QEBAHPEBUCRuntimeClass___Z(
-    const CObject* pThis, const CRuntimeClass* pClass);
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewViewEx__SAPEAUCRuntimeClass__XZ();
-extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ();
-extern "C" CDocument* MS_ABI impl__GetDocument_CView__UEBAPEAVCDocument__XZ(const CView* pThis);
-extern "C" void* MS_ABI impl__GetInPlaceActiveItem_COleDocument__UEAAPEAVCOleClientItem__PEAVCWnd___Z(
-    COleDocument* pThis, CWnd* pWnd);
-// CWnd (global_core-windows_impl.cpp)
-extern "C" void MS_ABI impl__HtmlHelpW_CWnd__UEAAX_KI_Z(
-    CWnd* pThis, unsigned long long data, unsigned int command);
-extern "C" void MS_ABI impl__WinHelpW_CWnd__UEAAX_KI_Z(
-    CWnd* pThis, unsigned long long data, unsigned int command);
-// CWnd (core/window/Thunks.cpp, core/window/CWnd.cpp)
-extern "C" __int64 MS_ABI impl__Default_CWnd__IEAA_JXZ(CWnd* pThis);
-extern "C" LRESULT MS_ABI impl__DefWindowProcW_CWnd__MEAA_JI_K_J_Z(
-    CWnd* pThis, UINT message, WPARAM wParam, LPARAM lParam);
-extern "C" unsigned long MS_ABI impl__GetStyle_CWnd__QEBAKXZ(const CWnd* pThis);
-extern "C" void MS_ABI impl__OnSysColorChange_CWnd__IEAAXXZ(CWnd* pThis);
-// CFrameWnd (core/frame/Thunks.cpp, core/frame/CFrameWnd.cpp)
 extern "C" int MS_ABI impl__OnNcActivate_CFrameWnd__IEAAHH_Z(CFrameWnd* pThis, int bActive);
 extern "C" __int64 MS_ABI impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z(
     CFrameWnd* pThis, unsigned int nChar, unsigned int nFlags, CMenu* pMenu);
 extern "C" void MS_ABI impl__OnSize_CFrameWnd__IEAAXIHH_Z(
     CFrameWnd* pThis, unsigned int nType, int cx, int cy);
-extern "C" void MS_ABI impl__RecalcLayout_CFrameWnd__UEAAXH_Z(CFrameWnd* pThis, int bNotify);
-extern "C" void MS_ABI impl__OnUpdateFrameMenu_CFrameWnd__UEAAXPEAUHMENU_____Z(
-    CFrameWnd* pThis, HMENU hMenuAlt);
 extern "C" void MS_ABI impl__OnUpdateFrameTitle_CFrameWnd__UEAAXH_Z(CFrameWnd* pThis, int bAddToTitle);
 extern "C" int MS_ABI impl__NegotiateBorderSpace_CFrameWnd__UEAAHIPEAUtagRECT___Z(
     CFrameWnd* pThis, unsigned int nBorderCmd, RECT* lpRectBorder);
-extern "C" void MS_ABI impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPrintPreviewState___Z(
-    CDockingManager*, int, CPrintPreviewState*);
 extern "C" int MS_ABI impl__PreCreateWindow_CFrameWnd__MEAAHAEAUtagCREATESTRUCTW___Z(
     CFrameWnd* pThis, CREATESTRUCTW& cs);
 extern "C" int MS_ABI impl__PreTranslateMessage_CFrameWnd__UEAAHPEAUtagMSG___Z(
     CFrameWnd* pThis, MSG* pMsg);
-// CDockingManager (featurepack/docking/CDockingManager.cpp)
-extern "C" void MS_ABI impl__OnActivateFrame_CDockingManager__UEAAXH_Z(
-    CDockingManager* pThis, int bActivate);
-extern "C" int MS_ABI impl__OnMoveMiniFrame_CDockingManager__UEAAHPEAVCWnd___Z(
-    CDockingManager* pThis, CWnd* pFrame);
-extern "C" int MS_ABI impl__SendMessageToMiniFrames_CDockingManager__QEAAHI_K_J_Z(
-    CDockingManager* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam);
-// CBasePane (featurepack/docking/CBasePane.cpp)
-extern "C" void MS_ABI impl__ShowPane_CBasePane__UEAAXHHH_Z(
-    CBasePane* pThis, int bShow, int bDelay, int bActivate);
-extern "C" int MS_ABI impl__ShowPanes_CDockingManager__UEAAHH_Z(
-    CDockingManager* pThis, int bShow);
+extern "C" int MS_ABI impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(CFrameWnd* pThis);
+extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
+extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
 
-// CFrameImpl exports (core/frame/CFrameImpl.cpp). The definitions were checked
-// before use; CFrameImpl's fields are side-table-backed, so this stable token
-// need not point at a native CFrameImpl byte layout.
-extern "C" void* MS_ABI impl___0CFrameImpl__QEAA_PEAVCFrameWnd___Z(
-    void* pThis, CFrameWnd* pFrame);
-extern "C" void MS_ABI impl___1CFrameImpl__UEAA_XZ(void* pThis);
+// CFrameImpl
 extern "C" void* MS_ABI impl__CreateNewToolBar_CFrameImpl__IEAAPEBVCMFCToolBar__PEB_W_Z(
     void* pThis, const wchar_t* lpszName);
 extern "C" int MS_ABI impl__DeleteToolBar_CFrameImpl__IEAAHPEAVCMFCToolBar___Z(
@@ -112,33 +64,6 @@ extern "C" int MS_ABI impl__OnShowPopupMenu_CFrameImpl__IEAAHPEAVCMFCPopupMenu__
     void* pThis, void* pPopupMenu, CFrameWnd* pFrame);
 extern "C" void MS_ABI impl__OnCompositionChanged_CFrameImpl__IEAAXXZ(void* pThis);
 extern "C" void MS_ABI impl__OnChangeVisualManager_CFrameImpl__QEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
-extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
-extern "C" void MS_ABI impl__Initialize_AFX_GLOBAL_DATA__QEAAXXZ(void* pThis);
-extern "C" int MS_ABI impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ(void* pThis);
-extern "C" void MS_ABI openmfc_CFrameImpl_SetDockManager(
-    void* pFrameImpl, CDockingManager* pDockManager);
-
-// ---- forward declarations for thunks defined later in THIS file ----
-extern "C" void MS_ABI impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(
-    CFrameWndEx* pThis, void* pParam);
-extern "C" void MS_ABI impl__AdjustClientArea_CFrameWndEx__MEAAXXZ(CFrameWndEx* pThis);
-extern "C" void MS_ABI impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(CFrameWndEx* pThis, int bNotify);
-extern "C" int MS_ABI impl__OnSetMenu_CFrameWndEx__IEAAHPEAUHMENU_____Z(
-    CFrameWndEx* pThis, HMENU hMenu);
-
-
-namespace {
-constexpr UINT idleUpdateCmdUI = 0x0363;    // WM_IDLEUPDATECMDUI (afxpriv.h)
-
-long long PackPoint(CPoint point) {
-    long long value;
-    static_assert(sizeof(value) == sizeof(point));
-    std::memcpy(&value, &point, sizeof(value));
-    return value;
-}
-}
-
 extern "C" void MS_ABI impl__OnLButtonDown_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
 extern "C" void MS_ABI impl__OnLButtonUp_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
 extern "C" void MS_ABI impl__OnMouseMove_CFrameImpl__IEAAXVCPoint___Z(void*, long long);
@@ -158,33 +83,76 @@ extern "C" int MS_ABI impl__IsHelpKey_CFrameImpl__KAHPEAUtagMSG___Z(MSG* lpMsg);
 extern "C" void MS_ABI impl__AddFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(void* pFrame);
 extern "C" void MS_ABI impl__RemoveFrame_CFrameImpl__SAXPEAVCFrameWnd___Z(void* pFrame);
 extern "C" void MS_ABI impl__OnCloseFrame_CFrameImpl__IEAAXXZ(void* pThis);
+extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonBar(void* pFrameImpl, CMFCRibbonBar* pRibbonBar);
+extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonStatusBar(void* pFrameImpl, CWnd* pRibbonStatusBar);
+extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
+extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis);
+
+// CDockingManager
+extern "C" int MS_ABI impl__DockPaneLeftOf_CDockingManager__QEAAHPEAVCPane__0_Z(
+    CDockingManager* pThis, CPane* pBarToDock, CPane* pBar);
+extern "C" int MS_ABI impl__InsertPane_CDockingManager__QEAAHPEAVCBasePane__0H_Z(
+    CDockingManager* pThis, CBasePane* pPane, CBasePane* pTarget, int nInsertAfter);
+extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
+    CDockingManager* pThis, CBasePane* pPane, int bCanFloat, int bSelect, int bSkipLayout);
+extern "C" CBasePane* MS_ABI impl__FindPaneByID_CDockingManager__UEAAPEAVCBasePane__IH_Z(
+    CDockingManager* pThis, unsigned int nID, int bSearchMiniFrames);
+extern "C" void MS_ABI impl__RemovePaneFromDockManager_CDockingManager__QEAAXPEAVCBasePane__HHH0_Z(
+    CDockingManager* pThis, CBasePane* pPane, int bDestroy, int bAdjustLayout,
+    int bAutoHide, CBasePane* pBarReplacement);
+extern "C" void MS_ABI impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPrintPreviewState___Z(
+    CDockingManager*, int, CPrintPreviewState*);
+extern "C" void MS_ABI impl__OnActivateFrame_CDockingManager__UEAAXH_Z(
+    CDockingManager* pThis, int bActivate);
+extern "C" int MS_ABI impl__SendMessageToMiniFrames_CDockingManager__QEAAHI_K_J_Z(
+    CDockingManager* pThis, unsigned int message, unsigned __int64 wParam, __int64 lParam);
+extern "C" int MS_ABI impl__ProcessPaneContextMenuCommand_CDockingManager__QEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
+    CDockingManager* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
+extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager* manager);
+extern "C" int MS_ABI impl__Create_CDockingManager__QEAAHPEAVCFrameWnd___Z(CDockingManager*, CFrameWnd*);
+
+// Embedded objects
+extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocument__SAPEAUCRuntimeClass__XZ();
+extern "C" void MS_ABI impl__Deactivate_COleClientItem__QEAAXXZ(void* pItem);
+extern "C" int MS_ABI impl__SetItemRects_COleClientItem__QEAAHPEBUtagRECT__0_Z(COleClientItem*, const RECT*, const RECT*);
+
+// Toolbars and the ribbon
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonBar__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CMFCRibbonStatusBar__SAPEAUCRuntimeClass__XZ();
 extern "C" int MS_ABI impl__DrawMenuImage_CMFCRibbonBar__QEAAHPEAVCDC__PEBVCMFCToolBarMenuButton__AEBVCRect___Z(
     CMFCRibbonBar*, CDC*, const CMFCToolBarMenuButton*, const CRect&);
-extern "C" int MS_ABI impl__ProcessPaneContextMenuCommand_CDockingManager__QEAAHIHPEAXPEAUAFX_CMDHANDLERINFO___Z(
-    CDockingManager* pThis, unsigned int nID, int nCode, void* pExtra, void* pHandlerInfo);
-extern "C" int MS_ABI impl__CanEnterHelpMode_CFrameWnd__QEAAHXZ(CFrameWnd* pThis);
 extern "C" void MS_ABI impl__SetHelpMode_CMFCToolBar__SAXH_Z(int bHelpMode);
 extern "C" int impl__m_bCustomizeMode_CMFCToolBar__1HA;
-extern "C" void MS_ABI impl__Deactivate_COleClientItem__QEAAXXZ(void* pItem);
-extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonBar(void* pFrameImpl, CMFCRibbonBar* pRibbonBar);
-extern "C" void MS_ABI openmfc_CFrameImpl_SetRibbonStatusBar(void* pFrameImpl, CWnd* pRibbonStatusBar);
-extern "C" void MS_ABI impl__OnGetMinMaxInfo_CFrameImpl__IEAAXPEAUtagMINMAXINFO___Z(void*, MINMAXINFO*);
 extern "C" void MS_ABI impl__AddCommandUsage_CMFCToolBar__SAXI_Z(UINT);
+
+// Views, global data and user tools
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
+extern "C" unsigned char impl__afxGlobalData__3UAFX_GLOBAL_DATA__A[720];
+extern "C" int MS_ABI impl__Resume_AFX_GLOBAL_DATA__QEAAHXZ(void* pThis);
 extern "C" void* impl__afxUserToolsManager__3PEAVCUserToolsManager__EA;
 extern "C" int MS_ABI impl__InvokeTool_CUserToolsManager__QEAAHI_Z(void*, UINT);
-extern "C" COleClientItem* MS_ABI impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ(CFrameWndEx*);
-
-extern "C" CWnd* MS_ABI impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(void*);
-extern "C" int MS_ABI impl__SetItemRects_COleClientItem__QEAAHPEBUtagRECT__0_Z(COleClientItem*, const RECT*, const RECT*);
-extern "C" void* impl__g_pTopLevelFrame__3PEAVCFrameWnd__EA;
 extern "C" unsigned int impl__AFX_WM_POSTSETPREVIEWFRAME__3IA;
-extern "C" void MS_ABI impl__UpdateCaption_CFrameImpl__IEAAXXZ(void* pThis);
-extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_CFrameWnd__IEAAXXZ(CFrameWnd* pThis);
-extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager* manager);
-extern "C" int MS_ABI impl__Create_CDockingManager__QEAAHPEAVCFrameWnd___Z(CDockingManager*, CFrameWnd*);
+
+// Exports of this file that are used before their definition
+extern "C" void MS_ABI impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z(
+    CFrameWndEx* pThis, void* pParam);
+extern "C" void MS_ABI impl__AdjustClientArea_CFrameWndEx__MEAAXXZ(CFrameWndEx* pThis);
+extern "C" void MS_ABI impl__RecalcLayout_CFrameWndEx__UEAAXH_Z(CFrameWndEx* pThis, int bNotify);
+extern "C" int MS_ABI impl__OnSetMenu_CFrameWndEx__IEAAHPEAUHMENU_____Z(
+    CFrameWndEx* pThis, HMENU hMenu);
+extern "C" COleClientItem* MS_ABI impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ(CFrameWndEx*);
 extern "C" void MS_ABI impl__ShowPane_CFrameWndEx__QEAAXPEAVCBasePane__HHH_Z(CFrameWndEx*, CBasePane*, int, int, int);
+
+namespace {
+constexpr UINT idleUpdateCmdUI = 0x0363;    // WM_IDLEUPDATECMDUI (afxpriv.h)
+
+long long PackPoint(CPoint point) {
+    long long value;
+    static_assert(sizeof(value) == sizeof(point));
+    std::memcpy(&value, &point, sizeof(value));
+    return value;
+}
+}
 
 // Symbol: ?CreateObject@CFrameWndEx@@SAPEAVCObject@@XZ
 extern "C" CObject* MS_ABI impl__CreateObject_CFrameWndEx__SAPEAVCObject__XZ() {
@@ -314,7 +282,7 @@ extern "C" void MS_ABI impl__OnActivateApp_CFrameWndEx__QEAAXHK_Z(
     CFrameWndEx* pThis, int bActive, unsigned long dwThreadID) {
     (void)dwThreadID;
     if (!pThis) return;
-    openmfc::detail::Virtual<24>(impl__OnActivateFrame_CDockingManager__UEAAXH_Z)(pThis->GetDockingManager(), bActive);
+    pThis->GetDockingManager()->OnActivateFrame(bActive);
     impl__OnActivateApp_CFrameImpl__IEAAXH_Z(&pThis->m_Impl, bActive);
 }
 // Symbol: ?OnClose@CFrameWndEx@@QEAAXXZ
@@ -325,7 +293,7 @@ extern "C" void MS_ABI impl__OnClose_CFrameWndEx__QEAAXXZ(CFrameWndEx* pThis) {
         ::SendMessageW(preview->GetSafeHwnd(), WM_COMMAND, 0xe300, 0);
         return;
     }
-    if (auto* active = openmfc::detail::Virtual<117>(impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ)(pThis))
+    if (auto* active = pThis->GetInPlaceActiveItem())
         impl__Deactivate_COleClientItem__QEAAXXZ(active);
     impl__OnCloseFrame_CFrameImpl__IEAAXXZ(&pThis->m_Impl);
     impl__OnClose_CFrameWnd__IEAAXXZ(pThis);
@@ -504,7 +472,7 @@ extern "C" void MS_ABI impl__OnLButtonUp_CFrameWndEx__QEAAXIVCPoint___Z(
 extern "C" __int64 MS_ABI impl__OnMenuChar_CFrameWndEx__QEAA_JIIPEAVCMenu___Z(
     CFrameWndEx* pThis, unsigned int nChar, unsigned int nFlags, CMenu* pMenu) {
     if (!pThis) return 0;
-    if (impl__OnMenuChar_CFrameImpl__IEAAHI_Z(&pThis->m_Impl, nChar)) return 0xffff0002u;
+    if (impl__OnMenuChar_CFrameImpl__IEAAHI_Z(&pThis->m_Impl, nChar)) return MAKELRESULT(MNC_EXECUTE, -1);
     return impl__OnMenuChar_CFrameWnd__IEAA_JIIPEAVCMenu___Z(pThis, nChar, nFlags, pMenu);
 }
 
@@ -608,12 +576,12 @@ void CFrameWndEx::OnSetPreviewMode(BOOL preview, CPrintPreviewState* state) {
         static_cast<CFrameWndEx*>(top)->m_pPrintPreviewFrame = preview ? this : nullptr;
 
     impl__SetPrintPreviewMode_CDockingManager__QEAAXHPEAUCPrintPreviewState___Z(&m_dockManager, preview, state);
-    int saved = 0;
-    if (state) memcpy(&saved, reinterpret_cast<BYTE*>(state) + 0x10, sizeof(saved));
+    // The docking manager takes care of the bars, the state keeps those of the caller.
+    const DWORD bars = state ? state->dwStates : 0;
     CFrameWnd::OnSetPreviewMode(preview, state);
-    if (state) memcpy(reinterpret_cast<BYTE*>(state) + 0x10, &saved, sizeof(saved));
-    openmfc::detail::Virtual<114>(impl__AdjustDockingLayout_CFrameWndEx__UEAAXPEAX_Z)(this, nullptr);
-    openmfc::detail::Virtual<96>(impl__RecalcLayout_CFrameWndEx__UEAAXH_Z)(this, TRUE);
+    if (state) state->dwStates = bars;
+    AdjustDockingLayout(nullptr);
+    RecalcLayout(TRUE);
     auto* ribbon = openmfc::detail::frame::GetRibbon(&m_Impl);
     if (ribbon && ribbon->m_bReplaceFrameCaption)
         ::PostMessageW(m_hWnd, impl__AFX_WM_POSTSETPREVIEWFRAME__3IA, preview, 0);
@@ -687,7 +655,7 @@ extern "C" void MS_ABI impl__OnUpdateFrameMenu_CFrameWndEx__UEAAXPEAUHMENU_____Z
 void CFrameWndEx::OnUpdateFrameMenu(HMENU hMenuAlt) {
     CFrameWnd::OnUpdateFrameMenu(hMenuAlt);
     if (!openmfc::detail::frame::HasVisibleMenuBar(&m_Impl)) return;
-    auto* item = openmfc::detail::Virtual<117>(impl__GetInPlaceActiveItem_CFrameWndEx__MEAAPEAVCOleClientItem__XZ)(this);
+    auto* item = this->GetInPlaceActiveItem();
     SetMenu(item && impl__GetInPlaceWindow_COleClientItem__QEAAPEAVCWnd__XZ(item)
         ? CMenu::FromHandle(hMenuAlt) : nullptr);
 }

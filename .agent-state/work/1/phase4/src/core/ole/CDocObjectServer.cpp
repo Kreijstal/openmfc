@@ -7,10 +7,12 @@
 #include "openmfc/afxdocob.h"
 #include "openmfc/afxmsg_.h"
 #include "detail/CCmdTargetVirtualsSupport.h"
+#include "detail/OlePrintDevice.h"
 #include <algorithm>
 #include <new>
 #include <utility>
 
+extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT id, UINT type, UINT help);
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDocObjectServer__SAPEAUCRuntimeClass__XZ();
 extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_COleDocIPFrameWnd__SAPEAUCRuntimeClass__XZ();
 extern "C" void MS_ABI impl__GetItemPosition_COleServerDoc__QEBAXPEAUtagRECT___Z(const COleServerDoc* document, RECT* position);
@@ -30,14 +32,18 @@ using openmfc::detail::CmdTargetModuleScope;
 
 namespace {
 constexpr LONG kNoInitialPage = -1;
-constexpr UINT kLastPage = 0xFFFF;               // also "the number of pages is not known"
+constexpr WORD kLastPage = 0xFFFF;               // of the print dialog: the number of pages is not known
+constexpr UINT kIdFailedToStartPrint = 0xF106;   // AFX_IDP_FAILED_TO_START_PRINT
+constexpr HRESULT kPrintCancelled = 0x80040160L; // PRINT_E_CANCELLED of afxdocob.h
 
 // The exported functions get the interface part.
 template<class Part> CDocObjectServer* ServerOf(void* part) { return static_cast<Part*>(part)->Server(); }
 
 // IOleObject is implemented by the document.
 template<class Call> HRESULT OwnerObject(void* part, Call call) {
-    COleServerDoc* owner = ServerOf<CDocObjectServer::XOleObject>(part)->m_pOwner;
+    auto* server = ServerOf<CDocObjectServer::XOleObject>(part);
+    CmdTargetModuleScope state(server->m_pModuleState);
+    COleServerDoc* owner = server->m_pOwner;
     return owner ? call(static_cast<IOleObject*>(&owner->m_retailTail.m_xOleObject)) : E_UNEXPECTED;
 }
 
@@ -51,9 +57,10 @@ template<class Use> HRESULT UseViewState(IStream* stream, UINT mode, Use use) {
         use(archive);
         archive.Close();
     } catch (CException* error) {
+        // Only an OLE exception tells what went wrong.
+        result = error->IsKindOf(COleException::GetThisClass()) ? static_cast<COleException*>(error)->m_sc : E_UNEXPECTED;
         error->Delete();
         archive.Abort();
-        result = E_UNEXPECTED;
     }
     file.Detach();
     return result;
@@ -88,6 +95,12 @@ bool Contains(const PAGESET* pages, UINT page) {
     return std::any_of(pages->rgPages, pages->rgPages + pages->cPageRange, [=](const PAGERANGE& range) {
         return range.nFromPage <= number && number <= range.nToPage;
     });
+}
+
+PAGESET* CreatePageSet(WORD first, WORD last) {
+    auto* pages = static_cast<PAGESET*>(::CoTaskMemAlloc(sizeof(PAGESET)));
+    if (pages) *pages = {sizeof(PAGESET), TRUE, TRUE, 1, {{first, last}}};
+    return pages;
 }
 
 // A device context that belongs to somebody else.
@@ -192,7 +205,7 @@ void CDocObjectServer::ActivateDocObject() {
     RequestActivation();
 }
 HRESULT CDocObjectServer::RequestActivation() {
-    if (!m_pDocSite) return OLE_E_NOTRUNNING;
+    if (!m_pDocSite || !m_pOwner || m_pOwner->m_retailTail.m_pDocObjectServer != this) return OLE_E_NOTRUNNING;
     // The container may replace the site during the call.
     auto* site = m_pDocSite;
     site->AddRef();
@@ -246,7 +259,9 @@ extern "C" void MS_ABI impl__OnSaveViewState_CDocObjectServer__MEAAXAEAVCArchive
 
 // Symbol: ?OnCloseDocument@CDocObjectServer@@UEAAXXZ
 extern "C" void MS_ABI impl__OnCloseDocument_CDocObjectServer__UEAAXXZ(void* pThis) {
-    TODO_CLOSE
+    auto* server = static_cast<CDocObjectServer*>(pThis);
+    server->ReleaseDocSite();
+    if (server->m_pOwner) server->m_pOwner->OnCloseDocument();   // deletes both
 }
 
 // Symbol: ?OnExecOleCmd@CDocObjectServer@@IEAAJPEBU_GUID@@KKPEAUtagVARIANT@@1@Z
@@ -298,7 +313,21 @@ extern "C" void MS_ABI impl__DoEndPrinting_CDocObjectServer__IEAAXPEAVCView__PEA
 // Symbol: ?SetClientSite@XOleObject@CDocObjectServer@@UEAAJPEAUIOleClientSite@@@Z
 extern "C" long MS_ABI impl__SetClientSite_XOleObject_CDocObjectServer__UEAAJPEAUIOleClientSite___Z(
     void* part, IOleClientSite* client) {
-    TODO_SITE
+    auto* server = ServerOf<CDocObjectServer::XOleObject>(part);
+    COleServerDoc* owner = server->m_pOwner;
+    if (!owner) return E_UNEXPECTED;
+    // Without a client the document deletes its server.
+    const bool attachedToOwner = owner->m_retailTail.m_pDocObjectServer == server;
+    const HRESULT attached = owner->m_retailTail.m_xOleObject.SetClientSite(client);
+    if (FAILED(attached)) return attached;
+    if (attachedToOwner) return client && !server->m_pDocSite ? E_NOINTERFACE : S_OK;
+
+    IOleDocumentSite* site = nullptr;
+    const HRESULT result = client
+        ? client->QueryInterface(IID_IOleDocumentSite, reinterpret_cast<void**>(&site))
+        : S_OK;
+    server->SetDocSite(site);
+    return result;
 }
 
 // Symbol: ?GetClientSite@XOleObject@CDocObjectServer@@UEAAJPEAPEAUIOleClientSite@@@Z
@@ -380,10 +409,11 @@ extern "C" long MS_ABI impl__GetUserType_XOleObject_CDocObjectServer__UEAAJKPEAP
     return OwnerObject(pThis, [&](IOleObject* object) { return object->GetUserType(dwFormOfType, pszUserType); });
 }
 
+// The container gives the document the size of its window (SetRect).
 // Symbol: ?SetExtent@XOleObject@CDocObjectServer@@UEAAJKPEAUtagSIZE@@@Z
 extern "C" long MS_ABI impl__SetExtent_XOleObject_CDocObjectServer__UEAAJKPEAUtagSIZE___Z(
-    void* pThis, unsigned long dwDrawAspect, SIZE* psizel) {
-    return OwnerObject(pThis, [&](IOleObject* object) { return object->SetExtent(dwDrawAspect, psizel); });
+    void*, unsigned long, SIZE*) {
+    return E_FAIL;
 }
 
 // Symbol: ?GetExtent@XOleObject@CDocObjectServer@@UEAAJKPEAUtagSIZE@@@Z
@@ -428,18 +458,18 @@ extern "C" long MS_ABI impl__SetColorScheme_XOleObject_CDocObjectServer__UEAAJPE
 // Symbol: ?CreateView@XOleDocument@CDocObjectServer@@UEAAJPEAUIOleInPlaceSite@@PEAUIStream@@KPEAPEAUIOleDocumentView@@@Z
 // There is one view. It can be created again after CloseView.
 extern "C" long MS_ABI impl__CreateView_XOleDocument_CDocObjectServer__UEAAJPEAUIOleInPlaceSite__PEAUIStream__KPEAPEAUIOleDocumentView___Z(
-    void* pThis, IOleInPlaceSite* pIPSite, IStream* pstm, unsigned long, IOleDocumentView** ppView) {
+    void* pThis, IOleInPlaceSite* pIPSite, IStream* pstm, unsigned long dwReserved, IOleDocumentView** ppView) {
     if (!ppView) return E_POINTER;
     *ppView = nullptr;
     auto* server = ServerOf<CDocObjectServer::XOleDocument>(pThis);
     CmdTargetModuleScope state(server->m_pModuleState);
-    if (server->m_pViewSite) return E_FAIL;
+    if (dwReserved || server->m_pViewSite) return E_FAIL;
     IOleDocumentView* view = &server->m_xOleDocumentView;
     if (pIPSite) view->SetInPlaceSite(pIPSite);
-    if (pstm) view->ApplyViewState(pstm);
     view->AddRef();
     *ppView = view;
-    return S_OK;
+    // A view without its former state is still usable: it stays attached.
+    return pstm ? view->ApplyViewState(pstm) : S_OK;
 }
 
 // Symbol: ?EnumViews@XOleDocument@CDocObjectServer@@UEAAJPEAPEAUIEnumOleDocumentViews@@PEAPEAUIOleDocumentView@@@Z
@@ -496,7 +526,12 @@ extern "C" long MS_ABI impl__SetRect_XOleDocumentView_CDocObjectServer__UEAAJPEA
     if (!rect) return E_POINTER;
     auto* server = ServerOf<CDocObjectServer::XOleDocumentView>(part);
     CmdTargetModuleScope state(server->m_pModuleState);
-    impl__OnSetItemRects_CDocObjectServer__IEAAXPEAUtagRECT__0_Z(server, rect, rect);
+    try {
+        impl__OnSetItemRects_CDocObjectServer__IEAAXPEAUtagRECT__0_Z(server, rect, rect);
+    } catch (CException* error) {
+        error->Delete();
+        return E_UNEXPECTED;
+    }
     return S_OK;
 }
 
@@ -620,8 +655,7 @@ extern "C" long MS_ABI impl__Exec_XOleCommandTarget_CDocObjectServer__UEAAJPEBU_
     command.DoUpdate(frame, TRUE);   // replaces the number by that of the command map
     if (!(status.cmdf & OLECMDF_SUPPORTED)) return OLECMDERR_E_NOTSUPPORTED;
     if (!(status.cmdf & OLECMDF_ENABLED)) return OLECMDERR_E_DISABLED;
-    frame->OnCmdMsg(command.m_nID, CN_COMMAND, nullptr, nullptr);
-    return S_OK;
+    return frame->OnCmdMsg(command.m_nID, CN_COMMAND, nullptr, nullptr) ? S_OK : E_FAIL;
 }
 
 //=============================================================================
@@ -646,7 +680,7 @@ extern "C" long MS_ABI impl__GetPageInfo_XPrint_CDocObjectServer__UEAAJPEAJ0_Z(
     if (!impl__DoPreparePrinting_CDocObjectServer__IEAAHPEAVCView__PEAUCPrintInfo___Z(server, view, &info)) return E_UNEXPECTED;
     const PRINTDLGW& dialog = info.m_pPD->m_pd;
     if (pnFirstPage) *pnFirstPage = server->m_nFirstPage == kNoInitialPage ? dialog.nMinPage : server->m_nFirstPage;
-    if (pcPages) *pcPages = dialog.nMaxPage - dialog.nMinPage + 1;
+    if (pcPages) *pcPages = dialog.nToPage == kLastPage ? PAGESET_TOLASTPAGE : dialog.nToPage - dialog.nFromPage + 1;
     return S_OK;
 }
 
@@ -670,21 +704,33 @@ extern "C" long MS_ABI impl__Print_XPrint_CDocObjectServer__UEAAJKPEAPEAUtagDVTA
     info.m_pPD->m_pd.hDC = CreateDeviceContext(**pptd);   // the info deletes it
     if (!info.m_pPD->m_pd.hDC) return E_UNEXPECTED;
     if (!impl__DoPreparePrinting_CDocObjectServer__IEAAHPEAVCView__PEAUCPrintInfo___Z(server, view, &info)) return S_OK;
+    const PRINTDLGW& dialog = info.m_pPD->m_pd;
+    if (grfFlags & PRINTFLAG_PROMPTUSER) {
+        // The choice of the user goes back to the container. The old device stays
+        // the container's.
+        if (grfFlags & PRINTFLAG_USERMAYCHANGEPRINTER) *pptd = openmfc::detail::storage::PrintTarget(&dialog).release();
+        if (*ppPageSet) return E_INVALIDARG;
+        *ppPageSet = CreatePageSet(dialog.nFromPage, dialog.nToPage);
+        if (!*ppPageSet) return E_OUTOFMEMORY;
+        if (!*pptd) return E_UNEXPECTED;
+    }
     if (grfFlags & PRINTFLAG_DONTACTUALLYPRINT) return S_OK;
-    if (!info.m_pPD->m_pd.hDC) return E_UNEXPECTED;
 
-    PrintDC dc(info.m_pPD->m_pd.hDC);
+    PrintDC dc(dialog.hDC);
     impl__DoBeginPrinting_CDocObjectServer__IEAAXPEAVCView__PEAVCDC__PEAUCPrintInfo___Z(server, view, &dc, &info);
     constexpr int longestName = 31;   // what printer drivers accept
     const CString title = CString(server->m_pOwner->GetTitle()).Left(longestName);
     DOCINFOW document = {sizeof(document), title, DeviceText(**pptd, (*pptd)->tdPortNameOffset)};
-    // A device that cannot start a document still gets the calls for the pages.
-    ::StartDocW(dc.m_hDC, &document);
+    if (::StartDocW(dc.m_hDC, &document) == SP_ERROR) {
+        impl__DoEndPrinting_CDocObjectServer__IEAAXPEAVCView__PEAVCDC__PEAUCPrintInfo___Z(server, view, &dc, &info);
+        impl__AfxMessageBox__YAHIII_Z(kIdFailedToStartPrint, MB_OK, static_cast<UINT>(-1));
+        return E_UNEXPECTED;
+    }
     const bool complete = PrintPages(server, view, dc, info, *ppPageSet, pcallback, *pcPagesPrinted);
     if (complete) ::EndDoc(dc.m_hDC);
     else ::AbortDoc(dc.m_hDC);
     impl__DoEndPrinting_CDocObjectServer__IEAAXPEAVCView__PEAVCDC__PEAUCPrintInfo___Z(server, view, &dc, &info);
-    return complete ? S_OK : PRINT_E_CANCELLED;
+    return complete ? S_OK : kPrintCancelled;
 }
 
 //=============================================================================

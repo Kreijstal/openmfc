@@ -192,24 +192,24 @@ struct Item : COleClientItem {
     COleDataSource* OnGetClipboardData(BOOL l, LPPOINT o, LPSIZE s) override { L("item.OnGetClipboardData %d %d %d", l, !!o, !!s); if (o) L("off %ld %ld", o->x, o->y); if (s) L("size %ld %ld", s->cx, s->cy); In in; return COleClientItem::OnGetClipboardData(l, o, s); }
     BOOL ConvertTo(REFCLSID c) override { L("item.ConvertTo %s", CN(c)); In in; return COleClientItem::ConvertTo(c); }
     BOOL ActivateAs(LPCTSTR u, REFCLSID a, REFCLSID b) override { L("item.ActivateAs %S %s %s", u ? u : L"null", CN(a), CN(b)); In in; return COleClientItem::ActivateAs(u, a, b); }
-    void OnChange(OLE_NOTIFICATION c, DWORD p) override { L("item.OnChange %d %lu state%d", c, p, m_nItemState); In in; COleClientItem::OnChange(c, p); }
+    void OnChange(OLE_NOTIFICATION c, DWORD p) override { Thr(); L("item.OnChange %d %lu state%d", c, p, m_nItemState); In in; COleClientItem::OnChange(c, p); }
     void OnGetItemPosition(CRect& r) override { L("item.OnGetItemPosition %s", R(r)); In in; if (base) { COleClientItem::OnGetItemPosition(r); L("base %s", R(r)); } else r = pos; }
-    BOOL OnScrollBy(CSize s) override { L("item.OnScrollBy %ld %ld", s.cx, s.cy); In in; return COleClientItem::OnScrollBy(s); }
-    void OnDiscardUndoState() override { LOGV(COleClientItem::OnDiscardUndoState(), "OnDiscardUndoState"); }
-    void OnDeactivateAndUndo() override { LOGV(COleClientItem::OnDeactivateAndUndo(), "OnDeactivateAndUndo"); }
-    void OnDeactivateUI(BOOL u) override { LOGV(COleClientItem::OnDeactivateUI(u), "OnDeactivateUI %d state%d", u, m_nItemState); }
-    void OnShowItem() override { LOGV(COleClientItem::OnShowItem(), "OnShowItem"); }
+    BOOL OnScrollBy(CSize s) override { Thr(); L("item.OnScrollBy %ld %ld", s.cx, s.cy); In in; return COleClientItem::OnScrollBy(s); }
+    void OnDiscardUndoState() override { Thr(); LOGV(COleClientItem::OnDiscardUndoState(), "OnDiscardUndoState"); }
+    void OnDeactivateAndUndo() override { Thr(); LOGV(COleClientItem::OnDeactivateAndUndo(), "OnDeactivateAndUndo"); }
+    void OnDeactivateUI(BOOL u) override { Thr(); LOGV(COleClientItem::OnDeactivateUI(u), "OnDeactivateUI %d state%d", u, m_nItemState); }
+    void OnShowItem() override { Thr(); LOGV(COleClientItem::OnShowItem(), "OnShowItem"); }
     void OnGetClipRect(CRect& r) override { L("item.OnGetClipRect %s", R(r)); In in; COleClientItem::OnGetClipRect(r); }
-    BOOL CanActivate() override { BOOL b = COleClientItem::CanActivate(); L("item.CanActivate %d", b); return b; }
-    void OnActivate() override { LOGV(COleClientItem::OnActivate(), "OnActivate state%d", m_nItemState); }
-    void OnActivateUI() override { LOGV(COleClientItem::OnActivateUI(), "OnActivateUI state%d", m_nItemState); }
-    void OnDeactivate() override { LOGV(COleClientItem::OnDeactivate(), "OnDeactivate state%d", m_nItemState); }
-    BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { L("item.OnGetWindowContext info%d", !!i); In in; return COleClientItem::OnGetWindowContext(a, b, i); }
-    BOOL OnChangeItemPosition(const CRect& r) override { L("item.OnChangeItemPosition %s", R(r)); In in; BOOL b = COleClientItem::OnChangeItemPosition(r); L("= %d", b); return b; }
+    BOOL CanActivate() override { Thr(); BOOL b = COleClientItem::CanActivate(); L("item.CanActivate %d", b); return b; }
+    void OnActivate() override { Thr(); LOGV(COleClientItem::OnActivate(), "OnActivate state%d", m_nItemState); }
+    void OnActivateUI() override { Thr(); LOGV(COleClientItem::OnActivateUI(), "OnActivateUI state%d", m_nItemState); }
+    void OnDeactivate() override { Thr(); LOGV(COleClientItem::OnDeactivate(), "OnDeactivate state%d", m_nItemState); }
+    BOOL OnGetWindowContext(CFrameWnd** a, CFrameWnd** b, LPOLEINPLACEFRAMEINFO i) override { Thr(); L("item.OnGetWindowContext info%d", !!i); In in; return COleClientItem::OnGetWindowContext(a, b, i); }
+    BOOL OnChangeItemPosition(const CRect& r) override { Thr(); L("item.OnChangeItemPosition %s", R(r)); In in; BOOL b = COleClientItem::OnChangeItemPosition(r); L("= %d", b); return b; }
     void OnInsertMenus(CMenu* m, LPOLEMENUGROUPWIDTHS w) override { LOGV(COleClientItem::OnInsertMenus(m, w), "OnInsertMenus"); }
     void OnSetMenu(CMenu* m, HOLEMENU h, HWND w) override { LOGV(COleClientItem::OnSetMenu(m, h, w), "OnSetMenu %d %d %d", !!m, !!h, !!w); }
     void OnRemoveMenus(CMenu* m) override { LOGV(COleClientItem::OnRemoveMenus(m), "OnRemoveMenus"); }
-    BOOL OnUpdateFrameTitle() override { L("item.OnUpdateFrameTitle"); In in; return COleClientItem::OnUpdateFrameTitle(); }
+    BOOL OnUpdateFrameTitle() override { L("item.OnUpdateFrameTitle"); In in; BOOL b = COleClientItem::OnUpdateFrameTitle(); L("= %d", b); return b; } int thr = 0; void Thr() { if (thr == 1) AfxThrowOleException(OLE_E_STATIC); if (thr == 2) AfxThrowMemoryException(); if (thr == 3) AfxThrowUserException(); }
     BOOL OnShowControlBars(CFrameWnd* f, BOOL b) override { L("item.OnShowControlBars %d", b); In in; return COleClientItem::OnShowControlBars(f, b); }
     int rep = 1; BOOL ReportError(SCODE s) const override { L("item.ReportError %x", s); if (rep == 2) { In in; BOOL b = COleClientItem::ReportError(s); L("= %d", b); return b; } return rep; }
     BOOL FreezeLink() override { L("item.FreezeLink"); In in; return COleClientItem::FreezeLink(); }
@@ -227,7 +227,7 @@ struct Item : COleClientItem {
 IMPLEMENT_SERIAL(Item, COleClientItem, 0)
 struct View : CView { void OnDraw(CDC*) override {} ; CObject* sel = nullptr; BOOL IsSelected(const CObject* o) const override { return o == sel; } BOOL OnScrollBy(CSize s, BOOL b) override { L("view.OnScrollBy %ld %ld %d", s.cx, s.cy, b); return CView::OnScrollBy(s, b); } DECLARE_DYNCREATE(View) };
 IMPLEMENT_DYNCREATE(View, CView)
-struct Frame : CFrameWnd { void OnUpdateFrameMenu(HMENU h) override { L("frame.OnUpdateFrameMenu %d", !!h); CFrameWnd::OnUpdateFrameMenu(h); } LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (m == WM_MDISETMENU || m == WM_MDIREFRESHMENU) L("frame.msg %x %d %d", m, !!w, !!l); return CFrameWnd::WindowProc(m, w, l); } using CFrameWnd::m_bAutoMenuEnable; void NotifyFloatingWindows(DWORD f); using CFrameWnd::m_hMenuDefault; using CFrameWnd::m_hMenuAlt; using CFrameWnd::m_nIdleFlags; void SetMenuBarVisibility(DWORD d) override { L("frame.SetMenuBarVisibility %lu", d); CFrameWnd::SetMenuBarVisibility(d); } DWORD GetMenuBarVisibility() const override { DWORD d = CFrameWnd::GetMenuBarVisibility(); L("frame.GetMenuBarVisibility %lu", d); return d; } void ActivateFrame(int n) override { L("frame.ActivateFrame %d", n); CFrameWnd::ActivateFrame(n); } CFrameWnd* GetActiveFrame() override { L("frame.GetActiveFrame"); return CFrameWnd::GetActiveFrame(); } BOOL OnCreateClient(LPCREATESTRUCT c, CCreateContext* x) override { return CFrameWnd::OnCreateClient(c, x); } void RecalcLayout(BOOL b) override { L("frame.RecalcLayout %d", b); CFrameWnd::RecalcLayout(b); } void OnUpdateFrameTitle(BOOL b) override { L("frame.OnUpdateFrameTitle %d", b); CFrameWnd::OnUpdateFrameTitle(b); } using CFrameWnd::m_pNotifyHook; };
+struct Frame : CFrameWnd { const char* name = "frame"; void OnUpdateFrameMenu(HMENU h) override { L("%s.OnUpdateFrameMenu %d", name, !!h); CFrameWnd::OnUpdateFrameMenu(h); } LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (m == WM_MDISETMENU || m == WM_MDIREFRESHMENU) L("%s.msg %x %d %d", name, m, !!w, !!l); return CFrameWnd::WindowProc(m, w, l); } using CFrameWnd::m_bAutoMenuEnable; void NotifyFloatingWindows(DWORD f); using CFrameWnd::m_hMenuDefault; using CFrameWnd::m_hMenuAlt; using CFrameWnd::m_nIdleFlags; void SetMenuBarVisibility(DWORD d) override { L("%s.SetMenuBarVisibility %lu", name, d); CFrameWnd::SetMenuBarVisibility(d); } DWORD GetMenuBarVisibility() const override { DWORD d = CFrameWnd::GetMenuBarVisibility(); L("%s.GetMenuBarVisibility %lu", name, d); return d; } void ActivateFrame(int n) override { L("%s.ActivateFrame %d", name, n); CFrameWnd::ActivateFrame(n); } CFrameWnd* GetActiveFrame() override { L("%s.GetActiveFrame", name); return CFrameWnd::GetActiveFrame(); } BOOL OnCreateClient(LPCREATESTRUCT c, CCreateContext* x) override { return CFrameWnd::OnCreateClient(c, x); } void RecalcLayout(BOOL b) override { L("%s.RecalcLayout %d", name, b); CFrameWnd::RecalcLayout(b); } void OnUpdateFrameTitle(BOOL b) override { L("%s.OnUpdateFrameTitle %d", name, b); CFrameWnd::OnUpdateFrameTitle(b); } using CFrameWnd::m_pNotifyHook; };
 template<class F> void Step(const char* n, F f) {
     printf("--%s\n", n);
     try { f(); } catch (CException* e) { TCHAR t[200]{}; if (e->IsKindOf(RUNTIME_CLASS(COleException))) L("THROW ole %x", ((COleException*)e)->m_sc); else if (e->IsKindOf(RUNTIME_CLASS(CArchiveException))) L("THROW archive %d", ((CArchiveException*)e)->m_cause); else if (e->IsKindOf(RUNTIME_CLASS(CFileException))) L("THROW file %d", ((CFileException*)e)->m_cause); else L("THROW %s", e->GetRuntimeClass()->m_lpszClassName); e->Delete(); g_depth = 0; } catch (...) { L("THROW other"); g_depth = 0; } }

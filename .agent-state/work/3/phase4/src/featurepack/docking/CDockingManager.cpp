@@ -1834,7 +1834,7 @@ void openmfc::detail::mfccore::AdjustDockedFrameClient(const CDockingManager* ma
     if (!content || ::GetParent(content) != host) return;
     auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content));
     // The print preview hides the view and shows its own one in the same place.
-    if (state->printPreviewMode && window && window->IsKindOf(RUNTIME_CLASS(CView)) &&
+    if (state->printPreviewMode && window &&
         !window->IsKindOf(impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ())) return;
     RECT bounds = state->clientAreaBounds;
     if (window) window->CalcWindowRect(&bounds, 0);
