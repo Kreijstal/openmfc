@@ -11,6 +11,8 @@
 #include "openmfc/afxpriv.h"
 extern "C" int MS_ABI impl__AfxEndDeferRegisterClass__YAHJ_Z(long);
 
+static constexpr DWORD idleMenu = 0x01;   // CFrameWnd::idleMenu
+
 // Symbol: ?CreateNewChild@CMDIFrameWnd@@QEAAPEAVCMDIChildWnd@@PEAUCRuntimeClass@@IPEAUHMENU__@@PEAUHACCEL__@@@Z
 extern "C" CMDIChildWnd* MS_ABI impl__CreateNewChild_CMDIFrameWnd__QEAAPEAVCMDIChildWnd__PEAUCRuntimeClass__IPEAUHMENU____PEAUHACCEL_____Z(
     CMDIFrameWnd* pThis, CRuntimeClass* pClass, UINT nResource, HMENU hMenu, HACCEL hAccel) {
@@ -45,9 +47,9 @@ extern "C" LRESULT MS_ABI impl__DefWindowProcW_CMDIFrameWnd__MEAA_JI_K_J_Z(
 }
 // Symbol: ?DelayUpdateFrameMenu@CMDIFrameWnd@@UEAAXPEAUHMENU__@@@Z
 extern "C" void MS_ABI impl__DelayUpdateFrameMenu_CMDIFrameWnd__UEAAXPEAUHMENU_____Z(CMDIFrameWnd* pThis, HMENU hMenuAlt) {
-    if (pThis) {
-        pThis->CFrameWnd::DelayUpdateFrameMenu(hMenuAlt);
-    }
+    // Windows gets the menu at once, only the drawing waits.
+    pThis->OnUpdateFrameMenu(hMenuAlt);
+    pThis->m_retailTail.m_dwBorderFlags |= idleMenu;
 }
 // Symbol: ?GetActiveFrame@CMDIFrameWnd@@UEAAPEAVCFrameWnd@@XZ
 extern "C" CFrameWnd* MS_ABI impl__GetActiveFrame_CMDIFrameWnd__UEAAPEAVCFrameWnd__XZ(CMDIFrameWnd* pThis) {
@@ -138,7 +140,12 @@ extern "C" void MS_ABI impl__OnDestroy_CMDIFrameWnd__IEAAXXZ(CMDIFrameWnd* pThis
 }
 // Symbol: ?OnIdleUpdateCmdUI@CMDIFrameWnd@@IEAAXXZ
 extern "C" void MS_ABI impl__OnIdleUpdateCmdUI_CMDIFrameWnd__IEAAXXZ(CMDIFrameWnd* pThis) {
-    if (pThis) pThis->CFrameWnd::OnIdleUpdateCmdUI();
+    DWORD& idle = pThis->m_retailTail.m_dwBorderFlags;
+    if (idle & idleMenu) {
+        ::DrawMenuBar(pThis->m_hWnd);
+        idle &= ~idleMenu;
+    }
+    pThis->CFrameWnd::OnIdleUpdateCmdUI();
 }
 // Symbol: ?OnMDIWindowCmd@CMDIFrameWnd@@IEAAHI@Z
 extern "C" int MS_ABI impl__OnMDIWindowCmd_CMDIFrameWnd__IEAAHI_Z(CMDIFrameWnd* pThis, UINT nID) {

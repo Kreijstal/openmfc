@@ -68,7 +68,7 @@ struct Frame : CMDIFrameWndEx {
 #define V(...) L(__VA_ARGS__); In in
     void AdjustDockingLayout(HDWP h) override { V("AdjustDockingLayout"); B::AdjustDockingLayout(h); }
     BOOL OnMoveMiniFrame(CWnd* p) override { V("OnMoveMiniFrame"); return B::OnMoveMiniFrame(p); }
-    void RecalcLayout(BOOL b) override { V("RecalcLayout %d", b); B::RecalcLayout(b); }
+    void RecalcLayout(BOOL b = TRUE) override { V("RecalcLayout %d", b); B::RecalcLayout(b); }
     BOOL OnShowMDITabContextMenu(CPoint p, DWORD a, BOOL d) override { V("OnShowMDITabContextMenu %d,%d %lx %d", p.x, p.y, a, d); return B::OnShowMDITabContextMenu(p, a, d); }
     CMDIChildWndEx* ControlBarToTabbedDocument(CDockablePane* p) override { V("ControlBarToTabbedDocument"); return B::ControlBarToTabbedDocument(p); }
     BOOL TabbedDocumentToControlBar(CMDIChildWndEx* p) override { V("TabbedDocumentToControlBar"); return B::TabbedDocumentToControlBar(p); }

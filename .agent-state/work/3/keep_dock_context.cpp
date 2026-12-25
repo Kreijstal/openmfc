@@ -357,9 +357,20 @@ void Resize(Frame& frame) {
     edge = CPoint(outer.CenterPoint().x, outer.bottom - 1);
     target = CPoint(edge.x, edge.y + 2 * wide.Height());
     Prepare(bar, {Move(target), Release(target)});
-    context.StartResize(HTBOTTOM, edge);
+    CWnd* outerFrame = bar.GetParentFrame();
+    outerFrame->SendMessage(WM_NCLBUTTONDOWN, HTBOTTOM, MAKELPARAM(edge.x, edge.y));
     Finish();
     CHECK(WindowRect(bar).Height() > wide.Height() && WindowRect(bar).Width() < wide.Width());
+
+    // The caption moves the frame, a double click on it docks the bar.
+    outer = WindowRect(*outerFrame);
+    edge = CPoint(outer.left + 10, outer.top + 5);
+    Prepare(bar, {Move(edge + CSize(15, 25)), Release(edge + CSize(15, 25))});
+    outerFrame->SendMessage(WM_NCLBUTTONDOWN, HTCAPTION, MAKELPARAM(edge.x, edge.y));
+    Finish();
+    CHECK(bar.IsFloating() && WindowRect(*bar.GetParentFrame()).TopLeft() == outer.TopLeft() + CSize(15, 25));
+    bar.GetParentFrame()->SendMessage(WM_NCLBUTTONDBLCLK, HTCAPTION, MAKELPARAM(edge.x, edge.y));
+    CHECK(!bar.IsFloating());
     bar.DestroyWindow();
 }
 

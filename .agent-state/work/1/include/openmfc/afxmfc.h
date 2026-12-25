@@ -4256,7 +4256,6 @@ public:
     void OnSetPreviewMode(BOOL bPreview, CPrintPreviewState* pState) override;
 
     CMFCVisualManager* GetVisualManager() const;
-    int CreateClient(void* create, CMenu* windowMenu) override;
     BOOL OnCreateClient(CREATESTRUCTW* create, CCreateContext* context) override;
     void EnableMDITabs(BOOL enable = TRUE, BOOL icons = TRUE,
         CMFCBaseTabCtrl::Location location = CMFCBaseTabCtrl::LOCATION_BOTTOM, BOOL closeButton = FALSE,

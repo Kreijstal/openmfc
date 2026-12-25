@@ -251,7 +251,7 @@ public:
     void MoveToNextGroup(bool next);
 
     // Layout
-    void LayOutGroups(const CRect& bounds);
+    void LayOutGroups(const CRect& bounds, bool newGroup = false);
     void FitDocuments(CMFCTabCtrl* tabs);
     void UpdateSplitters();
 
@@ -532,7 +532,7 @@ void ClientArea::MoveToNewGroup(CMFCTabCtrl* from, CMFCTabCtrl* after, CRect scr
     if (!m_mdiTabParams.m_bTabIcons) {    // groups with icons keep the exact halves
         CRect client = WindowBounds(m_hWnd);
         client.OffsetRect(-client.left, -client.top);
-        LayOutGroups(client);
+        LayOutGroups(client, true);
     }
     MoveDocument(from, group, -1);
 }
@@ -559,7 +559,7 @@ void ClientArea::MoveToNextGroup(bool next) {
 // The groups share the space in whole per cent, rounded up, and keep a minimum
 // size. The last one takes the rest. Groups before the first one to lay out keep
 // their size.
-void ClientArea::LayOutGroups(const CRect& bounds) {
+void ClientArea::LayOutGroups(const CRect& bounds, bool newGroup) {
     const auto groups = Groups();
     if (groups.empty() || m_bDisableUpdateTabs) return;
     const bool below = m_groupAlignment == stacked;
@@ -570,6 +570,7 @@ void ClientArea::LayOutGroups(const CRect& bounds) {
         const CRect current = WindowBounds(group->GetSafeHwnd());
         sizes.push_back(below ? current.Height() : current.Width());
         sum += sizes.back();
+        if (newGroup) sizes.back() = (std::max)(sizes.back(), m_nResizeMargin);
     }
     int offset = 0;
     for (std::size_t i = 0; i < groups.size(); ++i) {

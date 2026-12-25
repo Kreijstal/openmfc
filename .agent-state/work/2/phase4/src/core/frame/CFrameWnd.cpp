@@ -923,8 +923,8 @@ void CFrameWnd::OnSetPreviewMode(int bPreview, CPrintPreviewState* pState) {
     m_hAccelTable = pState->hAccelTable;
     SetMenu(CMenu::FromHandle(pState->hMenu));
     if (const HWND pane = ::GetDlgItem(m_hWnd, idSavedPane)) ::SetWindowLongPtrW(pane, GWLP_ID, AFX_IDW_PANE_FIRST);
-    if (const HWND pane = ::GetDlgItem(m_hWnd, pState->nIDMainPane)) ::ShowWindow(pane, SW_SHOW);
     RecalcLayout(TRUE);
+    if (const HWND pane = ::GetDlgItem(m_hWnd, pState->nIDMainPane)) ::ShowWindow(pane, SW_SHOW);
 }
 
 void CFrameWnd::OnSize(unsigned int nType, int cx, int cy) {
