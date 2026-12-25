@@ -1823,60 +1823,56 @@ public:
 class COleDocObjectItem : public COleClientItem {
     DECLARE_DYNAMIC(COleDocObjectItem)
 public:
-    COleDocObjectItem(COleDocument* pContainerDoc = nullptr);
-    virtual ~COleDocObjectItem();
+    explicit COleDocObjectItem(COleDocument* pContainerDoc = nullptr);
+    ~COleDocObjectItem() override;
 
-    BOOL IsDocObject() const;
-    BOOL IsActive() const;
     // Borrowed until the current view is replaced or released.
-    IOleDocumentView* GetActiveView() const;
+    IOleDocumentView* GetActiveView() const { return m_pActiveView; }
     void Release(OLECLOSE closeOption = OLECLOSE_NOSAVE) override;
-    HRESULT GetDocument(IUnknown** ppDocument);
-    void ActivateAndShow();
-    BOOL IsOpen() const;
-    void OnActivateView();
-    BOOL OnPreparePrinting(void* pInfo);
-    void OnBeginPrinting(CDC* pDC, void* pInfo);
-    void OnPrint(CDC* pDC, void* pInfo);
-    void OnEndPrinting(CDC* pDC, void* pInfo);
-    HRESULT ExecCommand(DWORD nCmdID, DWORD nCmdExecOpt = OLECMDEXECOPT_DONTPROMPTUSER,
-                        const GUID* pguidCmdGroup = nullptr);
-
-protected:
-    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
-    void OnGetItemPosition(CRect& position) override;
-    virtual CMenu* GetHelpMenu(UINT& position);
-
-public:
     void OnInsertMenus(CMenu* shared, OLEMENUGROUPWIDTHS* widths) override;
     void OnRemoveMenus(CMenu* shared) override;
 
+    static HRESULT DoDefaultPrinting(CView* caller, CPrintInfo* info);
+    static BOOL OnPreparePrinting(CView* caller, CPrintInfo* info, BOOL printAll = TRUE);
+    static void OnPrint(CView* caller, CPrintInfo* info, BOOL printAll = TRUE);
+    BOOL GetPageCount(LONG* firstPage, LONG* pages);
+    HRESULT ExecCommand(DWORD command, DWORD options = OLECMDEXECOPT_DONTPROMPTUSER, const GUID* group = nullptr);
+    HRESULT QueryCommand(ULONG command, DWORD* status, OLECMDTEXT* text = nullptr, const GUID* group = nullptr);
+
+    static const AFX_OLECMDMAP* AFXAPI GetThisCommandMap();
+    const AFX_OLECMDMAP* GetCommandMap() const override;
+    int OnCmdMsg(unsigned int nID, int nCode, void* pExtra, AFX_CMDHANDLERINFO* pHandlerInfo) override;
+
+    void ActivateAndShow();
+    BOOL SupportsIPrint();
+
+    // The menu "<program> Help" with the help menu of the frame, which the
+    // help menu of the object contains. It is made once.
+    CMenu* m_pHelpPopupMenu = nullptr;
+
+protected:
+    void OnGetItemPosition(CRect& position) override;
+    virtual CMenu* GetHelpMenu(UINT& position);
+    const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+
 private:
     void ReleaseDocumentView();
+    CMenu* HelpPopup(HMENU frameHelp, const CString& title);
 
-public:
+public:         // COleFrameHook and the interface map use them
+    IOleDocumentView* m_pActiveView = nullptr;
+    IPrint* m_pIPrint = nullptr;
+    BOOL m_bInHelpMenu = FALSE;
+
     struct XOleDocumentSite : IOleDocumentSite {
         HRESULT STDMETHODCALLTYPE QueryInterface(REFIID, void**) override;
         ULONG STDMETHODCALLTYPE AddRef() override;
         ULONG STDMETHODCALLTYPE Release() override;
         HRESULT STDMETHODCALLTYPE ActivateMe(IOleDocumentView*) override;
-    };
 
-#pragma pack(push, 4)
-    struct RetailTailStorage {
-        CMenu* m_pHelpPopupMenu;
-        IOleDocumentView* m_pActiveView;
-        IPrint* m_pIPrint;
-        BOOL m_bInHelpMenu;
-        DWORD m_reserved_10c;
-        XOleDocumentSite m_xOleDocumentSite;     // interface part +0x110
-    };
-#pragma pack(pop)
-    RetailTailStorage m_retailTail{};
-
-public:
-    int OnCmdMsg(unsigned int, int, void*, AFX_CMDHANDLERINFO*) override;
-    const AFX_OLECMDMAP*GetCommandMap() const override;
+    private:
+        COleDocObjectItem& Item();
+    } m_xOleDocumentSite;
 };
 
 //=============================================================================

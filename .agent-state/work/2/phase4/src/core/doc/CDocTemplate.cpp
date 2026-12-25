@@ -4,6 +4,7 @@
 #define OPENMFC_APPCORE_IMPL
 
 #include "detail/DocviewSupport.h"
+#include "detail/DocManager.h"
 #include "detail/MDIClientSupport.h"
 #include "detail/WindowCreationSupport.h"
 #include "detail/VirtualCall.h"
@@ -230,9 +231,14 @@ static_assert(offsetof(CDocTemplate, m_strDocStrings) == 0xe8);
 
 CDocTemplate::CDocTemplate(unsigned int id, CRuntimeClass* docClass,
                            CRuntimeClass* frameClass, CRuntimeClass* viewClass)
-    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {}
+    : m_nIDResource(id), m_pDocClass(docClass), m_pFrameClass(frameClass), m_pViewClass(viewClass) {
+    if (!g_staticDocTemplates.collecting) return;
+    m_bAutoDelete = FALSE;
+    g_staticDocTemplates.types.push_back(this);
+}
 CDocTemplate::CDocTemplate() = default;
 CDocTemplate::~CDocTemplate() {
+    g_staticDocTemplates.Remove(this);
     auto entry = g_templateExtraStates.find(this);
     if (entry == g_templateExtraStates.end()) return;
     auto& documents = entry->second.baseDocuments;

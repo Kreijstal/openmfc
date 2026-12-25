@@ -1,0 +1,13 @@
+#include "occ.h"
+CWinApp app; static int cc=0;
+struct Fr:CWnd{ using CWnd::m_pCtrlCont; using CWnd::OnPaint; LRESULT WindowProc(UINT m,WPARAM a,LPARAM b)override{ if(m==WM_CTLCOLORSTATIC){ if(cc==1) return 0; if(cc==2){ SetTextColor((HDC)a,RGB(1,2,3)); return 0;} if(cc==3){SetBkColor((HDC)a,RGB(7,7,7)); return 0;} } if(m==WM_PAINT&&cc==9){ OnPaint(); return 0; } return CWnd::WindowProc(m,a,b);} LRESULT DefWindowProc(UINT m,WPARAM a,LPARAM b)override{ if(m==WM_PAINT) L("def paint"); return CWnd::DefWindowProc(m,a,b);} BOOL OnAmbientProperty(COleControlSite*s,DISPID d,VARIANT*v)override{ BOOL b=CWnd::OnAmbientProperty(s,d,v); L("OnAmbient %ld %d",d,b); return b;} };
+int main(){ setvbuf(stdout,nullptr,_IONBF,0); RegAll(); AfxEnableControlContainer(); Fr f; f.CreateEx(0,AfxRegisterWndClass(0),L"x",WS_OVERLAPPEDWINDOW|WS_VISIBLE,0,0,300,300,0,0);
+ { COleControlContainer c(&f); COleControlSite s(&c); VARIANT v; VariantInit(&v); c.GetAmbientProp(&s,-702,&v); printf("name null %d len %u\n",v.bstrVal==nullptr,SysStringLen(v.bstrVal)); SetThreadLocale(0x407); c.GetAmbientProp(&s,-705,&v); printf("lcid %lx\n",v.lVal); SetThreadLocale(0x409); f.m_pCtrlCont=nullptr; }
+ for(cc=0;cc<4;cc++){ COleControlContainer c(&f); COleControlSite s(&c); VARIANT v; VariantInit(&v); c.GetAmbientProp(&s,-704,&v); printf("fore %lx",v.lVal); c.GetAmbientProp(&s,-701,&v); printf(" back %lx\n",v.lVal); f.m_pCtrlCont=nullptr; }
+ g_quiet=true; CWnd c[4]; for(int i=0;i<3;i++) c[i].CreateControl(Cls(3),nullptr,WS_CHILD|WS_VISIBLE,CRect(i*10,0,i*10+50,50),&f,100+i); CWnd w; w.CreateControl(Cls(0),nullptr,WS_CHILD|WS_VISIBLE,CRect(0,60,50,80),&f,105); g_quiet=false; g_wm=S_OK; for(int x:{5,15,25,55,65}){ LRESULT r; printf("hit %d: ",x); f.m_pCtrlCont->HandleWindowlessMessage(WM_MOUSEMOVE,0,MAKELPARAM(x,5),&r); puts(""); }
+ cc=9; f.Invalidate(FALSE); f.UpdateWindow(); puts("draw fail"); f.m_pCtrlCont->m_pSiteCapture=nullptr;
+ Find("wless")->Amb(DISPID_AMBIENT_USERMODE); Find("win")->Fire(3);
+ cc=0; puts("site map"); printf("%lld\n",f.m_pCtrlCont->m_siteMap.GetCount()); { CWnd z; printf("attach %d\n",z.SubclassDlgItem(105,&f)); printf("%d %d\n",z.GetControlSite()!=0,w.GetControlSite()!=0); z.Detach(); } puts("x");
+ f.m_pCtrlCont->AttachControlSite(&c[0],101); printf("%d %d\n",c[0].GetControlSite()!=nullptr?c[0].GetControlSite()->m_nID:-1,c[1].GetControlSite()!=0);
+ { CComPtr<IEnumUnknown> e; CComPtr<IOleContainer> oc; Find("win")->cl->GetContainer(&oc); printf("container %d\n",oc!=0); if(oc){ oc->EnumObjects(1,&e); IUnknown*x[2]; ULONG n; printf("next2 %lx\n",e->Next(2,x,&n)); x[0]->Release();x[1]->Release(); CComPtr<IEnumUnknown> cl; e->Clone(&cl); printf("clone next %lx",cl->Next(9,x+0>x?x:nullptr,nullptr)); puts(""); } }
+ END; }

@@ -20,6 +20,7 @@
 extern "C" HWND MS_ABI impl__PreModal_CDialog__IEAAPEAUHWND____XZ(CDialog* pThis);
 extern "C" void MS_ABI impl__PostModal_CDialog__IEAAXXZ(CDialog* pThis);
 extern "C" INT_PTR CALLBACK impl__AfxDlgProc__YA_JPEAUHWND____I_K_J_Z(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam);
+extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 // core/ole/COleClientItem.cpp
 extern "C" void MS_ABI impl__GetClassID_COleClientItem__QEBAXPEAU_GUID___Z(
     const COleClientItem* pThis, GUID* pClassID);
@@ -206,20 +207,31 @@ HRESULT STDMETHODCALLTYPE COlePropertiesDialog::XOleUIObjInfo::GetObjectInfo(
         if (location) {
             const COleDocument* document = item->GetDocument();
             *location = IsLink(item) ? SourceOfLink(item)
-                : CopyToTaskMemory(document ? document->GetPathName() : CString()).release();
+                : CopyToTaskMemory(document ? CString(document->GetPathName()) : CString()).release();
         }
         return S_OK;
     });
 }
 
 HRESULT STDMETHODCALLTYPE COlePropertiesDialog::XOleUIObjInfo::GetConvertInfo(
-    DWORD object, CLSID* classId, WORD* format, CLSID* convertDefault, LPCLSID*, UINT*) {
+    DWORD object, CLSID* classId, WORD* format, CLSID*, LPCLSID*, UINT*) {
     return Guarded([&]() -> HRESULT {
         COleClientItem* const item = Item(object);
         if (!item) return E_INVALIDARG;
-        if (classId) impl__GetClassID_COleClientItem__QEBAXPEAU_GUID___Z(item, classId);
-        if (format) *format = 0;
-        if (convertDefault) *convertDefault = CLSID_NULL;
+        if (IsLink(item)) {
+            if (classId) impl__GetClassID_COleClientItem__QEBAXPEAU_GUID___Z(item, classId);
+            if (format) *format = 0;
+            return S_OK;
+        }
+        // The class that the data belong to, also when another one emulates it.
+        CLSID stored = CLSID_NULL;
+        CLIPFORMAT storedFormat = 0;
+        if (item->m_lpStorage) {
+            if (FAILED(::ReadClassStg(item->m_lpStorage, &stored))) stored = CLSID_NULL;
+            if (FAILED(::ReadFmtUserTypeStg(item->m_lpStorage, &storedFormat, nullptr))) storedFormat = 0;
+        }
+        if (classId) *classId = stored;
+        if (format) *format = storedFormat;
         return S_OK;
     });
 }

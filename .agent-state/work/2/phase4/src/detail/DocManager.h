@@ -1,6 +1,8 @@
 #pragma once
 // CDocManager of afxwin.h: the document types of the program. Programs derive from it.
 #include "openmfc/afxwin.h"
+#include <algorithm>
+#include <vector>
 
 class CDocManager : public CObject {
 public:
@@ -33,5 +35,14 @@ private:
 
     CPtrList m_templateList;
 };
+
+// Document types that a program defines as global objects. They exist before the
+// application starts, and it takes them over without deleting them.
+struct StaticDocTemplates {
+    bool collecting = true;
+    std::vector<CDocTemplate*> types;
+    void Remove(CDocTemplate* type) { types.erase(std::remove(types.begin(), types.end(), type), types.end()); }
+};
+inline StaticDocTemplates g_staticDocTemplates;
 
 inline CDocManager* DocManager(const CWinApp* app) { return app ? static_cast<CDocManager*>(app->m_pDocManager) : nullptr; }

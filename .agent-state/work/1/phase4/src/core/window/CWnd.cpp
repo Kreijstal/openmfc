@@ -1236,6 +1236,7 @@ COleControlSiteOrWnd* NavigateDialog(const CWnd* host, void* start, bool previou
         order.push_back(item);
     }
     if (current < 0) return nullptr;
+    auto* const from = order[current];
     INT_PTR first = 0, end = static_cast<INT_PTR>(order.size());
     if (!tab) {
         first = current;
@@ -1254,7 +1255,7 @@ COleControlSiteOrWnd* NavigateDialog(const CWnd* host, void* start, bool previou
             continue;
         return entry;
     }
-    return nullptr;
+    return tab ? nullptr : from;   // alone in its group
 }
 }
 

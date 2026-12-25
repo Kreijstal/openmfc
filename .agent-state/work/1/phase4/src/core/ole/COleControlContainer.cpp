@@ -379,7 +379,8 @@ extern "C" int MS_ABI impl__GetAmbientProp_COleControlContainer__UEAAHPEAVCOleCo
     case DISPID_AMBIENT_FONT:
         if (!pThis->m_pOleFont) {
             CFont font;
-            font.m_hObject = reinterpret_cast<HFONT>(::SendMessageW(pThis->m_pWnd->m_hWnd, WM_GETFONT, 0, 0));
+            if (pThis->m_pWnd)
+                font.m_hObject = reinterpret_cast<HFONT>(::SendMessageW(pThis->m_pWnd->m_hWnd, WM_GETFONT, 0, 0));
             impl__CreateOleFont_COleControlContainer__QEAAXPEAVCFont___Z(pThis, font.m_hObject ? &font : nullptr);
             font.m_hObject = nullptr;   // belongs to the window
         }

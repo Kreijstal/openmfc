@@ -53,6 +53,7 @@ extern "C" int MS_ABI impl__CreateDlgControl_COccManager__IEAAHPEAVCWnd__PEAUHWN
     void* pThis, CWnd* pWndParent, HWND hwAfter, int bDialogEx, DLGITEMTEMPLATE* pDlgItem,
     unsigned short nMsg, unsigned char* lpData, unsigned long cb, HWND* phWnd);
 extern "C" void MS_ABI impl__BindControls_COccManager__IEAAXPEAVCWnd___Z(void* pThis, CWnd* pWndParent);
+extern "C" void MS_ABI impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0_Z(CWnd* pWndOldFocus, CWnd* pWndNewFocus);
 
 namespace {
 
@@ -462,85 +463,218 @@ extern "C" unsigned long MS_ABI impl__GetDefBtnCode_COccManager__SAKPEAVCWnd___Z
     return DefaultButtonCode(pWnd->m_hWnd);
 }
 
-extern "C" int MS_ABI impl__IsDialogMessageW_COccManager__UEAAHPEAVCWnd__PEAUtagMSG___Z(
-    void* pThis, CWnd* pWndDlg, MSG* lpMsg) {
-    if (!pWndDlg || !lpMsg || !pWndDlg->m_hWnd) return FALSE;
-    auto* host = pWndDlg->m_pCtrlCont;
-    if (!host) return ::IsDialogMessageW(pWndDlg->m_hWnd, lpMsg);
-    auto* active = host->m_pSiteUIActive ? host->m_pSiteUIActive : host->m_pSiteFocus;
-    if (active && active->m_pActiveObject && lpMsg->message >= WM_KEYFIRST &&
-        lpMsg->message <= WM_KEYLAST) {
-        auto* object = active->m_pActiveObject;
-        object->AddRef();
-        HRESULT hr = object->TranslateAccelerator(lpMsg);
-        object->Release();
-        if (hr == S_OK) return TRUE;
+namespace {
+
+// Moves through a dialog with ActiveX controls, for which Windows knows neither
+// the tab order nor the mnemonics nor the default button.
+class DialogNavigation {
+public:
+    DialogNavigation(CWnd* dialog, MSG* message)
+        : dialog_(dialog), message_(message), old_(::GetFocus()) {}
+
+    BOOL Run() {
+        const HWND window = dialog_->m_hWnd;
+        const HWND target = message_->hwnd;
+        if (target && target != window && !::IsChild(window, target)) return ::IsDialogMessageW(window, message_);
+        // The active control sees every message first.
+        if (TranslateAccelerator()) return TRUE;
+        const bool wasButton = old_ != window && ButtonCode(EntryAt(old_)) != 0;
+        BOOL result = HandleMessage();
+        if (!Alive()) return TRUE;
+        if (!result) result = ::IsDialogMessageW(window, message_);
+        if (!Alive()) return TRUE;
+        FocusChanged();
+        if (Alive()) UpdateDefaultButton(wasButton);
+        return result;
     }
-    auto& order = host->m_listSitesOrWnds;
-    auto focus = pWndDlg->FindSiteOrWndWithFocus();
-    COleControlSiteOrWnd* current = nullptr;
-    auto pos = order.GetHeadPosition();
-    while (pos != nullptr) {
-        const auto node = pos.pNode;
-        auto* entry = static_cast<COleControlSiteOrWnd*>(order.GetNext(pos));
-        if (node == focus) {
-            current = entry;
-            break;
+
+private:
+    using Entry = COleControlSiteOrWnd;
+
+    // Controls run code of the program, which may close the dialog.
+    bool Alive() const { return ::IsWindow(window_) && dialog_->m_hWnd == window_ && dialog_->m_pCtrlCont; }
+    COleControlContainer& Host() const { return *dialog_->m_pCtrlCont; }
+
+    std::vector<Entry*> Entries() const {
+        std::vector<Entry*> result;
+        auto& list = Host().m_listSitesOrWnds;
+        for (auto position = list.GetHeadPosition(); position != nullptr;)
+            if (auto* entry = static_cast<Entry*>(list.GetNext(position))) result.push_back(entry);
+        return result;
+    }
+
+    // The control with the focus. For one without a window the dialog has it.
+    Entry* EntryAt(HWND focus) const {
+        if (!focus) return nullptr;
+        for (auto* entry : Entries()) {
+            if (focus == dialog_->m_hWnd) {
+                if (entry->m_pSite && entry->m_pSite == Host().m_pSiteFocus) return entry;
+            } else if (const HWND window = entry->GetSafeHwnd()) {
+                if (window == focus || ::IsChild(window, focus)) return entry;
+            }
+        }
+        return nullptr;
+    }
+
+    Entry* EntryWithID(UINT id) const {
+        for (auto* entry : Entries())
+            if (static_cast<UINT>(entry->m_pSite ? entry->m_pSite->GetDlgCtrlID() : ::GetDlgCtrlID(entry->m_hWnd)) == id)
+                return entry;
+        return nullptr;
+    }
+
+    static DWORD ButtonCode(const Entry* entry) {
+        if (!entry) return 0;
+        return entry->m_pSite ? impl__GetDefBtnCode_COleControlSite__QEAAKXZ(entry->m_pSite)
+                              : DefaultButtonCode(entry->m_hWnd);
+    }
+
+    static void SetDefault(const Entry* entry, BOOL on) {
+        if (entry->m_pSite) impl__SetDefaultButton_COleControlSite__QEAAXH_Z(entry->m_pSite, on);
+        else if (DefaultButtonCode(entry->m_hWnd) & (on ? DLGC_UNDEFPUSHBUTTON : DLGC_DEFPUSHBUTTON))
+            ::SendMessageW(entry->m_hWnd, BM_SETSTYLE, on ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON, TRUE);
+    }
+
+    bool TranslateAccelerator() const {
+        const auto* entry = old_ == dialog_->m_hWnd ? nullptr : EntryAt(old_);
+        auto* active = entry && entry->m_pSite ? entry->m_pSite->m_pActiveObject : nullptr;
+        if (!active) return false;
+        active->AddRef();
+        const HRESULT result = active->TranslateAccelerator(message_);
+        active->Release();
+        return result == S_OK || !Alive();
+    }
+
+    BOOL HandleMessage() {
+        if (message_->message != WM_KEYDOWN && message_->message != WM_CHAR && message_->message != WM_SYSCHAR)
+            return FALSE;
+        Entry* current = EntryAt(old_);
+        // What the window with the focus wants for itself.
+        const LRESULT wanted = old_ && old_ != dialog_->m_hWnd
+            ? ::SendMessageW(old_, WM_GETDLGCODE, message_->wParam, reinterpret_cast<LPARAM>(message_)) : 0;
+        switch (message_->message) {
+        case WM_KEYDOWN:
+            return HandleKey(current, wanted);
+        case WM_CHAR:
+            return !(wanted & (DLGC_WANTCHARS | DLGC_WANTALLKEYS)) && HandleMnemonic(current);
+        default:
+            return HandleMnemonic(current);
         }
     }
 
-    auto select = [host, lpMsg](COleControlSiteOrWnd* entry) {
+    BOOL HandleKey(Entry* current, LRESULT wanted) {
+        switch (message_->wParam) {
+        case VK_TAB:
+            return current && !(wanted & DLGC_WANTTAB) &&
+                   Select(dialog_->GetNextDlgTabItem(current, ::GetKeyState(VK_SHIFT) < 0));
+        case VK_LEFT:
+        case VK_UP:
+            return current && !(wanted & DLGC_WANTARROWS) && SelectInGroup(dialog_->GetPrevDlgGroupItem(current));
+        case VK_RIGHT:
+        case VK_DOWN:
+            return current && !(wanted & DLGC_WANTARROWS) && SelectInGroup(dialog_->GetNextDlgGroupItem(current));
+        case VK_RETURN:
+            if (wanted & DLGC_WANTALLKEYS) return FALSE;
+            // Only a button with a window can take the place of the default button.
+            return Click(old_ != dialog_->m_hWnd && (ButtonCode(current) & DLGC_DEFPUSHBUTTON)
+                             ? current : EntryWithID(DefaultID()));
+        case VK_ESCAPE:
+            return !(wanted & DLGC_WANTALLKEYS) && Click(EntryWithID(IDCANCEL));
+        default:
+            return FALSE;
+        }
+    }
+
+    UINT DefaultID() const {
+        const LRESULT id = ::SendMessageW(dialog_->m_hWnd, DM_GETDEFID, 0, 0);
+        return HIWORD(id) == DC_HASDEFID ? LOWORD(id) : IDOK;
+    }
+
+    BOOL Select(Entry* entry) {
         if (!entry) return FALSE;
         if (entry->m_pSite) {
-            entry->m_pSite->SetFocus(lpMsg);
+            entry->m_pSite->SetFocus(message_);
             return TRUE;
         }
-        if (!entry->m_hWnd) return FALSE;
-        if (host->m_pSiteUIActive && host->m_pSiteUIActive->m_pInPlaceObject)
-            host->m_pSiteUIActive->m_pInPlaceObject->UIDeactivate();
-        host->m_pSiteFocus = nullptr;
-        ::SetFocus(entry->m_hWnd);
-        if (::SendMessageW(entry->m_hWnd, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL)
-            ::SendMessageW(entry->m_hWnd, EM_SETSEL, 0, -1);
+        const HWND window = entry->m_hWnd;
+        Host().m_pSiteFocus = nullptr;
+        ::SetFocus(window);
+        if (::SendMessageW(window, WM_GETDLGCODE, 0, 0) & DLGC_HASSETSEL) ::SendMessageW(window, EM_SETSEL, 0, -1);
         return TRUE;
-    };
-    if (lpMsg->message == WM_KEYDOWN && current) {
-        UINT code = current->m_hWnd ? static_cast<UINT>(::SendMessageW(current->m_hWnd,
-            WM_GETDLGCODE, lpMsg->wParam, reinterpret_cast<LPARAM>(lpMsg))) : 0;
-        if (!(code & DLGC_WANTALLKEYS)) {
-            if (lpMsg->wParam == VK_TAB && !(code & DLGC_WANTTAB)) {
-                if (select(pWndDlg->GetNextDlgTabItem(current, ::GetKeyState(VK_SHIFT) < 0))) return TRUE;
-            } else if (lpMsg->wParam >= VK_LEFT && lpMsg->wParam <= VK_DOWN && !(code & DLGC_WANTARROWS)) {
-                const bool back = lpMsg->wParam == VK_LEFT || lpMsg->wParam == VK_UP;
-                auto* next = back ? pWndDlg->GetPrevDlgGroupItem(current)
-                                  : pWndDlg->GetNextDlgGroupItem(current);
-                if (select(next)) {
-                    if (next->m_bAutoRadioButton && next->m_hWnd)
-                        ::SendMessageW(next->m_hWnd, BM_CLICK, 0, 0);
-                    return TRUE;
-                }
-            } else if (lpMsg->wParam == VK_RETURN && current->m_pSite &&
-                       (current->m_pSite->m_dwMiscStatus & OLEMISC_ACTSLIKEBUTTON)) {
-                current->m_pSite->InvokeHelper(DISPID_DOCLICK, DISPATCH_METHOD, VT_EMPTY, nullptr, nullptr);
-                return TRUE;
-            }
-        }
     }
-    if (lpMsg->message == WM_SYSCHAR || lpMsg->message == WM_CHAR) {
-        auto it = order.GetHeadPosition();
-        while (it != nullptr) {
-            auto* entry = static_cast<COleControlSiteOrWnd*>(order.GetNext(it));
-            auto* site = entry ? entry->m_pSite : nullptr;
-            if (!site || !site->IsWindowEnabled() ||
-                !impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG___Z(site, lpMsg)) continue;
-            if (site->m_dwMiscStatus & OLEMISC_ACTSLIKELABEL)
-                return select(pWndDlg->GetNextDlgTabItem(entry, FALSE));
-            site->SetFocus(lpMsg);
-            impl__SendMnemonic_COleControlSite__QEAAXPEAUtagMSG___Z(site, lpMsg);
+
+    BOOL SelectInGroup(Entry* entry) {
+        if (!entry) return FALSE;
+        const HWND radioButton = !entry->m_pSite && entry->m_bAutoRadioButton ? entry->m_hWnd : nullptr;
+        const BOOL result = Select(entry);
+        if (radioButton) ::SendMessageW(radioButton, BM_CLICK, 0, 0);
+        return result;
+    }
+
+    // Windows clicks its own buttons.
+    BOOL Click(Entry* entry) {
+        if (!entry || !entry->m_pSite || !entry->m_pSite->IsWindowEnabled()) return FALSE;
+        entry->m_pSite->InvokeHelper(DISPID_DOCLICK, DISPATCH_METHOD, VT_EMPTY, nullptr, nullptr);
+        return TRUE;
+    }
+
+    // Looks for the key behind the current control first, then from the start.
+    BOOL HandleMnemonic(const Entry* current) {
+        auto entries = Entries();
+        const auto start = std::find(entries.begin(), entries.end(), current);
+        if (start != entries.end()) std::rotate(entries.begin(), start + 1, entries.end());
+        for (auto* entry : entries) {
+            auto* site = entry->m_pSite;
+            if (!site || (site->m_hWnd && !::IsWindowEnabled(site->m_hWnd)) ||
+                !impl__IsMatchingMnemonic_COleControlSite__QEAAHPEAUtagMSG___Z(site, message_)) continue;
+            if (site->m_dwMiscStatus & OLEMISC_ACTSLIKELABEL) {
+                // The key is for the control behind the label. A window does not get it.
+                const auto* next = dialog_->GetNextDlgTabItem(entry, FALSE);
+                site = next ? next->m_pSite : nullptr;
+                if (!site) return FALSE;
+            }
+            impl__SendMnemonic_COleControlSite__QEAAXPEAUtagMSG___Z(site, message_);
             return TRUE;
         }
+        return FALSE;
     }
-    return ::IsDialogMessageW(pWndDlg->m_hWnd, lpMsg);
+
+    void FocusChanged() const {
+        const HWND focus = ::GetFocus();
+        if (focus == old_) return;
+        const auto* entry = focus == dialog_->m_hWnd ? nullptr : EntryAt(focus);
+        if (entry && entry->m_pSite && entry->m_pSite != Host().m_pSiteUIActive) entry->m_pSite->SetFocus();
+        if (Alive() && old_)
+            impl__UIDeactivateIfNecessary_COccManager__KAXPEAVCWnd__0_Z(CWnd::FromHandle(old_), CWnd::FromHandle(focus));
+    }
+
+    // The button with the focus is the default button; without one it is that
+    // of the dialog again.
+    void UpdateDefaultButton(bool wasButton) const {
+        const HWND focus = ::GetFocus();
+        const Entry* next = focus == dialog_->m_hWnd ? nullptr : EntryAt(focus);
+        const DWORD code = ButtonCode(next);
+        if (code ? focus == old_ && (code & DLGC_DEFPUSHBUTTON) : !wasButton) return;
+        if (!code) next = EntryWithID(DefaultID());
+        for (const auto* entry : Entries())
+            if (ButtonCode(entry) & DLGC_DEFPUSHBUTTON) SetDefault(entry, FALSE);
+        if (next) SetDefault(next, TRUE);
+    }
+
+    CWnd* dialog_;
+    MSG* message_;
+    HWND old_;
+    HWND window_ = dialog_->m_hWnd;
+};
+
+}  // namespace
+
+// Symbol: ?IsDialogMessageW@COccManager@@UEAAHPEAVCWnd@@PEAUtagMSG@@@Z
+extern "C" int MS_ABI impl__IsDialogMessageW_COccManager__UEAAHPEAVCWnd__PEAUtagMSG___Z(
+    void*, CWnd* pWndDlg, MSG* lpMsg) {
+    if (!pWndDlg || !lpMsg || !pWndDlg->m_hWnd) return FALSE;
+    if (!pWndDlg->m_pCtrlCont) return ::IsDialogMessageW(pWndDlg->m_hWnd, lpMsg);
+    return DialogNavigation(pWndDlg, lpMsg).Run();
 }
 
 // Symbol: ?IsLabelControl@COccManager@@SAHPEAUCOleControlSiteOrWnd@@@Z

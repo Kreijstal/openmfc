@@ -1,0 +1,387 @@
+--- a/include/openmfc/afxole.h
++++ b/include/openmfc/afxole.h
+@@ -1570,32 +1570,25 @@
+ 
+     // Activation
+     void Activate(LONG nVerb = OLEIVERB_PRIMARY, CView* pView = nullptr, MSG* message = nullptr);
+-    void Activate(LONG nVerb, CView* pView, HWND hwndParent, LPCRECT lpRect, LPCRECT lpClipRect = nullptr,
+-                  BOOL bSplit = FALSE);
+     void Deactivate();
+     BOOL IsInPlaceActive() const;
+ 
+     // State
+     OLE_STATUS GetItemState() const;
+-    void SetItemState(OLE_STATUS nNewState);
+     void Close(OLE_CLOSE dwCloseOption = OLECLOSE_SAVEIFDIRTY);
+ 
+     // Drawing
+-    BOOL Draw(CDC* pDC, LPCRECT lpBounds, DVASPECT nDrawAspect = DVASPECT_CONTENT);
+-
+-    // Linking
+-    BOOL GetExtent(LPSIZE lpSize, DVASPECT nDrawAspect = DVASPECT_CONTENT);
++    // Without an aspect these use m_nDrawAspect.
++    BOOL Draw(CDC* pDC, LPCRECT lpBounds, DVASPECT nDrawAspect = static_cast<DVASPECT>(-1));
++    BOOL GetExtent(LPSIZE lpSize, DVASPECT nDrawAspect = static_cast<DVASPECT>(-1));
+     BOOL SetExtent(const CSize& size, DVASPECT nDrawAspect = DVASPECT_CONTENT);
+ 
+     // Storage
+     void GetClassID(CLSID* pClassID);
+     LPOLEOBJECT GetObject() const { return m_lpObject; }
+-    LPOLELINK GetLinkObject() const { return AuxiliaryState().link; }
+-    LPOLEINPLACEOBJECT GetInPlaceObject() const { return AuxiliaryState().inPlaceObject; }
+ 
+     // Clipboard
+     void CopyToClipboard(BOOL bIncludeLink = FALSE);
+-    static COleClientItem* PASCAL GetClipboardData();
+ 
+     // CDocItem adds IsBlank at slot 22. These methods follow the SDK's
+     // declaration order so a container can supply its own item subclass.
+@@ -1635,13 +1628,9 @@
+     virtual void WriteItem(CArchive& archive);
+     virtual void CommitItem(BOOL success);
+ 
+-    void OnOpen();
+-    void OnClose();
+-
+     // Additional drawing / rendering
+     HGLOBAL GetIconicMetafile();
+     BOOL SetIconicMetafile(HGLOBAL hMetaPict);
+-    HGLOBAL GetMetaFile();
+     void SetHostNames(const wchar_t* lpszHost, const wchar_t* lpszHostObj);
+ 
+     // Conversion
+@@ -1651,27 +1640,14 @@
+     BOOL IsOpen() const;
+     BOOL IsRunning() const;
+ 
+-    // Verb operations
+-    HRESULT EnumVerbs(IEnumOLEVERB** ppEnumOleVerb);
+-    LONG GetActiveVerb() const;
+-    void SetActiveVerb(LONG nVerb);
+-
+     // Misc
+     void AssertValid() const;
+     void Serialize(CArchive& ar) override;
+     BOOL IsModified() const;
+-    void SetModifiedFlag(BOOL bModified = TRUE);
+-
+-    // OLE Control support
+-    void SetControlSite(COleControlSite* pSite);
+-    COleControlSite* GetControlSite() const;
+     void AttachDataObject(COleDataObject& dataObject) const;
+ protected:
+     const AFX_INTERFACEMAP* GetInterfaceMap() const override;
+ 
+-private:
+-    HRESULT InvokeOleVerb(LONG verb, CView* view, MSG* message, HWND parent, LPCRECT position);
+-
+ public:
+     COleDocument* GetDocument() const { return static_cast<COleDocument*>(m_pDocument); }
+     IOleObject* m_lpObject = nullptr;
+@@ -2290,7 +2266,6 @@
+ //=============================================================================
+ // COleIPFrameWnd - OLE In-place Frame Window
+ //=============================================================================
+-extern "C" int __cdecl impl__OnCreate_COleIPFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(COleIPFrameWnd*, CREATESTRUCTW*);
+ extern "C" void __cdecl impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ(COleIPFrameWnd*);
+ class COleIPFrameWnd : public CFrameWnd {
+     DECLARE_DYNCREATE(COleIPFrameWnd)
+@@ -2299,12 +2274,6 @@
+     virtual ~COleIPFrameWnd();
+     BOOL LoadFrame(UINT resourceId, DWORD style, CWnd* parent, CCreateContext* context) override;
+     void RecalcLayout(BOOL notify = TRUE) override;
+-    RECT GetInPlacePosition() const;
+-    RECT GetInPlaceClipRect() const;
+-    HRESULT InstallSharedMenu(IOleInPlaceFrame* container, BOOL docObject);
+-    HRESULT SetSharedMenuActive(BOOL active);
+-    void SetInPlaceControlBarFrames(COleCntrFrameWnd* main, COleCntrFrameWnd* document,
+-                                    IOleInPlaceUIWindow* documentWindow, const OLEINPLACEFRAMEINFO& info);
+     void RecalcContainerControlBars(CFrameWnd* frame);
+     static const AFX_MSGMAP* AFXAPI GetThisMessageMap();
+     const AFX_MSGMAP* GetMessageMap() const override;
+@@ -2314,14 +2283,30 @@
+     // Command UI update handlers
+     void OnUpdateControlBarMenu(CCmdUI* pCmdUI);
+ 
+-    COleResizeBar* m_pResizeBar;
++    BOOL m_bUIActive;                      // the object has the menus and the bars
+ 
+ protected:
+-    friend int __cdecl impl__OnCreate_COleIPFrameWnd__IEAAHPEAUtagCREATESTRUCTW___Z(COleIPFrameWnd*, CREATESTRUCTW*);
+-    friend void __cdecl impl__OnIdleUpdateCmdUI_COleIPFrameWnd__IEAAXXZ(COleIPFrameWnd*);
+-    int OnCreate(CREATESTRUCTW* creation);
+-    LRESULT OnInPlaceIdleUpdate(WPARAM, LPARAM);
+-    char _oleipframewnd_padding[160];
++    friend struct InPlaceFrameHandlers;
++    friend class COleServerDoc;
++    friend class COleCntrFrameWnd;
++    friend class CDocObjectServer;
++
++    // The document fills these in while the object is active in place.
++    OLEINPLACEFRAMEINFO m_frameInfo;       // the accelerators of the container
++    IOleInPlaceFrame* m_lpFrame;
++    IOleInPlaceUIWindow* m_lpDocFrame;     // null in an SDI container
++    COleCntrFrameWnd* m_pMainFrame;        // for the bars in the windows of the container
++    COleCntrFrameWnd* m_pDocFrame;
++
++    HMENU m_hSharedMenu;                   // the menus of the container and the object
++    OLEMENUGROUPWIDTHS m_menuWidths;
++    HOLEMENU m_hOleMenu;
++    RECT m_rectPos;                        // of the object, in the window of the container
++    RECT m_rectClip;                       // the visible part of that window
++    BOOL m_bInsideRecalc;
++    BOOL m_bPreviewMode;
++    HMENU m_hMenuHelpPopup;                // the help menu of the object inside that of the container
++    HMENU _m_Reserved;
+ 
+ public:
+     // Virtual functions in the order of the public headers.
+--- a/phase4/src/core/frame/CFrameWnd.cpp
++++ b/phase4/src/core/frame/CFrameWnd.cpp
+@@ -9,6 +9,7 @@
+ #include "detail/ClassicDockingSupport.h"
+ #include "detail/PrintPreviewState.h"
+ #include "detail/RecoveryHandler.h"
++#include "detail/RegcoreSupport.h"
+ #include "detail/WincoreSupport.h"
+ #include "detail/WindowCreationSupport.h"
+ #include "openmfc/afxole.h"
+@@ -575,7 +576,8 @@
+             return;
+         }
+         if (!app->m_pMainWnd) {   // closing the documents closed this frame
+-            impl__AfxPostQuitMessage__YAXH_Z(0);
++            // The thread of a DLL belongs to somebody else.
++            if (!impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ()->m_bDLL) impl__AfxPostQuitMessage__YAXH_Z(0);
+             return;
+         }
+     } else if (document && document->m_bAutoDelete) {
+--- a/phase4/src/core/ole/COleChangeIconDialog.cpp
++++ b/phase4/src/core/ole/COleChangeIconDialog.cpp
+@@ -65,10 +65,6 @@
+     return (result == OLEUI_OK) ? IDOK : IDCANCEL;
+ }
+ int COleChangeIconDialog::DoChangeIcon(COleClientItem* pItem) {
+-    if (DoModal() != IDOK)
+-        return FALSE;
+-    // Apply the chosen icon back to the item.
+-    if (pItem != nullptr)
+-        pItem->SetIconicMetafile(m_ci.hMetaPict);
+-    return TRUE;
++    // This is for the time after DoModal: it applies what the user has chosen.
++    return pItem && pItem->SetIconicMetafile(m_ci.hMetaPict);
+ }
+--- a/phase4/src/core/ole/COleConvertDialog.cpp
++++ b/phase4/src/core/ole/COleConvertDialog.cpp
+@@ -4,6 +4,9 @@
+ #define OPENMFC_APPCORE_IMPL
+ 
+ #include "detail/OlecoreSupport.h"
++#include "detail/OleStorage.h"
++
++extern "C" int __cdecl impl__AfxMessageBox__YAHIII_Z(UINT id, UINT type, UINT help);
+ 
+ // Real parameterized-constructor export thunks for header-defined, publicly
+ // constructible MFC classes. Each viewed-as MS_ABI thunk placement-constructs
+@@ -54,52 +57,75 @@
+     m_cv.cbStruct = sizeof(OLEUICONVERTW);
+     m_cv.hWndOwner = pParentWnd ? pParentWnd->GetSafeHwnd() : nullptr;
+     m_cv.dwFlags = dwFlags;
+-    // Class id: explicit argument wins, else seed from the item.
+-    if (pClassID)
+-        m_cv.clsid = *pClassID;
+-    else if (pItem != nullptr)
++    m_cv.dvAspect = DVASPECT_CONTENT;
++    if (pClassID) m_cv.clsid = *pClassID;
++    if (!pItem) return;
++    if (!pClassID) {
+         pItem->GetClassID(&m_cv.clsid);
++        // The storage knows the name of a class that is not registered here.
++        CLIPFORMAT format = 0;
++        if (pItem->m_lpStorage && SUCCEEDED(::ReadFmtUserTypeStg(pItem->m_lpStorage, &format, &m_cv.lpszUserType)))
++            m_cv.wFormat = format;
++        else m_cv.lpszUserType = nullptr;
++    }
++    if (!m_cv.lpszUserType && FAILED(::OleRegGetUserType(m_cv.clsid, USERCLASSTYPE_FULL, &m_cv.lpszUserType)))
++        m_cv.lpszUserType = nullptr;
++    m_cv.dvAspect = pItem->m_nDrawAspect;
++    m_cv.fIsLinkedObject = openmfc::detail::storage::Query<IOleLink>(pItem->m_lpObject) != nullptr;
++    m_cv.hMetaPict = pItem->GetIconicMetafile();
+ }
+ COleConvertDialog::~COleConvertDialog() {
++    if (m_cv.hMetaPict) {
++        STGMEDIUM icon{};
++        icon.tymed = TYMED_MFPICT;
++        icon.hMetaFilePict = m_cv.hMetaPict;
++        ::ReleaseStgMedium(&icon);
++    }
++    ::CoTaskMemFree(m_cv.lpszUserType);
+ }
+ intptr_t COleConvertDialog::DoModal() {
+     UINT result = OleUIConvertW(&m_cv);
+     return (result == OLEUI_OK) ? IDOK : IDCANCEL;
+ }
+ CLSID COleConvertDialog::GetClassID() const {
+-    CLSID clsid = {};
+-    return clsid;
++    return m_cv.clsidNew;
+ }
+ BOOL COleConvertDialog::IsConvertTo() const {
+-    return (m_cv.clsidConvertDefault == m_cv.clsidNew);
++    return GetSelectionType() == 1;
+ }
+ BOOL COleConvertDialog::IsActivateAs() const {
+-    return FALSE;
++    return GetSelectionType() == 2;
+ }
+ CString COleConvertDialog::GetDisplayIcon() const {
+     return L"";
+ }
+ int COleConvertDialog::DoConvert(COleClientItem* pItem) {
+-    if (DoModal() != IDOK)
++    // This is for the time after DoModal: it applies what the user has chosen.
++    if (!pItem) return FALSE;
++    BOOL converted = TRUE;
++    if (m_cv.clsidNew != CLSID_NULL) {
++        if (IsConvertTo()) converted = pItem->ConvertTo(m_cv.clsidNew);
++        else if (IsActivateAs()) converted = pItem->ActivateAs(m_cv.lpszUserType, m_cv.clsid, m_cv.clsidNew);
++    }
++    if (!converted) {
++        impl__AfxMessageBox__YAHIII_Z(0xF18B, MB_OK, static_cast<UINT>(-1));   // AFX_IDP_FAILED_TO_CONVERT
+         return FALSE;
+-    // Apply the chosen conversion/activation to the item.
+-    if (pItem != nullptr) {
+-        if (IsConvertTo()) {
+-            pItem->ConvertTo(GetClassID());
+-        } else {
+-            CLSID clsidOld;
+-            pItem->GetClassID(&clsidOld);
+-            pItem->ActivateAs(m_cv.lpszUserType, clsidOld, GetClassID());
+-        }
++    }
++    const DWORD aspect = m_cv.dvAspect;
++    if (static_cast<DWORD>(pItem->m_nDrawAspect) != aspect) {
++        pItem->OnChange(OLE_CHANGED_ASPECT, aspect);
++        pItem->SetDrawAspect(static_cast<DVASPECT>(aspect));
++    }
++    if (m_cv.fObjectsIconChanged) {
++        if (m_cv.hMetaPict) pItem->SetIconicMetafile(m_cv.hMetaPict);
++        pItem->OnChange(OLE_CHANGED, aspect);
+     }
+     return TRUE;
+ }
+ UINT COleConvertDialog::GetSelectionType() const {
+-    if (m_cv.dwFlags & CF_SELECTACTIVATEAS) {
+-        return CF_SELECTACTIVATEAS;
+-    }
+-    if (m_cv.dwFlags & CF_SELECTCONVERTTO) {
+-        return CF_SELECTCONVERTTO;
+-    }
+-    return 0;
++    enum : UINT { noConversion, convertItem, activateAs };
++    if (m_cv.clsid == m_cv.clsidNew) return noConversion;
++    if (m_cv.dwFlags & CF_SELECTCONVERTTO) return convertItem;
++    if (m_cv.dwFlags & CF_SELECTACTIVATEAS) return activateAs;
++    return noConversion;
+ }
+--- a/phase4/src/core/ole/COleDocument.cpp
++++ b/phase4/src/core/ole/COleDocument.cpp
+@@ -6,6 +6,7 @@
+ #include "detail/OlecoreSupport.h"
+ #include "detail/OlePrintDevice.h"
+ #include "detail/OleStorage.h"
++#include "detail/RegcoreSupport.h"
+ 
+ #include <mapi.h>
+ #include <string>
+@@ -20,6 +21,7 @@
+ extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long sc);
+ extern "C" void MS_ABI impl__AfxOleSetEditMenu__YAXPEAVCOleClientItem__PEAVCMenu__IIII_Z(
+     void* item, void* menu, UINT position, UINT firstVerb, UINT lastVerb, UINT convert);
++extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+ extern "C" int MS_ABI impl__CanPaste_COleClientItem__SAHXZ();
+ extern "C" int MS_ABI impl__CanPasteLink_COleClientItem__SAHXZ();
+ extern "C" int MS_ABI impl__IsFrameWnd_CWnd__UEBAHXZ(const CWnd* window);
+@@ -388,7 +390,8 @@
+     if (!target) return;
+ 
+     COleChangeIconDialog dlg(target);
+-    if (dlg.DoChangeIcon(target) == TRUE) {
++    if (dlg.DoModal() == IDOK && dlg.DoChangeIcon(target)) {
++        target->SetDrawAspect(DVASPECT_ICON);
+         SetModifiedFlag(TRUE);
+     }
+ }
+@@ -396,30 +399,8 @@
+     COleClientItem* target = pItem ? pItem : GetPrimarySelectedItem(nullptr);
+     if (!target) return;
+ 
+-    CLSID oldClass = {};
+-    target->GetClassID(&oldClass);
+     COleConvertDialog dlg(target);
+-    if (dlg.DoModal() != IDOK) return;
+-
+-    OLEUICONVERTW* cv = dlg.GetOleUIConvert();
+-    if (!cv) return;
+-
+-    CLSID newClass = cv->clsidNew;
+-    if (IsEqualGUID(newClass, CLSID_NULL) || IsEqualGUID(oldClass, newClass)) {
+-        return;
+-    }
+-
+-    if (dlg.IsConvertTo()) {
+-        if (target->ConvertTo(newClass)) {
+-            SetModifiedFlag(TRUE);
+-            target->SetModifiedFlag(TRUE);
+-        }
+-    } else {
+-        if (target->ActivateAs(cv->lpszUserType, oldClass, newClass)) {
+-            SetModifiedFlag(TRUE);
+-            target->SetModifiedFlag(TRUE);
+-        }
+-    }
++    if (dlg.DoModal() == IDOK && dlg.DoConvert(target)) SetModifiedFlag(TRUE);
+ }
+ void COleDocument::OnEditLinks() {
+     COleLinksDialog dlg(this);
+@@ -825,7 +806,10 @@
+ // Symbol: ?PreCloseFrame@COleDocument@@UEAAXPEAVCFrameWnd@@@Z
+ extern "C" void MS_ABI impl__PreCloseFrame_COleDocument__UEAAXPEAVCFrameWnd___Z(COleDocument* pThis, CFrameWnd* pFrameWnd) {
+     COleClientItem* item = pThis ? pThis->GetInPlaceActiveItem(pFrameWnd) : nullptr;
+-    if (item) item->Close();
++    if (!item) return;
++    // The document was asked before whether to save.
++    item->Deactivate();
++    item->Close(OLECLOSE_NOSAVE);
+ }
+ 
+ // Symbol: ?SaveModified@COleDocument@@UEAAHXZ
+@@ -874,6 +858,12 @@
+     pThis->CDocument::SetPathName(lpszPathName, bAddToMRU);
+     // The next save goes to another file if the storage does not have the new name.
+     pThis->m_bSameAsLoad = lpszPathName && impl__AfxComparePath__YAHPEB_W0_Z(pThis->m_strStorageName, lpszPathName);
++    // The servers show the name of the document in their windows.
++    const auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
++    const wchar_t* host = module && module->m_lpszCurrentAppName ? module->m_lpszCurrentAppName : L"";
++    POSITION position = pThis->GetStartPosition();
++    while (COleClientItem* item = pThis->GetNextClientItem(position))
++        if (item->m_lpObject) item->m_lpObject->SetHostNames(host, pThis->m_strTitle);
+ }
+ 
+ // Symbol: ?UpdateModifiedFlag@COleDocument@@UEAAXXZ
+--- a/phase4/src/detail/OlecoreSupport.cpp
++++ b/phase4/src/detail/OlecoreSupport.cpp
+@@ -148,7 +148,12 @@
+ }
+ MS_ABI int impl__AfxOleSetEditMenu(COleClientItem* pItem, CMenu* pMenu, UINT iMenuItem,
+                                     UINT nIDVerbMin, UINT nIDVerbMax, UINT nIDConvert) {
+-    (void)pItem; (void)pMenu; (void)iMenuItem; (void)nIDVerbMin; (void)nIDVerbMax; (void)nIDConvert;
++    // OLE knows the verbs of the class. It replaces the item of the menu.
++    if (!pMenu) return FALSE;
++    HMENU verbs = nullptr;
++    if (::OleUIAddVerbMenuW(pItem ? pItem->m_lpObject : nullptr, nullptr, pMenu->m_hMenu, iMenuItem,
++                            nIDVerbMin, nIDVerbMax, nIDConvert != 0, nIDConvert, &verbs)) return TRUE;
++    ::EnableMenuItem(pMenu->m_hMenu, iMenuItem, MF_BYPOSITION | MF_DISABLED | MF_GRAYED);
+     return FALSE;
+ }
+ MS_ABI int impl__AfxOleSetUserCtrl(BOOL bUserCtrl) {

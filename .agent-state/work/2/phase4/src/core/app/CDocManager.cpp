@@ -118,7 +118,13 @@ CDocManager::~CDocManager() {
 CRuntimeClass* CDocManager::GetRuntimeClass() const { return &g_classCDocManager; }
 
 void CDocManager::AddDocTemplate(CDocTemplate* type) {
-    if (!type) return;
+    if (!type) {
+        // The application is initialized: from now on, types are created for it.
+        g_staticDocTemplates.collecting = false;
+        for (auto* early : std::exchange(g_staticDocTemplates.types, {})) CDocManager::AddDocTemplate(early);
+        return;
+    }
+    g_staticDocTemplates.Remove(type);
     type->LoadTemplate();
     m_templateList.AddTail(type);
 }

@@ -787,6 +787,9 @@ BOOL CWinApp::OnIdle(LONG count) {
 }
 
 int CWinApp::InitApplication() {
+    if (!m_pDocManager && !g_staticDocTemplates.types.empty()) m_pDocManager = new CDocManager;
+    if (auto* manager = DocManager(this)) manager->AddDocTemplate(nullptr);
+    g_staticDocTemplates.collecting = false;
     LoadSysPolicies();
     return TRUE;
 }
