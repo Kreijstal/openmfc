@@ -1,3 +1,60 @@
+From 7a3b13e1545b336e9069a6616f72bb3303069401 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 00:02:40 +0000
+Subject: [PATCH] Add print preview, printing and document recovery
+
+CView prints and shows the print preview, with one or two pages, zoom, page
+buttons, the progress dialog and command line printing. The resources of the
+preview are new. CDocument informs the data recovery handler about new, open,
+changed and saved documents.
+
+The HTML and rich edit views are rewritten; errors while reading a file reach
+the caller. A view always deletes itself with its window.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Ugzs2191jVxFt7tnWNwWUQ
+---
+ phase4/src/core/app/CDataRecoveryHandler.cpp  |  28 ++
+ phase4/src/core/doc/CDocument.cpp             |  17 +-
+ phase4/src/core/doc/CSingleDocTemplate.cpp    |   1 +
+ phase4/src/core/frame/CFrameWnd.cpp           |  51 +-
+ phase4/src/core/view/CHtmlEditView.cpp        | 453 ++++--------------
+ phase4/src/core/view/CPreviewView.cpp         |  23 +-
+ phase4/src/core/view/CPreviewViewEx.cpp       | 377 +++++++++++----
+ phase4/src/core/view/CRichEditView.cpp        | 107 ++---
+ phase4/src/core/view/CScrollViewInput.cpp     |   5 +-
+ phase4/src/core/view/CView.cpp                |  12 +-
+ phase4/src/core/view/CViewPrinting.cpp        | 327 +++++++++++++
+ phase4/src/core/view/CViewScrolling.cpp       |  16 +-
+ phase4/src/core/view/Thunks.cpp               |   5 -
+ phase4/src/core/window/CWnd.cpp               |  15 +-
+ phase4/src/core/window/CWndVirtuals.cpp       |   4 +-
+ phase4/src/core/window/Thunks.cpp             |   5 -
+ phase4/src/detail/CPreviewViewSupport.h       |   1 +
+ phase4/src/detail/DocumentRecovery.h          |  13 +
+ phase4/src/detail/DocviewSupport.cpp          |   1 +
+ phase4/src/detail/PreviewViewEx.h             |  42 ++
+ phase4/src/detail/PrintPreviewState.h         |  16 +
+ phase4/src/featurepack/CMFC_misc_stubs.cpp    |  28 +-
+ .../toolbar/CMFCPrintPreviewToolBar.cpp       |  62 +--
+ phase4/src/openmfc.rc                         |  53 ++
+ tests/build_ui_clients.py                     |   6 +-
+ tests/test_document_recovery.cpp              |  97 ++++
+ tests/test_html_edit_view.cpp                 | 225 +++++++++
+ tests/test_print_preview.cpp                  | 384 +++++++++++++++
+ tests/test_rich_edit_stream.cpp               | 128 +++++
+ tests/test_view_basics.cpp                    |  96 ++++
+ 30 files changed, 1930 insertions(+), 668 deletions(-)
+ create mode 100644 phase4/src/core/view/CViewPrinting.cpp
+ create mode 100644 phase4/src/detail/DocumentRecovery.h
+ create mode 100644 phase4/src/detail/PreviewViewEx.h
+ create mode 100644 phase4/src/detail/PrintPreviewState.h
+ create mode 100644 tests/test_document_recovery.cpp
+ create mode 100644 tests/test_html_edit_view.cpp
+ create mode 100644 tests/test_print_preview.cpp
+ create mode 100644 tests/test_rich_edit_stream.cpp
+ create mode 100644 tests/test_view_basics.cpp
+
 diff --git a/phase4/src/core/app/CDataRecoveryHandler.cpp b/phase4/src/core/app/CDataRecoveryHandler.cpp
 index f3cb7589..c85432a8 100644
 --- a/phase4/src/core/app/CDataRecoveryHandler.cpp
@@ -1407,6 +1464,339 @@ index ffb4bfbb..046c0bd4 100644
  DWORD CView::OnDragScroll(DWORD keys,CPoint point) { return impl__OnDragScroll_CView__UEAAKKVCPoint___Z(this,keys,point); }
  void CView::OnActivateFrame(UINT state,CFrameWnd* frame) { impl__OnActivateFrame_CView__MEAAXIPEAVCFrameWnd___Z(this,state,frame); }
 -void CView::OnEndPrintPreview(CDC* dc,void* info,POINT point,CPreviewView* preview) { impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(this,dc,info,point,preview); }
+diff --git a/phase4/src/core/view/CViewPrinting.cpp b/phase4/src/core/view/CViewPrinting.cpp
+new file mode 100644
+index 00000000..cc4c7108
+--- /dev/null
++++ b/phase4/src/core/view/CViewPrinting.cpp
+@@ -0,0 +1,327 @@
++// Printing and print preview of CView.
++#define OPENMFC_APPCORE_IMPL
++#include "detail/CPreviewViewSupport.h"
++#include "detail/CommandLineInfo.h"
++#include "detail/PrintPreviewState.h"
++#include "detail/VirtualCall.h"
++#include <algorithm>
++#include <memory>
++#include <string>
++
++using openmfc::detail::Virtual;
++
++extern "C" {
++CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
++int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT prompt, UINT type, UINT help);
++void MS_ABI impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(
++    CString* text, UINT id, const wchar_t* argument);
++CRuntimeClass* MS_ABI impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ();
++}
++
++namespace {
++// Identifiers of afxres.h.
++constexpr UINT filePrintDirect = 0xe108;         // ID_FILE_PRINT_DIRECT
++constexpr UINT previewBar = 0xe802;              // AFX_IDW_PREVIEW_BAR
++constexpr UINT previewTemplate = 30723;          // AFX_IDD_PREVIEW_TOOLBAR
++constexpr UINT printingTemplate = 30722;         // AFX_IDD_PRINTDLG
++constexpr UINT documentText = 201, printerText = 202, portText = 203, pageText = 204;   // AFX_IDC_PRINT_*
++constexpr UINT idleMessage = 0xe001;             // AFX_IDS_IDLEMESSAGE
++constexpr UINT onPort = 0xf040, pageNumber = 0xf043, defaultExtension = 0xf045, defaultFile = 0xf046,
++               fileFilter = 0xf047, fileCaption = 0xf048, toFile = 0xf049;               // AFX_IDS_PRINT*
++constexpr UINT cannotStartPrinting = 0xf106;     // AFX_IDP_FAILED_TO_START_PRINT
++constexpr UINT commandFailed = 0xf109;           // AFX_IDP_COMMAND_FAILURE
++constexpr UINT setMessageString = 0x362, idleUpdate = 0x363;   // WM_SETMESSAGESTRING, WM_IDLEUPDATECMDUI
++
++// Shows the progress of a print job. The main window cannot be used meanwhile.
++class PrintingDialog final : public CDialog {
++public:
++    explicit PrintingDialog(HWND mainWindow) : mainWindow_(mainWindow) {
++        cancelled = false;
++        if (mainWindow_) ::EnableWindow(mainWindow_, FALSE);
++        CDialog::Create(printingTemplate, CWnd::FromHandle(mainWindow_));
++    }
++    // The main window can be used again before the dialog goes. Otherwise
++    // Windows would activate another program.
++    ~PrintingDialog() override {
++        EnableMainWindow();
++        if (m_hWnd) DestroyWindow();
++    }
++    void EnableMainWindow() {
++        if (mainWindow_) ::EnableWindow(mainWindow_, TRUE);
++        mainWindow_ = nullptr;
++    }
++    void SetText(UINT control, LPCWSTR text) {
++        if (m_hWnd) ::SetDlgItemTextW(m_hWnd, control, text);
++    }
++
++    BOOL OnInitDialog() override {
++        CDialog::OnInitDialog();
++        CenterWindow(nullptr);
++        return TRUE;
++    }
++    void OnCancel() override {
++        cancelled = true;
++        EnableMainWindow();
++        DestroyWindow();
++    }
++
++    // Called by GDI and after each page, so that the user can cancel the job.
++    static BOOL CALLBACK Continue(HDC, int) {
++        MSG message;
++        while (!cancelled && ::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE)) {
++            if (!AfxGetThread()->PumpMessage()) {
++                ::PostQuitMessage(static_cast<int>(message.wParam));
++                return FALSE;
++            }
++        }
++        return !cancelled;
++    }
++    static thread_local bool cancelled;
++
++private:
++    HWND mainWindow_;
++};
++thread_local bool PrintingDialog::cancelled = false;
++
++CString LoadText(UINT id) {
++    CString text;
++    text.LoadString(id);
++    return text;
++}
++
++CString WindowText(HWND window) {
++    std::wstring text(::GetWindowTextLengthW(window) + 1, L'\0');
++    ::GetWindowTextW(window, text.data(), static_cast<int>(text.size()));
++    return CString(text.c_str());
++}
++
++CString FormatText(UINT id, const CString& argument) {
++    CString text;
++    impl__AfxFormatString1__YAXAEAV__CStringT__WV__StrTraitMFC_DLL__WV__ChTraitsCRT__W_ATL_____ATL__IPEB_W_Z(
++        &text, id, argument.GetString());
++    return text;
++}
++
++// The options of a program that was started to print one document.
++void ApplyCommandLine(CPrintInfo& info) {
++    const MSG* message = CWnd::GetCurrentMessage();
++    if (!message || LOWORD(message->wParam) != filePrintDirect) return;
++    info.m_bDirect = TRUE;
++    auto* app = impl__AfxGetApp__YAPEAVCWinApp__XZ();
++    const auto* options = app ? app->m_pCmdInfo : nullptr;
++    if (options && options->m_nShellCommand == CCommandLineInfo::FilePrintTo) {
++        info.m_pPD->m_pd.hDC = ::CreateDCW(options->m_strDriverName.GetString(), options->m_strPrinterName.GetString(),
++                                           options->m_strPortName.GetString(), nullptr);
++    }
++}
++
++// Asks for the file that takes the output instead of the printer.
++bool AskOutputFile(CString& path, CString& title) {
++    const CString extension = LoadText(defaultExtension), name = LoadText(defaultFile);
++    const CString filter = LoadText(fileFilter), caption = LoadText(fileCaption);
++    CFileDialog dialog(FALSE, extension.GetString(), name.GetString(), OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT,
++                       filter.GetString());
++    dialog.GetOFN().lpstrTitle = caption.GetString();
++    if (dialog.DoModal() != IDOK) return false;
++    path = dialog.GetPathName();
++    title = dialog.GetFileTitle();
++    return true;
++}
++
++UINT Clamp(UINT page, const PRINTDLGW& options) {
++    return std::max<UINT>(options.nMinPage, std::min<UINT>(page, options.nMaxPage));
++}
++
++// The attribute state is reset by StartPage, so a page is prepared twice: first
++// to learn if there is a page at all, then to draw it.
++bool PrintPages(CView& view, CDC& dc, CPrintInfo& info, PrintingDialog& dialog) {
++    const PRINTDLGW& options = info.m_pPD->m_pd;
++    UINT last = Clamp(options.nToPage, options);
++    info.m_nCurPage = Clamp(options.nFromPage, options);
++    const int step = last >= info.m_nCurPage ? 1 : -1;
++    const CString format = LoadText(pageNumber);
++    for (;; info.m_nCurPage += step) {
++        if (step > 0 ? info.m_nCurPage > last : info.m_nCurPage < last || info.m_nCurPage > options.nMaxPage) return true;
++        view.OnPrepareDC(&dc, &info);
++        if (!info.m_bContinuePrinting) return true;
++
++        CString text;
++        text.Format(format.GetString(), info.m_nCurPage);
++        dialog.SetText(pageText, text.GetString());
++        info.m_rectDraw.SetRect(0, 0, ::GetDeviceCaps(dc.m_hAttribDC, HORZRES), ::GetDeviceCaps(dc.m_hAttribDC, VERTRES));
++        ::DPtoLP(dc.m_hAttribDC, reinterpret_cast<POINT*>(&info.m_rectDraw), 2);
++
++        if (::StartPage(dc.m_hDC) < 0) return false;
++        view.OnPrepareDC(&dc, &info);
++        view.OnPrint(&dc, &info);
++        ::EndPage(dc.m_hDC);
++        if (!PrintingDialog::Continue(dc.m_hDC, 0)) return false;
++        // The view may learn the number of pages while it prints.
++        if (step > 0) last = std::min<UINT>(last, options.nMaxPage);
++    }
++}
++
++// Runs the job after the view has prepared it. Returns false if it could not start.
++bool RunPrintJob(CView& view, CDC& dc, CPrintInfo& info, PrintingDialog& dialog, const CString& outputFile, const CString& port) {
++    CString title;
++    if (CDocument* document = view.GetDocument()) title = document->GetTitle();
++    else if (CFrameWnd* frame = view.GetParentFrame()) title = WindowText(frame->m_hWnd);
++
++    dialog.SetText(documentText, title.GetString());
++    dialog.SetText(printerText, info.m_pPD->GetDeviceName().GetString());
++    dialog.SetText(portText, port.GetString());
++    if (dialog.m_hWnd) {
++        dialog.ShowWindow(SW_SHOW);
++        ::UpdateWindow(dialog.m_hWnd);
++    }
++
++    DOCINFOW job{sizeof(job)};
++    job.lpszDocName = title.GetString();
++    if (!outputFile.IsEmpty()) job.lpszOutput = outputFile.GetString();
++    info.m_nJobNumber = ::StartDocW(dc.m_hDC, &job);
++    if (info.m_nJobNumber == SP_ERROR) return false;
++
++    // A job that an exception interrupts must not reach the printer.
++    struct Job {
++        HDC dc;
++        bool complete = false;
++        ~Job() {
++            if (complete) ::EndDoc(dc);
++            else ::AbortDoc(dc);
++        }
++    } started{dc.m_hDC};
++    started.complete = PrintPages(view, dc, info, dialog);
++    return true;
++}
++}
++
++// Symbol: ?OnFilePrint@CView@@IEAAXXZ
++extern "C" void MS_ABI impl__OnFilePrint_CView__IEAAXXZ(CView* view) {
++    CPrintInfo info;
++    ApplyCommandLine(info);
++    if (!view->OnPreparePrinting(&info)) return;
++
++    CString outputFile, port;
++    if (info.m_pPD->m_pd.Flags & PD_PRINTTOFILE) {
++        CString fileTitle;
++        if (!AskOutputFile(outputFile, fileTitle)) return;
++        port = FormatText(toFile, fileTitle);
++    } else {
++        port = FormatText(onPort, info.m_pPD->GetPortName());
++    }
++
++    CDC dc;
++    // The print dialog in the print information owns the printer DC.
++    struct Detach {
++        CDC& dc;
++        ~Detach() { dc.Detach(); }
++    } detach{dc};
++    dc.Attach(info.m_pPD->m_pd.hDC);
++    dc.m_bPrinting = TRUE;
++    view->OnBeginPrinting(&dc, &info);
++    ::SetAbortProc(dc.m_hDC, &PrintingDialog::Continue);
++    bool started;
++    {
++        CWnd* main = AfxGetMainWnd();
++        PrintingDialog dialog(main ? main->m_hWnd : nullptr);
++        started = RunPrintJob(*view, dc, info, dialog, outputFile, port);
++        dialog.EnableMainWindow();
++        view->OnEndPrinting(&dc, &info);
++    }
++    if (!started) impl__AfxMessageBox__YAHIII_Z(cannotStartPrinting, MB_OK, static_cast<UINT>(-1));
++}
++
++namespace {
++BOOL ShowPreview(CView& view, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, CPrintPreviewState* state) {
++    CFrameWnd* frame = view.GetParentFrame();
++    if (!frame || !previewClass || !state) return FALSE;
++    auto* created = previewClass->CreateObject();
++    if (!created) return FALSE;
++    if (!created->IsKindOf(impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ())) {
++        delete created;
++        return FALSE;
++    }
++    auto* preview = static_cast<CPreviewView*>(created);
++
++    frame->OnSetPreviewMode(TRUE, state);
++    auto toolBar = std::make_unique<CDialogBar>();
++    if (!toolBar->Create(frame, toolBarTemplate, CBRS_TOP, previewBar)) {
++        frame->OnSetPreviewMode(FALSE, state);
++        delete preview;
++        return FALSE;
++    }
++    toolBar->m_bAutoDelete = TRUE;
++    preview->m_pToolBar = toolBar.release();
++
++    CCreateContext context{};
++    context.m_pCurrentDoc = view.GetDocument();
++    context.m_pCurrentFrame = frame;
++    context.m_pLastView = &view;
++    CDialogBar* bar = preview->m_pToolBar;
++    // A view that cannot be created deletes itself. The state still belongs to the caller then.
++    if (!preview->Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE | WS_BORDER, RECT{}, frame,
++                         AFX_IDW_PANE_FIRST, &context)) {
++        frame->OnSetPreviewMode(FALSE, state);
++        bar->DestroyWindow();
++        return FALSE;
++    }
++    preview->m_pPreviewState = state;
++    CView* active = state->pViewActiveOld = frame->GetActiveView();
++    if (active) active->OnActivateView(FALSE, active, active);
++
++    BOOL ready = FALSE;
++    try {
++        ready = preview->SetPrintView(printed);
++    } catch (...) {
++        preview->OnPreviewClose();   // otherwise the frame would stay without its menu
++        throw;
++    }
++    if (!ready) {
++        // The view has told the user the reason, so this is no failure.
++        preview->OnPreviewClose();
++        return TRUE;
++    }
++    frame->SetActiveView(preview);
++    bar->SendMessageW(idleUpdate, TRUE, 0);
++    frame->RecalcLayout();
++    ::UpdateWindow(frame->m_hWnd);
++    return TRUE;
++}
++}
++
++// Symbol: ?OnFilePrintPreview@CView@@IEAAXXZ
++extern "C" void MS_ABI impl__OnFilePrintPreview_CView__IEAAXXZ(CView* view) {
++    // The preview view owns the state from here on, unless it cannot start.
++    auto state = std::make_unique<CPrintPreviewState>();
++    if (ShowPreview(*view, previewTemplate, view, impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ(), state.get()))
++        state.release();
++    else
++        impl__AfxMessageBox__YAHIII_Z(commandFailed, MB_OK, static_cast<UINT>(-1));
++}
++
++// Symbol: ?DoPrintPreview@CView@@QEAAHIPEAV1@PEAUCRuntimeClass@@PEAUCPrintPreviewState@@@Z
++extern "C" int MS_ABI impl__DoPrintPreview_CView__QEAAHIPEAV1_PEAUCRuntimeClass__PEAUCPrintPreviewState___Z(
++    CView* self, UINT toolBarTemplate, CView* printed, CRuntimeClass* previewClass, CPrintPreviewState* state) {
++    return self ? ShowPreview(*self, toolBarTemplate, printed, previewClass, state) : FALSE;
++}
++
++void CView::OnEndPrintPreview(CDC* dc, void* info, POINT, CPreviewView* preview) {
++    if (preview->m_pPrintView) preview->m_pPrintView->OnEndPrinting(dc, info);
++    CFrameWnd* frame = preview->GetParentFrame();
++    if (!frame) return;
++    CView* previous = nullptr;
++    if (CPrintPreviewState* state = preview->m_pPreviewState) {
++        frame->OnSetPreviewMode(FALSE, state);
++        previous = state->pViewActiveOld;
++    }
++    frame->SetActiveView(previous);
++    preview->DestroyWindow();   // deletes the view
++    frame->RecalcLayout();
++    frame->SendMessageW(setMessageString, idleMessage, 0);
++    ::UpdateWindow(frame->m_hWnd);
++}
++// Symbol: ?OnEndPrintPreview@CView@@MEAAXPEAVCDC@@PEAUCPrintInfo@@UtagPOINT@@PEAVCPreviewView@@@Z
++extern "C" void MS_ABI impl__OnEndPrintPreview_CView__MEAAXPEAVCDC__PEAUCPrintInfo__UtagPOINT__PEAVCPreviewView___Z(
++    CView* self, CDC* dc, void* info, POINT point, CPreviewView* preview) {
++    self->CView::OnEndPrintPreview(dc, info, point, preview);
++}
 diff --git a/phase4/src/core/view/CViewScrolling.cpp b/phase4/src/core/view/CViewScrolling.cpp
 index 9c2e68a8..021815ff 100644
 --- a/phase4/src/core/view/CViewScrolling.cpp
@@ -1531,6 +1921,25 @@ index e555cd36..770f807a 100644
      UINT MinPage() const;
      UINT MaxPage() const;
  
+diff --git a/phase4/src/detail/DocumentRecovery.h b/phase4/src/detail/DocumentRecovery.h
+new file mode 100644
+index 00000000..2ff21677
+--- /dev/null
++++ b/phase4/src/detail/DocumentRecovery.h
+@@ -0,0 +1,13 @@
++#pragma once
++// Tells the data recovery handler of the application what happens to a
++// document. Without a handler the functions do nothing.
++class CDocument;
++
++namespace openmfc::detail::recovery {
++void DocumentOpened(CDocument* document);
++void DocumentSaved(CDocument* document);
++void DocumentClosed(CDocument* document);
++void DocumentIdle(CDocument* document);
++// The restart manager is ending the program, so nobody can answer questions.
++bool IsShutdown();
++}
 diff --git a/phase4/src/detail/DocviewSupport.cpp b/phase4/src/detail/DocviewSupport.cpp
 index f8be2e2d..cb098725 100644
 --- a/phase4/src/detail/DocviewSupport.cpp
@@ -1543,6 +1952,76 @@ index f8be2e2d..cb098725 100644
      }
  
      pThis->InitialUpdateFrame(pFrame, pDoc, bMakeVisible);
+diff --git a/phase4/src/detail/PreviewViewEx.h b/phase4/src/detail/PreviewViewEx.h
+new file mode 100644
+index 00000000..31cf8a09
+--- /dev/null
++++ b/phase4/src/detail/PreviewViewEx.h
+@@ -0,0 +1,42 @@
++#pragma once
++// The print preview of the feature pack (afxpreviewviewex.h).
++#include "detail/CPreviewViewSupport.h"
++
++class CMFCPrintPreviewToolBar : public CMFCToolBar {
++public:
++    CRuntimeClass* GetRuntimeClass() const override;
++    const AFX_MSGMAP* GetMessageMap() const override;
++    INT_PTR OnToolHitTest(CPoint point, TOOLINFOW* info) const override { return CMFCToolBar::OnToolHitTest(point, info); }
++    BOOL AllowShowOnPaneMenu() const override { return FALSE; }
++};
++static_assert(sizeof(CMFCPrintPreviewToolBar) == sizeof(CMFCToolBar));
++
++// Shows the commands on the ribbon if the frame has one, otherwise on a
++// toolbar of its own, which fills the dialog bar of the preview.
++class CPreviewViewEx : public CPreviewView {
++public:
++    ~CPreviewViewEx() override;
++    CRuntimeClass* GetRuntimeClass() const override;
++    const AFX_MSGMAP* GetMessageMap() const override;
++    void OnDisplayPageNumber(UINT page, UINT displayed) override;
++
++    int OnCreate(CREATESTRUCTW* create);
++    void OnSize(UINT type, int cx, int cy);
++    void OnUpdatePreviewNumPage(CCmdUI* ui);
++    void SetToolbarSize();
++
++    CMFCPrintPreviewToolBar m_wndToolBar;
++    CMFCStatusBar* m_pWndStatusBar = nullptr;
++    CMFCRibbonBar* m_pWndRibbonBar = nullptr;
++    CMFCRibbonButton* m_pNumPageButton = nullptr;
++    int m_iOnePageImageIndex = -1;
++    int m_iTwoPageImageIndex = -1;
++    int m_iPagesBtnIndex = -1;
++    int m_nSimpleType = 0;
++    BOOL m_bIsStatusBarSimple = FALSE;
++    CSize m_recentToolbarSize{-1, -1};
++
++private:
++    BOOL CreateToolBar();
++};
++static_assert(sizeof(CPreviewViewEx) == 5536);
+diff --git a/phase4/src/detail/PrintPreviewState.h b/phase4/src/detail/PrintPreviewState.h
+new file mode 100644
+index 00000000..483fbf10
+--- /dev/null
++++ b/phase4/src/detail/PrintPreviewState.h
+@@ -0,0 +1,16 @@
++#pragma once
++// What a frame puts aside while it shows a print preview (afxext.h).
++#include "openmfc/afxwin.h"
++
++class CPrintPreviewState {
++public:
++    UINT nIDMainPane;          // child window to hide
++    HMENU hMenu;               // menu of the frame
++    DWORD dwStates;            // one bit for each standard control bar that is visible
++    CView* pViewActiveOld;     // view that becomes active again
++    BOOL (CALLBACK* lpfnCloseProc)(CFrameWnd* frame);
++    HACCEL hAccelTable;        // accelerators of the frame
++
++    CPrintPreviewState();
++};
++static_assert(sizeof(CPrintPreviewState) == 48);
 diff --git a/phase4/src/featurepack/CMFC_misc_stubs.cpp b/phase4/src/featurepack/CMFC_misc_stubs.cpp
 index fbd3e330..9db77118 100644
 --- a/phase4/src/featurepack/CMFC_misc_stubs.cpp
@@ -1783,3 +2262,966 @@ index a5984f71..609fefd3 100644
              libs.append('wininet.lib')
          if client in SDK_CLIENTS:
              options.append('/D_AFXDLL')
+diff --git a/tests/test_document_recovery.cpp b/tests/test_document_recovery.cpp
+new file mode 100644
+index 00000000..1ae1280f
+--- /dev/null
++++ b/tests/test_document_recovery.cpp
+@@ -0,0 +1,97 @@
++// What a document tells the data recovery handler of the application.
++#define _AFX_NOFORCE_LIBS
++#define _ATL_NO_DEFAULT_LIBS
++#include <afxwin.h>
++#include <afxdatarecovery.h>
++#include <cstdio>
++#include <string>
++#include <utility>
++
++namespace {
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++std::string history;
++void Log(const char* text) { history += std::string(text) + ";"; }
++#define CHECK_LOG(expected) do { const std::string found = std::exchange(history, std::string()); \
++    if (found != (expected)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, found.c_str()); } } while (0)
++
++struct Handler : CDataRecoveryHandler {
++    BOOL idle = FALSE, shutdown = FALSE;
++    Handler() : CDataRecoveryHandler(AFX_RESTART_MANAGER_SUPPORT_ALL_ASPECTS, 60000) {}
++    BOOL GetSaveDocumentInfoOnIdle() const override { return idle; }
++    BOOL GetShutdownByRestartManager() const override { return shutdown; }
++    BOOL AutosaveDocumentInfo(CDocument*, BOOL modified) override { Log(modified ? "autosave" : "autosave only"); return TRUE; }
++    BOOL CreateDocumentInfo(CDocument*) override { Log("create"); return TRUE; }
++    BOOL UpdateDocumentInfo(CDocument*) override { Log("update"); return TRUE; }
++    BOOL RemoveDocumentInfo(CDocument*) override { Log("remove"); return TRUE; }
++};
++
++struct Application : CWinApp {
++    CDataRecoveryHandler* handler = nullptr;
++    CDataRecoveryHandler* GetDataRecoveryHandler() override { return handler; }
++} app;
++
++struct Document : CDocument {
++    BOOL saves = TRUE;
++    Document() { m_bAutoDelete = FALSE; }
++    BOOL OnSaveDocument(LPCTSTR) override { return saves; }
++};
++
++struct View : CView {
++    void OnDraw(CDC*) override {}
++    void OnUpdate(CView*, LPARAM, CObject*) override { Log("view"); }
++};
++
++void TestHandler(Handler& handler) {
++    Document document;
++    CHECK(document.OnNewDocument());
++    CHECK_LOG("create;");
++    document.OnIdle();
++    CHECK_LOG("");
++    handler.idle = TRUE;
++    document.OnIdle();
++    CHECK_LOG("autosave;");
++
++    CHECK(document.DoSave(L"C:\\first.txt"));
++    CHECK_LOG("update;");
++    CHECK(document.DoSave(L"C:\\copy.txt", FALSE));
++    CHECK_LOG("");
++    document.saves = FALSE;
++    CHECK(!document.DoSave(L"C:\\first.txt"));
++    CHECK_LOG("");
++
++    // The events are for the handler, not for the views.
++    View view;
++    document.AddView(&view);
++    document.OnDocumentEvent(CDocument::onAfterOpenDocument);
++    CHECK_LOG("create;");
++    document.RemoveView(&view);
++
++    // The restart manager wants no questions, and opens the document again.
++    document.SetModifiedFlag(TRUE);
++    handler.shutdown = TRUE;
++    CHECK(document.SaveModified() && document.IsModified());
++    document.OnCloseDocument();
++    CHECK_LOG("");
++    handler.shutdown = FALSE;
++    document.OnCloseDocument();
++    CHECK_LOG("remove;");
++}
++}
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0)) return 2;
++    Handler handler;
++    app.handler = &handler;
++    TestHandler(handler);
++    app.handler = nullptr;   // the usual application has none
++    Document document;
++    CHECK(document.OnNewDocument());
++    document.OnIdle();
++    document.OnCloseDocument();
++    CHECK_LOG("");
++    if (!failures) std::puts("Document recovery checks passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_html_edit_view.cpp b/tests/test_html_edit_view.cpp
+new file mode 100644
+index 00000000..b186312b
+--- /dev/null
++++ b/tests/test_html_edit_view.cpp
+@@ -0,0 +1,225 @@
++// CHtmlEditView without a real browser: small COM objects stand in for the
++// browser, its page and the command target of the page.
++#define _AFX_NOFORCE_LIBS
++#define _ATL_NO_DEFAULT_LIBS
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxhtml.h>
++#include <afxocc.h>
++#include <afxpriv.h>
++#include <cstdio>
++#include <functional>
++#include <string>
++#include <utility>
++
++namespace {
++CWinApp app;
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++std::string history;
++void Log(const std::string& text) { history += text + ";"; }
++std::string TakeLog() { return std::exchange(history, std::string()); }
++#define CHECK_LOG(expected) do { const std::string found = TakeLog(); \
++    if (found != (expected)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, found.c_str()); } } while (0)
++
++// An object for any interface. All methods end in one handler, which learns
++// their position in the table of the interface.
++struct Object {
++    void** table;
++    LONG refs = 1;
++    IID iid;
++    std::function<HRESULT(REFIID, void**)> other;
++    std::function<HRESULT(int, void**)> call;
++
++    template<int Index>
++    static HRESULT STDMETHODCALLTYPE Method(Object* self, void* a, void* b, void* c, void* d, void* e) {
++        void* arguments[] = {a, b, c, d, e};
++        return self->call ? self->call(Index, arguments) : E_NOTIMPL;
++    }
++    static HRESULT STDMETHODCALLTYPE Query(Object* self, REFIID id, void** out) {
++        *out = nullptr;
++        if (id != IID_IUnknown && id != self->iid) return self->other ? self->other(id, out) : E_NOINTERFACE;
++        *out = self;
++        ++self->refs;
++        return S_OK;
++    }
++    static ULONG STDMETHODCALLTYPE Add(Object* self) { return ++self->refs; }
++    static ULONG STDMETHODCALLTYPE Drop(Object* self) { return --self->refs; }
++    template<int... Index> static void** Table(std::integer_sequence<int, Index...>) {
++        static void* entries[] = {reinterpret_cast<void*>(&Query), reinterpret_cast<void*>(&Add),
++                                  reinterpret_cast<void*>(&Drop), reinterpret_cast<void*>(&Method<Index>)...};
++        return entries;
++    }
++    explicit Object(REFIID id) : table(Table(std::make_integer_sequence<int, 140>())), iid(id) {}
++    template<class Interface> Interface* As() { return reinterpret_cast<Interface*>(this); }
++    HRESULT Give(void** out) {
++        *out = this;
++        ++refs;
++        return S_OK;
++    }
++};
++
++Object browser(IID_IWebBrowser2), page(IID_IHTMLDocument2), target(IID_IOleCommandTarget);
++int documentMethod = 0, designMethod = 0;
++HRESULT documentResult = S_OK, queryResult = S_OK;
++bool isHtml = true, hasCommands = true;
++DWORD status = 0;
++
++void Connect() {
++    int called = 0;
++    const auto note = [&called](int index, void**) -> HRESULT {
++        called = index;
++        return S_OK;
++    };
++    browser.call = page.call = note;
++    browser.As<IWebBrowser2>()->get_Document(nullptr);
++    documentMethod = called;
++    page.As<IHTMLDocument2>()->put_designMode(nullptr);
++    designMethod = called;
++
++    browser.call = [](int index, void** arguments) -> HRESULT {
++        if (index != documentMethod) return E_NOTIMPL;
++        auto** out = static_cast<void**>(arguments[0]);
++        *out = nullptr;
++        return documentResult == S_OK ? page.Give(out) : documentResult;
++    };
++    page.iid = IID_IDispatch;   // the page has to be asked for IHTMLDocument2
++    page.other = [](REFIID id, void** out) -> HRESULT {
++        if (id == IID_IHTMLDocument2 && isHtml) return page.Give(out);
++        if (id == IID_IOleCommandTarget && hasCommands) return target.Give(out);
++        return E_NOINTERFACE;
++    };
++    page.call = [](int index, void** arguments) -> HRESULT {
++        if (index == designMethod && !wcscmp(static_cast<const wchar_t*>(arguments[0]), L"On")) Log("design");
++        else Log("page");
++        return S_OK;
++    };
++    target.call = [](int index, void** arguments) -> HRESULT {
++        const bool page = arguments[0] && *static_cast<const GUID*>(arguments[0]) == CGID_MSHTML;
++        if (index == 0) {   // QueryStatus, the first method after those of IUnknown
++            auto* command = static_cast<OLECMD*>(arguments[2]);
++            Log(std::string(page ? "query " : "other ") + std::to_string(command->cmdID));
++            command->cmdf = status;
++            return queryResult;
++        }
++        Log(std::string(page ? "exec " : "other ") + std::to_string(static_cast<DWORD>(reinterpret_cast<DWORD_PTR>(arguments[1]))));
++        return S_OK;
++    };
++}
++
++struct Item : CCmdUI {
++    void Enable(BOOL on) override { Log(on ? "enable" : "disable"); }
++    void SetCheck(int check) override { Log("check " + std::to_string(check)); }
++    void SetRadio(BOOL on) override { Log(on ? "radio on" : "radio off"); }
++};
++
++constexpr UINT plain = 100, checkBox = 101, radio = 102, handled = 103, unknown = 104;
++
++struct View : CHtmlEditView {
++    using CHtmlView::m_pBrowserApp;
++    BOOL handlerResult = TRUE;
++    void PostNcDestroy() override {}
++    UINT GetDHtmlCommandMapping(UINT id, BOOL& hasHandler, UINT& element) override {
++        const UINT found = CHtmlEditView::GetDHtmlCommandMapping(id, hasHandler, element);
++        CHECK(found == AFX_INVALID_DHTML_CMD_ID && !hasHandler && !element);
++        if (id < plain || id >= unknown) return found;
++        hasHandler = id == handled;
++        element = id == checkBox ? AFX_UI_ELEMTYPE_CHECBOX : id == radio ? AFX_UI_ELEMTYPE_RADIO : AFX_UI_ELEMTYPE_NORMAL;
++        return id + 1000;
++    }
++    BOOL ExecHandler(UINT id) override {
++        CHECK(!CHtmlEditView::ExecHandler(id));
++        Log("handler " + std::to_string(id));
++        return handlerResult;
++    }
++    void OnMessageMap() { Log("message map"); }
++    DECLARE_MESSAGE_MAP()
++};
++BEGIN_MESSAGE_MAP(View, CHtmlEditView)
++    ON_COMMAND(plain, &View::OnMessageMap)
++    ON_COMMAND(unknown, &View::OnMessageMap)
++END_MESSAGE_MAP()
++
++void TestPage() {
++    View view;
++    view.m_pBrowserApp = browser.As<IWebBrowser2>();
++    IHTMLDocument2* found = nullptr;
++    CHECK(view.GetDHtmlDocument(&found) && found == page.As<IHTMLDocument2>() && page.refs == 2);
++    if (found) found->Release();
++    for (int kind = 0; kind < 3; ++kind) {
++        documentResult = kind == 0 ? E_FAIL : kind == 1 ? S_FALSE : S_OK;
++        isHtml = kind != 2;
++        found = page.As<IHTMLDocument2>();
++        CHECK(!view.GetDHtmlDocument(&found) && !found);
++        view.OnNavigateComplete2(L"about:blank");   // nothing to edit
++        CHECK_LOG("");
++    }
++    documentResult = S_OK;
++    isHtml = true;
++    CHECK(page.refs == 1);
++
++    view.OnNavigateComplete2(L"about:blank");
++    CHECK_LOG("design;");
++    CHECK(!wcscmp(view.GetStartDocument(), L"about:blank"));
++    CPrintInfo info;
++    CHECK(view.OnPreparePrinting(&info));
++}
++
++void Send(View& view, UINT id, int code) {
++    Item item;
++    item.m_nID = id;
++    CHECK(view.OnCmdMsg(id, code, code == CN_UPDATE_COMMAND_UI ? &item : nullptr, nullptr));
++}
++
++void TestCommands() {
++    View view;
++    view.m_pBrowserApp = browser.As<IWebBrowser2>();
++    status = OLECMDF_SUPPORTED;
++    Send(view, plain, CN_COMMAND);
++    CHECK_LOG("query 1100;");
++    status = OLECMDF_SUPPORTED | OLECMDF_ENABLED;
++    Send(view, plain, CN_COMMAND);   // the page comes before the message map
++    CHECK_LOG("query 1100;exec 1100;");
++    Send(view, handled, CN_COMMAND);
++    CHECK_LOG("query 1103;handler 103;");
++    view.handlerResult = FALSE;
++    CHECK(!view.OnCmdMsg(handled, CN_COMMAND, nullptr, nullptr));
++    CHECK_LOG("query 1103;handler 103;");
++    Send(view, unknown, CN_COMMAND);
++    CHECK_LOG("message map;");
++
++    Send(view, plain, CN_UPDATE_COMMAND_UI);
++    CHECK_LOG("query 1100;enable;");
++    Send(view, checkBox, CN_UPDATE_COMMAND_UI);
++    CHECK_LOG("query 1101;enable;check 0;");
++    status = OLECMDF_LATCHED;
++    Send(view, checkBox, CN_UPDATE_COMMAND_UI);
++    CHECK_LOG("query 1101;enable;check 1;");
++    Send(view, radio, CN_UPDATE_COMMAND_UI);
++    CHECK_LOG("query 1102;enable;radio on;");
++    queryResult = E_FAIL;
++    Send(view, radio, CN_UPDATE_COMMAND_UI);
++    CHECK_LOG("query 1102;disable;radio off;");
++    queryResult = S_OK;
++    status = OLECMDF_SUPPORTED | OLECMDF_ENABLED;
++    hasCommands = false;
++    Send(view, plain, CN_COMMAND);
++    Send(view, plain, CN_UPDATE_COMMAND_UI);
++    CHECK_LOG("disable;");
++    hasCommands = true;
++    CHECK(page.refs == 1 && target.refs == 1);
++    view.m_pBrowserApp.Release();
++    CHECK(browser.refs == 1);
++}
++}
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) || !AfxOleInit()) return 2;
++    Connect();
++    TestPage();
++    TestCommands();
++    if (!failures) std::puts("HTML edit view checks passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_print_preview.cpp b/tests/test_print_preview.cpp
+new file mode 100644
+index 00000000..4e70f262
+--- /dev/null
++++ b/tests/test_print_preview.cpp
+@@ -0,0 +1,384 @@
++// Print preview and printing from the command to the end, with the frame, the
++// tool bar and the view of the program. A display DC stands in for the printer
++// and replaced imports of the library take the print job.
++#define _AFX_NOFORCE_LIBS
++#define _ATL_NO_DEFAULT_LIBS
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxcontrolbars.h>
++#include <afxpreviewviewex.h>
++#include <afxpriv.h>
++#include <afxribbonres.h>
++#include <cstdio>
++#include <cstring>
++#include <string>
++#include <utility>
++
++namespace {
++struct Application : CWinAppEx { using CWinApp::SetRegistryKey; } app;
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++std::string history;
++void Log(const std::string& text) { history += text + ";"; }
++std::string TakeLog() { return std::exchange(history, std::string()); }
++#define CHECK_LOG(expected) do { const std::string found = TakeLog(); \
++    if (found != (expected)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, found.c_str()); } } while (0)
++
++// ---------------------------------------------------------------------------
++// The printer
++// ---------------------------------------------------------------------------
++HDC printer = nullptr;
++int WINAPI Caps(HDC dc, int index) {
++    if (dc == printer) switch (index) {
++    case HORZRES: return 2400;
++    case VERTRES: return 3120;
++    case LOGPIXELSX:
++    case LOGPIXELSY: return 300;
++    case PHYSICALWIDTH: return 2550;
++    case PHYSICALHEIGHT: return 3300;
++    case PHYSICALOFFSETX: return 75;
++    case PHYSICALOFFSETY: return 90;
++    }
++    return ::GetDeviceCaps(dc, index);
++}
++int WINAPI PrinterEscape(HDC dc, int escape, int count, LPCSTR input, LPVOID output) {
++    if (dc != printer || (escape != GETPHYSPAGESIZE && escape != GETPRINTINGOFFSET))
++        return ::Escape(dc, escape, count, input, output);
++    *static_cast<POINT*>(output) = escape == GETPHYSPAGESIZE ? POINT{2550, 3300} : POINT{75, 90};
++    return 1;
++}
++int WINAPI BeginJob(HDC dc, const DOCINFOW* job) {
++    CHECK(dc == printer && !wcscmp(job->lpszDocName, L"report") && !job->lpszOutput);
++    Log("start");
++    return 1;
++}
++int WINAPI BeginPage(HDC) { Log("page"); return 1; }
++int WINAPI FinishPage(HDC) { return 1; }
++int WINAPI FinishJob(HDC) { Log("finish"); return 1; }
++int WINAPI CancelJob(HDC) { Log("abort"); return 1; }
++int WINAPI SetAbort(HDC, ABORTPROC) { return 1; }
++
++bool ReplaceImport(const char* name, void* replacement) {
++    MEMORY_BASIC_INFORMATION memory{};
++    ::VirtualQuery(RUNTIME_CLASS(CView), &memory, sizeof(memory));
++    auto* base = static_cast<BYTE*>(memory.AllocationBase);
++    auto* headers = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
++    auto& directory = headers->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
++    bool found = false;
++    for (auto* library = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + directory.VirtualAddress); library->Name; ++library) {
++        auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + library->OriginalFirstThunk);
++        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + library->FirstThunk);
++        for (; names->u1.AddressOfData; ++names, ++slots) {
++            if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;
++            auto* import = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData);
++            if (std::strcmp(reinterpret_cast<char*>(import->Name), name)) continue;
++            DWORD old;
++            ::VirtualProtect(&slots->u1.Function, sizeof(slots->u1.Function), PAGE_READWRITE, &old);
++            slots->u1.Function = reinterpret_cast<ULONGLONG>(replacement);
++            found = true;
++        }
++    }
++    return found;
++}
++
++// ---------------------------------------------------------------------------
++// The program
++// ---------------------------------------------------------------------------
++struct Document : CDocument {
++    Document() {
++        m_bAutoDelete = FALSE;
++        SetTitle(L"report");
++    }
++};
++
++// The dialog of the print job.
++BOOL CALLBACK FindProgress(HWND window, LPARAM result) {
++    if (!::GetDlgItem(window, AFX_IDC_PRINT_PAGENUM)) return TRUE;
++    *reinterpret_cast<HWND*>(result) = window;
++    return FALSE;
++}
++
++struct View : CView {
++    bool accept = true;
++    UINT cancelPage = 0;
++    void PostNcDestroy() override {}
++    void OnDraw(CDC*) override {}
++    BOOL OnPreparePrinting(CPrintInfo* info) override {
++        Log(info->m_bPreview ? "prepare preview" : "prepare");
++        if (!accept) return FALSE;
++        info->SetMaxPage(3);
++        info->m_pPD->m_pd.nFromPage = 1;
++        info->m_pPD->m_pd.nToPage = 3;
++        info->m_nNumPreviewPages = 1;
++        info->m_strPageDesc = L"Page %u\nPages %u-%u\n";
++        printer = info->m_pPD->m_pd.hDC = ::CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr);
++        return TRUE;
++    }
++    void OnBeginPrinting(CDC* dc, CPrintInfo* info) override {
++        CHECK(dc->m_bPrinting && !dc->IsKindOf(RUNTIME_CLASS(CPreviewDC)) == !info->m_bPreview);
++        Log("begin");
++    }
++    void OnPrint(CDC* dc, CPrintInfo* info) override {
++        if (info->m_bPreview) return;
++        Log("print " + std::to_string(info->m_nCurPage));
++        CHECK(info->m_rectDraw.Width() == 2400 && info->m_rectDraw.Height() == 3120 && dc->m_hDC == printer);
++        CHECK(!::IsWindowEnabled(AfxGetMainWnd()->m_hWnd));
++        if (info->m_nCurPage == cancelPage) {
++            HWND dialog = nullptr;
++            ::EnumThreadWindows(::GetCurrentThreadId(), &FindProgress, reinterpret_cast<LPARAM>(&dialog));
++            CHECK(dialog);
++            if (dialog) ::SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
++        }
++    }
++    void OnEndPrinting(CDC*, CPrintInfo*) override { Log("end"); }
++    DECLARE_MESSAGE_MAP()
++};
++BEGIN_MESSAGE_MAP(View, CView)
++    ON_COMMAND(ID_FILE_PRINT, &CView::OnFilePrint)
++    ON_COMMAND(ID_FILE_PRINT_PREVIEW, &CView::OnFilePrintPreview)
++END_MESSAGE_MAP()
++
++struct Preview : CPreviewView {
++    using CPreviewView::m_nCurrentPage;
++    using CPreviewView::m_nPages;
++    using CPreviewView::m_nZoomState;
++    using CPreviewView::m_pToolBar;
++};
++struct PreviewEx : CPreviewViewEx {
++    using CPreviewViewEx::m_pWndStatusBar;
++    using CPreviewViewEx::m_wndToolBar;
++};
++
++template<class Base> struct FrameOf : Base {
++    using Base::m_hAccelTable;
++    using Base::m_hMenuDefault;
++    using Base::m_lpfnCloseProc;
++    Document document;
++    View view;
++    void PostNcDestroy() override {}
++    void Start() {
++        CHECK(this->Create(nullptr, L"preview", WS_OVERLAPPEDWINDOW, CRect(0, 0, 700, 500)));
++        app.m_pMainWnd = this;
++    }
++    void AddView() {
++        CCreateContext context;
++        context.m_pCurrentDoc = &document;
++        CHECK(view.Create(nullptr, nullptr, WS_CHILD | WS_VISIBLE, CRect(0, 0, 10, 10), this, AFX_IDW_PANE_FIRST, &context));
++        this->SetActiveView(&view);
++        this->RecalcLayout();
++        this->ShowWindow(SW_SHOWNOACTIVATE);
++        this->UpdateWindow();
++    }
++    void Finish() {
++        this->m_hMenuDefault = nullptr;
++        app.m_pMainWnd = nullptr;
++        this->DestroyWindow();
++    }
++    Preview* Shown() {
++        CView* active = this->GetActiveView();
++        return active && active->IsKindOf(RUNTIME_CLASS(CPreviewView)) ? static_cast<Preview*>(static_cast<CPreviewView*>(active)) : nullptr;
++    }
++    void Send(UINT command) { this->SendMessage(WM_COMMAND, command); }
++};
++
++bool Enabled(CWnd* bar, UINT id) {
++    bar->SendMessage(WM_IDLEUPDATECMDUI, TRUE);
++    CWnd* button = bar->GetDlgItem(id);
++    CHECK(button);
++    return button && button->IsWindowEnabled();
++}
++
++// ---------------------------------------------------------------------------
++void TestClassicPreview() {
++    FrameOf<CFrameWnd> frame;
++    frame.Start();
++    CMenu menu;
++    CHECK(menu.CreateMenu() && menu.AppendMenu(MF_STRING, 1, L"Menu"));
++    frame.SetMenu(&menu);
++    ACCEL key{FVIRTKEY, VK_F5, 1};
++    HACCEL keys = frame.m_hAccelTable = ::CreateAcceleratorTable(&key, 1);
++    CToolBar tools;
++    CStatusBar bar;
++    UINT indicators[] = {ID_SEPARATOR};
++    CHECK(tools.CreateEx(&frame) && bar.Create(&frame) && bar.SetIndicators(indicators, 1));
++    frame.AddView();
++
++    frame.view.SendMessage(WM_COMMAND, ID_FILE_PRINT_PREVIEW);
++    CHECK_LOG("prepare preview;begin;");
++    Preview* preview = frame.Shown();
++    CHECK(preview && preview->m_pToolBar);
++    if (!preview || !preview->m_pToolBar) return;
++    CDialogBar* buttons = preview->m_pToolBar;
++    CHECK(preview->GetParent() == &frame && preview->GetDlgCtrlID() == AFX_IDW_PANE_FIRST);
++    CHECK(!frame.view.IsWindowVisible() && frame.view.GetDlgCtrlID() == AFX_IDW_PANE_SAVE);
++    CHECK(!frame.GetMenu() && frame.m_hAccelTable && frame.m_hAccelTable != keys && frame.m_lpfnCloseProc);
++    CHECK(!tools.IsWindowVisible() && bar.IsWindowVisible() && buttons->GetDlgCtrlID() == AFX_IDW_PREVIEW_BAR);
++    CString text;
++    preview->UpdateWindow();
++    bar.GetPaneText(0, text);
++    CHECK(text == L"Page 1");
++
++    CHECK(preview->m_nCurrentPage == 1 && preview->m_nPages == 1);
++    CHECK(Enabled(buttons, AFX_ID_PREVIEW_NEXT) && !Enabled(buttons, AFX_ID_PREVIEW_PREV));
++    CHECK(Enabled(buttons, AFX_ID_PREVIEW_ZOOMIN) && !Enabled(buttons, AFX_ID_PREVIEW_ZOOMOUT));
++    CHECK(Enabled(buttons, AFX_ID_PREVIEW_PRINT) && Enabled(buttons, AFX_ID_PREVIEW_CLOSE));
++    frame.Send(AFX_ID_PREVIEW_NEXT);
++    frame.Send(AFX_ID_PREVIEW_NEXT);
++    CHECK(preview->m_nCurrentPage == 3 && !Enabled(buttons, AFX_ID_PREVIEW_NEXT) && Enabled(buttons, AFX_ID_PREVIEW_PREV));
++    frame.Send(AFX_ID_PREVIEW_PREV);
++    frame.Send(AFX_ID_PREVIEW_NUMPAGE);
++    CHECK(preview->m_nCurrentPage == 2 && preview->m_nPages == 2);
++    frame.Send(AFX_ID_PREVIEW_ZOOMIN);
++    CHECK(preview->m_nZoomState == 1 && preview->m_nPages == 1);
++    CHECK(Enabled(buttons, AFX_ID_PREVIEW_ZOOMOUT) && !Enabled(buttons, AFX_ID_PREVIEW_NUMPAGE));
++    frame.Send(AFX_ID_PREVIEW_ZOOMOUT);
++    CHECK(!preview->m_nZoomState && preview->m_nPages == 2);
++
++    const auto closed = [&] {
++        CHECK(::IsWindow(frame.m_hWnd) && frame.GetActiveView() == &frame.view);
++        CHECK(frame.view.IsWindowVisible() && frame.view.GetDlgCtrlID() == AFX_IDW_PANE_FIRST);
++        CHECK(::GetMenu(frame.m_hWnd) == menu.m_hMenu && frame.m_hAccelTable == keys && !frame.m_lpfnCloseProc);
++        CHECK(tools.IsWindowVisible() && bar.IsWindowVisible() && !frame.GetDlgItem(AFX_IDW_PREVIEW_BAR));
++        CHECK(!frame.GetDlgItem(AFX_IDW_PANE_SAVE));
++    };
++    frame.SendMessage(WM_CLOSE);   // closes the preview, not the frame
++    CHECK_LOG("end;");
++    closed();
++
++    frame.view.accept = false;     // the view has a reason that it told the user
++    frame.view.SendMessage(WM_COMMAND, ID_FILE_PRINT_PREVIEW);
++    CHECK_LOG("prepare preview;end;");
++    closed();
++    frame.view.accept = true;
++
++    frame.view.SendMessage(WM_COMMAND, ID_FILE_PRINT_PREVIEW);
++    TakeLog();
++    frame.Send(AFX_ID_PREVIEW_PRINT);
++    CHECK_LOG("end;prepare;begin;start;page;print 1;page;print 2;page;print 3;finish;end;");
++    closed();
++    CHECK(frame.IsWindowEnabled());
++
++    frame.view.SendMessage(WM_COMMAND, ID_FILE_PRINT_PREVIEW);
++    CHECK(frame.Shown());
++    TakeLog();
++    frame.Finish();                // while the preview is shown
++    menu.Detach();
++    ::DestroyAcceleratorTable(keys);
++}
++
++void TestCancelledJob() {
++    FrameOf<CFrameWnd> frame;
++    frame.Start();
++    frame.AddView();
++    frame.view.cancelPage = 2;
++    frame.view.SendMessage(WM_COMMAND, ID_FILE_PRINT);
++    CHECK_LOG("prepare;begin;start;page;print 1;page;print 2;abort;end;");
++    CHECK(frame.IsWindowEnabled());
++    frame.view.accept = false;
++    frame.view.SendMessage(WM_COMMAND, ID_FILE_PRINT);
++    CHECK_LOG("prepare;");
++    frame.Finish();
++}
++
++// The view cannot be shown without the template of its bar.
++void TestFailure() {
++    struct Access : CView { using CView::DoPrintPreview; };
++    FrameOf<CFrameWnd> frame;
++    frame.Start();
++    frame.AddView();
++    CPrintPreviewState state;   // still belongs to the caller after a failure
++    CHECK(state.nIDMainPane == AFX_IDW_PANE_FIRST && !state.hMenu && !state.pViewActiveOld && state.lpfnCloseProc && !state.hAccelTable);
++    CHECK(state.dwStates == 1u << (AFX_IDW_STATUS_BAR - AFX_IDW_CONTROLBAR_FIRST));
++    CHECK(!static_cast<Access&>(static_cast<CView&>(frame.view)).DoPrintPreview(999, &frame.view, RUNTIME_CLASS(CPreviewView), &state));
++    CHECK(frame.GetActiveView() == &frame.view && frame.view.IsWindowVisible() && !frame.m_lpfnCloseProc);
++    CHECK(frame.view.GetDlgCtrlID() == AFX_IDW_PANE_FIRST);
++    CHECK_LOG("");
++    frame.Finish();
++}
++
++void TestFeaturePackPreview() {
++    FrameOf<CFrameWndEx> frame;
++    frame.Start();
++    CMFCStatusBar bar;
++    UINT indicators[] = {ID_SEPARATOR};
++    CHECK(bar.Create(&frame) && bar.SetIndicators(indicators, 1));
++    frame.AddView();
++    AFXPrintPreview(&frame.view);
++    CHECK_LOG("prepare preview;begin;");
++    Preview* shown = frame.Shown();
++    CHECK(shown && shown->IsKindOf(RUNTIME_CLASS(CPreviewViewEx)));
++    if (!shown) return;
++    auto& preview = static_cast<PreviewEx&>(static_cast<CPreviewViewEx&>(static_cast<CPreviewView&>(*shown)));
++    CMFCToolBar& tools = preview.m_wndToolBar;
++    CHECK(preview.m_pWndStatusBar == &bar && tools.m_hWnd && tools.GetParent() == shown->m_pToolBar && tools.GetCount() == 7);
++    CRect room, used;
++    shown->m_pToolBar->GetClientRect(&room);
++    tools.GetWindowRect(&used);
++    CHECK(room.Size() == used.Size() && !room.IsRectEmpty());
++    const UINT commands[] = {AFX_ID_PREVIEW_PRINT, AFX_ID_PREVIEW_NEXT, AFX_ID_PREVIEW_PREV, AFX_ID_PREVIEW_NUMPAGE,
++                             AFX_ID_PREVIEW_ZOOMIN, AFX_ID_PREVIEW_ZOOMOUT, AFX_ID_PREVIEW_CLOSE};
++    for (int i = 0; i < 7; ++i) CHECK(tools.GetItemID(i) == commands[i]);
++    const auto update = [&] { tools.OnUpdateCmdUI(&frame, FALSE); };
++    update();
++    const auto disabled = [&](int index) { return (tools.GetButton(index)->m_nStyle & TBBS_DISABLED) != 0; };
++    CHECK(!disabled(1) && disabled(2) && !disabled(3) && !disabled(4) && disabled(5));
++    const int twoPages = tools.GetButton(3)->GetImage();
++    frame.Send(AFX_ID_PREVIEW_NUMPAGE);
++    update();
++    CHECK(shown->m_nPages == 2 && tools.GetButton(3)->GetImage() != twoPages);
++    frame.Send(AFX_ID_PREVIEW_NEXT);
++    shown->UpdateWindow();
++    CString text;
++    bar.GetPaneText(0, text);
++    CHECK(text == L"Pages 2-3");
++    frame.Send(AFX_ID_PREVIEW_CLOSE);
++    CHECK_LOG("end;");
++    CHECK(frame.GetActiveView() == &frame.view && frame.view.IsWindowVisible() && !frame.GetDlgItem(AFX_IDW_PREVIEW_BAR));
++    frame.Finish();
++}
++
++void TestRibbonPreview() {
++    struct Ribbon : CMFCRibbonBar { using CMFCRibbonBar::m_bPrintPreviewMode; } ribbon;
++    FrameOf<CFrameWndEx> frame;
++    frame.Start();
++    CHECK(ribbon.Create(&frame));
++    ribbon.AddCategory(L"Home", 0, 0)->AddPanel(L"Panel")->Add(new CMFCRibbonButton(1234, L"Button"));
++    frame.AddView();
++    AFXPrintPreview(&frame.view);
++    Preview* shown = frame.Shown();
++    CHECK(shown && ribbon.m_bPrintPreviewMode && ribbon.FindByID(AFX_ID_PREVIEW_CLOSE));
++    if (shown) {
++        // The commands are on the ribbon, so there is no other bar to see.
++        auto& preview = static_cast<PreviewEx&>(static_cast<CPreviewViewEx&>(static_cast<CPreviewView&>(*shown)));
++        CRect room;
++        shown->m_pToolBar->GetClientRect(&room);
++        CHECK(!preview.m_wndToolBar.m_hWnd && !room.Height());
++        frame.Send(AFX_ID_PREVIEW_CLOSE);
++    }
++    CHECK(!ribbon.m_bPrintPreviewMode && frame.GetActiveView() == &frame.view);
++    TakeLog();
++    frame.Finish();
++}
++}
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) || !AfxOleInit()) return 2;
++    app.SetRegistryKey(L"OpenMFC tests");
++    CHECK(ReplaceImport("GetDeviceCaps", reinterpret_cast<void*>(&Caps)));
++    CHECK(ReplaceImport("Escape", reinterpret_cast<void*>(&PrinterEscape)));
++    CHECK(ReplaceImport("StartDocW", reinterpret_cast<void*>(&BeginJob)));
++    CHECK(ReplaceImport("StartPage", reinterpret_cast<void*>(&BeginPage)));
++    CHECK(ReplaceImport("EndPage", reinterpret_cast<void*>(&FinishPage)));
++    CHECK(ReplaceImport("EndDoc", reinterpret_cast<void*>(&FinishJob)));
++    CHECK(ReplaceImport("AbortDoc", reinterpret_cast<void*>(&CancelJob)));
++    CHECK(ReplaceImport("SetAbortProc", reinterpret_cast<void*>(&SetAbort)));
++    TestClassicPreview();
++    TestCancelledJob();
++    TestFailure();
++    TestFeaturePackPreview();
++    TestRibbonPreview();
++    if (!failures) std::puts("Print preview checks passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_rich_edit_stream.cpp b/tests/test_rich_edit_stream.cpp
+new file mode 100644
+index 00000000..dca45367
+--- /dev/null
++++ b/tests/test_rich_edit_stream.cpp
+@@ -0,0 +1,128 @@
++// CRichEditView::Stream: formats, the position in the archive and errors of the file.
++#define _AFX_NOFORCE_LIBS
++#define _ATL_NO_DEFAULT_LIBS
++#include <afxwin.h>
++#include <afxext.h>
++#include <afxrich.h>
++#include <algorithm>
++#include <cstdio>
++#include <cstring>
++#include <vector>
++
++namespace {
++CWinApp app;
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++enum class Fault { None, File, Memory, User };
++
++struct Storage : CFile {
++    std::vector<BYTE> data;
++    size_t position = 0;
++    Fault fault = Fault::None;
++
++    void Fail() {
++        if (fault == Fault::File) AfxThrowFileException(CFileException::diskFull);
++        if (fault == Fault::Memory) AfxThrowMemoryException();
++        if (fault == Fault::User) AfxThrowUserException();
++    }
++    void Write(const void* buffer, UINT count) override {
++        Fail();
++        const auto* bytes = static_cast<const BYTE*>(buffer);
++        data.insert(data.end(), bytes, bytes + count);
++    }
++    UINT Read(void* buffer, UINT count) override {
++        Fail();
++        const UINT found = (std::min)(count, static_cast<UINT>(data.size() - position));
++        if (found) std::memcpy(buffer, data.data() + position, found);
++        position += found;
++        return found;
++    }
++    void Flush() override {}
++    void Close() override {}
++};
++
++struct Document : CRichEditDoc {
++    CRichEditCntrItem* CreateClientItem(REOBJECT*) const override { return nullptr; }
++};
++
++struct View : CRichEditView {
++    void PostNcDestroy() override {}
++    CString Text() {
++        CString text;
++        GetWindowText(text);
++        return text;
++    }
++};
++
++// Returns the cause of the file exception, or -1 without an exception.
++int Transfer(View& view, Storage& file, UINT mode, BOOL selection = FALSE) {
++    CArchive archive(&file, mode | CArchive::bNoFlushOnDelete);
++    int cause = -1;
++    try {
++        view.Stream(archive, selection);
++        archive.Close();
++    } catch (CFileException* error) {
++        cause = error->m_cause;
++        error->Delete();
++        archive.Abort();
++    }
++    return cause;
++}
++
++void TestStream(CFrameWnd& frame) {
++    Document document;
++    View view;
++    CCreateContext context;
++    context.m_pCurrentDoc = &document;
++    CHECK(view.Create(nullptr, nullptr, WS_CHILD, CRect(0, 0, 200, 100), &frame, AFX_IDW_PANE_FIRST, &context));
++    CString sample;
++    for (int i = 0; i < 900; ++i) sample += L"abcdefghij";
++
++    for (BOOL rich : {FALSE, TRUE}) {
++        document.m_bRTF = rich;
++        view.SetWindowText(sample);
++        Storage file;
++        CHECK(Transfer(view, file, CArchive::store) == -1);
++        CHECK(rich ? file.data.size() > 9000 && !std::memcmp(file.data.data(), "{\\rtf", 5) : file.data.size() == 9000);
++        view.SetWindowText(L"old");
++        CHECK(Transfer(view, file, CArchive::load) == -1);
++        CHECK(view.Text().Left(9000) == sample);
++
++        // Data that was stored before comes first.
++        Storage mixed;
++        CArchive archive(&mixed, CArchive::store);
++        archive << static_cast<int>(0x01020304);
++        view.Stream(archive, FALSE);
++        archive << static_cast<BYTE>('!');
++        archive.Close();
++        CHECK(mixed.data.size() == file.data.size() + 5);
++        CHECK(mixed.data[0] == 4 && mixed.data[4] == file.data[0] && mixed.data.back() == '!');
++
++        const struct { Fault fault; int cause; } cases[] = {
++            {Fault::File, CFileException::diskFull},
++            {Fault::Memory, CFileException::genericException},
++            {Fault::User, CFileException::genericException},
++        };
++        for (const auto& test : cases) {
++            view.SetWindowText(L"text");
++            Storage broken;
++            broken.fault = test.fault;
++            CHECK(Transfer(view, broken, CArchive::store) == test.cause);
++            CHECK(Transfer(view, broken, CArchive::load) == test.cause);
++        }
++    }
++    view.DestroyWindow();
++}
++}
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0) || !AfxOleInit()) return 2;
++    struct Frame : CFrameWnd { void PostNcDestroy() override {} } frame;
++    CHECK(frame.Create(nullptr, L"rich edit stream", WS_OVERLAPPEDWINDOW, CRect(0, 0, 300, 200)));
++    TestStream(frame);
++    frame.DestroyWindow();
++    if (!failures) std::puts("Rich edit stream checks passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+diff --git a/tests/test_view_basics.cpp b/tests/test_view_basics.cpp
+new file mode 100644
+index 00000000..f27fe585
+--- /dev/null
++++ b/tests/test_view_basics.cpp
+@@ -0,0 +1,96 @@
++// The life of a view, its scroll functions, and activation of the top parent.
++#define _AFX_NOFORCE_LIBS
++#define _ATL_NO_DEFAULT_LIBS
++#include <afxwin.h>
++#include <afxext.h>
++#include <cstdio>
++
++namespace {
++CWinApp app;
++int failures = 0;
++#define CHECK(test) do { if (!(test)) { ++failures; std::printf("FAIL line %d: %s\n", __LINE__, #test); } } while (0)
++
++int views = 0;
++struct Own : CScrollView {
++    Own() { ++views; }
++    ~Own() override { --views; }
++    void OnDraw(CDC*) override {}
++};
++struct Document : CDocument {
++    Document() { m_bAutoDelete = FALSE; }
++};
++struct Frame : CFrameWnd {
++    void PostNcDestroy() override {}
++};
++struct Window : CWnd {
++    void PostNcDestroy() override {}
++    using CWnd::ActivateTopParent;
++};
++
++// A view deletes itself with its window, however the program made it.
++void TestView(Frame& frame) {
++    Document document;
++    CCreateContext context;
++    context.m_pCurrentDoc = &document;
++    auto* view = new Own;
++    CHECK(view->Create(nullptr, nullptr, WS_CHILD, CRect(0, 0, 100, 100), &frame, 77, &context));
++    POSITION first = document.GetFirstViewPosition();
++    CHECK(first && document.GetNextView(first) == view);
++
++    CHECK(!view->CView::OnScroll(MAKEWORD(SB_LINEDOWN, SB_LINEDOWN), 0, TRUE));
++    view->SetScrollSizes(MM_TEXT, CSize(1000, 2000));
++    view->ScrollToPosition(CPoint(33, 44));
++    CHECK(view->GetDeviceScrollPosition() == CPoint(33, 44));
++    view->DestroyWindow();
++    CHECK(!views && !document.GetFirstViewPosition());
++}
++
++void TestModalState(Frame& frame) {
++    struct Access : CWnd { using CWnd::BeginModalState; using CWnd::EndModalState; };
++    Window window;
++    CHECK(window.Create(nullptr, nullptr, WS_CHILD, CRect(0, 0, 9, 9), &frame, 78));
++    window.CWnd::BeginModalState();
++    CHECK(!window.IsWindowEnabled());
++    window.CWnd::EndModalState();
++    CHECK(window.IsWindowEnabled());
++    window.DestroyWindow();
++}
++
++// Only inside this process, because other programs may refuse to give up the foreground.
++void TestActivation(Frame& frame) {
++    Window popup, child, inner;
++    LPCTSTR type = AfxRegisterWndClass(0);
++    CHECK(popup.CreateEx(0, type, L"popup", WS_POPUP | WS_VISIBLE, 0, 0, 50, 50, frame.m_hWnd, nullptr));
++    CHECK(child.Create(type, L"", WS_CHILD | WS_VISIBLE, CRect(0, 0, 20, 20), &frame, 79));
++    CHECK(inner.Create(type, L"", WS_CHILD | WS_VISIBLE, CRect(0, 0, 20, 20), &popup, 80));
++    ::SetForegroundWindow(popup.m_hWnd);
++    if (::GetForegroundWindow() == popup.m_hWnd) {
++        // An active popup stays in front of its owner.
++        popup.ActivateTopParent();
++        CHECK(::GetForegroundWindow() == popup.m_hWnd);
++        inner.ActivateTopParent();
++        CHECK(::GetForegroundWindow() == popup.m_hWnd);
++        child.ActivateTopParent();
++        CHECK(::GetForegroundWindow() == frame.m_hWnd);
++        inner.ActivateTopParent();
++        CHECK(::GetForegroundWindow() == frame.m_hWnd);
++    }
++    inner.DestroyWindow();
++    child.DestroyWindow();
++    popup.DestroyWindow();
++}
++}
++
++int main() {
++    std::setvbuf(stdout, nullptr, _IONBF, 0);
++    if (!AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0)) return 2;
++    Frame frame;
++    CHECK(frame.Create(nullptr, L"view basics", WS_OVERLAPPEDWINDOW, CRect(0, 0, 300, 200)));
++    frame.ShowWindow(SW_SHOW);
++    TestView(frame);
++    TestModalState(frame);
++    TestActivation(frame);
++    frame.DestroyWindow();
++    if (!failures) std::puts("View checks passed");
++    ::TerminateProcess(::GetCurrentProcess(), failures ? 1 : 0);
++}
+-- 
+2.43.0
+
