@@ -1168,7 +1168,7 @@ struct AFX_PPFIELDSTATUS {
     BOOL bDirty;
 };
 
-class AFX_NOVTABLE COlePropertyPage : public CDialog {
+class COlePropertyPage : public CDialog {
     DECLARE_DYNAMIC(COlePropertyPage)
 public:
     COlePropertyPage(UINT nIDTemplate, UINT nIDCaption);

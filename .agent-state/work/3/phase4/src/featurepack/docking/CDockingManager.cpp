@@ -1404,7 +1404,7 @@ void CDockingManager::DockPane(CBasePane* pBar, UINT nDockBarID, LPCRECT lpRect)
     }
     auto& state = EnsureDockingState(this);
     auto* bar = impl__m_bRestoringDockState_CDockingManager__2HA ? nullptr : DockSiteBar(pBar);
-    if (!bar) {
+    if (!bar || !pBar->CanFloat()) {
         RegisterDockedPane(*this, *pBar);
         return;
     }
@@ -1675,12 +1675,14 @@ void ArrangeDockSites(const DockingManagerState& state, RECT& remaining) {
     }
 }
 
-// Rebars and panes that can neither float nor be resized sit on their side without a divider.
+// Rebars, toolbars that are not in a dock site and panes without a divider sit
+// on their side of the frame, in the order in which they were added.
 bool IsFixedPane(const DockingManagerState& state, CBasePane* pane) {
-    constexpr DWORD canFloat = 1, canResize = 4;
-    return pane && pane->m_hWnd && state.parentFrame && (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)) || IsReBar(pane)) &&
-        !(pane->m_dwControlBarStyle & (canFloat | canResize)) && !DockedPaneDivider(pane) &&
-        ::GetParent(pane->m_hWnd) == state.parentFrame->m_hWnd && (pane->m_dwStyle & CBRS_ALIGN_ANY);
+    if (!pane || !pane->m_hWnd || !state.parentFrame || ::GetParent(pane->m_hWnd) != state.parentFrame->m_hWnd ||
+        !(pane->m_dwStyle & CBRS_ALIGN_ANY)) return false;
+    if (pane->IsKindOf(RUNTIME_CLASS(CDockablePane)))
+        return !DockedPaneDivider(pane) && !static_cast<CDockablePane*>(pane)->IsAutoHideMode();
+    return pane->IsKindOf(RUNTIME_CLASS(CMFCToolBar)) || IsReBar(pane);
 }
 
 void ArrangeFixedPanes(const DockingManagerState& state, RECT& remaining) {

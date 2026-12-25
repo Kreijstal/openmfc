@@ -558,6 +558,9 @@ bool HasOtherFrame(CDocument* document, const CFrameWnd* frame) {
 
 void CFrameWnd::OnClose() {
     if (!m_hWnd) return;
+    // A print preview closes itself and keeps the frame.
+    const auto closePreview = reinterpret_cast<BOOL (CALLBACK*)(CFrameWnd*)>(m_retailTail.m_lpfnCloseProc);
+    if (closePreview && !closePreview(this)) return;
     // Only the active document is asked here; it may refuse.
     CDocument* document = GetActiveDocument();
     if (document && !document->CanCloseFrame(this)) return;
@@ -942,7 +945,11 @@ void CFrameWnd::OnSetPreviewMode(int bPreview, CPrintPreviewState* pState) {
     m_retailTail.m_lpfnCloseProc = nullptr;
     m_hAccelTable = pState->hAccelTable;
     SetMenu(CMenu::FromHandle(pState->hMenu));
-    if (const HWND pane = ::GetDlgItem(m_hWnd, idSavedPane)) ::SetWindowLongPtrW(pane, GWLP_ID, AFX_IDW_PANE_FIRST);
+    if (const HWND pane = ::GetDlgItem(m_hWnd, idSavedPane)) {
+        // The preview window may still exist; two panes must not have the same ID.
+        if (const HWND preview = ::GetDlgItem(m_hWnd, AFX_IDW_PANE_FIRST)) ::SetWindowLongPtrW(preview, GWLP_ID, idSavedPane);
+        ::SetWindowLongPtrW(pane, GWLP_ID, AFX_IDW_PANE_FIRST);
+    }
     RecalcLayout(TRUE);
     if (const HWND pane = ::GetDlgItem(m_hWnd, pState->nIDMainPane)) ::ShowWindow(pane, SW_SHOW);
 }

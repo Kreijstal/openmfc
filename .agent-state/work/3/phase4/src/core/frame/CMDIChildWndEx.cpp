@@ -86,6 +86,8 @@ extern "C" void MS_ABI impl__EnableGripper_CDockablePane__UEAAXH_Z(CDockablePane
 extern "C" void MS_ABI impl__OnBeforeChangeParent_CPane__UEAAXPEAVCWnd__H_Z(CPane*, CWnd*, int);
 extern "C" int MS_ABI impl__OnShowControlBarMenu_CPane__UEAAHVCPoint___Z(CPane*, long long);
 
+extern "C" int impl__m_bEnableFloatingBars_CMDIChildWndEx__2HA;
+
 // Taskbar
 extern "C" unsigned int impl__AFX_WM_AFTER_TASKBAR_ACTIVATE__3IA;
 extern "C" unsigned int impl__AFX_WM_CHANGEVISUALMANAGER__3IA;
@@ -302,7 +304,10 @@ extern "C" void MS_ABI impl__RemovePaneFromDockManager_CMDIChildWndEx__QEAAXPEAV
 // Symbol: ?DockPane@CMDIChildWndEx@@QEAAXPEAVCBasePane@@IPEBUtagRECT@@@Z
 extern "C" void MS_ABI impl__DockPane_CMDIChildWndEx__QEAAXPEAVCBasePane__IPEBUtagRECT___Z(
     CMDIChildWndEx* pThis, CBasePane* pBar, unsigned int dwAlignment, const RECT* lpRect) {
-    if (pThis && pBar) pThis->m_dockManager.DockPane(pBar, dwAlignment, lpRect);
+    if (!pThis || !pBar) return;
+    constexpr DWORD canFloat = 1;    // AFX_CBRS_FLOAT
+    if (!impl__m_bEnableFloatingBars_CMDIChildWndEx__2HA) pBar->m_dwControlBarStyle &= ~canFloat;
+    pThis->m_dockManager.DockPane(pBar, dwAlignment, lpRect);
 }
 
 // Symbol: ?DockPaneLeftOf@CMDIChildWndEx@@QEAAHPEAVCPane@@0@Z

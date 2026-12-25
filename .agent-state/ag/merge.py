@@ -4,6 +4,9 @@ S=pathlib.Path(__file__).resolve().parent.parent; W=S/'ag'/sys.argv[1]; M=S/'mas
 batch=(W/'batch.txt').read_text().split(); bad=0
 drift=subprocess.run(['git','diff','--name-only','HEAD','--',*batch],cwd=M,capture_output=True,text=True).stdout.split()
 if drift: print('changed in master meanwhile:',drift); bad=1
+base=(W/'base.commit').read_text().strip() if (W/'base.commit').exists() else None
+moved=subprocess.run(['git','diff','--name-only',base,'HEAD','--',*batch],cwd=M,capture_output=True,text=True).stdout.split() if base else []
+if moved and '-moved' not in sys.argv: print('COMMITTED CHANGES SINCE THE WORKSPACE WAS MADE (merge by hand, then -moved):',moved); bad=1
 for f in batch:
     t=(W/'src'/f).read_text(errors='replace'); n=t.count('{ REWRITE; }')
     if n: print('MISSING',n,f); bad=1
