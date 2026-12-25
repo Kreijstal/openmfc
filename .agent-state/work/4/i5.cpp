@@ -1,0 +1,15 @@
+#include "ipf.h"
+struct MBar : CToolBar { const char* n = "bar"; void OnUpdateCmdUI(CFrameWnd* f, BOOL b) override { L("%s.OnUpdateCmdUI %s %d", n, f->GetRuntimeClass()->m_lpszClassName, b); } LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (m == WM_IDLEUPDATECMDUI) L("%s.idle %d", n, (int)w); return CToolBar::WindowProc(m, w, l); } ~MBar() { L("~%s", n); } };
+struct CF : COleCntrFrameWnd { const char* n; CF(IPF* f, const char* x) : COleCntrFrameWnd(f), n(x) {} ~CF() { L("~%s hwnd%d", n, !!m_hWnd); } void RecalcLayout(BOOL b) override { L("%s.RecalcLayout %d", n, b); COleCntrFrameWnd::RecalcLayout(b); } using CFrameWnd::m_nIdleFlags; };
+struct SD2 : SDoc { using COleServerDoc::m_pDocObjectServer; using COleServerDoc::m_pInPlaceFrame; using COleServerDoc::m_lpClientSite; void OnDeactivate() override { L("doc.OnDeactivate"); } void OnDeactivateUI(BOOL b) override { L("doc.OnDeactivateUI %d", b); } void OnCloseDocument() override { L("doc.OnCloseDocument"); } void DestroyInPlaceFrame(COleIPFrameWnd* f) override { L("doc.DestroyInPlaceFrame"); } void RequestPos() {} void OnFrameWindowActivate(BOOL b) override { L("doc.OnFrameWindowActivate %d", b); } void OnResizeBorder(LPCRECT r, LPOLEINPLACEUIWINDOW w, BOOL b) override { L("doc.OnResizeBorder %s %d", R(r), b); } void OnShowControlBars(CFrameWnd* f, BOOL b) override { L("doc.OnShowControlBars %d", b); } HACCEL GetDefaultAccelerator() override { L("doc.Accel"); return nullptr; } };
+struct HelpFrame : IPF { afx_msg void H() { L("help command"); } DECLARE_MESSAGE_MAP() };
+BEGIN_MESSAGE_MAP(HelpFrame, IPF)
+ ON_COMMAND(ID_CONTEXT_HELP, &HelpFrame::H) ON_COMMAND(ID_DEFAULT_HELP, &HelpFrame::H) ON_COMMAND(ID_HELP, &HelpFrame::H)
+END_MESSAGE_MAP()
+CWnd* Win(const wchar_t* n) { auto* mw = new CWnd; mw->CreateEx(0, AfxRegisterWndClass(0), n, WS_OVERLAPPEDWINDOW | WS_VISIBLE, CRect(0, 0, 400, 300), nullptr, 0); return mw; }
+HelpFrame* g_hf;
+void CALLBACK End(HWND, UINT, UINT_PTR id, DWORD) { KillTimer(nullptr, id); L("timer mode %d", g_hf->m_bHelpMode); g_hf->ExitHelpMode(); }
+void Run() { Env e; g_on = false; delete e.doc; auto* doc = new SD2; e.doc = doc; e.t->AddDocument(doc); e.Load(0); auto* hf = g_hf = new HelpFrame; CCreateContext c{}; c.m_pCurrentDoc = doc; hf->LoadFrame(0, WS_CHILD, &e.host, &c); hf->logmsg = 0; g_on = true; hf->m_lpFrame = &e.cont; e.cont.w = e.host.m_hWnd; e.cont2.w = e.host.m_hWnd;
+  hf->m_lpDocFrame = &e.cont2; for (HRESULT a : {S_OK, S_FALSE, E_FAIL, E_NOTIMPL}) for (HRESULT b : {S_OK, S_FALSE, E_FAIL}) for (int m : {0, 2}) Safe("help", [&] { printf("frame %x doc %x mode %d\n", (int)a, (int)b, m); e.cont.csh = a; e.cont2.csh = b; hf->m_bHelpMode = m; SetTimer(nullptr, 0, 50, End); hf->OnContextHelp(); L("help %d", hf->m_bHelpMode); g_on = false; MSG q; Sleep(80); while (PeekMessage(&q, nullptr, WM_TIMER, WM_TIMER, PM_REMOVE)) DispatchMessage(&q); while (PeekMessage(&q, nullptr, WM_COMMAND, WM_COMMAND, PM_REMOVE)) printf("posted command %x\n", (int)q.wParam); g_on = true; });
+  hf->m_lpFrame = nullptr; hf->m_lpDocFrame = nullptr; }
+MAIN

@@ -151,8 +151,10 @@ MS_ABI int impl__AfxOleSetEditMenu(COleClientItem* pItem, CMenu* pMenu, UINT iMe
     // OLE knows the verbs of the class. It replaces the item of the menu.
     if (!pMenu) return FALSE;
     HMENU verbs = nullptr;
-    return ::OleUIAddVerbMenuW(pItem ? pItem->m_lpObject : nullptr, nullptr, pMenu->m_hMenu, iMenuItem,
-                               nIDVerbMin, nIDVerbMax, nIDConvert != 0, nIDConvert, &verbs);
+    if (::OleUIAddVerbMenuW(pItem ? pItem->m_lpObject : nullptr, nullptr, pMenu->m_hMenu, iMenuItem,
+                            nIDVerbMin, nIDVerbMax, nIDConvert != 0, nIDConvert, &verbs)) return TRUE;
+    ::EnableMenuItem(pMenu->m_hMenu, iMenuItem, MF_BYPOSITION | MF_DISABLED | MF_GRAYED);
+    return FALSE;
 }
 MS_ABI int impl__AfxOleSetUserCtrl(BOOL bUserCtrl) {
     (void)bUserCtrl;

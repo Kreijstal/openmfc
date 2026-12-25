@@ -1,0 +1,41 @@
+#pragma once
+#include "srv.h"
+#include "ctx.h"
+struct Cont : IOleInPlaceFrame { long refs = 5; const char* n = "cont"; HWND w = nullptr; HRESULT csh = S_OK, insert = S_OK, accel = S_FALSE; int groups = 1;
+  STDMETHODIMP QueryInterface(REFIID, void** o) override { *o = nullptr; return E_NOINTERFACE; } STDMETHODIMP_(ULONG) AddRef() override { return ++refs; } STDMETHODIMP_(ULONG) Release() override { L("%s.Release", n); return --refs; }
+  STDMETHODIMP GetWindow(HWND* h) override { *h = w; return S_OK; } STDMETHODIMP ContextSensitiveHelp(BOOL b) override { L("%s.CSH %d", n, b); return csh; }
+  STDMETHODIMP GetBorder(LPRECT r) override { L("%s.GetBorder", n); SetRect(r, 0, 0, 500, 400); return S_OK; } STDMETHODIMP RequestBorderSpace(LPCBORDERWIDTHS r) override { L("%s.Request %s", n, R(r)); return S_OK; } STDMETHODIMP SetBorderSpace(LPCBORDERWIDTHS r) override { L("%s.SetBorder %s", n, R(r)); return S_OK; }
+  STDMETHODIMP SetActiveObject(IOleInPlaceActiveObject* a, LPCOLESTR s) override { L("%s.SetActive %d %S", n, !!a, s ? s : L"null"); return S_OK; }
+  STDMETHODIMP InsertMenus(HMENU m, LPOLEMENUGROUPWIDTHS g_) override { L("%s.InsertMenus items%d w%ld %ld %ld %ld %ld %ld", n, GetMenuItemCount(m), g_->width[0], g_->width[1], g_->width[2], g_->width[3], g_->width[4], g_->width[5]); if (FAILED(insert)) return insert; AppendMenuW(m, MF_POPUP, (UINT_PTR)CreatePopupMenu(), L"CFile"); AppendMenuW(m, MF_POPUP, (UINT_PTR)CreatePopupMenu(), L"CWindow"); g_->width[0] = 1; g_->width[2] = 0; g_->width[4] = 1; return insert; }
+  STDMETHODIMP SetMenu(HMENU a, HOLEMENU b, HWND c) override { L("%s.SetMenu %d %d %d", n, !!a, !!b, !!c); return S_OK; } STDMETHODIMP RemoveMenus(HMENU m) override { L("%s.RemoveMenus items%d", n, GetMenuItemCount(m)); while (GetMenuItemCount(m)) DeleteMenu(m, 0, MF_BYPOSITION); return S_OK; }
+  STDMETHODIMP SetStatusText(LPCOLESTR s) override { L("%s.Status %S", n, s ? s : L"null"); return S_OK; } STDMETHODIMP EnableModeless(BOOL b) override { L("%s.Modeless %d", n, b); return S_OK; }
+  STDMETHODIMP TranslateAccelerator(LPMSG m, WORD id) override { L("%s.Accel %x %d", n, m->message, id); return accel; } };
+struct IPF : COleIPFrameWnd { DECLARE_DYNCREATE(IPF)
+  using COleIPFrameWnd::m_frameInfo; using COleIPFrameWnd::m_lpFrame; using COleIPFrameWnd::m_lpDocFrame; using COleIPFrameWnd::m_pMainFrame; using COleIPFrameWnd::m_pDocFrame; using COleIPFrameWnd::m_hSharedMenu; using COleIPFrameWnd::m_menuWidths; using COleIPFrameWnd::m_hOleMenu; using COleIPFrameWnd::m_rectPos; using COleIPFrameWnd::m_rectClip; using COleIPFrameWnd::m_bInsideRecalc; using COleIPFrameWnd::m_bPreviewMode; using COleIPFrameWnd::m_hMenuHelpPopup; using COleIPFrameWnd::OnSize; using COleIPFrameWnd::OnBarCheck; using COleIPFrameWnd::OnContextHelp; using CFrameWnd::m_nIDLastMessage; void BaseRequest(LPCRECT r) { COleIPFrameWnd::OnRequestPositionChange(r); } using CFrameWnd::m_nIDTracking; using CFrameWnd::m_nIDHelp; using CFrameWnd::m_nIdleFlags; using CFrameWnd::m_hAccelTable; using CFrameWnd::m_nShowDelay;
+  int logmsg = 1;
+  void Dump(const char* w) { CRect a(0, 0, 0, 0), c(0, 0, 0, 0); if (m_hWnd) { GetWindowRect(&a); if (GetParent()) GetParent()->ScreenToClient(&a); GetClientRect(&c); } L("%s: ui%d cb%u acc%d frame%d doc%d main%d docf%d shared%d ole%d pos%s clip%s inside%d prev%d help%d hwnd%d vis%d wnd%s client%s flags%x", w, m_bUIActive, m_frameInfo.cb, !!m_frameInfo.haccel, !!m_lpFrame, !!m_lpDocFrame, !!m_pMainFrame, !!m_pDocFrame, !!m_hSharedMenu, !!m_hOleMenu, R(m_rectPos), R(m_rectClip), m_bInsideRecalc, m_bPreviewMode, !!m_hMenuHelpPopup, !!m_hWnd, m_hWnd ? IsWindowVisible() : 0, R(&a), R(&c), m_nIdleFlags); }
+  void Borders() { L("style %lx ex %lx", GetStyle(), GetExStyle()); }
+  BOOL OnCreateControlBars(CWnd* a, CWnd* b) override { L("ip.OnCreateControlBars(CWnd) %d %d", !!a, !!b); In in; return COleIPFrameWnd::OnCreateControlBars(a, b); }
+  BOOL OnCreateControlBars(CFrameWnd* a, CFrameWnd* b) override { L("ip.OnCreateControlBars(CFrameWnd) %d %d", !!a, !!b); In in; return COleIPFrameWnd::OnCreateControlBars(a, b); }
+  void RepositionFrame(LPCRECT a, LPCRECT b) override { L("ip.RepositionFrame %s %s", R(a), R(b)); In in; COleIPFrameWnd::RepositionFrame(a, b); }
+  void RecalcLayout(BOOL n = TRUE) override { L("ip.RecalcLayout %d inside%d", n, m_bInsideRecalc); In in; COleIPFrameWnd::RecalcLayout(n); }
+  LRESULT OnSetMessageString(WPARAM w, LPARAM l) override { L("ip.OnSetMessageString %d %d", (int)w, !!l); In in; return COleIPFrameWnd::OnSetMessageString(w, l); }
+  BOOL BuildSharedMenu() override { L("ip.BuildSharedMenu"); In in; return COleIPFrameWnd::BuildSharedMenu(); }
+  void DestroySharedMenu() override { L("ip.DestroySharedMenu"); In in; COleIPFrameWnd::DestroySharedMenu(); }
+  HMENU GetInPlaceMenu() override { L("ip.GetInPlaceMenu"); In in; return COleIPFrameWnd::GetInPlaceMenu(); }
+  void OnRequestPositionChange(LPCRECT r) override { L("ip.OnRequestPositionChange %s", R(r)); In in; COleIPFrameWnd::OnRequestPositionChange(r); }
+  CDocument* GetActiveDocument() override { L("ip.GetActiveDocument"); return COleIPFrameWnd::GetActiveDocument(); }
+  BOOL PreCreateWindow(CREATESTRUCT& c) override { L("ip.PreCreate style%lx ex%lx", c.style, c.dwExStyle); BOOL b = COleIPFrameWnd::PreCreateWindow(c); L("after style%lx ex%lx class %S", c.style, c.dwExStyle, HIWORD(c.lpszClass) ? c.lpszClass : L"atom"); return b; }
+  BOOL OnCreateClient(LPCREATESTRUCT c, CCreateContext* x) override { L("ip.OnCreateClient ctx%d", !!x); In in; return COleIPFrameWnd::OnCreateClient(c, x); }
+  void CalcWindowRect(LPRECT r, UINT t) override { CRect o(r); COleIPFrameWnd::CalcWindowRect(r, t); L("ip.CalcWindowRect %s type%u -> %s", R(o), t, R(r)); }
+  void GetMessageString(UINT id, CString& s) const override { L("ip.GetMessageString %x", id); COleIPFrameWnd::GetMessageString(id, s); }
+  void OnUpdateFrameTitle(BOOL b) override { L("ip.OnUpdateFrameTitle %d", b); COleIPFrameWnd::OnUpdateFrameTitle(b); }
+  void PostNcDestroy() override { L("ip.PostNcDestroy"); }
+  LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { bool x = logmsg && (m == WM_SIZE || m == 0x368 || m == 0x369 || m == 0x361 || m == 0x362 || m == 0x363 || m == 0x36A || m == 0x36D || m == 0x36E || m == WM_DESTROY || m == WM_COMMAND || m == WM_ACTIVATE || m == WM_ACTIVATEAPP || m == WM_SETFOCUS); if (x) { if (m == 0x361 && l) L("ip.msg %x", m); else L("ip.msg %x %x", m, (int)w); ++g_depth; } LRESULT r = COleIPFrameWnd::WindowProc(m, w, l); if (x) --g_depth; return r; } };
+IMPLEMENT_DYNCREATE(IPF, COleIPFrameWnd)
+struct IPView : CView { DECLARE_DYNCREATE(IPView) void OnDraw(CDC*) override {} void CalcWindowRect(LPRECT r, UINT t) override { CRect o(r); CView::CalcWindowRect(r, t); L("view.CalcWindowRect %s type%u -> %s", R(o), t, R(r)); } void PostNcDestroy() override {} LRESULT WindowProc(UINT m, WPARAM w, LPARAM l) override { if (m == WM_SIZEPARENT || m == WM_IDLEUPDATECMDUI) L("view.msg %x", m); return CView::WindowProc(m, w, l); } };
+IMPLEMENT_DYNCREATE(IPView, CView)
+struct SDoc : COleServerDoc { SDoc() { m_bAutoDelete = FALSE; } COleServerItem* OnGetEmbeddedItem() override { return nullptr; } };
+struct Env { SDoc* doc = new SDoc; CMultiDocTemplate* t; CWnd host; IPF* f = nullptr; IPView* view = nullptr; Cont cont, cont2;
+  Env() { cont2.n = "cont2"; bool on = g_on; g_on = false; t = new CMultiDocTemplate(0, RUNTIME_CLASS(COleServerDoc), RUNTIME_CLASS(CFrameWnd), RUNTIME_CLASS(IPView)); t->m_hMenuInPlaceServer = MakeMenu(L"Edit|View|-|Object|-|Help"); t->AddDocument(doc); host.CreateEx(0, AfxRegisterWndClass(0), L"host", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN, CRect(0, 0, 600, 500), nullptr, 0); cont.w = host.m_hWnd; g_on = on; }
+  void Load(UINT id) { f = new IPF; CCreateContext c{}; c.m_pCurrentDoc = doc; c.m_pNewViewClass = RUNTIME_CLASS(IPView); BOOL b = f->LoadFrame(id, WS_CHILD | WS_BORDER | WS_CLIPSIBLINGS, &host, &c); L("= %d", b); f->Dump("loaded"); POSITION p = doc->GetFirstViewPosition(); view = p ? (IPView*)doc->GetNextView(p) : nullptr; L("view %d pane %x active %d", !!view, view ? view->GetDlgCtrlID() : 0, f->GetActiveView() == view); f->SetActiveView(view); CWnd* bar = f->GetDlgItem(AFX_IDW_RESIZE_BAR); L("resize bar %s style %lx", bar ? bar->GetRuntimeClass()->m_lpszClassName : "none", bar ? bar->GetStyle() : 0); } };

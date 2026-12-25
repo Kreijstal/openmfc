@@ -10,6 +10,7 @@
 #include "detail/OleClientCreation.h"
 #include "detail/OlePrintDevice.h"
 #include "detail/OleStorage.h"
+#include "detail/RegcoreSupport.h"
 #include "detail/VirtualCall.h"
 
 #include <shlwapi.h>
@@ -24,7 +25,7 @@ extern "C" void MS_ABI impl__AfxOleUnlockApp__YAXXZ();
 extern "C" int MS_ABI impl__AfxMessageBox__YAHIII_Z(UINT id, UINT type, UINT help);
 extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" BOOL MS_ABI impl__AfxIsDescendant__YAHPEAUHWND____0_Z(HWND parent, HWND child);
-extern "C" CWinApp* MS_ABI impl__AfxGetApp__YAPEAVCWinApp__XZ();
+extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
 extern "C" long MS_ABI impl__Process_COleException__SAJPEBVCException___Z(const CException* error);
 extern "C" CSplitterWnd* MS_ABI impl__GetParentSplitter_CView__SAPEAVCSplitterWnd__PEBVCWnd__H_Z(
     const CWnd* window, int anyState);
@@ -122,6 +123,17 @@ Owner<IStorage> CreateItemStorage(COleClientItem* item) {
     CheckOle(document->m_lpRootStg->CreateStorage(
         name, STGM_CREATE | STGM_READWRITE | STGM_TRANSACTED | STGM_SHARE_EXCLUSIVE, 0, 0, &storage));
     return Owner<IStorage>(storage);
+}
+
+bool IsPartOfDocument(COleClientItem* item) {
+    const COleDocument* document = item->GetDocument();
+    return document && document->m_bCompoundFile && document->m_lpRootStg;
+}
+void DestroyItemStorage(COleClientItem* item) {
+    if (!IsPartOfDocument(item)) return;
+    WCHAR name[kItemNameLength];
+    impl__GetItemName_COleClientItem__QEBAXPEA_WI_Z(item, name, kItemNameLength);
+    item->GetDocument()->m_lpRootStg->DestroyElement(name);
 }
 
 bool IsDirty(IPersistStorage* object) { return object && object->IsDirty() == S_OK; }
@@ -513,10 +525,11 @@ extern "C" int MS_ABI impl__FinishCreate_COleClientItem__MEAAHJ_Z(
             IAdviseSink* const sink = &InPlace(pThis).m_xAdviseSink;
             pThis->CheckGeneral(pThis->m_lpObject->Advise(sink, &pThis->m_dwConnection));
             pThis->m_lpViewObject->SetAdvise(DVASPECT_CONTENT, 0, sink);
-            const CWinApp* application = impl__AfxGetApp__YAPEAVCWinApp__XZ();
+            const auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+            const wchar_t* host = module && module->m_lpszCurrentAppName ? module->m_lpszCurrentAppName : L"";
             const COleDocument* document = pThis->GetDocument();
             const CString title = document ? document->m_strTitle : CString();
-            pThis->m_lpObject->SetHostNames(application && application->m_pszAppName ? application->m_pszAppName : L"", title);
+            pThis->m_lpObject->SetHostNames(host, title);
         }
         ::OleSetContainedObject(pThis->m_lpObject, TRUE);
         InPlace(pThis).m_nItemState = OLE_LOADED;
@@ -552,9 +565,9 @@ extern "C" void MS_ABI impl__UpdateItemType_COleClientItem__QEAAXXZ(
     if (!pThis || !pThis->m_lpObject) return;
     DWORD status = 0;
     if (Query<IOleLink>(pThis->m_lpObject)) InPlace(pThis).m_nItemType = otLink;
-    else if (SUCCEEDED(pThis->m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &status)) && (status & OLEMISC_STATIC))
-        InPlace(pThis).m_nItemType = otStatic;
-    else InPlace(pThis).m_nItemType = otEmbedded;
+    else if (SUCCEEDED(pThis->m_lpObject->GetMiscStatus(DVASPECT_CONTENT, &status)) && !(status & OLEMISC_STATIC))
+        InPlace(pThis).m_nItemType = otEmbedded;
+    else InPlace(pThis).m_nItemType = otStatic;   // a picture has no class that could say something about it
 }
 
 //=============================================================================
@@ -562,18 +575,18 @@ extern "C" void MS_ABI impl__UpdateItemType_COleClientItem__QEAAXXZ(
 //=============================================================================
 // Symbol: ?CanPaste@COleClientItem@@SAHXZ
 extern "C" int MS_ABI impl__CanPaste_COleClientItem__SAHXZ() {
-    IDataObject* data = nullptr;
-    if (FAILED(::OleGetClipboard(&data)) || !data) return FALSE;
-    const Owner<IDataObject> clipboard(data);
-    const HRESULT result = ::OleQueryCreateFromData(data);
-    return result == S_OK || result == OLE_S_STATIC;
+    const auto available = [](UINT format) { return ::IsClipboardFormatAvailable(format) != FALSE; };
+    for (const UINT picture : {CF_METAFILEPICT, CF_DIB, CF_BITMAP})
+        if (available(picture)) return TRUE;
+    for (const wchar_t* object : {L"Embedded Object", L"Embed Source", L"FileName", L"FileNameW"})
+        if (available(Format(object))) return TRUE;
+    return available(Format(L"Native")) && available(Format(L"OwnerLink"));   // OLE 1
 }
 // Symbol: ?CanPasteLink@COleClientItem@@SAHXZ
 extern "C" int MS_ABI impl__CanPasteLink_COleClientItem__SAHXZ() {
-    IDataObject* data = nullptr;
-    if (FAILED(::OleGetClipboard(&data)) || !data) return FALSE;
-    const Owner<IDataObject> clipboard(data);
-    return ::OleQueryLinkFromData(data) == S_OK;
+    for (const wchar_t* source : {L"Link Source", L"FileName", L"FileNameW", L"ObjectLink"})
+        if (::IsClipboardFormatAvailable(Format(source))) return TRUE;
+    return FALSE;
 }
 // Symbol: ?CanCreateFromData@COleClientItem@@SAHPEBVCOleDataObject@@@Z
 extern "C" int MS_ABI impl__CanCreateFromData_COleClientItem__SAHPEBVCOleDataObject___Z(
@@ -1034,13 +1047,21 @@ extern "C" int MS_ABI impl__FreezeLink_COleClientItem__UEAAHXZ(COleClientItem* i
     // The item becomes a picture of the object. If there is no picture the live
     // object stays.
     HeldObject old(item);
+    const DWORD oldNumber = item->m_dwItemNumber;
     item->m_dwItemNumber = impl__GetNewItemNumber_COleClientItem__QEAAKXZ(item);
     item->GetItemStorage();
     IOleClientSite* site = item->GetClientSite();
     const HRESULT result = ::OleCreateStaticFromData(data.get(), IID_IOleObject, OLERENDER_DRAW, nullptr, site,
                                                      item->m_lpStorage, reinterpret_cast<void**>(&item->m_lpObject));
-    if (!item->FinishCreate(result)) return FALSE;
-    old.ReleaseOld();
+    const BOOL frozen = item->FinishCreate(result);
+    if (frozen) old.ReleaseOld();
+    // In a compound file one of the two storages has no owner now.
+    if (IsPartOfDocument(item)) {
+        const DWORD newNumber = std::exchange(item->m_dwItemNumber, frozen ? oldNumber : item->m_dwItemNumber);
+        DestroyItemStorage(item);
+        item->m_dwItemNumber = frozen ? newNumber : oldNumber;
+    }
+    if (!frozen) return FALSE;
     item->OnChange(OLE_CHANGED_STATE, item->GetItemState());
     if (COleDocument* document = item->GetDocument()) document->SetModifiedFlag(TRUE);
     return TRUE;
@@ -1200,14 +1221,9 @@ extern "C" void MS_ABI impl__Delete_COleClientItem__QEAAXH_Z(
         COleClientItem* pThis, int bAutoDelete) {
     if (!pThis) return;
     pThis->Release();
-    COleDocument* document = pThis->GetDocument();
-    if (document && document->m_bCompoundFile && document->m_lpRootStg && pThis->m_dwItemNumber) {
-        WCHAR name[kItemNameLength];
-        impl__GetItemName_COleClientItem__QEBAXPEA_WI_Z(pThis, name, kItemNameLength);
-        document->m_lpRootStg->DestroyElement(name);
-    }
+    DestroyItemStorage(pThis);
     if (!bAutoDelete) return;
-    if (document) document->RemoveItem(pThis);
+    if (COleDocument* document = pThis->GetDocument()) document->RemoveItem(pThis);
     impl__InternalRelease_CCmdTarget__QEAAKXZ(pThis);
 }
 

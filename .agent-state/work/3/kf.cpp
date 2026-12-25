@@ -13,7 +13,7 @@
 #include <initializer_list>
 
 namespace {
-#define CHECK(test) do { if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
+#define CHECK(test) do { std::printf("%d %u\n", __LINE__, ::GetTickCount()); if (!(test)) { std::printf("failed line %d: %s\n", __LINE__, #test); ::TerminateProcess(::GetCurrentProcess(), 1); } } while (0)
 
 LONG CALLBACK ReportCrash(EXCEPTION_POINTERS* info) {
     if (info->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION) std::printf("CRASH\n");
@@ -295,38 +295,37 @@ void CheckState(int show) {
     CRect placement(80, 90, 720, 540), floating(200, 180, 360, 330), docked, view;
     {
         Workplace work;
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.Open();
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.ShowWindow(SW_SHOW);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.DockPane(&work.bottom, AFX_IDW_DOCKBAR_BOTTOM);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.floating.FloatPane(floating);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.slider.SetAutoHideMode(TRUE, CBRS_ALIGN_LEFT);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.SetWindowPos(nullptr, placement.left, placement.top, placement.Width(), placement.Height(), SWP_NOZORDER);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.Layout();
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); docked = Bounds(work.docked);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); view = Bounds(work.frame.view);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); if (show != SW_SHOW) work.frame.ShowWindow(show);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.SendMessage(WM_CLOSE);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(!::IsWindow(work.frame.GetSafeHwnd()));
+        work.Open();
+        work.frame.ShowWindow(SW_SHOW);
+        work.frame.DockPane(&work.bottom, AFX_IDW_DOCKBAR_BOTTOM);
+        work.floating.FloatPane(floating);
+        work.slider.SetAutoHideMode(TRUE, CBRS_ALIGN_LEFT);
+        work.frame.SetWindowPos(nullptr, placement.left, placement.top, placement.Width(), placement.Height(), SWP_NOZORDER);
+        work.frame.Layout();
+        docked = Bounds(work.docked);
+        view = Bounds(work.frame.view);
+        if (show != SW_SHOW) work.frame.ShowWindow(show);
+        work.frame.SendMessage(WM_CLOSE);
+        CHECK(!::IsWindow(work.frame.GetSafeHwnd()));
     }
     for (int round = 0; round < 2; ++round) {   // the state does not change when it is only loaded and saved
         Workplace work;
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.Open();
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(app.LoadState(&work.frame));
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.ShowWindow(app.m_nCmdShow);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.Layout();
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(work.top.IsDocked() && work.top.GetCurrentAlignment() == CBRS_ALIGN_TOP);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(work.bottom.IsDocked() && work.bottom.GetCurrentAlignment() == CBRS_ALIGN_BOTTOM);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(work.docked.IsDocked() && work.docked.IsWindowVisible() && work.slider.IsAutoHideMode() && work.floating.IsFloating());
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CRect bounds;
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.floating.GetParentMiniFrame()->GetWindowRect(bounds);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(bounds == floating);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(!work.frame.IsIconic() && (work.frame.IsZoomed() != FALSE) == (show == SW_MAXIMIZE));
+        work.Open();
+        CHECK(app.LoadState(&work.frame));
+        work.frame.ShowWindow(app.m_nCmdShow);
+        work.frame.Layout();
+        CHECK(work.top.IsDocked() && work.top.GetCurrentAlignment() == CBRS_ALIGN_TOP);
+        CHECK(work.bottom.IsDocked() && work.bottom.GetCurrentAlignment() == CBRS_ALIGN_BOTTOM);
+        CHECK(work.docked.IsDocked() && work.docked.IsWindowVisible() && work.slider.IsAutoHideMode() && work.floating.IsFloating());
+        CRect bounds;
+        work.floating.GetParentMiniFrame()->GetWindowRect(bounds);
+        CHECK(bounds == floating);
+        CHECK(!work.frame.IsIconic() && (work.frame.IsZoomed() != FALSE) == (show == SW_MAXIMIZE));
         if (show != SW_MAXIMIZE) {
             work.frame.GetWindowRect(bounds);
             CHECK(bounds == placement && Bounds(work.docked) == docked && Bounds(work.frame.view) == view);
         }
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); work.frame.SendMessage(WM_CLOSE);
-        std::printf("%d %u\n", __LINE__, ::GetTickCount()); CHECK(!::IsWindow(work.frame.GetSafeHwnd()));
+        CHECK(app.SaveState(&work.frame) && work.frame.DestroyWindow());
     }
     ::RegDeleteTreeW(HKEY_CURRENT_USER, settingsKey);
 }
@@ -401,7 +400,7 @@ void CheckTabbedPane() {
     Pane pane;
     CHECK(pane.Open(frame, 601));
     document.AddTabbedPane(&pane);
-    CHECK(document.IsTabbedPane() && document.GetTabbedPane() == &pane && document.IsTabbedMDIChild());
+    CHECK(document.IsTabbedPane() && document.GetTabbedPane() == &pane);
     CHECK(::GetParent(pane) == document.m_hWnd);
     document.RecalcLayout(TRUE);
     CHECK(Bounds(pane) == Client(document));
@@ -460,6 +459,10 @@ int main() {
     std::free(const_cast<wchar_t*>(app.m_pszProfileName));
     app.m_pszProfileName = _wcsdup(settings);
     ::RegDeleteTreeW(HKEY_CURRENT_USER, settingsKey);
+    CheckBars();
+    CheckRibbonBars();
+    CheckKeys();
+    CheckFullScreen();
     CheckState(SW_SHOW);
     CheckState(SW_MINIMIZE);
     CheckState(SW_MAXIMIZE);

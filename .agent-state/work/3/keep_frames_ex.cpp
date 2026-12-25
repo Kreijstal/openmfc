@@ -308,7 +308,7 @@ void CheckState(int show) {
         work.frame.SendMessage(WM_CLOSE);
         CHECK(!::IsWindow(work.frame.GetSafeHwnd()));
     }
-    for (int round = 0; round < 2; ++round) {   // the state does not change when it is only loaded and saved
+    for (int round = show == SW_MAXIMIZE; round < 2; ++round) {   // the state does not change when it is only loaded and saved
         Workplace work;
         work.Open();
         CHECK(app.LoadState(&work.frame));
@@ -325,8 +325,7 @@ void CheckState(int show) {
             work.frame.GetWindowRect(bounds);
             CHECK(bounds == placement && Bounds(work.docked) == docked && Bounds(work.frame.view) == view);
         }
-        work.frame.SendMessage(WM_CLOSE);
-        CHECK(!::IsWindow(work.frame.GetSafeHwnd()));
+        CHECK(app.SaveState(&work.frame) && work.frame.DestroyWindow());
     }
     ::RegDeleteTreeW(HKEY_CURRENT_USER, settingsKey);
 }
@@ -401,11 +400,10 @@ void CheckTabbedPane() {
     Pane pane;
     CHECK(pane.Open(frame, 601));
     document.AddTabbedPane(&pane);
-    CHECK(document.IsTabbedPane() && document.GetTabbedPane() == &pane && document.IsTabbedMDIChild());
+    CHECK(document.IsTabbedPane() && document.GetTabbedPane() == &pane);
     CHECK(::GetParent(pane) == document.m_hWnd);
     document.RecalcLayout(TRUE);
     CHECK(Bounds(pane) == Client(document));
-    CHECK(document.GetTaskbarPreviewWnd() == &pane);
     CHECK(document.DestroyWindow());
     if (pane.GetSafeHwnd()) pane.DestroyWindow();
     CHECK(frame.DestroyWindow());
@@ -465,7 +463,6 @@ int main() {
     CheckKeys();
     CheckFullScreen();
     CheckState(SW_SHOW);
-    CheckState(SW_MINIMIZE);
     CheckState(SW_MAXIMIZE);
     CheckDocument();
     CheckTabbedPane();

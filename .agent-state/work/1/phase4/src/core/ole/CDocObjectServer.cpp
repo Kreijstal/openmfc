@@ -194,6 +194,7 @@ HRESULT QueryDocObjectServer(CDocObjectServer* server, bool queryOwner, REFIID i
 extern "C" void MS_ABI impl___1CDocObjectServer__UEAA_XZ(CDocObjectServer* server) {
     if (server) server->CDocObjectServer::~CDocObjectServer();
 }
+
 //=============================================================================
 // The document site
 //=============================================================================
@@ -498,7 +499,7 @@ extern "C" long MS_ABI impl__SetInPlaceSite_XOleDocumentView_CDocObjectServer__U
     void* pThis, IOleInPlaceSite* pIPSite) {
     auto* server = ServerOf<CDocObjectServer::XOleDocumentView>(pThis);
     CmdTargetModuleScope state(server->m_pModuleState);
-    if (server->m_pViewSite && server->m_pOwner) server->m_pOwner->m_retailTail.m_xOleInPlaceObject.InPlaceDeactivate();
+    if (server->m_pOwner) server->m_pOwner->m_retailTail.m_xOleInPlaceObject.InPlaceDeactivate();
     if (pIPSite) pIPSite->AddRef();
     if (auto* previous = std::exchange(server->m_pViewSite, pIPSite)) previous->Release();
     return S_OK;
@@ -718,7 +719,7 @@ extern "C" long MS_ABI impl__Print_XPrint_CDocObjectServer__UEAAJKPEAPEAUtagDVTA
 
     PrintDC dc(dialog.hDC);
     impl__DoBeginPrinting_CDocObjectServer__IEAAXPEAVCView__PEAVCDC__PEAUCPrintInfo___Z(server, view, &dc, &info);
-    constexpr int longestName = 31;   // what printer drivers accept
+    constexpr int longestName = 31;   // the rest of the title is cut off
     const CString title = CString(server->m_pOwner->GetTitle()).Left(longestName);
     DOCINFOW document = {sizeof(document), title, DeviceText(**pptd, (*pptd)->tdPortNameOffset)};
     if (::StartDocW(dc.m_hDC, &document) == SP_ERROR) {

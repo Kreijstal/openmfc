@@ -88,7 +88,7 @@ inline std::string MenuText(HMENU m) { if (!m) return "none"; std::string s; int
 #define ITEMBASE COleClientItem
 #endif
 inline bool logNotify = false, pure =
-#ifdef PURE
+#ifdef PURE_ITEM
  true;
 #else
  false;

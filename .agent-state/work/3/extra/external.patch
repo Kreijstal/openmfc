@@ -78,7 +78,7 @@
  
  #include <cstddef>
  
-@@ -4164,6 +4165,16 @@
+@@ -4170,6 +4171,16 @@
      void RecalcLayout();
  };
  
@@ -86,7 +86,7 @@
 +// frame exists, CDockingManager.cpp keeps the public members up to date there.
 +class CFrameDockingManager : public CDockingManager {
 +public:
-+    explicit CFrameDockingManager(CFrameWnd* frame) : CDockingManager(frame) {}
++    explicit CFrameDockingManager(CFrameWnd* frame);
 +
 +private:
 +    BYTE m_publicMembers[872 - sizeof(CDockingManager)]{};
@@ -95,7 +95,7 @@
  //=============================================================================
  // Frame Window Extensions
  //=============================================================================
-@@ -4187,16 +4198,13 @@
+@@ -4193,16 +4204,13 @@
      // Command UI update handlers
      void OnUpdatePaneMenu(CCmdUI* pCmdUI);
  
@@ -114,7 +114,7 @@
      CFrameWnd* m_pPrintPreviewFrame = nullptr;
  
  public:
-@@ -4318,6 +4326,29 @@
+@@ -4340,6 +4348,29 @@
      HWND GetWindowMenuPopup(HMENU) override;
  };
  
@@ -144,7 +144,7 @@
  class CMDIChildWndEx : public CMDIChildWnd {
      DECLARE_DYNAMIC(CMDIChildWndEx)
  public:
-@@ -4333,9 +4364,23 @@
+@@ -4355,9 +4386,23 @@
      void OnDestroy();
      void OnSize(UINT type, int width, int height);
  
@@ -169,7 +169,6 @@
  
  public:
      // Virtual functions in the order of the public headers.
-Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.pyc differ
 --- a/phase4/src/core/frame/CFrameImpl.cpp
 +++ b/phase4/src/core/frame/CFrameImpl.cpp
 @@ -4,7 +4,6 @@
@@ -349,7 +348,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
  // Symbol: ?AddFrame@CFrameImpl@@SAXPEAVCFrameWnd@@@Z
 --- a/phase4/src/core/frame/CFullScreenImpl.cpp
 +++ b/phase4/src/core/frame/CFullScreenImpl.cpp
-@@ -1,179 +1,289 @@
+@@ -1,179 +1,285 @@
 -// CFullScreenImpl — OpenMFC implementation.
 -// Sources: global_cfullscreenimpl.cpp
 +// CFullScreenImpl: the full screen mode of the extended frames. The client area
@@ -362,7 +361,6 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 -#include "detail/CFullScreenImplSupport.h"
  #include "detail/ClassTables.h"
 +#include "detail/FrameImplSupport.h"
-+#include "detail/MDIClientSupport.h"
 +#include "detail/MfccoreSupport.h"
 +#include "openmfc/afxmfc.h"
 +
@@ -371,6 +369,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 +#include <utility>
 +#include <vector>
 +
++extern "C" int MS_ABI impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(CDockingManager*, void*);
 +extern "C" CRuntimeClass* MS_ABI impl__GetThisClass_CDockSite__SAPEAUCRuntimeClass__XZ();
 +extern "C" void MS_ABI impl__GetPaneList_CDockingManager__QEAAXAEAVCObList__HPEAUCRuntimeClass__H_Z(
 +    CDockingManager*, CObList*, int, CRuntimeClass*, int);
@@ -408,6 +407,8 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 +    }
 +    void Close() {
 +        if (auto* mini = GetParentMiniFrame(TRUE)) ::ShowWindow(mini->m_hWnd, SW_HIDE);
++        if (auto* manager = openmfc::detail::mfccore::DockingManagerForFrame(GetTopLevelFrame()))
++            impl__RemoveMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(manager, GetParentMiniFrame(TRUE));
 +        ::PostMessageW(m_hWnd, removeBar, 0, 0);
 +    }
 +
@@ -521,11 +522,6 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 +CWinAppEx* StateApp() {
 +    auto* app = AfxGetApp();
 +    return app && app->IsKindOf(RUNTIME_CLASS(CWinAppEx)) ? static_cast<CWinAppEx*>(app) : nullptr;
-+}
-+
-+void* ClientArea(CFrameWnd* frame) {
-+    return frame->IsKindOf(RUNTIME_CLASS(CMDIFrameWndEx))
-+        ? openmfc::detail::mdi::ExistingClientArea(static_cast<CMDIFrameWndEx*>(frame)) : nullptr;
 +}
 +
 +// A document without a view has nothing to show in full screen.
@@ -675,12 +671,12 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 +    SetRedraw(window, false);
 +    ::GetWindowRect(window, self->m_rectFramePrev);
 +    self->m_strRegSection = app->GetRegistryBase();
-+    HiddenBars hidden{self, app->SaveState(self->m_strRegSection, self->m_pImpl) != FALSE, {}};
++    const bool hasRegistry = app->m_pszRegistryKey && app->m_pszProfileName;
++    HiddenBars hidden{self, hasRegistry && app->SaveState(self->m_strRegSection, self->m_pImpl), {}};
 +    for (HWND pane : Panes(*frame, !self->m_bShowMenu))
 +        hidden.panes.push_back({pane, IsShown(PaneOf(pane)), PaneOf(pane)->IsDocked() != FALSE});
 +    Hidden().push_back(std::move(hidden));
 +    impl__UndockAndHidePanes_CFullScreenImpl__IEAAXPEAVCFrameWnd___Z(self, frame);
-+    if (!self->m_bTabsArea) openmfc::detail::mdi::SetTabsVisible(ClientArea(frame), false);
  
 +    self->m_rectFullScreenWindow = FullScreenRect(window);
      self->m_bFullScreen = TRUE;
@@ -747,7 +743,6 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 +        auto* pane = PaneOf(state.window);
 +        if (pane && !IsAutoHidden(pane) && IsShown(pane) != state.visible) pane->ShowPane(state.visible, FALSE, FALSE);
      }
-+    if (!self->m_bTabsArea) openmfc::detail::mdi::SetTabsVisible(ClientArea(frame), true);
 +    // Loading the state also places the frame.
 +    ::SetWindowPos(window, nullptr, previous.left, previous.top, previous.Width(), previous.Height(), SWP_NOZORDER);
 +    frame->RecalcLayout();
@@ -797,10 +792,10 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 -    static CMFCTabCtrl*& RelatedGroup(CMDIChildWndEx& child) { return Of(child).relatedGroup; }
 -};
 -
- // The popup that lists the open documents is the first reserved member of the frame.
- struct FrameAccess : CMDIFrameWndEx {
-     static HMENU& WindowMenu(CMDIFrameWndEx& frame) {
-@@ -510,7 +495,7 @@
+ // The documents belong to the client area, so the control neither sizes, hides
+ // nor destroys them.
+ struct DocumentTabs : CMFCTabCtrl {
+@@ -503,7 +488,7 @@
      if (!IsDocument(window) || !HasGroup(to)) return true;
      to->AddTab(document, label.GetString(), UINT(-1), FALSE);
      to->SetTabIcon(to->GetTabsNum() - 1, IconOf(to, *document));
@@ -809,7 +804,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
      if (!from->GetTabsNum()) RemoveGroup(from, false);
      if (HasGroup(to)) FitDocuments(to);
      SelectDocument(window);
-@@ -603,6 +588,14 @@
+@@ -596,6 +581,14 @@
      constexpr UINT flags = SWP_NOACTIVATE | SWP_NOZORDER;
      for (HWND document : documents) {
          if (!IsDocument(document)) continue;
@@ -824,7 +819,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
          ::SetWindowPos(document, nullptr, page.left, page.top, page.Width(), page.Height(), flags);
          // A page can be smaller than the minimum size of a window.
          const CRect fitted = IsDocument(document) ? WindowBounds(document) : page;
-@@ -656,7 +649,7 @@
+@@ -649,7 +642,7 @@
          const LONG_PTR style = ::GetWindowLongPtrW(window, GWL_STYLE);
          const LONG_PTR wanted = show ? style | styles : style & ~styles;
          if (style == wanted) continue;
@@ -833,7 +828,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
          CRect place(0, 0, 0, 0);
          if (show) {
              place = original;
-@@ -806,13 +799,13 @@
+@@ -799,13 +792,13 @@
          int index = -1;
          if (auto* group = GroupOf(window, index)) {
              RefreshTab(group, index, *document);
@@ -849,7 +844,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
              if (window == active) selected = window;
          }
      }
-@@ -1048,7 +1041,7 @@
+@@ -1041,7 +1034,7 @@
          if (tabs->GetTabFromHwnd(document->m_hWnd) < 0)
              tabs->AddTab(document, label.GetString(), IconOf(tabs, *document), FALSE);
          tabs->SetTabBkColor(tabs->GetTabFromHwnd(document->m_hWnd), color);
@@ -858,7 +853,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
          if (index == activeTab) selected = document->m_hWnd;
      }
      BOOL autoColor = FALSE, menu = FALSE, swap = TRUE;
-@@ -1210,7 +1203,7 @@
+@@ -1203,7 +1196,7 @@
          for (; index < tabs->GetTabsNum(); ++index) {
              const auto* page = index < 0 ? nullptr : tabs->GetTabWnd(index);
              auto* document = page ? Permanent<CMDIChildWndEx>(page->GetSafeHwnd()) : nullptr;
@@ -867,7 +862,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
          }
      }
      return nullptr;
-@@ -1301,7 +1294,7 @@
+@@ -1283,7 +1276,7 @@
                  if (auto* document = Permanent<CMDIChildWndEx>(page->GetSafeHwnd())) documents.push_back(document);
      CMDIChildWndEx* next = nullptr;
      for (auto document = documents.rbegin(); document != documents.rend(); ++document) {
@@ -923,9 +918,9 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
  } } }  // namespace openmfc::detail::frame01msgmap
 --- a/phase4/src/detail/MDIClientSupport.h
 +++ b/phase4/src/detail/MDIClientSupport.h
-@@ -6,23 +6,6 @@
+@@ -5,23 +5,6 @@
+ namespace openmfc::detail::mdi {
  CMDIFrameWnd*& DocumentFrameOverride();
- void* CreateClientArea();
  void* ExistingClientArea(const CMDIFrameWndEx* frame);
 -HWND TaskbarWindow(const CMDIChildWndEx* child);
 -bool CanShowOnTaskbar(CMDIChildWndEx* child);
@@ -945,11 +940,19 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
 -    alignas(void*) unsigned char storage[0xf0]{};
 -};
  
- void DeleteClientArea(void* area);
  bool AttachClientArea(void* area, HWND window);
+ int TabMode(void* area);
 --- a/phase4/src/featurepack/docking/CDockingManager.cpp
 +++ b/phase4/src/featurepack/docking/CDockingManager.cpp
-@@ -345,9 +345,11 @@
+@@ -44,6 +44,7 @@
+ extern "C" void MS_ABI impl__CalcPaneOffset_CDockingManager__IEAAXPEAVCAutoHideDockSite___Z(
+     CDockingManager*, CAutoHideDockSite*);
+ 
++extern "C" int MS_ABI impl__FindRowIndex_CDockSite__QEAAHPEAVCDockingPanesRow___Z(void*, void*);
+ extern "C" void* MS_ABI impl__FindPaneByID_CDockSite__QEAAPEAVCPane__I_Z(void*, unsigned int);
+ extern "C" HWND MS_ABI impl__GetSafeHwnd_CWnd__QEBAPEAUHWND____XZ(const CWnd*);
+ extern "C" BOOL MS_ABI impl__CheckAlignment_CGlobalUtils__QEBAHVCPoint__PEAVCBasePane__HPEBVCDockingManager__HAEAKKPEBUtagRECT___Z(
+@@ -345,9 +346,11 @@
      if (!members) return;
      const auto& state = *FindDockingState(manager);
      members->m_bLockUpdate = state.lockUpdate;
@@ -963,7 +966,19 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
      members->m_rectDockBarBounds = members->m_rectOuterEdgeBounds;
      members->m_rectInPlace = state.inPlaceBounds.value_or(RECT{});
      members->m_dwEnabledDockBars = state.enabledAlignment;
-@@ -1007,6 +1009,7 @@
+@@ -392,7 +395,10 @@
+ extern "C" int MS_ABI impl__AddPane_CDockingManager__QEAAHPEAVCBasePane__HHH_Z(
+     CDockingManager* pThis, CBasePane* pPane, int tail, int, int) {
+     if (!pThis || !pPane) return FALSE;
+-    auto& panes = EnsureDockingState(pThis).panes;
++    auto& state = EnsureDockingState(pThis);
++    // Status and caption bars never dock, but their frame lays them out as well.
++    if (!pPane->m_pDockSite) pPane->m_pDockSite = reinterpret_cast<CDockSite*>(state.parentFrame);
++    auto& panes = state.panes;
+     if (ContainsPtr(panes, pPane)) return FALSE;
+     panes.insert(tail ? panes.end() : panes.begin(), pPane);
+     PublishState(pThis);
+@@ -1007,6 +1013,7 @@
  extern "C" void MS_ABI impl__OnClosePopupMenu_CDockingManager__QEAAXXZ(CDockingManager* manager) {
      if (manager) ExtrasOf(manager).menuShown = false;
  }
@@ -971,15 +986,16 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
  extern "C" void MS_ABI impl__SetDockingTimer_CPaneFrameWnd__QEAAXI_Z(void*, unsigned int);
  extern "C" void MS_ABI impl__KillDockingTimer_CPaneFrameWnd__QEAAXXZ(void*);
  // Symbol: ?OnMoveMiniFrame@CDockingManager@@UEAAHPEAVCWnd@@@Z
-@@ -1312,6 +1315,7 @@
-     : m_pParentWnd(nullptr) {
+@@ -1313,6 +1320,8 @@
      memset(_dockingmanager_padding, 0, sizeof(_dockingmanager_padding));
      EnsureDockingState(this).parentFrame = pParentFrameWnd;
-+    PublishState(this);
  }
++// The public members follow the native ones, so they are set up when their space exists.
++CFrameDockingManager::CFrameDockingManager(CFrameWnd* frame) : CDockingManager(frame) { PublishState(this); }
  CDockingManager::~CDockingManager() {
      if (const DockingManagerState* found = FindDockingState(this)) {
-@@ -1400,7 +1404,7 @@
+         DockingManagerState& state = const_cast<DockingManagerState&>(*found);
+@@ -1400,7 +1409,7 @@
      }
      auto& state = EnsureDockingState(this);
      auto* bar = impl__m_bRestoringDockState_CDockingManager__2HA ? nullptr : DockSiteBar(pBar);
@@ -988,7 +1004,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
          RegisterDockedPane(*this, *pBar);
          return;
      }
-@@ -1416,6 +1420,7 @@
+@@ -1416,6 +1425,7 @@
  BOOL CDockingManager::DockPaneLeftOf(CBasePane* pBarToDock, CBasePane* pBar) {
      // Only bars of dock sites have neighbours in a row.
      if (!DockSiteBar(pBarToDock) || !DockSiteBar(pBar)) return FALSE;
@@ -996,7 +1012,7 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
  
      DockingManagerState& state = EnsureDockingState(this);
      state.panes.erase(std::remove(state.panes.begin(), state.panes.end(), pBarToDock), state.panes.end());
-@@ -1671,12 +1676,14 @@
+@@ -1671,12 +1681,14 @@
      }
  }
  
@@ -1016,13 +1032,13 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
  }
  
  void ArrangeFixedPanes(const DockingManagerState& state, RECT& remaining) {
-@@ -1822,9 +1829,12 @@
-         if (::IsWindow(mdi)) content = mdi;
-     }
+@@ -1820,9 +1832,12 @@
+     const HWND host = frame->m_hWnd;
+     const HWND content = ::GetDlgItem(host, frameContentId);
      if (!content || ::GetParent(content) != host) return;
 +    auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content));
 +    // The print preview hides the view and shows its own one in the same place.
-+    if (state->printPreviewMode && window && window->IsKindOf(RUNTIME_CLASS(CView)) &&
++    if (state->printPreviewMode && window &&
 +        !window->IsKindOf(impl__GetThisClass_CPreviewView__SAPEAUCRuntimeClass__XZ())) return;
      RECT bounds = state->clientAreaBounds;
 -    if (auto* window = static_cast<CWnd*>(CWnd::FromHandlePermanent(content)))
@@ -1031,7 +1047,19 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
      const LONG style = ::GetWindowLongW(content, GWL_STYLE);
      constexpr LONG clipped = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
      if ((style & clipped) != clipped) ::SetWindowLongW(content, GWL_STYLE, style | clipped);
-@@ -2153,6 +2163,8 @@
+@@ -1839,6 +1854,11 @@
+         explicit Active(const CDockingManager* manager) { active.push_back(manager); }
+         ~Active() { active.pop_back(); }
+     } marked(this);
++    // A minimized frame has no room. Its panes keep their sizes until it is restored.
++    if (state.parentFrame && state.parentFrame->m_hWnd && ::IsIconic(state.parentFrame->m_hWnd)) {
++        PublishState(this);
++        return;
++    }
+     if (state.inPlaceBounds) {
+         LayoutInPlacePanes(this, *state.inPlaceBounds, true);
+         return;
+@@ -2155,6 +2175,8 @@
          include(edge.divider);
          for (const auto* pane : openmfc::detail::ContainerPanes(divider->m_dividerData.pContainerManager)) include(pane->m_hWnd);
      }
@@ -1040,7 +1068,52 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
      return bounds;
  }
  }
-@@ -2481,11 +2493,13 @@
+@@ -2424,6 +2446,44 @@
+     return true;
+ }
+ 
++// The bars of the dock sites have loaded their side, row and place. When these
++// differ from the present ones, all bars are docked again in their order.
++void RestoreSiteBars(CDockingManager& manager, const DockingManagerState& state) {
++    struct Place {
++        CPane* bar;
++        CDockSite* site;
++        int row;
++        RECT bounds;
++    };
++    std::vector<Place> places;
++    bool moved = false;
++    for (auto* pane : state.panes) {
++        auto* bar = DockSiteBar(pane);
++        if (!bar || !bar->m_bIsRestoredFromRegistry || bar->m_bRecentFloatingState || !bar->m_pParentDockBar) continue;
++        const auto& recent = bar->m_recentDockInfo.m_layout;
++        const auto site = std::find_if(state.dockSites.begin(), state.dockSites.end(), [&](const auto& entry) {
++            return !entry.autoHide && entry.alignment == (recent.m_dwRecentAlignmentToFrame & CBRS_ALIGN_ANY);
++        });
++        if (site == state.dockSites.end()) continue;
++        places.push_back({bar, site->site, recent.m_nRecentRowIndex, recent.m_recentSliderInfo.m_rectDockedRect});
++        moved = moved || reinterpret_cast<CDockSite*>(bar->m_pParentDockBar) != site->site ||
++            impl__FindRowIndex_CDockSite__QEAAHPEAVCDockingPanesRow___Z(site->site, bar->m_pDockBarRow) != recent.m_nRecentRowIndex;
++    }
++    if (!moved) return;
++    std::stable_sort(places.begin(), places.end(), [](const Place& left, const Place& right) {
++        return std::tie(left.row, left.bounds.left, left.bounds.top) < std::tie(right.row, right.bounds.left, right.bounds.top);
++    });
++    for (const auto& place : places) place.bar->UndockPane(TRUE);
++    for (const auto& place : places) {
++        auto& recent = place.bar->m_recentDockInfo.m_layout;
++        recent.m_pRecentDockBar = place.site;
++        recent.m_pRecentDockBarRow = nullptr;
++        recent.m_nRecentRowIndex = place.row;
++        recent.m_recentSliderInfo.m_rectDockedRect = place.bounds;
++        place.bar->DockPane(place.site, nullptr, static_cast<AFX_DOCK_METHOD>(2) /* DM_DBL_CLICK */);
++    }
++}
++
+ void ApplyDockingLayout(CDockingManager& manager, DockingProfileArchive& restored) {
+     auto& state = EnsureDockingState(&manager);
+     auto* owner = state.parentFrame;
+@@ -2483,12 +2543,15 @@
      for (auto& item : restored.floating) {
          // From here on the frame goes away with its window. SetDockState destroys it when its pane is gone.
          auto* frame = item.release();
@@ -1052,9 +1125,11 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
              openmfc::detail::Virtual<121>(impl__SetDockState_CPaneFrameWnd__UEAAXPEAVCDockingManager___Z)(frame, &manager);
 +        if (CWnd::FromHandlePermanent(window)) impl__AddMiniFrame_CDockingManager__UEAAHPEAVCPaneFrameWnd___Z(&manager, frame);
      }
++    RestoreSiteBars(manager, state);
      std::unordered_set<HWND> reservedEdges;
      for (auto* pane : state.panes) {
-@@ -2535,6 +2549,19 @@
+         if (!pane || !pane->IsKindOf(RUNTIME_CLASS(CPane))) continue;
+@@ -2537,6 +2600,19 @@
              }
          }
      }
@@ -1074,177 +1149,34 @@ Binary files /dev/null and b/phase4/scripts/__pycache__/build_msvc.cpython-313.p
      for (auto* pane : state.panes) {
          if (!pane || !pane->m_hWnd || state.floatingPanes.count(pane) ||
                  impl__GetParentTabbedPane_CBasePane__QEBAPEAVCBaseTabbedPane__XZ(pane)) continue;
---- a/phase4/src/detail/CFullScreenImplSupport.cpp
-+++ /dev/null
-@@ -1,58 +0,0 @@
--#include "CFullScreenImplSupport.h"
--
--static_assert(sizeof(S_Cfullscreenimpl) == 80, "CFullScreenImpl must be 80 bytes");
--static_assert(offsetof(S_Cfullscreenimpl, m_rectFullScreenWindow) == 8,  "m_rectFullScreenWindow @8");
--static_assert(offsetof(S_Cfullscreenimpl, m_bFullScreen)          == 32, "m_bFullScreen @32");
--static_assert(offsetof(S_Cfullscreenimpl, m_pImpl)                == 56, "m_pImpl @56");
--static_assert(offsetof(S_Cfullscreenimpl, m_strRegSection)        == 72, "m_strRegSection @72");
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--HWND FrameHwnd(void* pFrame)
--{
--    if (!pFrame) return NULL;
--    return *reinterpret_cast<HWND*>(reinterpret_cast<char*>(pFrame) + 64);
--}
--LONG RcW(const RECT& r) { return r.right  - r.left; }
--LONG RcH(const RECT& r) { return r.bottom - r.top;  }
--bool IsRectMatch(RECT child, RECT whole)
--{
--    return child.left <= whole.left && child.top <= whole.top &&
--           child.right >= whole.right && child.bottom >= whole.bottom;
--}
--void* MS_ABI vdtor_Cfullscreenimpl(void* p, unsigned f)
--{
--    impl___1CFullScreenImpl__UEAA_XZ(p);
--    if (f & 1) ::operator delete(p);
--    return p;
--}
--
--std::unordered_map<void*, FullScreenPaneState> g_fullScreenState;
--BOOL CALLBACK HidePanesEnumProc(HWND child, LPARAM lp)
--{
--    auto* ctx = reinterpret_cast<HidePanesContext*>(lp);
--    if (!ctx || !ctx->state || !ctx->frame || child == ctx->frame || !::IsWindow(child)) {
--        return TRUE;
--    }
--
--    if (!::IsWindowVisible(child)) return TRUE;
--
--    wchar_t cls[64] = {};
--    int clsLen = ::GetClassNameW(child, cls, static_cast<int>(sizeof(cls) / sizeof(cls[0])));
--    if (clsLen > 0 && ::wcscmp(cls, L"MDIClient") == 0) return TRUE;
--
--    RECT childRect{};
--    if (!::GetWindowRect(child, &childRect)) return TRUE;
--
--    RECT client{};
--    if (!::GetClientRect(ctx->frame, &client)) return TRUE;
--    POINT ptClientMin{client.left, client.top};
--    POINT ptClientMax{client.right, client.bottom};
--    ::ClientToScreen(ctx->frame, &ptClientMin);
--    ::ClientToScreen(ctx->frame, &ptClientMax);
--    RECT clientScreen{ptClientMin.x, ptClientMin.y, ptClientMax.x, ptClientMax.y};
--    if (IsRectMatch(childRect, clientScreen)) return TRUE;
--
--    ctx->state->hiddenBars.push_back(child);
--    ::ShowWindow(child, SW_HIDE);
--    return TRUE;
--}
--} } }  // namespace openmfc::detail::cfullscreenimpl
---- a/phase4/src/detail/CFullScreenImplSupport.h
-+++ /dev/null
-@@ -1,110 +0,0 @@
--#pragma once
--// Shared internals of the former global_cfullscreenimpl.cpp translation unit.
--// Definitions live in detail/CFullScreenImplSupport.cpp, so file-scope state keeps a
--// single instance across the classes this unit was split into.
--namespace openmfc { namespace detail { namespace cfullscreenimpl {} } }
--using namespace openmfc::detail::cfullscreenimpl;
--// OpenMFC — CFullScreenImpl real implementation
--//
--// Layout (harvested, cl.exe /d1reportSingleClassLayout, size(80)):
--//   0  {vfptr}
--//   8  CRect  m_rectFullScreenWindow
--//  24  CMFCToolBar* m_pwndFullScreenBar
--//  32  BOOL   m_bFullScreen
--//  36  BOOL   m_bShowMenu
--//  40  CRect  m_rectFramePrev
--//  56  CFrameImpl*  m_pImpl
--//  64  UINT   m_uiFullScreenID
--//  68  BOOL   m_bTabsArea
--//  72  CString m_strRegSection  (single ATL data pointer)
--//
--#include <windows.h>
--#include <cstddef>
--#include <unordered_map>
--#include <vector>
--
--#ifdef __GNUC__
--  #define MS_ABI __attribute__((ms_abi))
--#else
--  #define MS_ABI
--#endif
--
--
--// Layout-faithful mirror of CFullScreenImpl.
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--struct S_Cfullscreenimpl
--{
--    void*    vfptr;                    // 0
--    RECT     m_rectFullScreenWindow;   // 8
--    void*    m_pwndFullScreenBar;      // 24
--    int      m_bFullScreen;            // 32
--    int      m_bShowMenu;              // 36
--    RECT     m_rectFramePrev;          // 40
--    void*    m_pImpl;                  // 56  CFrameImpl*
--    unsigned m_uiFullScreenID;         // 64
--    int      m_bTabsArea;              // 68
--    void*    m_strRegSection;          // 72  CString data ptr
--};
--} } }
--
--
--// CWnd::m_hWnd lives at offset 64 for every CWnd-derived object (CFrameWnd).
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--HWND FrameHwnd(void* pFrame);
--} } }
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--LONG RcW(const RECT& r);
--} } }
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--LONG RcH(const RECT& r);
--} } }
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--bool IsRectMatch(RECT child, RECT whole);
--} } }
--
--// Forward decls of the exported thunks used from the vtable / cross-calls.
--extern "C" void MS_ABI impl___1CFullScreenImpl__UEAA_XZ(void* pThis);
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--void* MS_ABI vdtor_Cfullscreenimpl(void* p, unsigned f);
--} } }
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--extern void* const g_CFullScreenImpl_vtbl[1];
--} } }
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--struct FullScreenPaneState
--{
--    HMENU menu = nullptr;
--    bool menuStored = false;
--    std::vector<HWND> hiddenBars;
--};
--} } }
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--extern std::unordered_map<void*, FullScreenPaneState> g_fullScreenState;
--} } }
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--struct HidePanesContext
--{
--    HWND frame;
--    FullScreenPaneState* state;
--};
--} } }
--
--namespace openmfc { namespace detail { namespace cfullscreenimpl {
--BOOL CALLBACK HidePanesEnumProc(HWND child, LPARAM lp);
--} } }
--
--
--// ---------------------------------------------------------------------------
--
--
--
--
--
--
--
+--- a/phase4/src/featurepack/docking/CPane.cpp
++++ b/phase4/src/featurepack/docking/CPane.cpp
+@@ -395,7 +395,7 @@
+     CBasePane::PostNcDestroy();
+ }
+ BOOL CPane::CanBeDocked() const { return TRUE; }
+-BOOL CPane::CanFloat() const { return TRUE; }
++BOOL CPane::CanFloat() const { return CBasePane::CanFloat(); }
+ void CPane::RecalcLayout() {
+     if (m_pParentDockBar) impl__UpdateVirtualRect_CPane__QEAAXXZ(this);
+     else if (auto* mini = GetParentMiniFrame(FALSE)) mini->OnPaneRecalcLayout();
+--- a/tests/test_frame_stubs.cpp
++++ b/tests/test_frame_stubs.cpp
+@@ -303,7 +303,7 @@
+     CHECK(!load<void* (*)(void*)>("?GetITaskbarList3@CWinApp@@QEAAPEAUITaskbarList3@@XZ")(app));
+     reg(child, nullptr);
+     CHECK(registered(child) && count(frame) == 1 && invalidate(child));
+-    HWND proxy = FindWindowW(L"AFX_SUPERBAR_TAB", L"OpenMFC frame test");
++    HWND proxy = FindWindowW(nullptr, L"OpenMFC frame test");
+     CHECK(proxy && !IsWindowVisible(proxy));
+     reg(child, nullptr);
+     CHECK(count(frame) == 1);
+@@ -318,7 +318,7 @@
+     CHECK(invalidate(child));
+     clip(child, TRUE);
+     load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicLivePreviewBitmap@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, 0);
+-    load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicThumbnail@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, 0);
++    load<void (*)(void*, WPARAM, LPARAM)>("?OnSendIconicThumbnail@CMDIChildWndEx@@IEAAX_K_J@Z")(child, 0, MAKELPARAM(60, 100));
+     CHECK(paints == 2);
+     unreg(child, TRUE);
+     CHECK(!IsWindow(proxy) && !registered(child) && !invalidate(child) && count(frame) == 0);

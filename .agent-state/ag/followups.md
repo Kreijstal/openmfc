@@ -151,3 +151,5 @@ Frame batch: CMFCBaseTabCtrl registers as drop target on creation (Microsoft not
 COleClientItem::GetInPlaceWindow ignores m_hWndServer; menus say "Control+N" instead of "Ctrl+N"; docked panes show their own context menu instead of the pane list; ribbon and caption heights differ by 3-6 pixels; extra AdjustClientArea calls; first layout during creation gets the full size
 CWinApp.cpp ShowAppMessageBox: without a main window the box has no owner; Microsoft uses the active window
 Property page: Apply in a real OleCreatePropertyFrame untested (Wine never enables it); test_ole_dispatch*.cpp are not run by any script
+CFontHolder::InitializeFont: the font must report what the system chose; COleFrameHook has DECLARE_DYNAMIC in afxole.h, Microsoft reports CCmdTarget; closing a main frame with an in-place item posts WM_QUIT (cause unknown)
+Address/offset comments left: CArchivePropExchange.cpp, CPropExchange.cpp, CBlobProperty.cpp, COleDocObjectItem.cpp

@@ -500,7 +500,7 @@ HRESULT STDMETHODCALLTYPE COleFrameHook::XOleInPlaceFrame::GetBorder(LPRECT bord
     frame->NegotiateBorderSpace(borderSet, nullptr);
     frame->NegotiateBorderSpace(borderGet, border);
     frame->NegotiateBorderSpace(borderSet, &current);
-    if (hidden) item->OnShowControlBars(frame, TRUE);
+    if (hidden && hook->m_pActiveItem) hook->m_pActiveItem->OnShowControlBars(frame, TRUE);
     return S_OK;
 }
 

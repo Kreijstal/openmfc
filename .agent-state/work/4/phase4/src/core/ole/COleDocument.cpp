@@ -6,6 +6,7 @@
 #include "detail/OlecoreSupport.h"
 #include "detail/OlePrintDevice.h"
 #include "detail/OleStorage.h"
+#include "detail/RegcoreSupport.h"
 
 #include <mapi.h>
 #include <string>
@@ -20,6 +21,7 @@ extern "C" void MS_ABI impl__AfxThrowInvalidArgException__YAXXZ();
 extern "C" void MS_ABI impl__AfxThrowOleException__YAXJ_Z(long sc);
 extern "C" void MS_ABI impl__AfxOleSetEditMenu__YAXPEAVCOleClientItem__PEAVCMenu__IIII_Z(
     void* item, void* menu, UINT position, UINT firstVerb, UINT lastVerb, UINT convert);
+extern "C" AFX_MODULE_STATE* MS_ABI impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
 extern "C" int MS_ABI impl__CanPaste_COleClientItem__SAHXZ();
 extern "C" int MS_ABI impl__CanPasteLink_COleClientItem__SAHXZ();
 extern "C" int MS_ABI impl__IsFrameWnd_CWnd__UEBAHXZ(const CWnd* window);
@@ -853,6 +855,12 @@ extern "C" void MS_ABI impl__SetPathName_COleDocument__UEAAXPEB_WH_Z(COleDocumen
     pThis->CDocument::SetPathName(lpszPathName, bAddToMRU);
     // The next save goes to another file if the storage does not have the new name.
     pThis->m_bSameAsLoad = lpszPathName && impl__AfxComparePath__YAHPEB_W0_Z(pThis->m_strStorageName, lpszPathName);
+    // The servers show the name of the document in their windows.
+    const auto* module = impl__AfxGetModuleState__YAPEAVAFX_MODULE_STATE__XZ();
+    const wchar_t* host = module && module->m_lpszCurrentAppName ? module->m_lpszCurrentAppName : L"";
+    POSITION position = pThis->GetStartPosition();
+    while (COleClientItem* item = pThis->GetNextClientItem(position))
+        if (item->m_lpObject) item->m_lpObject->SetHostNames(host, pThis->m_strTitle);
 }
 
 // Symbol: ?UpdateModifiedFlag@COleDocument@@UEAAXXZ
