@@ -23,7 +23,10 @@ class COleFrameHook : public CCmdTarget { public:
     void* pad[40];
 };
 struct Srv;
-inline HWND serverWindow;
+inline LRESULT CALLBACK SrvProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) { case WM_INITMENU: Log("wnd.InitMenu(%d)", w != 0); return 0; case WM_INITMENUPOPUP: Log("wnd.InitMenuPopup(%d,%x,%x)", w != 0, LOWORD(l), HIWORD(l)); return 0; case WM_MENUSELECT: Log("wnd.MenuSelect(%x,%x,%d)", LOWORD(w), HIWORD(w), l != 0); return 0; case WM_PALETTECHANGED: Log("wnd.PaletteChanged(%d)", w != 0); return 0; case WM_QUERYNEWPALETTE: Log("wnd.QueryNewPalette"); return 5; case WM_COMMAND: Log("wnd.Command(%x,%x)", LOWORD(w), HIWORD(w)); return 0; case WM_SETFOCUS: Log("wnd.SetFocus"); break; case WM_KILLFOCUS: Log("wnd.KillFocus"); break; case WM_ENTERIDLE: Log("wnd.EnterIdle"); break; }
+    return DefWindowProcW(h, m, w, l); }
+inline HWND MakeServerWindow(HWND parent, const RECT& r) { static ATOM a = [] { WNDCLASSW c{}; c.lpfnWndProc = SrvProc; c.lpszClassName = L"SrvWnd"; c.hInstance = GetModuleHandle(0); return RegisterClassW(&c); }(); return CreateWindowW(L"SrvWnd", L"srv", WS_CHILD, r.left, r.top, r.right - r.left, r.bottom - r.top, parent, 0, GetModuleHandle(0), 0); }
 // The embedded object. Everything the frame tells it is logged.
 struct Srv : IOleObject, IOleInPlaceObject, IOleInPlaceActiveObject, IPersistStorage, IOleCommandTarget {
     LONG refs = 1; const char* name; CComPtr<IOleClientSite> site; CComPtr<IOleInPlaceFrame> frame; CComPtr<IOleInPlaceUIWindow> doc; RECT pos{}, clip{}; OLEINPLACEFRAMEINFO info{}; HWND wnd = 0;
@@ -63,7 +66,7 @@ struct Srv : IOleObject, IOleInPlaceObject, IOleInPlaceActiveObject, IPersistSto
         HWND parent = 0; ip->GetWindow(&parent); ip->OnUIActivate(); ui = true;
         info.cb = sizeof info; frame.Release(); doc.Release(); HRESULT h = ip->GetWindowContext(&frame, &doc, &pos, &clip, &info); L(Fmt("context %08lx frame%d doc%d info mdi%d hwnd%d accel%d n%d", h, frame != 0, doc != 0, info.fMDIApp, info.hwndFrame != 0, info.haccel != 0, info.cAccelEntries));
         if (FAILED(h) || !frame) return E_FAIL;
-        if (!wnd) wnd = ::CreateWindowW(L"STATIC", L"srv", WS_CHILD, pos.left, pos.top, pos.right - pos.left, pos.bottom - pos.top, parent, 0, 0, 0);
+        if (!wnd) wnd = MakeServerWindow(parent, pos);
         site->ShowObject(); ::ShowWindow(wnd, SW_SHOW);
         frame->SetActiveObject(this, L"Name"); if (doc && setDoc) doc->SetActiveObject(this, L"Name");
         if (menus) { shared = CreateMenu(); memset(&widths, 0, sizeof widths); h = frame->InsertMenus(shared, &widths); L(Fmt("inserted %08lx %ld,%ld,%ld,%ld,%ld,%ld", h, widths.width[0], widths.width[1], widths.width[2], widths.width[3], widths.width[4], widths.width[5]));
