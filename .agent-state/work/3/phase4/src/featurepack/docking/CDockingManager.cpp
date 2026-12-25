@@ -1315,8 +1315,9 @@ CDockingManager::CDockingManager(CFrameWnd* pParentFrameWnd)
     : m_pParentWnd(nullptr) {
     memset(_dockingmanager_padding, 0, sizeof(_dockingmanager_padding));
     EnsureDockingState(this).parentFrame = pParentFrameWnd;
-    PublishState(this);
 }
+// The public members follow the native ones, so they are set up when their space exists.
+CFrameDockingManager::CFrameDockingManager(CFrameWnd* frame) : CDockingManager(frame) { PublishState(this); }
 CDockingManager::~CDockingManager() {
     if (const DockingManagerState* found = FindDockingState(this)) {
         DockingManagerState& state = const_cast<DockingManagerState&>(*found);

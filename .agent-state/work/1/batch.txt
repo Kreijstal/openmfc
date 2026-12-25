@@ -1,1 +1,2 @@
-phase4/src/core/frame/CMDIFrameWndEx.cpp
+phase4/src/core/ole/CDocObjectServer.cpp
+phase4/src/core/ole/CArchivePropExchange.cpp

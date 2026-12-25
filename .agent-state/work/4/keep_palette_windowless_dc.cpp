@@ -1,4 +1,4 @@
-// CPalette with its handle map and in a DC, and the exported CWindowlessDC, which borrows a DC.
+// CPalette with its handle map and in a DC, the constructors of CPen and CBrush, and the exported CWindowlessDC, which borrows a DC.
 #include <afxwin.h>
 #include <cstdio>
 #include <cstring>
@@ -58,6 +58,32 @@ static void Palettes() {
     CHECK(::GetObjectType(destroyed) == 0);
 }
 
+template<class Create> static bool Fails(Create create) {
+    try { create(); } catch (CResourceException* error) { error->Delete(); return true; }
+    return false;
+}
+
+static void PensAndBrushes() {
+    CPen pen(PS_DOT, 1, RGB(1, 2, 3));
+    LOGPEN data = {};
+    CHECK(pen.GetLogPen(&data) && data.lopnStyle == PS_DOT && data.lopnColor == RGB(1, 2, 3));
+    CHECK(pen.IsKindOf(RUNTIME_CLASS(CPen)) && CPen::FromHandle(pen) == &pen);
+    const LOGBRUSH solid = {BS_SOLID, RGB(9, 8, 7), 0};
+    CPen wide(PS_GEOMETRIC, 3, &solid);
+    CHECK(::GetObjectType(wide) == OBJ_EXTPEN && CPen::FromHandle(wide) == &wide);
+    CHECK(Fails([&] { CPen wrong(PS_COSMETIC, 3, &solid); }));      // cosmetic pens are one pixel wide
+
+    CBrush brush(RGB(1, 2, 3)), hatched(HS_CROSS, RGB(1, 2, 3));
+    LOGBRUSH look = {};
+    CHECK(brush.GetLogBrush(&look) && look.lbStyle == BS_SOLID && look.lbColor == RGB(1, 2, 3));
+    CHECK(hatched.GetLogBrush(&look) && look.lbStyle == BS_HATCHED);
+    CHECK(brush.IsKindOf(RUNTIME_CLASS(CBrush)) && CBrush::FromHandle(brush) == &brush);
+    CBitmap bitmap, none;
+    CHECK(bitmap.CreateBitmap(8, 8, 1, 1, nullptr));
+    CBrush pattern(&bitmap);
+    CHECK(pattern.m_hObject && Fails([&] { CBrush wrong(&none); }));
+}
+
 static CPoint OriginOf(HDC dc) {
     CPoint point;
     ::GetViewportOrgEx(dc, &point);
@@ -91,7 +117,8 @@ int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     CHECK(AfxWinInit(::GetModuleHandle(nullptr), nullptr, ::GetCommandLine(), 0));
     Palettes();
+    PensAndBrushes();
     WindowlessDCs();
-    printf("palette and windowless DC: %d checks, %d failed\n", g_checks, g_failed);
+    printf("palette, pens and windowless DC: %d checks, %d failed\n", g_checks, g_failed);
     ::TerminateProcess(::GetCurrentProcess(), g_failed != 0);
 }

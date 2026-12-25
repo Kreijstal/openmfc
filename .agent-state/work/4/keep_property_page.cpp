@@ -211,7 +211,10 @@ public:
         return page;
     }
     CString Text(int id) { CString text; GetDlgItemText(id, text); return text; }
-    void Click(int id) { ::SendMessageW(::GetDlgItem(m_hWnd, id), BM_CLICK, 0, 0); }
+    void Choose(int id) {
+        CheckRadioButton(kFirstRadio, kSecondRadio, id);
+        SendMessage(WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), reinterpret_cast<LPARAM>(::GetDlgItem(m_hWnd, id)));
+    }
 
     CString caption, helpFolder;
     int number = 0, check = 0, radio = 0, objectChanges = 0, waiting = -1;
@@ -312,9 +315,9 @@ static void LoadEditApply() {
 
     // A choice counts as complete. The first radio button stands for its group.
     f.site.status.clear();
-    f.page->Click(kFirstRadio);
-    f.page->Click(kSecondRadio);
-    f.page->Click(kFirstRadio);
+    f.page->Choose(kFirstRadio);
+    f.page->Choose(kSecondRadio);
+    f.page->Choose(kFirstRadio);
     CHECK(f.site.status == std::vector<DWORD>(3, PROPPAGESTATUS_DIRTY | PROPPAGESTATUS_VALIDATE));
     CHECK(f.page->GetControlStatus(kFirstRadio) && !f.page->GetControlStatus(kSecondRadio));
     f.page->CheckDlgButton(kCheck, BST_UNCHECKED);
@@ -491,15 +494,22 @@ static void Resources() {
     ::GetTempPathW(MAX_PATH, folder);
     ::GetTempFileNameW(folder, L"pag", 0, file);
     ::CopyFileW(program, file, FALSE);
-    HANDLE update = ::BeginUpdateResourceW(file, FALSE);
     Template dialog = PageTemplate();
-    ::UpdateResourceW(update, MAKEINTRESOURCEW(5), MAKEINTRESOURCEW(kDialog), 0, dialog.Data(), dialog.Size());
     std::vector<WORD> strings(16);
     const wchar_t title[] = L"Title";
     strings[kTitle % 16] = 5;
     strings.insert(strings.begin() + kTitle % 16 + 1, title, title + 5);
-    ::UpdateResourceW(update, MAKEINTRESOURCEW(6), MAKEINTRESOURCEW(kTitle / 16 + 1), 0, strings.data(), static_cast<DWORD>(strings.size() * sizeof(WORD)));
-    CHECK(::EndUpdateResourceW(update, FALSE));
+    // A virus scanner may have the new file open for a moment.
+    BOOL updated = FALSE;
+    for (int attempt = 0; attempt < 10 && !updated; ++attempt) {
+        if (attempt) ::Sleep(200);
+        const HANDLE update = ::BeginUpdateResourceW(file, FALSE);
+        if (!update) continue;
+        ::UpdateResourceW(update, MAKEINTRESOURCEW(5), MAKEINTRESOURCEW(kDialog), 0, dialog.Data(), dialog.Size());
+        ::UpdateResourceW(update, MAKEINTRESOURCEW(6), MAKEINTRESOURCEW(kTitle / 16 + 1), 0, strings.data(), static_cast<DWORD>(strings.size() * sizeof(WORD)));
+        updated = ::EndUpdateResourceW(update, FALSE);
+    }
+    CHECK(updated);
     const HMODULE module = ::LoadLibraryExW(file, nullptr, LOAD_LIBRARY_AS_DATAFILE);
     CHECK(module != nullptr);
     const HINSTANCE previous = AfxGetResourceHandle();

@@ -4175,7 +4175,7 @@ public:
 // frame exists, CDockingManager.cpp keeps the public members up to date there.
 class CFrameDockingManager : public CDockingManager {
 public:
-    explicit CFrameDockingManager(CFrameWnd* frame) : CDockingManager(frame) {}
+    explicit CFrameDockingManager(CFrameWnd* frame);
 
 private:
     BYTE m_publicMembers[872 - sizeof(CDockingManager)]{};
